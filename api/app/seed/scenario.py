@@ -17,7 +17,7 @@ import json
 import random
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal, Self
 
@@ -34,6 +34,9 @@ LengthBand = Literal["xs", "s", "m", "l"]
 LENGTH_BANDS: tuple[LengthBand, ...] = ("xs", "s", "m", "l")
 Flag = Literal["suspicious_instruction", "single_account_pressure"]
 OUTCOME_PATTERN = r"^(new_feature|bug_triage|noise|injection|pressure|match:BL-\d{2})$"
+
+# An author never carries the same fact more than twice within a theme (no copy-paste customers).
+MAX_FACT_REPEATS_PER_AUTHOR = 2
 
 # Spike rule of docs/ARCHITECTURE.md §4.2: more than +50 % vs the previous period, and at least 5 items.
 SPIKE_PERIOD_DAYS = 14
@@ -67,6 +70,26 @@ class DateWindow(_Model):
         return self
 
 
+class Fact(_Model):
+    """A canon fact a slot can carry, with the conditions under which it is true for the slot.
+
+    Written in YAML as a plain string (no condition) or as a mapping with `text` and conditions.
+    """
+
+    text: str
+    plans: list[str] = Field(default_factory=list)  # the account's plan must be one of these (empty: any)
+    accounts: list[str] = Field(default_factory=list)  # the account must be one of these (empty: any)
+    exclude_personas: list[str] = Field(default_factory=list)  # authors with these personas never carry it
+    targets: list[str] = Field(default_factory=list)  # backlog items a comment carrying it may sit under
+    stake: bool = False  # justifies urgency 3 (an audit, a renewal, a blocked review)
+    cycle: bool = True  # False: never dealt by the cycle, only used to replace a fact that does not fit
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_text(cls, data: object) -> object:
+        return {"text": data} if isinstance(data, str) else data
+
+
 class Theme(_Model):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     label: str
@@ -89,14 +112,36 @@ class Theme(_Model):
     urgency: dict[int, int]
     length: dict[LengthBand, int] | None = None
     must_mention: list[str] = Field(default_factory=list)
-    facts: list[str] = Field(default_factory=list)
+    facts: list[Fact] = Field(default_factory=list)
     facts_per_slot: int = Field(default=1, ge=0)
+    # True when the theme's subject (or its must_mention) is itself what is at stake for an urgent item: a
+    # client deliverable, a broken field app, a renewal. Otherwise urgency 3 needs a fact with `stake: true`.
+    stake_in_subject: bool = False
     flags: list[Flag] = Field(default_factory=list)
     live_inject: bool = False
 
     @property
     def total(self) -> int:
         return sum(self.channels.values())
+
+    @property
+    def cycled_facts(self) -> list[Fact]:
+        """The facts dealt round-robin to the slots (in YAML order); the others are substitutes only."""
+        return [f for f in self.facts if f.cycle]
+
+    @property
+    def fact_scoped_targets(self) -> bool:
+        """True when comment relevance is decided per fact (some fact declares `targets`), not per theme."""
+        return any(f.targets for f in self.facts)
+
+    def fact(self, text: str) -> Fact:
+        """The fact with this text; a must_mention text counts as a fact without conditions."""
+        found = next((f for f in self.facts if f.text == text), None)
+        if found is None and text in self.must_mention:
+            return Fact(text=text)
+        if found is None:
+            raise KeyError(f"{self.id}: unknown fact {text!r}")
+        return found
 
     @property
     def backlog_match(self) -> str | None:
@@ -123,10 +168,15 @@ class Theme(_Model):
             raise ValueError(f"{self.id}: length weights must be positive")
         if "comment" in self.channels and not self.comment_targets:
             raise ValueError(f"{self.id}: comments need `comment_targets`")
-        if self.facts and self.facts_per_slot > len(self.facts):
-            raise ValueError(f"{self.id}: facts_per_slot exceeds the number of facts")
+        if self.facts and self.facts_per_slot > len(self.cycled_facts):
+            raise ValueError(f"{self.id}: facts_per_slot exceeds the number of cycled facts")
         if not self.facts and not self.must_mention:
             raise ValueError(f"{self.id}: give `facts` or `must_mention`")
+        texts = [f.text for f in self.facts] + self.must_mention
+        if len(texts) != len(set(texts)):
+            raise ValueError(f"{self.id}: duplicate fact texts")
+        if 3 in self.urgency and not self.stake_in_subject and not any(f.stake for f in self.facts):
+            raise ValueError(f"{self.id}: urgency 3 needs a `stake: true` fact or `stake_in_subject: true`")
         return self
 
 
@@ -261,6 +311,15 @@ def theme_accounts(world: World, theme: Theme) -> list[Account]:
     return [by_id[i] for i in theme.accounts if i in by_id]
 
 
+def fact_fits(fact: Fact, account: Account, persona: str | None) -> bool:
+    """True when the fact can be said by this author of this account (plan, account, persona)."""
+    return (
+        (not fact.plans or account.plan in fact.plans)
+        and (not fact.accounts or account.id in fact.accounts)
+        and (persona is None or persona not in fact.exclude_personas)
+    )
+
+
 def check_scenario(world: World, scenario: Scenario) -> list[str]:
     """Referential integrity of the scenario against the canon. Returns every violation."""
     errors: list[str] = []
@@ -290,6 +349,24 @@ def check_scenario(world: World, scenario: Scenario) -> list[str]:
         for ref in [*t.comment_targets, *([t.backlog_match] if t.backlog_match else [])]:
             if ref not in backlog:
                 err(f"{t.id}: unknown backlog item {ref}")
+        plans = {p.id for p in world.company.plans}
+        pool_ids = {a.id for a in pool}
+        for f in t.facts:
+            where = f"{t.id}: fact {f.text!r}"
+            if stray := [p for p in f.plans if p not in plans]:
+                err(f"{where}: unknown plans {stray}")
+            if stray := [a for a in f.accounts if a not in pool_ids]:
+                err(f"{where}: accounts {stray} are not in the theme's accounts")
+            if stray := [p for p in f.exclude_personas if p not in personas]:
+                err(f"{where}: unknown personas {stray}")
+            if stray := [b for b in f.targets if b not in backlog]:
+                err(f"{where}: unknown backlog items {stray}")
+            if not any(fact_fits(f, a, c.persona) for a in pool for c in a.contacts):
+                err(f"{where}: fits no author of the theme")
+        if t.fact_scoped_targets:
+            reachable = {b for f in t.facts for b in f.targets}
+            if stray := [b for b in t.comment_targets if b not in reachable]:
+                err(f"{t.id}: comment targets {stray} are the target of no fact")
         for w in t.dates:
             if w.days[1] > scenario.window_days:
                 err(f"{t.id}: window {w.days} goes beyond {scenario.window_days} days")
@@ -365,7 +442,8 @@ def _draft_theme(world: World, scenario: Scenario, theme: Theme, seed: int) -> l
         urgency = _weighted(theme.urgency, (1, 2, 3), rng)
         band = _weighted(theme.length or scenario.channel_length[channel], LENGTH_BANDS, rng)
         k = theme.facts_per_slot
-        picked = [theme.facts[(i * k + j) % len(theme.facts)] for j in range(k)] if theme.facts else []
+        dealt = theme.cycled_facts
+        picked = [dealt[(i * k + j) % len(dealt)].text for j in range(k)] if dealt else []
         target = None
         if channel == "comment":
             target = theme.comment_targets[comments % len(theme.comment_targets)]
@@ -398,7 +476,95 @@ def _draft_theme(world: World, scenario: Scenario, theme: Theme, seed: int) -> l
                 comment_on_title=backlog[target].title if target else None,
             )
         )
-    return slots
+    return _repair(world, theme, slots)
+
+
+class _Repair:
+    """Repair pass of one theme: make every slot true, touching only the slots that break a rule. No RNG.
+
+    Rules (conventions of seed/scenario.yaml): each fact fits the account and the author (`fact_fits`);
+    an author carries the same fact at most MAX_FACT_REPEATS_PER_AUTHOR times; a comment sits under an item
+    one of its facts targets (when the theme scopes targets per fact); an urgency-3 slot carries a stake.
+    A comment whose facts target another item moves there; otherwise a fact is replaced by the fitting fact
+    this author used least, then the theme used least, then the first in YAML order.
+    """
+
+    def __init__(self, world: World, theme: Theme, slots: list[Slot]) -> None:
+        self.theme = theme
+        self.accounts = {a.id: a for a in world.accounts}
+        self.backlog = {b.id: b for b in world.backlog}
+        self.order = {f.text: n for n, f in enumerate(theme.facts)}
+        # Theme-wide uses of each fact, counting only the uses that are true for their slot.
+        self.uses = Counter(t for s in slots for t in s.facts if t in self.order and self.fits(t, s))
+        self.by_author: Counter[tuple[str, str]] = Counter()
+
+    def fits(self, text: str, slot: Slot) -> bool:
+        return fact_fits(self.theme.fact(text), self.accounts[slot.account_id], slot.author.persona)
+
+    def _spent(self, slot: Slot, text: str) -> bool:
+        return self.by_author[(slot.author.email, text)] >= MAX_FACT_REPEATS_PER_AUTHOR
+
+    def _best(self, slot: Slot, facts: list[str], need: Callable[[Fact], bool]) -> str:
+        pool = [
+            f.text
+            for f in self.theme.facts
+            if need(f) and f.text not in facts and self.fits(f.text, slot) and not self._spent(slot, f.text)
+        ]
+        if not pool:
+            raise ValueError(
+                f"{self.theme.id}: no fact fits {slot.id} ({slot.account_id}, {slot.author.email})"
+            )
+        email = slot.author.email
+        return min(pool, key=lambda t: (self.by_author[(email, t)], self.uses[t], self.order[t]))
+
+    def _put(self, slot: Slot, facts: list[str], k: int, text: str) -> None:
+        if self.fits(facts[k], slot):
+            self.uses[facts[k]] -= 1
+        facts[k] = text
+        self.uses[text] += 1
+
+    def slot(self, slot: Slot) -> Slot:
+        theme = self.theme
+        facts = list(slot.facts)
+        own = [k for k, t in enumerate(facts) if t in self.order]  # dealt positions (not must_mention)
+        bad = [k for k in own if not self.fits(facts[k], slot) or self._spent(slot, facts[k])]
+        good = [facts[k] for k in own if k not in bad]
+
+        target = slot.comment_on
+        if (
+            target is not None
+            and theme.fact_scoped_targets
+            and not any(target in theme.fact(t).targets for t in good)
+        ):
+            moved = [b for t in good for b in theme.fact(t).targets]
+            moved.sort(key=lambda b: b not in theme.comment_targets)  # stable: the theme's targets first
+            if moved:
+                target = moved[0]
+            else:
+                k = bad.pop(0) if bad else own[-1]
+                self._put(slot, facts, k, self._best(slot, facts, lambda f: target in f.targets))
+        for k in bad:
+            self._put(slot, facts, k, self._best(slot, facts, lambda f: True))
+        needs_stake = slot.urgency == 3 and not theme.stake_in_subject
+        if needs_stake and not any(theme.fact(facts[k]).stake for k in own):
+            stake = self._best(slot, facts, lambda f: f.stake)
+            facts.append(stake)
+            self.uses[stake] += 1
+        for t in facts:
+            if t in self.order:
+                self.by_author[(slot.author.email, t)] += 1
+        if facts == slot.facts and target == slot.comment_on:
+            return slot
+        title = self.backlog[target].title if target else None
+        return slot.model_copy(update={"facts": facts, "comment_on": target, "comment_on_title": title})
+
+
+def _repair(world: World, theme: Theme, slots: list[Slot]) -> list[Slot]:
+    """Slots of a theme with every rule of `_Repair` satisfied, in the same order."""
+    if not theme.facts:
+        return slots
+    repair = _Repair(world, theme, slots)
+    return [repair.slot(s) for s in slots]
 
 
 def expand(world: World, scenario: Scenario, seed: int | None = None) -> list[Slot]:

@@ -12,8 +12,8 @@
     "body": "Même souci chez nous. Avec les messages en double, plus personne ne lit le canal Cadenza dans Slack, du coup les vraies infos sur les projets clients passent a la trappe. On hésite à débrancher l'intégration."
   },
   "FB-0031": {
-    "subject": "Intégration Slack : regrouper les événements d'une même tâche",
-    "body": "Côté équipe dev, on a un irritant avec l'intégration Slack.\n\nAujourd'hui, chaque événement sur une tâche génère son propre message dans le canal : création, changement de responsable, passage en revue, ajout d'étiquette, sans compter les messages en double. Sur une tâche qui bouge beaucoup pendant le sprint, ça fait vite une rafale de messages quasi identiques, et il faut tout relire pour comprendre l'état final.\n\nCe qu'on aimerait : que les notifications d'une même tâche soient regroupées. Par exemple un seul message par tâche, mis à jour au fil des changements, ou un fil Slack par tâche où les événements suivants viennent se ranger en réponse. Le canal resterait lisible et on garderait l'historique.\n\nOn a regardé si on pouvait le faire nous-mêmes avec l'API publique et un petit service intermédiaire, mais maintenir ça à côté de notre propre produit n'a pas de sens pour une équipe de notre taille.\n\nRien de bloquant, l'info arrive bien, mais ce bruit nous coûte de l'attention à chaque daily.\n\nLéo Chassagne, CTO"
+    "subject": "Intégration Slack : un message par modification, canal saturé",
+    "body": "Côté équipe dev, on a un irritant avec l'intégration Slack.\n\nConstat : chaque petite modification d'une tâche part en message séparé dans le canal. Un changement de responsable, un passage en revue, une étiquette ajoutée, une estimation corrigée : à chaque fois, un message de plus. Sur une tâche qui bouge beaucoup pendant le sprint, on se retrouve avec une rafale de messages quasi identiques, et il faut remonter tout le fil pour comprendre où elle en est vraiment.\n\nRésultat : le canal est noyé. Les infos utiles (une tâche bloquée, un changement de priorité) passent au milieu du bruit, et plusieurs développeurs ont déjà mis le canal en sourdine.\n\nOn a regardé si on pouvait filtrer de notre côté avec l'API publique et un petit service intermédiaire, mais maintenir ça à côté de notre propre produit n'a pas de sens pour une équipe de notre taille.\n\nRien de bloquant, l'info arrive bien, mais ce bruit nous coûte de l'attention à chaque daily. Si les messages d'une même tâche pouvaient arrêter de s'empiler, ce serait déjà beaucoup.\n\nLéo Chassagne, CTO"
   },
   "FB-0032": {
     "subject": "Merci pour le résumé du matin !",
@@ -34,8 +34,8 @@
     "body": "on a fini par couper l'intégration slack, trop de doublons, plus personne lisait le canal"
   },
   "FB-0066": {
-    "subject": "Slack : trop de messages pour une seule tâche",
-    "body": "Bonjour,\n\nCôté outils, on a un irritant avec l'intégration Slack. Une tâche de build ou un bug de gameplay qui passe de « à faire » à « en test » puis « terminé » génère une série de messages séparés, parfois en double, et notre canal de production devient illisible. Les artistes et les devs ont commencé à le mettre en sourdine.\n\nCe serait vraiment plus confortable si les notifications d'une même tâche étaient regroupées en un seul message, ou au moins rassemblées dans un même fil.\n\nPas urgent, rien ne se perd, mais on y laisse du temps et de l'attention pour rien.\n\nAnaïs Roche\nLead outils et build, Lunaroc Games"
+    "subject": "Slack : un message à chaque modif, le canal déborde",
+    "body": "Bonjour,\n\nCôté outils, on a un irritant avec l'intégration Slack. La moindre modification d'une tâche part en message séparé : un ticket de build qui change de responsable, un bug de gameplay qui passe en test, une étiquette corrigée… À chaque fois, un message de plus dans le canal de production.\n\nSur une journée de crunch, le canal est littéralement noyé et les infos importantes y disparaissent. Les artistes et les devs ont commencé à le mettre en sourdine, ce qui est franchement agaçant pour une intégration qu'on avait branchée justement pour rester au courant.\n\nRien ne se perd, mais on y laisse du temps et de l'attention pour rien.\n\nAnaïs Roche\nLead outils et build, Lunaroc Games"
   },
   "FB-0069": {
     "subject": "Merci au support",
@@ -45,7 +45,7 @@
     "body": "encore des doublons slack, chaque tâche postée à la création PUIS à la maj. ça spamme le canal pour rien"
   },
   "FB-0083": {
-    "body": "Je profite de ce fil pour un merci qui n'a rien à voir : la vue calendrier de la 4.10 est géniale ! Suivre les échéances de toutes nos startups accompagnées sur un seul écran, c'est exactement ce qui nous manquait. Bravo à toute l'équipe !"
+    "body": "Un grand merci pour la vue calendrier de la 4.10 ! Suivre les échéances de toutes nos startups accompagnées sur un seul écran, c'est exactement ce qui nous manquait. Bravo à toute l'équipe !"
   },
   "FB-0090": {
     "subject": "Import Trello réussi",
@@ -60,10 +60,10 @@
   },
   "FB-0104": {
     "subject": "Canal Slack envahi par les notifications Cadenza",
-    "body": "Bonjour,\n\nJe gère l'outil au quotidien pour le cabinet et je reçois pas mal de remarques des consultants à propos de l'intégration Slack.\n\nLe principe nous plaît : chaque fois qu'une tâche bouge dans Cadenza, un message part dans le canal de l'équipe. Mais en pratique, une même tâche peut générer une avalanche de messages dans la journée : création, changement d'échéance, nouvelle personne assignée, commentaire, passage en terminé. Certains se ressemblent tellement qu'on a l'impression de lire deux fois la même chose. Au bout du compte, le canal ressemble à un fil d'actualité sans fin et les consultants ne le regardent plus.\n\nCe qui nous arrangerait : que tout ce qui concerne une même tâche soit regroupé, par exemple dans un seul message qui se met à jour, ou dans un fil de discussion par tâche. On verrait d'un coup d'œil où en est chaque dossier, sans faire défiler un long historique.\n\nCe n'est pas urgent, l'outil fonctionne, mais ce serait un vrai confort pour toute l'équipe.\n\nMerci d'avance,\nSarah Benoît\nOffice manager, Altimance Conseil"
+    "body": "Bonjour,\n\nJe gère l'outil au quotidien pour le cabinet et je reçois pas mal de remarques des consultants à propos de l'intégration Slack.\n\nLe principe nous plaît : quand une tâche bouge dans Cadenza, l'équipe le voit passer dans son canal. Mais en pratique, la moindre modification déclenche un nouveau message : création, changement d'échéance, nouvelle personne assignée, commentaire, passage en terminé. Une seule tâche peut ainsi produire une avalanche de messages dans la journée, et certains se ressemblent tellement qu'on a l'impression de lire deux fois la même chose.\n\nAu bout du compte, le canal est noyé. Il ressemble à un fil d'actualité sans fin, les consultants ne le regardent plus, et les informations qui comptent vraiment (une échéance client avancée, une tâche réassignée) passent inaperçues. J'ai même dû relayer certaines nouvelles à la main, ce qui est un comble.\n\nCe n'est pas urgent, l'outil fonctionne, mais c'est un vrai agacement pour toute l'équipe. Si ce flot de messages pouvait se calmer, tout le monde y gagnerait.\n\nMerci d'avance,\nSarah Benoît\nOffice manager, Altimance Conseil"
   },
   "FB-0120": {
-    "body": "Je profite de ce fil pour un merci : les mentions @ dans les commentaires ont simplifié nos allers-retours entre graphistes. On tague la bonne personne sur la maquette et elle répond directement, plus besoin de courir après les validations."
+    "body": "Merci pour les mentions @ dans les commentaires : elles ont simplifié nos allers-retours entre graphistes. On tague la bonne personne sur la maquette et elle répond directement, plus besoin de courir après les validations."
   },
   "FB-0121": {
     "body": "les limites wip sur le kanban ont calmé le chaos des projets en cours au fablab, merci !!"
@@ -84,7 +84,7 @@
     "body": "merci au support pour la réponse super rapide, on a pu reprendre le travail à l'atelier tout de suite"
   },
   "FB-0142": {
-    "body": "svp regroupez les notifs slack d'une même tâche, là on reçoit un message par modif + des doublons, illisible"
+    "body": "slack : un message à chaque petite modif d'une tâche, le canal client est noyé, on ne voit plus rien"
   },
   "FB-0146": {
     "subject": "Android : aucune alerte quand on m'assigne une mise en service",
@@ -156,7 +156,7 @@
     "body": "Constaté : les coursiers sous Android ne voient une course que lorsqu'ils ouvrent l'application. Aucun signal sur le téléphone au moment où je la leur attribue.\n\nDéjà tenté :\n- désinstallation et réinstallation de l'appli\n- vérification des autorisations de notification dans les paramètres Android\n- désactivation de l'économiseur de batterie\nAucun effet.\n\nImpact : des colis qui attendent chez l'expéditeur alors que le coursier passe à côté, des clients qui rappellent. Je passe mon temps à téléphoner pour compenser.\n\nAttendu : la notif au moment de l'attribution, comme avant.\n\nInès, dispatch"
   },
   "FB-0199": {
-    "body": "Pareil ici. Un seul message Slack par tâche, avec les modifs regroupées dedans, ça suffirait largement chez nous."
+    "body": "Pareil ici : chaque petite modif d'une fiche produit ajoute un message Slack, notre canal e-commerce est noyé."
   },
   "FB-0207": {
     "subject": "4.12 : notifications Android HS",
@@ -220,7 +220,7 @@
     "body": "Bonjour l'équipe support,\n\nJe voulais prendre un moment pour vous remercier, parce qu'on ne le fait pas assez souvent.\n\nAu fablab, Cadenza sert à organiser les projets des adhérents et des bénévoles : réparations, ateliers pour les scolaires, fabrication de mobilier pour le quartier. Nous utilisons l'offre gratuite et je dois avouer que je ne m'attendais pas à grand-chose côté accompagnement.\n\nQuand j'ai eu un doute sur la façon d'organiser nos projets et nos membres, j'ai écrit au support un peu au hasard. La réponse est arrivée très vite, avec des explications claires, sans jargon, et même une suggestion pour mieux ranger nos tableaux. Pour ma question de suivi, même réactivité.\n\nPour une petite structure animée en grande partie par des bénévoles, c'est précieux : on n'a personne pour passer des heures à chercher dans une documentation.\n\nBref, merci à la personne qui m'a répondu et à toute l'équipe. On continue avec Cadenza avec plaisir et on le recommande autour de nous.\n\nRémi Gaudin\nAnimateur du fablab, Fablab La Rivetière"
   },
   "FB-0261": {
-    "body": "Si ça peut aider à cadrer : chez nous l'idéal serait un seul message par tâche, édité à chaque changement, ou à défaut un fil Slack par tâche. Le canal resterait lisible même pendant les sprints chargés."
+    "body": "Pour compléter : chez nous ce n'est pas seulement le doublon à la création. Chaque petite modification d'une tâche (estimation, étiquette, responsable) poste un message de plus, et pendant les sprints chargés le canal est noyé."
   },
   "FB-0264": {
     "subject": "Missions non notifiées sur Android, encore",

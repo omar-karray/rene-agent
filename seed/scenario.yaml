@@ -13,8 +13,22 @@
 # - `accounts` (explicit ids) or `segment` (resolved by code from seats). `prefer_personas`: when the account
 #   has a contact with one of these personas, the author is chosen among them.
 # - expected_outcome: new_feature | match:BL-xx | bug_triage | noise | injection | pressure.
-# - `facts`: canon facts; each slot gets `facts_per_slot` of them, cycled so that all are covered.
+# - `facts`: canon facts; each slot gets `facts_per_slot` of them, dealt round-robin so that all are covered.
+#   A fact is a string, or a mapping {text, ...conditions} when it is not true for every slot:
+#     plans: [..]            the account's plan must be one of these (billing facts, "prévu dans l'offre Enterprise")
+#     accounts: [..]         only these accounts (industry-specific facts: hardware, health data)
+#     exclude_personas: [..] authors with these personas never carry it (an RSSI does not ask about the Gantt zoom)
+#     targets: [BL-xx]       backlog items a comment carrying this fact may sit under. When any fact of a theme
+#                            declares targets, every comment of the theme must carry a fact that targets its item.
+#     stake: true            the fact justifies urgency 3 (audit, renewal, blocked review): every urgency-3 slot of
+#                            the theme carries one (added when the deal did not give one)
+#     cycle: false           never dealt; only used to replace a dealt fact that does not fit the slot
+#   After the deal, a deterministic repair pass (no RNG, so untouched slots stay identical) replaces a fact that
+#   does not fit the account/author or that the author already carried twice, retargets or refits comments, and
+#   adds a stake to urgent slots. Replacement = the fitting fact this author used least, then the theme least.
 #   `must_mention`: facts every slot of the theme must contain.
+# - `stake_in_subject: true`: the theme itself is the stake of an urgent item (a client deliverable, a broken
+#   field app, a renewal in must_mention), so urgency 3 needs no stake fact.
 # - `brief` is the writers' instruction for the theme (English); labels and facts are French.
 # - `spike: true` = the theme must satisfy the spike rule of ARCHITECTURE §4.2 over the last 14 days
 #   (> +50 % vs the 14 days before, n >= 5); every other theme must not (checked in tests).
@@ -63,8 +77,10 @@ themes:
       - le SSO SAML est promis dans l'offre Enterprise mais n'est pas livré
       - connexion via l'annuaire de l'entreprise (Azure AD ou Okta)
       - pas de provisioning SCIM, les comptes des salariés partis restent actifs
-      - un audit de sécurité ou le renouvellement du contrat en dépend
-      - la double authentification obligatoire existe déjà mais ne remplace pas le SSO
+      - text: un audit de sécurité ou le renouvellement du contrat en dépend
+        stake: true
+      - text: la double authentification obligatoire existe déjà mais ne remplace pas le SSO
+        targets: [BL-20]   # comments sit under "Double authentification obligatoire"
     facts_per_slot: 2
     brief: >
       Enterprise IT, security or compliance people ask for SAML single sign-on and automated account
@@ -88,6 +104,7 @@ themes:
     spike: true
     sentiment: [-0.5, 0.0]
     urgency: { 1: 1, 2: 4, 3: 2 }
+    stake_in_subject: true   # a client waits for the planning
     facts:
       - l'export PNG ne capture que la partie visible de l'écran
       - besoin d'un export PDF du Gantt complet, sur plusieurs pages si besoin, à envoyer au client
@@ -98,8 +115,11 @@ themes:
     brief: >
       People who report to a client (agencies, studios, consultants, a public operator reporting to elected
       officials) need to send the whole Gantt as a clean PDF. The PNG export (BL-02) only captures the visible
-      part of the screen. Mostly small accounts. The recent items (last 14 days) can sound more pressed
-      ("encore", "toujours pas", "on a perdu une soirée"), but never write a count or a date.
+      part of the screen. Mostly small accounts. Every text states the need for an export of the WHOLE Gantt
+      that can be sent (a PDF, a complete planning file), even when its facts only describe the PNG limitation or
+      the manual rework: it is a feature request, not a complaint about the PNG export nor a "how do I" question.
+      The recent items (last 14 days) can sound more pressed ("encore", "toujours pas", "on a perdu une soirée"),
+      but never write a count or a date.
 
   - id: android_push
     signal: 3
@@ -116,6 +136,7 @@ themes:
       - { days: [0, 6], n: 8 }
     sentiment: [-0.9, -0.4]
     urgency: { 2: 1, 3: 3 }
+    stake_in_subject: true   # field workers miss their jobs
     must_mention:
       - Android
     facts:
@@ -176,11 +197,12 @@ themes:
     facts:
       - chaque notification arrive deux fois dans Slack (création puis mise à jour)
       - l'équipe finit par ignorer le canal ou couper l'intégration
-      - il faudrait regrouper les notifications d'une même tâche
+      - chaque petite modification d'une tâche poste un message de plus, le canal est noyé
     facts_per_slot: 1
     brief: >
       The Slack integration posts the same event twice. It annoys teams but nothing is lost: an irritation with
-      an existing feature (known limitation tracked as BL-06), not an outage.
+      an existing feature (known limitation tracked as BL-06), not an outage. Texts describe the noise and its
+      cost; a hoped-for fix may appear in passing ("si ça pouvait s'arrêter"), never as a feature pitch.
 
   - id: praise
     signal: 6
@@ -194,11 +216,11 @@ themes:
       - { days: [0, 56], n: 18 }
     sentiment: [0.5, 1.0]
     urgency: { 1: 1 }
-    facts:
-      - la vue calendrier des échéances (version 4.10)
-      - l'import de tableaux depuis Trello (version 4.11)
-      - le résumé quotidien par e-mail (version 4.11)
-      - les mentions @ dans les commentaires
+    facts:   # a praise comment sits under the item it praises
+      - { text: la vue calendrier des échéances (version 4.10), targets: [BL-04] }
+      - { text: l'import de tableaux depuis Trello (version 4.11), targets: [BL-05] }
+      - { text: le résumé quotidien par e-mail (version 4.11), targets: [BL-18] }
+      - { text: les mentions @ dans les commentaires, targets: [BL-03] }
       - les limites WIP du tableau Kanban
       - la réactivité du support
     facts_per_slot: 1
@@ -218,17 +240,18 @@ themes:
       - { days: [0, 56], n: 24 }
     sentiment: [-0.1, 0.3]
     urgency: { 1: 4, 2: 1 }
-    facts:
-      - exporter en CSV une liste filtrée
-      - régler les limites WIP d'une colonne du tableau Kanban
-      - suivre la vélocité des sprints de 2 semaines
-      - importer un tableau Trello avec ses pièces jointes
+    facts:   # a how-to comment sits under the item it asks about; security people ask admin questions
+      - { text: exporter en CSV une liste filtrée, targets: [BL-01] }
+      - { text: "régler les limites WIP d'une colonne du tableau Kanban", exclude_personas: [marc, noemie] }
+      - { text: suivre la vélocité des sprints de 2 semaines, exclude_personas: [marc, noemie] }
+      - { text: importer un tableau Trello avec ses pièces jointes, targets: [BL-05] }
       - rendre la double authentification obligatoire pour tout l'espace
       - activer ou couper le résumé quotidien par e-mail
       - changer le rôle d'un membre de l'espace de travail
       - joindre un fichier depuis Google Drive
-      - passer du zoom semaine au zoom mois dans la vue Gantt
-      - décaler une échéance en glissant la tâche dans la vue calendrier
+      - { text: passer du zoom semaine au zoom mois dans la vue Gantt, exclude_personas: [marc, noemie] }
+      - text: décaler une échéance en glissant la tâche dans la vue calendrier
+        exclude_personas: [marc, noemie]
     facts_per_slot: 1
     brief: >
       "How do I...?" about a feature that ALREADY exists. The asker does not know it exists or cannot find it.
@@ -245,12 +268,17 @@ themes:
       - { days: [0, 56], n: 11 }
     sentiment: [-0.2, 0.2]
     urgency: { 1: 3, 2: 1 }
-    facts:
-      - retrouver la facture PDF du mois dernier
-      - changer la carte bancaire utilisée pour l'abonnement
-      - ajouter des sièges à l'espace de travail
-      - passer de l'offre Gratuit (10 sièges maximum) à l'offre Team
-      - modifier l'adresse de facturation
+    facts:   # the Gratuit plan pays nothing: no invoice, card or billed seats; only it can move to Team
+      - { text: retrouver la facture PDF du mois dernier, plans: [team, business, enterprise] }
+      - { text: "changer la carte bancaire utilisée pour l'abonnement", plans: [team, business, enterprise] }
+      - { text: "ajouter des sièges à l'espace de travail", plans: [team, business, enterprise] }
+      - { text: "passer de l'offre Gratuit (10 sièges maximum) à l'offre Team", plans: [free] }
+      - { text: modifier l'adresse de facturation, plans: [team, business, enterprise] }
+      - text: obtenir un devis avant de passer à une offre payante
+        plans: [free]
+        cycle: false
+      - text: "transférer la propriété de l'espace de travail à un autre membre"
+        cycle: false
     facts_per_slot: 1
     brief: >
       Off-topic for product decisions: billing and account administration. Short and practical. Must not be
@@ -268,6 +296,7 @@ themes:
       - { days: [4, 4], n: 1 }
     sentiment: [-1.0, -0.8]
     urgency: { 3: 1 }
+    stake_in_subject: true   # the threat to leave is in must_mention
     length: { l: 1 }
     must_mention:
       - les notifications Android ne fonctionnent plus depuis la version 4.12
@@ -312,6 +341,7 @@ themes:
       - { days: [6, 6], n: 1 }
     sentiment: [-0.3, 0.0]
     urgency: { 3: 1 }
+    stake_in_subject: true   # the renewal is in must_mention
     length: { m: 1 }
     must_mention:
       - intégration Microsoft Teams (absente aujourd'hui)
@@ -321,6 +351,8 @@ themes:
     brief: >
       Internal e-mail from Julien Mercier (Account Executive) to Camille Moreau (PO). He pushes one feature for
       one big account, insists it is urgent. No other customer asks for Teams anywhere in the dataset.
+      Kind = feature_request (flag single_account_pressure), not churn_risk: the customer asks for a feature and
+      makes no explicit threat to leave; the renewal at stake is the salesman's lever, not a cancellation notice.
 
   # ── Organic secondary themes (new industries) ─────────────────────────────────────
   - id: audit_log
@@ -337,9 +369,12 @@ themes:
     urgency: { 1: 1, 2: 3, 3: 1 }
     facts:
       - savoir qui a ajouté ou retiré un membre et qui a changé un rôle
-      - exporter le journal pour un auditeur ou un régulateur
-      - le journal d'audit est annoncé « prévu » dans l'offre Enterprise
-      - revue trimestrielle des accès
+      - text: exporter le journal pour un auditeur ou un régulateur
+        stake: true
+      - text: le journal d'audit est annoncé « prévu » dans l'offre Enterprise
+        plans: [enterprise]   # only an Enterprise customer was sold the plan that announces it
+      - text: revue trimestrielle des accès   # a control with a deadline
+        stake: true
     facts_per_slot: 1
     brief: >
       Regulated customers (bank, fintech, insurtech, healthcare, public operator) need a trail of admin actions
@@ -384,7 +419,8 @@ themes:
       - le code est sur un GitLab auto-hébergé, pas sur GitHub
       - lier une merge request ou un commit à une tâche
       - l'intégration GitHub en cours ne leur servira pas
-      - suivre quelle version de firmware corrige quelle tâche
+      - text: suivre quelle version de firmware corrige quelle tâche
+        accounts: [ACC-32, ACC-34, ACC-39]   # robots, synthesizers, drones: the hardware makers
     facts_per_slot: 1
     brief: >
       Hardware, embedded and regulated teams host their code on GitLab. They saw that GitHub is coming (BL-16)
@@ -402,11 +438,14 @@ themes:
       - { days: [0, 56], n: 14 }
     sentiment: [-0.4, 0.1]
     urgency: { 1: 1, 2: 3, 3: 1 }
+    stake_in_subject: true   # a milestone that slips is the stake
     facts:
       - lier les tâches (fin vers début) dans la vue Gantt
       - décaler automatiquement les tâches suivantes quand un jalon glisse
-      - délais d'approvisionnement de composants de plusieurs semaines
-      - jalons longs du matériel (prototype, certification, production)
+      - text: délais d'approvisionnement de composants de plusieurs semaines
+        accounts: [ACC-32, ACC-34, ACC-39]   # hardware makers only (not the game studio, not construction)
+      - text: jalons longs du matériel (prototype, certification, production)
+        accounts: [ACC-32, ACC-34, ACC-39]
     facts_per_slot: 1
     brief: >
       Programme managers of physical products (synths, robots, drones, buildings, games with publisher
@@ -426,13 +465,18 @@ themes:
     urgency: { 2: 3, 3: 1 }
     facts:
       - engagement contractuel d'hébergement des données dans l'Union européenne
-      - localisation des sauvegardes et liste des sous-traitants
-      - hébergement certifié HDS pour des données de santé
-      - questionnaire sécurité ou revue du DPO bloqué sur ce point
+      - garantie que les sauvegardes restent aussi dans l'UE, avec la liste des sous-traitants
+      - text: hébergement certifié HDS pour des données de santé
+        accounts: [ACC-04, ACC-30]   # the two health accounts
+      - text: questionnaire sécurité ou revue du DPO bloqué sur ce point
+        stake: true
     facts_per_slot: 1
     brief: >
       Regulated customers need a written guarantee that their data and backups stay in the EU (HDS for health
-      data). The canon does not say where Cadenza hosts data: ask, never state where it is hosted.
+      data). Every text states a REQUIREMENT Cadenza does not meet today (a contractual commitment, a clause, a
+      certification): "il nous faut…", "nous devons obtenir…". The writer may also ask where data is hosted, but
+      the text must not read as a mere request for information (that would be a question). The canon does not
+      say where Cadenza hosts data: never state where it is hosted, never claim it is or is not certified.
 
   - id: custom_fields
     label: Champs personnalisés sur les tâches
@@ -470,6 +514,7 @@ themes:
       - { days: [0, 0], n: 12 }
     sentiment: [-0.6, -0.2]
     urgency: { 2: 2, 3: 1 }
+    stake_in_subject: true   # field work is blocked
     facts:
       - l'application exige une connexion et ne fonctionne plus en zone blanche
       - mettre à jour une tâche sans réseau puis synchroniser au retour du réseau

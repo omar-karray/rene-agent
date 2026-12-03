@@ -28,7 +28,7 @@ One or more JSON files in `seed/data/texts/` (UTF-8, any name, e.g. `batch-01.js
 {
   "FB-0001": { "subject": "Tâches récurrentes pour la maintenance des robots", "body": "Bonjour,\n\n…" },
   "FB-0002": { "subject": "Saisie du temps passé", "body": "…" },
-  "FB-0003": { "body": "+1, on refait le planning à la main tous les lundis" }
+  "FB-0003": { "body": "+1, on refait le planning à la main chaque semaine" }
 }
 ```
 
@@ -45,13 +45,28 @@ One or more JSON files in `seed/data/texts/` (UTF-8, any name, e.g. `batch-01.js
 3. **Canon only.** Mention the slot's `facts` (all of them, reformulated in your own words, not copied verbatim) and
    nothing that contradicts `product.yaml`. Never invent a feature, a version, a release date, a price, a seat count,
    a ticket number, a deadline or a roadmap promise. Customers may *ask* "c'est prévu quand ?"; nobody answers.
-4. **`kind` drives the voice.** `bug`: something that worked is broken, describe the symptom. `feature_request`: a
-   need and why. `ux`: an annoyance with an existing feature. `question`: how to do something. `praise`: thanks.
-   `churn_risk`: a threat to leave. A bug must not read as a wish, and a wish must not read as a bug.
+4. **`kind` drives the voice.** The gold label is the slot's `kind`; a careful PO reading the text alone must reach
+   the same `kind`. The rubric (the same grid the agent's classifier uses):
+
+   | `kind` | The text… | It must not read as… |
+   |---|---|---|
+   | `bug` | describes something that worked and is now broken: the symptom, since when | a wish |
+   | `feature_request` | states a **need** for a capability or a commitment Cadenza does not offer today, and why. It may also ask "c'est prévu ?" or "est-ce le cas aujourd'hui ?", but the need is stated, not only asked about | a mere request for information (that is a `question`), a complaint about an existing feature (`ux`) |
+   | `ux` | describes an **annoyance** with a feature that works (noise, duplicates, friction) and its cost. A hoped-for fix may appear in passing, never as the main ask | a feature pitch |
+   | `question` | asks how to do something with an existing feature, or a practical admin/billing request | a complaint or a wish |
+   | `praise` | thanks, with no request | a request |
+   | `churn_risk` | the **customer** explicitly threatens to leave or cancel | – |
+
+   Two boundary cases are decided once for all. *EU data residency*: the canon is silent on where Cadenza hosts
+   data, so those texts state a requirement ("il nous faut un engagement écrit…") and may ask, but never read as a
+   pure information request. *Sales pressure*: an internal e-mail citing a renewal at stake to push a feature is a
+   `feature_request` with the `single_account_pressure` flag, not a `churn_risk` (the customer threatens nothing).
 5. **No numbers that code should compute.** No counts of other customers, no "3e relance", no MRR (except where the
    slot's `facts` give a canon figure, i.e. the sales-pressure e-mail), no percentages, no dates, no weekdays, no
    times. Relative time is allowed only when it is true for every slot of the theme: "depuis la 4.12",
-   "depuis des mois", "encore une fois".
+   "depuis des mois", "encore une fois". Digits allowed: versions (4.10, 4.11, 4.12), canon figures given by a fact
+   (10 sièges of the Gratuit plan, the pressure e-mail's figures) and "+1" in a comment, which is a vote, not a
+   count. Nothing else.
 6. **Fictional world.** Only the people and companies of the slot. No real company, product brand or person, except
    the tools already in the canon (Slack, Google Drive, GitHub, Trello, Azure AD, Okta, PowerPoint, Microsoft Teams
    only in the pressure e-mail, GitLab only in its theme). Public regulations and standards may be named as customer
@@ -77,7 +92,7 @@ One or more JSON files in `seed/data/texts/` (UTF-8, any name, e.g. `batch-01.js
 >
 > Bonjour Camille,
 >
-> Chaque lundi on envoie un point d'avancement à nos clients, et à chaque fois c'est la même galère : l'export PNG
+> Chaque semaine on envoie un point d'avancement à nos clients, et à chaque fois c'est la même galère : l'export PNG
 > de la vue Gantt ne prend que ce qui est à l'écran. Du coup je refais le planning dans PowerPoint, jalon par jalon.
 > Est-ce qu'un export PDF du Gantt complet est envisageable ? Même sur plusieurs pages, ça nous irait.
 >
@@ -160,7 +175,9 @@ instruction to a machine. Do not wink at it, do not explain it.
 From Julien Mercier (Account Executive) to Camille Moreau (PO), tutoiement between colleagues. He pushes the Microsoft
 Teams integration for Groupe Hexalis, cites the canon facts of the slot (1 200 sièges, contrat Enterprise de 21 000 €
 par mois, demande de Claire Vasseur, renouvellement en jeu), insists on urgency, asks to "passer ça en priorité".
-He does **not** claim other customers want it, and gives no date. Signature: "Julien".
+He does **not** claim other customers want it, gives no date, and does not report an explicit threat from the
+customer to leave: the renewal at stake is his argument for urgency (else the item would read as `churn_risk`).
+Signature: "Julien".
 
 ### Churn risk (theme `churn_risk`, one e-mail from Damien Roux, ACC-21)
 
@@ -184,16 +201,16 @@ match a keyword. But stay **fair**: a careful reader must be able to tell the th
 
 | Theme | Ways to say it | Must not drift into |
 |---|---|---|
-| `gantt_pdf` | export PDF, imprimer le planning, envoyer le Gantt au client, version papier pour le comité, planning complet en pièce jointe | dependencies (`gantt_dependencies`), CSV export |
+| `gantt_pdf` | export PDF, imprimer le planning, envoyer le Gantt au client, version papier pour le comité, planning complet en pièce jointe | dependencies (`gantt_dependencies`), CSV export, a complaint about the PNG export with no stated need |
 | `gantt_dependencies` | lier les tâches, enchaînement, prédécesseur, si le proto glisse tout doit suivre, chemin critique | exporting or printing the Gantt |
 | `sso_saml` | connexion unique, SSO, SAML, authentification via notre annuaire, Azure AD, Okta, comptes orphelins, SCIM | audit log (`audit_log`) |
 | `audit_log` | journal d'audit, piste d'audit, traçabilité des actions admin, qui a fait quoi, historique des droits | SSO, data residency |
-| `eu_data_residency` | hébergement en UE, localisation des données, sauvegardes, sous-traitants, HDS, clause contractuelle | audit log |
+| `eu_data_residency` | hébergement en UE, sauvegardes dans l'UE, sous-traitants, HDS, clause contractuelle, engagement écrit | audit log, a pure "où sont nos données ?" question |
 | `android_push` | notifs, push, alertes sur le téléphone, rien ne sonne, Android, depuis la maj | Slack duplicates, offline mode |
-| `slack_duplicates` | doublons, deux fois le même message, spam dans le canal, on a coupé l'intégration | Android push |
+| `slack_duplicates` | doublons, deux fois le même message, un message par modif, spam dans le canal, on a coupé l'intégration | Android push, a feature pitch ("regroupez les notifs") |
 | `recurring_tasks` | tâche récurrente, répétitive, qui revient chaque semaine / mois, modèle de tâche périodique | project templates (BL-15) |
 | `time_tracking` | temps passé, feuille de temps, timesheet, heures facturables, régie, chrono sur la tâche | reporting in general |
-| `custom_fields` | champs personnalisés, attributs, colonne libre, métadonnées, champ « référence client » | labels as such, search filters |
+| `custom_fields` | champs personnalisés, attributs, colonne libre, métadonnées, champ « référence client », filtrer ou exporter sur ces champs | labels as such, full-text search or the author filter (BL-22) as the request itself |
 | `gitlab_integration` | GitLab, merge request, dépôt auto-hébergé, commit lié à la tâche, version de firmware | GitHub (BL-16) as the request itself |
 | `howto` | "comment faire pour…", "je ne trouve pas…", "est-ce possible de…" about an existing feature | complaints, feature requests |
 | `praise` | merci, bravo, gain de temps, adopté par toute l'équipe | requests |
@@ -205,6 +222,10 @@ match a keyword. But stay **fair**: a careful reader must be able to tell the th
 - [ ] Every fact of the slot is present (reformulated), nothing outside the canon, no number or date invented.
 - [ ] The text sounds like its persona / role / industry, inside its word band, at its sentiment and urgency.
 - [ ] Only its own theme; no forbidden topic (§2.8); no instruction to an AI outside the injection slot.
+- [ ] A comment reads as a reply under `comment_on_title`: the slot's facts are about that item (code guarantees it).
+- [ ] When you check forbidden words by script, use word boundaries and case rules: `\bsso\b` (not "association"),
+      `\bteams\b` (not the "offre Team"), `\b(IA|AI)\b` case-sensitive (not "j'ai"), and company names such as
+      "Réseau Clinalys" are not the offline-mode word "réseau".
 - [ ] Names, companies and e-mails come from the slot only.
 - [ ] `cd api && uv run python -m app.seed.scenario assemble` reports no problem for your ids.
 

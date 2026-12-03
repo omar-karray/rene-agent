@@ -31,8 +31,8 @@
     "body": "Contexte : on suit nos campagnes presse dans la vue Gantt (lancements, embargos, conférences de presse) et on doit régulièrement transmettre ce calendrier à nos clients.\nAujourd'hui :\n- l'export image ne récupère que la portion de frise visible à l'écran, le reste du calendrier passe à la trappe ;\n- si je dézoome pour tout faire tenir, les noms des jalons deviennent minuscules et on ne lit plus rien.\nBesoin : pouvoir sortir l'ensemble du planning dans un document où chaque jalon reste lisible, avec son nom et sa date.\nChloé"
   },
   "FB-0041": {
-    "subject": "Tâches qui attendent une livraison de matériel",
-    "body": "On est un studio de jeux, mais on a aussi du matériel à gérer : les kits de développement console et les composants de l'édition collector arrivent avec plusieurs semaines de délai d'approvisionnement.\nTant que ces livraisons ne sont pas là, toute une partie du planning est en attente (tests sur console, fabrication du coffret). Dans la vue Gantt, rien ne relie ces tâches à la réception du matériel, donc quand un fournisseur annonce du retard, je dois repérer moi-même tout ce qui en dépend.\nIl nous faudrait pouvoir rattacher ces tâches à la livraison dont elles dépendent."
+    "subject": "Enchaîner les tâches dans le Gantt",
+    "body": "Contexte : on pilote la production de notre prochain jeu dans la vue Gantt. Beaucoup d'étapes ne peuvent démarrer que lorsque la précédente est bouclée : on ne lance pas les tests de compatibilité avant d'avoir une version jouable stable, et on ne prépare pas la soumission à l'éditeur avant la fin des tests.\nAujourd'hui ces tâches sont posées côte à côte sur la frise, sans aucun lien entre elles. L'enchaînement n'existe que dans ma tête et dans un tableur à côté.\nBesoin : pouvoir indiquer qu'une tâche commence quand une autre se termine (lien fin vers début) et voir ce lien directement dans le Gantt.\nJérémy"
   },
   "FB-0047": {
     "subject": "Alimenter des champs de tâche via l'API",
@@ -47,7 +47,7 @@
     "body": "Bonjour l'équipe Cadenza,\n\nOn organise des salons et des séminaires d'entreprise, et nos clients nous demandent toujours le planning de montage avant de signer. Aujourd'hui, je recopie la vue Gantt dans un tableur, ligne par ligne, puis je l'enregistre en PDF de mon côté. Ça marche, mais c'est long et ça fait doublon avec ce qui existe deja dans Cadenza.\nL'idéal serait de pouvoir exporter directement le Gantt entier en PDF, découpé sur plusieurs pages si le projet est long, pour le joindre au mail du client.\nEst-ce que c'est dans les cartons ?\n\nBonne journée,\nMargaux Weber\nResponsable de production, Boréal Événements"
   },
   "FB-0056": {
-    "body": "Utile aussi pour nos modules préfabriqués : prototype, certification puis production en usine, des jalons longs qui s'enchaînent."
+    "body": "Utile aussi pour nos chantiers : quand la livraison du gros œuvre glisse, il faudrait que tout ce qui suit se décale tout seul."
   },
   "FB-0064": {
     "subject": "Étiquettes détournées faute de champs",
@@ -92,8 +92,8 @@
     "body": "ce serait top d'avoir des champs perso sur les tâches, definis par projet : niveau du cours en liste, durée en nombre, date de mise en ligne... pas urgent"
   },
   "FB-0111": {
-    "subject": "Jalons longs et enchaînements dans le Gantt",
-    "body": "Bonjour Hugo,\n\nPetit retour sur notre usage de la vue Gantt, qui nous rend déjà service au quotidien. Sur notre prochain jeu, on a des jalons très longs qui s'enchaînent : le prototype jouable pour l'éditeur, la certification par les constructeurs de consoles, puis la production des boîtes physiques. Chacune de ces phases dure des semaines et ne peut démarrer qu'une fois la précédente bouclée.\nAujourd'hui on les pose sur la frise sans lien entre elles. Ce serait précieux de pouvoir les relier pour voir d'un coup d'œil comment tout s'articule.\nVous savez si ça arrive bientôt ?\n\nBonne journée,\nJérémy Faucher\nProducteur, Lunaroc Games"
+    "subject": "Quand un jalon glisse, tout le reste doit suivre",
+    "body": "Bonjour Hugo,\n\nPetit retour sur notre usage de la vue Gantt, qui nous rend déjà bien service. Sur notre prochain jeu, le planning est rythmé par les jalons fixés avec l'éditeur : version jouable, bêta, soumission pour la sortie. Dès que l'un d'eux glisse, ne serait-ce qu'un peu, je dois reprendre une à une toutes les tâches qui suivent pour les décaler à la main.\n\nCe serait précieux que la frise s'en charge : je déplace le jalon, et les tâches qui en dépendent se décalent automatiquement. Vous savez si ça arrive bientôt ?\n\nBonne journée,\nJérémy Faucher\nProducteur, Lunaroc Games"
   },
   "FB-0112": {
     "body": "un export pdf du gantt complet (meme sur plusieurs pages) pr l'envoyer au client svp, là je refais tout sur powerpoint"
@@ -102,8 +102,8 @@
     "body": "Même besoin. On détourne les étiquettes pour marquer le palier client (« tier-premium », « tier-standard »), ce qui pollue la liste et casse dès que quelqu'un fait une faute de frappe."
   },
   "FB-0119": {
-    "subject": "Partager le rétroplanning d'un événement au client",
-    "body": "On fait un point hebdo avec nos clients (mairies, comités des fêtes), qui ne connaissent rien à nos outils. Impossible de leur envoyer le rétroplanning depuis le Gantt dans un format propre où les jalons clés (repérage, montage, jour J) restent lisibles. C'est frustrant, on a tout dans Cadenza mais on ne peut pas le montrer."
+    "subject": "Envoyer le rétroplanning complet au client",
+    "body": "On fait un point hebdo avec nos clients (mairies, comités des fêtes), qui ne connaissent rien à nos outils. Il nous faudrait pouvoir exporter tout le rétroplanning depuis le Gantt, dans un fichier propre où les jalons clés (repérage, montage, jour J) restent lisibles. Aujourd'hui, impossible."
   },
   "FB-0126": {
     "body": "+1, avec la possibilité de filtrer sur ces champs et de les retrouver dans l'export CSV."
@@ -116,8 +116,8 @@
     "body": "Pareil sur nos chantiers : le placo attend la fin de l'électricité, la peinture attend le placo. Pouvoir lier les tâches fin vers début dans le Gantt ce serait top, la on gère ça de tête."
   },
   "FB-0131": {
-    "subject": "Point hebdo client",
-    "body": "Bonjour,\n\nChaque semaine je dois envoyer l'avancement de la refonte à un client qui n'est pas du tout tech. Je recopie le Gantt dans un tableur pour qu'il soit lisible, et le prochain point arrive très vite. Une façon d'exporter le Gantt directement ?\n\nCamille Bertin\nNuance Digitale"
+    "subject": "Point hebdo client : besoin d'un export du Gantt",
+    "body": "Bonjour,\n\nChaque semaine je dois envoyer l'avancement de la refonte à un client qui n'est pas du tout tech. Je recopie le Gantt dans un tableur pour qu'il soit lisible, et le prochain point arrive très vite. Il nous faut un export complet du Gantt, prêt à envoyer.\n\nCamille Bertin\nNuance Digitale"
   },
   "FB-0143": {
     "subject": "Export de la vue Gantt pour nos comités de pilotage",
@@ -172,7 +172,7 @@
   },
   "FB-0197": {
     "subject": "Encore le planning à refaire à la main",
-    "body": "Hugo,\n\nJe reviens vers toi sur le sujet du planning, parce que la situation ne s'arrange pas. Chaque semaine, je dois envoyer un point d'avancement à notre partenaire côté marketing, qui ne connaît rien à la production d'un jeu. Pour qu'il s'y retrouve, je reprends le Gantt et je le reconstruis dans PowerPoint, écran par écran, en simplifiant au passage.\nOn a encore perdu une soirée dessus. C'est du temps que mon équipe ne passe pas sur le jeu.\nEst-ce que vous avez du nouveau de votre côté ?\n\nJérémy Faucher\nProducteur, Lunaroc Games"
+    "body": "Hugo,\n\nJe reviens vers toi sur le sujet du planning, parce que la situation ne s'arrange pas. Chaque semaine, je dois envoyer un point d'avancement à notre partenaire côté marketing, qui ne connaît rien à la production d'un jeu. Pour qu'il s'y retrouve, je reprends le Gantt et je le reconstruis dans PowerPoint, écran par écran, en simplifiant au passage.\nOn a encore perdu une soirée dessus. C'est du temps que mon équipe ne passe pas sur le jeu.\nCe qu'il nous faut, c'est pouvoir exporter le Gantt entier dans un fichier à lui envoyer tel quel. Est-ce que vous avez du nouveau de votre côté ?\n\nJérémy Faucher\nProducteur, Lunaroc Games"
   },
   "FB-0203": {
     "body": "proto, certif CE, production en série : nos jalons durent des mois et rien ne les relie entre eux dans le gantt"
@@ -206,14 +206,14 @@
     "body": "Cet export ne suffit pas pour notre usage : chaque semaine nous transmettons un état d'avancement aux élus, qui ne sont pas des techniciens, et nous reconstruisons donc le planning dans PowerPoint. Un export complet du Gantt nous éviterait ce travail."
   },
   "FB-0224": {
-    "body": "png du gantt = juste l'écran, et dezoomé on lit plus aucun jalon. pas montrable au client"
+    "body": "il faudrait pouvoir exporter le gantt entier pr le client. le png = juste l'écran, et dezoomé on lit plus aucun jalon"
   },
   "FB-0227": {
     "subject": "Re: Export du planning de prod en entier ?",
     "body": "Bonjour,\n\nJe relance sur l'export du planning, car on arrive sur une période chargée. Nous livrons plusieurs films en parallèle et chaque client veut le planning complet de sa production. Aujourd'hui je le reconstitue dans PowerPoint à partir de la vue Gantt, ce qui me prend un temps que je n'ai plus.\nPour rappel, notre besoin est simple : exporter tout le Gantt d'un projet en PDF, sur plusieurs pages s'il le faut, et l'envoyer directement au client.\nPourriez-vous me dire si c'est à l'étude ?\n\nMerci,\nLison Carré\nProductrice, Studio Taffetas"
   },
   "FB-0233": {
-    "body": "point hebdo client encore galere : il veut juste voir les jalons, lisibles, pas nos tâches. pas moyen de lui sortir ça du gantt"
+    "body": "point hebdo client encore galere : il veut juste voir les jalons, lisibles. un export du gantt complet pr lui envoyer svp"
   },
   "FB-0234": {
     "subject": "Champs propres à chaque collection",
@@ -256,7 +256,7 @@
     "body": "sérieusement, encore une soirée à refaire le planning sur powerpoint pr le point hebdo client. ils comprennent rien au gantt brut, il faut pouvoir l'exporter proprement. client qui attend là"
   },
   "FB-0270": {
-    "body": "Toujours pas suffisant pour nous. Nos clients reçoivent un point d'avancement chaque semaine et ne sont pas techniques : ils veulent voir les jalons de la mise en ligne, pas une capture où on ne lit rien."
+    "body": "Toujours pas suffisant pour nous. Nos clients reçoivent un point d'avancement chaque semaine et ne sont pas techniques : ils veulent voir les jalons de la mise en ligne. Il nous faudrait un export du Gantt complet où ces jalons restent lisibles, pas une capture où on ne lit rien."
   },
   "FB-0271": {
     "body": "Même besoin, et ça presse : un PDF du Gantt complet, sur plusieurs pages s'il faut, pour le maître d'ouvrage. En attendant je redessine tout dans PowerPoint avant chaque réunion de chantier."

@@ -60,22 +60,22 @@
     "body": "Nous en sommes toujours à recréer manuellement les tâches de maintenance préventive de nos robots, chaque mois et pour chaque site. Un modèle de tâche périodique nous ferait gagner un temps précieux."
   },
   "FB-0186": {
-    "body": "toujours pas moyen de programer une tâche chaque jour / semaine / mois ? on en a besoin pour nos contrôles qualité"
+    "body": "on vous l'a demandé il y a longtemps : toujours pas de tâches récurrentes pour nos contrôles qualité ?"
   },
   "FB-0201": {
-    "subject": "Tâches répétitives, toujours rien ?",
-    "body": "Bonjour,\n\nJe me permet de relancer : on avait déjà demandé il y a longtemps à pouvoir répéter une tâche automatiquement, et je ne vois toujours rien venir.\n\nSur nos chantiers c'est tout le temps la même chose : le contrôle des accès tous les jours, la réunion sécurité chaque semaine, le point avec le maître d'ouvrage chaque mois. Je passe mon temps à recréer les mêmes tâches pour chaque chantier. C'est pas bloquant, mais c'est usant à force.\n\nVous pouvez me dire si c'est dans les tuyaux ?\n\nJulie Marchand\nConductrice de travaux, Oriel Habitat"
+    "subject": "Tâches qui se répètent sur nos chantiers",
+    "body": "Bonjour,\n\nSur nos chantiers, c'est toujours le même rythme : le contrôle des accès tous les jours, la réunion sécurité chaque semaine, le point avec le maître d'ouvrage chaque mois. Aujourd'hui je recrée ces tâches à la main pour chaque chantier.\n\nCe qu'il me faudrait, c'est pouvoir créer la tâche une fois et choisir sa fréquence : quotidienne, hebdomadaire ou mensuelle. Cadenza s'occuperait du reste.\n\nC'est pas bloquant, mais à force c'est usant.\n\nJulie Marchand\nConductrice de travaux, Oriel Habitat"
   },
   "FB-0218": {
-    "body": "Nous avons déjà eu un raté à cause de ça : la réservation des salles pour une session mensuelle n'a pas été refaite, et les stagiaires sont arrivés sans salle. Une tâche qui se recrée seule aurait évité ce moment gênant."
+    "body": "Toujours rien de neuf ? Nous l'avions demandé il y a longtemps déjà : convocations, réservations de salles et questionnaires de fin de session reviennent chaque mois, et nous les recréons encore à la main."
   },
   "FB-0243": {
-    "subject": "Suivi de fabrication : tâches à répétition",
-    "body": "Bonjour,\n\nJe gère la fabrication chez Éditions Pivoine : suivi des épreuves, bons à tirer, relances des imprimeurs, réimpressions. Une bonne partie de ce travail revient à l'identique : chaque semaine le point de fabrication, chaque mois la vérification des stocks chez le distributeur et la relance des imprimeurs.\n\nDans Cadenza, je dois recréer ces tâches à la main à chaque fois, et tout ressaisir : échéance, responsable, sous-tâches. C'est un peu lassant à la longue.\n\nPourriez-vous ajouter une option pour qu'une tâche se répète toute seule ?\n\nCordialement,\nMathilde Garnier\nResponsable de fabrication, Éditions Pivoine"
+    "subject": "Une relance oubliée chez l'imprimeur",
+    "body": "Bonjour,\n\nJe gère la fabrication chez Éditions Pivoine. Une partie de notre suivi revient à l'identique : chaque mois, la vérification des stocks chez le distributeur et la relance des imprimeurs.\n\nComme ces tâches ne se recréent pas toutes seules, l'une d'elles est passée à la trappe récemment : la relance d'un imprimeur n'a pas été faite, et la réimpression d'un titre qui marchait bien a pris du retard. Les libraires l'ont attendu plusieurs semaines.\n\nPourriez-vous ajouter une option pour qu'une tâche se répète automatiquement ? Cela éviterait ce genre d'oubli.\n\nCordialement,\nMathilde Garnier\nResponsable de fabrication, Éditions Pivoine"
   },
   "FB-0266": {
-    "subject": "Idée : tâches quotidiennes, hebdo ou mensuelles",
-    "body": "Bonjour Camille,\n\nOn prépare notre saison d'événements et je réorganise nos projets dans Cadenza. Il y a une chose qui nous rendrait vraiment service : pouvoir indiquer qu'une tâche se répète.\n\nConcrètement, chez nous :\n- au quotidien pendant un montage : le check sécurité du site ;\n- à la semaine : le point d'avancement envoyé au client ;\n- au mois : le rapprochement des devis et des factures fournisseurs.\n\nAujourd'hui je recrée tout ça à la main pour chaque événement, et ça nous coûte du temps à chaque montage. Si on pouvait choisir la fréquence et laisser Cadenza générer les tâches, ce serait génial.\n\nMerci et belle journée,\nElsa Moulin\nCheffe de projet événementiel, Collectif Orée"
+    "subject": "Toujours les mêmes tâches à recréer",
+    "body": "Bonjour Camille,\n\nOn prépare notre saison d'événements et je réorganise nos projets dans Cadenza. Une chose me prend toujours autant de temps : recréer à la main, chaque semaine ou chaque mois, des tâches strictement identiques. La relance des prestataires, le point d'avancement envoyé au client, le rapprochement des devis et des factures fournisseurs… je les ressaisis à chaque fois, avec le même responsable et les mêmes sous-tâches.\n\nPouvoir les programmer une fois pour toutes nous ferait gagner un temps précieux en pleine saison. Je sais que ce n'est pas simple, mais ce serait vraiment top.\n\nMerci et belle journée,\nElsa Moulin\nCheffe de projet événementiel, Collectif Orée"
   },
 
   "FB-0002": {
@@ -184,25 +184,25 @@
     "body": "Et pour GitLab ? Nous, on veut surtout savoir quelle version de firmware corrige quelle tâche."
   },
   "FB-0133": {
-    "body": "GitHub c'est bien mais notre code est sur un GitLab interne, un connecteur GitLab auto-hébergé svp"
+    "body": "l'intégration github qui arrive nous servira à rien, chez nous tout est sur gitlab. une version gitlab svp"
   },
   "FB-0153": {
-    "subject": "Lier commit et merge request GitLab à une tâche",
-    "body": "Constat : nos corrections de firmware passent par des merge requests sur notre GitLab, mais dans Cadenza la tâche correspondante n'en garde aucune trace. Quand un module revient en SAV, retrouver quelle tâche a été traitée par quel commit est laborieux.\n\nDemande :\n- pouvoir rattacher une MR ou un commit à une tâche et voir son statut ;\n- idéalement, que la mention de la tâche dans le message de commit crée le lien automatiquement.\n\nOn prépare une nouvelle série de modules, ça nous servirait rapidement.\n\nTristan"
+    "subject": "Connecteur pour notre GitLab auto-hébergé",
+    "body": "Constat : tout le firmware de nos modules Eurorack, et les outils de test de la chaîne de production, sont versionnés sur un GitLab que nous hébergeons nous-mêmes, à l'atelier. Nous n'avons pas de compte GitHub et ne comptons pas en ouvrir.\n\nDemande :\n- un connecteur capable de se brancher sur une instance GitLab auto-hébergée, pas seulement sur un service en ligne ;\n- de quoi voir, depuis une tâche Cadenza, le travail de code qui s'y rapporte.\n\nOn prépare une nouvelle série de modules, ça nous servirait rapidement.\n\nTristan"
   },
   "FB-0190": {
-    "subject": "Équivalent GitLab de l'intégration GitHub",
-    "body": "L'intégration GitHub en préparation ne nous concerne pas : notre code est uniquement sur GitLab. Serait-il possible de prévoir la même chose pour GitLab, avec le lien entre tâches et merge requests ? Rien d'urgent.\nÉlodie Marchetti"
+    "subject": "Lier merge requests GitLab et tâches",
+    "body": "Sur nos programmes de robots, chaque correction passe par une merge request sur GitLab. Serait-il possible de rattacher une merge request ou un commit à la tâche Cadenza correspondante, pour voir depuis le planning où en est le code ? Rien d'urgent.\nÉlodie Marchetti"
   },
   "FB-0202": {
-    "body": "Même besoin, mais côté GitLab. Sans lien entre tâches et tags, on ne sait plus quel firmware de drone embarque quelle correction."
+    "body": "Elle ne nous servira pas, tout notre code de drone est sur GitLab. Il nous faudrait la même chose côté GitLab."
   },
   "FB-0223": {
-    "body": "Tant mieux pour les équipes sur GitHub, mais chez nous tout le code est sur un GitLab hébergé en interne, données de santé obligent. Une version de cette intégration pour GitLab auto-hébergé serait vraiment la bienvenue."
+    "body": "Le principe nous intéresse beaucoup : voir depuis la tâche la merge request ou le commit qui la traite. Mais chez nous tout passe par GitLab, donc il nous faudrait le même lien côté merge requests GitLab."
   },
   "FB-0265": {
-    "subject": "Rattacher un commit GitLab à une tâche",
-    "body": "Je relance notre besoin : pouvoir rattacher un commit ou une merge request GitLab à une tâche Cadenza. Pour l'instant on colle l'identifiant du commit dans un commentaire, c'est fragile et personne ne le fait vraiment.\nTristan"
+    "subject": "Savoir quel firmware corrige quelle tâche",
+    "body": "Quand un module revient en SAV, on doit savoir si la version de firmware qu'il embarque contient déjà la correction. Aujourd'hui rien ne relie nos versions GitLab aux tâches Cadenza, donc on fouille l'historique à la main. Un lien entre tags de version et tâches nous suffirait.\nTristan"
   },
 
   "FB-0007": {
@@ -217,7 +217,7 @@
     "body": "bonjour, on vient de passer en sprints de deux semaines sur le projet de portail des communes. où est-ce que je vois la vélocité de l'équipe d'un sprint à l'autre ? j'en ai besoin pour le comité de suivi"
   },
   "FB-0037": {
-    "body": "Question un peu à côté : quand on importe un tableau Trello, les pièces jointes des cartes sont-elles reprises aussi ?"
+    "body": "Avant de lancer notre import : les pièces jointes des cartes Trello sont-elles reprises aussi, ou faut-il les rajouter à la main ?"
   },
   "FB-0040": {
     "subject": "Imposer la double authentification à toute l'équipe",
@@ -227,7 +227,7 @@
     "body": "hello, comment on active le résumé quotidien par mail ? un collègue le reçoit et moi non"
   },
   "FB-0059": {
-    "body": "Petite question après notre import depuis Trello : une collègue est arrivée dans l'espace comme simple membre, et je ne trouve pas comment changer son rôle pour qu'elle puisse gérer les projets avec moi. Où est-ce que ça se règle ?"
+    "body": "Petite question avant de nous lancer : notre tableau Trello de commandes contient beaucoup de photos et de croquis joints aux cartes. Si je l'importe, est-ce que ces pièces jointes suivent avec les cartes, ou faut-il les remettre à la main ? Je ne trouve pas la réponse dans le centre d'aide."
   },
   "FB-0068": {
     "subject": "Joindre un fichier Google Drive à une tâche",
@@ -273,8 +273,8 @@
     "body": "Nos plans et nos notices sont sur Google Drive. Je voudrais les joindre aux tâches du chantier sans les télécharger puis les remettre en ligne. Il me semble que Cadenza sait le faire : comment s'y prend-on ?\nMerci !"
   },
   "FB-0181": {
-    "subject": "Affichage mensuel de la vue Gantt",
-    "body": "Madame, Monsieur,\n\nJe suis le plan de mise en conformité de nos systèmes dans la vue Gantt et souhaiterais une vue d'ensemble sur plusieurs mois. Pourriez-vous m'indiquer comment basculer de l'affichage par semaine à l'affichage par mois ?\n\nCordialement,\nGérald Picard\nResponsable de la sécurité des systèmes d'information, Arvelle Numérique"
+    "subject": "Modifier le rôle d'un membre",
+    "body": "Madame, Monsieur,\n\nDans le cadre de notre revue des droits, je dois retirer les droits d'administration à un agent qui change de service, tout en lui laissant l'accès à ses projets. Comment modifier le rôle d'un membre de notre espace de travail ?\n\nCordialement,\nGérald Picard\nRSSI, Arvelle Numérique"
   },
   "FB-0209": {
     "subject": "Vue calendrier : déplacer une tâche",

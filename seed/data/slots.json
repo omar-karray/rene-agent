@@ -815,7 +815,7 @@
         60
       ],
       "facts": [
-        "changer la carte bancaire utilisée pour l'abonnement"
+        "obtenir un devis avant de passer à une offre payante"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -1151,7 +1151,7 @@
         260
       ],
       "facts": [
-        "il faudrait regrouper les notifications d'une même tâche"
+        "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -1262,7 +1262,7 @@
         60
       ],
       "facts": [
-        "localisation des sauvegardes et liste des sous-traitants"
+        "garantie que les sauvegardes restent aussi dans l'UE, avec la liste des sous-traitants"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -1375,8 +1375,8 @@
       "facts": [
         "importer un tableau Trello avec ses pièces jointes"
       ],
-      "comment_on": "BL-01",
-      "comment_on_title": "Exporter une liste de tâches en CSV"
+      "comment_on": "BL-05",
+      "comment_on_title": "Importer des tableaux depuis Trello"
     },
     {
       "id": "FB-0038",
@@ -1522,7 +1522,7 @@
         140
       ],
       "facts": [
-        "délais d'approvisionnement de composants de plusieurs semaines"
+        "lier les tâches (fin vers début) dans la vue Gantt"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -1855,7 +1855,7 @@
         140
       ],
       "facts": [
-        "ajouter des sièges à l'espace de travail"
+        "transférer la propriété de l'espace de travail à un autre membre"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -2079,7 +2079,7 @@
         25
       ],
       "facts": [
-        "jalons longs du matériel (prototype, certification, production)"
+        "décaler automatiquement les tâches suivantes quand un jalon glisse"
       ],
       "comment_on": "BL-11",
       "comment_on_title": "Dépendances entre tâches dans la vue Gantt"
@@ -2190,7 +2190,7 @@
         60
       ],
       "facts": [
-        "changer le rôle d'un membre de l'espace de travail"
+        "importer un tableau Trello avec ses pièces jointes"
       ],
       "comment_on": "BL-05",
       "comment_on_title": "Importer des tableaux depuis Trello"
@@ -2450,7 +2450,7 @@
         140
       ],
       "facts": [
-        "il faudrait regrouper les notifications d'une même tâche"
+        "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -2636,7 +2636,7 @@
         60
       ],
       "facts": [
-        "passer de l'offre Gratuit (10 sièges maximum) à l'offre Team"
+        "ajouter des sièges à l'espace de travail"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -2712,7 +2712,8 @@
       ],
       "facts": [
         "le SSO SAML est promis dans l'offre Enterprise mais n'est pas livré",
-        "connexion via l'annuaire de l'entreprise (Azure AD ou Okta)"
+        "connexion via l'annuaire de l'entreprise (Azure AD ou Okta)",
+        "un audit de sécurité ou le renouvellement du contrat en dépend"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -3084,8 +3085,8 @@
       "facts": [
         "la vue calendrier des échéances (version 4.10)"
       ],
-      "comment_on": "BL-05",
-      "comment_on_title": "Importer des tableaux depuis Trello"
+      "comment_on": "BL-04",
+      "comment_on_title": "Vue calendrier des échéances"
     },
     {
       "id": "FB-0084",
@@ -3306,7 +3307,7 @@
       ],
       "facts": [
         "pas de provisioning SCIM, les comptes des salariés partis restent actifs",
-        "un audit de sécurité ou le renouvellement du contrat en dépend"
+        "la double authentification obligatoire existe déjà mais ne remplace pas le SSO"
       ],
       "comment_on": "BL-20",
       "comment_on_title": "Double authentification obligatoire par espace de travail"
@@ -3380,7 +3381,7 @@
         140
       ],
       "facts": [
-        "le journal d'audit est annoncé « prévu » dans l'offre Enterprise"
+        "exporter le journal pour un auditeur ou un régulateur"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -3863,7 +3864,7 @@
         260
       ],
       "facts": [
-        "il faudrait regrouper les notifications d'une même tâche"
+        "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -3974,7 +3975,7 @@
         140
       ],
       "facts": [
-        "retrouver la facture PDF du mois dernier"
+        "passer de l'offre Gratuit (10 sièges maximum) à l'offre Team"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -4122,7 +4123,7 @@
         140
       ],
       "facts": [
-        "jalons longs du matériel (prototype, certification, production)"
+        "décaler automatiquement les tâches suivantes quand un jalon glisse"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -4383,7 +4384,7 @@
       ],
       "facts": [
         "connexion via l'annuaire de l'entreprise (Azure AD ou Okta)",
-        "pas de provisioning SCIM, les comptes des salariés partis restent actifs"
+        "la double authentification obligatoire existe déjà mais ne remplace pas le SSO"
       ],
       "comment_on": "BL-20",
       "comment_on_title": "Double authentification obligatoire par espace de travail"
@@ -4460,8 +4461,8 @@
       "facts": [
         "les mentions @ dans les commentaires"
       ],
-      "comment_on": "BL-18",
-      "comment_on_title": "Résumé quotidien des notifications par e-mail"
+      "comment_on": "BL-03",
+      "comment_on_title": "Mentionner un membre dans un commentaire avec notification"
     },
     {
       "id": "FB-0121",
@@ -4942,7 +4943,7 @@
         25
       ],
       "facts": [
-        "le code est sur un GitLab auto-hébergé, pas sur GitHub"
+        "l'intégration GitHub en cours ne leur servira pas"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -5277,7 +5278,7 @@
         25
       ],
       "facts": [
-        "il faudrait regrouper les notifications d'une même tâche"
+        "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -5389,7 +5390,7 @@
         260
       ],
       "facts": [
-        "localisation des sauvegardes et liste des sous-traitants"
+        "garantie que les sauvegardes restent aussi dans l'UE, avec la liste des sous-traitants"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -5694,7 +5695,7 @@
         140
       ],
       "facts": [
-        "lier une merge request ou un commit à une tâche"
+        "le code est sur un GitLab auto-hébergé, pas sur GitHub"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -6110,7 +6111,7 @@
         25
       ],
       "facts": [
-        "ajouter des sièges à l'espace de travail"
+        "transférer la propriété de l'espace de travail à un autre membre"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -6676,7 +6677,7 @@
         140
       ],
       "facts": [
-        "hébergement certifié HDS pour des données de santé"
+        "garantie que les sauvegardes restent aussi dans l'UE, avec la liste des sous-traitants"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -6751,7 +6752,7 @@
         60
       ],
       "facts": [
-        "passer du zoom semaine au zoom mois dans la vue Gantt"
+        "changer le rôle d'un membre de l'espace de travail"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -6939,7 +6940,7 @@
         25
       ],
       "facts": [
-        "fréquences quotidienne, hebdomadaire ou mensuelle"
+        "une demande déjà faite il y a longtemps, toujours pas disponible"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -7090,7 +7091,7 @@
         60
       ],
       "facts": [
-        "l'intégration GitHub en cours ne leur servira pas"
+        "lier une merge request ou un commit à une tâche"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -7431,7 +7432,7 @@
         25
       ],
       "facts": [
-        "il faudrait regrouper les notifications d'une même tâche"
+        "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
       ],
       "comment_on": "BL-06",
       "comment_on_title": "Slack : regrouper les notifications et supprimer les doublons"
@@ -7505,7 +7506,7 @@
         140
       ],
       "facts": [
-        "une demande déjà faite il y a longtemps, toujours pas disponible"
+        "fréquences quotidienne, hebdomadaire ou mensuelle"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -7542,7 +7543,7 @@
         25
       ],
       "facts": [
-        "suivre quelle version de firmware corrige quelle tâche"
+        "l'intégration GitHub en cours ne leur servira pas"
       ],
       "comment_on": "BL-16",
       "comment_on_title": "GitHub : lier une pull request à une tâche"
@@ -8072,7 +8073,8 @@
       ],
       "facts": [
         "connexion via l'annuaire de l'entreprise (Azure AD ou Okta)",
-        "pas de provisioning SCIM, les comptes des salariés partis restent actifs"
+        "pas de provisioning SCIM, les comptes des salariés partis restent actifs",
+        "un audit de sécurité ou le renouvellement du contrat en dépend"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -8146,7 +8148,7 @@
         60
       ],
       "facts": [
-        "un oubli de tâche récurrente a déjà posé problème"
+        "une demande déjà faite il y a longtemps, toujours pas disponible"
       ],
       "comment_on": "BL-07",
       "comment_on_title": "Tâches récurrentes (quotidiennes, hebdomadaires, mensuelles)"
@@ -8334,7 +8336,7 @@
         60
       ],
       "facts": [
-        "le code est sur un GitLab auto-hébergé, pas sur GitHub"
+        "lier une merge request ou un commit à une tâche"
       ],
       "comment_on": "BL-16",
       "comment_on_title": "GitHub : lier une pull request à une tâche"
@@ -8679,7 +8681,7 @@
       ],
       "facts": [
         "un audit de sécurité ou le renouvellement du contrat en dépend",
-        "la double authentification obligatoire existe déjà mais ne remplace pas le SSO"
+        "pas de provisioning SCIM, les comptes des salariés partis restent actifs"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -9095,7 +9097,7 @@
         140
       ],
       "facts": [
-        "recréer à la main chaque semaine ou chaque mois la même tâche"
+        "un oubli de tâche récurrente a déjà posé problème"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -9281,7 +9283,8 @@
         260
       ],
       "facts": [
-        "engagement contractuel d'hébergement des données dans l'Union européenne"
+        "engagement contractuel d'hébergement des données dans l'Union européenne",
+        "questionnaire sécurité ou revue du DPO bloqué sur ce point"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -9770,7 +9773,7 @@
         60
       ],
       "facts": [
-        "il faudrait regrouper les notifications d'une même tâche"
+        "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
       ],
       "comment_on": "BL-06",
       "comment_on_title": "Slack : regrouper les notifications et supprimer les doublons"
@@ -9922,7 +9925,7 @@
         60
       ],
       "facts": [
-        "lier une merge request ou un commit à une tâche"
+        "suivre quelle version de firmware corrige quelle tâche"
       ],
       "comment_on": null,
       "comment_on_title": null
@@ -9959,7 +9962,7 @@
         140
       ],
       "facts": [
-        "fréquences quotidienne, hebdomadaire ou mensuelle"
+        "recréer à la main chaque semaine ou chaque mois la même tâche"
       ],
       "comment_on": null,
       "comment_on_title": null

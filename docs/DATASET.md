@@ -143,8 +143,36 @@ Spike check (ARCHITECTURE §4.2, last 14 days vs the 14 before, > +50 % and n �
 - **Author**: a contact of the account, restricted to `contacts` when given, else preferring contacts whose persona is
   in `prefer_personas`; the pressure e-mail is written by the internal team member `julien`.
 - **Targets**: sentiment drawn in the theme's range (0.1 steps), urgency and length band by weights (theme override or
-  channel default), facts cycled so that every canon fact of the theme is used.
+  channel default), facts dealt round-robin so that every canon fact of the theme is used.
+- **Facts carry their conditions** (T2.2 prep). A fact is a string, or a mapping with `plans` (billing facts only on
+  paid plans, "passer de Gratuit à Team" only on Gratuit, "journal d'audit prévu dans l'offre Enterprise" only on
+  Enterprise), `accounts` (hardware facts only for the robot, synth and drone makers; HDS only for the two health
+  accounts), `exclude_personas` (an RSSI does not ask how to zoom the Gantt), `targets` (the backlog items a comment
+  carrying the fact may sit under: praise under the item it praises, a how-to under the feature it asks about, an
+  SSO comment under BL-20 only with the "2FA does not replace SSO" fact), `stake` (justifies urgency 3) and
+  `cycle: false` (a substitute, never dealt). `stake_in_subject: true` marks themes whose subject is itself the
+  stake of an urgent item (a client deliverable, a broken field app, a renewal in `must_mention`).
+- **Repair pass** after the deal, deterministic and without RNG (so the draw of every other field, and every slot
+  that breaks no rule, stays byte-identical): a fact that does not fit the account/author, or that the author already
+  carried twice in the theme, is replaced by the fitting fact this author used least, then the theme used least, then
+  the first in YAML order; a comment whose facts target another item moves to that item, else gets a fact that
+  targets its item; an urgency-3 slot without a stake gets one appended. Why a repair pass and not a smarter deal:
+  a new deal would reshuffle every slot and invalidate texts already written; the repair touched 40 slots of 273.
 - **Ids**: all slots sorted chronologically (oldest first) and numbered `FB-0001`…`FB-0273`.
+
+### Gold-label boundary cases (decided in T2.2 prep, before the owner's read)
+
+Three LLMs (gemma-4-26b local, mistral-small, mistral-medium) disagreed with the gold `kind` on the same few items.
+Model disagreement was treated as a hint, not as truth; each case was decided as a careful PO would, then the spec,
+the writing rubric (`seed/WRITING_GUIDE.md` §2.4) and the texts were aligned. No label changed.
+
+| Item(s) | Gold | Models said | Decision |
+|---|---|---|---|
+| FB-0034, FB-0061 (`eu_data_residency`) | `feature_request` | `question` | The **texts** were wrong: writers had been told to *ask* where data is hosted, which reads as an information request. The theme is a requirement Cadenza does not meet (a written EU-hosting commitment, HDS). Brief and rubric now say "state the requirement, you may also ask"; the 9 residency texts were checked and 7 rewritten. The canon stays silent on where Cadenza hosts data. |
+| FB-0199 (`slack_duplicates`) | `ux` | `feature_request` | The **fact** was wrong: "il faudrait regrouper les notifications" is a feature pitch. It became "chaque petite modification d'une tâche poste un message de plus, le canal est noyé" (an annoyance with a working integration, BL-06 is its fix). The 6 slots that carried it were rewritten. |
+| FB-0224 (`gantt_pdf`) | `feature_request` | `ux` / `bug` | The **text** was wrong: it only complained about the PNG export. The brief now requires every Gantt text to state the need for a whole-Gantt export; FB-0224 and 5 siblings with the same flaw were rewritten. |
+| FB-0228 (`sales_pressure`) | `feature_request` + `single_account_pressure` | `churn_risk` | The **label** stays: the customer asks for a feature and threatens nothing; the renewal at stake is the account executive's lever. Labelled `churn_risk`, the item would leave the scoring path, and the point of signal #8 is that the agent scores Teams with Reach = 1 and flags the pressure. The text was rewritten so the renewal is Julien's argument, not a customer ultimatum. |
+| FB-0152 (`sso_saml`, one model said `question`) | `feature_request` | `question` | Label stays (a missing feature promised with the plan); the text now states the need before asking for status. |
 
 ## 6. File formats
 
@@ -189,7 +217,12 @@ points, each with ≥ 2 Gherkin criteria; BL-06 / BL-07 present (match targets);
 Teams, offline mode (they must be new).
 
 Scenario (`test_scenario.py`): referential integrity against the canon (accounts, contacts, team, personas, backlog
-items, release 4.12); determinism (same seed → identical slots, another seed → different); committed files up to
+items, release 4.12, every fact condition: plans, accounts in the theme, personas, targets, a fact that fits nobody,
+a comment target no fact reaches); every fact fits its slot's plan, account and author; billing facts match the plan;
+industry facts (hardware, HDS, Enterprise-only) come from the right accounts; security personas ask no end-user
+how-to; every comment sits under an item its facts are about (SSO comments on BL-20 carry the 2FA fact); no author
+carries the same fact more than twice in a theme; urgency-3 slots carry a stake; every fact of a theme is used;
+Slack facts describe the annoyance; urgency 3 without a stake is rejected by the schema; determinism (same seed → identical slots, another seed → different); committed files up to
 date; counts per theme × channel equal the spec; volume targets; live-inject theme absent from the data; spike rule
 true for `gantt_pdf` and false for every other theme; Gantt mostly SMB and never enterprise; SSO only (and from
 every) enterprise account; injection = one flagged e-mail from ACC-23; pressure = one internal e-mail from Julien

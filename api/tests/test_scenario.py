@@ -9,24 +9,29 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.seed.scenario import (
     CHANNELS,
+    MAX_FACT_REPEATS_PER_AUTHOR,
     AssemblyError,
+    Fact,
     Scenario,
     Slot,
     SlotsFile,
     Text,
+    Theme,
     assemble,
     check_scenario,
     default_seed_dir,
     expand,
+    fact_fits,
     is_spike,
     labels_from_slots,
     load_scenario,
     load_texts,
 )
-from app.seed.world import World, load_world, segment_of
+from app.seed.world import Account, World, load_world, segment_of
 
 
 @pytest.fixture(scope="module")
@@ -217,6 +222,162 @@ def test_slot_targets_respect_the_theme_spec(scenario: Scenario, slots: list[Slo
         assert s.words == scenario.length_bands[s.length_band]
         assert all(m in s.facts for m in theme.must_mention)
         assert s.facts
+
+
+# ── Facts fit the account, the author and the comment target (T2.2 prep) ───────────────
+
+
+def _accounts(world: World) -> dict[str, Account]:
+    return {a.id: a for a in world.accounts}
+
+
+def _picked(slot: Slot, scenario: Scenario) -> list[str]:
+    """The slot's own facts: everything but the theme's must_mention."""
+    return [f for f in slot.facts if f not in scenario.theme(slot.theme).must_mention]
+
+
+def test_every_fact_fits_the_account_plan_and_author(
+    world: World, scenario: Scenario, slots: list[Slot]
+) -> None:
+    accounts = _accounts(world)
+    misfits = [
+        (s.id, text)
+        for s in slots
+        for text in _picked(s, scenario)
+        if not fact_fits(scenario.theme(s.theme).fact(text), accounts[s.account_id], s.author.persona)
+    ]
+
+    assert misfits == []
+
+
+def test_billing_facts_match_the_plan(slots: list[Slot]) -> None:
+    paid_only = ("facture", "carte bancaire", "adresse de facturation", "ajouter des sièges")
+    for s in _of(slots, "admin_billing"):
+        if s.plan == "free":
+            assert not any(word in f for f in s.facts for word in paid_only), s.id
+        else:
+            assert not any("offre Gratuit" in f for f in s.facts), s.id
+
+
+def test_industry_specific_facts_come_from_the_right_accounts(world: World, slots: list[Slot]) -> None:
+    hardware = {"ACC-32", "ACC-34", "ACC-39"}  # robots, synthesizers, drones
+    health = {a.id for a in world.accounts if "santé" in a.industry.lower()}
+    for s in slots:
+        for f in s.facts:
+            if "HDS" in f:
+                assert s.account_id in health, s.id
+            if any(w in f for w in ("composants", "jalons longs du matériel", "firmware")):
+                assert s.account_id in hardware, s.id
+            if "offre Enterprise" in f and s.theme != "sso_saml":
+                assert s.plan == "enterprise", s.id
+
+
+def test_security_personas_do_not_ask_end_user_how_tos(slots: list[Slot]) -> None:
+    end_user = ("zoom", "limites WIP", "vélocité", "vue calendrier")
+    for s in _of(slots, "howto"):
+        if s.author.persona in {"marc", "noemie"}:
+            assert not any(w in f for f in s.facts for w in end_user), s.id
+
+
+def test_comments_sit_under_an_item_their_facts_are_about(scenario: Scenario, slots: list[Slot]) -> None:
+    for s in slots:
+        if s.channel != "comment":
+            continue
+        theme = scenario.theme(s.theme)
+        if not theme.fact_scoped_targets:
+            assert s.comment_on in theme.comment_targets, s.id
+            continue
+        targets = {t for text in _picked(s, scenario) for t in theme.fact(text).targets}
+        assert s.comment_on in targets, (s.id, s.comment_on, s.facts)
+
+
+def test_sso_comments_on_two_factor_item_say_it_does_not_replace_sso(slots: list[Slot]) -> None:
+    on_2fa = [s for s in _of(slots, "sso_saml") if s.comment_on == "BL-20"]
+
+    assert on_2fa
+    assert all(any("double authentification" in f for f in s.facts) for s in on_2fa)
+
+
+def test_no_author_repeats_the_same_fact_more_than_twice(scenario: Scenario, slots: list[Slot]) -> None:
+    uses = Counter((s.theme, s.author.email, f) for s in slots for f in _picked(s, scenario))
+
+    assert {k: n for k, n in uses.items() if n > MAX_FACT_REPEATS_PER_AUTHOR} == {}
+
+
+def test_urgent_slots_carry_a_stake(scenario: Scenario, slots: list[Slot]) -> None:
+    for s in slots:
+        theme = scenario.theme(s.theme)
+        if s.urgency == 3 and not theme.stake_in_subject:
+            assert any(theme.fact(f).stake for f in _picked(s, scenario)), (s.id, s.facts)
+
+
+def test_every_fact_of_a_theme_is_used(scenario: Scenario, slots: list[Slot]) -> None:
+    for theme in scenario.themes:
+        if theme.live_inject:
+            continue
+        used = {f for s in _of(slots, theme.id) for f in s.facts}
+        assert {f.text for f in theme.facts} <= used, theme.id
+
+
+def test_slack_duplicate_facts_describe_the_annoyance_not_a_wish(slots: list[Slot]) -> None:
+    for s in _of(slots, "slack_duplicates"):
+        assert not any("il faudrait" in f for f in s.facts), s.id
+
+
+def _theme_spec(**overrides: object) -> dict[str, object]:
+    spec: dict[str, object] = {
+        "id": "t",
+        "label": "Thème",
+        "kind": "feature_request",
+        "expected_outcome": "new_feature",
+        "brief": "…",
+        "accounts": ["ACC-11"],
+        "channels": {"email": 1},
+        "dates": [{"days": [0, 0], "n": 1}],
+        "sentiment": [0.0, 0.0],
+        "urgency": {2: 1},
+        "facts": ["un fait"],
+    }
+    return {**spec, **overrides}
+
+
+def test_a_fact_is_a_string_or_a_mapping_with_conditions() -> None:
+    theme = Theme.model_validate(_theme_spec(facts=["simple", {"text": "payant", "plans": ["team"]}]))
+
+    assert theme.fact("simple") == Fact(text="simple")
+    assert theme.fact("payant").plans == ["team"]
+    with pytest.raises(ValidationError):
+        Theme.model_validate(_theme_spec(facts=[{"text": "x", "typo": True}]))
+
+
+def test_urgency_3_needs_a_stake_fact_or_a_stake_in_the_subject() -> None:
+    with pytest.raises(ValidationError, match="urgency 3"):
+        Theme.model_validate(_theme_spec(urgency={3: 1}))
+    Theme.model_validate(_theme_spec(urgency={3: 1}, stake_in_subject=True))
+    Theme.model_validate(_theme_spec(urgency={3: 1}, facts=[{"text": "audit", "stake": True}]))
+
+
+def test_check_scenario_reports_bad_fact_conditions(world: World, scenario: Scenario) -> None:
+    bad = Theme.model_validate(
+        _theme_spec(
+            channels={"comment": 1},
+            comment_targets=["BL-02"],
+            facts=[
+                {"text": "a", "plans": ["platinum"]},
+                {"text": "b", "accounts": ["ACC-01"]},
+                {"text": "c", "targets": ["BL-99"]},
+                {"text": "d", "plans": ["free"]},  # ACC-11 is on Team: fits nobody
+            ],
+        )
+    )
+    broken = scenario.model_copy(update={"themes": [*scenario.themes, bad]})
+
+    errors = "\n".join(check_scenario(world, broken))
+    assert "unknown plans ['platinum']" in errors
+    assert "accounts ['ACC-01'] are not in the theme's accounts" in errors
+    assert "unknown backlog items ['BL-99']" in errors
+    assert "'d': fits no author" in errors
+    assert "comment targets ['BL-02'] are the target of no fact" in errors
 
 
 def test_labels_match_slots_one_to_one(slots: list[Slot]) -> None:

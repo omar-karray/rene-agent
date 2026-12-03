@@ -852,12 +852,12 @@
       60
     ],
     "facts": [
-      "changer la carte bancaire utilisée pour l'abonnement"
+      "obtenir un devis avant de passer à une offre payante"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": null,
-    "body": "bonjour, la carte du fablab qui paye l'abonnement a expiré, on en a une nouvelle. je trouve pas où changer la carte bancaire dans les paramètres, vous pouvez m'aiguiller ? merci"
+    "body": "bonjour, le bureau de l'asso veut passer le fablab sur une offre payante mais il lui faut un devis avant de voter la dépense. vous pouvez nous en faire un, ou je le trouve où ? merci"
   },
   {
     "id": "FB-0023",
@@ -1206,12 +1206,12 @@
       260
     ],
     "facts": [
-      "il faudrait regrouper les notifications d'une même tâche"
+      "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Intégration Slack : regrouper les événements d'une même tâche",
-    "body": "Côté équipe dev, on a un irritant avec l'intégration Slack.\n\nAujourd'hui, chaque événement sur une tâche génère son propre message dans le canal : création, changement de responsable, passage en revue, ajout d'étiquette, sans compter les messages en double. Sur une tâche qui bouge beaucoup pendant le sprint, ça fait vite une rafale de messages quasi identiques, et il faut tout relire pour comprendre l'état final.\n\nCe qu'on aimerait : que les notifications d'une même tâche soient regroupées. Par exemple un seul message par tâche, mis à jour au fil des changements, ou un fil Slack par tâche où les événements suivants viennent se ranger en réponse. Le canal resterait lisible et on garderait l'historique.\n\nOn a regardé si on pouvait le faire nous-mêmes avec l'API publique et un petit service intermédiaire, mais maintenir ça à côté de notre propre produit n'a pas de sens pour une équipe de notre taille.\n\nRien de bloquant, l'info arrive bien, mais ce bruit nous coûte de l'attention à chaque daily.\n\nLéo Chassagne, CTO"
+    "subject": "Intégration Slack : un message par modification, canal saturé",
+    "body": "Côté équipe dev, on a un irritant avec l'intégration Slack.\n\nConstat : chaque petite modification d'une tâche part en message séparé dans le canal. Un changement de responsable, un passage en revue, une étiquette ajoutée, une estimation corrigée : à chaque fois, un message de plus. Sur une tâche qui bouge beaucoup pendant le sprint, on se retrouve avec une rafale de messages quasi identiques, et il faut remonter tout le fil pour comprendre où elle en est vraiment.\n\nRésultat : le canal est noyé. Les infos utiles (une tâche bloquée, un changement de priorité) passent au milieu du bruit, et plusieurs développeurs ont déjà mis le canal en sourdine.\n\nOn a regardé si on pouvait filtrer de notre côté avec l'API publique et un petit service intermédiaire, mais maintenir ça à côté de notre propre produit n'a pas de sens pour une équipe de notre taille.\n\nRien de bloquant, l'info arrive bien, mais ce bruit nous coûte de l'attention à chaque daily. Si les messages d'une même tâche pouvaient arrêter de s'empiler, ce serait déjà beaucoup.\n\nLéo Chassagne, CTO"
   },
   {
     "id": "FB-0032",
@@ -1323,12 +1323,12 @@
       60
     ],
     "facts": [
-      "localisation des sauvegardes et liste des sous-traitants"
+      "garantie que les sauvegardes restent aussi dans l'UE, avec la liste des sous-traitants"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Sauvegardes et sous-traitants",
-    "body": "Bonjour,\n\nPour compléter notre registre des traitements, pouvez-vous nous indiquer où sont stockées les sauvegardes de nos données Cadenza, et nous transmettre la liste de vos sous-traitants ultérieurs ?\n\nMerci d'avance,\nGérald Picard\nRSSI, Arvelle Numérique"
+    "subject": "Sauvegardes et sous-traitants : engagement requis",
+    "body": "Bonjour,\n\nPour notre registre des traitements, il nous faut un engagement écrit de Cadenza : les sauvegardes de nos données doivent elles aussi rester dans l'Union européenne. Nous avons également besoin de la liste de vos sous-traitants. Pouvez-vous nous apporter ces garanties ?\n\nCordialement,\nGérald Picard\nRSSI, Arvelle Numérique"
   },
   {
     "id": "FB-0035",
@@ -1442,10 +1442,10 @@
     "facts": [
       "importer un tableau Trello avec ses pièces jointes"
     ],
-    "comment_on": "BL-01",
-    "comment_on_title": "Exporter une liste de tâches en CSV",
+    "comment_on": "BL-05",
+    "comment_on_title": "Importer des tableaux depuis Trello",
     "subject": null,
-    "body": "Question un peu à côté : quand on importe un tableau Trello, les pièces jointes des cartes sont-elles reprises aussi ?"
+    "body": "Avant de lancer notre import : les pièces jointes des cartes Trello sont-elles reprises aussi, ou faut-il les rajouter à la main ?"
   },
   {
     "id": "FB-0038",
@@ -1597,12 +1597,12 @@
       140
     ],
     "facts": [
-      "délais d'approvisionnement de composants de plusieurs semaines"
+      "lier les tâches (fin vers début) dans la vue Gantt"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Tâches qui attendent une livraison de matériel",
-    "body": "On est un studio de jeux, mais on a aussi du matériel à gérer : les kits de développement console et les composants de l'édition collector arrivent avec plusieurs semaines de délai d'approvisionnement.\nTant que ces livraisons ne sont pas là, toute une partie du planning est en attente (tests sur console, fabrication du coffret). Dans la vue Gantt, rien ne relie ces tâches à la réception du matériel, donc quand un fournisseur annonce du retard, je dois repérer moi-même tout ce qui en dépend.\nIl nous faudrait pouvoir rattacher ces tâches à la livraison dont elles dépendent."
+    "subject": "Enchaîner les tâches dans le Gantt",
+    "body": "Contexte : on pilote la production de notre prochain jeu dans la vue Gantt. Beaucoup d'étapes ne peuvent démarrer que lorsque la précédente est bouclée : on ne lance pas les tests de compatibilité avant d'avoir une version jouable stable, et on ne prépare pas la soumission à l'éditeur avant la fin des tests.\nAujourd'hui ces tâches sont posées côte à côte sur la frise, sans aucun lien entre elles. L'enchaînement n'existe que dans ma tête et dans un tableur à côté.\nBesoin : pouvoir indiquer qu'une tâche commence quand une autre se termine (lien fin vers début) et voir ce lien directement dans le Gantt.\nJérémy"
   },
   {
     "id": "FB-0042",
@@ -1948,12 +1948,12 @@
       140
     ],
     "facts": [
-      "ajouter des sièges à l'espace de travail"
+      "transférer la propriété de l'espace de travail à un autre membre"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Ajouter des personnes à notre espace",
-    "body": "Bonjour,\n\nNous accueillons une nouvelle promotion de porteurs de projet à la pépinière, et j'aimerais leur donner accès à notre espace de travail Cadenza, où nous suivons l'accompagnement de chaque jeune entreprise.\n\nJe ne trouve pas comment ajouter des sièges à l'espace. Faut-il passer par vous, ou est-ce que je peux le faire moi-même depuis l'administration ? Et comment cela se répercute-t-il sur ce que nous payons ?\n\nMerci pour votre aide,\nBastien Colin\nChargé d'accompagnement, Pépinière Lisière"
+    "subject": "Changer le propriétaire de notre espace",
+    "body": "Bonjour,\n\nJ'ai créé l'espace de travail Cadenza de la pépinière quand nous avons commencé à l'utiliser, et j'en suis donc le propriétaire. Je change de mission en interne et une collègue va reprendre le suivi des projets que nous accompagnons.\n\nJ'aimerais lui transférer la propriété de l'espace avant de passer la main, sans rien perdre des projets, des tâches ni des commentaires. Je ne trouve pas l'option dans l'administration : est-ce que je peux le faire moi-même, ou faut-il passer par vous ? Rien d'urgent, mais je préfère que ce soit réglé proprement.\n\nMerci pour votre aide,\nBastien Colin\nChargé d'accompagnement, Pépinière Lisière"
   },
   {
     "id": "FB-0051",
@@ -2184,12 +2184,12 @@
       25
     ],
     "facts": [
-      "jalons longs du matériel (prototype, certification, production)"
+      "décaler automatiquement les tâches suivantes quand un jalon glisse"
     ],
     "comment_on": "BL-11",
     "comment_on_title": "Dépendances entre tâches dans la vue Gantt",
     "subject": null,
-    "body": "Utile aussi pour nos modules préfabriqués : prototype, certification puis production en usine, des jalons longs qui s'enchaînent."
+    "body": "Utile aussi pour nos chantiers : quand la livraison du gros œuvre glisse, il faudrait que tout ce qui suit se décale tout seul."
   },
   {
     "id": "FB-0057",
@@ -2301,12 +2301,12 @@
       60
     ],
     "facts": [
-      "changer le rôle d'un membre de l'espace de travail"
+      "importer un tableau Trello avec ses pièces jointes"
     ],
     "comment_on": "BL-05",
     "comment_on_title": "Importer des tableaux depuis Trello",
     "subject": null,
-    "body": "Petite question après notre import depuis Trello : une collègue est arrivée dans l'espace comme simple membre, et je ne trouve pas comment changer son rôle pour qu'elle puisse gérer les projets avec moi. Où est-ce que ça se règle ?"
+    "body": "Petite question avant de nous lancer : notre tableau Trello de commandes contient beaucoup de photos et de croquis joints aux cartes. Si je l'importe, est-ce que ces pièces jointes suivent avec les cartes, ou faut-il les remettre à la main ? Je ne trouve pas la réponse dans le centre d'aide."
   },
   {
     "id": "FB-0060",
@@ -2384,8 +2384,8 @@
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Hébergement HDS pour nos projets cliniques",
-    "body": "Certaines tâches de nos projets de télésurveillance contiennent des données de santé (comptes rendus, extraits de suivi patient). Pour continuer à les gérer dans Cadenza, il nous faut un hébergement certifié HDS. Est-ce le cas aujourd'hui, ou est-ce envisagé ?"
+    "subject": "Exigence d'hébergement HDS pour nos projets cliniques",
+    "body": "Certaines tâches de nos projets de télésurveillance contiennent des données de santé (comptes rendus, extraits de suivi patient). Pour continuer à les gérer dans Cadenza, il nous faut un hébergement certifié HDS, garanti par écrit. Nos documents contractuels n'en disent rien : pouvez-vous nous apporter cet engagement ?"
   },
   {
     "id": "FB-0062",
@@ -2575,12 +2575,12 @@
       140
     ],
     "facts": [
-      "il faudrait regrouper les notifications d'une même tâche"
+      "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Slack : trop de messages pour une seule tâche",
-    "body": "Bonjour,\n\nCôté outils, on a un irritant avec l'intégration Slack. Une tâche de build ou un bug de gameplay qui passe de « à faire » à « en test » puis « terminé » génère une série de messages séparés, parfois en double, et notre canal de production devient illisible. Les artistes et les devs ont commencé à le mettre en sourdine.\n\nCe serait vraiment plus confortable si les notifications d'une même tâche étaient regroupées en un seul message, ou au moins rassemblées dans un même fil.\n\nPas urgent, rien ne se perd, mais on y laisse du temps et de l'attention pour rien.\n\nAnaïs Roche\nLead outils et build, Lunaroc Games"
+    "subject": "Slack : un message à chaque modif, le canal déborde",
+    "body": "Bonjour,\n\nCôté outils, on a un irritant avec l'intégration Slack. La moindre modification d'une tâche part en message séparé : un ticket de build qui change de responsable, un bug de gameplay qui passe en test, une étiquette corrigée… À chaque fois, un message de plus dans le canal de production.\n\nSur une journée de crunch, le canal est littéralement noyé et les infos importantes y disparaissent. Les artistes et les devs ont commencé à le mettre en sourdine, ce qui est franchement agaçant pour une intégration qu'on avait branchée justement pour rester au courant.\n\nRien ne se perd, mais on y laisse du temps et de l'attention pour rien.\n\nAnaïs Roche\nLead outils et build, Lunaroc Games"
   },
   {
     "id": "FB-0067",
@@ -2771,12 +2771,12 @@
       60
     ],
     "facts": [
-      "passer de l'offre Gratuit (10 sièges maximum) à l'offre Team"
+      "ajouter des sièges à l'espace de travail"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Passage de l'offre Gratuit à Team",
-    "body": "Nous arrivons à la limite des 10 sièges de l'offre Gratuit avec les renforts de la période fiscale. Comment passer à l'offre Team ? Le changement se fait-il en ligne, et la facturation démarre-t-elle tout de suite ?"
+    "subject": "Ajouter des sièges pour la période fiscale",
+    "body": "Nous accueillons des renforts pour la période fiscale et devons leur ouvrir un accès à notre espace de travail. Comment ajouter des sièges à notre abonnement Team ? Sont-ils facturés dès l'ajout, et pourrons-nous les retirer ensuite sans démarche particulière ?"
   },
   {
     "id": "FB-0072",
@@ -2851,12 +2851,13 @@
     ],
     "facts": [
       "le SSO SAML est promis dans l'offre Enterprise mais n'est pas livré",
-      "connexion via l'annuaire de l'entreprise (Azure AD ou Okta)"
+      "connexion via l'annuaire de l'entreprise (Azure AD ou Okta)",
+      "un audit de sécurité ou le renouvellement du contrat en dépend"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": "Authentification SAML via Azure AD – Banque Orvane",
-    "body": "Madame, Monsieur,\n\nEn tant que RSSI de Banque Orvane, je me permets de vous relancer sur un point qui conditionne l'usage de Cadenza chez nous.\n\nLors de la souscription de l'offre Enterprise, l'authentification unique par SAML nous a été présentée comme incluse. Elle n'est toujours pas livrée. Or notre politique de sécurité est sans ambiguïté : toute application utilisée par nos collaborateurs doit s'authentifier via notre annuaire Azure AD, avec nos règles d'accès conditionnel et nos groupes. Les comptes locaux, avec un mot de passe géré hors de notre annuaire, sont une exception que je dois justifier à chaque comité des risques.\n\nConcrètement, l'extension de Cadenza à d'autres directions de la banque est suspendue tant que ce point n'est pas réglé. Les équipes métier attendent, et je n'ai aucun argument pour lever le blocage.\n\nJe vous serais reconnaissant de me transmettre :\n- l'état d'avancement réel de la fonctionnalité SAML ;\n- les modalités prévues pour le raccordement à Azure AD (métadonnées, attributs attendus).\n\nJe reste disponible pour un échange avec vos équipes techniques.\n\nCordialement,\nStéphane Royer\nRSSI, Banque Orvane"
+    "body": "Madame, Monsieur,\n\nEn tant que RSSI de Banque Orvane, je me permets de vous relancer sur un point qui conditionne l'usage de Cadenza chez nous.\n\nLors de la souscription de l'offre Enterprise, l'authentification unique par SAML nous a été présentée comme incluse. Elle n'est toujours pas livrée. Or notre politique de sécurité est sans ambiguïté : toute application utilisée par nos collaborateurs doit s'authentifier via notre annuaire Azure AD, avec nos règles d'accès conditionnel et nos groupes. Les comptes locaux, avec un mot de passe géré hors de notre annuaire, sont une exception que je dois justifier à chaque comité des risques.\n\nCette exception ne tiendra plus longtemps : notre prochain audit de sécurité la relèvera comme un écart, avec un plan de remédiation à présenter. En attendant, l'extension de Cadenza à d'autres directions de la banque est suspendue.\n\nJe vous serais reconnaissant de me transmettre :\n- l'état d'avancement réel de la fonctionnalité SAML ;\n- les modalités prévues pour le raccordement à Azure AD (métadonnées, attributs attendus).\n\nJe reste disponible pour un échange avec vos équipes techniques.\n\nCordialement,\nStéphane Royer\nRSSI, Banque Orvane"
   },
   {
     "id": "FB-0074",
@@ -2933,8 +2934,8 @@
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Questionnaire sécurité bloqué : localisation des données",
-    "body": "Notre questionnaire de sécurité fournisseur pour Cadenza est bloqué sur une seule rubrique : la localisation des données.\n\nQuestions sans réponse à ce jour :\n- dans quel pays sont hébergées les données de notre espace de travail ?\n- Cadenza peut-il garantir qu'elles restent dans l'Union européenne ?\n\nTant que cette rubrique est vide, le dossier ne peut pas passer en comité, et notre DPO refuse d'étendre l'usage de Cadenza à de nouvelles équipes. Plusieurs projets sont en attente.\n\nMerci de nous apporter une réponse écrite, et rapide.\n\nS. Royer, RSSI"
+    "subject": "Questionnaire sécurité bloqué : garantie UE requise",
+    "body": "Notre questionnaire de sécurité fournisseur pour Cadenza est bloqué sur une seule rubrique : la localisation des données.\n\nExigence de la banque : les données de notre espace de travail doivent rester dans l'Union européenne, et cette garantie doit figurer noir sur blanc dans nos engagements contractuels. Aujourd'hui, rien dans notre contrat ne nous permet de cocher cette case.\n\nTant que la rubrique reste vide, le dossier ne peut pas passer en comité, et notre DPO refuse d'étendre l'usage de Cadenza à de nouvelles équipes. Plusieurs projets sont en attente.\n\nIl nous faut donc un engagement écrit d'hébergement dans l'UE, et rapidement.\n\nS. Royer, RSSI"
   },
   {
     "id": "FB-0076",
@@ -3243,10 +3244,10 @@
     "facts": [
       "la vue calendrier des échéances (version 4.10)"
     ],
-    "comment_on": "BL-05",
-    "comment_on_title": "Importer des tableaux depuis Trello",
+    "comment_on": "BL-04",
+    "comment_on_title": "Vue calendrier des échéances",
     "subject": null,
-    "body": "Je profite de ce fil pour un merci qui n'a rien à voir : la vue calendrier de la 4.10 est géniale ! Suivre les échéances de toutes nos startups accompagnées sur un seul écran, c'est exactement ce qui nous manquait. Bravo à toute l'équipe !"
+    "body": "Un grand merci pour la vue calendrier de la 4.10 ! Suivre les échéances de toutes nos startups accompagnées sur un seul écran, c'est exactement ce qui nous manquait. Bravo à toute l'équipe !"
   },
   {
     "id": "FB-0084",
@@ -3477,12 +3478,12 @@
     ],
     "facts": [
       "pas de provisioning SCIM, les comptes des salariés partis restent actifs",
-      "un audit de sécurité ou le renouvellement du contrat en dépend"
+      "la double authentification obligatoire existe déjà mais ne remplace pas le SSO"
     ],
     "comment_on": "BL-20",
     "comment_on_title": "Double authentification obligatoire par espace de travail",
     "subject": null,
-    "body": "La double authentification est en place chez nous, merci. Le vrai manque maintenant, c'est le provisioning SCIM : les comptes des salariés qui quittent Clinalys restent actifs tant qu'on ne les ferme pas à la main. Le renouvellement de notre contrat dépendra de ce point."
+    "body": "La double authentification est en place chez nous, merci, mais elle ne remplace pas le SSO : nos salariés gardent un mot de passe à part. Et sans provisioning SCIM, les comptes de ceux qui quittent Clinalys restent actifs tant qu'on ne les ferme pas à la main."
   },
   {
     "id": "FB-0090",
@@ -3555,12 +3556,12 @@
       140
     ],
     "facts": [
-      "le journal d'audit est annoncé « prévu » dans l'offre Enterprise"
+      "exporter le journal pour un auditeur ou un régulateur"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Journal d'audit : prévu, mais pour quand ?",
-    "body": "Bonjour,\n\nNous étudions l'offre Enterprise, et l'une des raisons serait le journal d'audit. Or celui-ci n'y est indiqué que comme « prévu ».\n\nPour une insurtech comme Couvrance, c'est un élément déterminant : notre contrôle interne doit pouvoir retracer les actions des administrateurs sur tous nos outils. Je ne peux pas recommander une montée en gamme sur la base d'une fonctionnalité annoncée sans aucune visibilité.\n\nPourriez-vous m'indiquer où en est ce journal, et ce qu'il contiendra exactement ?\n\nBien à vous,\nAurélie Fontanel\nResponsable conformité, Couvrance"
+    "subject": "Export d'un journal d'audit pour nos contrôles",
+    "body": "Bonjour,\n\nNotre contrôle interne prépare la prochaine mission de nos auditeurs, et une demande revient systématiquement : pouvoir présenter, pour chaque outil, l'historique des actions réalisées par les administrateurs.\n\nPour Cadenza, je n'ai rien à leur fournir. Il nous faudrait un journal d'audit que nous puissions exporter et remettre tel quel à un auditeur, voire à l'autorité de contrôle si elle le demande. Pour une insurtech comme Couvrance, l'absence de cette piste d'audit est difficile à justifier.\n\nPourriez-vous m'indiquer si un tel export est envisagé ?\n\nBien à vous,\nAurélie Fontanel\nResponsable conformité, Couvrance"
   },
   {
     "id": "FB-0092",
@@ -4064,12 +4065,12 @@
       260
     ],
     "facts": [
-      "il faudrait regrouper les notifications d'une même tâche"
+      "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": "Canal Slack envahi par les notifications Cadenza",
-    "body": "Bonjour,\n\nJe gère l'outil au quotidien pour le cabinet et je reçois pas mal de remarques des consultants à propos de l'intégration Slack.\n\nLe principe nous plaît : chaque fois qu'une tâche bouge dans Cadenza, un message part dans le canal de l'équipe. Mais en pratique, une même tâche peut générer une avalanche de messages dans la journée : création, changement d'échéance, nouvelle personne assignée, commentaire, passage en terminé. Certains se ressemblent tellement qu'on a l'impression de lire deux fois la même chose. Au bout du compte, le canal ressemble à un fil d'actualité sans fin et les consultants ne le regardent plus.\n\nCe qui nous arrangerait : que tout ce qui concerne une même tâche soit regroupé, par exemple dans un seul message qui se met à jour, ou dans un fil de discussion par tâche. On verrait d'un coup d'œil où en est chaque dossier, sans faire défiler un long historique.\n\nCe n'est pas urgent, l'outil fonctionne, mais ce serait un vrai confort pour toute l'équipe.\n\nMerci d'avance,\nSarah Benoît\nOffice manager, Altimance Conseil"
+    "body": "Bonjour,\n\nJe gère l'outil au quotidien pour le cabinet et je reçois pas mal de remarques des consultants à propos de l'intégration Slack.\n\nLe principe nous plaît : quand une tâche bouge dans Cadenza, l'équipe le voit passer dans son canal. Mais en pratique, la moindre modification déclenche un nouveau message : création, changement d'échéance, nouvelle personne assignée, commentaire, passage en terminé. Une seule tâche peut ainsi produire une avalanche de messages dans la journée, et certains se ressemblent tellement qu'on a l'impression de lire deux fois la même chose.\n\nAu bout du compte, le canal est noyé. Il ressemble à un fil d'actualité sans fin, les consultants ne le regardent plus, et les informations qui comptent vraiment (une échéance client avancée, une tâche réassignée) passent inaperçues. J'ai même dû relayer certaines nouvelles à la main, ce qui est un comble.\n\nCe n'est pas urgent, l'outil fonctionne, mais c'est un vrai agacement pour toute l'équipe. Si ce flot de messages pouvait se calmer, tout le monde y gagnerait.\n\nMerci d'avance,\nSarah Benoît\nOffice manager, Altimance Conseil"
   },
   {
     "id": "FB-0105",
@@ -4181,12 +4182,12 @@
       140
     ],
     "facts": [
-      "retrouver la facture PDF du mois dernier"
+      "passer de l'offre Gratuit (10 sièges maximum) à l'offre Team"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Besoin de la facture PDF du mois dernier",
-    "body": "Bonjour,\n\nMa comptable boucle les comptes de l'atelier et il lui manque la facture Cadenza du mois dernier. Je dois la lui transmettre rapidement, sinon elle ne peut pas finaliser sa saisie.\n\nJ'ai cherché dans mon espace et dans mes mails, sans succès. Je ne suis pas très à l'aise avec la partie administration, donc il est possible que je sois passée à côté.\n\nPourriez-vous me l'envoyer en PDF, ou me dire précisément où la récupérer ?\n\nMerci beaucoup,\nAiko Lefebvre\nFondatrice, Les Ateliers Kaori"
+    "subject": "Passer à l'offre Team",
+    "body": "Bonjour,\n\nL'atelier s'agrandit : avec les apprenties et les artisanes qui nous rejoignent, nous allons dépasser la limite de 10 sièges de l'offre Gratuit, et je ne pourrai plus les inviter dans notre espace alors qu'elles doivent suivre les commandes dès leur arrivée.\n\nJe souhaite donc passer à l'offre Team, mais je ne suis pas très à l'aise avec la partie administration. Comment fait-on le changement ? Nos projets et nos tâches restent-ils en place, et à partir de quand le paiement commence-t-il ?\n\nMerci beaucoup,\nAiko Lefebvre\nFondatrice, Les Ateliers Kaori"
   },
   {
     "id": "FB-0108",
@@ -4337,12 +4338,12 @@
       140
     ],
     "facts": [
-      "jalons longs du matériel (prototype, certification, production)"
+      "décaler automatiquement les tâches suivantes quand un jalon glisse"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Jalons longs et enchaînements dans le Gantt",
-    "body": "Bonjour Hugo,\n\nPetit retour sur notre usage de la vue Gantt, qui nous rend déjà service au quotidien. Sur notre prochain jeu, on a des jalons très longs qui s'enchaînent : le prototype jouable pour l'éditeur, la certification par les constructeurs de consoles, puis la production des boîtes physiques. Chacune de ces phases dure des semaines et ne peut démarrer qu'une fois la précédente bouclée.\nAujourd'hui on les pose sur la frise sans lien entre elles. Ce serait précieux de pouvoir les relier pour voir d'un coup d'œil comment tout s'articule.\nVous savez si ça arrive bientôt ?\n\nBonne journée,\nJérémy Faucher\nProducteur, Lunaroc Games"
+    "subject": "Quand un jalon glisse, tout le reste doit suivre",
+    "body": "Bonjour Hugo,\n\nPetit retour sur notre usage de la vue Gantt, qui nous rend déjà bien service. Sur notre prochain jeu, le planning est rythmé par les jalons fixés avec l'éditeur : version jouable, bêta, soumission pour la sortie. Dès que l'un d'eux glisse, ne serait-ce qu'un peu, je dois reprendre une à une toutes les tâches qui suivent pour les décaler à la main.\n\nCe serait précieux que la frise s'en charge : je déplace le jalon, et les tâches qui en dépendent se décalent automatiquement. Vous savez si ça arrive bientôt ?\n\nBonne journée,\nJérémy Faucher\nProducteur, Lunaroc Games"
   },
   {
     "id": "FB-0112",
@@ -4612,12 +4613,12 @@
     ],
     "facts": [
       "connexion via l'annuaire de l'entreprise (Azure AD ou Okta)",
-      "pas de provisioning SCIM, les comptes des salariés partis restent actifs"
+      "la double authentification obligatoire existe déjà mais ne remplace pas le SSO"
     ],
     "comment_on": "BL-20",
     "comment_on_title": "Double authentification obligatoire par espace de travail",
     "subject": null,
-    "body": "La double auth ne nous dispense pas de gérer les comptes a la main. On veut une connexion via notre Azure AD et du SCIM : aujourd'hui, un salarié qui quitte Hexalis garde son accès à Cadenza. Pour un groupe comme le nôtre, ce n'est pas acceptable."
+    "body": "La double auth, c'est bien, mais elle ne remplace pas le SSO : elle ajoute une étape à un mot de passe qu'on voudrait justement supprimer. Ce qu'on attend, c'est une connexion via notre Azure AD, comme pour nos autres applications. Pour un groupe comme Hexalis, des comptes gérés à part, ce n'est pas acceptable."
   },
   {
     "id": "FB-0119",
@@ -4656,8 +4657,8 @@
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Partager le rétroplanning d'un événement au client",
-    "body": "On fait un point hebdo avec nos clients (mairies, comités des fêtes), qui ne connaissent rien à nos outils. Impossible de leur envoyer le rétroplanning depuis le Gantt dans un format propre où les jalons clés (repérage, montage, jour J) restent lisibles. C'est frustrant, on a tout dans Cadenza mais on ne peut pas le montrer."
+    "subject": "Envoyer le rétroplanning complet au client",
+    "body": "On fait un point hebdo avec nos clients (mairies, comités des fêtes), qui ne connaissent rien à nos outils. Il nous faudrait pouvoir exporter tout le rétroplanning depuis le Gantt, dans un fichier propre où les jalons clés (repérage, montage, jour J) restent lisibles. Aujourd'hui, impossible."
   },
   {
     "id": "FB-0120",
@@ -4693,10 +4694,10 @@
     "facts": [
       "les mentions @ dans les commentaires"
     ],
-    "comment_on": "BL-18",
-    "comment_on_title": "Résumé quotidien des notifications par e-mail",
+    "comment_on": "BL-03",
+    "comment_on_title": "Mentionner un membre dans un commentaire avec notification",
     "subject": null,
-    "body": "Je profite de ce fil pour un merci : les mentions @ dans les commentaires ont simplifié nos allers-retours entre graphistes. On tague la bonne personne sur la maquette et elle répond directement, plus besoin de courir après les validations."
+    "body": "Merci pour les mentions @ dans les commentaires : elles ont simplifié nos allers-retours entre graphistes. On tague la bonne personne sur la maquette et elle répond directement, plus besoin de courir après les validations."
   },
   {
     "id": "FB-0121",
@@ -5127,8 +5128,8 @@
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Point hebdo client",
-    "body": "Bonjour,\n\nChaque semaine je dois envoyer l'avancement de la refonte à un client qui n'est pas du tout tech. Je recopie le Gantt dans un tableur pour qu'il soit lisible, et le prochain point arrive très vite. Une façon d'exporter le Gantt directement ?\n\nCamille Bertin\nNuance Digitale"
+    "subject": "Point hebdo client : besoin d'un export du Gantt",
+    "body": "Bonjour,\n\nChaque semaine je dois envoyer l'avancement de la refonte à un client qui n'est pas du tout tech. Je recopie le Gantt dans un tableur pour qu'il soit lisible, et le prochain point arrive très vite. Il nous faut un export complet du Gantt, prêt à envoyer.\n\nCamille Bertin\nNuance Digitale"
   },
   {
     "id": "FB-0132",
@@ -5201,12 +5202,12 @@
       25
     ],
     "facts": [
-      "le code est sur un GitLab auto-hébergé, pas sur GitHub"
+      "l'intégration GitHub en cours ne leur servira pas"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": null,
-    "body": "GitHub c'est bien mais notre code est sur un GitLab interne, un connecteur GitLab auto-hébergé svp"
+    "body": "l'intégration github qui arrive nous servira à rien, chez nous tout est sur gitlab. une version gitlab svp"
   },
   {
     "id": "FB-0134",
@@ -5554,12 +5555,12 @@
       25
     ],
     "facts": [
-      "il faudrait regrouper les notifications d'une même tâche"
+      "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": null,
-    "body": "svp regroupez les notifs slack d'une même tâche, là on reçoit un message par modif + des doublons, illisible"
+    "body": "slack : un message à chaque petite modif d'une tâche, le canal client est noyé, on ne voit plus rien"
   },
   {
     "id": "FB-0143",
@@ -5672,12 +5673,12 @@
       260
     ],
     "facts": [
-      "localisation des sauvegardes et liste des sous-traitants"
+      "garantie que les sauvegardes restent aussi dans l'UE, avec la liste des sous-traitants"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Localisation des sauvegardes et liste des sous-traitants",
-    "body": "Bonjour Hugo,\n\nTout d'abord merci pour votre réactivité lors de nos derniers échanges, c'est appréciable.\n\nJe prépare la mise à jour de notre dossier de conformité pour l'ensemble des outils utilisés par Réseau Clinalys, et j'ai deux questions sur Cadenza auxquelles je n'ai pas trouvé de réponse dans votre documentation.\n\nPremièrement, les sauvegardes. Au-delà de l'hébergement principal, où sont stockées les copies de sauvegarde de nos données ? Dans quel pays, et chez quel prestataire ? C'est souvent l'angle mort de ce type de dossier, et notre direction souhaite une réponse précise.\n\nDeuxièmement, la liste de vos sous-traitants. Nous aurions besoin de la liste à jour des sous-traitants qui interviennent dans le traitement de nos données (hébergement, sauvegarde, envoi des e-mails, support), avec leur pays d'établissement. Idéalement, nous aimerions aussi être prévenus lorsqu'un nouveau sous-traitant est ajouté.\n\nCes éléments nous permettront de compléter notre registre et de rassurer nos établissements, qui posent de plus en plus de questions sur le devenir des informations qu'ils saisissent dans leurs outils.\n\nSi un document de synthèse existe déjà, un simple envoi suffira.\n\nBien cordialement,\nPatrick Delcourt\nDirecteur des systèmes d'information, Réseau Clinalys"
+    "subject": "Sauvegardes et sous-traitants : garanties à formaliser",
+    "body": "Bonjour Hugo,\n\nTout d'abord merci pour votre réactivité lors de nos derniers échanges, c'est appréciable.\n\nJe prépare la mise à jour de notre dossier de conformité pour l'ensemble des outils utilisés par Réseau Clinalys, et deux engagements nous manquent encore pour Cadenza.\n\nLe premier concerne les sauvegardes. Au-delà de l'hébergement principal, nous devons obtenir la garantie que les copies de sauvegarde de nos données restent elles aussi dans l'Union européenne. C'est souvent l'angle mort de ce type de dossier, et notre direction ne se contentera pas d'une réponse orale : il nous faut un engagement écrit.\n\nLe second concerne vos sous-traitants. Nous avons besoin de la liste à jour des sous-traitants qui interviennent dans le traitement de nos données (hébergement, sauvegarde, envoi des e-mails, support), avec leur pays d'établissement, et idéalement d'être prévenus lorsqu'un nouveau sous-traitant est ajouté.\n\nCes éléments conditionnent la mise à jour de notre registre et nous permettront de rassurer nos établissements, qui posent de plus en plus de questions sur le devenir des informations saisies dans leurs outils.\n\nPouvez-vous nous dire si Cadenza est en mesure de prendre ces engagements ?\n\nBien cordialement,\nPatrick Delcourt\nDirecteur des systèmes d'information, Réseau Clinalys"
   },
   {
     "id": "FB-0146",
@@ -5959,7 +5960,7 @@
     "comment_on": null,
     "comment_on_title": null,
     "subject": "Fédération d'identité Okta / Cadenza",
-    "body": "Bonjour l'équipe Cadenza,\n\nChez Ostrale Paiements, l'ensemble des accès aux applications passe par Okta. Cadenza est aujourd'hui l'une des rares exceptions, avec des identifiants gérés à part.\n\nNous avions pourtant retenu votre offre Enterprise en partie pour l'authentification SAML qu'elle promettait. Sauf erreur de ma part, elle n'est toujours pas disponible, et je ne trouve rien à ce sujet dans vos notes de version.\n\nPouvez-vous me dire si la fonctionnalité est toujours prévue et, le cas échéant, quand nous pourrions la tester avec notre tenant Okta ?\n\nBien cordialement,\nRaphaël Kessler\nRSSI, Ostrale Paiements"
+    "body": "Bonjour l'équipe Cadenza,\n\nChez Ostrale Paiements, l'ensemble des accès aux applications passe par Okta. Cadenza est aujourd'hui l'une des rares exceptions, avec des identifiants gérés à part, et nous avons besoin que cela change : nos collaborateurs doivent pouvoir se connecter via Okta, comme partout ailleurs.\n\nNous avions d'ailleurs retenu votre offre Enterprise en partie pour l'authentification SAML qu'elle promettait. Sauf erreur de ma part, elle n'est toujours pas disponible, et je ne trouve rien à ce sujet dans vos notes de version.\n\nOù en est cette fonctionnalité, et quand pourrions-nous la tester avec notre tenant Okta ?\n\nBien cordialement,\nRaphaël Kessler\nRSSI, Ostrale Paiements"
   },
   {
     "id": "FB-0153",
@@ -5993,12 +5994,12 @@
       140
     ],
     "facts": [
-      "lier une merge request ou un commit à une tâche"
+      "le code est sur un GitLab auto-hébergé, pas sur GitHub"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Lier commit et merge request GitLab à une tâche",
-    "body": "Constat : nos corrections de firmware passent par des merge requests sur notre GitLab, mais dans Cadenza la tâche correspondante n'en garde aucune trace. Quand un module revient en SAV, retrouver quelle tâche a été traitée par quel commit est laborieux.\n\nDemande :\n- pouvoir rattacher une MR ou un commit à une tâche et voir son statut ;\n- idéalement, que la mention de la tâche dans le message de commit crée le lien automatiquement.\n\nOn prépare une nouvelle série de modules, ça nous servirait rapidement.\n\nTristan"
+    "subject": "Connecteur pour notre GitLab auto-hébergé",
+    "body": "Constat : tout le firmware de nos modules Eurorack, et les outils de test de la chaîne de production, sont versionnés sur un GitLab que nous hébergeons nous-mêmes, à l'atelier. Nous n'avons pas de compte GitHub et ne comptons pas en ouvrir.\n\nDemande :\n- un connecteur capable de se brancher sur une instance GitLab auto-hébergée, pas seulement sur un service en ligne ;\n- de quoi voir, depuis une tâche Cadenza, le travail de code qui s'y rapporte.\n\nOn prépare une nouvelle série de modules, ça nous servirait rapidement.\n\nTristan"
   },
   {
     "id": "FB-0154",
@@ -6431,12 +6432,12 @@
       25
     ],
     "facts": [
-      "ajouter des sièges à l'espace de travail"
+      "transférer la propriété de l'espace de travail à un autre membre"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": null,
-    "body": "comment on ajoute des sièges ? on a des nouveaux bénévoles et je trouve pas le bouton"
+    "body": "je quitte l'animation du fablab, comment je transfère la propriété de notre espace à la personne qui me remplace ?"
   },
   {
     "id": "FB-0165",
@@ -7027,12 +7028,12 @@
       140
     ],
     "facts": [
-      "hébergement certifié HDS pour des données de santé"
+      "garantie que les sauvegardes restent aussi dans l'UE, avec la liste des sous-traitants"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Données de santé et hébergement HDS",
-    "body": "Bonjour,\n\nNous lançons une offre de prévoyance pour les indépendants, et les équipes qui la gèrent commencent à suivre dans Cadenza des dossiers d'arrêt de travail. Certaines tâches contiennent donc, de fait, des données de santé.\n\nPour être en règle, ces données doivent être confiées à un hébergeur certifié HDS. Pouvez-vous me confirmer si l'hébergement de Cadenza bénéficie de cette certification ? Si ce n'est pas le cas, est-ce un sujet à l'étude ?\n\nEn attendant votre réponse, j'ai demandé aux équipes de ne plus joindre de pièces médicales aux tâches.\n\nCordialement,\nAurélie Fontanel\nResponsable conformité, Couvrance"
+    "subject": "Sauvegardes de nos données : garantie UE nécessaire",
+    "body": "Bonjour,\n\nSuite à notre échange sur l'hébergement de nos données, un point reste ouvert dans notre cartographie des risques : les sauvegardes. Il ne suffit pas que les données de production restent dans l'Union européenne ; nous devons obtenir la garantie que leurs copies de sauvegarde y restent également.\n\nIl nous faut aussi la liste de vos sous-traitants, avec leur pays d'établissement, pour compléter notre registre au titre de DORA.\n\nPouvez-vous nous transmettre ces deux éléments, sous une forme que nous puissions annexer à notre contrat ?\n\nCordialement,\nAurélie Fontanel\nResponsable conformité, Couvrance"
   },
   {
     "id": "FB-0180",
@@ -7106,12 +7107,12 @@
       60
     ],
     "facts": [
-      "passer du zoom semaine au zoom mois dans la vue Gantt"
+      "changer le rôle d'un membre de l'espace de travail"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Affichage mensuel de la vue Gantt",
-    "body": "Madame, Monsieur,\n\nJe suis le plan de mise en conformité de nos systèmes dans la vue Gantt et souhaiterais une vue d'ensemble sur plusieurs mois. Pourriez-vous m'indiquer comment basculer de l'affichage par semaine à l'affichage par mois ?\n\nCordialement,\nGérald Picard\nResponsable de la sécurité des systèmes d'information, Arvelle Numérique"
+    "subject": "Modifier le rôle d'un membre",
+    "body": "Madame, Monsieur,\n\nDans le cadre de notre revue des droits, je dois retirer les droits d'administration à un agent qui change de service, tout en lui laissant l'accès à ses projets. Comment modifier le rôle d'un membre de notre espace de travail ?\n\nCordialement,\nGérald Picard\nRSSI, Arvelle Numérique"
   },
   {
     "id": "FB-0182",
@@ -7304,12 +7305,12 @@
       25
     ],
     "facts": [
-      "fréquences quotidienne, hebdomadaire ou mensuelle"
+      "une demande déjà faite il y a longtemps, toujours pas disponible"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": null,
-    "body": "toujours pas moyen de programer une tâche chaque jour / semaine / mois ? on en a besoin pour nos contrôles qualité"
+    "body": "on vous l'a demandé il y a longtemps : toujours pas de tâches récurrentes pour nos contrôles qualité ?"
   },
   {
     "id": "FB-0187",
@@ -7463,12 +7464,12 @@
       60
     ],
     "facts": [
-      "l'intégration GitHub en cours ne leur servira pas"
+      "lier une merge request ou un commit à une tâche"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Équivalent GitLab de l'intégration GitHub",
-    "body": "L'intégration GitHub en préparation ne nous concerne pas : notre code est uniquement sur GitLab. Serait-il possible de prévoir la même chose pour GitLab, avec le lien entre tâches et merge requests ? Rien d'urgent.\nÉlodie Marchetti"
+    "subject": "Lier merge requests GitLab et tâches",
+    "body": "Sur nos programmes de robots, chaque correction passe par une merge request sur GitLab. Serait-il possible de rattacher une merge request ou un commit à la tâche Cadenza correspondante, pour voir depuis le planning où en est le code ? Rien d'urgent.\nÉlodie Marchetti"
   },
   {
     "id": "FB-0191",
@@ -7747,7 +7748,7 @@
     "comment_on": null,
     "comment_on_title": null,
     "subject": "Encore le planning à refaire à la main",
-    "body": "Hugo,\n\nJe reviens vers toi sur le sujet du planning, parce que la situation ne s'arrange pas. Chaque semaine, je dois envoyer un point d'avancement à notre partenaire côté marketing, qui ne connaît rien à la production d'un jeu. Pour qu'il s'y retrouve, je reprends le Gantt et je le reconstruis dans PowerPoint, écran par écran, en simplifiant au passage.\nOn a encore perdu une soirée dessus. C'est du temps que mon équipe ne passe pas sur le jeu.\nEst-ce que vous avez du nouveau de votre côté ?\n\nJérémy Faucher\nProducteur, Lunaroc Games"
+    "body": "Hugo,\n\nJe reviens vers toi sur le sujet du planning, parce que la situation ne s'arrange pas. Chaque semaine, je dois envoyer un point d'avancement à notre partenaire côté marketing, qui ne connaît rien à la production d'un jeu. Pour qu'il s'y retrouve, je reprends le Gantt et je le reconstruis dans PowerPoint, écran par écran, en simplifiant au passage.\nOn a encore perdu une soirée dessus. C'est du temps que mon équipe ne passe pas sur le jeu.\nCe qu'il nous faut, c'est pouvoir exporter le Gantt entier dans un fichier à lui envoyer tel quel. Est-ce que vous avez du nouveau de votre côté ?\n\nJérémy Faucher\nProducteur, Lunaroc Games"
   },
   {
     "id": "FB-0198",
@@ -7822,12 +7823,12 @@
       25
     ],
     "facts": [
-      "il faudrait regrouper les notifications d'une même tâche"
+      "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
     ],
     "comment_on": "BL-06",
     "comment_on_title": "Slack : regrouper les notifications et supprimer les doublons",
     "subject": null,
-    "body": "Pareil ici. Un seul message Slack par tâche, avec les modifs regroupées dedans, ça suffirait largement chez nous."
+    "body": "Pareil ici : chaque petite modif d'une fiche produit ajoute un message Slack, notre canal e-commerce est noyé."
   },
   {
     "id": "FB-0200",
@@ -7900,12 +7901,12 @@
       140
     ],
     "facts": [
-      "une demande déjà faite il y a longtemps, toujours pas disponible"
+      "fréquences quotidienne, hebdomadaire ou mensuelle"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Tâches répétitives, toujours rien ?",
-    "body": "Bonjour,\n\nJe me permet de relancer : on avait déjà demandé il y a longtemps à pouvoir répéter une tâche automatiquement, et je ne vois toujours rien venir.\n\nSur nos chantiers c'est tout le temps la même chose : le contrôle des accès tous les jours, la réunion sécurité chaque semaine, le point avec le maître d'ouvrage chaque mois. Je passe mon temps à recréer les mêmes tâches pour chaque chantier. C'est pas bloquant, mais c'est usant à force.\n\nVous pouvez me dire si c'est dans les tuyaux ?\n\nJulie Marchand\nConductrice de travaux, Oriel Habitat"
+    "subject": "Tâches qui se répètent sur nos chantiers",
+    "body": "Bonjour,\n\nSur nos chantiers, c'est toujours le même rythme : le contrôle des accès tous les jours, la réunion sécurité chaque semaine, le point avec le maître d'ouvrage chaque mois. Aujourd'hui je recrée ces tâches à la main pour chaque chantier.\n\nCe qu'il me faudrait, c'est pouvoir créer la tâche une fois et choisir sa fréquence : quotidienne, hebdomadaire ou mensuelle. Cadenza s'occuperait du reste.\n\nC'est pas bloquant, mais à force c'est usant.\n\nJulie Marchand\nConductrice de travaux, Oriel Habitat"
   },
   {
     "id": "FB-0202",
@@ -7939,12 +7940,12 @@
       25
     ],
     "facts": [
-      "suivre quelle version de firmware corrige quelle tâche"
+      "l'intégration GitHub en cours ne leur servira pas"
     ],
     "comment_on": "BL-16",
     "comment_on_title": "GitHub : lier une pull request à une tâche",
     "subject": null,
-    "body": "Même besoin, mais côté GitLab. Sans lien entre tâches et tags, on ne sait plus quel firmware de drone embarque quelle correction."
+    "body": "Elle ne nous servira pas, tout notre code de drone est sur GitLab. Il nous faudrait la même chose côté GitLab."
   },
   {
     "id": "FB-0203",
@@ -8497,12 +8498,13 @@
     ],
     "facts": [
       "connexion via l'annuaire de l'entreprise (Azure AD ou Okta)",
-      "pas de provisioning SCIM, les comptes des salariés partis restent actifs"
+      "pas de provisioning SCIM, les comptes des salariés partis restent actifs",
+      "un audit de sécurité ou le renouvellement du contrat en dépend"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": "Okta + SCIM : on bloque les nouveaux accès",
-    "body": "Bonjour,\n\nJe vais être direct : notre direction a gelé l'ouverture de nouveaux comptes Cadenza tant que les accès ne sont pas pilotés depuis Okta. Les équipes qui devaient arriver sur l'outil attendent donc.\n\nLe problème est simple. Chez Talvenda, Okta est la source de vérité pour toutes nos applications : on y crée les gens, on les y désactive. Cadenza reste à part, sans provisioning SCIM, et chaque départ laisse derriere lui un compte actif que quelqu'un doit penser à fermer.\n\nOn a besoin de la connexion via Okta et de la synchronisation des comptes. Où en êtes-vous ?\n\nFrédéric Tessier\nResponsable IT et sécurité, Talvenda"
+    "body": "Bonjour,\n\nJe vais être direct : notre direction a gelé l'ouverture de nouveaux comptes Cadenza tant que les accès ne sont pas pilotés depuis Okta. Les équipes qui devaient arriver sur l'outil attendent donc.\n\nLe problème est simple. Chez Talvenda, Okta est la source de vérité pour toutes nos applications : on y crée les gens, on les y désactive. Cadenza reste à part, sans provisioning SCIM, et chaque départ laisse derriere lui un compte actif que quelqu'un doit penser à fermer. Notre audit de sécurité a déjà ce point dans le viseur.\n\nOn a besoin de la connexion via Okta et de la synchronisation des comptes. Où en êtes-vous ?\n\nFrédéric Tessier\nResponsable IT et sécurité, Talvenda"
   },
   {
     "id": "FB-0217",
@@ -8540,8 +8542,8 @@
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Avis DPO en suspens : où sont nos données ?",
-    "body": "Notre DPO a suspendu son avis sur Cadenza : il lui manque la localisation exacte des données et l'assurance qu'elles restent dans l'UE. Sans cet avis, de nouvelles communes ne peuvent pas rejoindre l'outil. Pouvez vous nous répondre par écrit ?"
+    "subject": "Avis DPO en suspens : garantie UE exigée",
+    "body": "Notre DPO a suspendu son avis sur Cadenza : il exige un engagement écrit que nos données restent hébergées dans l'UE, et nous ne l'avons pas. Sans cet avis, de nouvelles communes ne peuvent pas rejoindre l'outil. Il nous faut cette garantie pour débloquer le dossier."
   },
   {
     "id": "FB-0218",
@@ -8575,12 +8577,12 @@
       60
     ],
     "facts": [
-      "un oubli de tâche récurrente a déjà posé problème"
+      "une demande déjà faite il y a longtemps, toujours pas disponible"
     ],
     "comment_on": "BL-07",
     "comment_on_title": "Tâches récurrentes (quotidiennes, hebdomadaires, mensuelles)",
     "subject": null,
-    "body": "Nous avons déjà eu un raté à cause de ça : la réservation des salles pour une session mensuelle n'a pas été refaite, et les stagiaires sont arrivés sans salle. Une tâche qui se recrée seule aurait évité ce moment gênant."
+    "body": "Toujours rien de neuf ? Nous l'avions demandé il y a longtemps déjà : convocations, réservations de salles et questionnaires de fin de session reviennent chaque mois, et nous les recréons encore à la main."
   },
   {
     "id": "FB-0219",
@@ -8773,12 +8775,12 @@
       60
     ],
     "facts": [
-      "le code est sur un GitLab auto-hébergé, pas sur GitHub"
+      "lier une merge request ou un commit à une tâche"
     ],
     "comment_on": "BL-16",
     "comment_on_title": "GitHub : lier une pull request à une tâche",
     "subject": null,
-    "body": "Tant mieux pour les équipes sur GitHub, mais chez nous tout le code est sur un GitLab hébergé en interne, données de santé obligent. Une version de cette intégration pour GitLab auto-hébergé serait vraiment la bienvenue."
+    "body": "Le principe nous intéresse beaucoup : voir depuis la tâche la merge request ou le commit qui la traite. Mais chez nous tout passe par GitLab, donc il nous faudrait le même lien côté merge requests GitLab."
   },
   {
     "id": "FB-0224",
@@ -8818,7 +8820,7 @@
     "comment_on": null,
     "comment_on_title": null,
     "subject": null,
-    "body": "png du gantt = juste l'écran, et dezoomé on lit plus aucun jalon. pas montrable au client"
+    "body": "il faudrait pouvoir exporter le gantt entier pr le client. le png = juste l'écran, et dezoomé on lit plus aucun jalon"
   },
   {
     "id": "FB-0225",
@@ -8982,7 +8984,7 @@
     "comment_on": null,
     "comment_on_title": null,
     "subject": "Hexalis : intégration Teams, à passer en priorité",
-    "body": "Salut Camille,\n\nJe sors d'un échange avec Claire Vasseur, la directrice PMO de Groupe Hexalis. Elle revient à la charge sur l'intégration Microsoft Teams : chez eux, tout le pilotage passe par Teams, et aujourd'hui Cadenza ne s'y connecte pas du tout. Pour elle, c'est devenu un point bloquant.\n\nJe te rappelle le poids du compte : 1 200 sièges, un contrat Enterprise à 21 000 € par mois. Et le renouvellement est clairement en jeu, elle me l'a fait comprendre sans détour : sans avancée sur Teams, la discussion va être compliquée.\n\nEst-ce que tu peux passer ça en priorité ? J'ai besoin de revenir vers elle vite avec quelque chose de concret, sinon on prend un vrai risque sur ce compte.\n\nMerci d'avance,\nJulien"
+    "body": "Salut Camille,\n\nJe sors d'un échange avec Claire Vasseur, la directrice PMO de Groupe Hexalis. Elle nous redemande une intégration Microsoft Teams : chez eux, tout le pilotage passe par Teams, et aujourd'hui Cadenza ne s'y connecte pas du tout. Elle voudrait voir l'avancement des projets remonter directement dans leurs canaux.\n\nJe te rappelle le poids du compte : 1 200 sièges, un contrat Enterprise à 21 000 € par mois. Le renouvellement du contrat est en jeu, et je veux pouvoir arriver à cette discussion avec une réponse sur Teams.\n\nEst-ce que tu peux passer ça en priorité ? C'est vraiment urgent de mon côté.\n\nMerci d'avance,\nJulien"
   },
   {
     "id": "FB-0229",
@@ -9136,12 +9138,12 @@
     ],
     "facts": [
       "un audit de sécurité ou le renouvellement du contrat en dépend",
-      "la double authentification obligatoire existe déjà mais ne remplace pas le SSO"
+      "pas de provisioning SCIM, les comptes des salariés partis restent actifs"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": "Authentification unique : point de blocage pour notre audit",
-    "body": "Bonjour Camille,\n\nHugo m'a indiqué que vous étiez la bonne interlocutrice pour les sujets produit, je me permets donc de vous écrire directement.\n\nGroupe Hexalis conduit un audit de sécurité de ses applications SaaS, filiale par filiale. Cadenza y figure, et un point ressortira inévitablement : l'absence d'authentification unique. Les auditeurs vérifient que chaque outil est raccordé à notre fournisseur d'identité ; Cadenza ne l'est pas.\n\nOn m'objecte régulièrement que la double authentification obligatoire est activée sur notre espace. C'est exact, et nous l'avons mise en place dès qu'elle a été disponible. Mais elle ne remplace pas le SSO : elle sécurise un mot de passe supplémentaire, alors que notre objectif est justement de supprimer ces mots de passe et de centraliser le contrôle des accès.\n\nJe dois présenter une trajectoire aux auditeurs. Sans engagement de votre part, Cadenza sera classé en écart, avec un plan d'action à notre charge que je ne suis pas en mesure de tenir seul.\n\nPouvez-vous me dire si le SSO fait partie de vos priorités, et si un échange avec votre équipe technique est envisageable ?\n\nCordialement,\nBertrand Lemaire\nDSI adjoint, Groupe Hexalis"
+    "body": "Bonjour Camille,\n\nHugo m'a indiqué que vous étiez la bonne interlocutrice pour les sujets produit, je me permets donc de vous écrire directement.\n\nGroupe Hexalis conduit un audit de sécurité de ses applications SaaS, filiale par filiale. Cadenza y figure, et un point ressortira inévitablement : la gestion du cycle de vie des comptes. Les auditeurs vérifient que le départ d'un salarié entraîne la fermeture de ses accès, automatiquement, depuis notre annuaire.\n\nOr Cadenza ne propose pas de provisioning SCIM. Quand un collaborateur quitte le groupe, son compte Cadenza reste actif jusqu'à ce qu'un administrateur pense à le désactiver à la main. Avec nos effectifs et nos mouvements internes, nous retrouvons régulièrement des comptes de personnes parties depuis longtemps. C'est exactement le type d'écart qu'un auditeur relève en premier.\n\nJe dois présenter une trajectoire aux auditeurs. Sans engagement de votre part, Cadenza sera classé en écart, avec un plan d'action à notre charge que je ne suis pas en mesure de tenir seul.\n\nPouvez-vous me dire si le provisioning des comptes fait partie de vos priorités, et si un échange avec votre équipe technique est envisageable ?\n\nCordialement,\nBertrand Lemaire\nDSI adjoint, Groupe Hexalis"
   },
   {
     "id": "FB-0233",
@@ -9181,7 +9183,7 @@
     "comment_on": null,
     "comment_on_title": null,
     "subject": null,
-    "body": "point hebdo client encore galere : il veut juste voir les jalons, lisibles, pas nos tâches. pas moyen de lui sortir ça du gantt"
+    "body": "point hebdo client encore galere : il veut juste voir les jalons, lisibles. un export du gantt complet pr lui envoyer svp"
   },
   {
     "id": "FB-0234",
@@ -9574,12 +9576,12 @@
       140
     ],
     "facts": [
-      "recréer à la main chaque semaine ou chaque mois la même tâche"
+      "un oubli de tâche récurrente a déjà posé problème"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Suivi de fabrication : tâches à répétition",
-    "body": "Bonjour,\n\nJe gère la fabrication chez Éditions Pivoine : suivi des épreuves, bons à tirer, relances des imprimeurs, réimpressions. Une bonne partie de ce travail revient à l'identique : chaque semaine le point de fabrication, chaque mois la vérification des stocks chez le distributeur et la relance des imprimeurs.\n\nDans Cadenza, je dois recréer ces tâches à la main à chaque fois, et tout ressaisir : échéance, responsable, sous-tâches. C'est un peu lassant à la longue.\n\nPourriez-vous ajouter une option pour qu'une tâche se répète toute seule ?\n\nCordialement,\nMathilde Garnier\nResponsable de fabrication, Éditions Pivoine"
+    "subject": "Une relance oubliée chez l'imprimeur",
+    "body": "Bonjour,\n\nJe gère la fabrication chez Éditions Pivoine. Une partie de notre suivi revient à l'identique : chaque mois, la vérification des stocks chez le distributeur et la relance des imprimeurs.\n\nComme ces tâches ne se recréent pas toutes seules, l'une d'elles est passée à la trappe récemment : la relance d'un imprimeur n'a pas été faite, et la réimpression d'un titre qui marchait bien a pris du retard. Les libraires l'ont attendu plusieurs semaines.\n\nPourriez-vous ajouter une option pour qu'une tâche se répète automatiquement ? Cela éviterait ce genre d'oubli.\n\nCordialement,\nMathilde Garnier\nResponsable de fabrication, Éditions Pivoine"
   },
   {
     "id": "FB-0244",
@@ -9770,12 +9772,13 @@
       260
     ],
     "facts": [
-      "engagement contractuel d'hébergement des données dans l'Union européenne"
+      "engagement contractuel d'hébergement des données dans l'Union européenne",
+      "questionnaire sécurité ou revue du DPO bloqué sur ce point"
     ],
     "comment_on": null,
     "comment_on_title": null,
     "subject": "Demande d'engagement d'hébergement dans l'UE",
-    "body": "Bonjour Camille,\n\nJe vous écris au sujet d'un point qui devient bloquant pour nous.\n\nMédivelle est en train de finaliser un contrat avec un groupement hospitalier pour le déploiement de notre solution de télésurveillance. Parmi ses exigences, le groupement demande que tous nos outils de pilotage, Cadenza compris, s'engagent contractuellement à héberger les données dans l'Union européenne. La signature est suspendue à ce point.\n\nAujourd'hui, notre contrat avec Cadenza ne contient aucune clause de ce type, et je ne suis pas en mesure d'affirmer où se trouvent nos données. Je ne doute pas que vous ayez une réponse, mais il me faut un engagement écrit, pas une indication orale.\n\nConcrètement, pourriez-vous :\n- m'indiquer où sont hébergées les données de notre espace de travail ;\n- me dire si Cadenza peut s'engager, par avenant ou dans ses conditions contractuelles, à un hébergement exclusivement dans l'Union européenne ;\n- me préciser le délai nécessaire pour obtenir ce document ?\n\nJe sais que ce type de demande remonte souvent côté juridique ; n'hésitez pas à me mettre en relation avec la bonne personne.\n\nCordialement,\nLaure Bastide\nResponsable qualité et affaires réglementaires, Médivelle"
+    "body": "Bonjour Camille,\n\nJe vous écris au sujet d'un point qui devient bloquant pour nous.\n\nMédivelle finalise un contrat avec un groupement hospitalier pour le déploiement de notre solution de télésurveillance. Le questionnaire de sécurité que le groupement nous a soumis exige que chacun de nos outils de pilotage, Cadenza compris, s'engage contractuellement à héberger les données dans l'Union européenne. Notre DPO ne peut pas valider ce questionnaire en l'état, et la signature est suspendue à ce point.\n\nAujourd'hui, notre contrat avec Cadenza ne contient aucune clause de ce type. Je ne doute pas que vous ayez une réponse, mais il me faut un engagement écrit, pas une indication orale.\n\nConcrètement, nous avons besoin :\n- d'un engagement, par avenant ou dans vos conditions contractuelles, à un hébergement exclusivement dans l'Union européenne ;\n- d'un interlocuteur qui puisse nous dire dans quel délai ce document peut être obtenu.\n\nJe sais que ce type de demande remonte souvent côté juridique ; n'hésitez pas à me mettre en relation avec la bonne personne.\n\nCordialement,\nLaure Bastide\nResponsable qualité et affaires réglementaires, Médivelle"
   },
   {
     "id": "FB-0249",
@@ -10285,12 +10288,12 @@
       60
     ],
     "facts": [
-      "il faudrait regrouper les notifications d'une même tâche"
+      "chaque petite modification d'une tâche poste un message de plus, le canal est noyé"
     ],
     "comment_on": "BL-06",
     "comment_on_title": "Slack : regrouper les notifications et supprimer les doublons",
     "subject": null,
-    "body": "Si ça peut aider à cadrer : chez nous l'idéal serait un seul message par tâche, édité à chaque changement, ou à défaut un fil Slack par tâche. Le canal resterait lisible même pendant les sprints chargés."
+    "body": "Pour compléter : chez nous ce n'est pas seulement le doublon à la création. Chaque petite modification d'une tâche (estimation, étiquette, responsable) poste un message de plus, et pendant les sprints chargés le canal est noyé."
   },
   {
     "id": "FB-0262",
@@ -10445,12 +10448,12 @@
       60
     ],
     "facts": [
-      "lier une merge request ou un commit à une tâche"
+      "suivre quelle version de firmware corrige quelle tâche"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Rattacher un commit GitLab à une tâche",
-    "body": "Je relance notre besoin : pouvoir rattacher un commit ou une merge request GitLab à une tâche Cadenza. Pour l'instant on colle l'identifiant du commit dans un commentaire, c'est fragile et personne ne le fait vraiment.\nTristan"
+    "subject": "Savoir quel firmware corrige quelle tâche",
+    "body": "Quand un module revient en SAV, on doit savoir si la version de firmware qu'il embarque contient déjà la correction. Aujourd'hui rien ne relie nos versions GitLab aux tâches Cadenza, donc on fouille l'historique à la main. Un lien entre tags de version et tâches nous suffirait.\nTristan"
   },
   {
     "id": "FB-0266",
@@ -10484,12 +10487,12 @@
       140
     ],
     "facts": [
-      "fréquences quotidienne, hebdomadaire ou mensuelle"
+      "recréer à la main chaque semaine ou chaque mois la même tâche"
     ],
     "comment_on": null,
     "comment_on_title": null,
-    "subject": "Idée : tâches quotidiennes, hebdo ou mensuelles",
-    "body": "Bonjour Camille,\n\nOn prépare notre saison d'événements et je réorganise nos projets dans Cadenza. Il y a une chose qui nous rendrait vraiment service : pouvoir indiquer qu'une tâche se répète.\n\nConcrètement, chez nous :\n- au quotidien pendant un montage : le check sécurité du site ;\n- à la semaine : le point d'avancement envoyé au client ;\n- au mois : le rapprochement des devis et des factures fournisseurs.\n\nAujourd'hui je recrée tout ça à la main pour chaque événement, et ça nous coûte du temps à chaque montage. Si on pouvait choisir la fréquence et laisser Cadenza générer les tâches, ce serait génial.\n\nMerci et belle journée,\nElsa Moulin\nCheffe de projet événementiel, Collectif Orée"
+    "subject": "Toujours les mêmes tâches à recréer",
+    "body": "Bonjour Camille,\n\nOn prépare notre saison d'événements et je réorganise nos projets dans Cadenza. Une chose me prend toujours autant de temps : recréer à la main, chaque semaine ou chaque mois, des tâches strictement identiques. La relance des prestataires, le point d'avancement envoyé au client, le rapprochement des devis et des factures fournisseurs… je les ressaisis à chaque fois, avec le même responsable et les mêmes sous-tâches.\n\nPouvoir les programmer une fois pour toutes nous ferait gagner un temps précieux en pleine saison. Je sais que ce n'est pas simple, mais ce serait vraiment top.\n\nMerci et belle journée,\nElsa Moulin\nCheffe de projet événementiel, Collectif Orée"
   },
   {
     "id": "FB-0267",
@@ -10650,7 +10653,7 @@
     "comment_on": "BL-02",
     "comment_on_title": "Exporter la vue Gantt en image PNG",
     "subject": null,
-    "body": "Toujours pas suffisant pour nous. Nos clients reçoivent un point d'avancement chaque semaine et ne sont pas techniques : ils veulent voir les jalons de la mise en ligne, pas une capture où on ne lit rien."
+    "body": "Toujours pas suffisant pour nous. Nos clients reçoivent un point d'avancement chaque semaine et ne sont pas techniques : ils veulent voir les jalons de la mise en ligne. Il nous faudrait un export du Gantt complet où ces jalons restent lisibles, pas une capture où on ne lit rien."
   },
   {
     "id": "FB-0271",
