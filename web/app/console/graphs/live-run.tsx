@@ -1,14 +1,14 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Play } from "lucide-react";
+import { Download, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import { api, TRACE_EVENTS, type TraceEvent } from "../_lib/api";
+import { api, type IngestReport, TRACE_EVENTS, type TraceEvent } from "../_lib/api";
 
 type NodeLine = { node: string; runs: number; seconds: number; calls: number; running: boolean };
 
@@ -52,6 +52,25 @@ function summarize(events: TraceEvent[]) {
   };
 }
 
+/** One line for an ingest run: what each channel added, and any channel that could not be read. */
+function IngestResult({ report }: { report: IngestReport }) {
+  const channels = Object.entries(report.channels);
+  return (
+    <p className="text-xs tabular-nums">
+      Ingest <span className="font-mono">#{report.run_id}</span>: <strong>{report.total.new}</strong> new,{" "}
+      {report.total.skipped} already there, {report.seconds.toFixed(1)} s ·{" "}
+      {channels.map(([name, c]) => `${name} +${c.new}`).join(" · ")}
+      {channels
+        .filter(([, c]) => c.error)
+        .map(([name, c]) => (
+          <span key={name} className="block text-red-600">
+            {name}: {c.error}
+          </span>
+        ))}
+    </p>
+  );
+}
+
 /** Follows one run's trace until `done` or `error` (then closes: EventSource would otherwise reconnect). */
 function useTrace(runId: number | null, onEnd: () => void): TraceEvent[] {
   // Events are kept with the run they belong to: a new run starts from an empty list, no reset needed.
@@ -84,9 +103,11 @@ export function LiveRun() {
     void queryClient.invalidateQueries({ queryKey: ["data"] });
   });
   const start = useMutation({ mutationFn: api.startAnalysis, onSuccess: (r) => setRunId(r.run_id) });
+  const ingest = useMutation({ mutationFn: api.startIngest, onSuccess: onEnd });
   const events = useTrace(runId, onEnd);
   const s = summarize(events);
   const running = runId !== null && !s.end;
+  const busy = running || start.isPending || ingest.isPending;
 
   return (
     <Card size="sm">
@@ -105,20 +126,26 @@ export function LiveRun() {
               failed
             </Badge>
           )}
-          <Button size="sm" className="ml-auto" disabled={running || start.isPending} onClick={() => start.mutate()}>
+          <Button size="sm" variant="outline" className="ml-auto" disabled={busy} onClick={() => ingest.mutate()}>
+            <Download className="size-3.5" /> {ingest.isPending ? "Ingesting…" : "Run ingest"}
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => start.mutate()}>
             <Play className="size-3.5" /> Run analyze
           </Button>
         </CardTitle>
         <CardDescription>
-          Reads the feedback not read yet with the active model (one call each), embeds it, groups what no theme holds
+          Ingest pulls the four channels (Mailpit, Plane intake and comments, in-app drops) into the feedback table:
+          no model, a few seconds, a re-run adds 0. Analyze then reads the feedback not read yet with the active model (one call each), embeds it, groups what no theme holds
           and names new groups. Nothing new: done in a second, no model call.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {start.error && <p className="text-xs text-red-600">{start.error.message}</p>}
+        {ingest.error && <p className="text-xs text-red-600">{ingest.error.message}</p>}
+        {ingest.data && <IngestResult report={ingest.data} />}
         {runId === null ? (
           <p className="text-xs text-muted-foreground">
-            Runs started here are followed live. Runs from `make analyze` appear in the table below when they end.
+            Runs started here are followed live. Runs from `make ingest` or `make analyze` appear in the table below when they end.
           </p>
         ) : (
           <>

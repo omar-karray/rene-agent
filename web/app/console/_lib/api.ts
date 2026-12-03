@@ -179,6 +179,23 @@ export async function streamPlayground(
   }
 }
 
+export type IngestChannel = "email" | "intake" | "comment" | "inapp";
+export type ChannelStats = {
+  fetched: number;
+  new: number;
+  skipped: number;
+  failed: number;
+  archived: number;
+  error: string | null;
+};
+/** What `POST /ingest/run` answers once the run is over (a few seconds, no model call). */
+export type IngestReport = {
+  run_id: number;
+  channels: Record<IngestChannel, ChannelStats>;
+  total: ChannelStats;
+  seconds: number;
+};
+
 export const api = {
   overview: () => request<Overview>("/system/overview"),
   setProvider: (provider: string) =>
@@ -197,6 +214,7 @@ export const api = {
   calls: (runId: number, node: string, offset: number, limit: number) =>
     request<CallsPage>(`/console/runs/${runId}/calls?node=${encodeURIComponent(node)}&offset=${offset}&limit=${limit}`),
   prompt: (sha: string) => request<PromptView>(`/console/prompts/${sha}`),
+  startIngest: () => request<IngestReport>("/ingest/run", { method: "POST" }),
   startAnalysis: () => request<{ run_id: number }>("/analysis/run", { method: "POST" }),
   review: (id: string, decision: Decision | null, note: string) =>
     request<{ review: Review | null; progress: Progress }>(`/console/dataset/${id}/review`, {

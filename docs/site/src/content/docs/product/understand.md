@@ -53,7 +53,7 @@ The four reads run **in parallel**, followed by normalization, deduplication, in
 
 ```
 make seed T=accounts   # the 40 customer accounts in our database (idempotent)
-make ingest            # the collection; same as POST /ingest/run
+make ingest            # the collection; same as POST /ingest/run and the console's "Run ingest" button
 ```
 
 ## Extraction (built)

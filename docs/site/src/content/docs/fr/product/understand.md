@@ -54,7 +54,7 @@ l'archivage brut.
 
 ```
 make seed T=accounts   # les 40 comptes clients dans notre base (idempotent)
-make ingest            # la collecte ; même chose que POST /ingest/run
+make ingest            # la collecte ; même chose que POST /ingest/run et le bouton « Run ingest » de la console
 ```
 
 ## L'extraction (construite)
