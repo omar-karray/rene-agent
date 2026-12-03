@@ -6,10 +6,8 @@ import starlight from '@astrojs/starlight';
 // deployed by Workers Builds (wrangler.jsonc, settings in README.md). `pnpm run build` runs the docs lint
 // (scripts/docs_lint.py) after `astro build`, so a leak fails the build and nothing is deployed.
 export default defineConfig({
-	// TODO(owner): set `site` to the production URL once known: https://thiga-po-copilot.<account-subdomain>.workers.dev
-	// or a custom domain. It enables the sitemap and canonical links. Left unset on purpose: the account subdomain is
-	// not in the repo and a guessed URL would publish wrong canonical links.
-	// site: 'https://thiga-po-copilot.<account-subdomain>.workers.dev',
+	// Production URL (the Worker's workers.dev address): enables the sitemap and canonical links.
+	site: 'https://thiga-po-copilot.ok-demo.workers.dev',
 	integrations: [
 		starlight({
 			title: 'PO Copilot',

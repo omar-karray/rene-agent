@@ -5,7 +5,7 @@ import { readWiki } from './src/wiki-source.mjs';
 
 // Internal wiki of Cadenza, the FICTIONAL company PO Copilot works for (French). Pages come from seed/docs/ in place
 // (src/wiki-source.mjs); the sidebar is built from the same files, so a new seed page shows up without touching this
-// config. Static build deployed to Cloudflare Pages by direct upload (wrangler.jsonc, README.md). `pnpm run build`
+// config. Static build deployed to a Cloudflare Worker with static assets (wrangler.jsonc, README.md). `pnpm run build`
 // runs the docs lint on seed/docs, src, public and dist after `astro build`: a leak fails the build, nothing deploys.
 // `site` is left unset on purpose: no canonical link or sitemap pointing at a URL that could pass for a real company.
 const books = readWiki();

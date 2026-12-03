@@ -125,7 +125,7 @@ docs-deploy: docs-build ## Deploy the docs site now from this Mac (build, lint, 
 	cd docs/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) pnpm exec wrangler deploy
 	@git status --short docs/site | grep -q . && echo "Reminder: docs/site has uncommitted changes; commit them before the next push to main." || true
 
-##@ Cadenza wiki (the fictional company's wiki: seed/site, Astro Starlight on seed/docs; Cloudflare Pages, see seed/site/README.md)
+##@ Cadenza wiki (the fictional company's wiki: seed/site, Astro Starlight on seed/docs; a Cloudflare Worker, see seed/site/README.md)
 
 cadenza: ## Cadenza wiki dev server (http://localhost:4322)
 	cd seed/site && pnpm install --frozen-lockfile && pnpm dev
@@ -135,13 +135,12 @@ cadenza: ## Cadenza wiki dev server (http://localhost:4322)
 cadenza-build: ## Build the wiki into seed/site/dist, then run the docs lint on seed/docs, sources and dist (fails closed)
 	cd seed/site && pnpm install --frozen-lockfile && pnpm run build
 
-# Direct upload to the Pages project `cadenza-wiki` (no Git integration): what is on this Mac is what gets published.
-# First time: create the project and put Cloudflare Access on it BEFORE this runs (seed/site/README.md).
-cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint, wrangler pages deploy to cadenza-wiki)
+# Upload to the Worker `cadenza-wiki` (no Git integration): what is on this Mac is what gets published.
+# First time: Cloudflare Access goes on the Worker's workers.dev address BEFORE the real site (seed/site/README.md).
+cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint, wrangler deploy to the cadenza-wiki Worker)
 	@test -n "$(call env_value,CLOUDFLARE_ACCOUNT_ID)" \
 	  || { echo "CLOUDFLARE_ACCOUNT_ID is not set in .env (see: wrangler whoami)"; exit 1; }
-	cd seed/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) \
-	  pnpm exec wrangler pages deploy dist --project-name cadenza-wiki --branch main
+	cd seed/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) pnpm exec wrangler deploy
 
 ##@ Data and demo
 
