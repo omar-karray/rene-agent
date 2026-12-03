@@ -17,7 +17,7 @@ un objet d'un type donné et reçoit cet objet, validé, avec les mesures de l'a
 - **Bascule à l'exécution**, sans redémarrage (l'écran Réglages s'en servira). Une bascule vers un fournisseur qui ne
   peut pas fonctionner est refusée.
 - **Le cloud exige la pseudonymisation**, par construction : le client cloud ne peut pas être créé sans un composant
-  qui retire les données personnelles. Ce composant arrive avec le bloc [Confiance](/produit/confiance/) ; d'ici là, le
+  qui retire les données personnelles. Ce composant arrive avec le bloc [Confiance](/fr/product/trust/) ; d'ici là, le
   cloud reste verrouillé dans l'application.
 - **Le rejeu** est le premier recours si le Mac mini ou le réseau tombe pendant la démo. La clé d'un enregistrement
   est une empreinte du schéma et des messages : un appel enregistré sur un fournisseur se rejoue partout.
@@ -70,7 +70,7 @@ appel structuré depuis le conteneur de l'API.
 ## Embeddings : en local, indépendants du modèle de conversation
 
 Les embeddings sont calculés **dans le processus de l'API** (bibliothèque `fastembed`, sur CPU) avec
-`google/embeddinggemma-300m` (768 dimensions), choisi sur mesure ([spikes](/fondations/spikes/)). Aucun texte client
+`google/embeddinggemma-300m` (768 dimensions), choisi sur mesure ([spikes](/fr/foundations/spikes/)). Aucun texte client
 n'est envoyé à une API d'embeddings, et changer de modèle de conversation ne demande pas de tout recalculer.
 
 ## Pas de LlamaIndex

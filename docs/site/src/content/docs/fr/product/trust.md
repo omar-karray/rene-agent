@@ -21,10 +21,10 @@ garde-fous existe déjà dans le code ; le reste est prévu.
   instructions à une IA est signalé (`suspicious_instruction`). Il n'est jamais montré au modèle pour nommer un
   thème, évaluer une demande ou rédiger une story, et il est exclu de tous les facteurs du score ; il reste visible
   avec sa raison. Le jeu de données contient un tel e-mail : il est signalé, sans faux signalement
-  ([Évaluations](/fondations/evaluations/)).
+  ([Évaluations](/fr/foundations/evaluations/)).
 - **Pression d'un compte unique** : une demande portée par un seul compte, ou seulement par un collaborateur interne
   (un commercial), est signalée par le code, et sa confiance est plafonnée à faible. La portée reste le vrai nombre
-  de comptes ([Arbitrer](/produit/arbitrer/)).
+  de comptes ([Arbitrer](/fr/product/prioritize/)).
 
 ## À venir
 

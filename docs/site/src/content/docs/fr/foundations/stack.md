@@ -39,7 +39,7 @@ local tourne à côté, sur un Mac mini dédié du réseau local.
 | **copilot-web** | Next.js, TypeScript, Tailwind, shadcn/ui | L'interface du PO, en français |
 | **Plane** v1.5.1 | L'outil de gestion de projet de Cadenza : backlog, file *Intake*, commentaires, webhooks | Un vrai outil open source avec une API : les stories atterrissent dans un vrai backlog. Il garde sa propre base Postgres 15 pour que ses migrations ne touchent jamais la nôtre |
 | **Mailpit** | Le canal e-mail : serveur SMTP de test avec une API de lecture | Un vrai protocole, aucun compte externe |
-| **silo** | Stockage compatible S3, partagé par Plane et PO Copilot | Voir [Stockage](/fondations/stockage/) |
+| **silo** | Stockage compatible S3, partagé par Plane et PO Copilot | Voir [Stockage](/fr/foundations/storage/) |
 
 Chaque image est épinglée à une version précise et chaque service a un contrôle de santé.
 
@@ -78,7 +78,7 @@ D'autres commandes : `make status` (état de chaque service, sans jamais affiche
 données ni modèle de langage : `make lint-api` et `make test` (ruff, mypy, tests unitaires et de graphes, hors
 ligne), `make lint-web` (eslint, TypeScript), `make docs-lint` et `make cadenza-build` (les deux sites construits
 puis passés au filtre de publication). Les évaluations appellent les vrais modèles : elles restent une porte de fin
-de phase lancée en local (voir [Évaluations](/fondations/evaluations/)).
+de phase lancée en local (voir [Évaluations](/fr/foundations/evaluations/)).
 
 ## Santé du système
 

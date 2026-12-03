@@ -7,7 +7,7 @@ description: "Block 3 (under construction): drafting, PO approval, sending to Pl
 The **draft**, the **PO's approval** and **sending to Plane** are built and checked on the running stack: a draft
 in 12 s, approval, exactly one work item created in Plane, a second approval refused. The INVEST critique and estimation are still planned, as is the review screen (the API for
 now). The spike on the local model measured the full chain: draft, critique and estimation in
-17 s ([details](/en/fondations/spikes/)).
+17 s ([details](/foundations/spikes/)).
 :::
 
 ## The draft (built)

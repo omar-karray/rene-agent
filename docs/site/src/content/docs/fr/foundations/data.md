@@ -78,7 +78,7 @@ au démarrage du conteneur :
 | Chargement du modèle depuis le volume | ~2 s, ~1 Go de mémoire |
 | Embedding d'un retour d'environ 100 mots | 0,4 à 0,6 s |
 | Embedding de 10 retours | 4,5 à 5,8 s |
-| Les 273 retours du jeu de données | 108 s, un texte par appel, payées une fois au seed ou à la préparation de la démo (le [spike](/fondations/spikes/) avait mesuré 75 s directement sur la machine, hors conteneur) |
+| Les 273 retours du jeu de données | 108 s, un texte par appel, payées une fois au seed ou à la préparation de la démo (le [spike](/fr/foundations/spikes/) avait mesuré 75 s directement sur la machine, hors conteneur) |
 | Recherche « problème d'export du Gantt » sur 3 retours | les deux retours Gantt en tête (distance 0,32 et 0,40, contre 0,86) |
 | Pause d'un graphe, relue par une nouvelle connexion, puis reprise | oui |
 | Démarrage sans réseau, modèle dans le volume | fonctionne ; sans le volume : erreur claire en 0,6 s |

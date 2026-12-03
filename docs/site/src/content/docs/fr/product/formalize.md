@@ -7,7 +7,7 @@ description: "Bloc 3 (en construction) : rédaction, validation du PO, envoi dan
 Le **brouillon**, la **validation par le PO** et l'**envoi dans Plane** sont construits et vérifiés sur la
 pile : brouillon en 12 s, validation, un seul work item créé dans Plane, une seconde validation refusée. La critique INVEST et l'estimation sont encore prévues, comme l'écran
 de relecture (pour l'instant, l'API). Le spike sur le modèle local avait mesuré la chaîne complète : brouillon,
-critique et estimation en 17 s ([détail](/fondations/spikes/)).
+critique et estimation en 17 s ([détail](/fr/foundations/spikes/)).
 :::
 
 ## Le brouillon (construit)

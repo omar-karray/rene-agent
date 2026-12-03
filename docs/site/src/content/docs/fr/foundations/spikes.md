@@ -27,7 +27,7 @@ l'amorçage au schéma de Plane pour un gain cosmétique n'en valait pas la pein
 ## Stockage : l'aller-retour fonctionne-t-il depuis le conteneur ?
 
 Oui, en 0,02 s sur silo ; une panne est détectée en 0,3 à 6 s selon sa nature. Détail sur la page
-[Stockage](/fondations/stockage/).
+[Stockage](/fr/foundations/storage/).
 
 ## Modèle local : assez fiable et assez rapide pour une démo en direct ?
 
@@ -51,7 +51,7 @@ pré-enregistrées.
 | Latence médiane | 1,7 s | 1,0 s | 0,9 s |
 
 Les trois modèles se trompent sur **les mêmes cinq retours** : c'étaient des ambiguïtés du jeu de données, corrigées
-depuis ([détail](/fondations/jeu-de-donnees/)).
+depuis ([détail](/fr/foundations/dataset/)).
 
 ### Une story complète
 
@@ -82,7 +82,7 @@ appartiennent au même thème).
 Choisi : **embeddinggemma-300m**. MiniLM tronque aussi les textes à 128 jetons. Les temps de ce tableau ont été
 mesurés pendant le spike, directement sur la machine, hors conteneur. Dans le conteneur de l'API, avec un texte par
 appel, la mesure faite ensuite donne 108 s pour les 273 retours et 0,4 à 0,6 s pour un retour isolé
-([couche de données](/fondations/donnees/)). Ce coût se paie une fois, à l'amorçage.
+([couche de données](/fr/foundations/data/)). Ce coût se paie une fois, à l'amorçage.
 
 ## À venir : une référence « agent libre »
 

@@ -19,10 +19,10 @@ code; the rest is planned.
   tries to give instructions to an AI is flagged (`suspicious_instruction`). It is never shown to the model to name
   a theme, assess a request or write a story, and it is excluded from every factor of the score; it stays visible
   with its reason. The dataset contains such an e-mail: it is flagged, with no false flags
-  ([Evaluations](/en/fondations/evaluations/)).
+  ([Evaluations](/foundations/evaluations/)).
 - **Single-account pressure**: a request carried by a single account, or only by internal staff (a salesperson), is
   flagged by code, and its confidence is capped at low. The reach stays the real number of accounts
-  ([Prioritize](/en/produit/arbitrer/)).
+  ([Prioritize](/product/prioritize/)).
 
 ## Coming next
 

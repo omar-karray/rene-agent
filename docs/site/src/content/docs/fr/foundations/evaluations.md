@@ -41,7 +41,7 @@ de 70 % à 80 % sur ces 40 retours). La version 3, mesurée sur les 273, donne a
 de Cadenza, généré par le code depuis le catalogue produit : les questions lues comme des demandes passent de 6 à
 2, sans nouvelle erreur, et le type correct de 96,3 % à 97,8 %. Le prix : 0,4 s de plus par retour, le prompt
 étant plus long. Le regroupement par lots de cinq retours a été mesuré puis écarté (voir
-[Comprendre](/produit/comprendre/)).
+[Comprendre](/fr/product/understand/)).
 
 ```
 make eval PROVIDER=local              # 40 retours, toujours les mêmes, environ 1 min 30

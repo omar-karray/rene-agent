@@ -11,7 +11,7 @@ URLs.
 |---|---|---|
 | `PlaneClient` | Projects, work items, Intake, comments: ingestion, dataset, sending stories | `api/app/connectors/plane.py` |
 | `MailpitClient` | The `support@` mailbox: reading customer e-mails, emptying it before a reset | `api/app/connectors/mailpit.py` |
-| `Storage` | Raw archive, in-app drops, exports | see [Storage](/en/fondations/stockage/) |
+| `Storage` | Raw archive, in-app drops, exports | see [Storage](/foundations/storage/) |
 
 ## Principles
 

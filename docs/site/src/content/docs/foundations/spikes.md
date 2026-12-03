@@ -27,7 +27,7 @@ Plane's schema for a cosmetic gain was not worth it.
 ## Storage: does the round trip work from the container?
 
 Yes, in 0.02 s on silo; an outage is detected in 0.3 to 6 s depending on its nature. Details on the
-[Storage](/en/fondations/stockage/) page.
+[Storage](/foundations/storage/) page.
 
 ## Local model: reliable and fast enough for a live demo?
 
@@ -50,7 +50,7 @@ ground-truth labels.
 | Median latency | 1.7 s | 1.0 s | 0.9 s |
 
 All three models get **the same five feedback items** wrong: these were ambiguities in the dataset, fixed since
-([details](/en/fondations/jeu-de-donnees/)).
+([details](/foundations/dataset/)).
 
 ### A complete story
 
@@ -81,7 +81,7 @@ to the same theme).
 Chosen: **embeddinggemma-300m**. MiniLM also truncates texts at 128 tokens. The times in this table were measured
 during the spike, directly on the machine, outside any container. In the API container, with one text per call, the
 later measurement gives 108 s for the 273 feedback items and 0.4 to 0.6 s for a single item
-([data layer](/en/fondations/donnees/)). This cost is paid once, at seeding.
+([data layer](/foundations/data/)). This cost is paid once, at seeding.
 
 ## Coming next: a "free agent" baseline
 

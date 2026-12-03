@@ -17,7 +17,7 @@ asks for an object of a given type and receives that object, validated, along wi
 - **Switching at runtime**, without a restart (the Settings screen will use it). A switch to a provider that cannot
   work is refused.
 - **The cloud requires pseudonymization**, by construction: the cloud client cannot be created without a component
-  that removes personal data. That component arrives with the [Trust](/en/produit/confiance/) block; until then, the
+  that removes personal data. That component arrives with the [Trust](/product/trust/) block; until then, the
   cloud stays locked in the application.
 - **Replay** is the first fallback if the Mac mini or the network fails during the demo. A recording's key is a hash
   of the schema and the messages: a call recorded on one provider replays everywhere.
@@ -70,7 +70,7 @@ from the API container.
 ## Embeddings: local, independent of the chat model
 
 Embeddings are computed **inside the API process** (the `fastembed` library, on CPU) with
-`google/embeddinggemma-300m` (768 dimensions), chosen by measurement ([spikes](/en/fondations/spikes/)). No customer
+`google/embeddinggemma-300m` (768 dimensions), chosen by measurement ([spikes](/foundations/spikes/)). No customer
 text is sent to an embeddings API, and changing the chat model does not require recomputing everything.
 
 ## No LlamaIndex

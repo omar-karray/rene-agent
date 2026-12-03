@@ -4,8 +4,8 @@ description: Comment cette documentation est construite, publiée et vérifiée 
 ---
 
 Ce site est le livrable « Documentation » du projet, écrit pour un lecteur extérieur. Il existe **en français et en
-anglais** (sélecteur de langue en haut de page) : le français est la version de référence, et chaque tâche met à
-jour les deux. Le code, ses commentaires et la documentation interne de développement sont en anglais.
+anglais** (sélecteur de langue en haut de page) : l'anglais est la version de référence et le français sa
+traduction ; chaque tâche met à jour les deux. Le code, ses commentaires et la documentation interne de développement sont en anglais.
 
 ## Construction et publication
 
@@ -16,7 +16,7 @@ jour les deux. Le code, ses commentaires et la documentation interne de dévelop
   par Cloudflare Access.
 - **Échec par défaut** : la construction du site lance le contrôle décrit plus bas juste après la génération des
   pages. S'il trouve un problème, la construction échoue et rien n'est publié.
-- **Deux langues** : le français à la racine, l'anglais sous `/en/`, chaque page appariée à sa traduction par son
+- **Deux langues** : l'anglais à la racine, le français sous `/fr/`, chaque page appariée à sa traduction par son
   chemin. Les extraits réels du produit cités sur une page (extraits de prompts, sorties du modèle, citations de
   clients, libellés de l'interface française) restent en français dans la version anglaise, avec une courte glose :
   le contenu généré par le produit est en français par conception.
@@ -29,7 +29,7 @@ jour les deux. Le code, ses commentaires et la documentation interne de dévelop
 ## Ce qui n'est jamais publié
 
 - L'énoncé du test, qui appartient à Thiga.
-- Les documents internes destinés aux agents de code et le journal brut : la [démarche](/) en publie un résumé.
+- Les documents internes destinés aux agents de code et le journal brut : la [démarche](/fr/) en publie un résumé.
 - Tout secret, adresse réseau privée, nom de machine privé ou vraie adresse e-mail.
 
 ## Le contrôle avant publication

@@ -86,7 +86,7 @@ fonctionnalité en courtes phrases, une **citation clé**, la langue, et un drap
 - **Si le modèle devient injoignable**, l'extraction s'arrête aussitôt et garde ce qui est fait ; les retours
   restants seront lus au passage suivant.
 
-Les résultats contre les étiquettes de référence sont sur la page [Évaluations](/fondations/evaluations/).
+Les résultats contre les étiquettes de référence sont sur la page [Évaluations](/fr/foundations/evaluations/).
 
 ## Les thèmes (construits)
 
@@ -144,6 +144,6 @@ injecter un retour en pleine démo renommerait et réordonnerait tous les thème
 
 ## Comment on saura que ça marche
 
-Le jeu de données contient des signaux plantés volontairement ([détail](/fondations/jeu-de-donnees/)). Cible : les
+Le jeu de données contient des signaux plantés volontairement ([détail](/fr/foundations/dataset/)). Cible : les
 cinq thèmes principaux retrouvés, sur le modèle local comme sur le modèle cloud, avec le pic sur l'export PDF du
 Gantt et le bug Android tenu hors du score.

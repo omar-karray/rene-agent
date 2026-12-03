@@ -85,7 +85,7 @@ requests as short sentences, a **key quote**, the language, and a suspicious-ins
 - **If the model becomes unreachable**, extraction stops immediately and keeps what is done; the remaining feedback
   items will be read on the next pass.
 
-The results against the ground-truth labels are on the [Evaluations](/en/fondations/evaluations/) page.
+The results against the ground-truth labels are on the [Evaluations](/foundations/evaluations/) page.
 
 ## Themes (built)
 
@@ -140,6 +140,6 @@ injecting a feedback item in the middle of the demo would rename and reorder eve
 
 ## How we will know it works
 
-The dataset contains deliberately planted signals ([details](/en/fondations/jeu-de-donnees/)). Target: the five main
+The dataset contains deliberately planted signals ([details](/foundations/dataset/)). Target: the five main
 themes recovered, on the local model as on the cloud model, with the spike on the Gantt PDF export and the Android
 bug kept out of the score.

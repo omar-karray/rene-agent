@@ -2,8 +2,8 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
-// Public documentation site of PO Copilot, bilingual: French is the root locale and the reference version, English
-// lives under /en/ (one twin per French page, same relative path, so Starlight pairs them for the language picker).
+// Public documentation site of PO Copilot, bilingual: English is the root locale and the reference version, French
+// lives under /fr/ (one twin per English page, same relative path, so Starlight pairs them for the language picker).
 // Static build served as Cloudflare Workers static assets, deployed by Workers Builds (wrangler.jsonc, settings in
 // README.md). `pnpm run build` runs the docs lint (scripts/docs_lint.py) after `astro build`, so a leak fails the
 // build and nothing is deployed.
@@ -15,45 +15,45 @@ export default defineConfig({
 			title: 'PO Copilot',
 			// A single string in Starlight (no per-locale value): only a fallback, every page sets its own description.
 			description:
-				"Un agent IA qui aide un Product Owner à comprendre les retours clients, arbitrer les priorités et rédiger les user stories.",
+				'An AI agent that helps a Product Owner understand customer feedback, prioritize, and write user stories.',
 			locales: {
-				root: { label: 'Français', lang: 'fr' },
-				en: { label: 'English', lang: 'en' },
+				root: { label: 'English', lang: 'en' },
+				fr: { label: 'Français', lang: 'fr' },
 			},
 			customCss: ['./src/styles/custom.css'],
 			lastUpdated: false,
 			pagination: true,
-			// `slug` entries are localized by Starlight (fr at the root, en under /en/); `translations` gives the
-			// English label.
+			// `slug` entries are localized by Starlight (en at the root, fr under /fr/); `translations` gives the
+			// French label.
 			sidebar: [
-				{ label: 'La démarche', translations: { en: 'The approach' }, slug: 'index' },
+				{ label: 'The approach', translations: { fr: 'La démarche' }, slug: 'index' },
 				{
-					label: 'Le produit',
-					translations: { en: 'The product' },
+					label: 'The product',
+					translations: { fr: 'Le produit' },
 					items: [
-						{ label: 'Vue d’ensemble', translations: { en: 'Overview' }, slug: 'produit/vue-ensemble' },
-						{ label: 'Comprendre les retours', translations: { en: 'Understand the feedback' }, slug: 'produit/comprendre' },
-						{ label: 'Arbitrer les priorités', translations: { en: 'Prioritize the requests' }, slug: 'produit/arbitrer' },
-						{ label: 'Formaliser les stories', translations: { en: 'Formalize the stories' }, slug: 'produit/formaliser' },
-						{ label: 'Confiance et sécurité', translations: { en: 'Trust and security' }, slug: 'produit/confiance' },
+						{ label: 'Overview', translations: { fr: 'Vue d’ensemble' }, slug: 'product/overview' },
+						{ label: 'Understand the feedback', translations: { fr: 'Comprendre les retours' }, slug: 'product/understand' },
+						{ label: 'Prioritize the requests', translations: { fr: 'Arbitrer les priorités' }, slug: 'product/prioritize' },
+						{ label: 'Formalize the stories', translations: { fr: 'Formaliser les stories' }, slug: 'product/formalize' },
+						{ label: 'Trust and security', translations: { fr: 'Confiance et sécurité' }, slug: 'product/trust' },
 					],
 				},
 				{
-					label: 'Les fondations',
-					translations: { en: 'Foundations' },
+					label: 'Foundations',
+					translations: { fr: 'Les fondations' },
 					items: [
-						{ label: 'Stack et infrastructure', translations: { en: 'Stack and infrastructure' }, slug: 'fondations/stack' },
-						{ label: 'Couche LLM', translations: { en: 'LLM layer' }, slug: 'fondations/llm' },
-						{ label: 'Stockage', translations: { en: 'Storage' }, slug: 'fondations/stockage' },
-						{ label: 'Couche de données', translations: { en: 'Data layer' }, slug: 'fondations/donnees' },
-						{ label: 'Connecteurs', translations: { en: 'Connectors' }, slug: 'fondations/connecteurs' },
-						{ label: 'Jeu de données Cadenza', translations: { en: 'The Cadenza dataset' }, slug: 'fondations/jeu-de-donnees' },
-						{ label: 'Spikes et mesures', translations: { en: 'Spikes and measurements' }, slug: 'fondations/spikes' },
-						{ label: 'Évaluations', translations: { en: 'Evaluations' }, slug: 'fondations/evaluations' },
+						{ label: 'Stack and infrastructure', translations: { fr: 'Stack et infrastructure' }, slug: 'foundations/stack' },
+						{ label: 'LLM layer', translations: { fr: 'Couche LLM' }, slug: 'foundations/llm' },
+						{ label: 'Storage', translations: { fr: 'Stockage' }, slug: 'foundations/storage' },
+						{ label: 'Data layer', translations: { fr: 'Couche de données' }, slug: 'foundations/data' },
+						{ label: 'Connectors', translations: { fr: 'Connecteurs' }, slug: 'foundations/connectors' },
+						{ label: 'The Cadenza dataset', translations: { fr: 'Jeu de données Cadenza' }, slug: 'foundations/dataset' },
+						{ label: 'Spikes and measurements', translations: { fr: 'Spikes et mesures' }, slug: 'foundations/spikes' },
+						{ label: 'Evaluations', translations: { fr: 'Évaluations' }, slug: 'foundations/evaluations' },
 					],
 				},
-				{ label: 'Décisions', translations: { en: 'Decisions' }, slug: 'decisions' },
-				{ label: 'Ce site', translations: { en: 'This site' }, slug: 'ce-site' },
+				{ label: 'Decisions', translations: { fr: 'Décisions' }, slug: 'decisions' },
+				{ label: 'This site', translations: { fr: 'Ce site' }, slug: 'this-site' },
 			],
 		}),
 	],

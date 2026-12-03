@@ -66,14 +66,14 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
 
 ## Ce qui est construit aujourd'hui
 
-- **Les fondations** : la [stack](/fondations/stack/), la [couche LLM](/fondations/llm/), le
-  [stockage](/fondations/stockage/), la [couche de données](/fondations/donnees/) et le
-  [jeu de données](/fondations/jeu-de-donnees/).
-- **[Comprendre](/produit/comprendre/)** : la collecte des quatre canaux, l'extraction par le modèle et le
+- **Les fondations** : la [stack](/fr/foundations/stack/), la [couche LLM](/fr/foundations/llm/), le
+  [stockage](/fr/foundations/storage/), la [couche de données](/fr/foundations/data/) et le
+  [jeu de données](/fr/foundations/dataset/).
+- **[Comprendre](/fr/product/understand/)** : la collecte des quatre canaux, l'extraction par le modèle et le
   regroupement en thèmes, puis une demande par besoin, rapprochée du backlog Plane.
-- **[Arbitrer](/produit/arbitrer/)** : le calcul RICE, valeur/effort et MoSCoW par le code, et les étapes du modèle
+- **[Arbitrer](/fr/product/prioritize/)** : le calcul RICE, valeur/effort et MoSCoW par le code, et les étapes du modèle
   (Impact, proposition MoSCoW, explication).
-- **[Formaliser](/produit/formaliser/)** : le brouillon de la story, la validation par le PO et l'envoi dans Plane,
+- **[Formaliser](/fr/product/formalize/)** : le brouillon de la story, la validation par le PO et l'envoi dans Plane,
   vérifiés sur la pile (un seul work item créé dans Plane).
 - **L'interface** : le cadre de l'application, le badge du modèle et l'état du système.
 

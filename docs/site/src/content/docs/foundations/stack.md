@@ -39,7 +39,7 @@ dedicated Mac mini on the local network.
 | **copilot-web** | Next.js, TypeScript, Tailwind, shadcn/ui | The PO's interface, in French |
 | **Plane** v1.5.1 | Cadenza's project management tool: backlog, *Intake* queue, comments, webhooks | A real open-source tool with an API: stories land in a real backlog. It keeps its own Postgres 15 database so that its migrations never touch ours |
 | **Mailpit** | The e-mail channel: a test SMTP server with a read API | A real protocol, no external account |
-| **silo** | S3-compatible storage, shared by Plane and PO Copilot | See [Storage](/en/fondations/stockage/) |
+| **silo** | S3-compatible storage, shared by Plane and PO Copilot | See [Storage](/foundations/storage/) |
 
 Every image is pinned to a precise version and every service has a health check.
 
@@ -78,7 +78,7 @@ On every push, GitHub Actions runs in parallel **the same `make` targets as on a
 database and no language model: `make lint-api` and `make test` (ruff, mypy, unit and graph tests, offline),
 `make lint-web` (eslint, TypeScript), `make docs-lint` and `make cadenza-build` (both sites built, then passed
 through the publication filter). The evaluations call the real models: they remain a phase-exit gate run locally
-(see [Evaluations](/en/fondations/evaluations/)).
+(see [Evaluations](/foundations/evaluations/)).
 
 ## System health
 

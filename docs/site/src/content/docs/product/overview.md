@@ -68,14 +68,14 @@ name follows the chosen language; the detail returned by the API stays in French
 
 ## What is built today
 
-- **The foundations**: the [stack](/en/fondations/stack/), the [LLM layer](/en/fondations/llm/),
-  [storage](/en/fondations/stockage/), the [data layer](/en/fondations/donnees/) and the
-  [dataset](/en/fondations/jeu-de-donnees/).
-- **[Understand](/en/produit/comprendre/)**: collection from the four channels, extraction by the model and grouping
+- **The foundations**: the [stack](/foundations/stack/), the [LLM layer](/foundations/llm/),
+  [storage](/foundations/storage/), the [data layer](/foundations/data/) and the
+  [dataset](/foundations/dataset/).
+- **[Understand](/product/understand/)**: collection from the four channels, extraction by the model and grouping
   into themes, then one request per need, matched against the Plane backlog.
-- **[Prioritize](/en/produit/arbitrer/)**: the RICE, value/effort and MoSCoW computation in code, and the model steps
+- **[Prioritize](/product/prioritize/)**: the RICE, value/effort and MoSCoW computation in code, and the model steps
   (Impact, MoSCoW proposal, explanation).
-- **[Formalize](/en/produit/formaliser/)**: the story draft, the PO's approval and the push to Plane, checked
+- **[Formalize](/product/formalize/)**: the story draft, the PO's approval and the push to Plane, checked
   on the running stack (exactly one work item created in Plane).
 - **The interface**: the application shell, the model badge and the system status.
 

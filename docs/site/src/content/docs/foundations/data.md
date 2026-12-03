@@ -76,7 +76,7 @@ container startup:
 | Loading the model from the volume | ~2 s, ~1 GB of memory |
 | Embedding one feedback item of about 100 words | 0.4 to 0.6 s |
 | Embedding 10 feedback items | 4.5 to 5.8 s |
-| The dataset's 273 feedback items | 108 s, one text per call, paid once at seeding or demo preparation (the [spike](/en/fondations/spikes/) had measured 75 s directly on the machine, outside any container) |
+| The dataset's 273 feedback items | 108 s, one text per call, paid once at seeding or demo preparation (the [spike](/foundations/spikes/) had measured 75 s directly on the machine, outside any container) |
 | Search for « problème d'export du Gantt » (Gantt export problem) over 3 feedback items | both Gantt feedback items on top (distance 0.32 and 0.40, versus 0.86) |
 | Graph paused, read back by a new connection, then resumed | yes |
 | Startup without network, model in the volume | works; without the volume: clear error in 0.6 s |

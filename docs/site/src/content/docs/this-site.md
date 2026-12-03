@@ -4,7 +4,8 @@ description: How this documentation is built, published and checked before every
 ---
 
 This site is the project's "Documentation" deliverable, written for an outside reader. It exists **in French and in
-English** (language picker at the top of the page): French is the reference version, and every task updates both.
+English** (language picker at the top of the page): English is the reference version and French its translation; every
+task updates both.
 The code, its comments and the internal development documentation are in English.
 
 ## Build and publishing
@@ -16,7 +17,7 @@ The code, its comments and the internal development documentation are in English
   Cloudflare Access.
 - **Fail closed**: building the site runs the check described below right after the pages are generated. If it
   finds a problem, the build fails and nothing is published.
-- **Two languages**: French at the root, English under `/en/`, each page paired with its translation by its path.
+- **Two languages**: English at the root, French under `/fr/`, each page paired with its translation by its path.
   Real artifacts of the product quoted on a page (prompt excerpts, model outputs, customer quotes, labels of the
   French interface) stay in French in the English version, with a short gloss: the content the product generates is
   in French by design.
@@ -29,7 +30,7 @@ The code, its comments and the internal development documentation are in English
 ## What is never published
 
 - The test assignment itself, which belongs to Thiga.
-- The internal documents meant for the coding agents, and the raw journal: [the approach](/en/) publishes a summary
+- The internal documents meant for the coding agents, and the raw journal: [the approach](/) publishes a summary
   of it.
 - Any secret, private network address, private machine name or real e-mail address.
 

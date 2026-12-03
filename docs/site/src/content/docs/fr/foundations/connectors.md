@@ -11,7 +11,7 @@ adresses.
 |---|---|---|
 | `PlaneClient` | Projets, work items, Intake, commentaires : ingestion, jeu de données, envoi des stories | `api/app/connectors/plane.py` |
 | `MailpitClient` | La boîte `support@` : lecture des e-mails clients, vidage avant une remise à zéro | `api/app/connectors/mailpit.py` |
-| `Storage` | Archive brute, dépôts in-app, exports | voir [Stockage](/fondations/stockage/) |
+| `Storage` | Archive brute, dépôts in-app, exports | voir [Stockage](/fr/foundations/storage/) |
 
 ## Les principes
 
