@@ -37,6 +37,8 @@ export default defineConfig({
 						{ label: 'Stack et infrastructure', slug: 'fondations/stack' },
 						{ label: 'Couche LLM', slug: 'fondations/llm' },
 						{ label: 'Stockage', slug: 'fondations/stockage' },
+						{ label: 'Couche de données', slug: 'fondations/donnees' },
+						{ label: 'Connecteurs', slug: 'fondations/connecteurs' },
 						{ label: 'Jeu de données Cadenza', slug: 'fondations/jeu-de-donnees' },
 						{ label: 'Spikes et mesures', slug: 'fondations/spikes' },
 						{ label: 'Évaluations', slug: 'fondations/evaluations' },

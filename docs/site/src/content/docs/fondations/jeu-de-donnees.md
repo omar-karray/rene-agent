@@ -106,3 +106,26 @@ emplacements. Aucune étiquette n'a changé.
 :::note[En cours]
 La relecture humaine de chacun des 273 textes est en cours. Son bilan (textes corrigés, rejetés) sera publié ici.
 :::
+
+## Le chargement dans les outils
+
+`make seed` dépose le jeu figé là où un PO le trouverait. N'y entre que ce qu'un vrai outil contiendrait : jamais une
+étiquette de référence (thème, signal, résultat attendu), qui reste réservée aux évaluations.
+
+| Outil | Ce qui y est déposé |
+|---|---|
+| Plane, projet « Cadenza » (CAD) | Les 25 éléments du backlog (stories rédigées, critères d'acceptation, estimations), les 79 tickets Intake, les 45 commentaires sous l'élément qu'ils concernent |
+| Mailpit | Les 98 e-mails envoyés en SMTP à la boîte support, avec leur date d'origine |
+| Stockage | Les 51 commentaires in-app, un fichier JSON chacun, comme le widget les déposerait |
+
+- **Relancer ne crée rien** : chaque élément est reconnu par une référence stable (référence externe dans Plane,
+  `Message-ID` pour un e-mail, nom de fichier pour un dépôt). Un second passage répond « 0 créé ».
+- **Les dates sont relatives** : chaque retour est daté « il y a N jours, à telle heure » (heure de Paris), à partir
+  de l'horloge de démo. Si l'horloge est plus tôt que le dernier retour de la journée, tout le jeu recule d'un jour :
+  rien n'est jamais daté dans le futur et les écarts entre retours ne bougent pas.
+- **Plane ne garde pas l'expéditeur** d'un ticket ni d'un commentaire créés par l'API : il voyage donc sur une
+  première ligne fixe, « De : Nom &lt;adresse&gt; », comme un helpdesk qui transfère un e-mail. L'ingestion la relit.
+- **Plane ne garde pas une date de création passée** : la vraie date des tickets et commentaires sera conservée
+  dans notre base, à l'ingestion (en cours).
+
+Mesuré sur la stack : le premier chargement prend une dizaine de secondes ; le second, une seconde, sans rien créer.
