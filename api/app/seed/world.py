@@ -14,12 +14,16 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.scoring import ScoringRules
+from app.domain.vocabulary import Segment
+
 FIBONACCI_POINTS = {1, 2, 3, 5, 8, 13, 21}
 EXPECTED_ACCOUNTS = 40
 EXPECTED_SEGMENT_SPLIT = {"enterprise": 6, "mid": 12, "smb": 22}
 EXPECTED_PERSONAS = 6
 EXPECTED_BACKLOG_ITEMS = 25
 EXPECTED_REFERENCE_STORIES = 5
+MUST_MAX_SHARE = 0.6  # PLAN D9: Must never takes more than 60 % of the capacity
 MATCH_TARGETS = ("BL-06", "BL-07")  # planted signals #5 and #4 must match these existing items
 # Planted signals that must be discovered as NEW: no backlog title may already cover them.
 MUST_BE_ABSENT = {
@@ -28,8 +32,6 @@ MUST_BE_ABSENT = {
     "Microsoft Teams": re.compile(r"\bteams\b", re.I),
     "offline mode": re.compile(r"hors[ -]ligne|offline", re.I),
 }
-
-Segment = Literal["smb", "mid", "enterprise"]
 
 
 class _Model(BaseModel):
@@ -137,6 +139,7 @@ class Strategy(_Model):
     okrs: list[Okr]
     lenses: list[Lens]
     delivery: Delivery
+    scoring: ScoringRules  # validated by the domain model itself (scales complete and ordered)
     principles: list[str]
 
 
@@ -316,6 +319,12 @@ def check_integrity(world: World) -> list[str]:
             err(f"lens {lens.id}: weights must cover {sorted(segments)}")
         if missing := set(lens.okrs) - okrs:
             err(f"lens {lens.id}: unknown OKRs {sorted(missing)}")
+    scoring = world.strategy.scoring
+    if scoring.moscow.must > MUST_MAX_SHARE:
+        err(f"scoring: Must share {scoring.moscow.must} exceeds {MUST_MAX_SHARE} of capacity (D9)")
+    for size, points in scoring.effort_tshirt_points.items():
+        if points not in FIBONACCI_POINTS:
+            err(f"scoring: T-shirt {size} = {points} points is not on the Fibonacci scale")
 
     # backlog
     if len(world.backlog) != EXPECTED_BACKLOG_ITEMS:
