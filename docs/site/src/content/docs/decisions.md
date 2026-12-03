@@ -26,6 +26,14 @@ les jugements (impact, formulation), avec une grille et des citations.
 **ADR-008 · Validation humaine avant toute écriture dans le backlog.**
 Le PO reste le décideur ; l'agent propose et justifie.
 
+**ADR-038 · Une seule pause pour le PO, et l'identifiant externe de Plane contre les doublons.**
+Le graphe des stories s'arrête une fois, sur la story rédigée ; le PO la valide (modifiée ou non), la rejette ou en
+demande une autre. Le work item créé dans Plane porte un identifiant externe propre à la story : l'agent le cherche
+avant de créer, et Plane refuse un doublon. Une reprise après une panne retrouve donc le work item au lieu d'en créer un
+second. Le PO modifie les mots, jamais la liste des preuves. *Écarté :* se fier seulement à notre propre base (elle ne
+voit pas un work item dont la réponse s'est perdue). *Compromis :* la critique INVEST et l'estimation viendront
+s'insérer avant la pause.
+
 ## Les modèles de langage
 
 **ADR-004 · Modèle local ou cloud, au choix.** *(Complétée par les ADR-019, 020 et 024.)*
@@ -126,3 +134,9 @@ Cloudflare. Un contrôle automatique bloque secrets, adresses privées et vraies
 SaaS (hébergé hors de Cloudflare). *Amendement :* un Worker qui sert des fichiers statiques plutôt qu'un projet Pages
 (la voie actuelle de Cloudflare pour les sites statiques), protégé par Cloudflare Access dès le départ ; la
 construction échoue si le contrôle trouve un problème. Voir [Ce site](/ce-site/).
+
+**ADR-036 · Un site bilingue, le français fait foi.**
+Le site existe en français et en anglais, avec un sélecteur de langue ; le français reste à la racine et sert de
+référence, l'anglais est sous `/en/`. Les extraits réels du produit (prompts, sorties du modèle, citations de clients)
+restent en français dans la version anglaise, avec une courte glose. *Écarté :* une traduction automatique à la
+construction (du texte non relu sur un site public). *Compromis :* chaque changement s'écrit deux fois.

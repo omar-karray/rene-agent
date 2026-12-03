@@ -10,7 +10,13 @@ Two fields are set by code, never by the model: `persona_id`, checked against th
 `evidence_ids`, the feedback the story rests on (hard rule 5), mapped from what the model cited. The bounds
 below are the product's, not the prompt's: a story with one criterion is not testable enough to approve, a
 story with more than six is two stories.
+
+`to_markdown` and `to_html` render a story the same way for the two places it leaves PO Copilot (T6.4): the
+exported `.md` copy in storage and the description of the Plane work item. French, like every generated text
+(AGENTS.md rule 10); every text is escaped for HTML, since it was written by a model from customer words.
 """
+
+from html import escape
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -56,3 +62,43 @@ class UserStory(_Frozen):
 
 def _que(clause: str) -> str:
     return f"qu'{clause}" if clause[:1].casefold() in _VOWELS else f"que {clause}"
+
+
+# ── Rendering (T6.4): the exported Markdown copy and the Plane description ──────────────────────────
+
+
+def _sections(story: UserStory) -> list[tuple[str, tuple[str, ...]]]:
+    criteria = tuple(
+        f"Étant donné {c.given}, quand {c.when}, alors {c.then}." for c in story.acceptance_criteria
+    )
+    return [
+        ("Critères d'acceptation", criteria),
+        ("Hors périmètre", story.out_of_scope),
+        ("Dépendances", story.dependencies),
+        ("Questions ouvertes", story.open_questions),
+    ]
+
+
+def _evidence_line(story: UserStory) -> str:
+    count = len(story.evidence_ids)
+    noun = "retour client" if count == 1 else "retours clients"
+    return f"Preuves : {count} {noun} ({', '.join(f'#{i}' for i in story.evidence_ids)}), dans PO Copilot."
+
+
+def to_markdown(story: UserStory) -> str:
+    lines = [f"# {story.title}", "", story.sentence(), ""]
+    for heading, items in _sections(story):
+        if items:
+            lines += [f"## {heading}", "", *(f"- {item}" for item in items), ""]
+    lines += [f"_{_evidence_line(story)}_", ""]
+    return "\n".join(lines)
+
+
+def to_html(story: UserStory) -> str:
+    parts = [f"<p>{escape(story.sentence())}</p>"]
+    for heading, items in _sections(story):
+        if items:
+            parts.append(f"<h3>{escape(heading)}</h3>")
+            parts.append("<ul>" + "".join(f"<li>{escape(item)}</li>" for item in items) + "</ul>")
+    parts.append(f"<p><em>{escape(_evidence_line(story))}</em></p>")
+    return "".join(parts)

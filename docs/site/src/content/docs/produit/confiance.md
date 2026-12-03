@@ -16,17 +16,22 @@ garde-fous existe déjà dans le code ; le reste est prévu.
 - **Stockage auto-hébergé** : les retours bruts restent dans notre infrastructure.
 - **Données fictives** : le jeu de données n'utilise que des noms inventés et des adresses en `.test`, vérifiés par
   des validateurs.
+- **Le texte client est une donnée, jamais une instruction.** Dans le prompt, chaque retour n'apparaît qu'entre des
+  balises `<retour_client>` ; une balise imitée dans le texte est neutralisée. Un retour qui tente de donner des
+  instructions à une IA est signalé (`suspicious_instruction`). Il n'est jamais montré au modèle pour nommer un
+  thème, évaluer une demande ou rédiger une story, et il est exclu de tous les facteurs du score ; il reste visible
+  avec sa raison. Le jeu de données contient un tel e-mail : il est signalé, sans faux signalement
+  ([Évaluations](/fondations/evaluations/)).
+- **Pression d'un compte unique** : une demande portée par un seul compte, ou seulement par un collaborateur interne
+  (un commercial), est signalée par le code, et sa confiance est plafonnée à faible. La portée reste le vrai nombre
+  de comptes ([Arbitrer](/produit/arbitrer/)).
 
 ## À venir
 
 - **Pseudonymisation réversible** : avant un appel cloud, les e-mails, numéros de téléphone, noms de personnes connus
   et URL à jeton sont remplacés par des marqueurs stables, restaurés dans la réponse. Une évaluation vérifie qu'aucune
   donnée personnelle brute ne figure dans les requêtes envoyées.
-- **Garde contre l'injection de prompt** : chaque retour est délimité comme une donnée dans le prompt. Un retour qui
-  tente de donner des instructions est signalé (`suspicious_instruction`), affiché avec un badge et exclu du score
-  (sauf du comptage). Le jeu de données contient un tel e-mail ; le spike montre que le modèle local et le modèle
-  cloud le signalent déjà.
-- **Pression d'un compte unique** : une demande portée par un seul compte, ou seulement par un commercial, est
-  signalée et abaisse la confiance.
+- **Ces signaux dans les écrans** : un badge sur le retour signalé, et le signal de pression d'un compte unique dans
+  le tableau de priorisation.
 - **Incertitude honnête** : sous un seuil de preuves, l'agent parle de « signal faible » et propose des clients à
   interroger plutôt qu'un score.

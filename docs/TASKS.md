@@ -34,7 +34,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [x] **T4.2** `C` (`app/domain/clustering.py`: average linkage, cosine 0.41, min 4, on text + need vectors; `app/graphs/analyze.py`: extract ⇄ embed in chunks of 25, cluster the residual, `name_themes` with `prompts/name_theme.md` v1, save themes + links; migration 0003; `make analyze`; live: 11 themes, 5/5 signals + 6/6 organic, 0 noise; ADR-032) Clustering (deterministic, seeded) + theme naming node (thin; incremental in P3).
 - [x] **T5.1** `C` (`app/domain/scoring.py`, 100 % line + branch coverage; rules in `strategy.yaml` `scoring:`, validated by `world.py`; Effort in story points; MoSCoW budgets 60/80/100 % cumulative, LLM proposal = ceiling; suspicious and bug evidence excluded from every factor; values confirmed by the owner, ADR-031) `scoring.py`: reach, confidence, RICE, value/effort, MoSCoW capacity rule (code, D9). 100 % unit coverage.
 - [x] **T6.1** `C` (owner go, 2026-12-03; `app/domain/story.py`, `app/graphs/stories_draft.py`, `prompts/draft_story.md` v1; live: 11/11 personas as the scenario expects, all valid on the first attempt) `UserStory` schema, draft prompt (persona from evidence, Gherkin AC).
-- [ ] **T6.4** `C` `interrupt()` alone in its node + `/stories/draft` + `/stories/{id}/resume` → idempotent `push_to_plane` + Markdown export to storage.
+- [x] **T6.4** `C` (`app/graphs/stories.py`, `stories_store.py`, `stories_routes.py`, 10 graph + 8 route tests; Plane idempotency by external id, ADR-038; live: story 1 drafted in 11.7 s (run 26), approved → CAD-185 (run 27), a second approval 409, one `po-copilot` item in Plane, `exports/stories/story-1.md` in storage) `interrupt()` alone in its node + `/stories/draft` + `/stories/{id}/resume` → idempotent `push_to_plane` + Markdown export to storage.
 - [ ] **T7.0** `C` Three bare pages: themes, ranking, story editor with *Valider*.
 - [ ] **T9.5** `C` Replay provider keyed by `(graph, node, entity)` + `make record` (re-recorded at every gate).
 - [ ] **G1** `C` Exit: reset → seed → ingest → themes → ranking → story → approve → item in Plane, both providers. Dry run #1, slide storyboard v1, backup video v0.
@@ -53,7 +53,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 
 ## P3 — Depth of the three blocks + trust
 - [ ] **T4.3** `C` Incremental clustering + trends & spike detection on `DEMO_NOW` (pure code, unit-tested, ADR-022).
-- [ ] **T4.4** `C` Feature-request extraction + backlog matching (planted signal #5).
+- [x] **T4.4** `C` (`domain/feature_requests.py` + `graphs/feature_*.py`, prompts `match_backlog` / `write_feature_request` v1, migration 0005, ADR-037; analyze `gather_requests → match_backlog → write_requests → save_requests`; prioritize on real requests; live run 25: 17 requests in 51 s, the 11 theme requests all right, precision 6/6, recall 6/10 (4 small residual requests kept new); open: Teams (signal #8) unscored until TT.3 attributes the account) Feature-request extraction + backlog matching (planted signal #5).
 - [ ] **TR.2** `P` Backlog matching v2: top-5 vector shortlist + structured LLM judge; precision/recall in evals.
 - [ ] **TT.4** `C` Bug triage path (severity, affected accounts), excluded from RICE (signal #9).
 - [ ] **TT.2** `C` Prompt-injection guard: `suspicious_instruction` flag, badge, excluded from scoring (signal #7).

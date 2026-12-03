@@ -1,6 +1,6 @@
 # PO Copilot docs site (`docs/site`)
 
-The public documentation site, in French: Astro Starlight, built to static files in `dist/` and served by a
+The public documentation site, bilingual (French the reference at the root, English twins under `src/content/docs/en/`, same paths; ADR-036): Astro Starlight, built to static files in `dist/` and served by a
 **Cloudflare Worker with static assets** (`thiga-po-copilot`), deployed by **Workers Builds** on every push.
 This README is not published (only `src/` and `public/` end up in `dist/`).
 
@@ -21,7 +21,7 @@ client-side library or a headless browser at build time).
 
 ## Rules for content (AGENTS.md rule 14)
 
-French, written for an outside reader. Never: the brief, agent-internal docs or the raw journal, secrets, private
+French first, then its English twin, written for an outside reader. Never: the brief, agent-internal docs or the raw journal, secrets, private
 IPs or hostnames, real e-mail addresses (use `*.test` or `example.com`), the owner's personal details. The internal
 developer console gets at most one sentence. The docs lint enforces the mechanical part; the rest is review.
 

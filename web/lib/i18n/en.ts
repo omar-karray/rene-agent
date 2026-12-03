@@ -15,7 +15,7 @@ export const en = {
         "The themes that stand out in customer feedback: volume, trend, spike, sentiment and quotes, with direct access to the original feedback.",
     },
     priorisation: {
-      label: "Prioritisation",
+      label: "Prioritization",
       summary:
         "A RICE, MoSCoW or value/effort ranking, every factor editable, with the rationale and the evidence behind each score.",
     },

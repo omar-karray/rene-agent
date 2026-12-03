@@ -1,11 +1,12 @@
 ---
 title: Formaliser les stories
-description: "Bloc 3 (en construction) : rédaction, critique INVEST, estimation relative, validation du PO, envoi dans Plane."
+description: "Bloc 3 (en construction) : rédaction, validation du PO, envoi dans Plane ; critique INVEST et estimation à venir."
 ---
 
 :::note[En construction]
-Le **brouillon** est construit et mesuré (section suivante). La critique INVEST, l'estimation, la validation du PO
-et l'envoi dans Plane sont encore prévus. Le spike sur le modèle local avait mesuré la chaîne complète : brouillon,
+Le **brouillon**, la **validation par le PO** et l'**envoi dans Plane** sont construits et vérifiés sur la
+pile : brouillon en 12 s, validation, un seul work item créé dans Plane, une seconde validation refusée. La critique INVEST et l'estimation sont encore prévues, comme l'écran
+de relecture (pour l'instant, l'API). Le spike sur le modèle local avait mesuré la chaîne complète : brouillon,
 critique et estimation en 17 s ([détail](/fondations/spikes/)).
 :::
 
@@ -29,26 +30,36 @@ du premier coup sur 11, de 8 à 11 s chacune ; le persona choisi est celui atten
 thèmes. À noter : pour la résidence des données, les clients demandent un engagement contractuel, et la story le
 reprend fidèlement. En faire une story, une tâche juridique ou une option d'hébergement reste une décision du PO.
 
-## Le graphe complet (prévu)
+## La validation et l'envoi dans Plane (construit)
 
 ```
-brouillon ──▶ critique INVEST ──▶ (révision, 2 fois au plus) ──▶ estimation
-                                                                     │
-                                       ┌─────────────────────────────┘
-                                       ▼
-                              ⏸ le PO relit, modifie, valide ou rejette
-                                       │ validé
-                                       ▼
-                              création du work item dans Plane
+demande ──▶ brouillon ──▶ ⏸ le PO relit ──┬── valide (tel quel ou modifié) ──▶ work item dans Plane ──▶ export .md
+                ▲                          ├── rejette : rien ne sort de PO Copilot
+                └──────────────────────────┘ régénère : un nouveau brouillon, nouvelle pause
 ```
 
-- **Brouillon** : titre, « En tant que… je veux… afin de… », critères d'acceptation au format Gherkin
-  (Étant donné / Quand / Alors), hors périmètre, dépendances, questions ouvertes. Le persona vient des preuves.
-- **Critique INVEST** : un second appel note la story (Indépendante, Négociable, Valuable, Estimable, Small, Testable)
-  et propose des corrections concrètes.
-- **Estimation relative** : en points de Fibonacci, par comparaison avec les stories déjà estimées du backlog les plus
-  proches. Au-delà de 13 points, l'agent propose un découpage.
-- **Pause pour le PO** : le graphe s'arrête (`interrupt()` de LangGraph, état persisté en base) jusqu'à la décision
-  du PO. Aucune écriture dans Plane sans elle.
-- **Envoi idempotent** : l'identifiant externe est enregistré avant l'appel à Plane, pour qu'une reprise ne crée
-  jamais de doublon. La story garde le lien vers ses preuves.
+- **Pas de story pour un bug** : une demande faite surtout de bugs est refusée avant tout appel au modèle ; un bug
+  part au tri par sévérité.
+- **Pause pour le PO** : le graphe s'arrête (`interrupt()` de LangGraph) et son état est enregistré dans Postgres.
+  La pause survit à un redémarrage de l'API. Aucune écriture dans Plane sans la décision du PO.
+- **Le PO modifie les mots, pas les preuves** : il peut réécrire le titre, la phrase, les critères ; la liste des
+  retours qui fondent la story reste celle fixée par le code. Un persona hors des six est refusé, et la story
+  attend toujours.
+- **Une story, un work item** : le work item porte un identifiant externe (`po-copilot`, `story-<id>`). L'agent le
+  cherche avant de créer, et Plane refuse un second work item avec le même identifiant : une reprise après une
+  panne ne crée jamais de doublon. Une story ne se décide qu'une fois.
+- **Export** : la story en Markdown, avec ses preuves et sa référence Plane (`CAD-…`), est copiée dans le stockage
+  (`exports/stories/`).
+- **Traçabilité** : chaque passage (le brouillon, chaque décision) est un run de la console développeur, avec ses
+  étapes et ses appels au modèle.
+
+L'API : `POST /stories/draft` (rédige et s'arrête), `GET /stories/{id}`, `POST /stories/{id}/resume` avec
+`approve`, `reject` ou `regenerate`.
+
+## Encore prévu
+
+- **Critique INVEST** : un second appel note la story (Indépendante, Négociable, Valuable, Estimable, Small,
+  Testable) et propose des corrections concrètes, deux révisions au plus, avant la pause.
+- **Estimation relative** : en points de Fibonacci, par comparaison avec les stories déjà estimées du backlog les
+  plus proches. Au-delà de 13 points, l'agent propose un découpage.
+- **L'écran de relecture**, avec « Valider et envoyer dans Plane », « Régénérer » et « Rejeter ».

@@ -79,8 +79,10 @@ appartiennent au même thème).
 | mpnet multilingue | 0,935 | 0,824 | 69 s |
 | **embeddinggemma-300m** | **0,949** | **0,893** | 75 s |
 
-Choisi : **embeddinggemma-300m**. MiniLM tronque aussi les textes à 128 jetons. Le coût (75 s) se paie une fois, à
-l'amorçage ; un retour isolé prend environ 0,3 s.
+Choisi : **embeddinggemma-300m**. MiniLM tronque aussi les textes à 128 jetons. Les temps de ce tableau ont été
+mesurés pendant le spike, directement sur la machine, hors conteneur. Dans le conteneur de l'API, avec un texte par
+appel, la mesure faite ensuite donne 108 s pour les 273 retours et 0,4 à 0,6 s pour un retour isolé
+([couche de données](/fondations/donnees/)). Ce coût se paie une fois, à l'amorçage.
 
 ## À venir : une référence « agent libre »
 

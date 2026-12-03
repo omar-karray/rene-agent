@@ -52,6 +52,18 @@ def test_upgrade_names_the_vocabulary_checks(offline_sql: str) -> None:
     assert "CONSTRAINT ck_story_status CHECK" in offline_sql
 
 
+def test_feature_requests_get_a_kind_a_backlog_check_and_one_request_per_theme(offline_sql: str) -> None:
+    """0005 (T4.4): the kind prioritize reads, the stored backlog check, and a theme's single request."""
+    assert "ADD CONSTRAINT ck_feature_request_kind CHECK (kind IN ('feature', 'bug'))" in offline_sql
+    assert "ALTER TABLE feature_request ADD COLUMN backlog_match JSONB" in offline_sql
+    assert "ADD CONSTRAINT uq_feature_request_theme_id UNIQUE (theme_id)" in offline_sql
+
+
+def test_a_story_can_be_rejected(offline_sql: str) -> None:
+    """0005, for T6.4: the PO may decline a draft at the interrupt."""
+    assert "CHECK (status IN ('draft', 'approved', 'pushed', 'rejected'))" in offline_sql
+
+
 def test_alembic_ignores_tables_it_does_not_own() -> None:
     """LangGraph's checkpoint tables share the database; `alembic check` must not propose to drop them."""
     assert include_name("feedback", "table", {})

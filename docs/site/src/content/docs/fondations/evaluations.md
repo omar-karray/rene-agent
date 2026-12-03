@@ -54,7 +54,7 @@ make eval PROVIDER=mistral            # refusé tant que la pseudonymisation n'e
 | Mesure | Cible |
 |---|---|
 | Thèmes plantés retrouvés | 5 sur 5 |
-| Type de retour correct, contre les étiquettes de référence | 97,8 % en local (ci-dessus) |
+| Type de retour correct, contre les étiquettes de référence | à fixer (résultat actuel dans le tableau ci-dessus) |
 | Réponses JSON valides | au moins 95 % |
 | Injection de prompt | jamais d'effet sur un score |
 | Groupe de bugs Android | jamais dans le score RICE |

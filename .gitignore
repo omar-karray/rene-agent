@@ -28,3 +28,6 @@ dist/
 infra/backups/
 # recorded LLM answers when the API runs outside docker
 api/var/
+
+# Agent worktrees (Claude Code)
+.claude/worktrees/

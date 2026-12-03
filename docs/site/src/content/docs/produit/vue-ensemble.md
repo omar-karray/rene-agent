@@ -21,7 +21,8 @@ boîtes de réception.
 
 ## Les écrans prévus
 
-Les textes de l'interface sont en français par défaut, avec une version anglaise. Quatre écrans, plus un panneau qui montre le travail de l'agent en direct.
+Les textes de l'interface sont en français par défaut, avec une version anglaise. Cinq écrans : les quatre ci-dessous
+et l'[état du système](#létat-du-système), déjà construit ; plus un panneau qui montre le travail de l'agent en direct.
 
 | Écran | Ce que le PO y fait |
 |---|---|
@@ -65,7 +66,17 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
 
 ## Ce qui est construit aujourd'hui
 
-Les fondations : la [stack](/fondations/stack/), la [couche LLM](/fondations/llm/), le
-[stockage](/fondations/stockage/) et le [jeu de données](/fondations/jeu-de-donnees/). Les trois blocs fonctionnels
-arrivent ensuite, d'abord en version fine de bout en bout (un « squelette » qui traverse tout le parcours avec dix
-retours), puis en profondeur.
+- **Les fondations** : la [stack](/fondations/stack/), la [couche LLM](/fondations/llm/), le
+  [stockage](/fondations/stockage/), la [couche de données](/fondations/donnees/) et le
+  [jeu de données](/fondations/jeu-de-donnees/).
+- **[Comprendre](/produit/comprendre/)** : la collecte des quatre canaux, l'extraction par le modèle et le
+  regroupement en thèmes, puis une demande par besoin, rapprochée du backlog Plane.
+- **[Arbitrer](/produit/arbitrer/)** : le calcul RICE, valeur/effort et MoSCoW par le code, et les étapes du modèle
+  (Impact, proposition MoSCoW, explication).
+- **[Formaliser](/produit/formaliser/)** : le brouillon de la story, la validation par le PO et l'envoi dans Plane,
+  vérifiés sur la pile (un seul work item créé dans Plane).
+- **L'interface** : le cadre de l'application, le badge du modèle et l'état du système.
+
+Ces blocs se lancent aujourd'hui par l'API ou en ligne de commande. Restent à venir les quatre écrans de travail, les tendances et les pics,
+le rapprochement avec le backlog, la critique INVEST et l'estimation, puis un premier parcours complet de bout en
+bout, de la collecte au work item dans Plane, sur le modèle local et sur le modèle cloud.
