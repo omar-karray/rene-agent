@@ -10,6 +10,7 @@ const TABS = [
   { href: "/console/tasks", label: "Tasks" },
   { href: "/console/journal", label: "Journal" },
   { href: "/console/docs", label: "Plan & docs" },
+  { href: "/console/playground", label: "Playground" },
 ] as const;
 
 export function ConsoleNav() {

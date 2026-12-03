@@ -1,5 +1,5 @@
 /** Typed client for the console endpoints of copilot-api (same origin: Traefik routes /api to the API). */
-import { request } from "@/lib/api";
+import { ApiError, request } from "@/lib/api";
 
 export type Status = "ok" | "degraded" | "down" | "planned";
 export type Layer = "edge" | "apps" | "data" | "integrations" | "ai";
@@ -66,6 +66,65 @@ export type Item = {
 };
 export type Progress = { total: number; reviewed: number; ok: number; fix: number; reject: number };
 export type Dataset = { items: Item[]; progress: Progress };
+
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+export type PlaygroundDone = {
+  provider: string;
+  model: string;
+  first_token_ms: number | null;
+  seconds: number;
+  chars: number;
+};
+export type PlaygroundEvent =
+  | { event: "token"; data: { text: string } }
+  | { event: "done"; data: PlaygroundDone }
+  | { event: "error"; data: { detail: string } };
+
+/** Splits a server-sent-events buffer into complete events and the unfinished rest. */
+export function parseEvents(buffer: string): { events: PlaygroundEvent[]; rest: string } {
+  const blocks = buffer.split("\n\n");
+  const rest = blocks.pop() ?? "";
+  const events = blocks.flatMap((block) => {
+    const name = /^event: (.+)$/m.exec(block)?.[1];
+    const data = /^data: (.+)$/m.exec(block)?.[1];
+    return name && data ? [{ event: name, data: JSON.parse(data) } as PlaygroundEvent] : [];
+  });
+  return { events, rest };
+}
+
+/**
+ * POST /llm/playground and hand each event to `onEvent` as it arrives. A refusal before streaming (409: replay or a
+ * locked cloud model; 422: invalid turns) throws like `request()` does.
+ */
+export async function streamPlayground(
+  body: { system: string; messages: ChatTurn[] },
+  onEvent: (event: PlaygroundEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await fetch("/api/llm/playground", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    const detail: unknown = await response.json().catch(() => undefined);
+    const message =
+      typeof detail === "object" && detail !== null && "detail" in detail && typeof detail.detail === "string"
+        ? detail.detail
+        : `HTTP ${response.status}`;
+    throw new ApiError(response.status, message);
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    const parsed = parseEvents(buffer + value);
+    buffer = parsed.rest;
+    parsed.events.forEach(onEvent);
+  }
+}
 
 export const api = {
   overview: () => request<Overview>("/system/overview"),
