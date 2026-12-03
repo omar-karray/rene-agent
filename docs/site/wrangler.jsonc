@@ -14,5 +14,7 @@
 		"html_handling": "auto-trailing-slash"
 	},
 	// Keep the <name>.<subdomain>.workers.dev URL on: a wrangler deploy re-applies this value. Access guards it.
-	"workers_dev": true
+	"workers_dev": true,
+	// One address only: no per-version preview URLs (nothing uses them, and each would be one more URL to guard).
+	"preview_urls": false
 }

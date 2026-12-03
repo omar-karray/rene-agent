@@ -24,6 +24,10 @@ pas.
 | Backlog | 25 éléments existants, dont 5 **stories de référence** estimées à 2, 3, 5, 8 et 13 points avec leurs critères d'acceptation |
 | Wiki produit | 30 pages en français : vision, modules, PRD, notes de version, support |
 
+Ce wiki se parcourt aussi comme un site à part, **Cadenza · Wiki interne** (lien à venir après sa mise en ligne),
+construit directement à partir des mêmes fichiers, derrière un contrôle d'accès, avec la mention « entreprise
+fictive » en tête de chaque page.
+
 Ce qui se calcule n'est jamais stocké : le segment d'un compte et son revenu mensuel sont **dérivés par le code** à
 partir du nombre de sièges et de l'offre. Le SSO, demandé par quelques comptes enterprise à fort revenu, face à
 l'export PDF du Gantt, demandé par de nombreuses PME : c'est un vrai arbitrage.

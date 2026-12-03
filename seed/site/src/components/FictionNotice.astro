@@ -1,0 +1,28 @@
+---
+// Replaces Starlight's Banner: the notice is on every page, whatever its front matter says (Cadenza must never pass
+// for a real company). A page-level `banner` from front matter, if one is ever set, still shows below it.
+const { banner } = Astro.locals.starlightRoute.entry.data;
+---
+
+<div class="fiction-notice" role="note" data-pagefind-ignore>
+	<strong>Entreprise fictive</strong> : contenu de démonstration du projet PO Copilot.
+</div>
+{banner && <div class="sl-banner" data-pagefind-ignore set:html={banner.content} />}
+
+<style>
+	.fiction-notice {
+		padding: 0.6rem var(--sl-nav-pad-x);
+		background-color: #fef3c7;
+		color: #78350f;
+		border-bottom: 1px solid #f59e0b;
+		line-height: var(--sl-line-height-headings);
+		text-align: center;
+		text-wrap: balance;
+		font-size: var(--sl-text-sm);
+	}
+	:global([data-theme='dark']) .fiction-notice {
+		background-color: #451a03;
+		color: #fde68a;
+		border-bottom-color: #b45309;
+	}
+</style>

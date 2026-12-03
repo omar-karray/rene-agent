@@ -14,7 +14,8 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 .PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check \
         up down restart ps logs build \
         plane-password \
-        test lint docs docs-build docs-lint \
+        test lint docs docs-build docs-lint docs-deploy \
+        cadenza cadenza-build cadenza-deploy \
         seed e2e eval demo-bake demo-reset \
         clean nuke
 
@@ -98,10 +99,11 @@ storage-check: ## From inside copilot-api: health of both storage backends + a p
 test: ## Unit + graph tests, offline
 	cd api && uv run pytest
 
-lint: ## ruff (api + scripts + infra), mypy, eslint, tsc, docs lint
+lint: ## ruff (api + scripts + infra), mypy, eslint, tsc, docs lint (docs site + Cadenza wiki)
 	cd api && uv run ruff check . ../scripts ../infra && uv run ruff format --check . ../scripts ../infra && uv run mypy
 	cd web && pnpm lint && pnpm typecheck
 	@$(MAKE) --no-print-directory docs-lint
+	@$(MAKE) --no-print-directory cadenza-build
 
 ##@ Docs site (public, French: docs/site, Astro Starlight; deployed by Workers Builds, see docs/site/README.md)
 
@@ -114,6 +116,32 @@ docs-build: ## Build the static site into docs/site/dist, then run the docs lint
 # The site's `pnpm run build` is `astro build && python3 ../../scripts/docs_lint.py src public dist`: the same build
 # as the deploy, so the lint always runs on a fresh dist and a failure stops `make lint` like it stops a deploy.
 docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, private IPs/hosts, real e-mails, the brief
+
+# Quick fix without a PR: the same build and lint as Workers Builds, then an upload to the same Worker from this machine.
+# The next push to main redeploys from Git, so commit the fix as well or it disappears.
+docs-deploy: docs-build ## Deploy the docs site now from this Mac (build, lint, wrangler deploy); commit the fix too
+	@test -n "$(call env_value,CLOUDFLARE_ACCOUNT_ID)" \
+	  || { echo "CLOUDFLARE_ACCOUNT_ID is not set in .env (see: wrangler whoami)"; exit 1; }
+	cd docs/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) pnpm exec wrangler deploy
+	@git status --short docs/site | grep -q . && echo "Reminder: docs/site has uncommitted changes; commit them before the next push to main." || true
+
+##@ Cadenza wiki (the fictional company's wiki: seed/site, Astro Starlight on seed/docs; Cloudflare Pages, see seed/site/README.md)
+
+cadenza: ## Cadenza wiki dev server (http://localhost:4322)
+	cd seed/site && pnpm install --frozen-lockfile && pnpm dev
+
+# `pnpm run build` is `astro build && python3 ../../scripts/docs_lint.py ../docs src public dist`: the seed pages, the
+# site sources and the built site are all scanned, and a finding fails the build (part of `make lint`).
+cadenza-build: ## Build the wiki into seed/site/dist, then run the docs lint on seed/docs, sources and dist (fails closed)
+	cd seed/site && pnpm install --frozen-lockfile && pnpm run build
+
+# Direct upload to the Pages project `cadenza-wiki` (no Git integration): what is on this Mac is what gets published.
+# First time: create the project and put Cloudflare Access on it BEFORE this runs (seed/site/README.md).
+cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint, wrangler pages deploy to cadenza-wiki)
+	@test -n "$(call env_value,CLOUDFLARE_ACCOUNT_ID)" \
+	  || { echo "CLOUDFLARE_ACCOUNT_ID is not set in .env (see: wrangler whoami)"; exit 1; }
+	cd seed/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) \
+	  pnpm exec wrangler pages deploy dist --project-name cadenza-wiki --branch main
 
 ##@ Data and demo
 

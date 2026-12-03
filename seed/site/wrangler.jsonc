@@ -1,0 +1,11 @@
+// Cloudflare Pages project for the Cadenza wiki, deployed by direct upload from the owner's Mac
+// (`make cadenza-deploy` → `wrangler pages deploy dist --project-name cadenza-wiki --branch main`). No Git integration.
+// With `pages_build_output_dir` set, this file is the source of truth for the project's settings (Pages docs:
+// "Configuration via Wrangler"). Static site only: no Functions, no bindings. Starlight builds dist/404.html, which
+// Pages serves for unknown paths.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "cadenza-wiki",
+	"pages_build_output_dir": "./dist",
+	"compatibility_date": "2026-12-03"
+}

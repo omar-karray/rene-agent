@@ -1,0 +1,25 @@
+---
+// One card per book (sidebar group) with its pages: read from the sidebar Starlight built for this page, which itself
+// comes from seed/docs (astro.config.mjs), so the home page lists exactly what the sidebar shows, in the same order.
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+const groups = Astro.locals.starlightRoute.sidebar.flatMap((item) => (item.type === 'group' ? [item] : []));
+---
+
+<CardGrid>
+	{
+		groups.map((group) => (
+			<Card title={group.label}>
+				<ul>
+					{group.entries.map((entry) =>
+						entry.type === 'link' ? (
+							<li>
+								<a href={entry.href}>{entry.label}</a>
+							</li>
+						) : null,
+					)}
+				</ul>
+			</Card>
+		))
+	}
+</CardGrid>

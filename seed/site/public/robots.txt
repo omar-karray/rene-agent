@@ -1,0 +1,3 @@
+# Cadenza is a fictional company (demo content of the PO Copilot project): nothing here is meant for search engines.
+User-agent: *
+Disallow: /

@@ -1,0 +1,5 @@
+# pnpm reads build-script approvals from here (strictDepBuilds is on: an unreviewed script fails the install).
+# Both come with wrangler: esbuild and workerd only check that their platform binary is installed.
+allowBuilds:
+  esbuild: true
+  workerd: true
