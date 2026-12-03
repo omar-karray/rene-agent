@@ -199,6 +199,8 @@ class Feedback(Base):
     urgency: Mapped[int | None] = mapped_column(SmallInteger)  # 1..3
     key_quote: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str | None] = mapped_column(String(8))
+    suspicious_instruction: Mapped[bool | None]  # text addressed to an AI: kept out of naming and scoring
+    feature_requests: Mapped[list[str] | None] = mapped_column(JSONB)  # as the model wrote them (T4.4 input)
     embedding: Mapped[Embedding | None] = mapped_column(Vector(EMBEDDING_DIM))
     embedding_model: Mapped[str | None] = mapped_column(String(100))
     processed_at: Mapped[datetime | None]

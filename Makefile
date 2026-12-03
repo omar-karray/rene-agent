@@ -16,7 +16,7 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
         plane-password \
         test lint lint-api lint-web docs docs-build docs-lint docs-deploy \
         cadenza cadenza-build cadenza-deploy \
-        seed ingest e2e eval demo-bake demo-reset \
+        seed ingest analyze e2e eval demo-bake demo-reset \
         clean nuke
 
 define todo
@@ -177,6 +177,9 @@ seed: ## Load the Cadenza dataset into accounts, storage, Mailpit and Plane (ide
 
 ingest: ## Run the ingest graph: the four channels into the feedback table (idempotent; same as POST /ingest/run)
 	$(COMPOSE) exec copilot-api python -m app.graphs.ingest
+
+analyze: ## Run the analyze graph on the active model: extract, embed, cluster, name themes (idempotent)
+	$(COMPOSE) exec copilot-api python -m app.graphs.analyze
 
 e2e: ## Full pipeline against the running stack
 	$(call todo,T9.2)

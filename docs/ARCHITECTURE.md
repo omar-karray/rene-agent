@@ -142,6 +142,22 @@ load_unprocessed → extract (per item, batched) → embed → cluster → name_
 - `extract` → `FeedbackInsight { kind: bug|feature_request|ux|question|praise|churn_risk, sentiment(-1..1), urgency(1..3), feature_requests[], key_quote, language }`
 - `cluster`: HDBSCAN (or agglomerative + cosine threshold) on embeddings. **Deterministic** and **incremental** (ADR-022): new items join existing theme centroids, only the residual is re-clustered, so themes keep a stable identity.
 - `name_themes`: LLM gets ~8 representative items per cluster → `Theme { label, summary, user_problem }`
+
+Built in T4.2 (`app/graphs/analyze.py`, `make analyze`), first slice `load_unprocessed → extract → embed → cluster →
+name_themes → save_themes`; decisions taken there (ADR-032):
+- Extraction runs in chunks of 25 (an `extract → embed` loop in the graph): each chunk's results are written back to
+  the `feedback` rows with their vectors (`processed_at`), so the model reads an item once and a crash loses one chunk
+  at most; an item it failed twice stays unprocessed and the next run retries it.
+- A feedback's vector is the mean direction of two in-process embeddings: its full text and its *need* (the feature
+  requests the model extracted, else its key quote). The text alone splits themes, the need alone merges them.
+- Clustered kinds: `feature_request`, `bug`, `ux`. Questions, praise and the churn threat are stored, not clustered.
+- `cluster` (`app/domain/clustering.py`, numpy only): average-linkage agglomerative on cosine distance, threshold
+  0.41, groups under 4 items stay in the residual. Order-independent, no randomness. It clusters the **residual**
+  (processed, clustered kinds, in no theme): the whole set on the first run; on a re-run with nothing new, the same
+  small groups again, so no new theme (idempotent). Joining new items to existing centroids first is T4.3.
+- `name_themes` (`app/prompts/name_theme.md`): up to 8 members closest to the centroid, never one flagged
+  `suspicious_instruction`; no figure in the answer (counts are code's); a label that reads like another theme's is
+  refused on the single retry. A group whose naming fails is not saved and is retried by the next run.
 - `trends`: counts per theme per ISO week + delta vs previous period → flag `spike` if > +50% and n ≥ 5 (code). "Now" is `DEMO_NOW` when set.
 - `match_backlog`: cosine similarity of each feature request vs existing Plane work items → `matched_issue_id | new`
 - Every insight keeps **evidence links** (feedback ids + quotes). The UI always shows "why".
@@ -184,7 +200,8 @@ Weekly run: new themes, spikes, ranking changes → HTML email sent to `po@caden
 ```
 account(id, name, domain UNIQUE, segment[smb|mid|enterprise], plan, mrr, seats)
 feedback(id, channel, source_ref UNIQUE(channel,source_ref), account_id, author, received_at, content_hash, raw_text,
-         kind, sentiment, urgency, key_quote, language, embedding vector, embedding_model, processed_at)
+         kind, sentiment, urgency, key_quote, language, suspicious_instruction, feature_requests jsonb,
+         embedding vector, embedding_model, processed_at)
 theme(id, label, summary, user_problem, centroid vector, first_run_id, last_run_id)   feedback_theme(feedback_id, theme_id)
 feature_request(id, title, description, theme_id, plane_issue_id NULL, status[new|matched|in_backlog])
 evidence(feature_request_id, feedback_id, quote)

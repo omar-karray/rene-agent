@@ -4,7 +4,7 @@ description: "Bloc 1 (en construction) : collecter les retours des quatre canaux
 ---
 
 :::note[En construction]
-La **collecte** et l'**extraction** sont construites et mesurées (sections suivantes). Le reste du bloc est
+La **collecte**, l'**extraction** et les **thèmes** sont construits et mesurés (sections suivantes). Le reste du bloc est
 encore prévu : la page sera réécrite au fur et à mesure avec ce qui existe réellement et les mesures obtenues.
 :::
 
@@ -67,6 +67,11 @@ fonctionnalité en courtes phrases, une **citation clé**, la langue, et un drap
   types, et les cas limites tranchés à la relecture du jeu de données. Une exigence d'hébergement en UE est une
   demande, pas une question ; des messages Slack en double sont une gêne, pas une demande ; un commercial qui cite
   un renouvellement n'est pas un client qui menace de partir. Des repères écrits pour le sentiment et l'urgence.
+- **Le modèle connaît le produit** : le prompt contient ce que Cadenza fait aujourd'hui, un module par ligne,
+  généré par le code depuis le catalogue produit (jamais recopié à la main). Demander comment utiliser une
+  fonction du catalogue est une question ; demander une capacité qu'aucun module n'offre est une demande. Mesuré
+  sur les 273 retours : les questions lues comme des demandes passent de 6 à 2, le type correct de 96,3 % à
+  97,8 %.
 - **La citation est vérifiée par le code**, pas par le modèle : elle doit se trouver dans le texte, à la
   typographie près (apostrophes, espaces insécables, espace avant les deux-points, casse), et c'est le passage exact
   du client qui est enregistré. Une citation introuvable compte comme une réponse invalide : une seule nouvelle
@@ -83,13 +88,33 @@ fonctionnalité en courtes phrases, une **citation clé**, la langue, et un drap
 
 Les résultats contre les étiquettes de référence sont sur la page [Évaluations](/fondations/evaluations/).
 
+## Les thèmes (construits)
+
+Le code regroupe les retours, le modèle ne fait que les nommer.
+
+- **Ce qui est comparé.** Chaque retour devient un vecteur calculé sur notre machine, à partir de deux textes : le
+  retour entier, et le besoin que l'extraction y a lu (les fonctionnalités demandées, sinon la citation clé). Le
+  texte seul sépare un même thème en plusieurs morceaux (le contexte du client pèse autant que sa demande) ; le
+  besoin seul confond des thèmes voisins. La moyenne des deux retrouve les 11 thèmes du jeu de données.
+- **Ce qui est regroupé.** Les demandes, les bugs et les gênes. Les questions, les remerciements et la menace de
+  départ sont gardés et lus, mais ne forment pas de thème : les inclure faisait entrer 29 retours hors sujet dans
+  les thèmes.
+- **Comment.** Un regroupement hiérarchique (lien moyen, distance cosinus) qui s'arrête à 0,41 : au-dessous, les
+  thèmes se coupent en deux ; au-dessus, des thèmes proches fusionnent (SSO et journal d'audit). Un groupe de moins
+  de 4 retours n'est pas un thème. Même entrée, même résultat, dans n'importe quel ordre.
+- **Le nom.** Le modèle lit au plus 8 retours parmi les plus représentatifs du groupe, jamais un retour signalé
+  comme instruction suspecte, et rend un libellé, un résumé et le problème utilisateur. Il ne donne aucun chiffre :
+  les comptes viennent du code. Un libellé déjà pris par un autre thème est refusé.
+- **Mesuré** sur le modèle local : 11 thèmes, les 5 signaux plantés et les 6 thèmes organiques retrouvés chacun en
+  un seul thème, aucun retour hors sujet dedans. Relancer l'analyse sans nouveau retour ne crée aucun thème.
+- **Limite connue.** Le seuil a été choisi sur le jeu de données qui sert aussi à le mesurer.
+
 ## Ce qui est prévu
 
 1. **Collecte** des quatre canaux : construite, voir plus haut.
 2. **Extraction** par le modèle, en sortie structurée : construite, voir plus haut.
-3. **Embeddings** calculés sur notre machine (aucun texte client envoyé à une API cloud pour cela), puis
-   **regroupement en thèmes** déterministe. Le modèle ne fait que **nommer** les thèmes à partir de retours
-   représentatifs.
+3. **Embeddings** calculés sur notre machine et **regroupement en thèmes** déterministe, nommés par le modèle :
+   construits, voir plus haut.
 4. **Tendances** calculées par le code : nombre de retours par thème et par semaine, et un **pic** signalé quand la
    hausse dépasse +50 % avec au moins cinq retours.
 5. **Rapprochement avec le backlog** : une demande qui existe déjà dans Plane doit être rattachée, pas recréée.
