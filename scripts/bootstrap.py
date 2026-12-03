@@ -172,10 +172,11 @@ def reload_api_and_check(env: dict[str, str]) -> None:
     if code != 200:
         die(f"Plane API rejected PLANE_API_KEY (HTTP {code}).")
     print(f"  ok         Plane API key works (user {json.loads(body).get('email')})")
-    code, _ = http("http://127.0.0.1/api/health", "copilot.localhost")
+    # Liveness, not readiness: setup must not fail because the Mac mini (the local model) is off.
+    code, _ = http("http://127.0.0.1/api/health/live", "copilot.localhost")
     if code != 200:
-        die(f"copilot-api /health answered HTTP {code} through Traefik.")
-    print("  ok         copilot-api /health")
+        die(f"copilot-api /health/live answered HTTP {code} through Traefik.")
+    print("  ok         copilot-api /health/live")
 
 
 def main() -> None:

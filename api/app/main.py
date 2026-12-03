@@ -1,7 +1,7 @@
 """PO Copilot API entry point.
 
-T0.2 stub: liveness and an SSE probe that proves streaming passes through Traefik unbuffered.
-T0.4 grows `/health` into real dependency checks (db, storage, mailpit, plane, LM Studio, Mistral).
+Routers per concern (health, LLM, storage, system, console, webhooks), plus an SSE probe that proves
+streaming passes through Traefik unbuffered (T0.2).
 """
 
 import asyncio
@@ -15,12 +15,14 @@ from fastapi.responses import StreamingResponse
 
 from app import __version__
 from app.console import router as console_router
+from app.health import router as health_router
 from app.llm_routes import router as llm_router
 from app.storage_routes import router as storage_router
 from app.system import router as system_router
 from app.webhooks import router as webhooks_router
 
 app = FastAPI(title="PO Copilot API", version=__version__)
+app.include_router(health_router)
 app.include_router(webhooks_router)
 app.include_router(llm_router)
 app.include_router(storage_router)
@@ -29,12 +31,6 @@ app.include_router(console_router)
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}
-
-
-@app.get("/health")
-async def health() -> dict[str, str]:
-    """Liveness of the API process itself."""
-    return {"status": "ok", "service": "copilot-api", "version": app.version}
 
 
 async def _ticks(count: int, interval: float) -> AsyncIterator[str]:

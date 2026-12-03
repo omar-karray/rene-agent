@@ -202,7 +202,8 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async).
 | GET  | `/runs/{id}/trace` (SSE) | Live graph trace for the UI panel |
 | *    | `/mcp` | PO Copilot MCP server (FastMCP, streamable HTTP) |
 | POST | `/simulate/inject` `{signal, count, segment}` | Live demo injection from hand-written templates (PLAN D7) |
-| GET  | `/health` | api, db, storage (s3), mailpit, plane, lmstudio, mistral reachability |
+| GET  | `/health` | Readiness (`app/health.py`): checks `database`, `storage` (active backend), `mailpit`, `plane`, `llm_local`, `llm_mistral`, `llm_replay`, concurrent, 3.5 s cap each. Each check: `status` ok/degraded/down/disabled, `required`, `latency_ms`, French `detail` (never a secret). Required: db, active storage, active LLM. Overall `down` if a required check is down (HTTP 503), else `degraded` if any check is down/degraded, else `ok` (HTTP 200); same body both ways. Mistral is `disabled` while locked (TT.1) |
+| GET  | `/health/live` | Liveness: instant, checks nothing external. Used by the Docker HEALTHCHECK (so `depends_on`), `make status` and `make bootstrap` |
 | GET  | `/health/storage` | Both storage backends (S3 `HeadBucket`, local directory writable) and the active one |
 | PUT  | `/storage/active` `{backend: s3\|local}` | Runtime storage switch (Réglages, demo fallback) |
 

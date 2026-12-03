@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MIN_MEMORY_GB = 12  # Plane + our stack; 16 GB recommended
 URLS = [  # (label, Host header, path): everything goes through Traefik on 127.0.0.1:80
     ("PO Copilot UI", "copilot.localhost", "/"),
-    ("PO Copilot API", "copilot.localhost", "/api/health"),
+    ("PO Copilot API", "copilot.localhost", "/api/health/live"),
     ("Dev console", "copilot.localhost", "/console"),
     ("Mailpit", "mail.localhost", "/"),
     ("Plane", "plane.localhost", "/"),
@@ -153,7 +153,7 @@ def print_urls() -> bool:
         ok = 200 <= code < 400
         all_ok &= ok
         url = f"http://{host}{path}"
-        print(f"  {mark(ok)} {url:<38} {label:<18} {DIM}HTTP {code or 'unreachable'}{RESET}")
+        print(f"  {mark(ok)} {url:<41} {label:<18} {DIM}HTTP {code or 'unreachable'}{RESET}")
     return all_ok
 
 

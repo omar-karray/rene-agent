@@ -153,13 +153,18 @@ class Structured[V: BaseModel]:
     output_tokens: int | None = None
 
 
+def needs_redactor(config: ProviderConfig, redactor: Redactor | None) -> bool:
+    """Hard rule 12, in one place: a cloud provider gets no client without a PII redactor (TT.1)."""
+    return config.cloud and redactor is None
+
+
 class LLMClient:
     """One provider: structured calls with one retry, behind a concurrency gate."""
 
     def __init__(
         self, config: ProviderConfig, model: BaseChatModel | None = None, *, redactor: Redactor | None = None
     ) -> None:
-        if config.cloud and redactor is None:
+        if needs_redactor(config, redactor):
             raise CloudRedactionRequired(
                 f"{config.name}: cloud calls need PII redaction first (hard rule 12, task TT.1)"
             )
@@ -301,6 +306,10 @@ class LLMRouter:
         active = e.get("LLM_PROVIDER") or "local"
         if active not in PROVIDERS:
             raise ValueError(f"LLM_PROVIDER={active!r}: expected one of {PROVIDERS}")
+        if active != "replay" and self.locked(cast(ModelProvider, active)):
+            raise CloudRedactionRequired(
+                f"LLM_PROVIDER={active!r}: cloud calls need PII redaction first (hard rule 12, task TT.1)"
+            )
         self.active = cast(ProviderName, active)
         self.record = (e.get("LLM_RECORD") or "false").lower() == "true"
         self.replay = ReplayStore(Path(e.get("LLM_REPLAY_DIR") or "var/replay"))
@@ -312,6 +321,10 @@ class LLMRouter:
         if name not in self._clients:
             self._clients[name] = LLMClient(self.configs[name], self._models.get(name))
         return self._clients[name]
+
+    def locked(self, name: ModelProvider) -> bool:
+        """True while the app refuses this provider: the router has no redactor until TT.1."""
+        return needs_redactor(self.configs[name], None)
 
     def set_active(self, name: str) -> None:
         """Switch provider at runtime; refuses one whose client cannot exist (cloud without redaction)."""

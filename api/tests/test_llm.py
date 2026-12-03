@@ -230,6 +230,14 @@ def test_unknown_provider_is_refused() -> None:
         LLMRouter(LOCAL_ENV).set_active("claude")
 
 
+def test_a_cloud_provider_cannot_be_the_startup_choice_without_redaction() -> None:
+    env = {**LOCAL_ENV, "LLM_PROVIDER": "mistral", "MISTRAL_API_KEY": "test-key"}
+    with pytest.raises(CloudRedactionRequired, match="LLM_PROVIDER"):
+        LLMRouter(env)
+    router = LLMRouter(LOCAL_ENV)
+    assert (router.locked("mistral"), router.locked("local")) == (True, False)
+
+
 # ── health ───────────────────────────────────────────────────────────────────────
 
 

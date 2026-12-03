@@ -1,24 +1,24 @@
 """System overview (T0.4): one probe per component of the stack, run concurrently, for the console.
 
 Each probe has its own short timeout and turns any failure into a `down` card, so one slow service never
-blocks the page. Probes read versions and counts only: no secret, no customer text, no write. Components not
-built yet are listed as `planned` with the task that will add them, so the page is also a map of the plan.
+blocks the page. Probes read versions and counts only: no secret, no customer text, no write (the ones
+`/health` also needs live in `app/probes.py`). Components not built yet are listed as `planned` with the task
+that will add them, so the page is also a map of the plan.
 """
 
 import asyncio
-import time
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Literal
 
 import httpx
-import psycopg
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app import __version__
-from app.core.llm import CloudRedactionRequired, LLMRouter
+from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.llm_routes import get_llm_router
+from app.probes import PgProbe, probe_mailpit, probe_plane, probe_postgres, timed
 from app.webhooks import last_delivery
 
 Layer = Literal["edge", "apps", "data", "integrations", "ai"]
@@ -46,33 +46,8 @@ class Overview(BaseModel):
     counts: dict[str, int]
 
 
-PgProbe = Callable[[str], Awaitable[dict[str, str]]]
-
-
-async def probe_postgres(dsn: str) -> dict[str, str]:
-    """Server version, pgvector version and database size (read-only queries)."""
-    url = dsn.replace("postgresql+psycopg://", "postgresql://", 1)
-    async with await psycopg.AsyncConnection.connect(url, connect_timeout=3) as conn:
-        cur = await conn.execute(
-            "SELECT current_setting('server_version'),"
-            " (SELECT extversion FROM pg_extension WHERE extname = 'vector'),"
-            " pg_size_pretty(pg_database_size(current_database())), current_database()"
-        )
-        row = await cur.fetchone()
-    if row is None:
-        raise RuntimeError("no row")
-    return {
-        "version": str(row[0]),
-        "pgvector": str(row[1] or "missing"),
-        "size": str(row[2]),
-        "db": str(row[3]),
-    }
-
-
 async def _timed[T](coro: Awaitable[T]) -> tuple[T, int]:
-    t0 = time.monotonic()
-    result = await asyncio.wait_for(coro, PROBE_TIMEOUT_S)
-    return result, round((time.monotonic() - t0) * 1000)
+    return await timed(coro, PROBE_TIMEOUT_S)
 
 
 def _down(base: Component, error: BaseException) -> Component:
@@ -125,7 +100,7 @@ async def collect(
     async def postgres() -> Component:
         info, ms = await _timed(pg_probe(s.database_url.get_secret_value()))
         status: Status = "ok" if info.get("pgvector") not in (None, "missing") else "degraded"
-        version = (info.pop("version", "") or "").split(" ")[0] or None  # "16.16 (Debian …)" → "16.16"
+        version = info.pop("version", "") or None
         return COMPONENTS["postgres"].model_copy(
             update={"status": status, "latency_ms": ms, "version": version, "details": info}
         )
@@ -146,48 +121,32 @@ async def collect(
         )
 
     async def mailpit() -> Component:
-        response, ms = await _timed(client.get(f"{s.mailpit_url}/api/v1/info"))
-        response.raise_for_status()
-        info = response.json()
-        tags = info.get("Tags") or {}
+        info, ms = await _timed(probe_mailpit(client, s.mailpit_url))
         return COMPONENTS["mailpit"].model_copy(
             update={
                 "status": "ok",
                 "latency_ms": ms,
-                "version": info.get("Version"),
+                "version": info.version,
                 "details": {
-                    "messages": str(info.get("Messages", 0)),
-                    "unread": str(info.get("Unread", 0)),
-                    "tagged plane": str(tags.get("plane", 0)),
+                    "messages": str(info.messages),
+                    "unread": str(info.unread),
+                    "tagged plane": str(info.tagged_plane),
                 },
             }
         )
 
     async def plane() -> Component:
-        key = {"X-API-Key": s.plane_api_key.get_secret_value()}
-        (instance, me, projects), ms = await _timed(
-            asyncio.gather(
-                client.get(f"{s.plane_base_url}/api/instances/"),
-                client.get(f"{s.plane_base_url}/api/v1/users/me/", headers=key),
-                client.get(
-                    f"{s.plane_base_url}/api/v1/workspaces/{s.plane_workspace_slug}/projects/", headers=key
-                ),
-            )
-        )
-        info = instance.json().get("instance") or {}
-        body = projects.json() if projects.status_code == 200 else {}
-        rows = body.get("results", body) if isinstance(body, dict) else body
+        info, ms = await _timed(probe_plane(client, s))
         hook = last_delivery()
-        key_ok = me.status_code == 200
         return COMPONENTS["plane"].model_copy(
             update={
-                "status": "ok" if key_ok and info.get("is_setup_done", True) else "degraded",
+                "status": "ok" if info.key_ok and info.setup_done else "degraded",
                 "latency_ms": ms,
-                "version": info.get("current_version"),
+                "version": info.version,
                 "details": {
                     "workspace": s.plane_workspace_slug,
-                    "api key": "valid" if key_ok else f"refused (HTTP {me.status_code})",
-                    "projects": str(len(rows)) if isinstance(rows, list) else "?",
+                    "api key": "valid" if info.key_ok else f"refused (HTTP {info.key_status})",
+                    "projects": "?" if info.projects is None else str(info.projects),
                     "last webhook": f"{hook['event']}/{hook['action']} at {hook['received_at']}"
                     if hook
                     else "none since API start",
@@ -208,11 +167,8 @@ async def collect(
                 "health": h["status"],
                 **({"detail": h["detail"]} if h["detail"] else {}),
             }
-            if h["provider"] == "mistral":
-                try:
-                    llm.client("mistral")
-                except CloudRedactionRequired:
-                    details["in the app"] = "locked until PII redaction (TT.1)"
+            if llm.locked(h["provider"]):
+                details["in the app"] = "locked until PII redaction (TT.1)"
             if h["provider"] == report["active"]:
                 details["active"] = "yes"
             cards.append(

@@ -72,6 +72,25 @@ lancement : une dizaine de minutes, surtout du téléchargement d'images.
 D'autres commandes : `make status` (état de chaque service, sans jamais afficher un secret), `make test`,
 `make lint`, `make down` (arrête en gardant les données).
 
+## Santé du système
+
+L'API distingue deux questions, avec deux adresses :
+
+- **`/api/health/live`** : « le processus répond-il ? ». Réponse immédiate, aucune dépendance interrogée. C'est le
+  contrôle de santé du conteneur : un Plane lent ou un Mac mini éteint ne doit jamais faire redémarrer l'API ni
+  bloquer le démarrage de l'interface.
+- **`/api/health`** : « le produit peut-il servir ? ». Sept vérifications lancées en parallèle, chacune coupée à
+  3,5 s : base de données, stockage actif, Mailpit, Plane, modèle local, Mistral, rejeu. Chaque vérification
+  donne un état (`ok`, `degraded`, `down` ou `disabled`), sa latence et un court détail en français, jamais un
+  secret.
+
+Trois dépendances sont **indispensables** : la base de données, le stockage actif et le fournisseur de modèle actif.
+Si l'une d'elles est en panne, l'état global est `down` et l'API répond 503 (avec le même rapport détaillé). Mailpit,
+Plane et les fournisseurs inactifs ne le sont pas : sans eux l'ingestion ou l'envoi vers Plane se dégradent, mais
+l'application sert encore, d'où un état `degraded` et une réponse 200. Mistral apparaît `disabled` tant que la
+pseudonymisation n'existe pas : c'est un choix, pas une panne, et il ne compte pas dans l'état global. Les mêmes
+sondes alimentent la console développeur : un seul code pour les deux écrans.
+
 ## Mesures
 
 - Les cinq premiers services du cœur de la stack tiennent dans environ 140 Mo de mémoire ; Plane est le plus lourd,
@@ -79,3 +98,5 @@ D'autres commandes : `make status` (état de chaque service, sans jamais affiche
 - Le streaming (Server-Sent Events) traverse Traefik sans mise en tampon : un événement par seconde reçu à
   +0,00 / 0,98 / 1,98 / 2,99 / 3,99 s.
 - `make setup` sur une stack déjà chaude : 15 s.
+- `/api/health` : 0,5 s quand tout répond ; 3,5 s avec le modèle local, le stockage et Mailpit rendus
+  injoignables en même temps (adresses sans réponse).
