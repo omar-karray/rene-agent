@@ -36,8 +36,8 @@ File name prefixes (`01-`, `02-`…) give the page order inside a book; they are
 | | `04-principes-de-priorisation.md` | `principes-de-priorisation` |
 | | `05-rituels-produit.md` | `rituels-produit` |
 | **Produit** (`02-produit/`) | `00-vue-d-ensemble.md` | `vue-d-ensemble-du-produit` |
-| | `01-tableaux-kanban.md` … `13-prise-en-main.md` (13 module pages) | `module-<name>` |
-| | `14-offres-et-tarifs.md` | `offres-et-tarifs` |
+| | `01-tableaux-kanban.md` … `14-api-webhooks-et-serveur-mcp.md` (14 module pages) | `module-<name>` |
+| | `15-offres-et-tarifs.md` | `offres-et-tarifs` |
 | **PRD** (`03-prd/`) | `00-modele-de-prd.md` | `modele-de-prd` |
 | | `01-prd-vue-calendrier.md` | `prd-vue-calendrier-des-echeances` |
 | | `02-prd-import-trello.md` | `prd-import-de-tableaux-depuis-trello` |
@@ -62,7 +62,8 @@ Persona and customer pages are intentionally absent here: they come from `person
 | `BL-xx` | `seed/world/backlog.yaml` | Module pages (related items), PRDs, Support |
 
 Module page ↔ `product.yaml` id: `01` kanban, `02` tasks, `03` gantt, `04` sprints, `05` reporting, `06` comments,
-`07` notifications, `08` mobile, `09` integrations, `10` auth, `11` admin, `12` search, `13` onboarding.
+`07` notifications, `08` mobile, `09` integrations, `10` auth, `11` admin, `12` search, `13` onboarding,
+`14` api (added with dataset wave 2; the pricing page moved from `14-` to `15-`, its slug is unchanged).
 
 ## Rules for editing these pages
 
@@ -70,7 +71,9 @@ Module page ↔ `product.yaml` id: `01` kanban, `02` tasks, `03` gantt, `04` spr
   page). Module statuses (`disponible` / `partiel` / `absent`) and known limits must match `product.yaml` exactly.
 - Backlog states shown in module tables are a snapshot; Plane is the live source.
 - Never describe as available what the canon marks as missing or promised (SSO SAML, SCIM, audit log, Gantt PDF
-  export, Microsoft Teams, offline mobile mode).
+  export, Microsoft Teams, offline mobile mode, scoped or expiring API tokens, GitLab / Bitbucket / Azure DevOps
+  links, sub-tasks / sprints / attachments / statuses in the Jira and Asana import).
 - Release notes only describe what shipped; they never pre-announce problems that the agent must discover from
-  customer feedback.
+  customer feedback (Android push since 4.12, lost webhooks since 4.11, iPad photo uploads, invitation e-mails,
+  MCP server misbehaviour). Feature gaps of a shipped feature are known limits, and may be stated.
 - This README is an index, not a wiki page: the seeder skips it (no front matter).

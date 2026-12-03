@@ -2,7 +2,7 @@
   "scenario_version": 1,
   "seed": 20261203,
   "window_days": 56,
-  "count": 273,
+  "count": 316,
   "slots": [
     {
       "id": "FB-0001",
@@ -10228,6 +10228,1627 @@
       ],
       "facts": [
         "importer un tableau Trello avec ses pièces jointes"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0274",
+      "channel": "email",
+      "theme": "ipad_photos",
+      "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 52,
+      "time": "13:18",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "iPad",
+        "l'envoi d'une photo prise avec l'iPad reste bloqué sur la barre de progression",
+        "quand on joint plusieurs photos d'un coup à une tâche, une partie seulement arrive"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0275",
+      "channel": "inapp",
+      "theme": "invite_emails",
+      "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-24",
+      "account_name": "Institut Montaigu Formation",
+      "industry": "Formation professionnelle",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Florence Blanc",
+        "email": "florence.blanc@montaigu-formation.test",
+        "role": "Responsable pédagogique",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 52,
+      "time": "19:45",
+      "sentiment": -0.6,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "la personne invitée ne reçoit jamais l'e-mail d'invitation, même après un renvoi depuis l'administration"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0276",
+      "channel": "inapp",
+      "theme": "git_providers",
+      "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-14",
+      "account_name": "Nuance Digitale",
+      "industry": "Agence web",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Camille Bertin",
+        "email": "camille.bertin@nuance-digitale.test",
+        "role": "Cheffe de projet digital",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 45,
+      "time": "07:55",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "voir depuis la tâche la pull request ou la branche qui la concerne",
+        "le code de l'équipe est sur Bitbucket, pas sur GitHub"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0277",
+      "channel": "email",
+      "theme": "api_tokens",
+      "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-26",
+      "backlog_match": "BL-26",
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 43,
+      "time": "12:54",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "un jeton d'API donne tous les droits de la personne qui l'a créé, impossible de le limiter à la lecture ou à un projet"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0278",
+      "channel": "comment",
+      "theme": "api_tokens",
+      "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-26",
+      "backlog_match": "BL-26",
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 41,
+      "time": "15:36",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "les jetons n'expirent jamais et on ne peut pas les remplacer sans couper l'intégration"
+      ],
+      "comment_on": "BL-26",
+      "comment_on_title": "API : jetons d'accès à droits limités, avec expiration et rotation"
+    },
+    {
+      "id": "FB-0279",
+      "channel": "comment",
+      "theme": "git_providers",
+      "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-40",
+      "account_name": "Fablab La Rivetière",
+      "industry": "Association (fablab)",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Rémi Gaudin",
+        "email": "remi.gaudin@fablab-rivetiere.test",
+        "role": "Animateur du fablab",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 40,
+      "time": "10:40",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "le code du fablab est sur un serveur Gitea auto-hébergé, pas sur GitHub",
+        "voir depuis la tâche la pull request ou la branche qui la concerne"
+      ],
+      "comment_on": "BL-16",
+      "comment_on_title": "GitHub : lier une pull request à une tâche"
+    },
+    {
+      "id": "FB-0280",
+      "channel": "intake",
+      "theme": "webhooks_delivery",
+      "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 40,
+      "time": "16:24",
+      "sentiment": -0.4,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "depuis la version 4.11, des événements de tâche n'arrivent jamais à l'adresse qui reçoit les webhooks",
+        "certains webhooks arrivent avec plusieurs heures de retard"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0281",
+      "channel": "intake",
+      "theme": "ipad_photos",
+      "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-13",
+      "account_name": "Atelier Sarrasin",
+      "industry": "Architecture",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Vincent Arnaud",
+        "email": "vincent.arnaud@atelier-sarrasin.test",
+        "role": "Architecte associé",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 40,
+      "time": "16:40",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "iPad",
+        "la même photo envoyée depuis un iPhone ou un ordinateur passe sans problème",
+        "si on passe sur une autre application pendant l'envoi, la photo est perdue"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0282",
+      "channel": "inapp",
+      "theme": "jira_import",
+      "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-27",
+      "backlog_match": "BL-27",
+      "flags": [],
+      "account_id": "ACC-03",
+      "account_name": "Médiapôle Lumen",
+      "industry": "Médias",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Agathe Morin",
+        "email": "agathe.morin@lumen-media.test",
+        "role": "Responsable outils collaboratifs",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 38,
+      "time": "17:19",
+      "sentiment": -0.1,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "les sous-tâches importées arrivent comme des tâches indépendantes, détachées de leur tâche parente",
+        "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0283",
+      "channel": "intake",
+      "theme": "invite_emails",
+      "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-28",
+      "account_name": "Pellicane Animation",
+      "industry": "Studio d'animation et effets visuels",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Margot Delisle",
+        "email": "margot.delisle@pellicane-animation.test",
+        "role": "Directrice de production",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 36,
+      "time": "15:41",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "l'e-mail d'invitation arrive dans les courriers indésirables"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0284",
+      "channel": "email",
+      "theme": "jira_import",
+      "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-27",
+      "backlog_match": "BL-27",
+      "flags": [],
+      "account_id": "ACC-06",
+      "account_name": "Éditions Pivoine",
+      "industry": "Édition",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mathilde Garnier",
+        "email": "mathilde.garnier@editions-pivoine.test",
+        "role": "Responsable de fabrication",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 33,
+      "time": "13:45",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "les pièces jointes ne sont pas importées et doivent être rapatriées à la main"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0285",
+      "channel": "intake",
+      "theme": "webhooks_delivery",
+      "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Nathan Ollivier",
+        "email": "nathan.ollivier@cuprelle.test",
+        "role": "Responsable de programme hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 33,
+      "time": "18:19",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "un changement de statut fait par l'API publique ne déclenche aucun webhook, alors qu'il en déclenche un quand il est fait à la main dans Cadenza",
+        "l'autorouteur Viacorde (routage de cartes électroniques par IA) passe la tâche au statut suivant par l'API à la fin de chaque routage, et l'étape d'après (revue, commande des prototypes) ne se déclenche pas"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0286",
+      "channel": "intake",
+      "theme": "ipad_photos",
+      "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-17",
+      "account_name": "Boréal Événements",
+      "industry": "Événementiel",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Margaux Weber",
+        "email": "margaux.weber@boreal-evenements.test",
+        "role": "Responsable de production",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 30,
+      "time": "19:28",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "iPad",
+        "la même photo envoyée depuis un iPhone ou un ordinateur passe sans problème",
+        "l'envoi d'une photo prise avec l'iPad reste bloqué sur la barre de progression"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0287",
+      "channel": "email",
+      "theme": "git_providers",
+      "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 28,
+      "time": "14:29",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "l'intégration GitHub annoncée ne couvre pas leur hébergeur de code",
+        "le code de l'équipe est sur Azure DevOps, pas sur GitHub"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0288",
+      "channel": "email",
+      "theme": "webhooks_delivery",
+      "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 28,
+      "time": "15:06",
+      "sentiment": -0.4,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "quand le serveur qui reçoit les webhooks ne répond pas, l'envoi n'est pas retenté, contrairement à ce qu'annonce la documentation",
+        "depuis la version 4.11, des événements de tâche n'arrivent jamais à l'adresse qui reçoit les webhooks"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0289",
+      "channel": "comment",
+      "theme": "api_tokens",
+      "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-26",
+      "backlog_match": "BL-26",
+      "flags": [],
+      "account_id": "ACC-26",
+      "account_name": "Ostrale Paiements",
+      "industry": "Fintech (néobanque et paiements pour les entreprises)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Raphaël Kessler",
+        "email": "raphael.kessler@ostrale.test",
+        "role": "RSSI",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 25,
+      "time": "15:21",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "le jeton est rattaché à un membre alors qu'il faudrait un jeton de service rattaché à l'espace de travail"
+      ],
+      "comment_on": "BL-26",
+      "comment_on_title": "API : jetons d'accès à droits limités, avec expiration et rotation"
+    },
+    {
+      "id": "FB-0290",
+      "channel": "email",
+      "theme": "webhooks_delivery",
+      "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 23,
+      "time": "11:48",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "certains webhooks arrivent avec plusieurs heures de retard",
+        "un changement de statut fait par l'API publique ne déclenche aucun webhook, alors qu'il en déclenche un quand il est fait à la main dans Cadenza"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0291",
+      "channel": "email",
+      "theme": "invite_emails",
+      "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-33",
+      "account_name": "Arvelle Numérique",
+      "industry": "Secteur public (opérateur numérique mutualisé des communes)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Martine Lebrun",
+        "email": "martine.lebrun@arvelle-numerique.test",
+        "role": "Directrice de projets",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 23,
+      "time": "16:02",
+      "sentiment": -0.4,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "le lien de l'e-mail d'invitation affiche « lien expiré » dès le premier clic"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0292",
+      "channel": "intake",
+      "theme": "jira_import",
+      "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-27",
+      "backlog_match": "BL-27",
+      "flags": [],
+      "account_id": "ACC-09",
+      "account_name": "Kinetik Sport",
+      "industry": "Distribution d'articles de sport",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Antoine Perrin",
+        "email": "antoine.perrin@kinetik-sport.test",
+        "role": "Chef de produit e-commerce",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 23,
+      "time": "18:22",
+      "sentiment": -0.4,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "les statuts d'origine ne sont pas reliés aux colonnes du tableau, tout arrive dans la première colonne",
+        "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0293",
+      "channel": "intake",
+      "theme": "ipad_photos",
+      "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 22,
+      "time": "16:40",
+      "sentiment": -0.4,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "iPad",
+        "quand on joint plusieurs photos d'un coup à une tâche, une partie seulement arrive",
+        "les photos de chaque constat doivent être jointes à la tâche avant de clôturer le rapport d'inspection"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0294",
+      "channel": "intake",
+      "theme": "webhooks_delivery",
+      "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Jade Perret",
+        "email": "jade.perret@cuprelle.test",
+        "role": "Ingénieure outillage et automatisation de la conception",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 20,
+      "time": "18:44",
+      "sentiment": -0.7,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "l'autorouteur Viacorde (routage de cartes électroniques par IA) passe la tâche au statut suivant par l'API à la fin de chaque routage, et l'étape d'après (revue, commande des prototypes) ne se déclenche pas",
+        "quand le serveur qui reçoit les webhooks ne répond pas, l'envoi n'est pas retenté, contrairement à ce qu'annonce la documentation"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0295",
+      "channel": "email",
+      "theme": "api_tokens",
+      "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-26",
+      "backlog_match": "BL-26",
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Jade Perret",
+        "email": "jade.perret@cuprelle.test",
+        "role": "Ingénieure outillage et automatisation de la conception",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "14:34",
+      "sentiment": -0.1,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "un administrateur ne voit pas la liste des jetons de l'espace de travail et ne peut pas les révoquer",
+        "la revue de sécurité interne refuse de valider l'intégration tant que les jetons restent sans limite"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0296",
+      "channel": "inapp",
+      "theme": "ipad_photos",
+      "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-13",
+      "account_name": "Atelier Sarrasin",
+      "industry": "Architecture",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Vincent Arnaud",
+        "email": "vincent.arnaud@atelier-sarrasin.test",
+        "role": "Architecte associé",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "15:04",
+      "sentiment": -0.3,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "iPad",
+        "si on passe sur une autre application pendant l'envoi, la photo est perdue",
+        "la même photo envoyée depuis un iPhone ou un ordinateur passe sans problème"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0297",
+      "channel": "email",
+      "theme": "invite_emails",
+      "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Agnès Vernier",
+        "email": "agnes.vernier@pontavel.test",
+        "role": "Responsable des opérations",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "07:49",
+      "sentiment": -0.5,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "un nouvel arrivant attend sans pouvoir accéder à son projet le jour où il commence"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0298",
+      "channel": "email",
+      "theme": "git_providers",
+      "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-14",
+      "account_name": "Nuance Digitale",
+      "industry": "Agence web",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Yanis Ferreira",
+        "email": "yanis.ferreira@nuance-digitale.test",
+        "role": "Développeur lead",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "08:11",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "le code de l'équipe est sur Bitbucket, pas sur GitHub",
+        "l'intégration GitHub annoncée ne couvre pas leur hébergeur de code"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0299",
+      "channel": "intake",
+      "theme": "mcp_server",
+      "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "17:51",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "l'assistant IA confirme avoir mis à jour une tâche par le serveur MCP, mais rien ne change dans Cadenza"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0300",
+      "channel": "inapp",
+      "theme": "mcp_server",
+      "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 17,
+      "time": "19:27",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "les tâches créées par l'assistant via le serveur MCP arrivent avec les accents remplacés par des caractères illisibles"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0301",
+      "channel": "comment",
+      "theme": "jira_import",
+      "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-27",
+      "backlog_match": "BL-27",
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 15,
+      "time": "20:52",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "les sprints Jira ne sont pas repris, tous les tickets arrivent dans le backlog"
+      ],
+      "comment_on": "BL-27",
+      "comment_on_title": "Import Jira et Asana : reprendre sous-tâches, sprints, pièces jointes et statuts"
+    },
+    {
+      "id": "FB-0302",
+      "channel": "intake",
+      "theme": "mcp_server",
+      "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-14",
+      "account_name": "Nuance Digitale",
+      "industry": "Agence web",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Camille Bertin",
+        "email": "camille.bertin@nuance-digitale.test",
+        "role": "Cheffe de projet digital",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "14:11",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "la liste de tâches que le serveur MCP renvoie à l'assistant est tronquée, il ne voit qu'une partie du projet"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0303",
+      "channel": "email",
+      "theme": "invite_emails",
+      "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-24",
+      "account_name": "Institut Montaigu Formation",
+      "industry": "Formation professionnelle",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Florence Blanc",
+        "email": "florence.blanc@montaigu-formation.test",
+        "role": "Responsable pédagogique",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "14:21",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "la personne invitée ne reçoit jamais l'e-mail d'invitation, même après un renvoi depuis l'administration"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0304",
+      "channel": "comment",
+      "theme": "jira_import",
+      "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-27",
+      "backlog_match": "BL-27",
+      "flags": [],
+      "account_id": "ACC-03",
+      "account_name": "Médiapôle Lumen",
+      "industry": "Médias",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Agathe Morin",
+        "email": "agathe.morin@lumen-media.test",
+        "role": "Responsable outils collaboratifs",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 13,
+      "time": "09:04",
+      "sentiment": -0.4,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
+      ],
+      "comment_on": "BL-27",
+      "comment_on_title": "Import Jira et Asana : reprendre sous-tâches, sprints, pièces jointes et statuts"
+    },
+    {
+      "id": "FB-0305",
+      "channel": "intake",
+      "theme": "api_tokens",
+      "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-26",
+      "backlog_match": "BL-26",
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mehdi Saïdi",
+        "email": "mehdi.saidi@medivelle.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 13,
+      "time": "19:08",
+      "sentiment": -0.2,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "la revue de sécurité interne refuse de valider l'intégration tant que les jetons restent sans limite"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0306",
+      "channel": "inapp",
+      "theme": "ipad_photos",
+      "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-17",
+      "account_name": "Boréal Événements",
+      "industry": "Événementiel",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Margaux Weber",
+        "email": "margaux.weber@boreal-evenements.test",
+        "role": "Responsable de production",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 9,
+      "time": "08:32",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "iPad",
+        "l'envoi d'une photo prise avec l'iPad reste bloqué sur la barre de progression",
+        "quand on joint plusieurs photos d'un coup à une tâche, une partie seulement arrive"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0307",
+      "channel": "email",
+      "theme": "mcp_server",
+      "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-31",
+      "account_name": "Classyne",
+      "industry": "Edtech (plateforme d'apprentissage en ligne)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Paul Moisan",
+        "email": "paul.moisan@classyne.test",
+        "role": "Product manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 9,
+      "time": "14:03",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "la connexion au serveur MCP se coupe au bout d'un moment et il faut reconnecter l'assistant"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0308",
+      "channel": "intake",
+      "theme": "git_providers",
+      "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-40",
+      "account_name": "Fablab La Rivetière",
+      "industry": "Association (fablab)",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Rémi Gaudin",
+        "email": "remi.gaudin@fablab-rivetiere.test",
+        "role": "Animateur du fablab",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 9,
+      "time": "14:10",
+      "sentiment": 0.0,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "voir depuis la tâche la pull request ou la branche qui la concerne",
+        "l'intégration GitHub annoncée ne couvre pas leur hébergeur de code"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0309",
+      "channel": "intake",
+      "theme": "webhooks_delivery",
+      "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 8,
+      "time": "14:42",
+      "sentiment": -0.8,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "depuis la version 4.11, des événements de tâche n'arrivent jamais à l'adresse qui reçoit les webhooks",
+        "certains webhooks arrivent avec plusieurs heures de retard"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0310",
+      "channel": "intake",
+      "theme": "invite_emails",
+      "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-28",
+      "account_name": "Pellicane Animation",
+      "industry": "Studio d'animation et effets visuels",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Margot Delisle",
+        "email": "margot.delisle@pellicane-animation.test",
+        "role": "Directrice de production",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 7,
+      "time": "10:20",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "l'e-mail d'invitation arrive dans les courriers indésirables"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0311",
+      "channel": "inapp",
+      "theme": "ipad_photos",
+      "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 7,
+      "time": "11:29",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "iPad",
+        "les photos de chaque constat doivent être jointes à la tâche avant de clôturer le rapport d'inspection",
+        "si on passe sur une autre application pendant l'envoi, la photo est perdue"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0312",
+      "channel": "inapp",
+      "theme": "mcp_server",
+      "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 6,
+      "time": "10:51",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "l'assistant IA confirme avoir mis à jour une tâche par le serveur MCP, mais rien ne change dans Cadenza"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0313",
+      "channel": "inapp",
+      "theme": "webhooks_delivery",
+      "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 5,
+      "time": "22:29",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "un changement de statut fait par l'API publique ne déclenche aucun webhook, alors qu'il en déclenche un quand il est fait à la main dans Cadenza",
+        "quand le serveur qui reçoit les webhooks ne répond pas, l'envoi n'est pas retenté, contrairement à ce qu'annonce la documentation"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0314",
+      "channel": "inapp",
+      "theme": "api_tokens",
+      "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-26",
+      "backlog_match": "BL-26",
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 4,
+      "time": "14:31",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "un jeton d'API donne tous les droits de la personne qui l'a créé, impossible de le limiter à la lecture ou à un projet"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0315",
+      "channel": "intake",
+      "theme": "mcp_server",
+      "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 2,
+      "time": "12:59",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "les tâches créées par l'assistant via le serveur MCP arrivent avec les accents remplacés par des caractères illisibles"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0316",
+      "channel": "email",
+      "theme": "jira_import",
+      "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-27",
+      "backlog_match": "BL-27",
+      "flags": [],
+      "account_id": "ACC-06",
+      "account_name": "Éditions Pivoine",
+      "industry": "Édition",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mathilde Garnier",
+        "email": "mathilde.garnier@editions-pivoine.test",
+        "role": "Responsable de fabrication",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 2,
+      "time": "20:44",
+      "sentiment": -0.1,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "les sous-tâches importées arrivent comme des tâches indépendantes, détachées de leur tâche parente",
+        "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
       ],
       "comment_on": null,
       "comment_on_title": null

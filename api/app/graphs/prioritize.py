@@ -1,7 +1,8 @@
 """The `prioritize` graph (T5.2, ARCHITECTURE §4.3 « Arbitrer »): candidates → scored, ranked, explained.
 
-  START ─ collect_candidates ─ select_evidence ─ llm_assess ─ score ─ propose_moscow ─ moscow ─ explain ─ END
-                                                           └─ END         └─ END   (the provider stopped)
+  START ─ collect_candidates ─ select_evidence ─ llm_assess ─ score ─ propose_moscow ─ moscow ─ explain
+        ─ save_scores ─ END
+  (llm_assess, propose_moscow and explain go straight to END when the provider stopped)
 
 Code and model alternate, and every number is code's (hard rule 1, `domain/scoring.py`):
 - `collect_candidates` (store): the feature requests `analyze` saved (T4.4), with their evidence.
@@ -22,10 +23,16 @@ A model step that loses the provider stops the run where it is (`stopped`); rank
 would mislead. An item whose answer fails twice is reported: without an assessment it is not scored; without a
 proposal it has no ceiling (ADR-031); without a rationale it keeps its rank.
 
-Nothing is persisted yet (scores and `/prioritize` are T5.3): the run writes only its log, the `run` row
-(`graph = "prioritize"`, steps of TC.3) and its model calls (TC.4), so it shows in the developer console.
+- `save_scores` (code, T5.3): the model's judgments of every ranked request, one `score` row each
+  (`prioritize_scores`); from then on `GET /prioritize` re-ranks them by code, with the PO's overrides and any
+  lens, without the model (`prioritize_ranking`, ADR-039). Skipped when the context has no `scores` store (a
+  dry run) or when the provider stopped: a partial ranking would mislead.
+
+Each run also writes its log: the `run` row (`graph = "prioritize"`, steps of TC.3) and its model calls
+(TC.4), so it shows in the developer console.
 Dependencies come in the run's context (`PrioritizeContext`), as in analyze: the tests run the same graph on
-fakes, offline. `python -m app.graphs.prioritize --dry-run` runs it on the saved feature requests.
+fakes, offline. `python -m app.graphs.prioritize --run` runs it on the saved feature requests and saves the
+judgments; `--dry-run` saves nothing but the run log.
 """
 
 import argparse
@@ -55,8 +62,11 @@ from app.graphs.prioritize_assess import Assessment, assess, to_domain
 from app.graphs.prioritize_explain import Explanation, explain
 from app.graphs.prioritize_llm import CallReport, Shown, shown_evidence
 from app.graphs.prioritize_moscow import MoscowProposal, propose
+from app.graphs.prioritize_ranking import judgments_of, request_id
+from app.graphs.prioritize_scores import ScoresStore, SqlScores
 from app.graphs.prioritize_store import CandidateSource, PrioritizeStore, SqlFeatureRequests
 from app.graphs.recorder import StepRecorder
+from app.graphs.trace import TraceHandler, TraceHub
 from app.seed.world import World, load_world
 
 # ── State, context, report ──────────────────────────────────────────────────────────────────────────
@@ -74,6 +84,7 @@ class PrioritizeState(TypedDict, total=False):
     explanations: dict[str, Explanation]  # explain
     failed: dict[str, dict[str, str]]  # step → candidate id → error, after the retry
     stopped: str | None  # the provider became unreachable
+    saved: int  # save_scores: requests whose judgment was saved
 
 
 @dataclass(frozen=True)
@@ -85,6 +96,7 @@ class PrioritizeContext:
     world: World  # the canon: OKRs, Impact rubric, scoring rules, lenses, capacity, modules, references
     clock: Callable[[], datetime]  # the demo clock (`DEMO_NOW`)
     calls: CallSink | None = None  # the LLM call log (TC.4); None: calls are not kept (tests)
+    scores: ScoresStore | None = None  # where the judgments are saved (T5.3); None: a dry run
     run_id: int = 0  # set by `run_prioritize` before the graph starts
     lens: str | None = None  # a strategy lens id: weights Reach by segment; None = plain account count
     capacity: float | None = None  # story points; None = the canon's sprint capacity
@@ -122,11 +134,12 @@ class PrioritizeReport(BaseModel):
     explanations: dict[str, Explanation]
     failed: dict[str, dict[str, str]]
     stopped: str | None = None
+    saved: int = 0
     seconds: float
 
     def stats(self) -> dict[str, Any]:
-        """What the `run` row keeps: ids, numbers and decisions; no text (the stats never hold customer words,
-        and the rationales are T5.3's to persist)."""
+        """What the `run` row keeps: ids, numbers and decisions; no text (the stats never hold customer words;
+        the rationales are saved with the scores)."""
         ranked = [
             {
                 "id": i.score.candidate_id,
@@ -138,7 +151,7 @@ class PrioritizeReport(BaseModel):
             for i in (self.plan.items if self.plan else ())
         ]
         return {
-            "dry_run": True,
+            "saved": self.saved,
             "lens": self.lens,
             "capacity": self.capacity,
             "candidates": self.candidates,
@@ -267,6 +280,22 @@ async def explain_ranking(state: PrioritizeState, runtime: Context) -> Prioritiz
     }
 
 
+async def save_scores(state: PrioritizeState, runtime: Context) -> PrioritizeState:
+    """The model's judgment of each ranked request, saved for `GET /prioritize` (code only)."""
+    ctx = runtime.context
+    if ctx.scores is None:
+        return {"saved": 0}
+    plan = state["plan"]
+    judgments = judgments_of(
+        plan, state["assessments"], state.get("proposals", {}), state.get("explanations", {})
+    )
+    scores = {request_id(i.score.candidate_id): i.score for i in plan.items}
+    provider = ctx.router.active
+    model = ctx.router.configs[provider].model if provider != "replay" else "replay"
+    await ctx.scores.save_run(ctx.run_id, judgments, scores, provider, model)
+    return {"saved": len(judgments)}
+
+
 # ── Graph and run ───────────────────────────────────────────────────────────────────────────────────
 
 
@@ -279,6 +308,7 @@ def build_graph() -> StateGraph[PrioritizeState, PrioritizeContext, PrioritizeSt
     graph.add_node("propose_moscow", propose_moscow)
     graph.add_node("moscow", moscow)
     graph.add_node("explain", explain_ranking)
+    graph.add_node("save_scores", save_scores)
     graph.add_edge(START, "collect_candidates")
     graph.add_edge("collect_candidates", "select_evidence")
     graph.add_edge("select_evidence", "llm_assess")
@@ -287,7 +317,8 @@ def build_graph() -> StateGraph[PrioritizeState, PrioritizeContext, PrioritizeSt
     graph.add_edge("score", "propose_moscow")
     graph.add_conditional_edges("propose_moscow", after_model_step("moscow"), ["moscow", END])
     graph.add_edge("moscow", "explain")
-    graph.add_edge("explain", END)
+    graph.add_conditional_edges("explain", after_model_step("save_scores"), ["save_scores", END])
+    graph.add_edge("save_scores", END)
     return graph
 
 
@@ -313,14 +344,22 @@ def report_of(
         explanations=state.get("explanations", {}),
         failed={step: errors for step, errors in state.get("failed", {}).items() if errors},
         stopped=state.get("stopped"),
+        saved=state.get("saved", 0),
         seconds=round(seconds, 2),
     )
 
 
-async def run_prioritize(context: PrioritizeContext) -> PrioritizeReport:
+async def run_prioritize(
+    context: PrioritizeContext,
+    *,
+    trace: TraceHub | None = None,
+    on_started: Callable[[int], None] | None = None,
+) -> PrioritizeReport:
     """One prioritize run, recorded in the `run` table (a run log, not product data) with its steps and calls.
 
-    A run that crashes is still closed, with its error in `stats`.
+    `trace`: publish the run live (TT.8, `/runs/{id}/trace`), names and numbers only; `on_started`: told the
+    run id once its row exists (the API answers with it at once). A run that crashes is still closed, with its
+    error in `stats`, and its trace ends.
     """
     context.segment_weights()  # an unknown lens fails before any row or call
     router = context.router
@@ -331,6 +370,12 @@ async def run_prioritize(context: PrioritizeContext) -> PrioritizeReport:
     callbacks: list[BaseCallbackHandler] = [recorder]
     if context.calls is not None:
         callbacks.append(CallLog(run_id, context.calls))
+    if trace is not None:
+        trace.open(run_id)
+        callbacks.append(TraceHandler(run_id, trace))
+        await trace.publish(run_id, {"type": "run", "run_id": run_id, "graph": "prioritize", "model": model})
+    if on_started is not None:
+        on_started(run_id)
     config: RunnableConfig = {"callbacks": callbacks}
     ctx = replace(context, run_id=run_id)
     started = time.perf_counter()
@@ -343,30 +388,42 @@ async def run_prioritize(context: PrioritizeContext) -> PrioritizeReport:
     except Exception as e:
         error = f"{type(e).__name__}: {e}"[:500]
         await context.store.finish_run(run_id, context.clock(), {"error": error, "steps": steps()})
+        if trace is not None:
+            await trace.publish(run_id, {"type": "error", "detail": error}, last=True)
         raise
     report = report_of(ctx, provider, model, state, time.perf_counter() - started)
-    await context.store.finish_run(run_id, context.clock(), report.stats() | {"steps": steps()})
+    stats = report.stats()
+    await context.store.finish_run(run_id, context.clock(), stats | {"steps": steps()})
+    if trace is not None:
+        await trace.publish(run_id, {"type": "done", "report": stats}, last=True)
     return report
 
 
 def prioritize_context(
-    settings: Settings, router: LLMRouter, log_call: Callable[[str], None], *, lens: str | None = None
+    settings: Settings,
+    router: LLMRouter,
+    log_call: Callable[[str], None],
+    *,
+    lens: str | None = None,
+    save: bool = True,
 ) -> PrioritizeContext:
-    """The live dependencies: the active provider, the saved feature requests in Postgres, the canon."""
+    """The live dependencies: the active provider, the saved feature requests in Postgres, the canon; the
+    judgments are saved unless `save` is off (a dry run)."""
     return PrioritizeContext(
         router=router,
         store=SqlFeatureRequests(get_sessionmaker()),
         world=load_world(settings.repo_dir / "seed" / "world"),
         clock=lambda: now(settings),
         calls=SqlCallSink(get_sessionmaker()),
+        scores=SqlScores(get_sessionmaker()) if save else None,
         lens=lens,
         log_call=log_call,
     )
 
 
-# ── `python -m app.graphs.prioritize --dry-run` ─────────────────────────────────────────────────────
+# ── `python -m app.graphs.prioritize --run | --dry-run | --list` ───────────────────────────────────
 
-DRY_RUN_NOTE = "Feature requests saved by analyze (T4.4); nothing is persisted before T5.3."
+DRY_RUN_NOTE = "Feature requests saved by analyze (T4.4); `--run` saves the judgments for GET /prioritize."
 
 
 def render_candidates(sources: list[CandidateSource]) -> str:
@@ -427,6 +484,9 @@ async def _main(argv: list[str]) -> int:
     )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
+        "--run", action="store_true", help="rank the saved feature requests and save the judgments (T5.3)"
+    )
+    mode.add_argument(
         "--dry-run", action="store_true", help="rank the saved feature requests; writes only the run log"
     )
     mode.add_argument("--list", action="store_true", help="list the candidates: no model call, no write")
@@ -438,7 +498,7 @@ async def _main(argv: list[str]) -> int:
             print(render_candidates(await SqlFeatureRequests(get_sessionmaker()).candidates()))
             return 0
         context = prioritize_context(
-            settings, LLMRouter(), lambda line: print(line, flush=True), lens=args.lens
+            settings, LLMRouter(), lambda line: print(line, flush=True), lens=args.lens, save=args.run
         )
         report = await run_prioritize(context)
     finally:

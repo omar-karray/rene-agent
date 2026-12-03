@@ -3,7 +3,7 @@ title: Questions fréquentes
 book: Support
 slug: faq
 tags: [support, faq, utilisation]
-sources: [product.tasks, product.kanban, product.gantt, product.sprints, product.comments, product.notifications, product.integrations, product.auth, product.admin, product.search, product.onboarding, BL-01, BL-02, BL-03, BL-04, BL-05, BL-18, BL-20]
+sources: [product.tasks, product.kanban, product.gantt, product.sprints, product.comments, product.notifications, product.mobile, product.integrations, product.api, product.auth, product.admin, product.search, product.onboarding, BL-01, BL-02, BL-03, BL-04, BL-05, BL-18, BL-20]
 ---
 
 # Questions fréquentes
@@ -80,6 +80,35 @@ Avec l'intégration Google Drive, ajoutez le fichier en pièce jointe depuis la 
 
 Un administrateur de l'espace de travail importe le fichier d'export JSON du tableau Trello. Les listes deviennent des
 colonnes, les cartes des tâches avec leurs commentaires. Un rapport final liste les membres à inviter.
+
+## Comment migrer un projet depuis Jira ou Asana ?
+
+Un administrateur de l'espace de travail lance l'import Jira ou Asana (depuis la version 4.11). Les tâches arrivent
+avec leurs responsables, leurs échéances et leurs commentaires ; un rapport final liste les membres à inviter. Les
+sous-tâches, les sprints, les pièces jointes et les statuts d'origine ne sont pas encore repris : voir « Limites
+connues et contournements ».
+
+## Comment brancher un outil interne sur Cadenza ?
+
+Avec l'API publique (version 2) et un jeton d'API : chaque membre crée ses jetons depuis son profil, et un jeton agit
+avec les droits de son créateur. Pour être prévenu d'un changement côté Cadenza, déclarez un webhook : Cadenza envoie
+un événement signé à votre adresse quand une tâche est créée, change de statut ou reçoit un commentaire.
+
+## Comment connecter un assistant IA à Cadenza ?
+
+Avec le serveur MCP, en bêta depuis la version 4.12 : connectez-y un assistant compatible avec le protocole MCP.
+L'assistant lit vos projets et vos tâches, et crée ou met à jour des tâches à votre demande, avec vos droits.
+
+## Comment joindre des photos depuis le terrain ?
+
+Avec l'application iPad (depuis la version 4.10) : prenez la photo depuis la tâche, ou joignez plusieurs photos de la
+photothèque en une fois.
+
+## Un invité n'a pas reçu son e-mail d'invitation : que faire ?
+
+Demandez-lui de vérifier ses courriers indésirables, puis renvoyez l'invitation depuis la liste des membres de
+l'administration. Le lien d'invitation est à usage unique et valable 7 jours : au-delà, renvoyez une nouvelle
+invitation.
 
 ## Comment imposer la double authentification à toute l'équipe ?
 

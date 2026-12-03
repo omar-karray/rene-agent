@@ -321,3 +321,30 @@ items:
     priority: medium
     created_days_ago: 85
     labels: [activation]
+
+  # ── Vague 2 : cibles de rapprochement (docs/DATASET.md §4) ──────────────────────
+  - id: BL-26
+    title: "API : jetons d'accès à droits limités, avec expiration et rotation"
+    kind: story
+    module: api
+    state: backlog
+    priority: medium
+    created_days_ago: 110
+    labels: [sécurité]
+    description: >
+      Les jetons d'API actuels sont personnels, portent tous les droits de leur créateur et n'expirent jamais.
+      Permettre des jetons limités (lecture seule, un projet), avec date d'expiration, rotation sans coupure,
+      jetons de service rattachés à l'espace de travail et vue administrateur pour les lister et les révoquer.
+
+  - id: BL-27
+    title: "Import Jira et Asana : reprendre sous-tâches, sprints, pièces jointes et statuts"
+    kind: story
+    module: integrations
+    state: backlog
+    priority: medium
+    created_days_ago: 41   # le lendemain de la 4.11 : les commentaires clients sur l'import sont plus récents
+    labels: [import]
+    description: >
+      L'import livré en 4.11 reprend projets, tâches, responsables, échéances et commentaires. Il reste à
+      rattacher les sous-tâches à leur parent, reprendre les sprints Jira et les pièces jointes, et relier les
+      statuts du workflow aux colonnes du tableau.

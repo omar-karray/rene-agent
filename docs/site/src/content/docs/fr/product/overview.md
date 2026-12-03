@@ -33,6 +33,27 @@ et l'[état du système](#létat-du-système), déjà construit ; plus un pannea
 
 L'en-tête affiche toujours **quel modèle a répondu**, avec le temps et le coût de chaque exécution.
 
+### Les trois premiers écrans (version simple)
+
+Insights, Priorisation et User stories fonctionnent déjà dans une version simple, pour que tout le parcours se fasse
+au clic. Les graphiques, les tendances, le tiroir « Pourquoi ? » et les badges INVEST viendront ensuite.
+
+- **Insights** liste les thèmes, du plus large au plus petit : le problème utilisateur, le nombre de retours, de
+  comptes distincts et par canal, la demande liée (avec sa référence au backlog quand elle rejoint un ticket existant,
+  un badge « Bug : part en triage » pour un bug) et jusqu'à trois citations, les plus proches du centre du thème
+  d'abord. Un retour signalé comme tentative de donner des instructions à l'IA n'est jamais cité, et aucun nom ni
+  e-mail d'auteur n'est affiché.
+- **Priorisation** affiche le tableau classé (Reach, Impact, Confiance, Effort, RICE, quadrant, MoSCoW avec sa raison,
+  signaux). Chaque ligne s'ouvre sur l'explication du modèle (grisée quand le classement a bougé depuis), le détail de
+  chaque facteur et la correction du PO : niveau d'Impact, Effort en points et plafond MoSCoW. Une correction reclasse
+  aussitôt et porte la marque « PO » ; elle peut être effacée. Une lentille stratégique repondère Reach. Les bugs et
+  les demandes impossibles à classer sont listés sous le tableau, avec la raison.
+- **User stories** : choisir une demande (les bugs sont listés mais ne se rédigent pas), *Rédiger la story* (un appel
+  au modèle, une dizaine de secondes), corriger les mots (titre, phrase en trois parties, 2 à 6 critères
+  d'acceptation, hors périmètre, dépendances, questions ouvertes), puis *Valider et envoyer dans Plane*, *Régénérer* ou
+  *Rejeter*. La persona et les preuves sont affichées mais ne se modifient pas. Après validation, la page affiche la
+  référence Plane (par exemple CAD-185). Une story se rouvre par son numéro.
+
 ## Le cadre de l'application
 
 Chaque écran s'affiche dans le même cadre, **en français par défaut, ou en anglais** :
@@ -75,8 +96,9 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
   (Impact, proposition MoSCoW, explication).
 - **[Formaliser](/fr/product/formalize/)** : le brouillon de la story, la validation par le PO et l'envoi dans Plane,
   vérifiés sur la pile (un seul work item créé dans Plane).
-- **L'interface** : le cadre de l'application, le badge du modèle et l'état du système.
+- **L'interface** : le cadre de l'application, le badge du modèle, l'état du système et les trois premiers écrans
+  dans leur version simple.
 
-Ces blocs se lancent aujourd'hui par l'API ou en ligne de commande. Restent à venir les quatre écrans de travail, les tendances et les pics,
+Ces blocs se lancent aujourd'hui par l'API ou en ligne de commande. Restent à venir les écrans de travail complets et les Réglages, les tendances et les pics,
 le rapprochement avec le backlog, la critique INVEST et l'estimation, puis un premier parcours complet de bout en
 bout, de la collecte au work item dans Plane, sur le modèle local et sur le modèle cloud.

@@ -2,7 +2,7 @@
 title: Administration et facturation
 book: Produit
 slug: module-administration-et-facturation
-tags: [module, administration, facturation, membres, audit]
+tags: [module, administration, facturation, membres, invitations, audit]
 sources: [product.admin, BL-12, BL-13, BL-19, company.plans]
 ---
 
@@ -18,6 +18,8 @@ l'abonnement.
 ## Administration et facturation : fonctionnalités disponibles
 
 - Gestion des membres et de leurs rôles.
+- Invitation des membres par e-mail : l'administrateur saisit l'adresse, Cadenza envoie un e-mail avec un lien
+  d'invitation à usage unique, valable 7 jours. Une invitation peut être renvoyée depuis la liste des membres.
 - Facturation par siège : chaque utilisateur facturé occupe un siège, au prix par siège et par mois de l'offre
   choisie.
 - Factures au format PDF.

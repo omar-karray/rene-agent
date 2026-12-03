@@ -3,6 +3,7 @@
 Offline: Mailpit, Plane and the database are fakes, storage is a temporary directory.
 """
 
+from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -31,7 +32,12 @@ pytestmark = pytest.mark.anyio
 PARIS = ZoneInfo("Europe/Paris")
 NOW = datetime(2026, 12, 10, 23, 0, tzinfo=PARIS)  # the demo clock: after the dataset's last item
 INBOX = "support@cadenza.test"
-EXPECTED_NEW = {"email": 98, "intake": 79, "comment": 45, "inapp": 51}
+# Counts come from the frozen dataset itself (316 items since wave 2), so adding a wave changes no test.
+DATASET = load.load_feedback(default_seed_dir())
+EXPECTED_NEW = dict(Counter(i.channel for i in DATASET))
+TOTAL = len(DATASET)
+EMAILS, INTAKE, COMMENTS, INAPP = (EXPECTED_NEW[c] for c in ("email", "intake", "comment", "inapp"))
+LAST_INAPP = max(i.id for i in DATASET if i.channel == "inapp")
 INTERNAL_AUTHOR_ITEM = "FB-0228"  # a Cadenza sales rep relaying Groupe Hexalis' request
 
 
@@ -209,7 +215,7 @@ async def test_first_run_stores_every_feedback_of_the_four_channels(sources: Sou
     report = await sources.ingest()
 
     assert _new(report) == EXPECTED_NEW
-    assert report.total.new == len(sources.store.rows) == 273
+    assert report.total.new == len(sources.store.rows) == TOTAL
     assert report.total.error is None and _balanced(report)
 
 
@@ -223,7 +229,7 @@ async def test_a_rerun_inserts_nothing_and_downloads_no_mail_again(sources: Sour
     assert {c: (s.fetched, s.skipped) for c, s in again.channels.items()} == {
         c: (n, n) for c, n in EXPECTED_NEW.items()
     }
-    assert sources.mailpit.downloads == downloads == 98
+    assert sources.mailpit.downloads == downloads == EMAILS
 
 
 async def test_each_run_is_recorded_with_its_stats(sources: Sources) -> None:
@@ -235,13 +241,13 @@ async def test_each_run_is_recorded_with_its_stats(sources: Sources) -> None:
     assert set(steps) == {*FETCHES, "normalize", "dedupe", "upsert", "archive_raw"}
     assert all(s["runs"] == 1 and s["llm_calls"] == 0 for s in steps.values())  # no model in ingest
     assert run["stats"]["channels"]["email"] == {
-        "fetched": 98,
-        "new": 98,
+        "fetched": EMAILS,
+        "new": EMAILS,
         "skipped": 0,
         "failed": 0,
-        "archived": 98,
+        "archived": EMAILS,
     }
-    assert run["stats"]["total"]["new"] == 273
+    assert run["stats"]["total"]["new"] == TOTAL
 
 
 # ── Normalisation on the real data ──────────────────────────────────────────────────────────────────
@@ -283,12 +289,12 @@ async def test_plane_down_loses_neither_the_other_channels_nor_the_next_run(
 
     down = await sources.ingest()
 
-    assert _new(down) == {"email": 98, "intake": 0, "comment": 0, "inapp": 51}
+    assert _new(down) == {"email": EMAILS, "intake": 0, "comment": 0, "inapp": INAPP}
     assert down.channels["intake"].error == "PlaneError: GET /projects/: ConnectTimeout"
     assert down.channels["comment"].error and down.channels["email"].error is None
 
     plane.down = False  # back up: the next run catches up
-    assert _new(await sources.ingest()) == {"email": 0, "intake": 79, "comment": 45, "inapp": 0}
+    assert _new(await sources.ingest()) == {"email": 0, "intake": INTAKE, "comment": COMMENTS, "inapp": 0}
 
 
 async def test_mailpit_down_is_reported_on_its_channel(sources: Sources) -> None:
@@ -297,7 +303,7 @@ async def test_mailpit_down_is_reported_on_its_channel(sources: Sources) -> None
     report = await sources.ingest()
 
     assert report.channels["email"].error == "MailpitError: GET /search: ConnectError"
-    assert report.total.new == 273 - 98
+    assert report.total.new == TOTAL - EMAILS
 
 
 async def test_an_unreadable_drop_fails_alone(sources: Sources) -> None:
@@ -305,19 +311,19 @@ async def test_an_unreadable_drop_fails_alone(sources: Sources) -> None:
 
     report = await sources.ingest()
 
-    assert (report.channels["inapp"].fetched, report.channels["inapp"].failed) == (52, 1)
-    assert report.channels["inapp"].new == 51 and _balanced(report)
+    assert (report.channels["inapp"].fetched, report.channels["inapp"].failed) == (INAPP + 1, 1)
+    assert report.channels["inapp"].new == INAPP and _balanced(report)
 
 
 async def test_the_raw_payload_of_each_new_row_is_archived_under_the_ingest_day(sources: Sources) -> None:
     report = await sources.ingest()
 
     archived = list((sources.root / "raw").rglob("*.json"))
-    assert report.total.archived == len(archived) == 273
+    assert report.total.archived == len(archived) == TOTAL
     assert {p.parent.relative_to(sources.root).as_posix() for p in archived} == {
         f"raw/{channel}/2026-12-10" for channel in EXPECTED_NEW
     }
-    drop = sources.root / "raw" / "inapp" / "2026-12-10" / "FB-0273.json"
+    drop = sources.root / "raw" / "inapp" / "2026-12-10" / f"{LAST_INAPP}.json"
     assert '"message"' in drop.read_text(encoding="utf-8")
 
 
@@ -326,7 +332,7 @@ async def test_an_archive_failure_never_blocks_ingestion(sources: Sources) -> No
 
     report = await sources.ingest()
 
-    assert (report.total.new, report.total.archived, report.total.error) == (273, 0, None)
+    assert (report.total.new, report.total.archived, report.total.error) == (TOTAL, 0, None)
 
 
 # ── Skips: team comments and duplicates ─────────────────────────────────────────────────────────────
@@ -340,8 +346,8 @@ async def test_a_comment_the_team_wrote_in_plane_is_skipped(sources: Sources) ->
 
     report = await sources.ingest()
 
-    assert (report.channels["comment"].fetched, report.channels["comment"].skipped) == (46, 1)
-    assert report.channels["comment"].new == 45
+    assert (report.channels["comment"].fetched, report.channels["comment"].skipped) == (COMMENTS + 1, 1)
+    assert report.channels["comment"].new == COMMENTS
 
 
 async def test_a_mail_relayed_into_plane_is_stored_once_as_the_mail(
@@ -356,8 +362,8 @@ async def test_a_mail_relayed_into_plane_is_stored_once_as_the_mail(
 
     report = await sources.ingest()
 
-    assert (report.channels["intake"].fetched, report.channels["intake"].skipped) == (80, 1)
-    assert report.channels["email"].new == 98 and sources.store.row("email", load.message_id(mail))
+    assert (report.channels["intake"].fetched, report.channels["intake"].skipped) == (INTAKE + 1, 1)
+    assert report.channels["email"].new == EMAILS and sources.store.row("email", load.message_id(mail))
 
 
 # ── Shape ───────────────────────────────────────────────────────────────────────────────────────────

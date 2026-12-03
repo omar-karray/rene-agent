@@ -117,6 +117,9 @@ class Theme(_Model):
     stake_in_subject: bool = False
     flags: list[Flag] = Field(default_factory=list)
     live_inject: bool = False
+    # Ids are append-only: every slot of wave n is numbered after every slot of earlier waves, so a theme
+    # added later (wave 2: API, iPad, imports, code hosts) never renumbers an item already written and read.
+    wave: int = Field(default=1, ge=1)
 
     @property
     def total(self) -> int:
@@ -566,16 +569,17 @@ def _repair(world: World, theme: Theme, slots: list[Slot]) -> list[Slot]:
 
 
 def expand(world: World, scenario: Scenario, seed: int | None = None) -> list[Slot]:
-    """Every non-live theme expanded into slots, numbered FB-0001… in chronological order (oldest first)."""
+    """Every non-live theme expanded into slots, numbered FB-0001… wave by wave, each wave in chronological
+    order (oldest first). Wave 1 alone numbers exactly as before waves existed (FB-0001…FB-0273)."""
     run_seed = scenario.seed if seed is None else seed
     drafts = [
-        (n, s)
+        (theme.wave, n, s)
         for theme in scenario.themes
         if not theme.live_inject
         for n, s in enumerate(_draft_theme(world, scenario, theme, run_seed))
     ]
-    drafts.sort(key=lambda d: (-d[1].days_ago, d[1].time, d[1].theme, d[0]))
-    return [s.model_copy(update={"id": f"FB-{i:04d}"}) for i, (_, s) in enumerate(drafts, start=1)]
+    drafts.sort(key=lambda d: (d[0], -d[2].days_ago, d[2].time, d[2].theme, d[1]))
+    return [s.model_copy(update={"id": f"FB-{i:04d}"}) for i, (*_, s) in enumerate(drafts, start=1)]
 
 
 def labels_from_slots(slots: Sequence[Slot]) -> list[Label]:

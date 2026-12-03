@@ -74,13 +74,17 @@ segments:
 releases:
   - version: "4.10"
     days_ago: 70
-    highlights: [Vue calendrier des échéances]
+    highlights: [Vue calendrier des échéances, Application iPad avec photos jointes aux tâches]
   - version: "4.11"
     days_ago: 42
-    highlights: [Import de tableaux depuis Trello, Résumé quotidien par e-mail]
+    highlights:
+      - Import de tableaux depuis Trello
+      - Résumé quotidien par e-mail
+      - Import de projets depuis Jira et Asana
+      - API publique v2 et nouvelle version des webhooks (signature, nouvelles tentatives automatiques)
   - version: "4.12"
     days_ago: 21
-    highlights: [Nouveau moteur de notifications push pour iOS et Android]
+    highlights: [Nouveau moteur de notifications push pour iOS et Android, Serveur MCP en bêta pour les assistants IA]
 
 # Vocabulaire produit, pour que données, prompts et interface parlent la même langue.
 glossary:

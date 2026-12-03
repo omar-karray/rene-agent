@@ -4,8 +4,8 @@ description: "Bloc 2 (en cours) : RICE, valeur/effort et MoSCoW calculés par le
 ---
 
 :::note[En cours]
-Le **calcul** (T5.1) et **les étapes du modèle** (T5.2 : Impact, proposition MoSCoW, explication) sont construits et
-mesurés. Restent à venir l'enregistrement des scores, les corrections du PO et l'écran de priorisation.
+Le **calcul** (T5.1), **les étapes du modèle** (T5.2 : Impact, proposition MoSCoW, explication), **le classement
+enregistré et les corrections du PO** (T5.3) sont construits et mesurés. Reste à venir l'écran de priorisation complet.
 :::
 
 ## Ce que fait le modèle (construit)
@@ -114,8 +114,20 @@ sur 40 quand le SSO, proposé en *Must* pour 13 points, ne tenait plus. En plaç
 
 - Le tiroir **« Pourquoi ? »** montre chaque facteur avec ses entrées : les comptes, les canaux, le taux d'accord, le
   niveau d'Impact et ses citations, la source de l'effort, les retours exclus et pourquoi.
-- Le PO pourra corriger n'importe quel facteur : comme tout est du code, le classement se recalcule **instantanément,
-  sans appel au modèle**, et la correction est enregistrée comme venant du PO.
+- **Le modèle juge une fois, le code reclasse à volonté (construit).** Un passage de priorisation (environ 140 s
+  sur le modèle local pour 17 demandes) enregistre chaque jugement : niveau d'Impact et sa raison, taille de
+  l'effort, plafond MoSCoW, explication. Le classement est ensuite recalculé par le code à partir de ces jugements
+  et des retours actuels, en quelques millisecondes.
+- **Le PO corrige les entrées du modèle, pas les comptes du code (construit).** Le niveau d'Impact, l'effort en
+  points et le plafond MoSCoW se modifient, avec une note ; le classement se recalcule **instantanément, sans appel
+  au modèle**, et la correction est gardée comme venant du PO, à côté de celle du modèle. La portée et la confiance
+  sont comptées à partir des retours et ne changent qu'avec eux. Un Must choisi par le PO passe lui aussi par la
+  règle de capacité.
+- **Une explication n'est jamais fausse en silence.** Elle a été écrite pour le classement du passage : quand une
+  correction ou une lentille déplace un élément, son explication est signalée comme décrivant le classement
+  précédent.
+- Mesuré : corriger l'effort du SSO à 3 points l'a fait passer de la 7e à la 2e place, et a libéré du budget Must,
+  si bien que la demande Slack est passée de Could à Should, comme le veut la règle de capacité.
 - Une **lentille stratégique** repondère les segments : *Croissance enterprise* (grands comptes × 1,6, TPE / PME × 0,8)
   ou *Rétention SMB* (TPE / PME × 1,5, grands comptes × 0,8).
 

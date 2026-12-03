@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from app.domain.feature_requests import matched_ref
 from app.domain.scoring import Candidate, EffortEstimate, Evidence, ImpactAssessment, score_feature
 from app.graphs.analyze_extract import defuse
 from app.graphs.prioritize_explain import overtake, sentences
@@ -18,7 +19,7 @@ from app.graphs.prioritize_llm import (
     render_evidence,
     shown_evidence,
 )
-from app.graphs.prioritize_store import CandidateSource, EvidenceRow, candidate_of, matched_ref
+from app.graphs.prioritize_store import CandidateSource, EvidenceRow, candidate_of
 from app.seed.world import load_world
 
 RULES = load_world().strategy.scoring
@@ -190,7 +191,7 @@ def test_a_bug_request_stays_a_bug() -> None:
     assert candidate_of(2, "bug", "Corriger Android", "", [row("1", "bug")]).kind == "bug"
 
 
-def test_the_matched_work_item_reads_as_its_reference_and_title() -> None:
+def test_the_matched_work_item_reads_as_its_reference() -> None:
     check = {
         "shortlist": [
             {"id": "wi-1", "ref": "CAD-7", "title": "Tâches récurrentes", "similarity": 0.79},
@@ -199,7 +200,7 @@ def test_the_matched_work_item_reads_as_its_reference_and_title() -> None:
         "work_item_id": "wi-1",
         "reason": "Même besoin.",
     }
-    assert matched_ref(check) == "CAD-7 Tâches récurrentes"
+    assert matched_ref(check) == "CAD-7"
     assert matched_ref(check | {"work_item_id": None}) is None
     assert matched_ref(None) is None
 

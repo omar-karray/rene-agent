@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "../_components/coming-soon";
+import { RankingTable } from "./ranking-table";
 
 export const metadata: Metadata = { title: "Priorisation · PO Copilot" };
 
 export default function Page() {
-  return <ComingSoon screen="priorisation" />;
+  return <RankingTable />;
 }

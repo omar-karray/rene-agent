@@ -46,13 +46,13 @@ def test_integrity_check_reports_plan_segment_mismatch(world: World) -> None:
     assert any("segment split" in e for e in errors)
 
 
-def test_forty_accounts_split_6_12_22_and_six_personas(world: World) -> None:
+def test_forty_three_accounts_split_6_14_23_and_six_personas(world: World) -> None:
     split = {"enterprise": 0, "mid": 0, "smb": 0}
     for a in world.accounts:
         split[segment_of(world, a.seats)] += 1
 
-    assert len(world.accounts) == 40
-    assert split == {"enterprise": 6, "mid": 12, "smb": 22}
+    assert len(world.accounts) == 43
+    assert split == {"enterprise": 6, "mid": 14, "smb": 23}  # wave 2 adds no enterprise account (SSO pool)
     assert {p.id for p in world.personas} == {"sophie", "marc", "lea", "adrien", "noemie", "elise"}
     assert mrr_eur(world, next(a for a in world.accounts if a.id == "ACC-26")) == 7400  # Enterprise contract
 

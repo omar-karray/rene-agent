@@ -1,0 +1,193 @@
+"""The ranking the PO reads (T5.3): a run saves the model's judgments, code re-ranks them with the PO's
+overrides and any lens, offline and without the model."""
+
+from dataclasses import dataclass, field
+
+import pytest
+
+from app.domain.scoring import FeatureScore
+from app.graphs.prioritize import PrioritizeReport, run_prioritize
+from app.graphs.prioritize_ranking import Judgment, Override, Ranking, RunInfo, rerank
+from app.graphs.prioritize_store import CandidateSource
+from tests.test_prioritize_graph import (
+    ANDROID,
+    GANTT,
+    NOW,
+    SSO,
+    TEAMS,
+    WORLD,
+    MemoryStore,
+    ScriptedModel,
+    candidate,
+    context,
+)
+
+pytestmark = pytest.mark.anyio
+
+
+def as_request(source: CandidateSource, rid: int) -> CandidateSource:
+    return source.model_copy(update={"id": f"fr-{rid}"})
+
+
+SOURCES = [as_request(GANTT, 1), as_request(SSO, 2), as_request(TEAMS, 3), as_request(ANDROID, 4)]
+
+
+@dataclass
+class MemoryScores:
+    """The scores store's contract, in memory."""
+
+    kinds: dict[int, str] = field(default_factory=dict)
+    runs: dict[int, dict[int, Judgment]] = field(default_factory=dict)
+    saved_scores: dict[int, dict[int, FeatureScore]] = field(default_factory=dict)
+    po_rows: list[tuple[int, Override]] = field(default_factory=list)
+
+    async def save_run(
+        self,
+        run_id: int,
+        judgments: dict[int, Judgment],
+        scores: dict[int, FeatureScore],
+        provider: str,
+        model: str,
+    ) -> None:
+        self.runs[run_id] = judgments
+        self.saved_scores[run_id] = scores
+
+    async def latest(self) -> tuple[RunInfo | None, dict[int, Judgment]]:
+        if not self.runs:
+            return None, {}
+        run_id = max(self.runs)
+        return RunInfo(run_id=run_id, scored_at=NOW, lens=None), self.runs[run_id]
+
+    async def overrides(self) -> dict[int, Override]:
+        return dict(self.po_rows)  # the later row of a request wins, as the latest row does in SQL
+
+    async def save_override(self, feature_request_id: int, override: Override) -> None:
+        self.po_rows.append((feature_request_id, override))
+
+    async def request_kind(self, feature_request_id: int) -> str | None:
+        return self.kinds.get(feature_request_id)
+
+
+async def judged(*sources: CandidateSource) -> tuple[PrioritizeReport, MemoryScores]:
+    scores = MemoryScores(kinds={int(s.id[3:]): s.kind for s in sources})
+    report = await run_prioritize(context(MemoryStore(list(sources)), ScriptedModel(), scores=scores))
+    return report, scores
+
+
+async def ranking(
+    scores: MemoryScores,
+    sources: list[CandidateSource] = SOURCES,
+    lens: str | None = None,
+    overrides: dict[int, Override] | None = None,
+) -> Ranking:
+    run, judgments = await scores.latest()
+    return rerank(sources, run, judgments, overrides or {}, WORLD, lens)
+
+
+def ranks(result: Ranking) -> list[tuple[int, float, str]]:
+    return [(i.feature_request_id, round(i.rice, 4), i.moscow.category) for i in result.items]
+
+
+async def test_a_run_saves_each_ranked_judgment_and_code_rebuilds_the_same_ranking() -> None:
+    report, scores = await judged(*SOURCES)
+
+    assert report.saved == 3 and report.plan is not None  # the bug is triaged, never judged
+    [judgments] = scores.runs.values()
+    assert set(judgments) == {1, 2, 3}
+    assert judgments[2].impact_level == "massive" and judgments[2].effort_tshirt == "L"
+    assert judgments[2].moscow_proposed == "must"
+    assert judgments[1].cited_feedback_ids == ("g1",)
+
+    result = await ranking(scores)
+    assert ranks(result) == [
+        (int(i.score.candidate_id[3:]), round(i.score.rice, 4), i.moscow.category) for i in report.plan.items
+    ]
+    assert not any(i.rationale_stale for i in result.items)
+    assert result.items[0].rationale == report.explanations["fr-1"].text
+    assert [(e.feature_request_id, e.reason) for e in result.excluded] == [(4, "bug_triage")]
+    assert result.run_id == report.run_id and result.lens is None
+
+
+async def test_a_dry_run_saves_nothing() -> None:
+    report = await run_prioritize(context(MemoryStore(SOURCES), ScriptedModel()))
+    assert report.saved == 0
+
+
+async def test_the_pos_effort_re_ranks_without_the_model_and_marks_moved_explanations() -> None:
+    _, scores = await judged(*SOURCES)
+    before = await ranking(scores)
+    assert [i.feature_request_id for i in before.items] == [1, 2, 3]
+
+    after = await ranking(scores, overrides={2: Override(effort_points=1, note="déjà à moitié fait")})
+
+    # SSO: Reach 3 x massive 3 x confidence 0.5 / 1 point = 4.5, now above Gantt's 2.0
+    assert ranks(after)[:2] == [(2, 4.5, "must"), (1, 2.0, "should")]
+    sso, gantt = after.items[0], after.items[1]
+    assert (sso.effort.points, sso.effort.source) == (1, "points")
+    assert sso.overrides == Override(effort_points=1, note="déjà à moitié fait")
+    assert sso.rationale_stale and gantt.rationale_stale  # both moved: their texts describe the old ranks
+    assert not after.items[2].rationale_stale
+
+
+async def test_the_pos_impact_and_ceiling_are_inputs_the_capacity_rule_still_applies_to() -> None:
+    _, scores = await judged(*SOURCES)
+    teams = await ranking(scores, overrides={3: Override(impact_level="massive", moscow="must")})
+    item = next(i for i in teams.items if i.feature_request_id == 3)
+    assert (item.impact.level, item.impact.value) == ("massive", 3.0)
+    assert item.impact.justification  # the model's, kept; the override shows next to it
+    assert (item.moscow.proposed, item.moscow.category) == ("must", "must")  # 13 + 2 points fit 60 % of 40
+    assert item.confidence.pressure_cap  # one account: code's cap, which no override lifts
+
+    heavy = await ranking(scores, overrides={3: Override(moscow="must", effort_points=30)})
+    item = next(i for i in heavy.items if i.feature_request_id == 3)
+    assert item.moscow.proposed == "must" and item.moscow.category != "must"  # over the Must budget
+    assert item.moscow.reason == "demoted_over_budget"
+
+
+async def test_a_cleared_override_is_no_override() -> None:
+    _, scores = await judged(*SOURCES)
+    result = await ranking(scores, overrides={1: Override()})
+    assert result.items[0].overrides is None and not result.items[0].rationale_stale
+
+
+async def test_a_lens_weights_reach_and_marks_every_explanation_as_written_for_another_ranking() -> None:
+    _, scores = await judged(*SOURCES)
+    lens = WORLD.strategy.lenses[0]
+    result = await ranking(scores, lens=lens.id)
+    assert result.lens == lens.id
+    assert all(i.reach.weighted for i in result.items)
+    assert all(i.rationale_stale for i in result.items)
+    with pytest.raises(ValueError, match="unknown lens"):
+        await ranking(scores, lens="tout_pour_le_ca")
+
+
+async def test_what_is_not_ranked_says_why() -> None:
+    _, scores = await judged(*SOURCES)
+    late = candidate("fr-5", "Import Jira", [("j1", "M2", "mid", "email")])  # saved after the run
+    alone = candidate("fr-6", "Teams", []).model_copy(update={"unattributed": ("t9",)})  # no account
+    result = await ranking(scores, sources=[*SOURCES, late, alone])
+    assert [(u.feature_request_id, u.reason) for u in result.unscored] == [
+        (5, "not_assessed"),
+        (6, "no_scorable_evidence"),
+    ]
+
+
+async def test_before_any_run_nothing_is_ranked_and_everything_waits_for_one() -> None:
+    result = await ranking(MemoryScores())
+    assert (result.run_id, result.scored_at, result.items) == (None, None, [])
+    assert {u.reason for u in result.unscored} == {"not_assessed"}
+    assert result.capacity == WORLD.strategy.delivery.sprint_capacity_points
+
+
+def test_an_override_holds_only_the_model_inputs() -> None:
+    with pytest.raises(ValueError):
+        Override.model_validate({"reach": 12})  # reach is counted from the evidence, never set by hand
+    with pytest.raises(ValueError):
+        Override(effort_points=0)
+
+
+async def test_saved_scores_are_the_run_time_factors() -> None:
+    report, scores = await judged(*SOURCES)
+    [saved] = scores.saved_scores.values()
+    assert report.plan is not None
+    assert saved[1].rice == report.plan.items[0].score.rice

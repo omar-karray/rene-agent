@@ -3,7 +3,7 @@ title: Limites connues et contournements
 book: Support
 slug: limites-connues-et-contournements
 tags: [support, limites, contournements]
-sources: [product.gantt, product.tasks, product.kanban, product.sprints, product.reporting, product.notifications, product.mobile, product.integrations, product.auth, product.admin, product.search, product.onboarding, BL-06, BL-07, BL-09, BL-11, BL-14, BL-17, BL-19, BL-22, BL-23, BL-24, BL-25, BL-15]
+sources: [product.gantt, product.tasks, product.kanban, product.sprints, product.reporting, product.notifications, product.mobile, product.integrations, product.api, product.auth, product.admin, product.search, product.onboarding, BL-06, BL-07, BL-09, BL-11, BL-14, BL-16, BL-17, BL-19, BL-22, BL-23, BL-24, BL-25, BL-15, BL-26, BL-27]
 ---
 
 # Limites connues et contournements
@@ -64,6 +64,29 @@ L'application exige une connexion. Contournement : aucun ; les mises à jour son
 
 Il n'existe pas d'intégration Microsoft Teams. Contournement : notifications par e-mail, web ou mobile, ou
 intégration Slack pour les équipes qui l'utilisent.
+
+## Intégrations : pas de lien avec GitLab, Bitbucket, Azure DevOps ou un serveur Git auto-hébergé
+
+Seule l'intégration GitHub est en cours (BL-16) ; aucun autre hébergeur de code n'est couvert. Contournement : coller
+le lien de la pull request ou de la branche dans un commentaire de la tâche.
+
+## Intégrations : import Jira et Asana incomplet
+
+L'import reprend tâches, responsables, échéances et commentaires, mais pas la structure complète du projet (BL-27) :
+les sous-tâches arrivent comme des tâches indépendantes, les sprints et les pièces jointes ne sont pas repris, et
+toutes les tâches arrivent dans la première colonne du tableau. Contournement : recréer à la main le sprint en cours
+et les colonnes utiles, et ne joindre que les fichiers encore utiles.
+
+## API : jetons sans limite de droits ni d'expiration
+
+Un jeton d'API porte tous les droits du membre qui l'a créé, n'expire pas et ne peut pas être remplacé sans mettre à
+jour l'outil qui l'utilise ; un administrateur ne voit pas les jetons de l'espace de travail (BL-26). Contournement :
+créer les jetons d'intégration depuis un membre dédié, avec un rôle limité aux projets concernés.
+
+## API : serveur MCP en bêta
+
+Le serveur MCP est en bêta, sans engagement de disponibilité. Les comportements inattendus signalés par les clients
+sont transmis au Product Owner avec le compte et l'assistant utilisé.
 
 ## Sécurité : pas de SSO SAML, de SCIM ni de journal d'audit
 

@@ -10772,5 +10772,1712 @@
     "comment_on_title": null,
     "subject": null,
     "body": "on a encore un vieux tableau Trello pour l'inventaire des machines, si je l'importe dans Cadenza les photos et fichiers joints aux cartes suivent ou pas ? merci"
+  },
+  {
+    "id": "FB-0274",
+    "channel": "email",
+    "theme": "ipad_photos",
+    "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-42",
+    "account_name": "Pontavel Inspection",
+    "industry": "Inspection et maintenance d'ouvrages d'art",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Malik Benaïssa",
+      "email": "malik.benaissa@pontavel.test",
+      "role": "Technicien d'inspection",
+      "persona": "lea",
+      "internal": false
+    },
+    "days_ago": 52,
+    "time": "13:18",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "iPad",
+      "l'envoi d'une photo prise avec l'iPad reste bloqué sur la barre de progression",
+      "quand on joint plusieurs photos d'un coup à une tâche, une partie seulement arrive"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Photos de constats bloquées depuis l'iPad",
+    "body": "Bonjour,\n\nJe vous écris parce que l'appli iPad nous complique sérieusement les inspections. Quand je prends une photo d'une fissure sur une pile de pont et que je l'envoie sur la tâche, la barre de progression avance un peu puis reste figée, et la photo n'apparaît jamais.\n\nAutre souci : si je sélectionne plusieurs photos d'un coup pour les joindre, il n'y en a qu'une partie qui arrive sur la tâche. Les autres disparaissent sans message. Du coup je dois vérifier une par une ce qui est passé, et sur un ouvrage avec beaucoup de désordres ça prend un temps fou.\n\nVous pouvez regarder ?\n\nMalik Benaïssa\nTechnicien d'inspection, Pontavel Inspection"
+  },
+  {
+    "id": "FB-0275",
+    "channel": "inapp",
+    "theme": "invite_emails",
+    "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-24",
+    "account_name": "Institut Montaigu Formation",
+    "industry": "Formation professionnelle",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Florence Blanc",
+      "email": "florence.blanc@montaigu-formation.test",
+      "role": "Responsable pédagogique",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 52,
+    "time": "19:45",
+    "sentiment": -0.6,
+    "urgency": 1,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "la personne invitée ne reçoit jamais l'e-mail d'invitation, même après un renvoi depuis l'administration"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "on a invité une nouvelle formatrice, elle n'a jamais reçu le mail d'invitation. renvoyé depuis l'admin, toujours rien. c'est pénible, on fait comment ?"
+  },
+  {
+    "id": "FB-0276",
+    "channel": "inapp",
+    "theme": "git_providers",
+    "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "new_feature",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-14",
+    "account_name": "Nuance Digitale",
+    "industry": "Agence web",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Camille Bertin",
+      "email": "camille.bertin@nuance-digitale.test",
+      "role": "Cheffe de projet digital",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 45,
+    "time": "07:55",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "voir depuis la tâche la pull request ou la branche qui la concerne",
+      "le code de l'équipe est sur Bitbucket, pas sur GitHub"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "nos devs bossent sur Bitbucket, pas GitHub. ce serait top de voir depuis une tâche la pull request ou la branche liée, là je dois leur demander à chaque fois où ils en sont"
+  },
+  {
+    "id": "FB-0277",
+    "channel": "email",
+    "theme": "api_tokens",
+    "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-26",
+    "backlog_match": "BL-26",
+    "flags": [],
+    "account_id": "ACC-38",
+    "account_name": "Couvrance",
+    "industry": "Insurtech (assurance des indépendants)",
+    "segment": "smb",
+    "plan": "business",
+    "author": {
+      "name": "Nicolas Brunet",
+      "email": "nicolas.brunet@couvrance.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 43,
+    "time": "12:54",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "un jeton d'API donne tous les droits de la personne qui l'a créé, impossible de le limiter à la lecture ou à un projet"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Jeton d'API en lecture seule ?",
+    "body": "Bonjour l'équipe Cadenza,\n\nOn branche notre outil de reporting sur l'API publique. Problème : le jeton qu'on génère embarque tous les droits de la personne qui l'a créé. Il nous faudrait pouvoir le restreindre à la lecture, ou à un seul projet.\n\nCordialement,\nNicolas Brunet\nCTO, Couvrance"
+  },
+  {
+    "id": "FB-0278",
+    "channel": "comment",
+    "theme": "api_tokens",
+    "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-26",
+    "backlog_match": "BL-26",
+    "flags": [],
+    "account_id": "ACC-27",
+    "account_name": "Talvenda",
+    "industry": "Éditeur SaaS RH (scale-up)",
+    "segment": "enterprise",
+    "plan": "enterprise",
+    "author": {
+      "name": "Sonia Benhamou",
+      "email": "sonia.benhamou@talvenda.test",
+      "role": "Engineering manager",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 41,
+    "time": "15:36",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "les jetons n'expirent jamais et on ne peut pas les remplacer sans couper l'intégration"
+    ],
+    "comment_on": "BL-26",
+    "comment_on_title": "API : jetons d'accès à droits limités, avec expiration et rotation",
+    "subject": null,
+    "body": "Même besoin chez nous. Nos jetons n'ont aucune date d'expiration, ce qui ne passe plus nos règles internes, et le jour où on voudra en changer, on n'a pas d'autre option que de casser l'intégration le temps de remplacer la valeur partout. Ce qu'il nous faudrait : une date d'expiration au choix, et la possibilité de créer le nouveau jeton avant de révoquer l'ancien, pour faire la rotation sans coupure. Aujourd'hui on repousse le sujet faute de solution propre, et chaque fois qu'on le repousse il devient plus pénible."
+  },
+  {
+    "id": "FB-0279",
+    "channel": "comment",
+    "theme": "git_providers",
+    "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "new_feature",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-40",
+    "account_name": "Fablab La Rivetière",
+    "industry": "Association (fablab)",
+    "segment": "smb",
+    "plan": "free",
+    "author": {
+      "name": "Rémi Gaudin",
+      "email": "remi.gaudin@fablab-rivetiere.test",
+      "role": "Animateur du fablab",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 40,
+    "time": "10:40",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "length_band": "xs",
+    "words": [
+      5,
+      25
+    ],
+    "facts": [
+      "le code du fablab est sur un serveur Gitea auto-hébergé, pas sur GitHub",
+      "voir depuis la tâche la pull request ou la branche qui la concerne"
+    ],
+    "comment_on": "BL-16",
+    "comment_on_title": "GitHub : lier une pull request à une tâche",
+    "subject": null,
+    "body": "Même besoin, mais notre code est sur un Gitea hébergé au fablab : voir la PR ou la branche depuis la tâche nous aiderait."
+  },
+  {
+    "id": "FB-0280",
+    "channel": "intake",
+    "theme": "webhooks_delivery",
+    "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-37",
+    "account_name": "Tracebrume",
+    "industry": "Éditeur SaaS pour développeurs (observabilité)",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Léo Chassagne",
+      "email": "leo.chassagne@tracebrume.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 40,
+    "time": "16:24",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "depuis la version 4.11, des événements de tâche n'arrivent jamais à l'adresse qui reçoit les webhooks",
+      "certains webhooks arrivent avec plusieurs heures de retard"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Webhooks manquants ou très en retard depuis 4.11",
+    "body": "Depuis la mise à jour 4.11, une partie des événements de tâche n'arrive jamais sur notre endpoint. D'autres finissent par arriver, mais avec plusieurs heures de décalage. Toute notre automatisation de suivi des incidents en dépend, elle est à l'arrêt.\nLéo"
+  },
+  {
+    "id": "FB-0281",
+    "channel": "intake",
+    "theme": "ipad_photos",
+    "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-13",
+    "account_name": "Atelier Sarrasin",
+    "industry": "Architecture",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Vincent Arnaud",
+      "email": "vincent.arnaud@atelier-sarrasin.test",
+      "role": "Architecte associé",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 40,
+    "time": "16:40",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "iPad",
+      "la même photo envoyée depuis un iPhone ou un ordinateur passe sans problème",
+      "si on passe sur une autre application pendant l'envoi, la photo est perdue"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Photo perdue en changeant d'application sur iPad",
+    "body": "Lors des visites de chantier, je photographie l'avancement avec la tablette et j'ajoute les photos à la tâche du lot concerné depuis l'appli iPad.\n\nConstaté : si pendant l'envoi je bascule sur une autre application (pour noter une remarque ou répondre au conducteur de travaux), la photo est perdue. Quand je reviens dans Cadenza, rien n'est joint à la tâche et il n'y a aucun message d'erreur.\n\nLa même photo, transférée sur mon iPhone ou sur l'ordinateur de l'agence et envoyée de là, passe sans problème.\n\nAttendu : que l'envoi se termine même si je quitte l'appli un instant, ou au minimum qu'il reprenne au retour.\n\nVincent Arnaud"
+  },
+  {
+    "id": "FB-0282",
+    "channel": "inapp",
+    "theme": "jira_import",
+    "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-27",
+    "backlog_match": "BL-27",
+    "flags": [],
+    "account_id": "ACC-03",
+    "account_name": "Médiapôle Lumen",
+    "industry": "Médias",
+    "segment": "enterprise",
+    "plan": "enterprise",
+    "author": {
+      "name": "Agathe Morin",
+      "email": "agathe.morin@lumen-media.test",
+      "role": "Responsable outils collaboratifs",
+      "persona": "marc",
+      "internal": false
+    },
+    "days_ago": 38,
+    "time": "17:19",
+    "sentiment": -0.1,
+    "urgency": 3,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "les sous-tâches importées arrivent comme des tâches indépendantes, détachées de leur tâche parente",
+      "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "import Jira : toutes nos sous-tâches sont arrivées à plat, sans lien avec leur tâche parente. tant que l'historique n'est pas repris proprement, les équipes restent sur Jira. il nous faut un import complet"
+  },
+  {
+    "id": "FB-0283",
+    "channel": "intake",
+    "theme": "invite_emails",
+    "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-28",
+    "account_name": "Pellicane Animation",
+    "industry": "Studio d'animation et effets visuels",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Margot Delisle",
+      "email": "margot.delisle@pellicane-animation.test",
+      "role": "Directrice de production",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 36,
+    "time": "15:41",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "l'e-mail d'invitation arrive dans les courriers indésirables"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Invitations Cadenza classées en indésirables",
+    "body": "À chaque nouvelle production, on fait entrer dans l'espace une équipe d'animateurs et de compositeurs en freelance. Or l'e-mail d'invitation de Cadenza atterrit chez eux dans les courriers indésirables, et pas chez un seul : chez plusieurs, avec des messageries différentes.\n\nRésultat, personne ne le voit, ils nous relancent pour savoir quand ils auront accès, et on doit leur dire d'aller fouiller dans leurs spams. Ça fait un peu amateur vis-à-vis de gens qu'on vient de recruter.\n\nCe n'est pas bloquant pour l'instant, mais si vous pouviez regarder pourquoi ces e-mails sont classés comme ça, ce serait apprécié.\n\nMargot"
+  },
+  {
+    "id": "FB-0284",
+    "channel": "email",
+    "theme": "jira_import",
+    "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-27",
+    "backlog_match": "BL-27",
+    "flags": [],
+    "account_id": "ACC-06",
+    "account_name": "Éditions Pivoine",
+    "industry": "Édition",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Mathilde Garnier",
+      "email": "mathilde.garnier@editions-pivoine.test",
+      "role": "Responsable de fabrication",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 33,
+    "time": "13:45",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "les pièces jointes ne sont pas importées et doivent être rapatriées à la main"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Import Asana sans les pièces jointes",
+    "body": "Bonjour l'équipe Cadenza,\n\nNous avons importé nos projets Asana de fabrication. Les tâches sont bien là, mais aucune pièce jointe n'a suivi : maquettes, devis imprimeur, BAT… On les rapatrie une par une à la main. Il nous faudrait un import qui reprenne aussi les fichiers joints.\n\nCordialement,\nMathilde Garnier\nResponsable de fabrication, Éditions Pivoine"
+  },
+  {
+    "id": "FB-0285",
+    "channel": "intake",
+    "theme": "webhooks_delivery",
+    "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-41",
+    "account_name": "Cuprelle Électronique",
+    "industry": "Électronique (conception de cartes pour capteurs industriels)",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Nathan Ollivier",
+      "email": "nathan.ollivier@cuprelle.test",
+      "role": "Responsable de programme hardware",
+      "persona": "elise",
+      "internal": false
+    },
+    "days_ago": 33,
+    "time": "18:19",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "un changement de statut fait par l'API publique ne déclenche aucun webhook, alors qu'il en déclenche un quand il est fait à la main dans Cadenza",
+      "l'autorouteur Viacorde (routage de cartes électroniques par IA) passe la tâche au statut suivant par l'API à la fin de chaque routage, et l'étape d'après (revue, commande des prototypes) ne se déclenche pas"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Statut changé par l'API : aucun webhook envoyé",
+    "body": "Quand Viacorde, notre autorouteur par IA, termine un routage de carte, notre script passe la tâche au statut suivant via l'API publique. Aucun webhook ne part, donc la revue et la commande des prototypes ne démarrent pas. Si on change le statut à la main dans Cadenza, le webhook part bien."
+  },
+  {
+    "id": "FB-0286",
+    "channel": "intake",
+    "theme": "ipad_photos",
+    "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-17",
+    "account_name": "Boréal Événements",
+    "industry": "Événementiel",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Margaux Weber",
+      "email": "margaux.weber@boreal-evenements.test",
+      "role": "Responsable de production",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 30,
+    "time": "19:28",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "iPad",
+      "la même photo envoyée depuis un iPhone ou un ordinateur passe sans problème",
+      "l'envoi d'une photo prise avec l'iPad reste bloqué sur la barre de progression"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Envoi photo bloqué sur l'appli iPad",
+    "body": "Pendant le montage d'une salle, les photos de l'installation envoyées depuis l'iPad restent bloquées sur la barre de progression et n'arrivent jamais sur la tâche. Prises sur iPhone ou depuis l'ordi, les mêmes photos passent sans souci."
+  },
+  {
+    "id": "FB-0287",
+    "channel": "email",
+    "theme": "git_providers",
+    "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "new_feature",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-43",
+    "account_name": "Ferronde Logiciels",
+    "industry": "Éditeur de logiciels de supervision industrielle",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Thomas Guérin",
+      "email": "thomas.guerin@ferronde.test",
+      "role": "Engineering manager",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 28,
+    "time": "14:29",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "length_band": "l",
+    "words": [
+      140,
+      260
+    ],
+    "facts": [
+      "l'intégration GitHub annoncée ne couvre pas leur hébergeur de code",
+      "le code de l'équipe est sur Azure DevOps, pas sur GitHub"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Lier les tâches à Azure DevOps",
+    "body": "Bonjour Camille,\n\nJe me permets de vous écrire au sujet du lien entre les tâches Cadenza et le code. Nous venons de basculer l'équipe produit chez vous, et j'ai vu que l'intégration GitHub est en cours de développement. C'est une bonne nouvelle pour beaucoup de vos clients, mais elle ne nous servira pas : notre code, nos dépôts et nos pipelines de build sont sur Azure DevOps, et ce choix ne changera pas, il est lié à notre environnement de développement pour les logiciels de supervision que nous livrons aux usines.\n\nCe dont nous avons besoin est simple à décrire : depuis une tâche, voir la pull request qui la traite, son état (ouverte, validée, fusionnée) et la branche concernée. Aujourd'hui, mes développeurs collent le lien à la main dans un commentaire, quand ils y pensent, et en revue de sprint on passe un temps fou à recouper les deux outils pour savoir ce qui est réellement terminé.\n\nEst-ce qu'une intégration Azure DevOps est envisagée, même plus tard que GitHub ? Si vous cherchez des clients pour tester une première version, nous sommes partants.\n\nMerci d'avance,\nThomas Guérin\nEngineering manager, Ferronde Logiciels"
+  },
+  {
+    "id": "FB-0288",
+    "channel": "email",
+    "theme": "webhooks_delivery",
+    "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-38",
+    "account_name": "Couvrance",
+    "industry": "Insurtech (assurance des indépendants)",
+    "segment": "smb",
+    "plan": "business",
+    "author": {
+      "name": "Nicolas Brunet",
+      "email": "nicolas.brunet@couvrance.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 28,
+    "time": "15:06",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "quand le serveur qui reçoit les webhooks ne répond pas, l'envoi n'est pas retenté, contrairement à ce qu'annonce la documentation",
+      "depuis la version 4.11, des événements de tâche n'arrivent jamais à l'adresse qui reçoit les webhooks"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Re: webhooks perdus",
+    "body": "Bonjour Inès,\n\nComme évoqué au téléphone : depuis la 4.11, certains événements de tâche n'arrivent tout simplement pas chez nous. Et lors d'une courte indisponibilité de notre serveur de réception, rien n'a été renvoyé ensuite, alors que votre documentation annonce des nouvelles tentatives automatiques. Notre chaîne de traitement est bloquée.\n\nNicolas Brunet\nCTO, Couvrance"
+  },
+  {
+    "id": "FB-0289",
+    "channel": "comment",
+    "theme": "api_tokens",
+    "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-26",
+    "backlog_match": "BL-26",
+    "flags": [],
+    "account_id": "ACC-26",
+    "account_name": "Ostrale Paiements",
+    "industry": "Fintech (néobanque et paiements pour les entreprises)",
+    "segment": "enterprise",
+    "plan": "enterprise",
+    "author": {
+      "name": "Raphaël Kessler",
+      "email": "raphael.kessler@ostrale.test",
+      "role": "RSSI",
+      "persona": "marc",
+      "internal": false
+    },
+    "days_ago": 25,
+    "time": "15:21",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "length_band": "xs",
+    "words": [
+      5,
+      25
+    ],
+    "facts": [
+      "le jeton est rattaché à un membre alors qu'il faudrait un jeton de service rattaché à l'espace de travail"
+    ],
+    "comment_on": "BL-26",
+    "comment_on_title": "API : jetons d'accès à droits limités, avec expiration et rotation",
+    "subject": null,
+    "body": "+1. Un jeton lié à une personne, ce n'est pas acceptable pour nous : il faut un jeton de service rattaché à l'espace."
+  },
+  {
+    "id": "FB-0290",
+    "channel": "email",
+    "theme": "webhooks_delivery",
+    "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-37",
+    "account_name": "Tracebrume",
+    "industry": "Éditeur SaaS pour développeurs (observabilité)",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Léo Chassagne",
+      "email": "leo.chassagne@tracebrume.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 23,
+    "time": "11:48",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "certains webhooks arrivent avec plusieurs heures de retard",
+      "un changement de statut fait par l'API publique ne déclenche aucun webhook, alors qu'il en déclenche un quand il est fait à la main dans Cadenza"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Webhooks : retards et changements via l'API ignorés",
+    "body": "Bonjour Hugo,\n\nOn a deux soucis sur les webhooks, et ils nous coûtent cher en ce moment.\n\nD'abord, une partie des événements arrive avec des heures de retard : notre tableau de bord d'incidents affiche des tâches qui ont changé de statut bien avant. Ensuite, quand un statut est modifié par l'API publique (nos scripts de déploiement le font), aucun webhook n'est émis. Le même changement fait à la main dans l'interface en déclenche bien un, on a vérifié plusieurs fois.\n\nRésultat, on ne peut plus se fier à l'automatisation et l'équipe d'astreinte recoupe tout à la main. Vous pouvez regarder ça en priorité ?\n\nLéo Chassagne\nCTO, Tracebrume"
+  },
+  {
+    "id": "FB-0291",
+    "channel": "email",
+    "theme": "invite_emails",
+    "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-33",
+    "account_name": "Arvelle Numérique",
+    "industry": "Secteur public (opérateur numérique mutualisé des communes)",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Martine Lebrun",
+      "email": "martine.lebrun@arvelle-numerique.test",
+      "role": "Directrice de projets",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 23,
+    "time": "16:02",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "le lien de l'e-mail d'invitation affiche « lien expiré » dès le premier clic"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Lien d'invitation expiré",
+    "body": "Bonjour Hugo,\n\nPlusieurs agents des communes adhérentes que j'invite dans Cadenza tombent sur « lien expiré » dès qu'ils cliquent pour la première fois sur le lien de l'e-mail d'invitation. Pourriez-vous regarder ?\n\nCordialement,\nMartine Lebrun\nDirectrice de projets, Arvelle Numérique"
+  },
+  {
+    "id": "FB-0292",
+    "channel": "intake",
+    "theme": "jira_import",
+    "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-27",
+    "backlog_match": "BL-27",
+    "flags": [],
+    "account_id": "ACC-09",
+    "account_name": "Kinetik Sport",
+    "industry": "Distribution d'articles de sport",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Antoine Perrin",
+      "email": "antoine.perrin@kinetik-sport.test",
+      "role": "Chef de produit e-commerce",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 23,
+    "time": "18:22",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "les statuts d'origine ne sont pas reliés aux colonnes du tableau, tout arrive dans la première colonne",
+      "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Import Asana : statuts non repris dans les colonnes",
+    "body": "Constaté après import de nos projets Asana : les statuts d'origine ne sont reliés à aucune colonne, toutes les tâches tombent dans la première. Il faut un import qui respecte le statut de chaque tâche, sinon les équipes e-commerce ne peuvent pas basculer sur Cadenza avec leur historique."
+  },
+  {
+    "id": "FB-0293",
+    "channel": "intake",
+    "theme": "ipad_photos",
+    "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-42",
+    "account_name": "Pontavel Inspection",
+    "industry": "Inspection et maintenance d'ouvrages d'art",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Malik Benaïssa",
+      "email": "malik.benaissa@pontavel.test",
+      "role": "Technicien d'inspection",
+      "persona": "lea",
+      "internal": false
+    },
+    "days_ago": 22,
+    "time": "16:40",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "iPad",
+      "quand on joint plusieurs photos d'un coup à une tâche, une partie seulement arrive",
+      "les photos de chaque constat doivent être jointes à la tâche avant de clôturer le rapport d'inspection"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Photos manquantes après envoi groupé iPad",
+    "body": "Sur l'appli iPad, quand je joins plusieurs photos d'un coup à une tâche, seulement une partie arrive. Or le rapport d'inspection ne se clôture qu'avec toutes les photos des constats sur la tâche. Je dois tout recommencer photo par photo."
+  },
+  {
+    "id": "FB-0294",
+    "channel": "intake",
+    "theme": "webhooks_delivery",
+    "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-41",
+    "account_name": "Cuprelle Électronique",
+    "industry": "Électronique (conception de cartes pour capteurs industriels)",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Jade Perret",
+      "email": "jade.perret@cuprelle.test",
+      "role": "Ingénieure outillage et automatisation de la conception",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 20,
+    "time": "18:44",
+    "sentiment": -0.7,
+    "urgency": 2,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "l'autorouteur Viacorde (routage de cartes électroniques par IA) passe la tâche au statut suivant par l'API à la fin de chaque routage, et l'étape d'après (revue, commande des prototypes) ne se déclenche pas",
+      "quand le serveur qui reçoit les webhooks ne répond pas, l'envoi n'est pas retenté, contrairement à ce qu'annonce la documentation"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Chaîne Viacorde bloquée : webhooks absents",
+    "body": "Contexte : notre autorouteur Viacorde (routage des cartes par IA) passe la tâche au statut suivant via l'API à la fin de chaque routage. Le webhook attendu ne nous parvient jamais, donc l'étape suivante (revue du routage, puis commande des prototypes) ne se lance pas.\n\nAutre constat : quand notre serveur de reception a été indisponible un moment, aucun envoi n'a été retenté ensuite. La documentation parle pourtant de nouvelles tentatives automatiques.\n\nAttendu : un webhook à chaque changement de statut, quelle que soit son origine, et des renvois en cas d'échec. On relance tout à la main en attendant."
+  },
+  {
+    "id": "FB-0295",
+    "channel": "email",
+    "theme": "api_tokens",
+    "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-26",
+    "backlog_match": "BL-26",
+    "flags": [],
+    "account_id": "ACC-41",
+    "account_name": "Cuprelle Électronique",
+    "industry": "Électronique (conception de cartes pour capteurs industriels)",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Jade Perret",
+      "email": "jade.perret@cuprelle.test",
+      "role": "Ingénieure outillage et automatisation de la conception",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 19,
+    "time": "14:34",
+    "sentiment": -0.1,
+    "urgency": 3,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "un administrateur ne voit pas la liste des jetons de l'espace de travail et ne peut pas les révoquer",
+      "la revue de sécurité interne refuse de valider l'intégration tant que les jetons restent sans limite"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Jetons d'API : visibilité et révocation par un admin",
+    "body": "Bonjour Camille,\n\nNous voulons mettre en service l'intégration de nos outils de conception avec Cadenza, mais notre revue de sécurité interne bloque : tant que les jetons d'API restent sans aucune limite, elle refuse de la valider.\n\nUn point revient en particulier : en tant qu'administratrice, je ne vois pas quels jetons existent dans notre espace de travail, et je ne peux pas en révoquer un. Il nous faudrait une vue qui les liste tous, avec la possibilité de les couper.\n\nEst-ce prévu ? Le projet est en attente de ce côté.\n\nBonne journée,\nJade Perret\nIngénieure outillage et automatisation de la conception, Cuprelle Électronique"
+  },
+  {
+    "id": "FB-0296",
+    "channel": "inapp",
+    "theme": "ipad_photos",
+    "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-13",
+    "account_name": "Atelier Sarrasin",
+    "industry": "Architecture",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Vincent Arnaud",
+      "email": "vincent.arnaud@atelier-sarrasin.test",
+      "role": "Architecte associé",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 19,
+    "time": "15:04",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "length_band": "xs",
+    "words": [
+      5,
+      25
+    ],
+    "facts": [
+      "iPad",
+      "si on passe sur une autre application pendant l'envoi, la photo est perdue",
+      "la même photo envoyée depuis un iPhone ou un ordinateur passe sans problème"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "photo perdue sur l'ipad dès que je change d'appli pendant l'envoi. depuis l'iphone ça passe"
+  },
+  {
+    "id": "FB-0297",
+    "channel": "email",
+    "theme": "invite_emails",
+    "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-42",
+    "account_name": "Pontavel Inspection",
+    "industry": "Inspection et maintenance d'ouvrages d'art",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Agnès Vernier",
+      "email": "agnes.vernier@pontavel.test",
+      "role": "Responsable des opérations",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 18,
+    "time": "07:49",
+    "sentiment": -0.5,
+    "urgency": 1,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "un nouvel arrivant attend sans pouvoir accéder à son projet le jour où il commence"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Nouveau technicien sans accès le jour de son arrivée",
+    "body": "Bonjour l'équipe Cadenza,\n\nUn technicien que nous avions invité avant son arrivée n'a pas pu accéder à son projet le jour où il a commencé : il a passé la matinée à attendre. Pourriez-vous regarder ce qui a coincé avant nos prochaines embauches ?\n\nBonne journée,\nAgnès Vernier\nResponsable des opérations, Pontavel Inspection"
+  },
+  {
+    "id": "FB-0298",
+    "channel": "email",
+    "theme": "git_providers",
+    "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "new_feature",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-14",
+    "account_name": "Nuance Digitale",
+    "industry": "Agence web",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Yanis Ferreira",
+      "email": "yanis.ferreira@nuance-digitale.test",
+      "role": "Développeur lead",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 18,
+    "time": "08:11",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "le code de l'équipe est sur Bitbucket, pas sur GitHub",
+      "l'intégration GitHub annoncée ne couvre pas leur hébergeur de code"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Intégration Bitbucket ?",
+    "body": "Bonjour,\n\nOn a vu passer l'intégration GitHub annoncé, mais chez nous tout le code est sur Bitbucket, donc elle ne nous concerne pas. Il nous faudrait l'équivalent pour Bitbucket, pour relier nos tâches aux pull requests. C'est prévu ?\n\nYanis Ferreira\nDéveloppeur lead, Nuance Digitale"
+  },
+  {
+    "id": "FB-0299",
+    "channel": "intake",
+    "theme": "mcp_server",
+    "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-37",
+    "account_name": "Tracebrume",
+    "industry": "Éditeur SaaS pour développeurs (observabilité)",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Léo Chassagne",
+      "email": "leo.chassagne@tracebrume.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 18,
+    "time": "17:51",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "l'assistant IA confirme avoir mis à jour une tâche par le serveur MCP, mais rien ne change dans Cadenza"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Serveur MCP : mises à jour non appliquées",
+    "body": "Notre assistant IA, branché sur le serveur MCP, répond qu'il a bien modifié la tâche (statut, échéance). Côté Cadenza, rien n'a bougé, même après rechargement."
+  },
+  {
+    "id": "FB-0300",
+    "channel": "inapp",
+    "theme": "mcp_server",
+    "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-27",
+    "account_name": "Talvenda",
+    "industry": "Éditeur SaaS RH (scale-up)",
+    "segment": "enterprise",
+    "plan": "enterprise",
+    "author": {
+      "name": "Sonia Benhamou",
+      "email": "sonia.benhamou@talvenda.test",
+      "role": "Engineering manager",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 17,
+    "time": "19:27",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "les tâches créées par l'assistant via le serveur MCP arrivent avec les accents remplacés par des caractères illisibles"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "les taches créées par notre assistant IA via le serveur MCP ont les accents remplacés par des caractères illisibles, faut tout repasser à la main"
+  },
+  {
+    "id": "FB-0301",
+    "channel": "comment",
+    "theme": "jira_import",
+    "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-27",
+    "backlog_match": "BL-27",
+    "flags": [],
+    "account_id": "ACC-43",
+    "account_name": "Ferronde Logiciels",
+    "industry": "Éditeur de logiciels de supervision industrielle",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Thomas Guérin",
+      "email": "thomas.guerin@ferronde.test",
+      "role": "Engineering manager",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 15,
+    "time": "20:52",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "les sprints Jira ne sont pas repris, tous les tickets arrivent dans le backlog"
+    ],
+    "comment_on": "BL-27",
+    "comment_on_title": "Import Jira et Asana : reprendre sous-tâches, sprints, pièces jointes et statuts",
+    "subject": null,
+    "body": "Pour nous le point bloquant de l'import, ce sont les sprints : rien de ce qu'on avait planifié dans Jira n'a été repris, tous les tickets sont arrivés en vrac dans le backlog. On a dû reconstituer le sprint en cours à la main, ticket par ticket, en comparant les deux outils côte à côte, et on a renoncé à reprendre les sprints passés, donc on perd notre historique de vélocité. Il nous faudrait un import qui recrée les sprints avec leurs tickets, au moins le sprint actif et les suivants déjà préparés."
+  },
+  {
+    "id": "FB-0302",
+    "channel": "intake",
+    "theme": "mcp_server",
+    "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-14",
+    "account_name": "Nuance Digitale",
+    "industry": "Agence web",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Camille Bertin",
+      "email": "camille.bertin@nuance-digitale.test",
+      "role": "Cheffe de projet digital",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 14,
+    "time": "14:11",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "la liste de tâches que le serveur MCP renvoie à l'assistant est tronquée, il ne voit qu'une partie du projet"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "MCP : liste de tâches incomplète",
+    "body": "On a connecté notre assistant IA au serveur MCP pour préparer les points clients. Il ne voit qu'une partie des tâches du projet : la liste que le serveur lui renvoie s'arrête en route, il manque tout le reste."
+  },
+  {
+    "id": "FB-0303",
+    "channel": "email",
+    "theme": "invite_emails",
+    "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-24",
+    "account_name": "Institut Montaigu Formation",
+    "industry": "Formation professionnelle",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Florence Blanc",
+      "email": "florence.blanc@montaigu-formation.test",
+      "role": "Responsable pédagogique",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 14,
+    "time": "14:21",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "length_band": "l",
+    "words": [
+      140,
+      260
+    ],
+    "facts": [
+      "la personne invitée ne reçoit jamais l'e-mail d'invitation, même après un renvoi depuis l'administration"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Invitations jamais reçues par nos formateurs",
+    "body": "Bonjour Inès,\n\nJe me permets de vous écrire au sujet des invitations dans notre espace Cadenza, car nous tournons en rond.\n\nNous travaillons avec des formateurs indépendants qui interviennent sur nos sessions et qui doivent suivre dans Cadenza la préparation de leurs modules : supports à relire, salles à réserver, évaluations à rendre. Je les invite depuis l'administration de l'espace, comme d'habitude. Pour certains d'entre eux, l'e-mail d'invitation n'arrive tout simplement jamais. Ils ont regardé dans leur boîte de réception, dans les dossiers annexes, partout : rien.\n\nJ'ai bien sur renvoyé l'invitation depuis l'administration, parfois plusieurs fois, sans plus de succès. L'adresse saisie est correcte, je l'ai vérifiée avec eux au téléphone. Pour d'autres formateurs invités de la même façon, tout fonctionne, ce qui rend la chose encore plus difficile à comprendre de notre côté.\n\nEn attendant, je leur transmets les informations par e-mail à côté de l'outil, ce qui est exactement ce que nous voulions éviter en passant sur Cadenza. Ce n'est pas dramatique pour l'instant, mais nous avons de nouvelles sessions qui se préparent et j'aimerais que chaque intervenant puisse rejoindre son projet sans que je doive bricoler.\n\nPourriez-vous regarder de votre côté ce qui empêche ces e-mails de partir ou d'arriver ? Je peux vous fournir les adresses concernées si cela vous aide.\n\nMerci d'avance,\nFlorence Blanc\nResponsable pédagogique, Institut Montaigu Formation"
+  },
+  {
+    "id": "FB-0304",
+    "channel": "comment",
+    "theme": "jira_import",
+    "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-27",
+    "backlog_match": "BL-27",
+    "flags": [],
+    "account_id": "ACC-03",
+    "account_name": "Médiapôle Lumen",
+    "industry": "Médias",
+    "segment": "enterprise",
+    "plan": "enterprise",
+    "author": {
+      "name": "Agathe Morin",
+      "email": "agathe.morin@lumen-media.test",
+      "role": "Responsable outils collaboratifs",
+      "persona": "marc",
+      "internal": false
+    },
+    "days_ago": 13,
+    "time": "09:04",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "length_band": "xs",
+    "words": [
+      5,
+      25
+    ],
+    "facts": [
+      "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
+    ],
+    "comment_on": "BL-27",
+    "comment_on_title": "Import Jira et Asana : reprendre sous-tâches, sprints, pièces jointes et statuts",
+    "subject": null,
+    "body": "+1. Plusieurs de nos équipes attendent un historique repris correctement avant de quitter Jira."
+  },
+  {
+    "id": "FB-0305",
+    "channel": "intake",
+    "theme": "api_tokens",
+    "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-26",
+    "backlog_match": "BL-26",
+    "flags": [],
+    "account_id": "ACC-30",
+    "account_name": "Médivelle",
+    "industry": "Santé numérique (télésurveillance médicale)",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Mehdi Saïdi",
+      "email": "mehdi.saidi@medivelle.test",
+      "role": "Engineering manager",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 13,
+    "time": "19:08",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "la revue de sécurité interne refuse de valider l'intégration tant que les jetons restent sans limite"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Intégration bloquée par la revue sécurité (jetons)",
+    "body": "Constaté : notre revue de sécurité interne refuse de valider l'intégration entre notre outil de suivi qualité et Cadenza. Motif : les jetons d'API n'ont aucune limite, ni sur les droits, ni dans le temps.\n\nBesoin :\n- des jetons restreints à ce dont l'intégration a besoin ;\n- une durée de validité.\n\nTant que ce n'est pas possible, l'intégration reste en attente et l'équipe continue la double saisie. La mise en service est bloquée tant que la revue n'est pas levée, d'où l'urgence de notre côté.\n\nMehdi"
+  },
+  {
+    "id": "FB-0306",
+    "channel": "inapp",
+    "theme": "ipad_photos",
+    "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-17",
+    "account_name": "Boréal Événements",
+    "industry": "Événementiel",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Margaux Weber",
+      "email": "margaux.weber@boreal-evenements.test",
+      "role": "Responsable de production",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 9,
+    "time": "08:32",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "length_band": "xs",
+    "words": [
+      5,
+      25
+    ],
+    "facts": [
+      "iPad",
+      "l'envoi d'une photo prise avec l'iPad reste bloqué sur la barre de progression",
+      "quand on joint plusieurs photos d'un coup à une tâche, une partie seulement arrive"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "envoi photos depuis l'ipad bloqué sur la barre, et quand j'en mets plusieurs y en a qu'une partie qui arrive"
+  },
+  {
+    "id": "FB-0307",
+    "channel": "email",
+    "theme": "mcp_server",
+    "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-31",
+    "account_name": "Classyne",
+    "industry": "Edtech (plateforme d'apprentissage en ligne)",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Paul Moisan",
+      "email": "paul.moisan@classyne.test",
+      "role": "Product manager",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 9,
+    "time": "14:03",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "length_band": "l",
+    "words": [
+      140,
+      260
+    ],
+    "facts": [
+      "la connexion au serveur MCP se coupe au bout d'un moment et il faut reconnecter l'assistant"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Serveur MCP : connexion qui décroche",
+    "body": "Bonjour l'équipe Cadenza,\n\nNous testons le serveur MCP depuis sa sortie en 4.12 et l'idée nous plaît beaucoup : notre assistant IA lit les projets de production de cours et met à jour les tâches pendant nos réunions de planification, ce qui évite pas mal de ressaisie.\n\nEn revanche, nous avons un problème récurrent : la connexion au serveur MCP se coupe au bout d'un moment. L'assistant ne voit plus Cadenza, et il faut le reconnecter à la main avant de pouvoir continuer. Cela arrive en pleine séance, souvent au moment où l'on s'apprête à mettre à jour plusieurs tâches d'affilée, et l'équipe pédagogique perd le fil.\n\nNous n'avons pas trouvé de réglage de notre côté qui change quoi que ce soit, et le reste de l'outil fonctionne normalement pendant ce temps. Je comprends qu'il s'agit d'une bêta, mais ce décrochage rend l'usage difficile au quotidien. Pourriez-vous regarder d'où cela vient ? Je peux vous donner plus de détails sur nos usages si cela aide à reproduire.\n\nMerci d'avance,\nPaul Moisan\nProduct manager, Classyne"
+  },
+  {
+    "id": "FB-0308",
+    "channel": "intake",
+    "theme": "git_providers",
+    "theme_label": "Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "new_feature",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-40",
+    "account_name": "Fablab La Rivetière",
+    "industry": "Association (fablab)",
+    "segment": "smb",
+    "plan": "free",
+    "author": {
+      "name": "Rémi Gaudin",
+      "email": "remi.gaudin@fablab-rivetiere.test",
+      "role": "Animateur du fablab",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 9,
+    "time": "14:10",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "voir depuis la tâche la pull request ou la branche qui la concerne",
+      "l'intégration GitHub annoncée ne couvre pas leur hébergeur de code"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Relier les tâches à un dépôt Gitea",
+    "body": "Contexte : le fablab utilise Cadenza pour suivre les projets des adhérents (machines, outillage, petits montages électroniques) et le code de ces projets vit sur un serveur Gitea que nous hébergeons nous-mêmes.\n\nBesoin : depuis une tâche, voir la pull request ou la branche qui la concerne, pour que les bénévoles sachent où en est le travail sans fouiller le dépôt.\n\nL'intégration GitHub annoncée ne couvre pas notre cas, puisque nous ne sommes pas sur GitHub. Est-ce qu'un lien avec un serveur Git auto-hébergé comme le nôtre est envisageable ?\n\nRémi"
+  },
+  {
+    "id": "FB-0309",
+    "channel": "intake",
+    "theme": "webhooks_delivery",
+    "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-38",
+    "account_name": "Couvrance",
+    "industry": "Insurtech (assurance des indépendants)",
+    "segment": "smb",
+    "plan": "business",
+    "author": {
+      "name": "Nicolas Brunet",
+      "email": "nicolas.brunet@couvrance.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 8,
+    "time": "14:42",
+    "sentiment": -0.8,
+    "urgency": 2,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "depuis la version 4.11, des événements de tâche n'arrivent jamais à l'adresse qui reçoit les webhooks",
+      "certains webhooks arrivent avec plusieurs heures de retard"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Événements webhooks perdus, encore",
+    "body": "Toujours le même problème depuis la 4.11, et c'est franchement usant.\n\nConstaté :\n- des événements de tâche n'arrivent jamais sur notre adresse de réception ;\n- d'autres arrivent avec plusieurs heures de retard.\n\nNotre synchronisation avec l'outil de gestion des sinistres repose entièrement là-dessus. On passe nos journées à chercher ce qui manque et à corriger les écarts à la main. On ne peut pas continuer comme ça.\n\nAttendu : chaque événement livré, et rapidement.\n\nNicolas"
+  },
+  {
+    "id": "FB-0310",
+    "channel": "intake",
+    "theme": "invite_emails",
+    "theme_label": "E-mails d'invitation non reçus ou lien d'invitation expiré",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-28",
+    "account_name": "Pellicane Animation",
+    "industry": "Studio d'animation et effets visuels",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Margot Delisle",
+      "email": "margot.delisle@pellicane-animation.test",
+      "role": "Directrice de production",
+      "persona": "sophie",
+      "internal": false
+    },
+    "days_ago": 7,
+    "time": "10:20",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "l'e-mail d'invitation arrive dans les courriers indésirables"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "E-mails d'invitation dans les spams",
+    "body": "Encore une fois, les freelances qu'on invite sur la nouvelle production ne trouvent pas l'e-mail d'invitation : il est rangé dans leurs courriers indésirables. On perd du temps à les relancer un par un alors qu'ils devraient déjà être sur le planning."
+  },
+  {
+    "id": "FB-0311",
+    "channel": "inapp",
+    "theme": "ipad_photos",
+    "theme_label": "Photos bloquées ou perdues à l'envoi depuis l'application iPad",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-42",
+    "account_name": "Pontavel Inspection",
+    "industry": "Inspection et maintenance d'ouvrages d'art",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Malik Benaïssa",
+      "email": "malik.benaissa@pontavel.test",
+      "role": "Technicien d'inspection",
+      "persona": "lea",
+      "internal": false
+    },
+    "days_ago": 7,
+    "time": "11:29",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "iPad",
+      "les photos de chaque constat doivent être jointes à la tâche avant de clôturer le rapport d'inspection",
+      "si on passe sur une autre application pendant l'envoi, la photo est perdue"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "encore perdu une photo sur l'ipad, j'ai juste ouvert une autre appli pendant l'envoi. sans les photos des constats je peux pas clôturer le rapport d'inspection, galère"
+  },
+  {
+    "id": "FB-0312",
+    "channel": "inapp",
+    "theme": "mcp_server",
+    "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-37",
+    "account_name": "Tracebrume",
+    "industry": "Éditeur SaaS pour développeurs (observabilité)",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Léo Chassagne",
+      "email": "leo.chassagne@tracebrume.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 6,
+    "time": "10:51",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "length_band": "xs",
+    "words": [
+      5,
+      25
+    ],
+    "facts": [
+      "l'assistant IA confirme avoir mis à jour une tâche par le serveur MCP, mais rien ne change dans Cadenza"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "l'assistant dit qu'il a mis la tâche à jour via MCP, rien ne bouge dans cadenza. encore."
+  },
+  {
+    "id": "FB-0313",
+    "channel": "inapp",
+    "theme": "webhooks_delivery",
+    "theme_label": "Webhooks perdus ou en retard depuis la version 4.11",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-37",
+    "account_name": "Tracebrume",
+    "industry": "Éditeur SaaS pour développeurs (observabilité)",
+    "segment": "smb",
+    "plan": "team",
+    "author": {
+      "name": "Léo Chassagne",
+      "email": "leo.chassagne@tracebrume.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 5,
+    "time": "22:29",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "length_band": "s",
+    "words": [
+      20,
+      60
+    ],
+    "facts": [
+      "un changement de statut fait par l'API publique ne déclenche aucun webhook, alors qu'il en déclenche un quand il est fait à la main dans Cadenza",
+      "quand le serveur qui reçoit les webhooks ne répond pas, l'envoi n'est pas retenté, contrairement à ce qu'annonce la documentation"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "statut changé par l'API = aucun webhook, à la main ça marche. et quand notre endpoint tombe, rien n'est renvoyé ensuite. automatisation cassée"
+  },
+  {
+    "id": "FB-0314",
+    "channel": "inapp",
+    "theme": "api_tokens",
+    "theme_label": "Jetons d'API à droits limités, avec expiration et rotation",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-26",
+    "backlog_match": "BL-26",
+    "flags": [],
+    "account_id": "ACC-38",
+    "account_name": "Couvrance",
+    "industry": "Insurtech (assurance des indépendants)",
+    "segment": "smb",
+    "plan": "business",
+    "author": {
+      "name": "Nicolas Brunet",
+      "email": "nicolas.brunet@couvrance.test",
+      "role": "CTO",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 4,
+    "time": "14:31",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "length_band": "xs",
+    "words": [
+      5,
+      25
+    ],
+    "facts": [
+      "un jeton d'API donne tous les droits de la personne qui l'a créé, impossible de le limiter à la lecture ou à un projet"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": null,
+    "body": "pas moyen de limiter un jeton d'API à la lecture ou à un projet, il a tous mes droits"
+  },
+  {
+    "id": "FB-0315",
+    "channel": "intake",
+    "theme": "mcp_server",
+    "theme_label": "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées",
+    "signal": null,
+    "kind": "bug",
+    "expected_outcome": "bug_triage",
+    "backlog_match": null,
+    "flags": [],
+    "account_id": "ACC-27",
+    "account_name": "Talvenda",
+    "industry": "Éditeur SaaS RH (scale-up)",
+    "segment": "enterprise",
+    "plan": "enterprise",
+    "author": {
+      "name": "Sonia Benhamou",
+      "email": "sonia.benhamou@talvenda.test",
+      "role": "Engineering manager",
+      "persona": "adrien",
+      "internal": false
+    },
+    "days_ago": 2,
+    "time": "12:59",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "length_band": "l",
+    "words": [
+      140,
+      260
+    ],
+    "facts": [
+      "les tâches créées par l'assistant via le serveur MCP arrivent avec les accents remplacés par des caractères illisibles"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Accents illisibles sur les tâches créées via MCP",
+    "body": "Contexte : plusieurs de nos équipes de développement utilisent depuis la 4.12 le serveur MCP pour que leur assistant IA crée les tâches de suivi à la sortie des rituels d'équipe (rétrospectives, revues de sprint). Le principe fonctionne et l'adoption a été rapide.\n\nConstaté : les tâches créées par l'assistant via le serveur MCP arrivent dans Cadenza avec les caractères accentués remplacés par des signes illisibles. Les « é », « è », « à » et « ç » deviennent des suites de symboles, dans le titre comme dans la description. Les mêmes contenus saisis directement dans l'interface s'affichent correctement, donc le problème semble se situer dans ce qui transite par le serveur MCP.\n\nImpact : nos tâches sont rédigées en français, donc quasiment toutes sont touchées. Il faut les reprendre une par une à la main, ce qui annule le gain attendu et fait perdre du temps à chaque équipe après chaque rituel. Certaines équipes commencent à revenir à la saisie manuelle.\n\nAttendu : les tâches créées via le serveur MCP conservent leurs accents, comme dans l'interface.\n\nJe peux fournir des exemples de tâches concernées si besoin.\n\nSonia Benhamou\nEngineering manager, Talvenda"
+  },
+  {
+    "id": "FB-0316",
+    "channel": "email",
+    "theme": "jira_import",
+    "theme_label": "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre",
+    "signal": null,
+    "kind": "feature_request",
+    "expected_outcome": "match:BL-27",
+    "backlog_match": "BL-27",
+    "flags": [],
+    "account_id": "ACC-06",
+    "account_name": "Éditions Pivoine",
+    "industry": "Édition",
+    "segment": "mid",
+    "plan": "business",
+    "author": {
+      "name": "Mathilde Garnier",
+      "email": "mathilde.garnier@editions-pivoine.test",
+      "role": "Responsable de fabrication",
+      "persona": null,
+      "internal": false
+    },
+    "days_ago": 2,
+    "time": "20:44",
+    "sentiment": -0.1,
+    "urgency": 3,
+    "length_band": "m",
+    "words": [
+      60,
+      140
+    ],
+    "facts": [
+      "les sous-tâches importées arrivent comme des tâches indépendantes, détachées de leur tâche parente",
+      "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
+    ],
+    "comment_on": null,
+    "comment_on_title": null,
+    "subject": "Sous-tâches perdues à l'import Asana",
+    "body": "Bonjour Inès,\n\nNous préparons le passage de tout le service fabrication sur Cadenza et l'import de nos projets Asana nous arrête : chaque sous-tâche arrive comme une tâche indépendante, détachée de sa tache parente. Pour un livre, la fiche titre regroupe la mise en page, les corrections, le BAT et l'impression ; une fois importées, ces étapes flottent seules dans le projet et on ne sait plus à quel titre elles appartiennent.\n\nTant que cet historique n'est pas repris correctement, les équipes ne peuvent pas basculer. Il nous faudrait un import qui garde les sous-tâches rattachées à leur parent. Est-ce prévu ?\n\nMerci,\nMathilde Garnier\nResponsable de fabrication, Éditions Pivoine"
   }
 ]

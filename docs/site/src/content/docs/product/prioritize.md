@@ -4,8 +4,8 @@ description: "Block 2 (in progress): RICE, value/effort and MoSCoW computed by c
 ---
 
 :::note[In progress]
-The **computation** (T5.1) and **the model steps** (T5.2: Impact, MoSCoW proposal, explanation) are built and
-measured. Still to come: storing the scores, the PO's corrections and the prioritization screen.
+The **computation** (T5.1), **the model steps** (T5.2: Impact, MoSCoW proposal, explanation), **the saved
+ranking and the PO's corrections** (T5.3) are built and measured. Still to come: the full prioritization screen.
 :::
 
 ## What the model does (built)
@@ -112,8 +112,17 @@ the time SSO, proposed as *Must* for 13 points, no longer fit. By placing *Must*
 
 - The « Pourquoi ? » (*Why?*) drawer shows every factor with its inputs: the accounts, the channels, the agreement
   rate, the Impact level and its citations, the source of the effort, the excluded feedback and why.
-- The PO will be able to correct any factor: since everything is code, the ranking is recomputed **instantly,
-  without a model call**, and the correction is recorded as coming from the PO.
+- **The model judges once, code re-ranks at will (built).** A prioritize run (about 140 s on the local model
+  for 17 requests) saves each judgment: Impact level and why, effort size, MoSCoW ceiling, explanation. The
+  ranking is then rebuilt by code from those judgments and the current feedback, in a few milliseconds.
+- **The PO corrects the model's inputs, not code's counts (built).** Impact level, effort in story points and
+  the MoSCoW ceiling can be changed, with a note; the ranking is recomputed **instantly, without a model call**,
+  and the correction is kept as coming from the PO, next to the model's. Reach and Confidence are counted from
+  the feedback and change only with it. A Must chosen by the PO still goes through the capacity rule.
+- **An explanation is never silently wrong.** It was written for the run's ranking: when a correction or a lens
+  moves an item, its explanation is marked as describing the previous ranking.
+- Measured: correcting the SSO effort to 3 points moved it from 7th to 2nd, and freed Must budget so that the
+  Slack request went from Could to Should, as the capacity rule says.
 - A **strategic lens** reweights the segments: *Croissance enterprise* (Enterprise growth: enterprise accounts × 1.6,
   small businesses / SMBs × 0.8) or *Rétention SMB* (SMB retention: small businesses / SMBs × 1.5, enterprise
   accounts × 0.8).

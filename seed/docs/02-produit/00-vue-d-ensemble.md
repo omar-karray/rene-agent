@@ -38,6 +38,7 @@ Chaque module porte un statut :
 | Administration et facturation | disponible | Administration et facturation |
 | Recherche | disponible | Recherche |
 | Prise en main | partiel | Prise en main |
+| API, webhooks et serveur MCP | disponible | API, webhooks et serveur MCP |
 
 Aucun module du catalogue n'a aujourd'hui le statut « absent ». Les fonctions manquantes sont décrites dans les
 limites connues de chaque module.

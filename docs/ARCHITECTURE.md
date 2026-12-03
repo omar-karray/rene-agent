@@ -177,7 +177,7 @@ collect_candidates → compute_evidence_metrics (code) → llm_assess (per item)
 - PO overrides (any factor, or the weights) re-rank **instantly without an LLM call**; the override is stored as `source=po`.
 - `explain` → 3–5 sentence rationale per item: the top evidence, the trade-off, and what would change the ranking.
 
-Built in T5.2 (`app/graphs/prioritize.py`, ADR-034): `collect_candidates → select_evidence → llm_assess → score → propose_moscow → moscow → explain` (persist: T5.3).
+Built in T5.2 (`app/graphs/prioritize.py`, ADR-034): `collect_candidates → select_evidence → llm_assess → score → propose_moscow → moscow → explain → save_scores` (T5.3, ADR-039: the judgments are saved as agent `score` rows; `GET /prioritize` re-ranks them by code with the PO's overrides and any lens, `app/graphs/prioritize_ranking.py`; overrides are Impact level, Effort points and the MoSCoW ceiling, never Reach or Confidence).
 - `select_evidence` (code): at most 8 scorable, unflagged evidence items per candidate, one per account in turn; a bug cluster or a request with no scorable evidence gets no model call.
 - `llm_assess`: one call per candidate → Impact level + justification + citations (block indices, mapped to feedback ids by code) + T-shirt effort anchored on the reference stories; story points win when they exist.
 - `score` and `moscow` are `scoring.py`; `propose_moscow` (one call per item) reads no customer text, only the request, the justification and the code's facts. Its proposal is a ceiling.
@@ -251,8 +251,9 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 | GET  | `/feedback?channel&theme&kind&segment&q` | Explore |
 | GET  | `/themes?period=` | Themes + trend series + spike flags |
 | GET  | `/features` | Feature requests with evidence |
-| POST | `/prioritize` `{framework, weights, capacity}` | Score / rank |
-| PATCH| `/features/{id}/score` | PO override |
+| POST | `/prioritize/run?lens=` | Run the model's judgments in the background: 202 + `run_id`, 409 while a run or an analysis runs (T5.3) |
+| GET  | `/prioritize?lens=` | The ranking now, re-ranked by code from the last run's judgments and the PO's overrides, no model call (T5.3) |
+| PATCH| `/features/{id}/score?lens=` | PO override of Impact level, Effort points, MoSCoW ceiling, note (`null` clears); answers with the new ranking (T5.3) |
 | POST | `/stories/draft` `{feature_id}` | Start `stories` graph → stops at interrupt |
 | POST | `/stories/{id}/resume` `{action: approve|edit|reject, payload}` | Resume the thread |
 | POST | `/chat` | SSE stream (LangGraph `astream_events`) |

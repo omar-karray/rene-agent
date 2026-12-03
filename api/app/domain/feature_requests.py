@@ -246,3 +246,17 @@ def fold_by_backlog(
         else:
             kept[holder] = kept[holder].with_evidence(d.evidence)
     return list(kept.values()), additions
+
+
+def matched_ref(backlog_match: Mapping[str, object] | None) -> str | None:
+    """The reference ("CAD-7") of the work item a stored backlog check matched (`feature_match.BacklogMatch`
+    as JSON, read as a mapping so that any reader can use it); the work item's id when its reference is
+    missing; None for a new need or an unchecked request."""
+    if not backlog_match or not backlog_match.get("work_item_id"):
+        return None
+    item_id = backlog_match["work_item_id"]
+    shortlist = backlog_match.get("shortlist")
+    for item in shortlist if isinstance(shortlist, list) else []:
+        if isinstance(item, Mapping) and item.get("id") == item_id and item.get("ref"):
+            return str(item["ref"])
+    return str(item_id)

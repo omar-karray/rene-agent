@@ -18,19 +18,21 @@ from app.domain.scoring import ScoringRules
 from app.domain.vocabulary import Segment
 
 FIBONACCI_POINTS = {1, 2, 3, 5, 8, 13, 21}
-EXPECTED_ACCOUNTS = 40
-EXPECTED_SEGMENT_SPLIT = {"enterprise": 6, "mid": 12, "smb": 22}
+EXPECTED_ACCOUNTS = 43
+EXPECTED_SEGMENT_SPLIT = {"enterprise": 6, "mid": 14, "smb": 23}
 EXPECTED_PERSONAS = 6
-EXPECTED_BACKLOG_ITEMS = 25
+EXPECTED_BACKLOG_ITEMS = 27
 EXPECTED_REFERENCE_STORIES = 5
 MUST_MAX_SHARE = 0.6  # PLAN D9: Must never takes more than 60 % of the capacity
-MATCH_TARGETS = ("BL-06", "BL-07")  # planted signals #5 and #4 must match these existing items
+# Themes matched to existing items: planted signals #5 and #4, then wave 2 (API tokens, Jira/Asana import).
+MATCH_TARGETS = ("BL-06", "BL-07", "BL-26", "BL-27")
 # Planted signals that must be discovered as NEW: no backlog title may already cover them.
 MUST_BE_ABSENT = {
     "SSO / SAML": re.compile(r"\b(sso|saml)\b", re.I),
     "Gantt PDF export": re.compile(r"\bpdf\b", re.I),
     "Microsoft Teams": re.compile(r"\bteams\b", re.I),
     "offline mode": re.compile(r"hors[ -]ligne|offline", re.I),
+    "Bitbucket / Azure DevOps": re.compile(r"bitbucket|azure devops", re.I),
 }
 
 
@@ -348,6 +350,6 @@ def check_integrity(world: World) -> list[str]:
     by_id = {b.id: b for b in world.backlog}
     for target in MATCH_TARGETS:
         if target not in by_id or by_id[target].state != "backlog":
-            err(f"{target}: must exist in state 'backlog' (match target of a planted signal)")
+            err(f"{target}: must exist in state 'backlog' (match target of a theme)")
 
     return errors

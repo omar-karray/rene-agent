@@ -26,6 +26,13 @@ les jugements (impact, formulation), avec une grille et des citations.
 **ADR-008 · Validation humaine avant toute écriture dans le backlog.**
 Le PO reste le décideur ; l'agent propose et justifie.
 
+**ADR-039 · Le modèle juge une fois ; le code reclasse ; le PO corrige les entrées du modèle.**
+Un passage de priorisation enregistre chaque jugement du modèle ; le classement est ensuite recalculé par le code,
+instantanément, pour toute lentille stratégique et toute correction. Le PO corrige l'Impact, l'effort et le plafond
+MoSCoW ; la portée et la confiance sont comptées à partir des retours et ne changent qu'avec eux. Une explication
+écrite pour un autre classement est signalée. *Écarté :* rappeler le modèle à chaque changement (lent, et le
+classement bougerait au hasard).
+
 **ADR-038 · Une seule pause pour le PO, et l'identifiant externe de Plane contre les doublons.**
 Le graphe des stories s'arrête une fois, sur la story rédigée ; le PO la valide (modifiée ou non), la rejette ou en
 demande une autre. Le work item créé dans Plane porte un identifiant externe propre à la story : l'agent le cherche

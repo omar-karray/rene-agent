@@ -1,0 +1,186 @@
+"""`GET /themes` and `GET /features` (T4.5, T7.0): counts, quotes and the request link, on a fake reader."""
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.catalog_routes import (
+    FeatureRow,
+    MemberRow,
+    ThemeRow,
+    excerpt,
+    get_catalog_reader,
+)
+from app.domain.feature_requests import matched_ref
+from app.main import app
+
+GANTT = ThemeRow(id=1, label="Export PDF du Gantt", summary="Résumé.", user_problem="Envoyer le planning.")
+ANDROID = ThemeRow(id=2, label="Push Android", summary="Résumé.", user_problem="Être prévenu.")
+EMPTY = ThemeRow(id=3, label="Thème vide", summary="Résumé.", user_problem="Rien.")
+
+CAD_7 = {
+    "shortlist": [
+        {"id": "w-9", "ref": "CAD-9", "external_id": None, "title": "Autre", "similarity": 0.7},
+        {"id": "w-7", "ref": "CAD-7", "external_id": None, "title": "Export PDF", "similarity": 0.8},
+    ],
+    "floor": 0.5,
+    "work_item_id": "w-7",
+    "reason": "Même besoin.",
+}
+
+
+def member(theme: int, feedback: int, **fields: Any) -> MemberRow:
+    values: dict[str, Any] = {
+        "theme_id": theme,
+        "feedback_id": feedback,
+        "channel": "email",
+        "account_id": f"ACC-{feedback:02d}",
+        "segment": "mid",
+        "key_quote": f"citation {feedback}",
+        "text": f"texte {feedback}",
+        "suspicious": False,
+    }
+    return MemberRow.model_validate(values | fields)
+
+
+def feature(id: int, theme: int | None, **fields: Any) -> FeatureRow:
+    values: dict[str, Any] = {
+        "id": id,
+        "title": f"Demande {id}",
+        "description": "Description.",
+        "kind": "feature",
+        "status": "new",
+        "theme_id": theme,
+        "evidence_count": 2,
+        "backlog_match": None,
+    }
+    return FeatureRow.model_validate(values | fields)
+
+
+class FakeReader:
+    def __init__(self) -> None:
+        # In the reader's order: per theme, closest to the centroid first.
+        self.member_rows = [
+            member(1, 10, channel="intake", suspicious=True),  # the closest, but never quoted
+            member(1, 11, account_id="ACC-01", segment="enterprise"),
+            member(1, 12, account_id="ACC-01", channel="comment", key_quote=None, text="Bonjour " * 60),
+            member(1, 13, account_id=None, segment=None, channel="inapp"),
+            member(1, 14),
+            member(2, 20),
+            member(2, 21, channel="intake"),
+        ]
+        self.feature_rows = [
+            feature(1, 1, status="matched", backlog_match=CAD_7),
+            feature(2, 2, kind="bug"),
+            feature(3, None, evidence_count=1),
+        ]
+
+    async def themes(self) -> list[ThemeRow]:
+        return [GANTT, ANDROID, EMPTY]
+
+    async def members(self) -> list[MemberRow]:
+        return self.member_rows
+
+    async def features(self) -> list[FeatureRow]:
+        return self.feature_rows
+
+
+@pytest.fixture
+def reader() -> Iterator[FakeReader]:
+    fake = FakeReader()
+    app.dependency_overrides[get_catalog_reader] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_catalog_reader, None)
+
+
+def themes() -> list[dict[str, Any]]:
+    response = TestClient(app).get("/themes")
+    assert response.status_code == 200
+    body: list[dict[str, Any]] = response.json()
+    return body
+
+
+def test_themes_come_largest_first_with_their_counts(reader: FakeReader) -> None:
+    body = themes()
+
+    assert [t["id"] for t in body] == [1, 2, 3]
+    gantt = body[0]
+    assert (gantt["size"], gantt["accounts"]) == (5, 3)  # ACC-01 twice, one author of no account
+    assert gantt["channels"] == {"email": 2, "intake": 1, "comment": 1, "inapp": 1}
+    assert gantt["user_problem"] == "Envoyer le planning."
+    assert (body[2]["size"], body[2]["accounts"], body[2]["channels"], body[2]["quotes"]) == (0, 0, {}, [])
+
+
+def test_a_feedback_listed_twice_counts_once(reader: FakeReader) -> None:
+    reader.member_rows.append(member(2, 20))
+    assert themes()[1]["size"] == 2
+
+
+def test_quotes_skip_suspicious_feedback_and_keep_the_centroid_order(reader: FakeReader) -> None:
+    quotes = themes()[0]["quotes"]
+
+    assert [q["feedback_id"] for q in quotes] == [11, 12, 13]  # 10 is flagged, 14 is beyond three
+    assert quotes[0] == {
+        "feedback_id": 11,
+        "text": "citation 11",
+        "channel": "email",
+        "segment": "enterprise",
+    }
+    assert quotes[1]["text"].endswith("…") and len(quotes[1]["text"]) <= 201  # no key quote: an excerpt
+    assert quotes[2]["segment"] is None
+
+
+def test_nothing_about_the_author_is_returned(reader: FakeReader) -> None:
+    for theme in themes():
+        for quote in theme["quotes"]:
+            assert set(quote) == {"feedback_id", "text", "channel", "segment"}
+
+
+def test_each_theme_carries_its_request_and_its_plane_ref(reader: FakeReader) -> None:
+    body = themes()
+
+    assert body[0]["feature_request"] == {
+        "id": 1,
+        "title": "Demande 1",
+        "kind": "feature",
+        "status": "matched",
+        "matched_ref": "CAD-7",
+    }
+    assert body[1]["feature_request"]["kind"] == "bug"
+    assert body[2]["feature_request"] is None
+
+
+def test_features_list_every_request_with_its_kind(reader: FakeReader) -> None:
+    response = TestClient(app).get("/features")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [(f["id"], f["kind"], f["matched_ref"]) for f in body] == [
+        (1, "feature", "CAD-7"),
+        (2, "bug", None),
+        (3, "feature", None),
+    ]
+    assert body[2] == {
+        "id": 3,
+        "title": "Demande 3",
+        "description": "Description.",
+        "kind": "feature",
+        "status": "new",
+        "theme_id": None,
+        "evidence_count": 1,
+        "matched_ref": None,
+    }
+
+
+def test_matched_ref_falls_back_to_the_item_id() -> None:
+    assert matched_ref(None) is None
+    assert matched_ref(CAD_7 | {"work_item_id": None}) is None
+    assert matched_ref(CAD_7) == "CAD-7"
+    assert matched_ref(CAD_7 | {"shortlist": []}) == "w-7"
+
+
+def test_an_excerpt_is_cut_on_a_word() -> None:
+    assert excerpt("  court\n texte ") == "court texte"
+    assert excerpt("un deux trois", limit=8) == "un deux…"

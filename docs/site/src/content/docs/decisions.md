@@ -26,6 +26,12 @@ judgments (impact, wording), with a rubric and citations.
 **ADR-008 · Human approval before any write to the backlog.**
 The PO remains the decision-maker; the agent proposes and justifies.
 
+**ADR-039 · The model judges once; code re-ranks; the PO corrects the model's inputs.**
+A prioritize run saves each judgment of the model; the ranking is then rebuilt by code, instantly, for any
+strategic lens and any correction. The PO corrects Impact, effort and the MoSCoW ceiling; Reach and Confidence
+are counted from the feedback and change only with it. An explanation written for another ranking is flagged.
+*Rejected:* calling the model again on every change (slow, and the ranking would move by chance).
+
 **ADR-038 · One pause for the PO, and Plane's external id against duplicates.**
 The stories graph stops once, on the drafted story; the PO approves it (edited or not), rejects it or asks for
 another. The work item created in Plane carries an external id that belongs to the story: the agent looks it up

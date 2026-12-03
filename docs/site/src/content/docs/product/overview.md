@@ -33,6 +33,26 @@ The interface text is in French by default, with an English version. Five screen
 
 The header always shows **which model answered**, with the time and cost of each run.
 
+### The first three screens (simple version)
+
+Insights, Prioritization and User stories already work in a simple version, so the whole journey can be clicked
+through. Charts, trends, the « Pourquoi ? » drawer and the INVEST badges come later.
+
+- **Insights** lists the themes, largest first: the user problem, the number of feedback items, distinct accounts and
+  channels, the linked request (with its backlog ref when it matches an existing item, a « Bug : part en triage » badge
+  for a bug) and up to three quotes, the closest to the theme's centre first. A feedback item flagged as an attempt to
+  instruct the AI is never quoted, and no author name or e-mail is shown.
+- **Prioritization** shows the ranking table (Reach, Impact, Confidence, Effort, RICE, quadrant, MoSCoW with its
+  reason, flags). Each row opens onto the model's explanation (greyed out when the ranking has moved since), the detail
+  of each factor, and the PO's correction: Impact level, Effort in points and MoSCoW ceiling. A correction re-ranks at
+  once and is marked « PO »; it can be cleared. A strategy lens re-weights Reach. Bugs and requests that cannot be
+  ranked are listed below the table with the reason.
+- **User stories**: pick a request (bugs are listed but cannot be drafted), *Rédiger la story* (*Draft the story*, one
+  model call, about ten seconds), edit the words (title, the three-part sentence, 2 to 6 acceptance criteria, out of
+  scope, dependencies, open questions), then *Valider et envoyer dans Plane*, *Régénérer* or *Rejeter*. The persona
+  and the evidence are shown but cannot be edited. After approval the page shows the Plane ref (e.g. CAD-185). A story
+  can be reopened by its number.
+
 ## The application shell
 
 Every screen is displayed in the same shell, **in French by default, or in English**:
@@ -77,8 +97,9 @@ name follows the chosen language; the detail returned by the API stays in French
   (Impact, MoSCoW proposal, explanation).
 - **[Formalize](/product/formalize/)**: the story draft, the PO's approval and the push to Plane, checked
   on the running stack (exactly one work item created in Plane).
-- **The interface**: the application shell, the model badge and the system status.
+- **The interface**: the application shell, the model badge, the system status and the first three screens in
+  their simple version.
 
-Today these blocks are run through the API or from the command line. Still to come: the four working screens, trends
+Today these blocks are run through the API or from the command line. Still to come: the full working screens and Settings, trends
 and spikes, backlog matching, the INVEST critique and estimation, then a first complete end-to-end run, from
 collection to the work item in Plane, on the local model and on the cloud model.

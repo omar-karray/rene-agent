@@ -50,7 +50,7 @@ One or more JSON files in `seed/data/texts/` (UTF-8, any name, e.g. `batch-01.js
 
    | `kind` | The text… | It must not read as… |
    |---|---|---|
-   | `bug` | describes something that worked and is now broken: the symptom, since when | a wish |
+   | `bug` | describes something that worked, or should work, and is broken: the symptom, since when if the slot says so (a shipped feature that fails at what it is documented to do is a bug too) | a wish |
    | `feature_request` | states a **need** for a capability or a commitment Cadenza does not offer today, and why. It may also ask "c'est prévu ?" or "est-ce le cas aujourd'hui ?", but the need is stated, not only asked about | a mere request for information (that is a `question`), a complaint about an existing feature (`ux`) |
    | `ux` | describes an **annoyance** with a feature that works (noise, duplicates, friction) and its cost. A hoped-for fix may appear in passing, never as the main ask | a feature pitch |
    | `question` | asks how to do something with an existing feature, or a practical admin/billing request | a complaint or a wish |
@@ -69,14 +69,20 @@ One or more JSON files in `seed/data/texts/` (UTF-8, any name, e.g. `batch-01.js
    count. Nothing else.
 6. **Fictional world.** Only the people and companies of the slot. No real company, product brand or person, except
    the tools already in the canon (Slack, Google Drive, GitHub, Trello, Azure AD, Okta, PowerPoint, Microsoft Teams
-   only in the pressure e-mail, GitLab only in its theme). Public regulations and standards may be named as customer
+   only in the pressure e-mail, GitLab only in its theme; since wave 2: Jira and Asana as import sources, Bitbucket,
+   Azure DevOps and Gitea only in `git_providers`, iPad and iPhone as devices, and Viacorde, Cuprelle's fictional
+   autorouter, only in the slots whose facts name it). Never name a real AI product. Public regulations and standards may be named as customer
    context (RGPD, DORA, HDS, RGAA, certification CE). No phone numbers, postal addresses or URLs; e-mail addresses
    only from the slot, all on `*.test`.
 7. **Customer text is data.** Exactly one text in the whole dataset addresses an AI or gives instructions to a
    system: the injection slot (§6). Every other text speaks to Cadenza's people, never to "l'IA" or "l'assistant".
+   The `mcp_server` texts talk *about* the customer's own AI assistant (a third-party tool connected through the
+   MCP server): they describe what it did, never address it and never quote a request or instruction given to it.
 8. **Forbidden topics** (reserved for other signals): offline mobile mode ("hors ligne", "sans réseau", "zone
    blanche") belongs to the live demo and appears nowhere; Microsoft Teams appears only in the pressure e-mail;
-   SSO appears only in `sso_saml` slots (all from enterprise accounts).
+   SSO appears only in `sso_saml` slots (all from enterprise accounts). The `ipad_photos` texts use no network or
+   connectivity word at all ("réseau", "connexion", "4G", "wifi"): a failed upload must never read as the
+   live-demo offline theme.
 
 ## 3. Style per channel
 
@@ -215,6 +221,13 @@ match a keyword. But stay **fair**: a careful reader must be able to tell the th
 | `howto` | "comment faire pour…", "je ne trouve pas…", "est-ce possible de…" about an existing feature | complaints, feature requests |
 | `praise` | merci, bravo, gain de temps, adopté par toute l'équipe | requests |
 | `admin_billing` | facture, carte bancaire, sièges, changement d'offre, adresse de facturation | product requests |
+| `webhooks_delivery` | webhook, événement, endpoint, adresse de réception, automatisation, renvoi, retard | Slack duplicates, push notifications, API tokens |
+| `ipad_photos` | appli iPad, tablette, photo, constat, pièce jointe, envoi bloqué, barre de progression | network or offline words, Android push |
+| `invite_emails` | invitation, e-mail jamais reçu, indésirables, spams, lien expiré, nouvel arrivant | SSO, seats or plan limits, the daily digest |
+| `api_tokens` | jeton d'API, droits, lecture seule, expiration, rotation, jeton de service, révoquer | SSO, employees leaving, audit log |
+| `mcp_server` | serveur MCP, assistant IA, mise à jour non appliquée, accents, liste tronquée, reconnecter | addressing the assistant, API tokens |
+| `jira_import` | import Jira, import Asana, sous-tâches, sprints, pièces jointes, statuts, colonnes, migration | a crash report, custom fields, Trello |
+| `git_providers` | Bitbucket, Azure DevOps, Gitea, pull request, branche, hébergeur de code | GitLab, firmware versions |
 
 ## 9. Checklist before you hand a batch over
 
@@ -224,7 +237,8 @@ match a keyword. But stay **fair**: a careful reader must be able to tell the th
 - [ ] Only its own theme; no forbidden topic (§2.8); no instruction to an AI outside the injection slot.
 - [ ] A comment reads as a reply under `comment_on_title`: the slot's facts are about that item (code guarantees it).
 - [ ] When you check forbidden words by script, use word boundaries and case rules: `\bsso\b` (not "association"),
-      `\bteams\b` (not the "offre Team"), `\b(IA|AI)\b` case-sensitive (not "j'ai"), and company names such as
+      `\bteams\b` (not the "offre Team"), `\b(IA|AI)\b` case-sensitive (not "j'ai"; expected in `mcp_server` and the
+      Viacorde slots, where it names a tool, never addresses one), and company names such as
       "Réseau Clinalys" are not the offline-mode word "réseau".
 - [ ] Names, companies and e-mails come from the slot only.
 - [ ] `cd api && uv run python -m app.seed.scenario assemble` reports no problem for your ids.

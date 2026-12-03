@@ -311,7 +311,10 @@ class Evidence(Base):
 
 class Score(Base):
     """One scoring of a feature request in one framework. Factors are computed by code (`domain/scoring.py`);
-    the LLM only supplies Impact and the rationale. A PO override is a new row with `source=po`."""
+    the LLM only supplies Impact, the effort size, the MoSCoW ceiling and the rationale. An agent row belongs
+    to a prioritize run (`run_id`) and keeps the model's judgment in `details`, so code can re-rank without
+    the model (T5.3, `graphs/prioritize_ranking.py`). A PO override is a new row with `source=po` holding the
+    full override state in `details`; the agent's rows stay visible."""
 
     __tablename__ = "score"
 
@@ -331,6 +334,8 @@ class Score(Base):
     source: Mapped[ScoreSource] = mapped_column(choice(ScoreSource, "source"))
     provider: Mapped[str | None] = mapped_column(String(16))
     model: Mapped[str | None] = mapped_column(String(100))
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id"), index=True)  # agent rows: their run
+    details: Mapped[dict[str, Any] | None]  # agent: the model's judgment; po: the override (see docstring)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

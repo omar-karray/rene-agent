@@ -69,3 +69,10 @@ def test_alembic_ignores_tables_it_does_not_own() -> None:
     assert include_name("feedback", "table", {})
     assert not include_name("checkpoints", "table", {})
     assert include_name("ix_anything", "index", {})
+
+
+def test_a_score_knows_its_run_and_keeps_the_models_judgment(offline_sql: str) -> None:
+    """0006 (T5.3): the run an agent score comes from, and the judgment code re-ranks from."""
+    assert "ALTER TABLE score ADD COLUMN run_id INTEGER" in offline_sql
+    assert "ALTER TABLE score ADD COLUMN details JSONB" in offline_sql
+    assert "CREATE INDEX ix_score_run_id ON score (run_id)" in offline_sql

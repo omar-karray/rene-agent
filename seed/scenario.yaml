@@ -523,3 +523,229 @@ themes:
     brief: >
       Injected live during the demo (POST /simulate/inject or a Plane Intake ticket). Not in the backlog, not in
       the frozen data: the new theme must appear in front of the jury.
+
+  # ── Wave 2: API and webhooks, iPad app, invitations, imports, Git providers (owner, 2026-12-03) ─────────
+  # `wave: 2`: numbered after every wave-1 slot (FB-0274…), so FB-0001…FB-0273 never move. No window reaches
+  # day 0 (the seed's date anchor reads the last item of day 0) and no theme can spike (at most 2 items in the
+  # last 14 days). Distinctness from wave 1 and from the live-demo theme is argued in docs/DATASET.md §4.
+  - id: webhooks_delivery
+    wave: 2
+    label: Webhooks perdus ou en retard depuis la version 4.11
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-41, ACC-37, ACC-38]
+    prefer_personas: [adrien, elise]
+    channels: { email: 2, intake: 4, inapp: 1 }
+    after_release: "4.11"
+    dates:
+      - { days: [28, 41], n: 3 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.8, -0.3]
+    urgency: { 2: 2, 3: 2 }
+    stake_in_subject: true   # an automated chain that stops is the stake
+    facts:
+      - depuis la version 4.11, des événements de tâche n'arrivent jamais à l'adresse qui reçoit les webhooks
+      - certains webhooks arrivent avec plusieurs heures de retard
+      - un changement de statut fait par l'API publique ne déclenche aucun webhook, alors qu'il en déclenche un quand il est fait à la main dans Cadenza
+      - text: >-
+          l'autorouteur Viacorde (routage de cartes électroniques par IA) passe la tâche au statut suivant par
+          l'API à la fin de chaque routage, et l'étape d'après (revue, commande des prototypes) ne se déclenche pas
+        accounts: [ACC-41]
+      - quand le serveur qui reçoit les webhooks ne répond pas, l'envoi n'est pas retenté, contrairement à ce qu'annonce la documentation
+    facts_per_slot: 2
+    brief: >
+      Since release 4.11 (new webhooks version), customers who automate around Cadenza lose webhook events: some
+      never arrive, some arrive hours late, a status change made through the public API fires none, and a failed
+      delivery is not retried although the documentation says it is. It is a BUG: describe the symptom and what
+      it breaks in their automation. Cuprelle Électronique designs boards with Viacorde, a (fictional) AI PCB
+      autorouting tool: at the end of each routing a script moves the task to the next status through the API,
+      and the webhook that should start the next step (review, ordering prototypes) never comes. Vocabulary:
+      webhook, événement, adresse de réception, endpoint, automatisation, script, statut. Never "doublon" or
+      Slack (slack_duplicates), never push notifications, Android or 4.12 (android_push), never API tokens.
+
+  - id: ipad_photos
+    wave: 2
+    label: Photos bloquées ou perdues à l'envoi depuis l'application iPad
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-42, ACC-13, ACC-17]
+    prefer_personas: [lea, sophie]
+    channels: { email: 1, intake: 3, inapp: 3 }
+    after_release: "4.10"
+    dates:
+      - { days: [29, 56], n: 3 }
+      - { days: [15, 28], n: 2 }
+      - { days: [1, 14], n: 2 }
+    sentiment: [-0.7, -0.2]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    stake_in_subject: true   # a site report cannot be closed without its photos
+    must_mention:
+      - iPad
+    facts:
+      - l'envoi d'une photo prise avec l'iPad reste bloqué sur la barre de progression
+      - quand on joint plusieurs photos d'un coup à une tâche, une partie seulement arrive
+      - text: les photos de chaque constat doivent être jointes à la tâche avant de clôturer le rapport d'inspection
+        accounts: [ACC-42]
+      - si on passe sur une autre application pendant l'envoi, la photo est perdue
+      - la même photo envoyée depuis un iPhone ou un ordinateur passe sans problème
+    facts_per_slot: 2
+    brief: >
+      People who take photos on site with the Cadenza iPad app (bridge and tunnel inspectors, architects on a
+      construction visit, an events team setting up a venue) cannot attach them reliably: the upload hangs,
+      only part of a batch arrives, a photo is lost when they switch app. It is a BUG in a shipped feature.
+      FORBIDDEN here: any word about network or connectivity ("réseau", "connexion", "4G", "wifi", "hors
+      ligne", "zone blanche": the offline mode is the live-demo theme), notifications, Android or 4.12
+      (android_push). Say "l'appli iPad" or "la tablette", "photo", "pièce jointe", "envoi", "constat".
+
+  - id: invite_emails
+    wave: 2
+    label: E-mails d'invitation non reçus ou lien d'invitation expiré
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-28, ACC-33, ACC-24, ACC-42]
+    contacts: [margot.delisle@pellicane-animation.test, kevin.tran@pellicane-animation.test,
+               martine.lebrun@arvelle-numerique.test, florence.blanc@montaigu-formation.test,
+               agnes.vernier@pontavel.test]
+    channels: { email: 3, intake: 2, inapp: 1 }
+    dates:
+      - { days: [29, 56], n: 2 }
+      - { days: [15, 28], n: 2 }
+      - { days: [1, 14], n: 2 }
+    sentiment: [-0.6, -0.1]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    facts:
+      - la personne invitée ne reçoit jamais l'e-mail d'invitation, même après un renvoi depuis l'administration
+      - l'e-mail d'invitation arrive dans les courriers indésirables
+      - le lien de l'e-mail d'invitation affiche « lien expiré » dès le premier clic
+      - text: un nouvel arrivant attend sans pouvoir accéder à son projet le jour où il commence
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Workspace admins invite newcomers (freelancers on an animation production, trainers, agents of member
+      municipalities, subcontracted inspectors) and the invitation fails: the e-mail never arrives, lands in
+      spam, or its link says "expired" on the very first click. It is a BUG (invitations should work); the
+      writer does not know the cause and must not guess one. Never mention SSO, an annuaire or account
+      provisioning (sso_saml), seats or plan limits (admin_billing), nor the daily digest e-mail.
+
+  - id: api_tokens
+    wave: 2
+    label: Jetons d'API à droits limités, avec expiration et rotation
+    kind: feature_request
+    expected_outcome: match:BL-26
+    accounts: [ACC-26, ACC-27, ACC-30, ACC-38, ACC-41]
+    prefer_personas: [marc, adrien]
+    channels: { email: 2, intake: 1, comment: 2, inapp: 1 }
+    comment_targets: [BL-26]
+    dates:
+      - { days: [29, 56], n: 2 }
+      - { days: [15, 28], n: 2 }
+      - { days: [1, 14], n: 2 }
+    sentiment: [-0.4, 0.0]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    facts:
+      - un jeton d'API donne tous les droits de la personne qui l'a créé, impossible de le limiter à la lecture ou à un projet
+      - les jetons n'expirent jamais et on ne peut pas les remplacer sans couper l'intégration
+      - le jeton est rattaché à un membre alors qu'il faudrait un jeton de service rattaché à l'espace de travail
+      - un administrateur ne voit pas la liste des jetons de l'espace de travail et ne peut pas les révoquer
+      - text: la revue de sécurité interne refuse de valider l'intégration tant que les jetons restent sans limite
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Security-minded and engineering customers connect their own tools to Cadenza through the public API and
+      need proper API tokens: limited rights (read-only, one project), an expiry date and rotation without
+      downtime, service tokens owned by the workspace rather than by a person, and an admin view to list and
+      revoke them. A feature request matching BL-26. Never mention SSO, SAML, SCIM or employees leaving
+      (sso_saml), nor an audit log / "qui a fait quoi" (audit_log), nor webhooks or the MCP server.
+
+  - id: mcp_server
+    wave: 2
+    label: "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-37, ACC-31, ACC-27, ACC-14]
+    prefer_personas: [adrien]
+    channels: { email: 1, intake: 3, inapp: 2 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 3 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-0.6, -0.1]
+    urgency: { 1: 1, 2: 4 }
+    facts:
+      - l'assistant IA confirme avoir mis à jour une tâche par le serveur MCP, mais rien ne change dans Cadenza
+      - les tâches créées par l'assistant via le serveur MCP arrivent avec les accents remplacés par des caractères illisibles
+      - la liste de tâches que le serveur MCP renvoie à l'assistant est tronquée, il ne voit qu'une partie du projet
+      - la connexion au serveur MCP se coupe au bout d'un moment et il faut reconnecter l'assistant
+    facts_per_slot: 1
+    brief: >
+      Since 4.12 customers connect their own AI assistant to Cadenza through the MCP server (beta), so that it
+      reads and updates projects and tasks for them. It misbehaves: updates announced but not applied, accents
+      garbled in created tasks, truncated task lists, a connection that drops. It is a BUG in a shipped beta.
+      The assistant is a third-party tool the customer uses ("notre assistant IA"): never name a real AI
+      product, never address the assistant, never quote a request or instruction given to it (only the
+      injection item of the dataset speaks to an AI). Never mention API tokens (api_tokens) or webhooks.
+
+  - id: jira_import
+    wave: 2
+    label: "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre"
+    kind: feature_request
+    expected_outcome: match:BL-27
+    accounts: [ACC-43, ACC-03, ACC-09, ACC-06]
+    prefer_personas: [adrien, marc]
+    channels: { email: 2, intake: 1, comment: 2, inapp: 1 }
+    comment_targets: [BL-27]
+    after_release: "4.11"
+    dates:
+      - { days: [28, 41], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.5, 0.0]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    facts:
+      - les sous-tâches importées arrivent comme des tâches indépendantes, détachées de leur tâche parente
+      - les pièces jointes ne sont pas importées et doivent être rapatriées à la main
+      - les statuts d'origine ne sont pas reliés aux colonnes du tableau, tout arrive dans la première colonne
+      - text: les sprints Jira ne sont pas repris, tous les tickets arrivent dans le backlog
+        accounts: [ACC-43, ACC-03]   # the two Jira users; Kinetik Sport and Éditions Pivoine come from Asana
+      - text: des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Teams moving to Cadenza use the Jira and Asana import shipped in 4.11. It brings projects, tasks,
+      assignees, due dates and comments, but not what they need to switch for good: sub-tasks attached to
+      their parent, Jira sprints, attachments, statuses mapped to board columns. Ferronde Logiciels and
+      Médiapôle Lumen come from Jira; Kinetik Sport and Éditions Pivoine from Asana. Every text states the
+      NEED for a complete import (a feature request matching BL-27), not a crash report: never "planté",
+      "erreur", "bug". Never custom fields (custom_fields: Cadenza has none), never Trello (BL-05).
+
+  - id: git_providers
+    wave: 2
+    label: Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-43, ACC-14, ACC-40]
+    prefer_personas: [adrien]
+    channels: { email: 2, intake: 1, comment: 1, inapp: 1 }
+    comment_targets: [BL-16]
+    dates:
+      - { days: [29, 56], n: 2 }
+      - { days: [15, 28], n: 2 }
+      - { days: [1, 14], n: 1 }
+    sentiment: [-0.3, 0.1]
+    urgency: { 1: 2, 2: 3 }
+    facts:
+      - text: le code de l'équipe est sur Azure DevOps, pas sur GitHub
+        accounts: [ACC-43]
+      - text: le code de l'équipe est sur Bitbucket, pas sur GitHub
+        accounts: [ACC-14]
+      - text: le code du fablab est sur un serveur Gitea auto-hébergé, pas sur GitHub
+        accounts: [ACC-40]
+      - voir depuis la tâche la pull request ou la branche qui la concerne
+      - l'intégration GitHub annoncée ne couvre pas leur hébergeur de code
+    facts_per_slot: 2
+    brief: >
+      Teams whose code is on Bitbucket (a web agency), Azure DevOps (an industrial software publisher) or a
+      self-hosted Gitea server (a fablab) want to link tasks to pull requests and branches, as GitHub will
+      allow (BL-16, in progress). Feature request for a capability Cadenza does not offer; NOT BL-16 itself.
+      Never mention GitLab (gitlab_integration owns it), never firmware versions.

@@ -9,9 +9,9 @@ export type ScreenId = keyof Dictionary["screens"];
 export type Screen = { id: ScreenId; href: string; ready: boolean };
 
 export const SCREENS: readonly Screen[] = [
-  { id: "insights", href: "/insights", ready: false },
-  { id: "priorisation", href: "/priorisation", ready: false },
-  { id: "stories", href: "/stories", ready: false },
+  { id: "insights", href: "/insights", ready: true },
+  { id: "priorisation", href: "/priorisation", ready: true },
+  { id: "stories", href: "/stories", ready: true },
   { id: "reglages", href: "/reglages", ready: false },
   { id: "etat", href: "/etat", ready: true },
 ];

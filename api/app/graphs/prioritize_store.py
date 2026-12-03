@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import Account, Evidence, FeatureRequest, Feedback, Run
 from app.domain import scoring
+from app.domain.feature_requests import matched_ref
 
 GRAPH_NAME = "prioritize"
 
@@ -46,7 +47,7 @@ class CandidateSource(BaseModel):
     quotes: Mapping[str, str] = {}  # feedback id → its verbatim key quote (extraction), when it has one
     points: float | None = None  # story points of an estimated story (T6.3); None: the model sizes it
     unattributed: tuple[str, ...] = ()  # evidence with no account: shown to the PO, not scored
-    backlog: str | None = None  # the work item it matched (« CAD-7 Tâches récurrentes »), None: new
+    backlog: str | None = None  # the reference of the work item it matched (« CAD-7 »), None: new
 
     @model_validator(mode="after")
     def _texts_cover_evidence(self) -> "CandidateSource":
@@ -83,17 +84,6 @@ class EvidenceRow(BaseModel):
     suspicious: bool
     text: str
     quote: str
-
-
-def matched_ref(backlog_match: Mapping[str, Any] | None) -> str | None:
-    """« CAD-7 Tâches récurrentes » from a stored backlog check (`feature_match.BacklogMatch` as JSON; read as
-    a mapping here, since the analyze modules import this one)."""
-    if not backlog_match or not backlog_match.get("work_item_id"):
-        return None
-    for item in backlog_match.get("shortlist", []):
-        if item.get("id") == backlog_match["work_item_id"]:
-            return f"{item.get('ref', '')} {item.get('title', '')}".strip()
-    return str(backlog_match["work_item_id"])
 
 
 def candidate_of(

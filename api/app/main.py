@@ -17,12 +17,14 @@ from fastapi.responses import StreamingResponse
 
 from app import __version__
 from app.analysis_routes import router as analysis_router
+from app.catalog_routes import router as catalog_router
 from app.console import router as console_router
 from app.console_graphs import router as console_graphs_router
 from app.db.session import dispose_engine
 from app.health import router as health_router
 from app.ingest_routes import router as ingest_router
 from app.llm_routes import router as llm_router
+from app.prioritize_routes import router as prioritize_router
 from app.storage_routes import router as storage_router
 from app.stories_routes import close_stories_runtime
 from app.stories_routes import router as stories_router
@@ -47,7 +49,9 @@ app.include_router(analysis_router)
 app.include_router(console_router)
 app.include_router(console_graphs_router)
 app.include_router(ingest_router)
+app.include_router(prioritize_router)
 app.include_router(stories_router)
+app.include_router(catalog_router)
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}

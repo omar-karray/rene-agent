@@ -48,14 +48,40 @@ modules:
   - id: mobile
     name: Applications mobiles
     status: disponible
-    features: [iOS et Android, consultation et mise à jour des tâches, notifications push]
+    features:
+      - iOS et Android
+      - application iPad (v4.10)
+      - consultation et mise à jour des tâches
+      - photos prises avec l'appareil jointes aux tâches
+      - notifications push
     known_limits: ["Pas de mode hors ligne : l'application exige une connexion"]
 
   - id: integrations
     name: Intégrations
     status: partiel
-    features: [Slack (notifications), Google Drive (pièces jointes), GitHub (en cours, BL-16), import Trello (v4.11), API publique]
-    known_limits: [Pas d'intégration Microsoft Teams]
+    features:
+      - Slack (notifications)
+      - Google Drive (pièces jointes)
+      - GitHub (en cours, BL-16)
+      - import Trello (v4.11)
+      - import de projets Jira et Asana (v4.11) avec tâches, responsables, échéances et commentaires
+    known_limits:
+      - Pas d'intégration Microsoft Teams
+      - Pas d'intégration GitLab, Bitbucket ni Azure DevOps, ni avec un serveur Git auto-hébergé
+      - "Import Jira et Asana : sous-tâches importées comme tâches indépendantes, sprints et pièces jointes non repris, statuts non reliés aux colonnes (BL-27)"
+
+  - id: api
+    name: API, webhooks et serveur MCP
+    status: disponible
+    features:
+      - API REST publique (v2 depuis la v4.11)
+      - jetons d'API personnels créés depuis son profil
+      - webhooks sur les événements des tâches (création, changement de statut, commentaire), avec signature et nouvelles tentatives automatiques (v4.11)
+      - serveur MCP en bêta (v4.12) pour que les assistants IA des clients lisent et mettent à jour projets et tâches
+    known_limits:
+      - "Jetons d'API rattachés au membre qui les crée, avec tous ses droits, sans date d'expiration ni rotation (BL-26)"
+      - Pas de vue administrateur des jetons de l'espace de travail
+      - Serveur MCP en bêta, sans engagement de disponibilité
 
   - id: auth
     name: Authentification et sécurité
@@ -66,7 +92,7 @@ modules:
   - id: admin
     name: Administration et facturation
     status: disponible
-    features: [gestion des membres et rôles, facturation par siège, factures PDF]
+    features: [gestion des membres et rôles, invitation des membres par e-mail (lien à usage unique, valable 7 jours), facturation par siège, factures PDF]
     known_limits: [Pas de journal d'audit (BL-19), page de facturation à refondre (BL-12)]
 
   - id: search

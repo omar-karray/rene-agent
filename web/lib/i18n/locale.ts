@@ -76,3 +76,8 @@ export function formatDateTime(iso: string | null, locale: Locale, timeZone?: st
   if (Number.isNaN(date.getTime())) return null;
   return date.toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "medium", timeZone });
 }
+
+/** 12.345 → "12,3" (fr) or "12.3" (en), at most `digits` decimals; whole numbers stay whole. */
+export function formatNumber(value: number, locale: Locale, digits = 1): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: digits }).format(value);
+}

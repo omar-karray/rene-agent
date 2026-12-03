@@ -35,7 +35,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [x] **T5.1** `C` (`app/domain/scoring.py`, 100 % line + branch coverage; rules in `strategy.yaml` `scoring:`, validated by `world.py`; Effort in story points; MoSCoW budgets 60/80/100 % cumulative, LLM proposal = ceiling; suspicious and bug evidence excluded from every factor; values confirmed by the owner, ADR-031) `scoring.py`: reach, confidence, RICE, value/effort, MoSCoW capacity rule (code, D9). 100 % unit coverage.
 - [x] **T6.1** `C` (owner go, 2026-12-03; `app/domain/story.py`, `app/graphs/stories_draft.py`, `prompts/draft_story.md` v1; live: 11/11 personas as the scenario expects, all valid on the first attempt) `UserStory` schema, draft prompt (persona from evidence, Gherkin AC).
 - [x] **T6.4** `C` (`app/graphs/stories.py`, `stories_store.py`, `stories_routes.py`, 10 graph + 8 route tests; Plane idempotency by external id, ADR-038; live: story 1 drafted in 11.7 s (run 26), approved → CAD-185 (run 27), a second approval 409, one `po-copilot` item in Plane, `exports/stories/story-1.md` in storage) `interrupt()` alone in its node + `/stories/draft` + `/stories/{id}/resume` → idempotent `push_to_plane` + Markdown export to storage.
-- [ ] **T7.0** `C` Three bare pages: themes, ranking, story editor with *Valider*.
+- [x] **T7.0** `C` (agent; `app/catalog_routes.py` `GET /themes` + `GET /features` (T4.5 part), Insights / Priorisation / Stories pages on TanStack Query, every string in `lib/i18n` FR+EN; checked with headless screenshots on live data; the write paths (re-run, override, draft, approve) left for the owner's click-through) Three bare pages: themes, ranking, story editor with *Valider*.
 - [ ] **T9.5** `C` Replay provider keyed by `(graph, node, entity)` + `make record` (re-recorded at every gate).
 - [ ] **G1** `C` Exit: reset → seed → ingest → themes → ranking → story → approve → item in Plane, both providers. Dry run #1, slide storyboard v1, backup video v0.
 
@@ -60,11 +60,11 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **TT.3** `C` `single_account_pressure` detection + effect on Confidence + display (signal #8).
 - [ ] **TT.1** `C` PII redaction/restoration on the Mistral path + eval check on recorded payloads.
 - [x] **T5.2** `C` (owner go, 2026-12-03; agent build, lead review; `app/graphs/prioritize*.py`, prompts `assess_impact` / `propose_moscow` / `explain_score` v1, ADR-034; dry run on theme stand-ins `python -m app.graphs.prioritize --dry-run`, writes only the run log; live run 22: 30/30 calls valid, 103 s) `llm_assess` (Impact rubric + justification + citations), `moscow` node (LLM proposes, code enforces), `explain` node.
-- [ ] **T5.3** `C` `/prioritize`, `PATCH /features/{id}/score` (PO override, instant re-rank, no LLM).
+- [x] **T5.3** `C` (`graphs/prioritize_ranking.py` (pure re-rank), `prioritize_scores.py` (SQL), `save_scores` node, `app/prioritize_routes.py`, migration 0006, ADR-039; 10 ranking + 6 route tests; live run 28: 45 calls, 140 s, 15 judgments saved; `GET /prioritize` 36 ms; SSO effort override 7th → 2nd, cleared back) `/prioritize`, `PATCH /features/{id}/score` (PO override, instant re-rank, no LLM).
 - [ ] **TT.5** `P` Strategy lens (segment weights + Impact rubric) from an OKR seed file; BookStack source in Full (TS.6).
 - [ ] **T6.2** `C` INVEST critic + revise loop (max 2).
 - [ ] **T6.3** `C` Relative estimation against nearest estimated stories (= TR.4) + split suggestion > 13 pts. Golden state holds a story thread paused at `interrupt()`.
-- [~] **T4.5** `C` (`/analysis/run` + `/runs/{id}/trace` done: `app/analysis_routes.py`, background run, one at a time (409), run id at once (202); `/themes`, `/feedback` with T7.0, `/features` after T4.4) `/analysis/run` with SSE progress, `/themes`, `/feedback`, `/features`.
+- [~] **T4.5** `C` (`/analysis/run` + `/runs/{id}/trace` done: `app/analysis_routes.py`, background run, one at a time (409), run id at once (202); `/themes` and `/features` done with T7.0 (`app/catalog_routes.py`); `/feedback` open) `/analysis/run` with SSE progress, `/themes`, `/feedback`, `/features`.
 
 ## P4 — Product UX
 - [ ] **T7.1** `C` Insights screen (theme cards, sparkline, spike badge, quotes, drill-down).

@@ -1,9 +1,11 @@
-# Comptes clients de Cadenza (échantillon de 40 sur 1 240). Tous fictifs, domaines *.test.
+# Comptes clients de Cadenza (échantillon de 43 sur 1 240). Tous fictifs, domaines *.test.
 # Stockés : sièges, offre, prix contractuel (Enterprise uniquement). Calculés par le code : segment, MRR.
-# Répartition attendue par sièges : 6 enterprise (> 250), 12 mid (51-250), 22 smb (<= 50).
+# Répartition attendue par sièges : 6 enterprise (> 250), 14 mid (51-250), 23 smb (<= 50).
 # ACC-01..25 : comptes d'origine (rôles dans les signaux plantés : docs/DATASET.md §4).
 # ACC-26..40 : comptes ajoutés pour couvrir d'autres métiers (fintech, scale-up SaaS, matériel embarqué,
 # studios créatifs, santé, éducation, robotique, secteur public). Noms inventés, vérifiés par recherche web.
+# ACC-41..43 : comptes de la vague 2 (API et webhooks, application iPad, imports, hébergeurs Git). Aucun nouveau
+# grand compte : le thème SSO tire tous les comptes du segment enterprise, il ne doit pas bouger.
 
 accounts:
   # ── Grands comptes (offre Enterprise) ──────────────────────────────────────────
@@ -521,3 +523,49 @@ accounts:
     health: vert
     contacts:
       - { name: Rémi Gaudin, role: Animateur du fablab, email: remi.gaudin@fablab-rivetiere.test }
+
+  # ── Comptes ajoutés (ACC-41..43, vague 2) ─────────────────────────────────────
+  # Cuprelle conçoit ses cartes avec Viacorde, un outil (fictif) de routage automatique de cartes par IA : à la fin
+  # de chaque routage, un script passe la tâche Cadenza au statut suivant par l'API, et les webhooks de Cadenza
+  # doivent déclencher l'étape d'après (revue, commande des prototypes).
+  - id: ACC-41
+    name: Cuprelle Électronique
+    domain: cuprelle.test
+    industry: Électronique (conception de cartes pour capteurs industriels)
+    city: Besançon
+    plan: team
+    seats: 38
+    customer_since: 2024-11
+    health: orange
+    contacts:
+      - { name: Nathan Ollivier, role: Responsable de programme hardware, persona: elise, email: nathan.ollivier@cuprelle.test }
+      - { name: Jade Perret, role: Ingénieure outillage et automatisation de la conception, persona: adrien, email: jade.perret@cuprelle.test }
+
+  # Pontavel inspecte des ponts, tunnels et murs de soutènement ; ses techniciens joignent sur place, depuis
+  # l'application iPad, les photos de chaque constat à la tâche d'inspection.
+  - id: ACC-42
+    name: Pontavel Inspection
+    domain: pontavel.test
+    industry: Inspection et maintenance d'ouvrages d'art
+    city: Clermont-Ferrand
+    plan: business
+    seats: 140
+    customer_since: 2025-04
+    health: orange
+    contacts:
+      - { name: Malik Benaïssa, role: Technicien d'inspection, persona: lea, email: malik.benaissa@pontavel.test }
+      - { name: Agnès Vernier, role: Responsable des opérations, email: agnes.vernier@pontavel.test }
+
+  # Ferronde quitte Jira pour Cadenza ; son code est sur Azure DevOps.
+  - id: ACC-43
+    name: Ferronde Logiciels
+    domain: ferronde.test
+    industry: Éditeur de logiciels de supervision industrielle
+    city: Mulhouse
+    plan: business
+    seats: 95
+    customer_since: 2026-08
+    health: vert
+    contacts:
+      - { name: Thomas Guérin, role: Engineering manager, persona: adrien, email: thomas.guerin@ferronde.test }
+      - { name: Nadège Poulain, role: Responsable PMO, email: nadege.poulain@ferronde.test }

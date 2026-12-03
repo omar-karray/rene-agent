@@ -85,7 +85,7 @@ def test_anchor_reads_the_clock_in_the_dataset_time_zone(items: list[FeedbackIte
 
 def test_channels_are_listed_oldest_first(items: list[FeedbackItem], dates: dict[str, datetime]) -> None:
     emails = load.on_channel(items, "email", dates)
-    assert len(emails) == 98
+    assert len(emails) == sum(i.channel == "email" for i in items) == 111  # 98 in wave 1, 13 in wave 2
     assert [dates[e.id] for e in emails] == sorted(dates[e.id] for e in emails)
 
 
@@ -95,7 +95,7 @@ def test_channels_are_listed_oldest_first(items: list[FeedbackItem], dates: dict
 def test_accounts_are_the_canon_with_derived_segment_and_mrr() -> None:
     rows = {r["id"]: r for r in load.account_rows(load_world(default_seed_dir() / "world"))}
 
-    assert len(rows) == 40
+    assert len(rows) == 43
     assert [r["segment"] for r in rows.values()].count("enterprise") == 6
     assert rows["ACC-01"] == {
         "id": "ACC-01",
@@ -107,7 +107,7 @@ def test_accounts_are_the_canon_with_derived_segment_and_mrr() -> None:
         "seats": 1200,
     }
     assert rows["ACC-05"]["mrr"] == 180 * 19  # Business: seats x price per seat
-    assert len({r["domain"] for r in rows.values()}) == 40  # one domain per account: ingest matches on it
+    assert len({r["domain"] for r in rows.values()}) == len(rows)  # one domain each: ingest matches on it
 
 
 def test_accounts_insert_keeps_existing_rows_and_reports_the_new_ones() -> None:
@@ -129,10 +129,11 @@ async def test_storage_drops_each_inapp_comment_once(
     first = await load.seed_storage(storage, items, dates)
     again = await load.seed_storage(storage, items, dates)
 
-    assert (first.created, first.kept) == (51, 0)
-    assert (again.created, again.kept) == (0, 51)
-    drop = (tmp_path / "drops" / "inapp" / "FB-0273.json").read_text(encoding="utf-8")
-    assert set(load.inapp_drop(items[-1], dates[items[-1].id])) == {
+    inapp = [i for i in items if i.channel == "inapp"]
+    assert (first.created, first.kept) == (len(inapp), 0)
+    assert (again.created, again.kept) == (0, len(inapp))
+    drop = (tmp_path / "drops" / "inapp" / f"{inapp[-1].id}.json").read_text(encoding="utf-8")
+    assert set(load.inapp_drop(inapp[-1], dates[inapp[-1].id])) == {
         "id",
         "submitted_at",
         "account",
@@ -197,7 +198,8 @@ async def test_mailpit_sends_only_missing_mail(
     first = await load.seed_mailpit(mailpit, settings, items, dates)
     again = await load.seed_mailpit(mailpit, settings, items, dates)
 
-    assert (first.created, first.kept, again.created, again.kept) == (98, 0, 0, 98)
+    emails = sum(i.channel == "email" for i in items)
+    assert (first.created, first.kept, again.created, again.kept) == (emails, 0, 0, emails)
     assert {m["To"] for m in sent} == {"support@cadenza.test"}
     assert mailpit_module.support_query("support@cadenza.test").startswith("to:support@cadenza.test")
 
@@ -213,8 +215,10 @@ async def test_plane_seeds_backlog_intake_and_comments_then_nothing(
     calls = plane.calls
     again = await load.seed_plane(plane, backlog, items, dates)
 
-    assert [(o.created, o.kept) for o in first] == [(25, 0), (79, 0), (45, 0)]
-    assert [(o.created, o.kept) for o in again] == [(0, 25), (0, 79), (0, 45)]
+    counts = [len(backlog), *(sum(i.channel == c for i in items) for c in ("intake", "comment"))]
+    assert counts == [27, 94, 50]  # wave 2 added BL-26, BL-27, 15 tickets and 5 comments
+    assert [(o.created, o.kept) for o in first] == [(n, 0) for n in counts]
+    assert [(o.created, o.kept) for o in again] == [(0, n) for n in counts]
     assert plane.calls == calls  # the second run wrote nothing
     assert plane.project and plane.project.identifier == "CAD" and plane.project.intake_view
 

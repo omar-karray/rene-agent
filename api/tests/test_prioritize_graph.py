@@ -290,7 +290,9 @@ async def test_a_run_scores_ranks_and_explains_every_feature_with_its_evidence()
         "propose_moscow",
         "moscow",
         "explain",
+        "save_scores",
     ]
+    assert stats["saved"] == 0  # no scores store in the context: a dry run saves nothing
     assert "Retour" not in json.dumps(stats)  # the run log keeps no customer text
     assert "android Notifications Android: bug_triage (no model call)" in render_report(report)
 
