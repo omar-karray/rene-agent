@@ -11,7 +11,7 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup prereqs env bootstrap wait status doctor llm-check \
+.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check \
         up down restart ps logs build \
         plane-password \
         test lint \
@@ -54,6 +54,10 @@ status: ## Health of every service, URLs, Plane config, .env keys (values never 
 
 doctor: status ## Alias of status
 
+console: ## Open the developer console (live architecture, dataset review, tasks, journal, plan)
+	@url=http://copilot.localhost/console; echo "Console: $$url"; \
+	command -v open >/dev/null && open "$$url" || { command -v xdg-open >/dev/null && xdg-open "$$url" >/dev/null 2>&1; } || true
+
 ##@ Stack
 
 up: env ## Build and start the whole stack (docker compose up -d --build)
@@ -81,10 +85,13 @@ plane-password: ## Set the Plane admin password interactively (Plane's reset_pas
 	echo "Resetting the Plane password of $$email (keep PLANE_ADMIN_PASSWORD in .env in sync if you change it)"; \
 	$(COMPOSE) exec plane-api python manage.py reset_password "$$email"
 
-##@ LLM
+##@ Connectors (checked from inside copilot-api)
 
 llm-check: ## From inside copilot-api: health of every provider + one real structured call on the active one
 	$(COMPOSE) exec copilot-api python -m app.core.llm
+
+storage-check: ## From inside copilot-api: health of both storage backends + a put/get/list/delete round trip
+	$(COMPOSE) exec copilot-api python -m app.core.storage
 
 ##@ Development
 

@@ -31,6 +31,7 @@ volumes:
   plane-proxy-config:
   plane-proxy-data:
   copilot-replay:        # recorded LLM answers, the `replay` provider (demo fallback)
+  copilot-storage:       # files of the `local` storage backend (fallback when silo is not used)
 
 x-traefik-net: &traefik-net "traefik.docker.network=po-copilot_default"
 
@@ -205,6 +206,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${PG_USER:-copilot}:${PG_PASSWORD}@postgres:5432/${PG_DB:-copilot}
       MAILPIT_URL: http://mailpit:8025
+      REPO_DIR: /repo
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
     depends_on:
@@ -213,6 +215,11 @@ services:
       silo-init: { condition: service_completed_successfully }
     volumes:
       - copilot-replay:/app/var/replay
+      - copilot-storage:/data/storage   # `local` storage backend (fallback; s3 = silo)
+      # console (/console/*): project docs and dataset read-only; only the review verdicts are writable
+      - ./docs:/repo/docs:ro
+      - ./seed:/repo/seed:ro
+      - ./seed/review:/repo/seed/review
     networks: [default, plane]           # reaches Plane (proxy, webhooks from plane-worker)
     labels:
       - traefik.enable=true

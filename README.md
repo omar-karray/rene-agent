@@ -24,6 +24,7 @@ First run: ~10 minutes, mostly image downloads. Details: [`docs/PLANE.md`](docs/
 | URL | Service |
 |---|---|
 | http://copilot.localhost | PO Copilot UI (`/api/*` → API) |
+| http://copilot.localhost/console | Developer console (English, local only): live architecture, dataset review, tasks, journal, plan (`make console`) |
 | http://mail.localhost | Mailpit (e-mail channel; Plane's own mails are tagged `plane`) |
 | http://plane.localhost | Plane (the SaaS's backlog), admin console at `/god-mode/` |
 | http://storage.localhost | Silo console (S3 storage) |

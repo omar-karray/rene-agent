@@ -10,11 +10,12 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [x] **T0.1** `C` Git repo, layout (`api/ web/ seed/ evals/ infra/ scripts/ docs/`), Makefile (honest stubs), `.env.example`, `make env` (secrets), README; docs synced with PLAN v2.1.
 - [x] **T0.2** `C` Core compose: Traefik ≥ v3.6.1 (only entry point, `*.localhost`), postgres+pgvector (DBs copilot/prefect), mailpit, copilot-api stub (`/health`, `/debug/sse`), copilot-web stub. Pinned tags, healthchecks. Check: every URL answers, SSE streams through Traefik.
 - [x] **T0.3 / S1** `C` Plane spike: pinned release in the stack (plane-db pg15, migrator, api, worker, beat, web, space, admin, live, proxy, valkey, rabbitmq), no bucket. `docs/PLANE.md` (admin, workspace `cadenza`, API key). Prove by script: project, work item, intake, comment; **rate limit**; **backdating**; **webhook to `copilot-api` incl. Intake**. Fallbacks named; Plane fails in 1.5 d → Vikunja ADR.
-- [ ] **S2** `C` `Storage` interface (`s3`, `local`, runtime switch, best-effort writes), round-trip against silo from the api container (R2 = same backend, other endpoint).
+- [x] **S2** `C` (`app/core/storage.py`, `make storage-check`; `copilot-storage` volume to add to T9.4) `Storage` interface (`s3`, `local`, runtime switch, best-effort writes), round-trip against silo from the api container (R2 = same backend, other endpoint).
 - [x] **S3** `C` (GO for live local stories; `reasoning_effort="none"`; unreachable host fails in ~3 s; embeddings = embeddinggemma-300m; cloud = `mistral-medium-2604`) LLM spike: structured output (`json_schema`) local (Mac mini) + Mistral, throughput, unreachable-host behaviour; choose the embeddings model and the dated Mistral id; go/no-go for live local stories.
 - [ ] **S4** `C` Docs site: Starlight in `docs/site/` (FR), block pages, docs lint, Cloudflare Pages Git integration.
-- [ ] **T0.4** `C` FastAPI skeleton grows: settings (pydantic-settings), `/health` checking db, storage, mailpit, plane, LM Studio, Mistral.
-- [ ] **T0.5** `C` Next.js skeleton grows: shadcn, layout with nav + header model badge, API client, health page.
+- [~] **T0.4** `C` (settings done; live probes of every dependency exist in `/system/overview` for the console; `/health` itself is still liveness only) FastAPI skeleton grows: settings (pydantic-settings), `/health` checking db, storage, mailpit, plane, LM Studio, Mistral.
+- [~] **T0.5** `C` (shadcn + TanStack Query + console API client done in TC.1; product layout, header model badge and French health page still open) Next.js skeleton grows: shadcn, layout with nav + header model badge, API client, health page.
+- [x] **TC.1** `C` Developer console at `/console` (English, local only, no public docs page): live architecture overview (`/system/overview`), dataset review for T2.2 (`seed/review/decisions.json`), tasks, journal, plan & docs (whitelisted, never the brief). `make console`, URL in `make status`.
 - [x] **TB.0** `C` One-command reviewer setup: `make setup` (prereqs → env + up → wait → bootstrap → status), idempotent `make bootstrap` (Plane admin, workspace, API key, webhook, SMTP → Mailpit, no click), `make status`, `plane-password`, `clean`, guarded `nuke`. Verified live + from zero (journal).
 - [ ] **TB.1** `C` Free-agent baseline (½ d): one ReAct agent on 10 seed items, JSON validity and failures measured.
 
@@ -40,7 +41,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **T2.2** `C` `seed/labels.json` derived from the slots by code; **owner reads every generated text** (fix / reject), outcome in the journal.
 - [ ] **T2.3** `C` `seed_mailpit.py` (dates over 8 weeks), `seed_plane.py` (rate-limit aware), `seed_storage.py`. `make seed`, idempotent.
 - [ ] **T9.1** `C` `evals/run.py` v1: theme recall, kind accuracy, JSON validity, latency, cost → `evals/report.md`, both providers.
-- [ ] **T9.4** `C` `make demo-bake` / `make demo-reset` (< 3 min): copilot + plane-db + prefect dumps, Plane valkey flush + restart, Mailpit volume, storage golden prefix, `DEMO_NOW`.
+- [ ] **T9.4** `C` `make demo-bake` / `make demo-reset` (< 3 min): copilot + plane-db + prefect dumps, Plane valkey flush + restart, Mailpit volume, storage golden prefix (silo `po-copilot` bucket + the `copilot-storage` volume of the `local` backend), `DEMO_NOW`.
 - [ ] **T9.6** `C` GitHub Actions (lint + test), badge.
 - [ ] **TH.1** `C` (human) 30-min conversation with a real PO: validate pains and the time figures.
 

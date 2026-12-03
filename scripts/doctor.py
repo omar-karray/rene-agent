@@ -28,6 +28,7 @@ MIN_MEMORY_GB = 12  # Plane + our stack; 16 GB recommended
 URLS = [  # (label, Host header, path): everything goes through Traefik on 127.0.0.1:80
     ("PO Copilot UI", "copilot.localhost", "/"),
     ("PO Copilot API", "copilot.localhost", "/api/health"),
+    ("Dev console", "copilot.localhost", "/console"),
     ("Mailpit", "mail.localhost", "/"),
     ("Plane", "plane.localhost", "/"),
     ("Plane god-mode", "plane.localhost", "/god-mode/"),

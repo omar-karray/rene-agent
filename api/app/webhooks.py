@@ -61,6 +61,11 @@ async def receive_plane_webhook(
     return {"status": "accepted"}
 
 
+def last_delivery() -> dict[str, Any] | None:
+    """The most recent Plane delivery since the API started, if any (shown in the console)."""
+    return _deliveries[0] if _deliveries else None
+
+
 @router.get("/debug/webhooks")
 async def recent_webhooks() -> list[dict[str, Any]]:
     """Most recent Plane deliveries first (in-memory, lost on restart)."""

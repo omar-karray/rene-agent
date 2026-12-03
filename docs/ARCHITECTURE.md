@@ -203,6 +203,8 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async).
 | *    | `/mcp` | PO Copilot MCP server (FastMCP, streamable HTTP) |
 | POST | `/simulate/inject` `{signal, count, segment}` | Live demo injection from hand-written templates (PLAN D7) |
 | GET  | `/health` | api, db, storage (s3), mailpit, plane, lmstudio, mistral reachability |
+| GET  | `/health/storage` | Both storage backends (S3 `HeadBucket`, local directory writable) and the active one |
+| PUT  | `/storage/active` `{backend: s3\|local}` | Runtime storage switch (Réglages, demo fallback) |
 
 ---
 

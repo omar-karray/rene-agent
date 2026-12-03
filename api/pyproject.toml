@@ -5,17 +5,21 @@ description = "PO Copilot backend: FastAPI + LangGraph"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "boto3>=1.40",
     "fastapi>=0.165.0",
     "httpx>=0.29",
     "langchain-core>=1.8",
     "langchain-mistralai>=1.2",
     "langchain-openai>=1.8",
+    "psycopg[binary]>=3.2",
+    "pydantic-settings>=2.6",
     "pyyaml>=6.0.4",
     "uvicorn[standard]>=0.55.0",
 ]
 
 [dependency-groups]
 dev = [
+    "boto3-stubs[s3]>=1.44.18",
     "httpx>=0.29.0",
     "httpx2>=2.17.0",
     "mypy>=2.4.1",

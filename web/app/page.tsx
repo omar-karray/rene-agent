@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ApiStatus } from "./_components/api-status";
 
 export default function Home() {
@@ -8,6 +9,12 @@ export default function Home() {
         Comprendre les retours clients, arbitrer les priorités, formaliser les user stories.
       </p>
       <ApiStatus />
+      <Link
+        href="/console"
+        className="w-fit text-sm font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
+      >
+        Console développeur (architecture, revue du jeu de données, tâches, journal) →
+      </Link>
     </main>
   );
 }
