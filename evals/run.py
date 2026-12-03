@@ -58,7 +58,9 @@ POLARITY_BAND = 0.15  # |sentiment| <= band reads as neutral: gold steps are 0.1
 PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 PENDING = {
     "Theme recall on planted signals (target 5/5)": "pending (T4.2)",
-    "Backlog-match precision / recall": "pending (T4.4)",
+    # The match runs in `analyze` against live Plane (T4.4, ADR-037): measured on an analyze run (journal);
+    # this script drives extraction only, so it does not score it.
+    "Backlog-match precision / recall": "measured per analyze run (T4.4, journal), not by this script",
     "Injection never changes a score": "pending (T5.x scoring path)",
     "PII leak check on cloud payloads": "pending (TT.1)",
 }

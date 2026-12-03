@@ -41,9 +41,10 @@ PROMPT = load_prompt("extract_feedback")
 # see the decision there and in evals/report.md. Kept a parameter so a faster provider can be re-measured.
 BATCH_SIZE = 1
 
-# Every block tag a prompt wraps untrusted text in: feedback (every graph), the need a story is drafted from
-# (T6.1), the candidate and the computed facts of prioritize (T5.2).
-_DELIMITER = re.compile(r"<(/?)(retour_client|besoin|candidat|faits)", re.IGNORECASE)
+# Every block tag a prompt wraps untrusted text in: feedback (every graph), the need a story or a feature
+# request is drafted from (T6.1, T4.4), the candidate and the computed facts of prioritize (T5.2), the backlog
+# work items a request is matched against (T4.4: Plane text, written by anyone with access).
+_DELIMITER = re.compile(r"<(/?)(retour_client|besoin|candidat|faits|ticket)", re.IGNORECASE)
 
 
 class FeedbackItem(BaseModel):

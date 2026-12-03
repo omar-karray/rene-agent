@@ -1,9 +1,13 @@
-"""The `analyze` graph, first slice (T4.2, ARCHITECTURE §4.2): feedback → insights, vectors, named themes.
+"""The `analyze` graph (T4.2, T4.4, ARCHITECTURE §4.2): feedback → insights, vectors, named themes, feature
+requests matched to the backlog.
 
                                  ┌──────── more to read ────────┐
                                  ▼                              │
-    START ─ load_unprocessed ─ extract ─ embed ─────────────────┴─ cluster ─ name_themes ─ save_themes ─ END
-                                                 └─ END   (the provider stopped: nothing to name with)
+    START ─ load_unprocessed ─ extract ─ embed ─────────────────┴─ cluster ─ name_themes ─ save_themes ─┐
+                                                 └─ END   (the provider stopped: nothing to name with)  │
+    ┌────────────────────────────────────────────────────────────────────────────────────────────────────┘
+    └─ gather_requests ─ match_backlog ─ write_requests ─ save_requests ─ END
+                                     └─ END   (the provider stopped)
 
 - `extract` is T4.1's node (`analyze_extract`) on the next `CHUNK_SIZE` unread items; `embed` writes their
   insights back to the `feedback` rows with their vectors, then the loop takes the next chunk. An item is read
@@ -18,8 +22,19 @@
 - `name_themes` asks the model for a label, a summary and the user problem per cluster (`analyze_themes`),
   `save_themes` writes each named theme and its member links in one transaction (evidence, hard rule 5).
 
-Trends, feature-request matching and the `/analysis/run` endpoint come in T4.3, T4.4 and T4.5. Dependencies
-come in the run's context (`AnalyzeContext`), as in ingest: tests run the same graph on fakes, offline.
+Feature requests (T4.4, ADR-037), after the themes:
+- `gather_requests` is code only (`domain/feature_requests.py`): one request per theme (kind `bug` for a theme
+  of bugs), one per group of residual items that name a need (the single sales e-mail about Teams, signal #8),
+  a near-duplicate joining the request it repeats; a theme that has a request only adds its new members.
+- `match_backlog` shortlists the live Plane work items by code (evidence centroid vs titles, top 3 above
+  0.60) and asks the model which one, if any, is the same need (`feature_match`).
+- `write_requests` first folds a residual request matched to an item another request holds into that one
+  (code), then asks the model for each remaining request's title and description (`feature_write`).
+- `save_requests` writes requests, evidence (with the extraction's verbatim quote) and backlog checks in one
+  transaction (`feature_store`). A re-run with nothing new gathers nothing and calls no model.
+
+Trends and the `/analysis/run` endpoint come in T4.3 and T4.5. Dependencies come in the run's context
+(`AnalyzeContext`), as in ingest: tests run the same graph on fakes, offline.
 `python -m app.graphs.analyze` (`make analyze`) calls `run_analyze`.
 """
 
@@ -55,12 +70,25 @@ from app.domain.clustering import (
     cluster,
     representatives,
 )
+from app.domain.feature_requests import Draft, Gathering, Voice, combine, fold_by_backlog, gather
 from app.domain.insight import FeedbackInsight
 from app.domain.vocabulary import FeedbackKind
 from app.graphs.analyze_extract import Extraction, FeedbackItem, extract_insights
 from app.graphs.analyze_store import AnalyzeStore, NewTheme, Point, Processed, SqlAnalyzeStore
 from app.graphs.analyze_themes import Naming, name_clusters
 from app.graphs.calls import CallLog, CallSink, SqlCallSink
+from app.graphs.feature_llm import render_known, render_need
+from app.graphs.feature_match import (
+    Backlog,
+    BacklogMatch,
+    BacklogUnavailable,
+    Need,
+    PlaneBacklog,
+    match_needs,
+)
+from app.graphs.feature_store import NewRequest, RequestSources, RequestStore, SqlRequestStore
+from app.graphs.feature_write import RequestText, write_requests
+from app.graphs.prioritize_llm import CallReport
 from app.graphs.recorder import StepRecorder
 from app.graphs.trace import TraceHandler, TraceHub
 from app.seed.world import Module, load_world
@@ -118,6 +146,17 @@ class AnalyzeState(TypedDict, total=False):
     clustering: Clustering  # cluster
     naming: Naming  # name_themes
     theme_ids: list[int]  # save_themes
+    sources: RequestSources  # gather_requests: themes, saved requests, residual items
+    gathering: Gathering  # gather_requests: drafts and evidence to add
+    matches: dict[str, BacklogMatch]  # match_backlog: draft key or `request-<id>` → its check
+    match_failed: dict[str, str]
+    backlog_error: str | None  # the backlog could not be read: requests are saved unchecked
+    kept: list[Draft]  # write_requests: the drafts left once folded by backlog item
+    folded: dict[int, tuple[Voice, ...]]  # write_requests: evidence a saved request takes over
+    texts: dict[str, RequestText]  # write_requests
+    write_failed: dict[str, str]
+    request_ids: list[int]  # save_requests
+    evidence_added: int  # save_requests: evidence rows added to saved requests
 
 
 @dataclass(frozen=True)
@@ -127,6 +166,8 @@ class AnalyzeContext:
     router: LLMRouter
     embedder: Embedder
     store: AnalyzeStore
+    requests: RequestStore  # feature requests and evidence (T4.4)
+    backlog: Backlog  # the live Plane work items requests are matched against
     modules: Sequence[Module]  # the product catalogue extraction reads (the canon)
     clock: Callable[[], datetime]  # the demo clock (`DEMO_NOW`)
     calls: CallSink | None = None  # the LLM call log (TC.4); None: calls are not kept (tests)
@@ -153,6 +194,12 @@ class AnalyzeReport(BaseModel):
     residual: int  # items left in no group
     themes: list[int]  # ids of the themes created
     naming_failed: int
+    requests: list[int] = []  # ids of the feature requests created
+    evidence_added: int = 0  # evidence rows added to requests saved before
+    matched: int = 0  # requests (new, or saved unchecked) judged the same need as a work item
+    match_failed: int = 0
+    write_failed: int = 0
+    backlog_error: str | None = None
     stopped: str | None = None
     seconds: float
 
@@ -257,6 +304,92 @@ async def save_themes(state: AnalyzeState, runtime: Context) -> AnalyzeState:
     return {"theme_ids": await ctx.store.save_themes(themes, ctx.run_id)}
 
 
+def after_save_themes(state: AnalyzeState) -> str:
+    """Feature requests next, unless the provider stopped while naming (writing would fail too)."""
+    naming = state.get("naming")
+    return END if naming is not None and naming.stopped else "gather_requests"
+
+
+# ── Feature requests (T4.4) ─────────────────────────────────────────────────────────────────────────
+
+
+def _known_key(request_id: int) -> str:
+    return f"request-{request_id}"
+
+
+def _log(ctx: AnalyzeContext, step: str) -> Callable[[CallReport], None]:
+    return lambda c: ctx.log_call(f"{step} {c.key} {'ok' if c.ok else 'FAILED'} {c.seconds:.1f}s")
+
+
+async def gather_requests(state: AnalyzeState, runtime: Context) -> AnalyzeState:
+    """Which requests to create and which evidence to add: code only."""
+    sources = await runtime.context.requests.request_sources()
+    return {"sources": sources, "gathering": gather(sources.themes, sources.known, sources.residual)}
+
+
+async def match_backlog(state: AnalyzeState, runtime: Context) -> AnalyzeState:
+    """The new drafts, and saved requests never checked, against the live backlog: shortlist, then judge."""
+    ctx = runtime.context
+    unchecked = [k for k in state["sources"].known if not k.checked and k.evidence]
+    needs = [Need(d.key, d.centroid, render_need(d)) for d in state["gathering"].drafts] + [
+        Need(_known_key(k.id), k.centroid, render_known(k)) for k in unchecked
+    ]
+    if not needs:
+        return {"matches": {}}
+    try:
+        items = await ctx.backlog.items()
+    except BacklogUnavailable as e:
+        return {"matches": {}, "backlog_error": str(e)}
+    vectors = await asyncio.to_thread(ctx.embedder.embed, [i.title for i in items]) if items else []
+    matching = await match_needs(ctx.router, needs, items, vectors, on_call=_log(ctx, "match"))
+    return {"matches": matching.matches, "match_failed": matching.failed, "stopped": matching.stopped}
+
+
+def after_match(state: AnalyzeState) -> str:
+    return END if state.get("stopped") else "write_requests"
+
+
+async def write_requests_node(state: AnalyzeState, runtime: Context) -> AnalyzeState:
+    """Fold residual requests into the one holding their work item (code), then write the rest (model)."""
+    ctx = runtime.context
+    known = state["sources"].known
+    matches = {key: m.work_item_id for key, m in state.get("matches", {}).items()}
+    kept, folded = fold_by_backlog(state["gathering"].drafts, matches, known)
+    answers = await write_requests(
+        ctx.router, kept, taken_titles=[k.title for k in known], on_call=_log(ctx, "write")
+    )
+    return {
+        "kept": kept,
+        "folded": folded,
+        "texts": answers.values,
+        "write_failed": answers.failed,
+        "stopped": answers.stopped,
+    }
+
+
+async def save_requests(state: AnalyzeState, runtime: Context) -> AnalyzeState:
+    """Requests that got a text, every evidence addition, the checks of saved requests: one transaction."""
+    ctx = runtime.context
+    matches = state.get("matches", {})
+    texts = state.get("texts", {})
+    new = [
+        NewRequest(
+            title=texts[d.key].title,
+            description=texts[d.key].description,
+            kind=d.kind,
+            theme_id=d.theme_id,
+            evidence=d.evidence,
+            match=matches.get(d.key),
+        )
+        for d in state.get("kept", [])
+        if d.key in texts
+    ]
+    additions = combine(state["gathering"].additions, state.get("folded", {}))
+    checked = {k.id: matches[_known_key(k.id)] for k in state["sources"].known if _known_key(k.id) in matches}
+    ids = await ctx.requests.save_requests(new, additions, checked, ctx.run_id)
+    return {"request_ids": ids, "evidence_added": sum(len(v) for v in additions.values())}
+
+
 # ── Graph and run ───────────────────────────────────────────────────────────────────────────────────
 
 
@@ -268,6 +401,10 @@ def build_graph() -> StateGraph[AnalyzeState, AnalyzeContext, AnalyzeState, Anal
     graph.add_node("cluster", cluster_residual)
     graph.add_node("name_themes", name_themes)
     graph.add_node("save_themes", save_themes)
+    graph.add_node("gather_requests", gather_requests)
+    graph.add_node("match_backlog", match_backlog)
+    graph.add_node("write_requests", write_requests_node)
+    graph.add_node("save_requests", save_requests)
     graph.add_edge(START, "load_unprocessed")
     graph.add_edge("load_unprocessed", "extract")
     graph.add_edge("extract", "embed")
@@ -275,7 +412,11 @@ def build_graph() -> StateGraph[AnalyzeState, AnalyzeContext, AnalyzeState, Anal
     graph.add_conditional_edges("embed", after_embed, ["extract", "cluster", END])
     graph.add_edge("cluster", "name_themes")
     graph.add_edge("name_themes", "save_themes")
-    graph.add_edge("save_themes", END)
+    graph.add_conditional_edges("save_themes", after_save_themes, ["gather_requests", END])
+    graph.add_edge("gather_requests", "match_backlog")
+    graph.add_conditional_edges("match_backlog", after_match, ["write_requests", END])
+    graph.add_edge("write_requests", "save_requests")
+    graph.add_edge("save_requests", END)
     return graph
 
 
@@ -285,6 +426,11 @@ GRAPH = build_graph().compile(name="analyze")
 def report_of(run_id: int, provider: str, model: str, state: AnalyzeState, seconds: float) -> AnalyzeReport:
     clustering = state.get("clustering")
     naming = state.get("naming")
+    matches = state.get("matches", {})
+    saved = {d.key for d in state.get("kept", []) if d.key in state.get("texts", {})}
+    matched = sum(
+        1 for key, m in matches.items() if m.work_item_id and (key in saved or key.startswith("request-"))
+    )
     return AnalyzeReport(
         run_id=run_id,
         provider=provider,
@@ -297,6 +443,12 @@ def report_of(run_id: int, provider: str, model: str, state: AnalyzeState, secon
         residual=len(clustering.residual) if clustering else 0,
         themes=state.get("theme_ids", []),
         naming_failed=len(naming.failed) if naming else 0,
+        requests=state.get("request_ids", []),
+        evidence_added=state.get("evidence_added", 0),
+        matched=matched,
+        match_failed=len(state.get("match_failed", {})),
+        write_failed=len(state.get("write_failed", {})),
+        backlog_error=state.get("backlog_error"),
         stopped=state.get("stopped") or (naming.stopped if naming else None),
         seconds=round(seconds, 2),
     )
@@ -354,11 +506,13 @@ async def run_analyze(
 
 
 def analyze_context(settings: Settings, router: LLMRouter, log_call: Callable[[str], None]) -> AnalyzeContext:
-    """The live dependencies: the active provider, the in-process embedder, Postgres, the canon's modules."""
+    """The live dependencies: the active provider, the in-process embedder, Postgres, Plane, the canon."""
     return AnalyzeContext(
         router=router,
         embedder=get_embedder(),
         store=SqlAnalyzeStore(get_sessionmaker()),
+        requests=SqlRequestStore(get_sessionmaker()),
+        backlog=PlaneBacklog(settings),
         modules=load_world(settings.repo_dir / "seed" / "world").modules,
         clock=lambda: now(settings),
         calls=SqlCallSink(get_sessionmaker()),

@@ -86,7 +86,7 @@ fonctionnalité en courtes phrases, une **citation clé**, la langue, et un drap
 - **Si le modèle devient injoignable**, l'extraction s'arrête aussitôt et garde ce qui est fait ; les retours
   restants seront lus au passage suivant.
 
-Les résultats contre les étiquettes de référence sont sur la page [Évaluations](/fondations/evaluations/).
+Les résultats contre les étiquettes de référence sont sur la page [Évaluations](/fr/foundations/evaluations/).
 
 ## Les thèmes (construits)
 
@@ -109,6 +109,23 @@ Le code regroupe les retours, le modèle ne fait que les nommer.
   un seul thème, aucun retour hors sujet dedans. Relancer l'analyse sans nouveau retour ne crée aucun thème.
 - **Limite connue.** Le seuil a été choisi sur le jeu de données qui sert aussi à le mesurer.
 
+## Les demandes et le backlog (construit)
+
+- **Une demande par thème**, appuyée par tous ses retours. Un thème fait surtout de bugs devient une demande de type
+  bug : elle part au tri, jamais dans le classement. Un besoin qui n'entre dans aucun thème (le courriel commercial
+  sur Microsoft Teams) devient une demande à lui seul : une voix isolée n'est jamais perdue.
+- **Est-ce déjà dans le backlog ? Deux temps.** Le code retient les trois tickets Plane dont le titre est le plus
+  proche de la demande (similarité ≥ 0,60) ; le modèle dit ensuite lequel répond au même besoin, ou aucun. Le code
+  refuse une réponse qui désigne un ticket qu'il n'a pas montré. La similarité seule ne suffit pas : l'export PNG
+  livré est plus proche de la demande d'export PDF du Gantt (0,83) que le ticket Slack ne l'est des doublons Slack
+  (0,69).
+- **Le PO voit pourquoi** : chaque demande garde la liste retenue, les similarités et la raison donnée par le modèle.
+- **Mesuré** sur le modèle local (17 demandes, 51 s) : les 11 thèmes reçoivent tous la bonne réponse, 6 rattachés au
+  bon ticket et 5 gardés nouveaux (export PDF du Gantt, SSO, GitLab, hébergement dans l'UE, Android), sans aucun
+  mauvais rattachement. Quatre petites demandes d'un ou deux retours sont restées nouvelles là où les étiquettes
+  attendaient un rattachement : dans le doute, le modèle répond « nouveau », car un mauvais rattachement cacherait
+  un besoin au PO.
+
 ## Ce qui est prévu
 
 1. **Collecte** des quatre canaux : construite, voir plus haut.
@@ -117,7 +134,7 @@ Le code regroupe les retours, le modèle ne fait que les nommer.
    construits, voir plus haut.
 4. **Tendances** calculées par le code : nombre de retours par thème et par semaine, et un **pic** signalé quand la
    hausse dépasse +50 % avec au moins cinq retours.
-5. **Rapprochement avec le backlog** : une demande qui existe déjà dans Plane doit être rattachée, pas recréée.
+5. **Rapprochement avec le backlog** : construit, voir plus haut.
 6. Les **bugs** partent vers un tri par sévérité, jamais dans le score RICE.
 
 ## Thèmes stables
@@ -127,6 +144,6 @@ injecter un retour en pleine démo renommerait et réordonnerait tous les thème
 
 ## Comment on saura que ça marche
 
-Le jeu de données contient des signaux plantés volontairement ([détail](/fondations/jeu-de-donnees/)). Cible : les
+Le jeu de données contient des signaux plantés volontairement ([détail](/fr/foundations/dataset/)). Cible : les
 cinq thèmes principaux retrouvés, sur le modèle local comme sur le modèle cloud, avec le pic sur l'export PDF du
 Gantt et le bug Android tenu hors du score.

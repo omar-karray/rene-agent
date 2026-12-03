@@ -73,3 +73,6 @@ def test_a_malformed_prompt_file_is_refused(tmp_path: Path, text: str) -> None:
 
 def test_shipped_prompts_load() -> None:
     assert load_prompt("extract_feedback").version
+    for name in ("match_backlog", "write_feature_request"):  # T4.4
+        prompt = load_prompt(name)
+        assert prompt.version and "{besoin}" in prompt.user and "{" not in prompt.system

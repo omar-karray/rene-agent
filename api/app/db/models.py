@@ -99,6 +99,13 @@ class FeatureStatus(StrEnum):
     IN_BACKLOG = "in_backlog"  # pushed to Plane by the PO
 
 
+class RequestKind(StrEnum):
+    """Mirrors `domain.feature_requests.RequestKind` and `scoring.Candidate.kind`."""
+
+    FEATURE = "feature"
+    BUG = "bug"  # a theme of bug reports: triaged by severity, never ranked by RICE (signal #9)
+
+
 class Framework(StrEnum):
     RICE = "rice"
     MOSCOW = "moscow"
@@ -121,6 +128,7 @@ class StoryStatus(StrEnum):
     DRAFT = "draft"
     APPROVED = "approved"
     PUSHED = "pushed"
+    REJECTED = "rejected"  # the PO declined the draft at the interrupt (T6.4)
 
 
 def choice(enum: type[StrEnum], name: str) -> Enum:
@@ -265,18 +273,28 @@ feedback_theme = Table(
 
 
 class FeatureRequest(Base):
-    """A need extracted from feedback, matched to the Plane backlog or new."""
+    """A need extracted from feedback (T4.4, ADR-037), matched to the Plane backlog or new.
+
+    One per theme (`theme_id` unique: a re-run never duplicates it), or one per group of residual needs
+    (`theme_id` NULL). `backlog_match` keeps the backlog check as `graphs/feature_match.BacklogMatch` writes
+    it (shortlist with similarities, verdict, reason); NULL until Plane could be read."""
 
     __tablename__ = "feature_request"
+    __table_args__ = (UniqueConstraint("theme_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(300))
     description: Mapped[str] = mapped_column(Text)
     theme_id: Mapped[int | None] = mapped_column(ForeignKey("theme.id"))
+    kind: Mapped[RequestKind] = mapped_column(
+        choice(RequestKind, "kind"), server_default=RequestKind.FEATURE.value
+    )
     plane_issue_id: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[FeatureStatus] = mapped_column(
         choice(FeatureStatus, "status"), server_default=FeatureStatus.NEW.value
     )
+    backlog_match: Mapped[dict[str, Any] | None]
+    first_run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id"))  # the run that created it
 
 
 class Evidence(Base):

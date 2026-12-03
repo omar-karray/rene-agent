@@ -12,7 +12,7 @@ a live demo and **every choice must be explainable**.
 ## Stack (do not swap without an ADR in `docs/DECISIONS.md`)
 - **api/**: Python 3.12, `uv`, FastAPI, LangGraph, LangChain (`langchain-openai` for LM Studio, `langchain-mistralai`), SQLAlchemy 2 + Alembic, pgvector, `httpx`, `boto3` (S3 API: self-hosted silo, R2-ready), `fastembed` (in-process embeddings), pytest, respx, ruff, mypy.
 - **web/**: Next.js (App Router) + TypeScript, Tailwind, shadcn/ui, TanStack Query, Recharts. pnpm.
-- **docs/site/**: Astro Starlight, in French, deployed to Cloudflare Pages (Git integration). It is the brief's "Documentation" deliverable.
+- **docs/site/**: Astro Starlight, bilingual (English the reference at the root, French translation under `/fr/` at the same path, ADR-036), deployed by Cloudflare Workers Builds (Git integration; `make docs-deploy` by hand). It is the brief's "Documentation" deliverable.
 - **infra**: ONE unified docker compose stack, no profiles, grown task by task: shared Postgres+pgvector (DBs copilot/prefect), Mailpit, Plane (all its services, its own Postgres 15), then BookStack and Prefect. Our services are prefixed `copilot-`. **Traefik** is the only HTTP entry point (`*.localhost` hostnames, routes declared as labels). S3 storage is **silo** (`pgsty/silo`, MinIO fork) shared by Plane and us (`Storage` backends `s3` | `local`). Outside the stack: **LM Studio on the Mac mini** (`LMSTUDIO_URL`) and the Mistral API.
 
 ## Hard rules
@@ -52,5 +52,5 @@ make demo-reset    # restore it
 ```
 
 ## Definition of done (per task)
-Code + tests green + `make lint` clean + block page on the docs site updated + journal entry + endpoint/screen
+Code + tests green + `make lint` clean + block page on the docs site updated in both languages (English first, French twin under `fr/`) + journal entry + endpoint/screen
 reachable in the running stack.

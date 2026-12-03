@@ -1,6 +1,7 @@
 """PO Copilot API entry point.
 
-Routers per concern (health, LLM, storage, system, console + graphs & runs, webhooks, ingest, analysis),
+Routers per concern (health, LLM, storage, system, console + graphs & runs, webhooks, ingest, analysis,
+stories),
 plus an SSE probe that proves streaming passes through Traefik unbuffered (T0.2).
 """
 
@@ -23,6 +24,8 @@ from app.health import router as health_router
 from app.ingest_routes import router as ingest_router
 from app.llm_routes import router as llm_router
 from app.storage_routes import router as storage_router
+from app.stories_routes import close_stories_runtime
+from app.stories_routes import router as stories_router
 from app.system import router as system_router
 from app.webhooks import router as webhooks_router
 
@@ -30,6 +33,7 @@ from app.webhooks import router as webhooks_router
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
+    await close_stories_runtime()  # the stories checkpointer's pool, if a story request opened it
     await dispose_engine()  # the engine is built on first use (app/db/session.py); close its pool
 
 
@@ -43,6 +47,7 @@ app.include_router(analysis_router)
 app.include_router(console_router)
 app.include_router(console_graphs_router)
 app.include_router(ingest_router)
+app.include_router(stories_router)
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}

@@ -1,128 +1,142 @@
 ---
-title: Décisions d'architecture
-description: Chaque choix structurant, ses raisons, les alternatives écartées et le compromis accepté.
+title: Architecture decisions
+description: Every structural choice, its reasons, the alternatives rejected and the trade-off accepted.
 ---
 
-Chaque choix structurant est consigné sous forme de décision courte (ADR) : la décision, pourquoi, les alternatives
-écartées, et quand la revoir. Les décisions remplacées restent visibles : elles font partie de l'histoire.
+Every structural choice is recorded as a short decision (ADR): the decision, why, the alternatives rejected, and when
+to revisit it. Superseded decisions stay visible: they are part of the story.
 
-## L'agent
+## The agent
 
-**ADR-001 · FastAPI et LangGraph pour l'agent.**
-Des graphes explicites donnent des étapes inspectables, une pause humaine persistée et le streaming.
-*Écartés :* des chaînes LangChain simples (pas de pause humaine persistée), CrewAI ou un système multi-agents (opaque,
-disproportionné). *À revoir si* les graphes restent linéaires, sans pause.
+**ADR-001 · FastAPI and LangGraph for the agent.**
+Explicit graphs give inspectable steps, a persisted human pause and streaming.
+*Rejected:* plain LangChain chains (no persisted human pause), CrewAI or a multi-agent system (opaque,
+disproportionate). *Revisit if* the graphs stay linear, with no pause.
 
-**ADR-002 · Des workflows plutôt que des agents autonomes pour les trois fonctions principales.**
-Prévisibles, testables et robustes sur de petits modèles locaux. L'appel d'outils libre est réservé à la
-conversation. *Écarté :* un agent unique qui fait tout (JSON instable, démo difficile à fiabiliser).
-*Compromis :* moins de souplesse ; une mesure comparative avec un agent libre est prévue
-([spikes](/fondations/spikes/)).
+**ADR-002 · Workflows rather than autonomous agents for the three core functions.**
+Predictable, testable and robust on small local models. Free-form tool calling is reserved for the conversation.
+*Rejected:* a single agent that does everything (unstable JSON, a demo that is hard to make reliable).
+*Trade-off:* less flexibility; a comparative measurement against a free-form agent is planned
+([spikes](/foundations/spikes/)).
 
-**ADR-003 · Le LLM lit, le code calcule.**
-RICE, portée, confiance et tendances sont du Python pur : reproductibles, explicables, testés. Le modèle ne fait que
-les jugements (impact, formulation), avec une grille et des citations.
+**ADR-003 · The LLM reads, the code computes.**
+RICE, reach, confidence and trends are pure Python: reproducible, explainable, tested. The model only makes the
+judgments (impact, wording), with a rubric and citations.
 
-**ADR-008 · Validation humaine avant toute écriture dans le backlog.**
-Le PO reste le décideur ; l'agent propose et justifie.
+**ADR-008 · Human approval before any write to the backlog.**
+The PO remains the decision-maker; the agent proposes and justifies.
 
-## Les modèles de langage
+**ADR-038 · One pause for the PO, and Plane's external id against duplicates.**
+The stories graph stops once, on the drafted story; the PO approves it (edited or not), rejects it or asks for
+another. The work item created in Plane carries an external id that belongs to the story: the agent looks it up
+before creating, and Plane refuses a duplicate. A resume after a crash therefore finds the work item instead of
+creating a second one. The PO edits the words, never the list of evidence. *Rejected:* trusting only our own database
+(it cannot see a work item whose answer was lost). *Trade-off:* the INVEST critique and the estimation will slot in
+before the pause.
 
-**ADR-004 · Modèle local ou cloud, au choix.** *(Complétée par les ADR-019, 020 et 024.)*
-Souveraineté des données et coût (les retours sont des données clients), plus une solution de repli pour la démo.
-La comparaison est *mesurée*, pas affirmée. Le modèle cloud est un identifiant daté et épinglé
-(`mistral-medium-2604`, choisi après le spike).
+## The language models
 
-**ADR-019 · Le modèle local tourne sur un Mac mini dédié.**
-L'ordinateur de démo garde sa mémoire pour Plane ; le Mac mini sert le modèle sur le réseau local, sans mise en veille
-ni déchargement. *Risque :* une dépendance réseau sur le lieu de la démo, couverte par l'échelle de repli (cloud,
-partage de connexion, rejeu). *À revoir si* le débit mesuré ne passe pas le seuil fixé (il l'a passé).
+**ADR-004 · Local or cloud model, as you choose.** *(Supplemented by ADR-019, 020 and 024.)*
+Data sovereignty and cost (the feedback is customer data), plus a fallback for the demo. The comparison is
+*measured*, not asserted. The cloud model is a dated, pinned identifier (`mistral-medium-2604`, chosen after the
+spike).
 
-**ADR-020 · Embeddings calculés dans le processus de l'API.**
-Indépendants du modèle de conversation : pas de conflit de dimensions, pas de recalcul en changeant de modèle, aucun
-texte client envoyé à une API cloud, pas de dépendance au Mac mini pour l'ingestion. *Amendement après mesure :*
-`embeddinggemma-300m` plutôt que MiniLM (meilleure pureté de thème, textes plus longs). *Compromis :* 75 s de calcul
-pour le jeu complet, payées une seule fois.
+**ADR-019 · The local model runs on a dedicated Mac mini.**
+The demo laptop keeps its memory for Plane; the Mac mini serves the model over the local network, with no sleep and
+no unloading. *Risk:* a network dependency at the demo venue, covered by the fallback ladder (cloud, tethering,
+replay). *Revisit if* the measured throughput does not clear the set threshold (it did).
 
-**ADR-024 · Une couche LLM : un fournisseur auto-hébergé compatible OpenAI, le cloud derrière pseudonymisation, le
-rejeu, pas de LlamaIndex.**
-« Local » désigne n'importe quel serveur compatible OpenAI que nous hébergeons : un Mac mini injoignable devient une
-panne de serveur ordinaire (délai de 3 s, contrôle de santé, bascule vers le rejeu). Le cloud exige un composant de
-pseudonymisation, imposé par le code. *Écartés :* une classe par outil local (même API) ; LlamaIndex (doublon de
-LangChain/LangGraph pour quelques centaines de documents).
+**ADR-020 · Embeddings computed inside the API process.**
+Independent of the chat model: no dimension conflicts, no recomputation when switching models, no customer text sent
+to a cloud API, no dependency on the Mac mini for ingestion. *Amendment after measurement:* `embeddinggemma-300m`
+rather than MiniLM (better theme purity, longer texts). *Trade-off:* 75 s of computation for the full set, paid
+once.
 
-## Les données
+**ADR-024 · One LLM layer: a self-hosted OpenAI-compatible provider, the cloud behind pseudonymization, replay, no
+LlamaIndex.**
+"Local" means any OpenAI-compatible server we host: an unreachable Mac mini becomes an ordinary server outage (3 s
+timeout, health check, fallback to replay). The cloud requires a pseudonymization component, enforced by code.
+*Rejected:* one class per local tool (same API); LlamaIndex (a duplicate of LangChain/LangGraph for a few hundred
+documents).
 
-**ADR-007 · Postgres et pgvector, pas de base vectorielle séparée.**
-Une seule base pour les données, les embeddings et l'état des graphes. Le volume est petit.
+## The data
 
-**ADR-009 · Un jeu de données construit avec des signaux plantés.**
-Aucune donnée n'est fournie ; les signaux plantés font du jeu de démo un jeu d'évaluation.
-Voir [le jeu de données](/fondations/jeu-de-donnees/).
+**ADR-007 · Postgres and pgvector, no separate vector database.**
+A single database for the data, the embeddings and the graph state. The volume is small.
 
-**ADR-014 · Une recherche ciblée sur Postgres.**
-Quatre usages précis (recherche dans les retours, rapprochement avec le backlog, contexte stratégique, exemples pour
-l'estimation), chacun mesuré. *Écartés :* LlamaIndex, une base vectorielle dédiée, GraphRAG (disproportionnés).
+**ADR-009 · A purpose-built dataset with planted signals.**
+No data is provided; the planted signals turn the demo set into an evaluation set.
+See [the dataset](/foundations/dataset/).
 
-**ADR-022 · Horloge de démo et thèmes stables.**
-Une date « maintenant » figée pilote tous les calculs relatifs au temps ; les thèmes ont une identité stable et les
-nouveaux retours rejoignent les thèmes existants. Sans cela, une injection en direct rebat les thèmes et le
-classement, et le pic planté s'estompe entre la préparation et le jour de la démo.
+**ADR-014 · Targeted retrieval on Postgres.**
+Four specific uses (feedback search, backlog matching, strategic context, examples for estimation), each measured.
+*Rejected:* LlamaIndex, a dedicated vector database, GraphRAG (disproportionate).
 
-## L'environnement simulé
+**ADR-022 · Demo clock and stable themes.**
+A frozen "now" date drives every time-relative computation; themes have a stable identity and new feedback joins the
+existing themes. Without this, a live injection reshuffles the themes and the ranking, and the planted spike fades
+between preparation and demo day.
 
-**ADR-005 · Plane comme outil de gestion de projet de Cadenza.**
-Un vrai outil open source avec API, file *Intake* et webhooks : les stories atterrissent dans un vrai backlog. Il
-garde sa propre base Postgres 15. *Compromis :* Plane est lourd en mémoire, et son API a changé de vocabulaire
-récemment (« issues » devenues « work items ») : toutes les adresses sont regroupées en un seul endroit.
+## The simulated environment
 
-**ADR-006 · Mailpit pour le canal e-mail.** *(La partie stockage est remplacée, voir ADR-023.)*
-Un vrai protocole (SMTP), aucun compte externe ; passer à une vraie messagerie ne change que le connecteur.
+**ADR-005 · Plane as Cadenza's project management tool.**
+A real open-source tool with an API, an *Intake* queue and webhooks: the stories land in a real backlog. It keeps its
+own Postgres 15 database. *Trade-off:* Plane is memory-hungry, and its API recently changed vocabulary ("issues"
+became "work items"): every URL is kept in a single place.
 
-**ADR-010 · Une seule stack docker, sans profils.**
-Une commande démarre le produit et toute l'entreprise simulée. La séparation produit / simulation est conceptuelle,
-pas technique.
+**ADR-006 · Mailpit for the e-mail channel.** *(The storage part is superseded, see ADR-023.)*
+A real protocol (SMTP), no external account; moving to a real mail service only changes the connector.
 
-**ADR-011 · Prefect pour l'automatisation.** *(Périmètre réduit : horizon « Full ».)*
-Prefect décide *quand* (planification, reprises), LangGraph décide *comment* l'agent raisonne. L'injection en direct
-pendant la démo passe par un simple point d'API.
+**ADR-010 · A single docker stack, no profiles.**
+One command starts the product and the entire simulated company. The product / simulation split is conceptual, not
+technical.
 
-**ADR-012 · BookStack comme wiki produit.** *(Horizon « Full ».)*
-Une API REST solide, une installation légère ; il donne à l'agent le contexte stratégique (OKR, personas) pour juger
-l'impact.
+**ADR-011 · Prefect for automation.** *(Scope reduced: "Full" horizon.)*
+Prefect decides *when* (scheduling, retries), LangGraph decides *how* the agent reasons. Live injection during the
+demo goes through a simple API endpoint.
 
-**ADR-013 · Traefik comme seul point d'entrée.**
-Des adresses lisibles en `*.localhost`, pas de jonglage de ports, interface et API sur la même origine.
+**ADR-012 · BookStack as the product wiki.** *("Full" horizon.)*
+A solid REST API, a light install; it gives the agent the strategic context (OKRs, personas) to judge impact.
 
-## Le stockage
+**ADR-013 · Traefik as the single entry point.**
+Readable `*.localhost` addresses, no port juggling, UI and API on the same origin.
 
-**ADR-018 · Cloudflare R2 pour le stockage objet.** *(Remplacée le jour même par l'ADR-023 ; R2 reste une option de
-configuration.)*
-Un S3 géré, sans conteneur. *Compromis à l'époque :* les retours bruts dans un compartiment cloud.
+## Storage
 
-**ADR-023 · S3 auto-hébergé avec silo, partagé par Plane et PO Copilot.**
-Pas de dépendance réseau pour le stockage pendant la démo, pas d'identifiants cloud, les envois de fichiers de Plane
-fonctionnent, et « les données clients restent dans votre infrastructure » redevient vrai. Passer sur R2 est une
-adresse et des clés. *À revoir si* la démo doit tourner sans la stack, ou si un stockage géré est souhaité.
+**ADR-018 · Cloudflare R2 for object storage.** *(Superseded the same day by ADR-023; R2 remains a configuration
+option.)*
+A managed S3, no container. *Trade-off at the time:* the raw feedback in a cloud bucket.
 
-## La confiance et la démo
+**ADR-023 · Self-hosted S3 with silo, shared by Plane and PO Copilot.**
+No network dependency for storage during the demo, no cloud credentials, Plane's file uploads work, and "customer
+data stays in your infrastructure" is true again. Switching to R2 is an address and keys. *Revisit if* the demo must
+run without the stack, or if managed storage is wanted.
 
-**ADR-015 · Un serveur MCP qui expose PO Copilot.** *(Horizon « Full ».)*
-Il réutilise la même couche de services, rend l'agent utilisable depuis n'importe quel client MCP et garde la
-validation humaine (il ne fait que proposer). *Écarté :* un serveur MCP par outil interne.
+## Trust and the demo
 
-**ADR-016 · Une couche de confiance.**
-Pseudonymisation vers le cloud, garde contre l'injection de prompt, détection des pressions, traitement honnête des
-signaux faibles. Les retours clients sont des entrées non fiables et des données personnelles. Voir
-[Confiance et sécurité](/produit/confiance/).
+**ADR-015 · An MCP server that exposes PO Copilot.** *("Full" horizon.)*
+It reuses the same service layer, makes the agent usable from any MCP client and keeps human approval (it only
+proposes). *Rejected:* one MCP server per internal tool.
 
-**ADR-017 · Une démo déterministe.**
-Un état de référence restaurable en une commande, une simulation figée, le mode rejeu et une vidéo de secours : la
-démo ne doit pas dépendre de la chance.
+**ADR-016 · A trust layer.**
+Pseudonymization toward the cloud, a guard against prompt injection, pressure detection, honest handling of weak
+signals. Customer feedback is untrusted input and personal data. See
+[Trust and security](/product/trust/).
 
-**ADR-021 · Ce site : Astro Starlight, servi par Cloudflare.**
-Une navigation et une recherche à la GitBook dans un site statique, déployé à chaque push par l'intégration Git de
-Cloudflare. Un contrôle automatique bloque secrets, adresses privées et vraies adresses e-mail. *Écarté :* GitBook en
-SaaS (hébergé hors de Cloudflare). *Amendement :* un Worker qui sert des fichiers statiques plutôt qu'un projet Pages
-(la voie actuelle de Cloudflare pour les sites statiques), protégé par Cloudflare Access dès le départ ; la
-construction échoue si le contrôle trouve un problème. Voir [Ce site](/ce-site/).
+**ADR-017 · A deterministic demo.**
+A reference state restorable in one command, a frozen simulation, replay mode and a backup video: the demo must not
+depend on luck.
+
+**ADR-021 · This site: Astro Starlight, served by Cloudflare.**
+GitBook-style navigation and search in a static site, deployed on every push by Cloudflare's Git integration. An
+automated check blocks secrets, private addresses and real e-mail addresses. *Rejected:* GitBook as a SaaS (hosted
+outside Cloudflare). *Amendment:* a Worker serving static files rather than a Pages project (Cloudflare's current
+path for static sites), protected by Cloudflare Access from the start; the build fails if the check finds a problem.
+See [This site](/this-site/).
+
+**ADR-036 · A bilingual site, English is the reference.**
+The site exists in English and French, with a language picker; English is at the root and is the reference, French
+is its translation under `/fr/` (decided the same day: French first, then switched to English, since this is a
+technical documentation). Real product artifacts (prompts, model outputs, customer quotes) stay in French in the English
+version, with a short gloss. *Rejected:* machine translation at build time (unreviewed text on a public site).
+*Trade-off:* every change is written twice.

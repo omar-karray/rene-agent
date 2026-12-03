@@ -4,7 +4,7 @@
                                                            └─ END         └─ END   (the provider stopped)
 
 Code and model alternate, and every number is code's (hard rule 1, `domain/scoring.py`):
-- `collect_candidates` (store): feature requests with their evidence; until T4.4, one stand-in per theme.
+- `collect_candidates` (store): the feature requests `analyze` saved (T4.4), with their evidence.
 - `select_evidence` (code): what the model may read per candidate (`shown_evidence`: scorable, never flagged
   `suspicious_instruction`, one per account in turn, bounded). A bug cluster gets no call (severity triage,
   signal #9, listed by `scoring.prioritize`); a request with no scorable evidence gets none either.
@@ -25,7 +25,7 @@ proposal it has no ceiling (ADR-031); without a rationale it keeps its rank.
 Nothing is persisted yet (scores and `/prioritize` are T5.3): the run writes only its log, the `run` row
 (`graph = "prioritize"`, steps of TC.3) and its model calls (TC.4), so it shows in the developer console.
 Dependencies come in the run's context (`PrioritizeContext`), as in analyze: the tests run the same graph on
-fakes, offline. `python -m app.graphs.prioritize --dry-run` runs it on the theme stand-ins.
+fakes, offline. `python -m app.graphs.prioritize --dry-run` runs it on the saved feature requests.
 """
 
 import argparse
@@ -55,7 +55,7 @@ from app.graphs.prioritize_assess import Assessment, assess, to_domain
 from app.graphs.prioritize_explain import Explanation, explain
 from app.graphs.prioritize_llm import CallReport, Shown, shown_evidence
 from app.graphs.prioritize_moscow import MoscowProposal, propose
-from app.graphs.prioritize_store import CandidateSource, PrioritizeStore, SqlThemeStandIns
+from app.graphs.prioritize_store import CandidateSource, PrioritizeStore, SqlFeatureRequests
 from app.graphs.recorder import StepRecorder
 from app.seed.world import World, load_world
 
@@ -114,7 +114,6 @@ class PrioritizeReport(BaseModel):
     lens: str | None
     capacity: float
     candidates: int
-    stand_ins: list[str]  # what each candidate stands in for, until T4.4 ("theme 3")
     titles: dict[str, str]
     plan: Prioritization | None  # None when the run stopped before ranking
     unscored: dict[str, str]
@@ -140,7 +139,6 @@ class PrioritizeReport(BaseModel):
         ]
         return {
             "dry_run": True,
-            "stand_ins": bool(self.stand_ins),
             "lens": self.lens,
             "capacity": self.capacity,
             "candidates": self.candidates,
@@ -307,7 +305,6 @@ def report_of(
         lens=ctx.lens,
         capacity=ctx.sprint_capacity(),
         candidates=len(sources),
-        stand_ins=[s.stand_in for s in sources if s.stand_in],
         titles={s.id: s.title for s in sources},
         plan=state.get("plan"),
         unscored=state.get("unscored", {}),
@@ -355,10 +352,10 @@ async def run_prioritize(context: PrioritizeContext) -> PrioritizeReport:
 def prioritize_context(
     settings: Settings, router: LLMRouter, log_call: Callable[[str], None], *, lens: str | None = None
 ) -> PrioritizeContext:
-    """The live dependencies: the active provider, the theme stand-ins in Postgres, the canon."""
+    """The live dependencies: the active provider, the saved feature requests in Postgres, the canon."""
     return PrioritizeContext(
         router=router,
-        store=SqlThemeStandIns(get_sessionmaker()),
+        store=SqlFeatureRequests(get_sessionmaker()),
         world=load_world(settings.repo_dir / "seed" / "world"),
         clock=lambda: now(settings),
         calls=SqlCallSink(get_sessionmaker()),
@@ -369,20 +366,18 @@ def prioritize_context(
 
 # ── `python -m app.graphs.prioritize --dry-run` ─────────────────────────────────────────────────────
 
-STAND_IN_NOTE = (
-    "Stand-ins: each candidate is an analyze theme (label + summary as the request, its members as the "
-    "evidence). Feature requests come with T4.4; nothing is persisted before T5.3."
-)
+DRY_RUN_NOTE = "Feature requests saved by analyze (T4.4); nothing is persisted before T5.3."
 
 
 def render_candidates(sources: list[CandidateSource]) -> str:
-    lines = [STAND_IN_NOTE, ""]
+    lines = [DRY_RUN_NOTE, ""]
     for s in sources:
         shown = shown_evidence(s) if s.kind == "feature" else ()
         flagged = sum(1 for e in s.evidence if e.suspicious_instruction)
+        unattributed = f", {len(s.unattributed)} without account" if s.unattributed else ""
         lines.append(
-            f"{s.id:<10} {s.kind:<7} {len(s.evidence):>3} evidence, {len(shown)} shown, {flagged} flagged  "
-            f"{s.title}"
+            f"{s.id:<6} {s.kind:<7} {len(s.evidence):>3} evidence, {len(shown)} shown, {flagged} flagged"
+            f"{unattributed}  {s.title}  [{s.backlog or 'new'}]"
         )
     return "\n".join(lines)
 
@@ -390,7 +385,7 @@ def render_candidates(sources: list[CandidateSource]) -> str:
 def render_report(report: PrioritizeReport) -> str:
     lens = report.lens or "none (plain account count)"
     lines = [
-        STAND_IN_NOTE if report.stand_ins else "",
+        DRY_RUN_NOTE,
         f"run {report.run_id} · {report.provider} ({report.model}) · lens {lens} · "
         f"capacity {report.capacity:g} pts · {report.seconds:.0f} s",
         "",
@@ -432,17 +427,15 @@ async def _main(argv: list[str]) -> int:
     )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
-        "--dry-run", action="store_true", help="rank the theme stand-ins; writes only the run log"
+        "--dry-run", action="store_true", help="rank the saved feature requests; writes only the run log"
     )
-    mode.add_argument(
-        "--list", action="store_true", help="list the stand-in candidates: no model call, no write"
-    )
+    mode.add_argument("--list", action="store_true", help="list the candidates: no model call, no write")
     parser.add_argument("--lens", help="strategy lens id (strategy.yaml lenses), e.g. croissance_enterprise")
     args = parser.parse_args(argv)
     settings = get_settings()
     try:
         if args.list:
-            print(render_candidates(await SqlThemeStandIns(get_sessionmaker()).candidates()))
+            print(render_candidates(await SqlFeatureRequests(get_sessionmaker()).candidates()))
             return 0
         context = prioritize_context(
             settings, LLMRouter(), lambda line: print(line, flush=True), lens=args.lens

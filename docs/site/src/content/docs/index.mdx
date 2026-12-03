@@ -1,111 +1,112 @@
 ---
-title: La démarche
-description: Le problème, l'approche et la façon dont PO Copilot est construit, choix par choix.
+title: The approach
+description: The problem, the approach and how PO Copilot is built, one choice at a time.
 hero:
-  tagline: Un agent IA qui aide un Product Owner de SaaS à comprendre les retours clients, arbitrer les priorités et rédiger les user stories, puis les pousse dans le backlog après sa validation.
+  tagline: An AI agent that helps a SaaS Product Owner understand customer feedback, prioritize requests and write user stories, then pushes them to the backlog once the PO has approved them.
   actions:
-    - text: Le produit
-      link: /produit/vue-ensemble/
+    - text: The product
+      link: /product/overview/
       icon: right-arrow
-    - text: Les décisions
+    - text: The decisions
       link: /decisions/
       variant: minimal
 ---
 
-PO Copilot est réalisé dans le cadre du test technique « AI Product Builder » de Thiga. Ce site en est la
-documentation : il raconte **ce qui est construit, pourquoi, et comment le travail est mené**. Chaque bloc a sa page ;
-les blocs pas encore construits le disent.
+PO Copilot is built for Thiga's "AI Product Builder" technical test. This site is its documentation: it explains
+**what is built, why, and how the work is run**. Every block has its own page; blocks not built yet say so.
 
-## Le problème
+## The problem
 
-Un Product Owner d'un éditeur SaaS reçoit les retours de ses clients par plusieurs canaux à la fois : des e-mails au
-support, des tickets dans l'outil de gestion de projet, des commentaires sur les éléments du backlog ou dans
-l'application. Chaque semaine, il faut tout lire, regrouper ce qui parle de la même chose, décider quoi faire d'abord
-et l'écrire proprement pour l'équipe.
+A Product Owner at a SaaS company receives customer feedback through several channels at once: e-mails to support,
+tickets in the project management tool, comments on backlog items or inside the application. Every week, they have
+to read all of it, group what is about the same thing, decide what comes first, and write it up properly for the
+team.
 
-Nos hypothèses de départ, à valider auprès d'un vrai PO :
+Our starting assumptions, to be validated with a real PO:
 
-1. **La douleur est le volume et la dispersion**, pas l'absence de framework de priorisation. La valeur est dans
-   l'agrégation, avec les preuves.
-2. **Un PO ne fait pas confiance à un score qu'il ne peut pas démonter.** Chaque nombre doit se décomposer, chaque
-   affirmation doit citer les retours qui la justifient.
-3. **Le PO reste le décideur.** L'agent propose et justifie ; le PO valide ; ensuite seulement on écrit dans le backlog.
-4. **Les retours clients sont des données sensibles.** Une option locale (le modèle tourne sur notre machine) compte
-   pour un vrai client.
+1. **The pain is volume and scatter**, not the lack of a prioritization framework. The value is in the aggregation,
+   with the evidence.
+2. **A PO does not trust a score they cannot take apart.** Every number must break down into its parts, every claim
+   must cite the feedback that supports it.
+3. **The PO stays the decision-maker.** The agent proposes and justifies; the PO approves; only then is anything
+   written to the backlog.
+4. **Customer feedback is sensitive data.** A local option (the model runs on our own machine) matters to a real
+   customer.
 
-## L'approche
+## The solution
 
-Trois verbes, trois blocs, un humain au bout de la chaîne.
+Three verbs, three blocks, a human at the end of the chain.
 
 <figure class="diagram">
-  <img src="/diagrams/pipeline.svg" alt="Trois canaux alimentent Comprendre, puis Arbitrer, puis Formaliser ; le PO valide avant toute écriture dans Plane." />
-  <figcaption>Le parcours d'un retour client, des canaux jusqu'au backlog.</figcaption>
+  <img src="/diagrams/pipeline.svg" alt="Three channels feed Understand (Comprendre), then Prioritize (Arbitrer), then Formalize (Formaliser); the PO approves before anything is written to Plane. Diagram labels are in French." />
+  <figcaption>The path of a customer feedback item, from the channels to the backlog (diagram in French).</figcaption>
 </figure>
 
-- **Comprendre** : regrouper les retours en thèmes, repérer les tendances et les pics, séparer les bugs des demandes.
-- **Arbitrer** : classer les demandes avec RICE ou MoSCoW, en montrant d'où vient chaque facteur.
-- **Formaliser** : rédiger des user stories avec critères d'acceptation, les estimer, puis les envoyer dans
-  [Plane](https://plane.so) (l'outil de gestion de projet qui joue le backlog) **après validation du PO**.
+- **Understand**: group the feedback into themes, spot trends and spikes, separate bugs from requests.
+- **Prioritize**: rank the requests with RICE or MoSCoW, showing where every factor comes from.
+- **Formalize**: write user stories with acceptance criteria, estimate them, then send them to
+  [Plane](https://plane.so) (the project management tool that plays the backlog) **once the PO has approved them**.
 
-Pour que la démonstration soit concrète, l'entreprise cliente est fictive mais complète : **Cadenza**, éditeur d'un
-SaaS de gestion de projet, avec 40 comptes clients et 273 retours rédigés en français
-([le jeu de données](/fondations/jeu-de-donnees/)).
+To make the demo concrete, the customer company is fictional but complete: **Cadenza**, which sells a project
+management SaaS, with 40 customer accounts and 273 feedback items written in French
+([the dataset](/foundations/dataset/)).
 
-## Les principes qui guident chaque choix
+## The principles behind every choice
 
-| Principe | Ce que ça veut dire concrètement |
+| Principle | What it means in practice |
 |---|---|
-| **Le LLM lit et écrit, le code calcule** | Le modèle classe, résume, rédige et juge avec une grille explicite. Les comptes, les dates, les scores RICE et la règle de capacité MoSCoW sont du code Python testé : reproductibles et explicables. |
-| **Sortie structurée, toujours** | Chaque appel au modèle renvoie un objet validé par un schéma. Une seule nouvelle tentative, avec l'erreur renvoyée au modèle. Jamais d'analyse de texte libre par expressions régulières. |
-| **Des preuves partout** | Chaque thème, score et story garde les identifiants des retours qui le justifient. |
-| **Le PO décide** | Aucune écriture dans le backlog sans validation explicite : le graphe s'arrête et attend le PO. |
-| **Le texte client n'est pas une instruction** | Les retours sont délimités dans les prompts ; un retour qui tente de donner des ordres à l'IA est signalé, jamais obéi. |
-| **Pas de données personnelles brutes vers le cloud** | Le modèle local est l'option par défaut ; le fournisseur cloud ne peut être appelé qu'à travers une pseudonymisation. |
-| **Une démo déterministe** | Horloge figée, état de référence restaurable, mode « rejeu » sans réseau. |
-| **Proportionné** | Pas d'essaim d'agents ni de base vectorielle dédiée : des graphes de workflow simples, une seule base Postgres. Chaque choix doit pouvoir se défendre en trente secondes. |
+| **The LLM reads and writes, the code computes** | The model classifies, summarizes, writes and judges against an explicit rubric. Counts, dates, RICE scores and the MoSCoW capacity rule are tested Python code: reproducible and explainable. |
+| **Structured output, always** | Every model call returns an object validated against a schema. One retry only, with the error fed back to the model. Never any regex parsing of free text. |
+| **Evidence everywhere** | Every theme, score and story keeps the ids of the feedback items that justify it. |
+| **The PO decides** | No write to the backlog without explicit approval: the graph stops and waits for the PO. |
+| **Customer text is not an instruction** | Feedback is delimited in the prompts; a feedback item that tries to give orders to the AI is flagged, never obeyed. |
+| **No raw personal data to the cloud** | The local model is the default; the cloud provider can only be called through pseudonymization. |
+| **A deterministic demo** | Frozen clock, a restorable reference state, an offline "replay" mode. |
+| **Proportionate** | No swarm of agents and no dedicated vector database: simple workflow graphs, a single Postgres database. Every choice must be defensible in thirty seconds. |
 
-## Comment le travail est mené
+## How the work is run
 
-Le projet est construit par **un agent de code (Claude) encadré par un humain** qui fixe la direction, tranche les
-décisions et relit. Le cadre est volontairement simple et écrit :
+The project is built by **a coding agent (Claude) supervised by a human** who sets the direction, makes the calls
+and reviews. The framework is deliberately simple and written down:
 
-1. **Un plan** découpe le travail en phases et en horizons (Core, Pro, Full) : à chaque horizon, la démo est complète
-   et répétée. Le plan a été relu par un second agent indépendant, qui l'a jugé sous-estimé d'environ 40 % ; il a été
-   réestimé avec une marge de 20 % et des lignes de coupe.
-2. **Une liste de tâches** ordonnée : les risques d'abord (des *spikes* qui prouvent par la mesure que Plane, le
-   stockage et le modèle local tiennent), puis un squelette qui traverse tout le parcours, puis la profondeur.
-3. **Un journal** : après chaque tâche, ce qui a été fait, la commande qui le prouve, ce que l'humain doit vérifier,
-   les impasses et changements de cap. Règle : on n'affirme jamais que quelque chose marche sans la commande qui l'a
-   montré.
-4. **Des décisions tracées** : chaque choix structurant devient une [décision d'architecture](/decisions/) avec ses
-   alternatives et ses compromis.
+1. **A plan** splits the work into phases and horizons (Core, Pro, Full): at each horizon, the demo is complete and
+   rehearsed. The plan was reviewed by a second, independent agent, which judged it underestimated by about 40%; it
+   was re-estimated with a 20% margin and cut lines.
+2. **An ordered task list**: risks first (*spikes* that prove by measurement that Plane, the storage and the local
+   model hold up), then a skeleton that runs through the whole flow, then depth.
+3. **A journal**: after each task, what was done, the command that proves it, what the human must check, the dead
+   ends and changes of course. Rule: never claim that something works without the command that showed it.
+4. **Recorded decisions**: every structural choice becomes an [architecture decision](/decisions/) with its
+   alternatives and trade-offs.
 
-Une tâche n'est terminée que lorsque le code, les tests et le lint sont verts, que la page du bloc sur ce site est à
-jour, que le journal est rempli et que le résultat est visible dans la stack qui tourne. Une console de développement
-interne existe pour suivre ce travail ; elle n'est pas publiée.
+A task is only done when the code, the tests and the lint are green, the block's page on this site is up to date,
+the journal is filled in and the result is visible in the running stack. An internal developer console exists to
+follow this work; it is not published.
 
-## Ce que le journal raconte
+## What the journal tells
 
-Quelques changements de cap, chacun déclenché par une mesure ou un fait vérifié :
+A few changes of course, each triggered by a measurement or a verified fact:
 
-| Constat | Changement |
+| Finding | Change |
 |---|---|
-| Le stockage objet devait être un service cloud (Cloudflare R2). Plane a besoin d'envois *presigned POST*, que R2 ne propose pas, et le stockage dans le cloud ajoutait une dépendance réseau à la démo. | Le même jour : stockage S3 auto-hébergé (silo), partagé avec Plane. Passer sur R2 reste un simple réglage. |
-| Le premier nom de l'entreprise fictive existait déjà dans la même catégorie de produit. | Renommée **Cadenza** ; chaque nom inventé est vérifié par une recherche web ; quatre noms de comptes ont aussi été changés. |
-| L'API de Plane ignore les dates de création qu'on lui envoie (vérifié dans le code source de Plane). | Les dates des retours vivent dans notre base, qui fait foi. |
-| Avec son mode « réflexion » actif, le modèle local bouclait dans le JSON et y laissait fuiter son raisonnement. | Réflexion désactivée pour les appels structurés : JSON propre en 8 s au lieu de trois blocages de 120 s. |
-| Le petit modèle Mistral ignorait les longueurs maximales des schémas et échouait à l'estimation. | Modèle cloud de comparaison : `mistral-medium-2604`, 31 réponses valides sur 31. Règle pour la suite : pas de longueur imposée dans les schémas, elle est demandée dans le prompt. |
-| La configuration manuelle de Plane (compte admin, clé d'API) s'est révélée fragile. | Automatisée : `make setup` configure toute la stack sans un clic, de manière idempotente. |
+| Object storage was meant to be a cloud service (Cloudflare R2). Plane needs *presigned POST* uploads, which R2 does not offer, and cloud storage added a network dependency to the demo. | The same day: self-hosted S3 storage (silo), shared with Plane. Moving to R2 remains a simple setting. |
+| The fictional company's first name already existed in the same product category. | Renamed **Cadenza**; every invented name is checked with a web search; four account names were changed too. |
+| Plane's API ignores the creation dates sent to it (verified in Plane's source code). | Feedback dates live in our database, which is the source of truth. |
+| With its "thinking" mode on, the local model looped inside the JSON and leaked its reasoning into it. | Thinking turned off for structured calls: clean JSON in 8 s instead of three 120 s hangs. |
+| The small Mistral model ignored the schemas' maximum lengths and failed at estimation. | Cloud comparison model: `mistral-medium-2604`, 31 valid answers out of 31. Rule from then on: no length enforced in the schemas, it is asked for in the prompt. |
+| Setting up Plane by hand (admin account, API key) proved fragile. | Automated: `make setup` configures the whole stack without a single click, idempotently. |
 
-## Où en est le projet
+## Where the project stands
 
-| Partie | État |
+| Part | Status |
 |---|---|
-| [Stack et infrastructure](/fondations/stack/) | Construite |
-| [Couche LLM](/fondations/llm/) | Construite |
-| [Stockage](/fondations/stockage/) | Construit |
-| [Jeu de données Cadenza](/fondations/jeu-de-donnees/) | Généré ; relecture humaine de chaque texte en cours |
-| [Spikes et mesures](/fondations/spikes/) | Terminés |
-| [Comprendre](/produit/comprendre/), [Arbitrer](/produit/arbitrer/), [Formaliser](/produit/formaliser/) | À venir |
-| [Confiance et sécurité](/produit/confiance/) | Les garde-fous de base sont en place, le reste est à venir |
-| [Évaluations](/fondations/evaluations/) | À venir |
+| [Stack and infrastructure](/foundations/stack/) | Built |
+| [LLM layer](/foundations/llm/) | Built |
+| [Storage](/foundations/storage/) | Built |
+| [The Cadenza dataset](/foundations/dataset/) | Generated; human review of every text in progress |
+| [Spikes and measurements](/foundations/spikes/) | Done |
+| [Understand](/product/understand/) | Partly: collection, extraction, themes, feature requests and backlog matching built and measured; trends and bug triage coming |
+| [Prioritize](/product/prioritize/) | Partly: RICE / MoSCoW computation and model steps built and measured; saving the scores, PO corrections and the screen coming |
+| [Formalize](/product/formalize/) | Partly: draft, PO approval and push to Plane built and checked on the running stack; INVEST critique, estimation and the screen coming |
+| [Trust and security](/product/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |
+| [Evaluations](/foundations/evaluations/) | Partly: extraction measured on the local model; cloud model and other measurements coming |
