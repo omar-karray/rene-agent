@@ -34,6 +34,8 @@ SECTION_5 = {
     "score",
     "story",
     "run",
+    "llm_system_prompt",
+    "llm_call",
 }
 
 
@@ -53,6 +55,12 @@ def foreign_keys(table: str) -> set[tuple[str, str]]:
 
 def test_the_tables_are_exactly_those_of_section_5() -> None:
     assert set(TABLES) == SECTION_5
+
+
+def test_a_call_belongs_to_its_run_and_its_instructions_are_stored_once() -> None:
+    assert foreign_keys("llm_call") == {("run_id", "run.id"), ("system_sha", "llm_system_prompt.sha")}
+    assert "ON DELETE CASCADE" in ddl("llm_call")  # the calls go with their run
+    assert "UNIQUE (run_id, seq)" in ddl("llm_call")
 
 
 def test_feedback_is_unique_per_channel_and_source_ref() -> None:

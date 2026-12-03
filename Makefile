@@ -16,7 +16,7 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
         plane-password \
         test lint lint-api lint-web docs docs-build docs-lint docs-deploy \
         cadenza cadenza-build cadenza-deploy \
-        seed ingest analyze e2e eval demo-bake demo-reset \
+        seed ingest analyze studio e2e eval demo-bake demo-reset \
         clean nuke
 
 define todo
@@ -180,6 +180,18 @@ ingest: ## Run the ingest graph: the four channels into the feedback table (idem
 
 analyze: ## Run the analyze graph on the active model: extract, embed, cluster, name themes (idempotent)
 	$(COMPOSE) exec copilot-api python -m app.graphs.analyze
+
+# LangGraph Studio (TC.5): the dev server runs inside copilot-api (same code, network, models volume), reached
+# at http://localhost through Traefik (127.0.0.1 only; the host Studio accepts by default). Its packages
+# (`studio` dependency group) are not in the image: the first step installs them into the running container
+# (again after each rebuild) and makes
+# the server's state folder `/app/.langgraph_api` writable for the runtime user. No data
+# leaves the machine: tracing and CLI analytics are off for this process. Ctrl-C stops it.
+studio: ## LangGraph Studio, local: open https://smith.langchain.com/studio/?baseUrl=http://localhost (no tracing)
+	$(COMPOSE) exec -u root copilot-api sh -c 'uv sync --locked --inexact --no-dev --group studio --no-install-project \
+		&& install -d -o copilot /app/.langgraph_api'
+	$(COMPOSE) exec -e LANGSMITH_TRACING=false -e LANGGRAPH_CLI_NO_ANALYTICS=1 copilot-api \
+		langgraph dev --config langgraph.json --host 0.0.0.0 --port 2024 --no-browser --no-reload
 
 e2e: ## Full pipeline against the running stack
 	$(call todo,T9.2)

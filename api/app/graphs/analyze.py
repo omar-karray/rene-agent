@@ -35,6 +35,7 @@ from datetime import datetime
 from typing import Annotated, TypedDict, cast
 
 import numpy as np
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
@@ -59,7 +60,9 @@ from app.domain.vocabulary import FeedbackKind
 from app.graphs.analyze_extract import Extraction, FeedbackItem, extract_insights
 from app.graphs.analyze_store import AnalyzeStore, NewTheme, Point, Processed, SqlAnalyzeStore
 from app.graphs.analyze_themes import Naming, name_clusters
+from app.graphs.calls import CallLog, CallSink, SqlCallSink
 from app.graphs.recorder import StepRecorder
+from app.graphs.trace import TraceHandler, TraceHub
 from app.seed.world import Module, load_world
 
 # Kinds that form themes (measured in T4.2, journal): needs and problems. Questions, praise and the churn
@@ -126,6 +129,7 @@ class AnalyzeContext:
     store: AnalyzeStore
     modules: Sequence[Module]  # the product catalogue extraction reads (the canon)
     clock: Callable[[], datetime]  # the demo clock (`DEMO_NOW`)
+    calls: CallSink | None = None  # the LLM call log (TC.4); None: calls are not kept (tests)
     run_id: int = 0  # set by `run_analyze` before the graph starts (themes record the run that made them)
     threshold: float = DISTANCE_THRESHOLD
     min_size: int = MIN_SIZE
@@ -298,22 +302,54 @@ def report_of(run_id: int, provider: str, model: str, state: AnalyzeState, secon
     )
 
 
-async def run_analyze(context: AnalyzeContext) -> AnalyzeReport:
-    """One analyze run, recorded in the `run` table with the provider and model that read the feedback."""
+async def run_analyze(
+    context: AnalyzeContext,
+    *,
+    trace: TraceHub | None = None,
+    on_started: Callable[[int], None] | None = None,
+) -> AnalyzeReport:
+    """One analyze run, recorded in the `run` table with the provider and model that read the feedback.
+
+    `trace`: publish the run live (TT.8, the API's `/runs/{id}/trace`); `on_started`: told the run id as soon
+    as the row exists, before any work (the API answers `POST /analysis/run` with it). A run that crashes is
+    still closed, with its error in `stats`, and its trace ends: nothing waits on a dead run.
+    """
     router = context.router
     provider = router.active
     model = router.configs[provider].model if provider != "replay" else "replay"
     run_id = await context.store.start_run(context.clock(), provider, model)
-    started = time.perf_counter()
     recorder = StepRecorder()
-    config: RunnableConfig = {"recursion_limit": RECURSION_LIMIT, "callbacks": [recorder]}
-    state = cast(AnalyzeState, await GRAPH.ainvoke({}, config, context=replace(context, run_id=run_id)))
+    callbacks: list[BaseCallbackHandler] = [recorder]
+    if context.calls is not None:
+        callbacks.append(CallLog(run_id, context.calls))
+    if trace is not None:
+        trace.open(run_id)
+        callbacks.append(TraceHandler(run_id, trace))
+        await trace.publish(run_id, {"type": "run", "run_id": run_id, "graph": "analyze", "model": model})
+    if on_started is not None:
+        on_started(run_id)
+    started = time.perf_counter()
+    config: RunnableConfig = {"recursion_limit": RECURSION_LIMIT, "callbacks": callbacks}
+
+    def steps() -> list[dict[str, object]]:
+        return [step.model_dump() for step in recorder.steps()]
+
+    try:
+        state = cast(AnalyzeState, await GRAPH.ainvoke({}, config, context=replace(context, run_id=run_id)))
+    except Exception as e:
+        error = f"{type(e).__name__}: {e}"[:500]
+        await context.store.finish_run(run_id, context.clock(), {"error": error, "steps": steps()})
+        if trace is not None:
+            await trace.publish(run_id, {"type": "error", "detail": error}, last=True)
+        raise
     report = report_of(run_id, provider, model, state, time.perf_counter() - started)
     stats = report.model_dump(mode="json", exclude={"run_id", "provider", "model"}) | {
         "kinds": state.get("kinds", {}),
-        "steps": [step.model_dump() for step in recorder.steps()],
+        "steps": steps(),
     }
     await context.store.finish_run(run_id, context.clock(), stats)
+    if trace is not None:
+        await trace.publish(run_id, {"type": "done", "report": report.model_dump(mode="json")}, last=True)
     return report
 
 
@@ -325,6 +361,7 @@ def analyze_context(settings: Settings, router: LLMRouter, log_call: Callable[[s
         store=SqlAnalyzeStore(get_sessionmaker()),
         modules=load_world(settings.repo_dir / "seed" / "world").modules,
         clock=lambda: now(settings),
+        calls=SqlCallSink(get_sessionmaker()),
         log_call=log_call,
     )
 

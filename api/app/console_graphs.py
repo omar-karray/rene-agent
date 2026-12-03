@@ -6,23 +6,26 @@ Read-only. Three views, for the owner to follow the pipeline while it is being b
 - `/console/runs`: the `run` table, newest first, with each run's `stats` (counts, and since TC.3 the time
   and model calls per node, recorded by `graphs/recorder.py`);
 - `/console/data`: what the pipeline has produced so far: feedback per channel and kind, how much is read
-  and embedded, the themes with their sizes.
+  and embedded, the themes with their sizes;
+- `/console/runs/{id}/calls` and `/console/prompts/{sha}`: the LLM call log (TC.4), every model call of a
+  run as the provider received it and as it answered, and the instructions text once per version.
 
-Counts are computed by Postgres (hard rule 1). No customer text is returned: theme labels and summaries
-are the model's own wording, never a quote.
+Counts are computed by Postgres (hard rule 1). The call log is the one view that holds customer text (the
+prompts as sent): it is read from our own database, by the owner, on a console that only listens on
+127.0.0.1; it is never sent anywhere.
 """
 
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Annotated, Any, Protocol
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import Feedback, Run, Theme, feedback_theme
+from app.db.models import Feedback, LlmCall, LlmSystemPrompt, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.graphs import analyze, ingest
 
@@ -40,6 +43,7 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     ),
 }
 MAX_RUNS = 200
+MAX_CALLS = 100  # per page of the call log
 
 
 # ── graphs ───────────────────────────────────────────────────────────────────────
@@ -109,9 +113,35 @@ class DataView(BaseModel):
     themes: list[ThemeView]  # largest first
 
 
+class CallView(BaseModel):
+    id: int
+    seq: int
+    node: str
+    model: str | None
+    system_sha: str | None  # the instructions: `/console/prompts/{sha}`
+    messages: list[dict[str, str]]
+    response: str | None
+    error: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    seconds: float
+
+
+class CallsPage(BaseModel):
+    total: int  # calls matching the filter
+    calls: list[CallView]  # in call order
+
+
+class PromptView(BaseModel):
+    sha: str
+    text: str
+
+
 class ConsoleReader(Protocol):
     async def runs(self, limit: int) -> list[RunView]: ...
     async def data(self) -> DataView: ...
+    async def calls(self, run_id: int, node: str | None, offset: int, limit: int) -> CallsPage: ...
+    async def prompt(self, sha: str) -> PromptView | None: ...
 
 
 class SqlConsoleReader:
@@ -174,6 +204,21 @@ class SqlConsoleReader:
                 themes=[ThemeView(id=i, label=lb, summary=s, size=n) for i, lb, s, n in themes.tuples()],
             )
 
+    async def calls(self, run_id: int, node: str | None, offset: int, limit: int) -> CallsPage:
+        where = [LlmCall.run_id == run_id] + ([LlmCall.node == node] if node else [])
+        async with self._sessions() as session:
+            total = await session.scalar(select(func.count()).select_from(LlmCall).where(*where))
+            rows = await session.scalars(
+                select(LlmCall).where(*where).order_by(LlmCall.seq).offset(offset).limit(limit)
+            )
+            calls = [CallView.model_validate(r, from_attributes=True) for r in rows]
+        return CallsPage(total=total or 0, calls=calls)
+
+    async def prompt(self, sha: str) -> PromptView | None:
+        async with self._sessions() as session:
+            row = await session.get(LlmSystemPrompt, sha)
+            return PromptView(sha=row.sha, text=row.text) if row else None
+
 
 def get_console_reader() -> ConsoleReader:
     return SqlConsoleReader(get_sessionmaker())
@@ -190,3 +235,21 @@ async def runs(reader: Reader, limit: Annotated[int, Query(ge=1, le=MAX_RUNS)] =
 @router.get("/data")
 async def data(reader: Reader) -> DataView:
     return await reader.data()
+
+
+@router.get("/runs/{run_id}/calls")
+async def calls(
+    run_id: int,
+    reader: Reader,
+    node: str | None = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_CALLS)] = 20,
+) -> CallsPage:
+    return await reader.calls(run_id, node, offset, limit)
+
+
+@router.get("/prompts/{sha}")
+async def prompt(sha: str, reader: Reader) -> PromptView:
+    if (found := await reader.prompt(sha)) is None:
+        raise HTTPException(status_code=404, detail="unknown prompt")
+    return found

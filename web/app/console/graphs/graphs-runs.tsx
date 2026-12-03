@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api, type DataView, type GraphView, type RunView, type StepStats } from "../_lib/api";
 import { QueryError } from "../_components/status";
+import { CallsPanel } from "./calls-panel";
+import { LiveRun } from "./live-run";
 
 // ── data ─────────────────────────────────────────────────────────────────────────
 
@@ -171,10 +173,12 @@ function duration(seconds: number | null): string {
   return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
 }
 
-function StepsTable({ steps }: { steps: StepStats[] }) {
+function StepsTable({ runId, steps }: { runId: number; steps: StepStats[] }) {
   const total = steps.reduce((sum, s) => sum + s.seconds, 0);
+  const [node, setNode] = useState<string | null>(null);
   return (
-    <table className="w-full text-xs">
+    <div className="space-y-3">
+      <table className="w-full text-xs">
       <thead className="text-left text-muted-foreground">
         <tr>
           <th className="pb-1 font-medium">node</th>
@@ -196,12 +200,28 @@ function StepsTable({ steps }: { steps: StepStats[] }) {
                 <div className="h-1.5 rounded bg-foreground/60" style={{ width: `${total ? (100 * s.seconds) / total : 0}%` }} />
               </div>
             </td>
-            <td className="py-1 text-right tabular-nums">{s.llm_calls}</td>
+            <td className="py-1 text-right tabular-nums">
+              {s.llm_calls > 0 ? (
+                <button
+                  type="button"
+                  className="font-medium underline underline-offset-2 hover:text-foreground"
+                  onClick={() => setNode(node === s.node ? null : s.node)}
+                  aria-pressed={node === s.node}
+                  title="Show these calls as sent and as answered"
+                >
+                  {s.llm_calls}
+                </button>
+              ) : (
+                s.llm_calls
+              )}
+            </td>
             <td className={cn("py-1 text-right tabular-nums", s.errors > 0 && "text-red-600")}>{s.errors}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+      {node && <CallsPanel key={node} runId={runId} node={node} />}
+    </div>
   );
 }
 
@@ -250,7 +270,7 @@ function RunsTable({ runs }: { runs: RunView[] }) {
                     <td />
                     <td colSpan={6} className="space-y-3 px-3 py-3">
                       {steps ? (
-                        <StepsTable steps={steps} />
+                        <StepsTable runId={run.id} steps={steps} />
                       ) : (
                         <p className="text-xs text-muted-foreground">
                           Recorded before per-node timing existed (TC.3): totals only.
@@ -316,7 +336,8 @@ export function GraphsAndRuns() {
       </section>
 
       <section className="space-y-3">
-        <SectionTitle title="Runs" blurb="Newest first. Click a run for its time and model calls per node" />
+        <SectionTitle title="Runs" blurb="Newest first. Click a run for its steps, then a model-call count for the calls as sent and answered" />
+        <LiveRun />
         {runs.error ? <QueryError error={runs.error} /> : runs.data ? <RunsTable runs={runs.data} /> : <Skeleton className="h-40" />}
       </section>
     </div>

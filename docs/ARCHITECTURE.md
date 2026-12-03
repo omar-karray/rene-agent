@@ -107,6 +107,8 @@ One module, `app/core/llm.py` (T1.1, ADR-024), is the only place that imports a 
 
 ## 4. LangGraph graphs
 
+**Studio (dev only, TC.5, ADR-033).** `make studio` runs LangGraph's dev server in copilot-api (port 2024 inside the container), reached through Traefik at `http://localhost` (127.0.0.1 only). `api/langgraph.json` registers `app/studio.py:ingest` and `app/studio.py:analyze`: factories that reuse `ingest.GRAPH` / `analyze.GRAPH` and inject the live context per run, with the step recorder and the call log. Studio threads are in-memory and throwaway; runs land in the `run` table with `stats.source = "studio"`. No LangSmith tracing.
+
 Principle: **the LLM reads, classifies, and writes; code counts and computes.** RICE arithmetic, reach counts, trends
 and sorting are plain Python, so they are testable and explainable.
 
@@ -209,7 +211,10 @@ score(id, feature_request_id, framework, reach, impact, confidence, effort, valu
       rationale, source[agent|po], provider, model, created_at)
 story(id, feature_request_id, payload jsonb, points, invest jsonb, status[draft|approved|pushed],
       plane_issue_id, thread_id)
-run(id, graph, provider, model, started_at, finished_at, stats jsonb)
+run(id, graph, provider, model, started_at, finished_at, stats jsonb)   -- stats.steps: per-node time + model calls (TC.3)
+llm_system_prompt(sha PK, text)                                          -- instructions, once per distinct text (TC.4)
+llm_call(id, run_id→run ON DELETE CASCADE, seq UNIQUE(run_id,seq), node, model, system_sha→llm_system_prompt,
+         messages jsonb, response, error, input_tokens, output_tokens, seconds, created_at)   -- every model call, as sent (TC.4)
 ```
 Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1.3); readings fixed there:
 - Vocabularies are VARCHAR + named CHECK (not Postgres enums, so a new value is a constraint swap): `segment`,
@@ -232,7 +237,7 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/ingest/run` | Pull all channels |
-| POST | `/analysis/run` | Run `analyze` (returns `run_id`, streams progress over SSE) |
+| POST | `/analysis/run` | Run `analyze` in the background: 202 with `run_id` at once, 409 while one runs (T4.5, `app/analysis_routes.py`) |
 | GET  | `/feedback?channel&theme&kind&segment&q` | Explore |
 | GET  | `/themes?period=` | Themes + trend series + spike flags |
 | GET  | `/features` | Feature requests with evidence |
@@ -246,7 +251,7 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 | GET/PUT | `/settings/sim` | Simulation freeze switch |
 | POST | `/sprint/propose` `{capacity, lens}` | Sprint proposal |
 | GET  | `/home/since?ts=` | "Depuis votre dernière visite" |
-| GET  | `/runs/{id}/trace` (SSE) | Live graph trace for the UI panel |
+| GET  | `/runs/{id}/trace` (SSE) | Live graph trace (TT.8): `run`, `node_start`, `node_end` (seconds + numeric `counts`), `llm_call`, then `done`/`error`; replayed from the first event to a late subscriber; runs started by this API process only (`app/graphs/trace.py`) |
 | GET  | `/console/graphs` · `/console/runs` · `/console/data` | Developer console "Graphs & runs" (TC.3): each compiled graph as LangGraph describes it (nodes, edges, Mermaid), the `run` rows with per-node stats, data counts and themes. Per-node stats come from `app/graphs/recorder.py`, a LangChain callback handler passed in each run's config: time and model calls (retries included) per node, saved in `run.stats.steps`; names and numbers only, never text. TT.8's live trace reuses it |
 | *    | `/mcp` | PO Copilot MCP server (FastMCP, streamable HTTP) |
 | POST | `/simulate/inject` `{signal, count, segment}` | Live demo injection from hand-written templates (PLAN D7) |

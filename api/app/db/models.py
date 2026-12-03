@@ -167,6 +167,41 @@ class Run(Base):
     stats: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
 
 
+class LlmSystemPrompt(Base):
+    """The instructions part of a model call, stored once per distinct text (TC.4): a run of 273 calls with
+    the same rendered prompt keeps one row, referenced by its SHA-256."""
+
+    __tablename__ = "llm_system_prompt"
+
+    sha: Mapped[str] = mapped_column(String(64), primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+
+
+class LlmCall(Base):
+    """One model call made by a graph run, as sent and as answered (TC.4, `app/graphs/calls.py`).
+
+    Local only, for the owner to read in the console: the messages are what the provider received, after
+    redaction when the provider is a cloud one (hard rule 12), so the log shows exactly what left the machine.
+    A retry is its own row (the feedback message is in its `messages`)."""
+
+    __tablename__ = "llm_call"
+    __table_args__ = (UniqueConstraint("run_id", "seq"), Index(None, "run_id", "node"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("run.id", ondelete="CASCADE"))
+    seq: Mapped[int]  # order of the call within its run, from 1
+    node: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str | None] = mapped_column(String(100))
+    system_sha: Mapped[str | None] = mapped_column(ForeignKey("llm_system_prompt.sha"))
+    messages: Mapped[list[dict[str, str]]] = mapped_column(JSONB)  # [{role, content}], system excluded
+    response: Mapped[str | None] = mapped_column(Text)  # the model's raw text; None when the call failed
+    error: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    seconds: Mapped[float]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Feedback(Base):
     """One customer message from one channel. Columns after `raw_text` are filled by the `analyze` graph."""
 

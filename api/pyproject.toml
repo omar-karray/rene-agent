@@ -35,6 +35,9 @@ dev = [
     "ruff>=0.17.6",
     "types-pyyaml>=6.0.12.20261122",
 ]
+studio = [
+    "langgraph-cli[inmem]>=0.4.45",
+]
 
 [tool.alembic]
 # Migrations live in the package, so the image ships them with the code (no alembic.ini: Alembic >= 1.16

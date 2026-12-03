@@ -221,6 +221,7 @@ services:
       # console (/console/*): project docs and dataset read-only; only the review verdicts are writable
       - ./docs:/repo/docs:ro
       - ./evals:/repo/evals:ro   # the eval report, shown in the console's Plan & docs (TC.3)
+      - ./api/langgraph.json:/app/langgraph.json:ro   # `make studio` (TC.5): the graphs LangGraph Studio serves
       - ./seed:/repo/seed:ro
       - ./seed/review:/repo/seed/review
     networks: [default, plane]           # reaches Plane (proxy, webhooks from plane-worker)
@@ -231,7 +232,14 @@ services:
       - traefik.http.routers.copilot-api.entrypoints=web
       - traefik.http.routers.copilot-api.middlewares=copilot-api-strip
       - traefik.http.middlewares.copilot-api-strip.stripprefix.prefixes=/api
+      - traefik.http.routers.copilot-api.service=copilot-api
       - traefik.http.services.copilot-api.loadbalancer.server.port=8000
+      # `make studio` (TC.5): LangGraph's dev server on 2024 inside the container, only while it runs (502 otherwise).
+      # Bare `localhost`: the host LangGraph Studio accepts by default (it refuses `studio.localhost` until allowed).
+      - traefik.http.routers.copilot-studio.rule=Host(`localhost`)
+      - traefik.http.routers.copilot-studio.entrypoints=web
+      - traefik.http.routers.copilot-studio.service=copilot-studio
+      - traefik.http.services.copilot-studio.loadbalancer.server.port=2024
       # SSE: Traefik streams by default; the API sends Cache-Control: no-cache (see /debug/sse)
     restart: unless-stopped
 

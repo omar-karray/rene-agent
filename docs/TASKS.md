@@ -18,6 +18,8 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [x] **TC.1** `C` Developer console at `/console` (English, local only, no public docs page): live architecture overview (`/system/overview`), dataset review for T2.2 (`seed/review/decisions.json`), tasks, journal, plan & docs (whitelisted, never the brief). `make console`, URL in `make status`.
 - [x] **TC.2** `C` (ADR-026) Console Playground at `/console/playground`: chat with the active model (no tools, no product data), streamed (`POST /llm/playground`, SSE: token / done / error), system prompt, stop, per-answer metrics (provider, model, first token, seconds); replay and locked Mistral refused (409).
 - [x] **TC.3** `C` (owner go, 2026-12-03) Console "Graphs & runs" at `/console/graphs`: data counts + themes, each graph drawn from the compiled graph (`get_graph().draw_mermaid()`, rendered with Mermaid in the browser), runs with time and model calls per node (`app/graphs/recorder.py`, in `run.stats.steps`), eval report in Plan & docs (`evals/` mounted read-only).
+- [x] **TC.4** `C` (owner go, 2026-12-03) LLM call log: every model call of a graph run as the provider received it (after redaction) and as it answered, in local Postgres (`llm_call`, `llm_system_prompt` once per distinct text; migration 0004), written as each call ends (`app/graphs/calls.py`, a LangChain callback handler next to the step recorder); console: click a run's model-call count to read its calls, instructions on demand. To cover in T9.4 (`make demo-bake`).
+- [x] **TC.5** `C` (owner go, 2026-12-03) LangGraph Studio, local: `make studio` → `https://smith.langchain.com/studio/?baseUrl=http://localhost` (Chrome: allow local network access once); the same compiled graphs bound to the live context by code (`app/studio.py`, ADR-033), no tracing, loopback only; Studio runs land in the `run` table with `source: studio`, their steps and, for analyze, their model calls.
 - [x] **TB.0** `C` One-command reviewer setup: `make setup` (prereqs → env + up → wait → bootstrap → status), idempotent `make bootstrap` (Plane admin, workspace, API key, webhook, SMTP → Mailpit, no click), `make status`, `plane-password`, `clean`, guarded `nuke`. Verified live + from zero (journal).
 - [ ] **TB.1** `C` Free-agent baseline (½ d): one ReAct agent on 10 seed items, JSON validity and failures measured.
 
@@ -62,14 +64,14 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **TT.5** `P` Strategy lens (segment weights + Impact rubric) from an OKR seed file; BookStack source in Full (TS.6).
 - [ ] **T6.2** `C` INVEST critic + revise loop (max 2).
 - [ ] **T6.3** `C` Relative estimation against nearest estimated stories (= TR.4) + split suggestion > 13 pts. Golden state holds a story thread paused at `interrupt()`.
-- [ ] **T4.5** `C` `/analysis/run` with SSE progress, `/themes`, `/feedback`, `/features`.
+- [~] **T4.5** `C` (`/analysis/run` + `/runs/{id}/trace` done: `app/analysis_routes.py`, background run, one at a time (409), run id at once (202); `/themes`, `/feedback` with T7.0, `/features` after T4.4) `/analysis/run` with SSE progress, `/themes`, `/feedback`, `/features`.
 
 ## P4 — Product UX
 - [ ] **T7.1** `C` Insights screen (theme cards, sparkline, spike badge, quotes, drill-down).
 - [ ] **T7.2** `C` Prioritization screen (editable table, framework switch, capacity, "Pourquoi ?" drawer, quadrant chart).
 - [ ] **T7.3** `C` Stories screen (editor, INVEST badges, approve/regenerate/reject, Plane link).
 - [ ] **T7.4** `C` Réglages: runtime provider + storage toggles, health, model badge in header.
-- [ ] **TT.8** `C` Live graph trace panel (SSE of node events) + cost/latency per run.
+- [~] **TT.8** `C` (trace + console live panel done: `app/graphs/trace.py` (`TraceHub`, `TraceHandler`: node start/end with numeric counts, model calls, names and numbers only), console "Live run" with Run analyze; per-run latency in `run.stats.steps` (TC.3); product panel with T7.x, cost once a paid provider runs) Live graph trace panel (SSE of node events) + cost/latency per run.
 - [ ] **G4** `C` Exit: the horizon's demo script clickable without a terminal; dry run #2 timed.
 
 ## P5 — Live moments and extras
