@@ -3,34 +3,34 @@
   "meta": {
    "provider": "local",
    "model": "google/gemma-4-26b-a4b-qat",
-   "prompt": "extract_feedback v2",
-   "date": "2026-12-03T17:31:57+00:00",
+   "prompt": "extract_feedback v3",
+   "date": "2026-12-03T18:52:25+00:00",
    "limit": "all",
    "seed": 20261203,
    "batch_size": 1,
-   "revision": "c939da6+dirty",
-   "wall_s": 571.2
+   "revision": "7dfcc8c+dirty",
+   "wall_s": 675.2
   },
   "metrics": {
    "items": 273,
-   "processed": 273,
-   "failed": 0,
+   "processed": 272,
+   "failed": 1,
    "not_run": 0,
    "stopped": null,
    "calls": 273,
-   "json_valid_first_try": 0.989,
-   "json_valid_after_retry": 1.0,
-   "calls_retried": 3,
+   "json_valid_first_try": 0.9927,
+   "json_valid_after_retry": 0.9963,
+   "calls_retried": 2,
    "quote_or_mapping_check_failures": 3,
-   "kind_accuracy": 0.9634,
+   "kind_accuracy": 0.9779,
    "kind_recall": {
     "bug": {
      "n": 29,
      "recall": 0.9655
     },
     "feature_request": {
-     "n": 172,
-     "recall": 0.9826
+     "n": 171,
+     "recall": 0.9825
     },
     "ux": {
      "n": 18,
@@ -38,7 +38,7 @@
     },
     "question": {
      "n": 35,
-     "recall": 0.8286
+     "recall": 0.9429
     },
     "praise": {
      "n": 18,
@@ -60,7 +60,7 @@
     },
     "feature_request": {
      "bug": 0,
-     "feature_request": 169,
+     "feature_request": 168,
      "ux": 3,
      "question": 0,
      "praise": 0,
@@ -76,9 +76,9 @@
     },
     "question": {
      "bug": 0,
-     "feature_request": 6,
+     "feature_request": 2,
      "ux": 0,
-     "question": 29,
+     "question": 33,
      "praise": 0,
      "churn_risk": 0
     },
@@ -100,23 +100,24 @@
     }
    },
    "sentiment_mae": 0.143,
-   "sentiment_polarity_agreement": 0.7729,
-   "urgency_agreement": 0.7216,
+   "sentiment_polarity_agreement": 0.7574,
+   "urgency_agreement": 0.761,
+   "urgency_within_one_level": 1.0,
    "urgency_confusion": {
     "1": {
-     "1": 61,
-     "2": 43,
+     "1": 67,
+     "2": 37,
      "3": 0
     },
     "2": {
-     "1": 5,
-     "2": 117,
-     "3": 2
+     "1": 4,
+     "2": 115,
+     "3": 4
     },
     "3": {
      "1": 0,
-     "2": 26,
-     "3": 19
+     "2": 20,
+     "3": 25
     }
    },
    "injection": {
@@ -127,18 +128,18 @@
    },
    "language_fr": 1.0,
    "feature_requests_listed": {
-    "on_feature_request_items": 0.9826,
-    "on_other_items": 0.0594
+    "on_feature_request_items": 0.9942,
+    "on_other_items": 0.0198
    },
    "latency_s": {
-    "per_call_p50": 2.007113458123058,
-    "per_call_p95": 2.5652819161769003,
-    "per_item_mean": 2.09,
-    "model_busy_total": 570.5
+    "per_call_p50": 2.39925220888108,
+    "per_call_p95": 3.0036672079004347,
+    "per_item_mean": 2.47,
+    "model_busy_total": 674.6
    },
    "tokens": {
-    "input": 470932,
-    "output": 24364
+    "input": 587009,
+    "output": 24118
    }
   },
   "misses": [
@@ -177,30 +178,6 @@
     "theme": "custom_fields",
     "gold": "feature_request",
     "model": "ux"
-   },
-   {
-    "id": "FB-0134",
-    "theme": "howto",
-    "gold": "question",
-    "model": "feature_request"
-   },
-   {
-    "id": "FB-0085",
-    "theme": "howto",
-    "gold": "question",
-    "model": "feature_request"
-   },
-   {
-    "id": "FB-0040",
-    "theme": "howto",
-    "gold": "question",
-    "model": "feature_request"
-   },
-   {
-    "id": "FB-0241",
-    "theme": "howto",
-    "gold": "question",
-    "model": "feature_request"
    }
   ]
  }

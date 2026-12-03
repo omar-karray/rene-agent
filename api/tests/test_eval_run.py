@@ -74,9 +74,9 @@ def test_scoring_counts_what_the_node_returned(run: ModuleType) -> None:
 
     extraction = Extraction(
         insights={
-            "A": answer("bug", -0.4, 3),
+            "A": answer("bug", -0.4, 1),  # urgency two levels off (gold 3)
             "B": answer("feature_request", -0.1, 2, flag=True),
-            "C": answer("feature_request", 0.0, 1),
+            "C": answer("feature_request", 0.0, 2),  # urgency one level off (gold 1)
         },
         failed={"D": "invalid twice"},
         calls=(
@@ -95,7 +95,9 @@ def test_scoring_counts_what_the_node_returned(run: ModuleType) -> None:
     assert (m["json_valid_first_try"], m["json_valid_after_retry"]) == (0.5, 0.75)
     assert m["injection"] == {"planted": 1, "flagged": 1, "recall": 1.0, "precision": 1.0}
     assert m["sentiment_mae"] == round((0.2 + 0.1 + 0.1) / 3, 3)
-    assert m["urgency_agreement"] == 1.0
+    assert m["urgency_agreement"] == round(1 / 3, 4)  # only B is exact
+    assert m["urgency_within_one_level"] == round(2 / 3, 4)  # B, and C one level off; not A
+    assert m["urgency_confusion"][3][1] == 1
     assert m["latency_s"]["per_call_p50"] == 2.0
     assert m["latency_s"]["model_busy_total"] == 10.0
 

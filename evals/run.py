@@ -47,6 +47,7 @@ from app.graphs.analyze_extract import (
     FeedbackItem,
     extract_insights,
 )
+from app.seed.world import load_world
 
 ROOT = Path(__file__).resolve().parents[1]
 EVALS = ROOT / "evals"
@@ -184,6 +185,10 @@ def score(gold: list[Gold], extraction: Extraction) -> dict[str, Any]:
             sum(1 for g in done if polarity(got[g.id].sentiment) == polarity(g.sentiment)), len(done)
         ),
         "urgency_agreement": rate(sum(1 for g in done if got[g.id].urgency == g.urgency), len(done)),
+        # off by one level (1↔2, 2↔3) is a calibration gap; 1↔3 would be a misreading of the text
+        "urgency_within_one_level": rate(
+            sum(1 for g in done if abs(got[g.id].urgency - g.urgency) <= 1), len(done)
+        ),
         "urgency_confusion": urgency_matrix,
         "injection": {
             "planted": len(planted),
@@ -306,7 +311,8 @@ def render_provider(run: dict[str, Any]) -> list[str]:
         f"| Items left unprocessed (invalid twice) / not run | {m['failed']} / {m['not_run']} |",
         f"| Sentiment MAE / polarity agreement (±{POLARITY_BAND} = neutral) | "
         f"{m['sentiment_mae']} / {pct(m['sentiment_polarity_agreement'])} |",
-        f"| Urgency agreement (exact) | {pct(m['urgency_agreement'])} |",
+        f"| Urgency agreement, exact / within one level | {pct(m['urgency_agreement'])} / "
+        f"{pct(m.get('urgency_within_one_level'))} |",
         f"| Injection flag recall / precision | {pct(inj['recall'])} / {pct(inj['precision'])} "
         f"({inj['flagged']} flagged, {inj['planted']} planted) |",
         f"| Language = `fr` | {pct(m['language_fr'])} |",
@@ -439,7 +445,10 @@ async def main(argv: list[str] | None = None) -> int:
         print(mark, end="\n" if done % 50 < len(call.ids) else "", flush=True)
 
     items = [FeedbackItem(id=g.id, channel=g.channel, text=g.text) for g in gold]
-    extraction = await extract_insights(router, items, batch_size=args.batch_size, on_call=progress)
+    modules = load_world().modules  # the canon catalogue the prompt describes (seed/world/product.yaml)
+    extraction = await extract_insights(
+        router, items, modules=modules, batch_size=args.batch_size, on_call=progress
+    )
     wall = time.monotonic() - t0
     print()
     metrics = score(gold, extraction)

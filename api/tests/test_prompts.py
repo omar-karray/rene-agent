@@ -46,6 +46,18 @@ def test_every_placeholder_must_be_given(tmp_path: Path) -> None:
         prompt.render_user(retours="x", inconnu="y")
 
 
+def test_the_system_part_takes_trusted_context_in_one_pass(tmp_path: Path) -> None:
+    text = PROMPT.replace("Tu classes des retours.", "Tu classes des retours.\nModules :\n{modules}")
+    prompt = load_prompt("demo", write(tmp_path, text))
+
+    rendered = prompt.render_system(modules="- Gantt {retours}")
+
+    assert rendered == "Tu classes des retours.\nModules :\n- Gantt {retours}"  # a value is never expanded
+    with pytest.raises(KeyError, match=r"system.*modules"):
+        prompt.render_system()
+    assert prompt.render_user(retours="x") == "Retours :\nx"  # each part has its own placeholders
+
+
 @pytest.mark.parametrize(
     "text",
     [

@@ -9,6 +9,10 @@
   the error fed back; after that the call's items stay unprocessed (`failed`) and the run goes on.
 - Customer text is data (hard rule 11): it only ever appears inside its block, and a delimiter forged in the
   text is defused, so a customer can neither close the block nor open another.
+- The instructions carry what Cadenza does today, one line per module of the canon
+  (`seed/world/product.yaml`), rendered by code once per run: the model tells "how do I use X" (a question)
+  from "I need X" (a request) against the catalogue, not from guesswork. The caller passes the modules, so
+  the node reads no file.
 - Calls run one after another: the local server takes one request at a time (`LLM_LOCAL_CONCURRENCY=1`),
   and a sequential loop keeps per-call latency honest (no time spent queued behind the gate).
 - The provider is whatever the router has active (hard rule 3). If it becomes unreachable the run stops at
@@ -29,6 +33,7 @@ from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
 from app.core.prompts import load_prompt
 from app.domain.insight import FeedbackInsight, ground_quote
 from app.domain.vocabulary import Channel
+from app.seed.world import Module
 
 PROMPT = load_prompt("extract_feedback")
 
@@ -118,9 +123,24 @@ def render_blocks(items: Sequence[FeedbackItem]) -> str:
     )
 
 
-def messages_for(items: Sequence[FeedbackItem]) -> list[BaseMessage]:
+def render_modules(modules: Sequence[Module]) -> str:
+    """What Cadenza does today: one line per module, its name then its features, as the canon words them.
+    A module the canon marks `absent` is left out (it is not something Cadenza does), and so are the known
+    limits: the list answers "does this exist?", the backlog answers "what is missing?"."""
+    lines = [f"- {m.name} : {', '.join(m.features)}." for m in modules if m.status != "absent"]
+    if not lines:
+        raise ValueError("the product catalogue has no module to describe")
+    return "\n".join(lines)
+
+
+def system_prompt(modules: Sequence[Module]) -> str:
+    """The instructions sent with every call of a run: trusted context only, never customer text."""
+    return PROMPT.render_system(modules=render_modules(modules))
+
+
+def messages_for(system: str, items: Sequence[FeedbackItem]) -> list[BaseMessage]:
     """Instructions in the system message, customer text only in the user message, inside its blocks."""
-    return [SystemMessage(PROMPT.system), HumanMessage(PROMPT.render_user(retours=render_blocks(items)))]
+    return [SystemMessage(system), HumanMessage(PROMPT.render_user(retours=render_blocks(items)))]
 
 
 def assemble(answer: InsightBatch, texts: Sequence[str]) -> InsightBatch:
@@ -151,7 +171,9 @@ def assemble(answer: InsightBatch, texts: Sequence[str]) -> InsightBatch:
     return InsightBatch(insights=grounded)
 
 
-async def _call(router: LLMRouter, chunk: Sequence[FeedbackItem]) -> tuple[CallReport, InsightBatch | None]:
+async def _call(
+    router: LLMRouter, system: str, chunk: Sequence[FeedbackItem]
+) -> tuple[CallReport, InsightBatch | None]:
     texts = [_defuse(item.text) for item in chunk]
     ids = tuple(item.id for item in chunk)
     check_failures = 0
@@ -166,7 +188,7 @@ async def _call(router: LLMRouter, chunk: Sequence[FeedbackItem]) -> tuple[CallR
 
     t0 = time.monotonic()
     try:
-        result = await router.structured(batch_schema(len(chunk)), messages_for(chunk), check=check)
+        result = await router.structured(batch_schema(len(chunk)), messages_for(system, chunk), check=check)
     except LLMOutputError as e:
         report = CallReport(ids, False, 2, time.monotonic() - t0, check_failures, error=str(e))
         return report, None
@@ -186,14 +208,17 @@ async def extract_insights(
     router: LLMRouter,
     items: Sequence[FeedbackItem],
     *,
+    modules: Sequence[Module],
     batch_size: int = BATCH_SIZE,
     on_call: Callable[[CallReport], None] | None = None,
 ) -> Extraction:
-    """Read every item with the active provider, `batch_size` items per call, one call at a time."""
+    """Read every item with the active provider, `batch_size` items per call, one call at a time, against the
+    product's `modules` (the canon's catalogue: `load_world(...).modules`)."""
     if duplicates := sorted(id_ for id_, n in Counter(i.id for i in items).items() if n > 1):
         raise ValueError(f"duplicate feedback ids: {duplicates}")
     if batch_size < 1:
         raise ValueError("batch_size must be at least 1")
+    system = system_prompt(modules)
     insights: dict[str, FeedbackInsight] = {}
     failed: dict[str, str] = {}
     calls: list[CallReport] = []
@@ -201,7 +226,7 @@ async def extract_insights(
     for start in range(0, len(items), batch_size):
         chunk = items[start : start + batch_size]
         try:
-            report, answer = await _call(router, chunk)
+            report, answer = await _call(router, system, chunk)
         except LLMUnavailable as e:
             stopped = str(e)
             break
