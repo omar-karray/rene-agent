@@ -1,0 +1,353 @@
+# REFERENCE SKETCH, NOT RUN. The services below join docker-compose.yml task by task (PLAN D6):
+#   Plane -> T0.3 (spike S1) · Prefect, copilot-flows, BookStack -> TS.1 (Full horizon).
+# MinIO / minio-init are superseded by Cloudflare R2 (ADR-018) and stay here only as history.
+# LM Studio is on the Mac mini (ADR-019): ignore host.docker.internal / extra_hosts below.
+
+# PO Copilot: unified docker stack (SPEC / SKETCH)
+# ------------------------------------------------------------------------------------------------
+# One `docker compose up -d` brings up everything: the product, the simulated company (Plane,
+# BookStack, Prefect) and shared infra. Only LM Studio runs on the host (GPU).
+#
+# Notes for coding agents (T0.2):
+#   - Pin every image tag. Plane: copy the env vars from the official Plane self-host
+#     docker-compose.yml / plane.env of the pinned release (names change between releases).
+#   - Plane's proxy resolves its upstreams by hostname (web, api, space, admin, live). They live on
+#     the internal "plane" network with those aliases. Our own services are prefixed "copilot-"
+#     to avoid any clash.
+#   - Plane has its OWN postgres 15 (plane-db), the version its official stack ships. Our postgres
+#     (pgvector) holds copilot + prefect. MinIO is shared (bucket plane-uploads). Plane also needs its
+#     own redis (valkey) and rabbitmq.
+#   - Traefik is the ONLY entry point (port 80). Every UI gets a *.localhost hostname (resolves to
+#     127.0.0.1 in browsers and most OSes; otherwise add them to /etc/hosts). Services are opt-in via
+#     labels (exposedByDefault=false). Only SMTP 1025 and postgres 5433 stay published for dev tools.
+#
+#       http://copilot.localhost        PO Copilot UI      (/api/* -> copilot-api, prefix stripped)
+#       http://copilot.localhost/mcp    PO Copilot MCP server (streamable HTTP)
+#       http://plane.localhost          Plane              (-> plane-proxy, which routes Plane internals)
+#       http://wiki.localhost           BookStack
+#       http://prefect.localhost        Prefect UI + API
+#       http://mail.localhost           Mailpit UI + API
+#       http://minio.localhost          MinIO console      (S3 API stays internal: http://minio:9000)
+#       http://traefik.localhost        Traefik dashboard
+#
+#   - `build:` contexts are created by the coding agents. Nothing exists yet.
+# ------------------------------------------------------------------------------------------------
+
+name: po-copilot
+
+networks:
+  default:        # everything
+  plane:          # Plane internals + proxy (upstream aliases)
+
+volumes:
+  pgdata:
+  miniodata:
+  mailpitdata:
+  plane-db:
+  plane-redis:
+  plane-mq:
+  plane-logs:
+  bookstack-config:
+  bookstack-db:
+
+x-traefik-net: &traefik-net "traefik.docker.network=po-copilot_default"
+
+x-host-gateway: &host-gateway
+  extra_hosts: ["host.docker.internal:host-gateway"]
+
+x-plane-env: &plane-env
+  # Verify against the pinned release's plane.env
+  DATABASE_URL: postgresql://plane:${PLANE_DB_PASSWORD:-plane}@plane-db:5432/plane
+  REDIS_URL: redis://plane-redis:6379/
+  AMQP_URL: amqp://plane:plane@plane-mq:5672/plane
+  SECRET_KEY: ${PLANE_SECRET_KEY}
+  WEB_URL: http://plane.localhost
+  CORS_ALLOWED_ORIGINS: http://plane.localhost
+  APP_DOMAIN: plane.localhost
+  SITE_ADDRESS: ":80"                    # plane-proxy listens on plain :80 behind Traefik
+  BUCKET_NAME: plane-uploads
+  FILE_SIZE_LIMIT: "5242880"
+  USE_MINIO: "1"
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio}
+  AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minio12345}
+  AWS_S3_ENDPOINT_URL: http://plane-minio:9000   # alias of our shared minio on the "plane" network
+  AWS_S3_BUCKET_NAME: plane-uploads
+  API_BASE_URL: http://api:8000          # Plane's api, via the alias on the "plane" network
+
+x-plane-backend: &plane-backend
+  image: makeplane/plane-backend:${PLANE_VERSION:-stable}
+  environment: *plane-env
+  volumes: [plane-logs:/code/plane/logs]
+  depends_on:
+    plane-db: { condition: service_healthy }
+    plane-redis: { condition: service_started }
+    plane-mq: { condition: service_started }
+  networks: [default, plane]
+
+services:
+  # ═══════════════════════════ EDGE: Traefik ═══════════════════════════
+  traefik:
+    image: traefik:v3
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=po-copilot_default
+      - --entrypoints.web.address=:80
+      - --api.dashboard=true
+      - --log.level=INFO
+      - --accesslog=true
+    ports: ["80:80"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.dashboard.rule=Host(`traefik.localhost`)
+      - traefik.http.routers.dashboard.entrypoints=web
+      - traefik.http.routers.dashboard.service=api@internal
+
+  # ═══════════════════════════ SHARED INFRA ═══════════════════════════
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${PG_USER:-copilot}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-copilot}
+      POSTGRES_DB: ${PG_DB:-copilot}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro   # DBs: copilot, prefect + vector ext
+    ports: ["5433:5432"]                  # dev access (psql/DBeaver); not routed by Traefik
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-copilot}"]
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio12345}
+    volumes: [miniodata:/data]
+    networks:
+      default:
+      plane: { aliases: [plane-minio] }   # Plane's proxy and backend expect "plane-minio"
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.minio.rule=Host(`minio.localhost`)
+      - traefik.http.routers.minio.entrypoints=web
+      - traefik.http.services.minio.loadbalancer.server.port=9001
+
+  minio-init:
+    image: minio/mc
+    depends_on: [minio]
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD}; do sleep 2; done;
+      mc mb -p local/raw local/drops local/exports local/plane-uploads; exit 0"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio12345}
+
+  mailpit:
+    image: axllent/mailpit
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 5000
+    volumes: [mailpitdata:/data]
+    ports: ["1025:1025"]                  # SMTP for local testing; UI goes through Traefik
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.mail.rule=Host(`mail.localhost`)
+      - traefik.http.routers.mail.entrypoints=web
+      - traefik.http.services.mail.loadbalancer.server.port=8025
+
+  # ═══════════════════════════ THE PRODUCT: PO COPILOT ═══════════════════════════
+  copilot-api:
+    build: ./api                          # FastAPI + LangGraph (to be built by coding agents)
+    env_file: .env
+    <<: *host-gateway                     # LM Studio on the host
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
+      mailpit: { condition: service_started }
+    networks: [default, plane]            # reaches Plane through plane-proxy
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.copilot-api.rule=Host(`copilot.localhost`) && PathPrefix(`/api`)
+      - traefik.http.routers.copilot-api.entrypoints=web
+      - traefik.http.routers.copilot-api.middlewares=copilot-api-strip
+      - traefik.http.middlewares.copilot-api-strip.stripprefix.prefixes=/api
+      - traefik.http.services.copilot-api.loadbalancer.server.port=8000
+      # MCP server (FastMCP mounted at /mcp in FastAPI), no prefix strip
+      - traefik.http.routers.copilot-mcp.rule=Host(`copilot.localhost`) && PathPrefix(`/mcp`)
+      - traefik.http.routers.copilot-mcp.entrypoints=web
+      - traefik.http.routers.copilot-mcp.service=copilot-api
+      # SSE: Traefik streams by default; FastAPI must send Cache-Control: no-cache
+
+  copilot-web:
+    build: ./web                          # Next.js (to be built by coding agents)
+    environment:
+      NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://copilot.localhost/api}   # same origin: no CORS
+      API_INTERNAL_URL: http://copilot-api:8000                              # for server components
+    depends_on: [copilot-api]
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.copilot-web.rule=Host(`copilot.localhost`)
+      - traefik.http.routers.copilot-web.entrypoints=web
+      - traefik.http.services.copilot-web.loadbalancer.server.port=3000
+
+  # ═══════════════════════════ PLANE: project management ═══════════════════════════
+  plane-db:
+    image: postgres:15.7-alpine           # match the pinned Plane release
+    environment:
+      POSTGRES_USER: plane
+      POSTGRES_PASSWORD: ${PLANE_DB_PASSWORD:-plane}
+      POSTGRES_DB: plane
+      PGDATA: /var/lib/postgresql/data
+    volumes: [plane-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plane"]
+      interval: 5s
+      retries: 10
+    networks: [plane]                     # not exposed; only Plane services reach it
+
+  plane-redis:
+    image: valkey/valkey:7.2
+    volumes: [plane-redis:/data]
+    networks: [plane]
+
+  plane-mq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: plane
+      RABBITMQ_DEFAULT_PASS: plane
+      RABBITMQ_DEFAULT_VHOST: plane
+    volumes: [plane-mq:/var/lib/rabbitmq]
+    networks: [plane]
+
+  plane-migrator:
+    <<: *plane-backend
+    command: ./bin/docker-entrypoint-migrator.sh
+    restart: "no"
+
+  plane-api:
+    <<: *plane-backend
+    command: ./bin/docker-entrypoint-api.sh
+    depends_on:
+      plane-migrator: { condition: service_completed_successfully }
+    networks:
+      default:
+      plane: { aliases: [api] }
+
+  plane-worker:
+    <<: *plane-backend
+    command: ./bin/docker-entrypoint-worker.sh
+    depends_on: [plane-api]
+
+  plane-beat:
+    <<: *plane-backend
+    command: ./bin/docker-entrypoint-beat.sh
+    depends_on: [plane-api]
+
+  plane-web:
+    image: makeplane/plane-frontend:${PLANE_VERSION:-stable}
+    environment: *plane-env
+    depends_on: [plane-api]
+    networks:
+      plane: { aliases: [web] }
+
+  plane-space:
+    image: makeplane/plane-space:${PLANE_VERSION:-stable}
+    environment: *plane-env
+    depends_on: [plane-api]
+    networks:
+      plane: { aliases: [space] }
+
+  plane-admin:
+    image: makeplane/plane-admin:${PLANE_VERSION:-stable}
+    environment: *plane-env
+    depends_on: [plane-api]
+    networks:
+      plane: { aliases: [admin] }
+
+  plane-live:
+    image: makeplane/plane-live:${PLANE_VERSION:-stable}
+    environment: *plane-env
+    depends_on: [plane-api]
+    networks:
+      plane: { aliases: [live] }
+
+  plane-proxy:
+    image: makeplane/plane-proxy:${PLANE_VERSION:-stable}
+    environment: *plane-env
+    depends_on: [plane-web, plane-api, plane-space, plane-admin, plane-live]
+    networks: [default, plane]
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.plane.rule=Host(`plane.localhost`)
+      - traefik.http.routers.plane.entrypoints=web
+      - traefik.http.services.plane.loadbalancer.server.port=80
+
+  # ═══════════════════════════ BOOKSTACK: product wiki ═══════════════════════════
+  bookstack-db:
+    image: lscr.io/linuxserver/mariadb
+    environment:
+      PUID: 1000
+      PGID: 1000
+      MYSQL_ROOT_PASSWORD: ${BOOKSTACK_DB_ROOT_PASSWORD:-bookstackroot}
+      MYSQL_DATABASE: bookstack
+      MYSQL_USER: bookstack
+      MYSQL_PASSWORD: ${BOOKSTACK_DB_PASSWORD:-bookstack}
+    volumes: [bookstack-db:/config]
+
+  bookstack:
+    image: lscr.io/linuxserver/bookstack
+    environment:
+      PUID: 1000
+      PGID: 1000
+      APP_URL: http://wiki.localhost
+      APP_KEY: ${BOOKSTACK_APP_KEY}
+      DB_HOST: bookstack-db
+      DB_PORT: 3306
+      DB_DATABASE: bookstack
+      DB_USERNAME: bookstack
+      DB_PASSWORD: ${BOOKSTACK_DB_PASSWORD:-bookstack}
+    volumes: [bookstack-config:/config]
+    depends_on: [bookstack-db]
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.wiki.rule=Host(`wiki.localhost`)
+      - traefik.http.routers.wiki.entrypoints=web
+      - traefik.http.services.wiki.loadbalancer.server.port=80
+
+  # ═══════════════════════════ PREFECT: automation lane ═══════════════════════════
+  prefect-server:
+    image: prefecthq/prefect:3-latest
+    command: prefect server start --host 0.0.0.0
+    environment:
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://${PG_USER:-copilot}:${PG_PASSWORD:-copilot}@postgres:5432/prefect
+      PREFECT_UI_API_URL: http://prefect.localhost/api
+    depends_on:
+      postgres: { condition: service_healthy }
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.prefect.rule=Host(`prefect.localhost`)
+      - traefik.http.routers.prefect.entrypoints=web
+      - traefik.http.services.prefect.loadbalancer.server.port=4200
+
+  copilot-flows:
+    build: ./flows                        # Prefect flows served in-process via flow.serve() (to be built)
+    command: python -m flows.serve
+    env_file: .env
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+    <<: *host-gateway                     # local LLM for realistic simulated feedback
+    depends_on: [prefect-server, copilot-api]
+    networks: [default, plane]

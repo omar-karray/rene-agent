@@ -1,0 +1,93 @@
+# TASKS — build plan for coding agents
+
+Ordered by phase as in `docs/PLAN.md` (v2.1). Task ids are unchanged from the first version, so the journal and ADRs
+still match. Status: `[ ]` open · `[~]` in progress · `[x]` done. One task = one PR-sized change.
+Horizon tag: **C** Core (~3 wk) · **P** Pro (~5 wk) · **F** Full (~8 wk) · **S** stretch. Stopping at any horizon must
+leave a complete, rehearsed demo; never start a task of a later horizon while one of an earlier horizon is open.
+Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal entry.
+
+## P0 — Foundations and risk spikes
+- [x] **T0.1** `C` Git repo, layout (`api/ web/ seed/ evals/ infra/ scripts/ docs/`), Makefile (honest stubs), `.env.example`, `make env` (secrets), README; docs synced with PLAN v2.1.
+- [x] **T0.2** `C` Core compose: Traefik ≥ v3.6.1 (only entry point, `*.localhost`), postgres+pgvector (DBs copilot/prefect), mailpit, copilot-api stub (`/health`, `/debug/sse`), copilot-web stub. Pinned tags, healthchecks. Check: every URL answers, SSE streams through Traefik.
+- [ ] **T0.3 / S1** `C` Plane spike: pinned release in the stack (plane-db pg15, migrator, api, worker, beat, web, space, admin, live, proxy, valkey, rabbitmq), no bucket. `docs/PLANE.md` (admin, workspace `flowboard`, API key). Prove by script: project, work item, intake, comment; **rate limit**; **backdating**; **webhook to `copilot-api` incl. Intake**. Fallbacks named; Plane fails in 1.5 d → Vikunja ADR.
+- [ ] **S2** `C` `Storage` interface (`r2`, `local`, runtime switch, best-effort writes), R2 round-trip from the api container.
+- [ ] **S3** `C` LLM spike: structured output (`json_schema`) local (Mac mini) + Mistral, throughput, unreachable-host behaviour; choose the embeddings model and the dated Mistral id; go/no-go for live local stories.
+- [ ] **S4** `C` Docs site: Starlight in `docs/site/` (FR), block pages, docs lint, Cloudflare Pages Git integration.
+- [ ] **T0.4** `C` FastAPI skeleton grows: settings (pydantic-settings), `/health` checking db, storage, mailpit, plane, LM Studio, Mistral.
+- [ ] **T0.5** `C` Next.js skeleton grows: shadcn, layout with nav + header model badge, API client, health page.
+- [ ] **TB.1** `C` Free-agent baseline (½ d): one ReAct agent on 10 seed items, JSON validity and failures measured.
+
+## P1 — Walking skeleton (golden path, thin, 10 seed items)
+- [ ] **T1.1** `C` `app/core/llm.py`: provider factory (local / mistral / replay), runtime switch, `structured(model, schema, prompt)` with retry-on-validation-error, run metrics.
+- [ ] **T1.2** `C` In-process embeddings (`fastembed`, fixed dimension), fake embeddings for tests (ADR-020).
+- [ ] **T1.3** `C` SQLAlchemy models + Alembic (ARCHITECTURE §5, stable theme identity), pgvector index.
+- [ ] **T1.4** `C` `PostgresSaver` checkpointer (psycopg3).
+- [ ] **T3.1** `C` `MailpitClient`, `PlaneClient`, `Storage` + respx fixtures.
+- [ ] **T3.2** `C` `ingest` graph (parallel fetch → normalize → dedupe → upsert → archive raw). `/ingest/run`.
+- [ ] **T4.1** `C` Extraction node + prompt + `FeedbackInsight` schema, batched, customer text delimited.
+- [ ] **T4.2** `C` Clustering (deterministic, seeded) + theme naming node (thin; incremental in P3).
+- [ ] **T5.1** `C` `scoring.py`: reach, confidence, RICE, value/effort, MoSCoW capacity rule (code, D9). 100 % unit coverage.
+- [ ] **T6.1** `C` `UserStory` schema, draft prompt (persona from evidence, Gherkin AC).
+- [ ] **T6.4** `C` `interrupt()` alone in its node + `/stories/draft` + `/stories/{id}/resume` → idempotent `push_to_plane` + Markdown export to storage.
+- [ ] **T7.0** `C` Three bare pages: themes, ranking, story editor with *Valider*.
+- [ ] **T9.5** `C` Replay provider keyed by `(graph, node, entity)` + `make record` (re-recorded at every gate).
+- [ ] **G1** `C` Exit: reset → seed → ingest → themes → ranking → story → approve → item in Plane, both providers. Dry run #1, slide storyboard v1, backup video v0.
+
+## P2 — Gold set, evals, determinism
+- [ ] **T2.1** `C` `seed/data/*.json`: accounts, emails, tickets, comments, backlog (FR), the 9 planted signals (ARCHITECTURE §8) + noise. LLM-drafted, **human-reviewed**. Plus `gold_queries.json`.
+- [ ] **T2.2** `C` `seed/labels.json`: expected kind + theme per item (human).
+- [ ] **T2.3** `C` `seed_mailpit.py` (dates over 8 weeks), `seed_plane.py` (rate-limit aware), `seed_storage.py`. `make seed`, idempotent.
+- [ ] **T9.1** `C` `evals/run.py` v1: theme recall, kind accuracy, JSON validity, latency, cost → `evals/report.md`, both providers.
+- [ ] **T9.4** `C` `make demo-bake` / `make demo-reset` (< 3 min): copilot + plane-db + prefect dumps, Plane valkey flush + restart, Mailpit volume, storage golden prefix, `DEMO_NOW`.
+- [ ] **T9.6** `C` GitHub Actions (lint + test), badge.
+- [ ] **TH.1** `C` (human) 30-min conversation with a real PO: validate pains and the time figures.
+
+## P3 — Depth of the three blocks + trust
+- [ ] **T4.3** `C` Incremental clustering + trends & spike detection on `DEMO_NOW` (pure code, unit-tested, ADR-022).
+- [ ] **T4.4** `C` Feature-request extraction + backlog matching (planted signal #5).
+- [ ] **TR.2** `P` Backlog matching v2: top-5 vector shortlist + structured LLM judge; precision/recall in evals.
+- [ ] **TT.4** `C` Bug triage path (severity, affected accounts), excluded from RICE (signal #9).
+- [ ] **TT.2** `C` Prompt-injection guard: `suspicious_instruction` flag, badge, excluded from scoring (signal #7).
+- [ ] **TT.3** `C` `single_account_pressure` detection + effect on Confidence + display (signal #8).
+- [ ] **TT.1** `C` PII redaction/restoration on the Mistral path + eval check on recorded payloads.
+- [ ] **T5.2** `C` `llm_assess` (Impact rubric + justification + citations), `moscow` node (LLM proposes, code enforces), `explain` node.
+- [ ] **T5.3** `C` `/prioritize`, `PATCH /features/{id}/score` (PO override, instant re-rank, no LLM).
+- [ ] **TT.5** `P` Strategy lens (segment weights + Impact rubric) from an OKR seed file; BookStack source in Full (TS.6).
+- [ ] **T6.2** `C` INVEST critic + revise loop (max 2).
+- [ ] **T6.3** `C` Relative estimation against nearest estimated stories (= TR.4) + split suggestion > 13 pts. Golden state holds a story thread paused at `interrupt()`.
+- [ ] **T4.5** `C` `/analysis/run` with SSE progress, `/themes`, `/feedback`, `/features`.
+
+## P4 — Product UX
+- [ ] **T7.1** `C` Insights screen (theme cards, sparkline, spike badge, quotes, drill-down).
+- [ ] **T7.2** `C` Prioritization screen (editable table, framework switch, capacity, "Pourquoi ?" drawer, quadrant chart).
+- [ ] **T7.3** `C` Stories screen (editor, INVEST badges, approve/regenerate/reject, Plane link).
+- [ ] **T7.4** `C` Réglages: runtime provider + storage toggles, health, model badge in header.
+- [ ] **TT.8** `C` Live graph trace panel (SSE of node events) + cost/latency per run.
+- [ ] **G4** `C` Exit: the horizon's demo script clickable without a terminal; dry run #2 timed.
+
+## P5 — Live moments and extras
+- [ ] **TS.4** `C` `POST /simulate/inject` (templates) + "Injecter un signal" button (D7).
+- [ ] **T8.2** `P` Plane webhook (or polling fallback) → ingest + triage single item.
+- [ ] **TT.6** `P` Sprint proposal (`/sprint/propose`, knapsack in code + screen *Proposition de sprint*).
+- [ ] **TT.7** `P` Home "Depuis votre dernière visite" + time-saved counter.
+- [ ] **T8.1** `F` Chat `assistant` (verify `create_react_agent` vs LangChain 1.x `create_agent`), 6 tools, write behind interrupt.
+- [ ] **T7.5** `F` Chat drawer (SSE, tool-call chips).
+- [ ] **TR.5** `F` FastMCP at `/mcp`; `propose_to_plane` returns an approval URL only. Client: MCP Inspector or Claude Desktop via `mcp-remote`.
+- [ ] **T8.3** `F` Weekly digest email via Mailpit SMTP.
+- [ ] **TS.1** `F` Prefect server (DB `prefect`) + `copilot-flows`; bookstack + mariadb in the stack.
+- [ ] **TS.5** `F` Scheduled flows: `ingest_and_analyze`, `reprioritize` (snapshots), `sync_backlog`, `weekly_digest`, `run_evals`.
+- [ ] **TS.2** `F` `BookStackClient` + `make seed-docs`: vision, OKR, 3 personas, 2 PRDs (FR, human-reviewed).
+- [ ] **TS.6 / TR.3** `F` Strategy context from BookStack (heading chunker, citations in Impact rationales); approved stories → PRD page (behind the same interrupt).
+- [ ] **TR.1** `F` Hybrid feedback search (`tsvector('french')` + pgvector + RRF), recall@10 in evals.
+
+## P6 — Hardening, slides, rehearsal
+- [ ] **T9.2** `C` E2E test of the full pipeline (`make e2e`).
+- [ ] **T9.3** `C` Démarche page (FR) on the docs site from `JOURNAL.md` + `DECISIONS.md` + eval report.
+- [ ] **T9.7** `C` Feature freeze; warm-up script; fallback drills incl. phone hotspot; slides; backup video; dry run #3; Q&A sheet with real numbers.
+
+## Stretch
+- [ ] **TS.3** `S` Scenario file + LLM-generated `simulate_activity` flow, tagged `source=sim`, freeze switch.
+- [ ] **TT.9** `S` Weak-signal flow (3 accounts to interview + invitation draft, HITL); close-the-loop replies move to `P` if time allows.
+- [ ] **T8.4** `S` Langfuse tracing.
+- [ ] **TR.6** `S` Plane MCP server in the chat via `langchain-mcp-adapters`.
+- [ ] **TR.7** `S` Reranker, only if TR.1 recall@10 < 0.8.

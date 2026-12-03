@@ -1,0 +1,124 @@
+# PO Copilot: unified docker stack.
+# ------------------------------------------------------------------------------------------------
+# One `make up` brings up the whole stack. It grows task by task (docs/PLAN.md D6); services still to
+# come (Plane T0.3, Prefect/BookStack/flows TS.1) are in infra/compose.sketch.yml for reference.
+# Outside the stack: LM Studio on the Mac mini (LMSTUDIO_URL), Cloudflare R2 (storage), Mistral API.
+#
+# Traefik is the ONLY HTTP entry point (port 80, bound to 127.0.0.1). Services opt in with labels.
+#   http://copilot.localhost        PO Copilot UI   (/api/* -> copilot-api, prefix stripped)
+#   http://mail.localhost           Mailpit UI + API
+#   http://traefik.localhost        Traefik dashboard
+# Published for dev tools only (loopback): Postgres 5433, SMTP 1025.
+# Every image tag is pinned; bump deliberately and note it in docs/JOURNAL.md.
+# ------------------------------------------------------------------------------------------------
+
+name: po-copilot
+
+volumes:
+  pgdata:
+  mailpitdata:
+
+x-traefik-net: &traefik-net "traefik.docker.network=po-copilot_default"
+
+services:
+  # ═══════════════════════════ EDGE ═══════════════════════════
+  traefik:
+    image: traefik:v3.8.0                 # >= v3.6.1 required by the Docker 29 engine API
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=po-copilot_default
+      - --entrypoints.web.address=:80
+      - --api.dashboard=true
+      - --ping=true
+      - --log.level=INFO
+      - --accesslog=true
+    ports: ["127.0.0.1:80:80"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.dashboard.rule=Host(`traefik.localhost`)
+      - traefik.http.routers.dashboard.entrypoints=web
+      - traefik.http.routers.dashboard.service=api@internal
+    restart: unless-stopped
+
+  # ═══════════════════════════ SHARED INFRA ═══════════════════════════
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16
+    environment:
+      POSTGRES_USER: ${PG_USER:-copilot}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?run make env}
+      POSTGRES_DB: ${PG_DB:-copilot}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro   # vector ext + DB prefect
+    ports: ["127.0.0.1:5433:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 5000
+    volumes: [mailpitdata:/data]
+    ports: ["127.0.0.1:1025:1025"]        # SMTP for seeding/testing; UI goes through Traefik
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.mail.rule=Host(`mail.localhost`)
+      - traefik.http.routers.mail.entrypoints=web
+      - traefik.http.services.mail.loadbalancer.server.port=8025
+    restart: unless-stopped
+
+  # ═══════════════════════════ THE PRODUCT: PO COPILOT ═══════════════════════════
+  copilot-api:
+    build: ./api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${PG_USER:-copilot}:${PG_PASSWORD}@postgres:5432/${PG_DB:-copilot}
+      MAILPIT_URL: http://mailpit:8025
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    depends_on:
+      postgres: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.copilot-api.rule=Host(`copilot.localhost`) && PathPrefix(`/api`)
+      - traefik.http.routers.copilot-api.entrypoints=web
+      - traefik.http.routers.copilot-api.middlewares=copilot-api-strip
+      - traefik.http.middlewares.copilot-api-strip.stripprefix.prefixes=/api
+      - traefik.http.services.copilot-api.loadbalancer.server.port=8000
+      # SSE: Traefik streams by default; the API sends Cache-Control: no-cache (see /debug/sse)
+    restart: unless-stopped
+
+  copilot-web:
+    build: ./web
+    environment:
+      # The browser calls the same origin (/api); this is for server components only.
+      API_INTERNAL_URL: http://copilot-api:8000
+    depends_on:
+      copilot-api: { condition: service_healthy }
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.copilot-web.rule=Host(`copilot.localhost`)
+      - traefik.http.routers.copilot-web.entrypoints=web
+      - traefik.http.services.copilot-web.loadbalancer.server.port=3000
+    restart: unless-stopped

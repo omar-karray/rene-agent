@@ -1,0 +1,27 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# node / next / astro
+node_modules/
+.next/
+out/
+dist/
+.astro/
+*.tsbuildinfo
+
+# misc
+.DS_Store
+*.log
+infra/backups/
