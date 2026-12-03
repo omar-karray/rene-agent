@@ -1,6 +1,8 @@
 """`make seed` (T2.3): put the frozen Cadenza dataset into the tools the PO works with. Idempotent.
 
 Only what a real tool would hold goes in, never a gold label (theme, signal, expected outcome, facts):
+- Our database, table `account` (T3.2): the customer accounts of `seed/world/accounts.yaml` as a CRM lists
+  them (segment and MRR derived by `app/seed/world.py`, and the e-mail domain ingest matches senders on).
 - Plane, project "Cadenza" (CAD): labels, the backlog of `seed/world/backlog.yaml` (external id BL-xx), then
   the intake tickets and work-item comments of `seed/data/feedback.json` (external id FB-xxxx), each relayed
   with its sender (`app/connectors/relay.py`).
@@ -8,7 +10,8 @@ Only what a real tool would hold goes in, never a gold label (theme, signal, exp
   `Message-ID`.
 - Storage: the in-app comments, one JSON object each under `drops/inapp/`, as the in-app widget drops them.
 
-A second run creates nothing: Plane items are known by external id, e-mails by Message-ID, drops by key.
+A second run creates nothing: accounts are known by id, Plane items by external id, e-mails by Message-ID,
+drops by key.
 Plane's rate limit is waited out by `PlaneClient`.
 
 Dates (rule 13): an item is dated `days_ago` days before the anchor day, at its local time (`DEMO_TIMEZONE`).
@@ -17,7 +20,7 @@ that day: nothing is ever dated in the future and the spacing between items neve
 carry their date; Plane cannot store a past `created_at` (docs/PLANE.md), so a Plane ticket or comment carries
 it on its relay line (`app/connectors/relay.py`), and ingestion stores it in our database (owner decision).
 
-Usage: `python -m app.seed.load [storage] [mailpit] [plane]` (all three when none is named), `make seed`.
+Usage: `python -m app.seed.load [accounts] [storage] [mailpit] [plane]` (all when none is named), `make seed`.
 """
 
 import asyncio
@@ -38,6 +41,10 @@ from typing import Literal, get_args
 from zoneinfo import ZoneInfo
 
 from pydantic import TypeAdapter
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.dml import ReturningInsert
 
 from app.connectors.mailpit import MailpitClient, MailpitError
 from app.connectors.plane import NewWorkItem, PlaneClient, PlaneError, Project
@@ -45,11 +52,14 @@ from app.connectors.relay import Sender, relayed_html
 from app.core.clock import now
 from app.core.settings import Settings, get_settings
 from app.core.storage import Storage, StorageError
+from app.db.models import Account as AccountRow
+from app.db.session import DatabaseNotConfigured, dispose_engine, get_sessionmaker
 from app.domain.vocabulary import Channel
+from app.graphs.ingest_normalize import INAPP_PREFIX
 from app.seed.scenario import FeedbackItem
-from app.seed.world import BacklogItem, load_world
+from app.seed.world import BacklogItem, World, load_world, mrr_eur, segment_of
 
-Target = Literal["storage", "mailpit", "plane"]
+Target = Literal["accounts", "storage", "mailpit", "plane"]
 TARGETS: tuple[Target, ...] = get_args(Target)
 
 EXTERNAL_SOURCE = "cadenza-seed"
@@ -57,7 +67,6 @@ PROJECT_NAME = "Cadenza"
 PROJECT_IDENTIFIER = "CAD"
 PLANE_STATES = {"backlog": "Backlog", "todo": "Todo", "in_progress": "In Progress", "done": "Done"}
 LABEL_COLORS = ("#3f76ff", "#22a06b", "#e2b203", "#f87168", "#9f8fef", "#6cc3e0", "#fea362", "#8590a2")
-INAPP_PREFIX = "drops/inapp/"
 
 _FEEDBACK = TypeAdapter(list[FeedbackItem])
 
@@ -110,6 +119,41 @@ def _subject(item: FeedbackItem) -> str:
     if not item.subject:
         raise ValueError(f"{item.id}: an {item.channel} item needs a subject")
     return item.subject
+
+
+# ── Database: customer accounts ─────────────────────────────────────────────────────────────────────
+
+
+def account_rows(world: World) -> list[dict[str, object]]:
+    """One `account` row per canon account: what a CRM holds, segment and MRR computed (hard rule 1)."""
+    return [
+        {
+            "id": a.id,
+            "name": a.name,
+            "domain": a.domain,
+            "segment": segment_of(world, a.seats),
+            "plan": a.plan,
+            "mrr": mrr_eur(world, a),
+            "seats": a.seats,
+        }
+        for a in world.accounts
+    ]
+
+
+def insert_accounts(rows: Sequence[dict[str, object]]) -> ReturningInsert[str]:
+    """`INSERT … ON CONFLICT (id) DO NOTHING RETURNING id`: the ids actually created."""
+    return (
+        insert(AccountRow)
+        .values(list(rows))
+        .on_conflict_do_nothing(index_elements=[AccountRow.id])
+        .returning(AccountRow.id)
+    )
+
+
+async def seed_accounts(session: AsyncSession, rows: Sequence[dict[str, object]]) -> Outcome:
+    async with session.begin():
+        created = len((await session.scalars(insert_accounts(rows))).all())
+    return Outcome("accounts", created, len(rows) - created)
 
 
 # ── Storage: in-app drops ───────────────────────────────────────────────────────────────────────────
@@ -321,7 +365,15 @@ async def seed(targets: Sequence[Target], settings: Settings) -> int:
         started = clock_time.perf_counter()
         try:
             outcomes = await _seed_one(target, settings, seed_dir, items, dates)
-        except (PlaneError, MailpitError, StorageError, smtplib.SMTPException, OSError) as e:
+        except (
+            PlaneError,
+            MailpitError,
+            StorageError,
+            SQLAlchemyError,
+            DatabaseNotConfigured,
+            smtplib.SMTPException,
+            OSError,
+        ) as e:
             print(f"{target}: FAILED: {type(e).__name__}: {e}")
             failed = True
             continue
@@ -338,6 +390,12 @@ async def _seed_one(
     items: Sequence[FeedbackItem],
     dates: dict[str, datetime],
 ) -> list[Outcome]:
+    if target == "accounts":
+        try:
+            async with get_sessionmaker()() as session:
+                return [await seed_accounts(session, account_rows(load_world(seed_dir / "world")))]
+        finally:
+            await dispose_engine()
     if target == "storage":
         return [await seed_storage(Storage.from_settings(settings), items, dates)]
     if target == "mailpit":

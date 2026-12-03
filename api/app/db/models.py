@@ -146,6 +146,7 @@ class Account(Base):
 
     id: Mapped[str] = mapped_column(String(16), primary_key=True)  # the world canon id, e.g. ACC-01
     name: Mapped[str] = mapped_column(String(200))
+    domain: Mapped[str] = mapped_column(String(255), unique=True)  # staff e-mail domain: ingest matches on it
     segment: Mapped[Segment] = mapped_column(choice(Segment, "segment"))
     plan: Mapped[str] = mapped_column(String(32))
     mrr: Mapped[int]  # monthly recurring revenue, whole euros
@@ -191,6 +192,7 @@ class Feedback(Base):
     account_id: Mapped[str | None] = mapped_column(ForeignKey("account.id"))  # None: sender not matched
     author: Mapped[str | None] = mapped_column(String(255))
     received_at: Mapped[datetime]
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)  # author + words: ingest dedupe
     raw_text: Mapped[str] = mapped_column(Text)
     kind: Mapped[FeedbackKind | None] = mapped_column(choice(FeedbackKind, "kind"))
     sentiment: Mapped[float | None]  # -1..1

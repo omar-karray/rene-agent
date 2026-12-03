@@ -101,6 +101,7 @@ async def _vectors(embedder: Embedder) -> str:
                 channel=Channel.INAPP,
                 source_ref=f"db-check-{i}",
                 received_at=datetime.now(UTC),
+                content_hash=f"db-check-{i}",
                 raw_text=t,
                 embedding=v,
                 embedding_model=embedder.model,

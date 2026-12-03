@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     plane_base_url: str = "http://plane-proxy"
     plane_api_key: SecretStr = SecretStr("")
     plane_workspace_slug: str = "cadenza"
+    plane_project: str = "CAD"  # identifier of the project ingest reads (created by `make seed`)
     # object storage (S2, app/core/storage.py): silo today, R2 = other endpoint and keys
     storage_backend: Literal["s3", "local"] = "s3"
     s3_endpoint_url: str = "http://silo:9000"

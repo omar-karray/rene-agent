@@ -12,7 +12,7 @@ complexité sans gain.
 
 | Table | Rôle |
 |---|---|
-| `account` | Les comptes clients (segment, offre, MRR, sièges) : la portée d'une demande se compte en comptes |
+| `account` | Les comptes clients (domaine e-mail, segment, offre, MRR, sièges) : la portée d'une demande se compte en comptes |
 | `feedback` | Un message client d'un canal (e-mail, intake Plane, commentaire, in-app), son analyse et son vecteur |
 | `theme` | Un groupe de retours, avec un **identifiant stable** et son centroïde |
 | `feedback_theme` | Qui appartient à quel thème |

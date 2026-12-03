@@ -37,6 +37,8 @@ It runs inside the unified compose stack (`plane-*` services) behind Traefik at 
 | Stored HTML (T2.3) | Intake and comment HTML come back verbatim; a work item's `description_html` comes back wrapped in `<div>`; `description_stripped` drops paragraph breaks | Ingestion parses the HTML (`parse_relayed`), never the stripped text |
 | Blank description (T2.3) | `description_html: ""` on create answers 400 | `NewWorkItem` sends `<p></p>`, Plane's own empty value |
 | Pending intake (T2.3) | Not in the work-item list, and `GET work-items/{id}` answers 404; the intake list's `issue_detail` carries the external id | Seeding reads both lists once instead of one lookup per item |
+| Ingest keys (T3.2) | Intake and comment ids are stable UUIDs; there is no project-wide comment list | `source_ref` = intake id / comment id; comments are read one work item at a time (25 calls for CAD) |
+| Ingest dates (T3.2) | Spot-check: intake `9ff33d5d…` has `created_at` 2026-12-03T16:57Z (seeding), its relay line says `2026-10-07 15:18+02:00` | `feedback.received_at` = the relay date (stored 2026-10-07 13:18 UTC); `created_at` only when there is no relay line |
 
 ## First-run setup: automated by `make bootstrap`
 

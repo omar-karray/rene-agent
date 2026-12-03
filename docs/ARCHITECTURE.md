@@ -111,8 +111,26 @@ Principle: **the LLM reads, classifies, and writes; code counts and computes.** 
 and sorting are plain Python, so they are testable and explainable.
 
 ### 4.1 `ingest` (no LLM)
-`fetch_mailpit` ∥ `fetch_plane_intake` ∥ `fetch_plane_comments` ∥ `fetch_storage_drops` → `normalize` → `dedupe (hash)` → `upsert feedback`
+`fetch_mailpit` ∥ `fetch_plane_intake` ∥ `fetch_plane_comments` ∥ `fetch_storage_drops` → `normalize` → `dedupe (hash)` → `upsert feedback` → `archive_raw`
 Idempotent: `(channel, source_ref)` is unique. Raw payloads are archived to `storage://raw/{channel}/{date}/` (best-effort, never blocks ingest).
+Built in T3.2 (`app/graphs/ingest.py`, `make ingest`, `POST /ingest/run`); decisions taken there:
+- **Row per channel** (`ingest_normalize.py`): `source_ref` = Message-ID / Plane intake id / Plane comment id / drop
+  `id`; `received_at` = when the customer wrote it: the `Date` header, the relay line's date for Plane (Plane's
+  `created_at` is the seeding time), the drop's `submitted_at`; `raw_text` = subject or ticket title, then the words.
+- **Account** = the sender's e-mail domain against `account.domain` (migration 0002, loaded by `make seed T=accounts`),
+  not a contact list: a customer's new colleague is still that customer. The in-app widget's own account id wins when
+  known. Cadenza's domain is no account's, so an internal author (a sales rep relaying a customer) stays unmatched:
+  the account is a claim in the text, read later by the pressure detection (§12), never invented here.
+- **Plane comments without a relay line** are the team talking: skipped (counted). Intake without one is kept (the
+  queue is feedback by definition), with Plane's date and no author.
+- **Dedupe**: first every `(channel, source_ref)` already stored, then repeats of the same author's same words
+  (`feedback.content_hash`: author address + case/space-normalised text, subject excluded), within the run or against
+  the table, across channels; the earliest written is kept. Typical case: support forwards a mail into Intake.
+- **Failure isolation**: a fetch node catches its own client's error and records it as the channel's `error`; the
+  other channels are stored, the next run catches up. One unreadable item counts as `failed`. Per channel,
+  `fetched = new + skipped + failed`, stored in the `run` row (`graph="ingest"`, demo clock).
+- **No re-download**: mails whose Message-ID is stored are not fetched in full again. `archive_raw` writes only the rows
+  just inserted, under the ingest day.
 `fetch_mailpit` reads only messages addressed to the support inbox (`support@cadenza.test`) and skips the Mailpit tag
 `plane`: Plane's own mails (invites, resets, notifications) and our weekly digest share the same Mailpit, and must
 never become customer feedback (Mailpit auto-tags Plane's sender, see `docs/PLANE.md`).
@@ -164,8 +182,8 @@ Weekly run: new themes, spikes, ranking changes → HTML email sent to `po@caden
 ## 5. Data model (Postgres)
 
 ```
-account(id, name, segment[smb|mid|enterprise], plan, mrr, seats)
-feedback(id, channel, source_ref UNIQUE(channel,source_ref), account_id, author, received_at, raw_text,
+account(id, name, domain UNIQUE, segment[smb|mid|enterprise], plan, mrr, seats)
+feedback(id, channel, source_ref UNIQUE(channel,source_ref), account_id, author, received_at, content_hash, raw_text,
          kind, sentiment, urgency, key_quote, language, embedding vector, embedding_model, processed_at)
 theme(id, label, summary, user_problem, centroid vector, first_run_id, last_run_id)   feedback_theme(feedback_id, theme_id)
 feature_request(id, title, description, theme_id, plane_issue_id NULL, status[new|matched|in_backlog])

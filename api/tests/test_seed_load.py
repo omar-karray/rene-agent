@@ -1,35 +1,25 @@
 """`make seed` (T2.3) on the real frozen dataset, against in-memory Plane, Mailpit and storage (offline)."""
 
-import itertools
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from email import message_from_bytes, policy
 from email.message import EmailMessage
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy.dialects import postgresql
 
 from app.connectors import mailpit as mailpit_module
 from app.connectors.mailpit import MailpitClient, MailSummary
-from app.connectors.plane import (
-    Comment,
-    IntakeItem,
-    Label,
-    NewWorkItem,
-    PlaneClient,
-    Project,
-    State,
-    WorkItem,
-)
 from app.connectors.relay import parse_relayed
 from app.core.settings import Settings
 from app.core.storage import LocalBackend, Storage
 from app.seed import load
 from app.seed.scenario import FeedbackItem, default_seed_dir
 from app.seed.world import BacklogItem, load_world
+from tests.fakes import FakePlane
 
 pytestmark = pytest.mark.anyio
 
@@ -97,6 +87,36 @@ def test_channels_are_listed_oldest_first(items: list[FeedbackItem], dates: dict
     emails = load.on_channel(items, "email", dates)
     assert len(emails) == 98
     assert [dates[e.id] for e in emails] == sorted(dates[e.id] for e in emails)
+
+
+# ── Accounts ────────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_accounts_are_the_canon_with_derived_segment_and_mrr() -> None:
+    rows = {r["id"]: r for r in load.account_rows(load_world(default_seed_dir() / "world"))}
+
+    assert len(rows) == 40
+    assert [r["segment"] for r in rows.values()].count("enterprise") == 6
+    assert rows["ACC-01"] == {
+        "id": "ACC-01",
+        "name": "Groupe Hexalis",
+        "domain": "hexalis.test",
+        "segment": "enterprise",
+        "plan": "enterprise",
+        "mrr": 21000,  # the Enterprise contract
+        "seats": 1200,
+    }
+    assert rows["ACC-05"]["mrr"] == 180 * 19  # Business: seats x price per seat
+    assert len({r["domain"] for r in rows.values()}) == 40  # one domain per account: ingest matches on it
+
+
+def test_accounts_insert_keeps_existing_rows_and_reports_the_new_ones() -> None:
+    sql = str(load.insert_accounts([{"id": "ACC-01"}]).compile(dialect=postgresql.dialect()))
+    assert sql.endswith("ON CONFLICT (id) DO NOTHING RETURNING account.id")
+
+
+def test_accounts_come_first_so_ingest_can_match_senders() -> None:
+    assert load.TARGETS[0] == "accounts"
 
 
 # ── Storage ─────────────────────────────────────────────────────────────────────────────────────────
@@ -183,118 +203,6 @@ async def test_mailpit_sends_only_missing_mail(
 
 
 # ── Plane ───────────────────────────────────────────────────────────────────────────────────────────
-
-
-class FakePlane(PlaneClient):
-    """Plane in memory, keeping the behaviours T3.1 measured: pending intake is not in the work-item list."""
-
-    def __init__(self) -> None:
-        super().__init__("http://plane.test", "key", "cadenza")
-        self._ids = (f"id-{n}" for n in itertools.count(1))
-        self.project: Project | None = None
-        self.state_list = [
-            State(id=f"st-{name}", name=name, group="backlog")
-            for name in ("Backlog", "Todo", "In Progress", "Done", "Cancelled")
-        ]
-        self.label_list: list[Label] = []
-        self.items: list[WorkItem] = []
-        self.intake: list[IntakeItem] = []
-        self.comment_list: list[Comment] = []
-        self.calls = 0
-
-    def _work_item(self, name: str, html: str, **fields: Any) -> WorkItem:
-        return WorkItem(
-            id=next(self._ids),
-            project="p",
-            sequence_id=len(self.items) + len(self.intake) + 1,
-            name=name,
-            description_html=html,
-            created_at=datetime(2026, 12, 10, tzinfo=UTC),
-            **fields,
-        )
-
-    async def projects(self) -> list[Project]:
-        return [self.project] if self.project else []
-
-    async def create_project(self, name: str, identifier: str) -> Project:
-        self.project = Project(id="p", identifier=identifier, name=name)
-        return self.project
-
-    async def enable_intake(self, project_id: str) -> Project:
-        assert self.project
-        self.project = self.project.model_copy(update={"intake_view": True})
-        return self.project
-
-    async def states(self, project_id: str) -> list[State]:
-        return self.state_list
-
-    async def labels(self, project_id: str) -> list[Label]:
-        return list(self.label_list)
-
-    async def create_label(self, project_id: str, name: str, color: str) -> Label:
-        self.label_list.append(Label(id=next(self._ids), name=name))
-        return self.label_list[-1]
-
-    async def work_items(self, project_id: str) -> list[WorkItem]:
-        return list(self.items)
-
-    async def create_work_item(self, project_id: str, item: NewWorkItem) -> WorkItem:
-        self.calls += 1
-        fields = item.model_dump(exclude={"name", "description_html"})
-        self.items.append(self._work_item(item.name, item.description_html, **fields))
-        return self.items[-1]
-
-    async def intake_items(self, project_id: str) -> list[IntakeItem]:
-        return list(self.intake)
-
-    async def create_intake_item(
-        self,
-        project_id: str,
-        name: str,
-        description_html: str,
-        *,
-        external_source: str | None = None,
-        external_id: str | None = None,
-    ) -> IntakeItem:
-        self.calls += 1
-        detail = self._work_item(
-            name, description_html, external_source=external_source, external_id=external_id
-        )
-        self.intake.append(
-            IntakeItem(
-                id=next(self._ids),
-                issue=detail.id,
-                status=-2,
-                issue_detail=detail,
-                created_at=detail.created_at,
-            )
-        )
-        return self.intake[-1]
-
-    async def comments(self, project_id: str, item_id: str) -> list[Comment]:
-        return [c for c in self.comment_list if c.issue == item_id]
-
-    async def create_comment(
-        self,
-        project_id: str,
-        item_id: str,
-        comment_html: str,
-        *,
-        external_source: str | None = None,
-        external_id: str | None = None,
-    ) -> Comment:
-        self.calls += 1
-        self.comment_list.append(
-            Comment(
-                id=next(self._ids),
-                issue=item_id,
-                comment_html=comment_html,
-                external_source=external_source,
-                external_id=external_id,
-                created_at=datetime(2026, 12, 10, tzinfo=UTC),
-            )
-        )
-        return self.comment_list[-1]
 
 
 async def test_plane_seeds_backlog_intake_and_comments_then_nothing(
