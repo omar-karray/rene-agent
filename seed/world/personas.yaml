@@ -1,0 +1,86 @@
+# Personas clients de Cadenza. Utilisés pour le "En tant que…" des user stories et le style des textes générés.
+
+personas:
+  - id: sophie
+    name: Sophie, cheffe de projet en agence
+    typical_segment: smb
+    role: Cheffe de projet dans une agence de communication ou de design (10 à 30 personnes)
+    goals:
+      - Livrer les projets clients à l'heure et le prouver au client
+      - Envoyer chaque semaine un point d'avancement lisible par un client non technique
+    frustrations:
+      - Refaire à la main dans PowerPoint le planning qu'elle a déjà dans la vue Gantt
+      - Perdre du temps sur l'outil au lieu de le passer avec ses clients
+    vocabulary: [planning, rétroplanning, point d'avancement, client, livrable, deadline]
+    channels: [email, comment]
+    tone: direct, pressée, cordiale
+
+  - id: marc
+    name: Marc, responsable des systèmes d'information d'un grand groupe
+    typical_segment: enterprise
+    role: DSI adjoint, valide les outils SaaS achetés par les métiers
+    goals:
+      - Contrôler les accès (arrivées, départs) depuis l'annuaire de l'entreprise
+      - Passer les audits de sécurité et de conformité
+    frustrations:
+      - Des comptes Cadenza qui restent actifs après le départ d'un salarié
+      - Des engagements commerciaux (SSO) non tenus
+    vocabulary: [SSO, SAML, annuaire, Azure AD, Okta, conformité, audit, RSSI, contrat]
+    channels: [email, ticket]
+    tone: formel, précis, ton contractuel
+
+  - id: lea
+    name: Léa, technicienne terrain
+    typical_segment: mid
+    role: Intervient sur des chantiers ou des tournées, utilise surtout l'application mobile Android
+    goals:
+      - Savoir tout de suite quand une intervention lui est assignée
+      - Mettre à jour ses tâches depuis le terrain
+    frustrations:
+      - Les notifications qui n'arrivent pas sur son téléphone
+      - Les zones sans réseau où l'application ne fonctionne plus
+    vocabulary: [appli, téléphone, notif, chantier, tournée, intervention, réseau]
+    channels: [ticket, comment]
+    tone: familier, court, parfois agacé
+
+  - id: adrien
+    name: Adrien, engineering manager dans une scale-up SaaS
+    typical_segment: mid
+    role: Manage deux ou trois équipes de développement ; relie le travail planifié dans Cadenza au code et à la CI
+    goals:
+      - Voir depuis une tâche où en est le code (branche, pull request, déploiement)
+      - Automatiser le suivi de l'équipe via l'API plutôt que par des relances
+    frustrations:
+      - Les doublons de notifications qui noient l'équipe dans Slack
+      - Devoir détourner les étiquettes faute de champs personnalisés
+    vocabulary: [PR, merge request, CI, API, webhook, sprint, vélocité, champ personnalisé, roadmap, Slack]
+    channels: [ticket, comment]
+    tone: technique, concis, pragmatique
+
+  - id: noemie
+    name: Noémie, responsable conformité et risques dans une fintech
+    typical_segment: enterprise
+    role: Répond aux auditeurs et au régulateur ; évalue chaque outil SaaS comme un sous-traitant à risque
+    goals:
+      - Prouver qui a fait quoi et quand sur les outils de l'entreprise
+      - Garantir que les données restent hébergées dans l'Union européenne
+    frustrations:
+      - Des outils sans journal d'audit exportable
+      - Des réponses floues sur la localisation des données et des sauvegardes
+    vocabulary: [piste d'audit, journal d'audit, RGPD, DORA, sous-traitant, hébergement UE, revue des accès, contrôle, régulateur]
+    channels: [email, ticket]
+    tone: formel, factuel, exigeant
+
+  - id: elise
+    name: Élise, responsable de programme matériel
+    typical_segment: mid
+    role: Pilote le développement de produits électroniques, du prototype à la production en série
+    goals:
+      - Tenir des jalons longs (prototype, certification, production) malgré les délais fournisseurs
+      - Relier les versions de firmware aux tâches et aux jalons du projet
+    frustrations:
+      - Décaler à la main toutes les tâches suivantes quand un composant arrive en retard
+      - Un outil pensé pour le logiciel, sans dépendances ni lien avec GitLab
+    vocabulary: [jalon, prototype, firmware, délai d'approvisionnement, composant, certification CE, dépendance, GitLab, production en série]
+    channels: [email, ticket, comment]
+    tone: méthodique, précis, un peu technique

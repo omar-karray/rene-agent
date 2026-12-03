@@ -1,6 +1,6 @@
 # PO Copilot: delivery plan
 
-> v2.1 · 2026-12-03 · status: **draft v2.1, awaiting go** (Q1 decided: everything on R2)
+> v2.2 · 2026-12-03 · status: **approved, in execution** (storage: self-hosted silo, ADR-023)
 > v1 was reviewed by an independent agent (Fable, medium effort): verdict "approve with changes". v2 integrates the
 > review and the owner's decisions of 2026-12-03 (Starlight on Cloudflare Pages, public for now; demo date open;
 > R2 instead of MinIO; LM Studio on the Mac mini).
@@ -39,7 +39,8 @@
                  └──────────────▶ Mistral API           └──────────────────────────────┘
 ```
 
-The demo now has **three network dependencies that fail together** (Mac mini over the network, Mistral, R2). The
+The demo has **two network dependencies that fail together** (Mac mini over the network, Mistral); storage is
+self-hosted (silo, ADR-023). The
 real offline fallback is **replay + local storage**, and the switches are **runtime**, not env + restart (§6).
 
 ---
@@ -48,9 +49,9 @@ real offline fallback is **replay + local storage**, and the switches are **runt
 
 | ID | Change | Why | Conditions / risk | ADR |
 |---|---|---|---|---|
-| **D1** | **Cloudflare R2 replaces MinIO** (owner decision). `Storage` interface, backends `r2` and `local` (filesystem), **switchable at runtime**. Storage writes are **best-effort and non-blocking** (failure = logged + retried, never breaks a graph). **Plane uploads are out of scope** (R2 is believed not to support presigned POST; Plane runs without a bucket for the demo). | No container to run; a managed S3 is easy to explain. | **Owner decision Q1: everything on R2** (raw archive, drops, exports, docs assets; local disk is limited). Buckets private, created with **EU jurisdiction** (verify availability). `local` backend kept for tests and the offline fallback. Q&A line rewritten: "customer text never reaches a cloud LLM unredacted; storage is one setting, in a client deployment it is their own S3". boto3 ≥ 1.36 needs `request_checksum_calculation="when_required"` for R2 (verify). | ADR-018 (amends 006, 010) |
+| **D1** | ~~Cloudflare R2 replaces MinIO~~ → **superseded by ADR-023 (2026-12-03): self-hosted `pgsty/silo`**, shared with Plane; R2 stays a config option of the same `s3` backend. Original text: `Storage` interface, backends `r2` and `local` (filesystem), **switchable at runtime**. Storage writes are **best-effort and non-blocking** (failure = logged + retried, never breaks a graph). **Plane uploads are out of scope** (R2 is believed not to support presigned POST; Plane runs without a bucket for the demo). | No container to run; a managed S3 is easy to explain. | **Owner decision Q1: everything on R2** (raw archive, drops, exports, docs assets; local disk is limited). Buckets private, created with **EU jurisdiction** (verify availability). `local` backend kept for tests and the offline fallback. Q&A line rewritten: "customer text never reaches a cloud LLM unredacted; storage is one setting, in a client deployment it is their own S3". boto3 ≥ 1.36 needs `request_checksum_calculation="when_required"` for R2 (verify). | ADR-018 (amends 006, 010) |
 | **D2** | **LM Studio on the Mac mini**, `LMSTUDIO_URL` (LAN IP or Tailscale name). Mac mini: sleep off, LM Studio idle auto-unload off. | Frees laptop RAM for Plane; GPU stays on the Mac mini. | S3 spike sets a **go/no-go throughput threshold** (§3). Tailscale MagicDNS inside containers: verify, else use the Tailscale IP. | ADR-019 (amends 004) |
-| **D3** | **Embeddings in-process** in `copilot-api` with `fastembed` (ONNX, CPU), one multilingual **MiniLM-class model (384 d)**, independent of the chat provider. `make test` uses fake embeddings (no model download in CI). | Removes the 768/1024 dimension clash, the re-embed job, raw text sent to the cloud for embeddings, and the Mac mini as an ingest dependency. Deterministic. | Model named and checked against fastembed's supported list in S3. French quality measured by recall@10. Large e5 models (~2 GB) rejected: too slow on CPU. | ADR-020 (amends 004, 014) |
+| **D3** | **Embeddings in-process** in `copilot-api` with `fastembed` (ONNX, CPU), one multilingual model, **`google/embeddinggemma-300m` (768 d)** (chosen in S3 over MiniLM, ADR-020 amendment), independent of the chat provider. `make test` uses fake embeddings (no model download in CI). | Removes the 768/1024 dimension clash, the re-embed job, raw text sent to the cloud for embeddings, and the Mac mini as an ingest dependency. Deterministic. | Model named and checked against fastembed's supported list in S3. French quality measured by recall@10. Large e5 models (~2 GB) rejected: too slow on CPU. | ADR-020 (amends 004, 014) |
 | **D4** | **Docs site = the Documentation deliverable.** Astro Starlight in `docs/site/`, **in French**, deployed by **Cloudflare Pages' Git integration** (no API token, no Action). Home = démarche; one page per block; ADRs; eval report. **Public now**, protected later (Cloudflare Access). | Owner requirement; doubles as deliverable 2 of the brief, so it is not extra work. | Never publish `docs/BREIF.md` (Thiga's document) nor agent-internal docs. Docs lint blocks secrets, private IPs/hostnames, real e-mail addresses (allow-list `*.test`). Mermaid needs a plugin (verify). | ADR-021 |
 | **D5** | **Vertical slice before depth** (walking skeleton in P1). | Integration is where demos die. | Some P1 code is rewritten in P3 (accepted). | this plan |
 | **D6** | **Compose grows task by task**; end state is one stack, no profiles. | Each task verifiable; no stub services. | None. | note in ADR-010 |
@@ -77,8 +78,8 @@ Every phase ends with a demo-able exit, an **eval gate** (D10) and a **refreshed
 |---|---|---|
 | T0.1 | Git repo, layout (`api/ web/ seed/ evals/ infra/ docs/ scripts/`), Makefile (honest stubs), `.env.example`, `make env` (generates secrets), `.gitignore`, README skeleton; **sync stale docs** (§9) | `make help`, `make env`, no empty secret |
 | T0.2 | Core compose: traefik ≥ v3.6.1 (Docker 29 API), postgres+pgvector, mailpit, copilot-api stub (`/health`, `/debug/sse`), copilot-web stub (Next standalone, calls `/api/health`). Pinned tags, healthchecks | Every `*.localhost` URL answers; SSE streams tick by tick; `\dx` shows `vector`; SMTP → Mailpit API count = 1 |
-| **S1** Plane spike (= T0.3) | Pinned release (arm64 images), env from its official `plane.env`, behind Traefik, no bucket. **H**: god-mode admin, workspace `flowboard`, API key. Prove by script, recording exact endpoints in `docs/PLANE.md`: create project / work item / intake / comment; **API rate limit** vs ~120 seed calls; **can `created_at` / author be backdated?**; **does a webhook reach `copilot-api` (private hostname) and fire for Intake?** | `scripts/spike_plane.py` green; RAM measured. Fallbacks: no backdating → date + account carried in the body / patched in SQL; webhook blocked → polling every 15 s. Plane fails in 1.5 d → **Vikunja** (single container, REST + webhooks; verify) via ADR before P1 |
-| **S2** R2 (reduced) | **H**: Cloudflare account, buckets, scoped token. `Storage` (`r2`, `local`) with runtime switch; put/get/list from the api container | Round-trip works; boto3 checksum setting confirmed |
+| **S1** Plane spike (= T0.3) | Pinned release (arm64 images), env from its official `plane.env`, behind Traefik, no bucket. **H**: god-mode admin, workspace `cadenza`, API key. Prove by script, recording exact endpoints in `docs/PLANE.md`: create project / work item / intake / comment; **API rate limit** vs ~120 seed calls; **can `created_at` / author be backdated?**; **does a webhook reach `copilot-api` (private hostname) and fire for Intake?** | `scripts/spike_plane.py` green; RAM measured. Fallbacks: no backdating → date + account carried in the body / patched in SQL; webhook blocked → polling every 15 s. Plane fails in 1.5 d → **Vikunja** (single container, REST + webhooks; verify) via ADR before P1 |
+| **S2** Storage | `Storage` (`s3`, `local`) with runtime switch; put/get/list against silo from the api container | Round-trip works (R2 = endpoint swap, boto3 checksum setting only then) |
 | **S3** LLM spike | **H**: Mac mini spec noted, LM Studio model loaded, network serving, sleep/auto-unload off. From the container: `with_structured_output(method="json_schema")` with one real schema on local **and** Mistral; tokens/s, first-token latency; unreachable host → fast, clear error. Pick the embeddings model (D3) and the dated Mistral id (D8) | **Go/no-go**: if the local model can't produce one story (draft → critic → estimate) in < 90 s, live story generation is cloud-only and local runs are pre-baked |
 | **S4** Docs pipeline | Starlight in `docs/site/` (FR), block pages as stubs, docs lint, Cloudflare Pages Git integration. **H**: GitHub repo, Pages project | Public URL serves; a push redeploys |
 | baseline | Half-day **free-agent baseline**: one ReAct agent asked to do the 3 jobs on 10 seed items; measure JSON validity and failures | Numbers in the journal: the "why workflows" argument (ADR-002) becomes measured, not claimed |
@@ -109,7 +110,7 @@ Every arrow of the demo works once, end to end, minimal logic, **10 hand-written
 
 | Task | Content |
 |---|---|
-| T2.1/T2.2 | Full FR dataset (~25 accounts, ~150 items, ~25 backlog items, 5 estimated), 9 planted signals + noise. LLM-drafted, **H: reviewed and labelled** (`labels.json`, `gold_queries.json`) |
+| T2.0–T2.2 | **Dataset as code** (`docs/DATASET.md`): world canon (T2.0, started in P0) → signal specs + generator, labels true by construction (T2.1) → **H: every text read** (T2.2). ~150 items, 25 accounts, 25 backlog items, 5 estimated |
 | T2.3 | `make seed`, idempotent, respecting the Plane rate limit (S1) |
 | T9.1-v1 | `evals/run.py`: theme recall, kind accuracy, JSON validity, latency, cost → `evals/report.md`, both providers |
 | T9.4 | `make demo-bake` / `make demo-reset`: copilot + plane-db + prefect dumps, Plane valkey flush + restart, Mailpit volume, storage golden prefix, `DEMO_NOW`. **< 3 min** |
@@ -160,7 +161,7 @@ any horizon leaves a complete, rehearsed demo.
 
 | Horizon | Calendar | Scope |
 |---|---|---|
-| **Core** | ~3 weeks (15 d) | P0 (baseline kept), P1, P2, P3 trimmed (trust trio, explain, override, INVEST critic), P4 minimal (3 screens + trace), P6 compressed. R2 storage (Q1). No BookStack/Prefect/MCP/chat/digest/sprint/hybrid search. Docs site = démarche + block pages, minimal theme |
+| **Core** | ~3 weeks (15 d) | P0 (baseline kept), P1, P2, P3 trimmed (trust trio, explain, override, INVEST critic), P4 minimal (3 screens + trace), P6 compressed. Silo storage (ADR-023). No BookStack/Prefect/MCP/chat/digest/sprint/hybrid search. Docs site = démarche + block pages, minimal theme |
 | **Pro** | ~5 weeks (25 d) | Core + full P3 + full P4 + webhook live triage + inject button + sprint proposal + "since last visit" |
 | **Full** | ~8 weeks (40 d) | Pro + chat + MCP + digest + Prefect + BookStack strategy context + hybrid search |
 | Stretch | after Full | LLM `simulate_activity`, Langfuse, Plane MCP in chat, reranker, weak-signal interview flow |
@@ -188,7 +189,7 @@ Seven to eight beats, not eleven: room to breathe and to answer an interruption.
 |---|---|---|---|---|
 | Plane heavy / API drift / rate limit / no backdating | M | H | S1 proves each point with a named fallback; endpoints in one place | Spike > 1.5 d → Vikunja ADR |
 | Docker RAM (8 GB today) | H | H | **H**: Docker Desktop 12–14 GB | `docker stats` > 85 % |
-| **Network down at the venue** (Mac mini, Mistral, R2 together) | **M** | H | Runtime switch to replay + local storage; hotspot rung; rehearsal on a foreign network | Any health check red |
+| **Network down at the venue** (Mac mini and Mistral together) | **M** | H | Runtime switch to replay + local storage; hotspot rung; rehearsal on a foreign network | Any health check red |
 | Local model too slow for live stories | M | M | S3 go/no-go; pre-baked thread at `interrupt()`; streaming trace | > 90 s per story |
 | Golden state drifts (dates, themes) | M | H | `DEMO_NOW`, incremental clustering, `demo-bake` at every gate | Any rehearsal diff |
 | Replay stale after prompt changes | H | M | Keyed by `(graph, node, entity)`, `make record` at every gate | Prompt file changed |
@@ -215,8 +216,8 @@ Seven to eight beats, not eleven: room to breathe and to answer an interruption.
 | When | Action |
 |---|---|
 | Now | ✅ `uv` 0.13.12 and `pnpm` 12.25.1 installed. Raise Docker Desktop memory to 12–14 GB |
-| S1 | Plane god-mode admin, workspace, API key |
-| S2 | Cloudflare account (R2 may require a card on file), buckets, scoped token |
+| S1 | ~~Plane god-mode admin, workspace, API key~~ automated by `make bootstrap` (TB.0): no human action left |
+| S2 | – (silo is self-hosted; no account needed) |
 | S3 | Mac mini: LM Studio model, network serving, sleep/auto-unload off, spec noted; Mistral API key |
 | S4 | GitHub repo; Cloudflare Pages project connected to it |
 | P2 | Gold-set review and labelling (≈ 1.5 d); one conversation with a real PO |
@@ -228,7 +229,7 @@ Seven to eight beats, not eleven: room to breathe and to answer an interruption.
 
 | # | Question | Recommendation |
 |---|---|---|
-| ~~Q1~~ | Where raw customer feedback is stored | **Decided 2026-12-03 (owner): everything on R2**, private EU-jurisdiction buckets; `local` kept for tests and offline fallback (see D1) |
+| ~~Q1~~ | Where raw customer feedback is stored | **Decided 2026-12-03 (owner): everything on R2**, then the same day **self-hosted silo for now** (ADR-023) |
 | Q2 | Demo date, in person or remote | Decide later; pick the horizon then (§4) |
 | Q3 | Docs: when to protect | Public now; Cloudflare Access before the jury if wanted (owner: later) |
 

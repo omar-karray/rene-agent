@@ -6,23 +6,38 @@ Built for the Thiga *AI Product Builder* technical test.
 
 > Status: early build (milestone M0). The plan lives in [`docs/PLAN.md`](docs/PLAN.md).
 
-## Quick start
+## Quick start (reviewers: one command)
 
-Requirements: Docker Desktop (≥ 12 GB memory), `make`, `uv`, `pnpm`, `openssl`.
+Prerequisites: Docker Desktop with **≥ 16 GB memory** (Plane is heavy), `make`, [`uv`](https://docs.astral.sh/uv/),
+`openssl`, and port 80 free on 127.0.0.1. `pnpm` is only needed for `make lint`.
 
 ```bash
-make env     # create .env and generate secrets; then fill the empty values (LLM, R2, Plane)
-make up      # build and start the stack
-make ps      # every service should be healthy
+git clone <this repo> && cd thiga-po-copilot
+make setup
 ```
+
+`make setup` is idempotent (run it again any time). It checks the prerequisites, creates `.env` with generated
+secrets, builds and starts the stack, waits until every service is healthy, configures Plane with no click
+(admin, workspace `cadenza`, API key, webhook to our API, e-mail to Mailpit) and prints a status report.
+First run: ~10 minutes, mostly image downloads. Details: [`docs/PLANE.md`](docs/PLANE.md).
 
 | URL | Service |
 |---|---|
 | http://copilot.localhost | PO Copilot UI (`/api/*` → API) |
-| http://mail.localhost | Mailpit (email channel) |
+| http://mail.localhost | Mailpit (e-mail channel; Plane's own mails are tagged `plane`) |
+| http://plane.localhost | Plane (the SaaS's backlog), admin console at `/god-mode/` |
+| http://storage.localhost | Silo console (S3 storage) |
 | http://traefik.localhost | Traefik dashboard |
 
-More services (Plane, BookStack, Prefect) join the stack task by task, see [`docs/TASKS.md`](docs/TASKS.md).
+`*.localhost` resolves to 127.0.0.1 in modern browsers and curl; no `/etc/hosts` change is needed.
+
+**Credentials** live in `.env` (never committed, never printed): Plane login `PLANE_ADMIN_EMAIL` /
+`PLANE_ADMIN_PASSWORD`; silo console `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`. `make status` shows which keys are
+set without showing values. The LLM keys (`LMSTUDIO_*`, `MISTRAL_*`) are filled by hand.
+
+Useful targets (`make help` lists them all): `make status` · `make logs S=plane-api` · `make down` (keeps data) ·
+`make plane-password` · `make test` · `make lint` · `make clean` (caches only) · `make nuke` (deletes all data, asks
+first).
 
 ## Repository layout
 
@@ -32,8 +47,8 @@ More services (Plane, BookStack, Prefect) join the stack task by task, see [`doc
 | `web/` | Next.js frontend (TypeScript, pnpm) |
 | `seed/` | Hand-curated gold dataset and seed scripts |
 | `evals/` | LLM evals, local vs Mistral |
-| `infra/` | Postgres init, compose sketch of the services still to come |
-| `scripts/` | Dev helpers |
+| `infra/` | Container-side files: Postgres init, Plane bootstrap, compose sketch of the services still to come |
+| `scripts/` | Host-side helpers: `gen-env.sh`, `bootstrap.py`, `doctor.py` (status/wait), spikes |
 | `docs/` | Brief, architecture, plan, decisions (ADRs), journal, demo playbook |
 
 ## Documentation

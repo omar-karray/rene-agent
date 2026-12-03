@@ -10,14 +10,14 @@
 
 ## 1. The story we tell
 
-The fictional startup **Flowboard** sells a project-management SaaS. Its backlog lives in **Plane** (self-hosted), the
+The fictional startup **Cadenza** sells a project-management SaaS. Its backlog lives in **Plane** (self-hosted), the
 real project-management tool standing in for "their platform". Feedback comes in through three channels:
 
 | Channel   | In the stack                                | How the agent reads it                    |
 |-----------|---------------------------------------------|-------------------------------------------|
 | Emails    | **Mailpit** (SMTP sink + REST API)          | `GET /api/v1/messages`, `/api/v1/message/{id}` |
 | Tickets   | **Plane Intake** (triage queue)             | Plane REST API, intake issues             |
-| Comments  | **Plane work-item comments** + in-app comments JSON dropped in **Cloudflare R2** (`drops/`) | Plane API + S3 `GetObject` |
+| Comments  | **Plane work-item comments** + in-app comments JSON dropped in **S3 storage** (silo, `drops/`) | Plane API + S3 `GetObject` |
 
 The PO opens **PO Copilot** (Next.js), sees what customers are saying, gets a justified ranking, edits AI-drafted user
 stories, and — after explicit approval — pushes them to Plane. **The agent never writes to the backlog without the PO.**
@@ -42,7 +42,7 @@ ticket triggers live triage via webhook.
 └──────────┘           │ + fastembed    │──REST────────▶│ mailpit :8025/:1025│
                        │ :8000          │──REST/webhook▶│ plane (+proxy)     │
                        └───────┬────────┘               └────────────────────┘
-                               ├──HTTPS──▶ Cloudflare R2 (S3 API; `local` backend as fallback)
+                               ├──S3─────▶ silo (self-hosted S3, shared with Plane; `local` fallback)
                                └──HTTPS──▶ Mistral API (cloud, switchable)
 ```
 
@@ -51,15 +51,15 @@ ticket triggers live triage via webhook.
 | `copilot-web` | `./web` (Next.js, App Router)       | PO-facing UI |
 | `copilot-api` | `./api` (Python 3.12, uv)           | FastAPI + LangGraph graphs, connectors, scoring |
 | `postgres` | `pgvector/pgvector:0.8.7-pg16`      | Domain data, embeddings, LangGraph `PostgresSaver` checkpoints |
-| Cloudflare R2 | managed, outside the stack (ADR-018) | Raw feedback archive, in-app comments drop, exports (stories .md, digest). `local` backend for tests and offline fallback |
+| `silo` (+ `silo-init`) | `pgsty/silo` (MinIO fork by Pigsty, ADR-023) | S3 storage: our bucket `po-copilot` (raw archive, in-app drops, exports) and Plane's `uploads`. Console at http://storage.localhost. `local` backend for tests |
 | `mailpit`  | `axllent/mailpit`                   | Email channel: seed via SMTP :1025, read via API :8025 |
-| `plane-*`  | Official Plane images (migrator, api, worker, beat, web, space, admin, live, proxy) + postgres 15 (`plane-db`) + valkey + rabbitmq | Backlog + Intake + comments, UI/API at http://plane.localhost (Traefik → plane-proxy). Same stack, its own Postgres 15; no bucket (Plane uploads out of scope, ADR-018). Its upstreams use aliases on the internal `plane` network. |
+| `plane-*`  | Official Plane images (migrator, api, worker, beat, web, space, admin, live, proxy) + postgres 15 (`plane-db`) + valkey + rabbitmq | Backlog + Intake + comments, UI/API at http://plane.localhost (Traefik → plane-proxy). Same stack, its own Postgres 15; bucket `uploads` in our silo (alias `plane-minio`). Its upstreams use aliases on the internal `plane` network. |
 | LM Studio  | App on the Mac mini, not containerized (ADR-019) | Local inference on the GPU |
 
 **One unified stack, no profiles** (grown task by task, PLAN D6): `docker compose up -d` starts the product
 (`copilot-api`, `copilot-web`, later `copilot-flows`), the simulated company (Plane, Mailpit, later BookStack and
 Prefect) and shared infra (Postgres for copilot + prefect); Plane has its own Postgres 15. Outside the stack: LM Studio
-on the Mac mini, Cloudflare R2, Mistral API. The product/simulation split is conceptual, see `docs/SIMULATION.md`.
+on the Mac mini and the Mistral API. The product/simulation split is conceptual, see `docs/SIMULATION.md`.
 
 **Traefik v3 is the single entry point** (port 80, docker provider, opt-in labels). No other service publishes an HTTP
 port; only SMTP 1025 and Postgres 5433 stay published for dev tools.
@@ -110,6 +110,9 @@ and sorting are plain Python, so they are testable and explainable.
 ### 4.1 `ingest` (no LLM)
 `fetch_mailpit` ∥ `fetch_plane_intake` ∥ `fetch_plane_comments` ∥ `fetch_storage_drops` → `normalize` → `dedupe (hash)` → `upsert feedback`
 Idempotent: `(channel, source_ref)` is unique. Raw payloads are archived to `storage://raw/{channel}/{date}/` (best-effort, never blocks ingest).
+`fetch_mailpit` reads only messages addressed to the support inbox (`support@cadenza.test`) and skips the Mailpit tag
+`plane`: Plane's own mails (invites, resets, notifications) and our weekly digest share the same Mailpit, and must
+never become customer feedback (Mailpit auto-tags Plane's sender, see `docs/PLANE.md`).
 
 ### 4.2 `analyze` — **COMPRENDRE**
 ```
@@ -151,7 +154,7 @@ Example questions: "What are enterprise customers complaining about this month?"
 "Draft the story for offline mode".
 
 ### 4.6 `digest` (bonus)
-Weekly run: new themes, spikes, ranking changes → HTML email sent to `po@flowboard.test` via Mailpit SMTP.
+Weekly run: new themes, spikes, ranking changes → HTML email sent to `po@cadenza.test` via Mailpit SMTP.
 
 ---
 
@@ -196,7 +199,7 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async).
 | GET  | `/runs/{id}/trace` (SSE) | Live graph trace for the UI panel |
 | *    | `/mcp` | PO Copilot MCP server (FastMCP, streamable HTTP) |
 | POST | `/simulate/inject` `{signal, count, segment}` | Live demo injection from hand-written templates (PLAN D7) |
-| GET  | `/health` | api, db, storage (r2), mailpit, plane, lmstudio, mistral reachability |
+| GET  | `/health` | api, db, storage (s3), mailpit, plane, lmstudio, mistral reachability |
 
 ---
 
@@ -215,7 +218,7 @@ Four screens plus a persistent chat drawer. UI copy is in **French** (the jury a
 
 ## 8. Seed data (we build it, as the brief says)
 
-`seed/` holds a hand-curated French dataset for a fictional SaaS, *Flowboard*:
+`seed/` holds a hand-curated French dataset for a fictional SaaS, *Cadenza*:
 - ~25 accounts (SMB / mid / enterprise, MRR), ~60 emails, ~40 intake tickets, ~50 comments, ~25 existing backlog items (5 of them already estimated, used as references).
 - **Planted signals** so tests can assert the agent finds them:
   1. SSO/SAML demanded by enterprise accounts (few accounts, high MRR)
@@ -326,5 +329,5 @@ The full timed script, reset procedure, fallbacks and Q&A sheet live in `docs/DE
 | Live latency | Batch extraction, cache runs, show streaming progress, one-click cloud fallback |
 | Over-engineering (the jury grades proportionality) | No multi-agent swarm; 4 workflow graphs + 1 small ReAct chat; Langfuse optional; one MCP server, not one per tool |
 | Demo state drifts between rehearsals | `make demo-bake` / `make demo-reset` (DB dumps, Plane cache, Mailpit volume, storage golden prefix, `DEMO_NOW`) in < 3 min; incremental clustering; simulation frozen during the demo |
-| Network down at the venue (Mac mini, Mistral, R2 fail together) | Runtime switches to replay + `local` storage; phone-hotspot rung; one rehearsal on a foreign network (PLAN §6) |
-| Customer data sent to the cloud | PII redaction on the Mistral path; in-process embeddings; local provider by default; raw archive in a private R2 bucket (ADR-018 trade-off) |
+| Network down at the venue (Mac mini and Mistral fail together) | Runtime switch to replay (storage is local, unaffected); phone-hotspot rung; one rehearsal on a foreign network (PLAN §6) |
+| Customer data sent to the cloud | PII redaction on the Mistral path; in-process embeddings; local provider by default; storage self-hosted (silo, ADR-023) |

@@ -1,0 +1,523 @@
+# Comptes clients de Cadenza (échantillon de 40 sur 1 240). Tous fictifs, domaines *.test.
+# Stockés : sièges, offre, prix contractuel (Enterprise uniquement). Calculés par le code : segment, MRR.
+# Répartition attendue par sièges : 6 enterprise (> 250), 12 mid (51-250), 22 smb (<= 50).
+# ACC-01..25 : comptes d'origine (rôles dans les signaux plantés : docs/DATASET.md §4).
+# ACC-26..40 : comptes ajoutés pour couvrir d'autres métiers (fintech, scale-up SaaS, matériel embarqué,
+# studios créatifs, santé, éducation, robotique, secteur public). Noms inventés, vérifiés par recherche web.
+
+accounts:
+  # ── Grands comptes (offre Enterprise) ──────────────────────────────────────────
+  - id: ACC-01
+    name: Groupe Hexalis
+    domain: hexalis.test
+    industry: Industrie et énergie
+    city: Paris
+    plan: enterprise
+    seats: 1200
+    contract_mrr_eur: 21000
+    customer_since: 2023-03
+    health: orange
+    contacts:
+      - { name: Bertrand Lemaire, role: DSI adjoint, persona: marc, email: bertrand.lemaire@hexalis.test }
+      - { name: Claire Vasseur, role: Directrice PMO, email: claire.vasseur@hexalis.test }
+
+  - id: ACC-02
+    name: Banque Orvane
+    domain: orvane.test
+    industry: Banque et assurance
+    city: Nantes
+    plan: enterprise
+    seats: 850
+    contract_mrr_eur: 16500
+    customer_since: 2024-01
+    health: orange
+    contacts:
+      - { name: Stéphane Royer, role: RSSI, persona: marc, email: stephane.royer@orvane.test }
+
+  - id: ACC-03
+    name: Médiapôle Lumen
+    domain: lumen-media.test
+    industry: Médias
+    city: Rennes
+    plan: enterprise
+    seats: 420
+    contract_mrr_eur: 7800
+    customer_since: 2024-06
+    health: vert
+    contacts:
+      - { name: Agathe Morin, role: Responsable outils collaboratifs, persona: marc, email: agathe.morin@lumen-media.test }
+
+  - id: ACC-04
+    name: Réseau Clinalys
+    domain: clinalys.test
+    industry: Santé
+    city: Lille
+    plan: enterprise
+    seats: 600
+    contract_mrr_eur: 11200
+    customer_since: 2025-02
+    health: orange
+    contacts:
+      - { name: Patrick Delcourt, role: Directeur des systèmes d'information, persona: marc, email: patrick.delcourt@clinalys.test }
+
+  # ── ETI (offre Business) ──────────────────────────────────────────────────────
+  - id: ACC-05
+    name: Logistique Varenne
+    domain: varenne-logistique.test
+    industry: Transport et logistique
+    city: Orléans
+    plan: business
+    seats: 180
+    customer_since: 2023-09
+    health: orange
+    contacts:
+      - { name: Léa Fontaine, role: Coordinatrice des tournées, persona: lea, email: lea.fontaine@varenne-logistique.test }
+      - { name: Karim Haddad, role: Responsable des opérations, email: karim.haddad@varenne-logistique.test }
+
+  - id: ACC-06
+    name: Éditions Pivoine
+    domain: editions-pivoine.test
+    industry: Édition
+    city: Bordeaux
+    plan: business
+    seats: 75
+    customer_since: 2022-11
+    health: vert
+    contacts:
+      - { name: Mathilde Garnier, role: Responsable de fabrication, email: mathilde.garnier@editions-pivoine.test }
+
+  - id: ACC-07
+    name: Altimance Conseil
+    domain: altimance.test
+    industry: Conseil
+    city: Paris
+    plan: business
+    seats: 140
+    customer_since: 2023-05
+    health: vert
+    contacts:
+      - { name: Olivier Chauvin, role: Manager de mission, persona: sophie, email: olivier.chauvin@altimance.test }
+      - { name: Sarah Benoît, role: Office manager, email: sarah.benoit@altimance.test }
+
+  - id: ACC-08
+    name: Oriel Habitat
+    domain: oriel-habitat.test
+    industry: Immobilier et BTP
+    city: Toulouse
+    plan: business
+    seats: 210
+    customer_since: 2024-04
+    health: orange
+    contacts:
+      - { name: Julie Marchand, role: Conductrice de travaux, persona: lea, email: julie.marchand@oriel-habitat.test }
+      - { name: Thierry Roussel, role: Directeur technique, email: thierry.roussel@oriel-habitat.test }
+
+  - id: ACC-09
+    name: Kinetik Sport
+    domain: kinetik-sport.test
+    industry: Distribution d'articles de sport
+    city: Annecy
+    plan: business
+    seats: 95
+    customer_since: 2024-09
+    health: vert
+    contacts:
+      - { name: Antoine Perrin, role: Chef de produit e-commerce, email: antoine.perrin@kinetik-sport.test }
+
+  - id: ACC-10
+    name: Fondation Ardéa
+    domain: fondation-ardea.test
+    industry: Associatif
+    city: Marseille
+    plan: business
+    seats: 60
+    customer_since: 2025-01
+    health: vert
+    contacts:
+      - { name: Nathalie Girard, role: Coordinatrice de programmes, email: nathalie.girard@fondation-ardea.test }
+
+  # ── TPE / PME (offres Team et Gratuit) ────────────────────────────────────────
+  - id: ACC-11
+    name: Studio Brindille
+    domain: studio-brindille.test
+    industry: Agence de design
+    city: Lyon
+    plan: team
+    seats: 12
+    customer_since: 2023-02
+    health: vert
+    contacts:
+      - { name: Pauline Mercadier, role: Cheffe de projet, persona: sophie, email: pauline.mercadier@studio-brindille.test }
+
+  - id: ACC-12
+    name: Agence Cormoran
+    domain: agence-cormoran.test
+    industry: Agence de communication
+    city: Brest
+    plan: team
+    seats: 18
+    customer_since: 2022-06
+    health: vert
+    contacts:
+      - { name: Hélène Le Gall, role: Directrice de clientèle, persona: sophie, email: helene.legall@agence-cormoran.test }
+
+  - id: ACC-13
+    name: Atelier Sarrasin
+    domain: atelier-sarrasin.test
+    industry: Architecture
+    city: Grenoble
+    plan: team
+    seats: 9
+    customer_since: 2024-03
+    health: vert
+    contacts:
+      - { name: Vincent Arnaud, role: Architecte associé, persona: sophie, email: vincent.arnaud@atelier-sarrasin.test }
+
+  - id: ACC-14
+    name: Nuance Digitale
+    domain: nuance-digitale.test
+    industry: Agence web
+    city: Nantes
+    plan: team
+    seats: 25
+    customer_since: 2023-07
+    health: vert
+    contacts:
+      - { name: Camille Bertin, role: Cheffe de projet digital, persona: sophie, email: camille.bertin@nuance-digitale.test }
+      - { name: Yanis Ferreira, role: Développeur lead, email: yanis.ferreira@nuance-digitale.test }
+
+  - id: ACC-15
+    name: Collectif Orée
+    domain: collectif-oree.test
+    industry: Événementiel
+    city: Montpellier
+    plan: team
+    seats: 14
+    customer_since: 2024-05
+    health: vert
+    contacts:
+      - { name: Elsa Moulin, role: Cheffe de projet événementiel, persona: sophie, email: elsa.moulin@collectif-oree.test }
+
+  - id: ACC-16
+    name: Plume et Pixel
+    domain: plume-pixel.test
+    industry: Studio graphique
+    city: Lille
+    plan: team
+    seats: 7
+    customer_since: 2025-03
+    health: vert
+    contacts:
+      - { name: Gaël Prévost, role: Directeur artistique, persona: sophie, email: gael.prevost@plume-pixel.test }
+
+  - id: ACC-17
+    name: Boréal Événements
+    domain: boreal-evenements.test
+    industry: Événementiel
+    city: Strasbourg
+    plan: team
+    seats: 22
+    customer_since: 2023-10
+    health: vert
+    contacts:
+      - { name: Margaux Weber, role: Responsable de production, persona: sophie, email: margaux.weber@boreal-evenements.test }
+
+  - id: ACC-18
+    name: Cabinet Ferlane
+    domain: cabinet-ferlane.test
+    industry: Expertise comptable
+    city: Dijon
+    plan: team
+    seats: 16
+    customer_since: 2022-09
+    health: vert
+    contacts:
+      - { name: Isabelle Chevalier, role: Expert-comptable associée, email: isabelle.chevalier@cabinet-ferlane.test }
+
+  - id: ACC-19
+    name: Volterre Solaire
+    domain: volterre-solaire.test
+    industry: Installation de panneaux solaires
+    city: Perpignan
+    plan: team
+    seats: 30
+    customer_since: 2024-02
+    health: orange
+    contacts:
+      - { name: Romain Castel, role: Chef d'équipe pose, persona: lea, email: romain.castel@volterre-solaire.test }
+
+  - id: ACC-20
+    name: Les Ateliers Kaori
+    domain: ateliers-kaori.test
+    industry: Artisanat
+    city: Angers
+    plan: free
+    seats: 6
+    customer_since: 2025-06
+    health: vert
+    contacts:
+      - { name: Aiko Lefebvre, role: Fondatrice, email: aiko.lefebvre@ateliers-kaori.test }
+
+  - id: ACC-21
+    name: Vélocité Coursiers
+    domain: velocite-coursiers.test
+    industry: Livraison urbaine
+    city: Bordeaux
+    plan: team
+    seats: 40
+    customer_since: 2023-04
+    health: rouge
+    contacts:
+      - { name: Damien Roux, role: Gérant, email: damien.roux@velocite-coursiers.test }
+      - { name: Inès Barbier, role: Dispatcheuse, persona: lea, email: ines.barbier@velocite-coursiers.test }
+
+  - id: ACC-22
+    name: Agence Hélianthe
+    domain: agence-helianthe.test
+    industry: Relations presse
+    city: Paris
+    plan: team
+    seats: 11
+    customer_since: 2024-08
+    health: vert
+    contacts:
+      - { name: Chloé Dumas, role: Consultante RP senior, persona: sophie, email: chloe.dumas@agence-helianthe.test }
+
+  - id: ACC-23
+    name: Quartz Analytics
+    domain: quartz-analytics.test
+    industry: Startup data
+    city: Paris
+    plan: team
+    seats: 20
+    customer_since: 2025-04
+    health: vert
+    contacts:
+      - { name: Maxime Laurent, role: CTO, email: maxime.laurent@quartz-analytics.test }
+
+  - id: ACC-24
+    name: Institut Montaigu Formation
+    domain: montaigu-formation.test
+    industry: Formation professionnelle
+    city: Clermont-Ferrand
+    plan: team
+    seats: 35
+    customer_since: 2023-01
+    health: vert
+    contacts:
+      - { name: Florence Blanc, role: Responsable pédagogique, email: florence.blanc@montaigu-formation.test }
+
+  - id: ACC-25
+    name: Pépinière Lisière
+    domain: pepiniere-lisiere.test
+    industry: Incubateur
+    city: Tours
+    plan: free
+    seats: 8
+    customer_since: 2025-09
+    health: vert
+    contacts:
+      - { name: Bastien Colin, role: Chargé d'accompagnement, email: bastien.colin@pepiniere-lisiere.test }
+
+  # ── Comptes ajoutés (ACC-26..40) ──────────────────────────────────────────────
+  # Grands comptes (offre Enterprise)
+  - id: ACC-26
+    name: Ostrale Paiements
+    domain: ostrale.test
+    industry: Fintech (néobanque et paiements pour les entreprises)
+    city: Paris
+    plan: enterprise
+    seats: 380
+    contract_mrr_eur: 7400
+    customer_since: 2025-05
+    health: orange
+    contacts:
+      - { name: Raphaël Kessler, role: RSSI, persona: marc, email: raphael.kessler@ostrale.test }
+      - { name: Samia Ouali, role: Directrice conformité et risques, persona: noemie, email: samia.ouali@ostrale.test }
+      - { name: Lucas Fernandez, role: Responsable PMO, email: lucas.fernandez@ostrale.test }
+
+  - id: ACC-27
+    name: Talvenda
+    domain: talvenda.test
+    industry: Éditeur SaaS RH (scale-up)
+    city: Lyon
+    plan: enterprise
+    seats: 460
+    contract_mrr_eur: 8300
+    customer_since: 2024-10
+    health: vert
+    contacts:
+      - { name: Sonia Benhamou, role: Engineering manager, persona: adrien, email: sonia.benhamou@talvenda.test }
+      - { name: Frédéric Tessier, role: Responsable IT et sécurité, persona: marc, email: frederic.tessier@talvenda.test }
+      - { name: Guillaume Navarro, role: VP Engineering, email: guillaume.navarro@talvenda.test }
+
+  # ETI (offre Business)
+  - id: ACC-28
+    name: Pellicane Animation
+    domain: pellicane-animation.test
+    industry: Studio d'animation et effets visuels
+    city: Angoulême
+    plan: business
+    seats: 130
+    customer_since: 2023-11
+    health: vert
+    contacts:
+      - { name: Margot Delisle, role: Directrice de production, persona: sophie, email: margot.delisle@pellicane-animation.test }
+      - { name: Kevin Tran, role: Coordinateur pipeline, email: kevin.tran@pellicane-animation.test }
+
+  - id: ACC-29
+    name: Lunaroc Games
+    domain: lunaroc-games.test
+    industry: Studio de jeux vidéo
+    city: Montpellier
+    plan: business
+    seats: 190
+    customer_since: 2024-02
+    health: vert
+    contacts:
+      - { name: Jérémy Faucher, role: Producteur, persona: sophie, email: jeremy.faucher@lunaroc-games.test }
+      - { name: Anaïs Roche, role: Lead outils et build, persona: adrien, email: anais.roche@lunaroc-games.test }
+
+  - id: ACC-30
+    name: Médivelle
+    domain: medivelle.test
+    industry: Santé numérique (télésurveillance médicale)
+    city: Rennes
+    plan: business
+    seats: 110
+    customer_since: 2024-07
+    health: orange
+    contacts:
+      - { name: Laure Bastide, role: Responsable qualité et affaires réglementaires, persona: noemie, email: laure.bastide@medivelle.test }
+      - { name: Mehdi Saïdi, role: Engineering manager, persona: adrien, email: mehdi.saidi@medivelle.test }
+      - { name: Corinne Vidal, role: Cheffe de projet déploiement, email: corinne.vidal@medivelle.test }
+
+  - id: ACC-31
+    name: Classyne
+    domain: classyne.test
+    industry: Edtech (plateforme d'apprentissage en ligne)
+    city: Grenoble
+    plan: business
+    seats: 85
+    customer_since: 2025-03
+    health: vert
+    contacts:
+      - { name: Paul Moisan, role: Product manager, persona: adrien, email: paul.moisan@classyne.test }
+      - { name: Lucie Ternant, role: Responsable des contenus pédagogiques, email: lucie.ternant@classyne.test }
+
+  - id: ACC-32
+    name: Alvéane Robotique
+    domain: alveane-robotique.test
+    industry: Robotique (robots autonomes pour entrepôts)
+    city: Nantes
+    plan: business
+    seats: 160
+    customer_since: 2023-06
+    health: orange
+    contacts:
+      - { name: Élodie Marchetti, role: Responsable de programme, persona: elise, email: elodie.marchetti@alveane-robotique.test }
+      - { name: Sébastien Kowal, role: Lead firmware, email: sebastien.kowal@alveane-robotique.test }
+      - { name: Cyril Mallet, role: Technicien de mise en service, persona: lea, email: cyril.mallet@alveane-robotique.test }
+
+  - id: ACC-33
+    name: Arvelle Numérique
+    domain: arvelle-numerique.test
+    industry: Secteur public (opérateur numérique mutualisé des communes)
+    city: Poitiers
+    plan: business
+    seats: 120
+    customer_since: 2024-12
+    health: vert
+    contacts:
+      - { name: Martine Lebrun, role: Directrice de projets, persona: sophie, email: martine.lebrun@arvelle-numerique.test }
+      - { name: Gérald Picard, role: Responsable de la sécurité des systèmes d'information, persona: marc, email: gerald.picard@arvelle-numerique.test }
+
+  # TPE / PME (offres Team, Business et Gratuit)
+  - id: ACC-34
+    name: Oscilaine Instruments
+    domain: oscilaine.test
+    industry: Instruments de musique électroniques (synthétiseurs et modules Eurorack)
+    city: Nancy
+    plan: team
+    seats: 22
+    customer_since: 2024-04
+    health: vert
+    contacts:
+      - { name: Tristan Le Bihan, role: Cofondateur et responsable hardware, persona: elise, email: tristan.lebihan@oscilaine.test }
+      - { name: Manon Vial, role: Responsable production, email: manon.vial@oscilaine.test }
+
+  - id: ACC-35
+    name: Studio Taffetas
+    domain: studio-taffetas.test
+    industry: Motion design et post-production
+    city: Paris
+    plan: team
+    seats: 14
+    customer_since: 2025-01
+    health: vert
+    contacts:
+      - { name: Lison Carré, role: Productrice, persona: sophie, email: lison.carre@studio-taffetas.test }
+      - { name: Axel Mounier, role: Motion designer, email: axel.mounier@studio-taffetas.test }
+
+  - id: ACC-36
+    name: Lyrelle Doublage
+    domain: lyrelle-doublage.test
+    industry: Doublage et sous-titrage (localisation audiovisuelle)
+    city: Marseille
+    plan: team
+    seats: 19
+    customer_since: 2024-09
+    health: vert
+    contacts:
+      - { name: Rachida Mansour, role: Cheffe de projet localisation, persona: sophie, email: rachida.mansour@lyrelle-doublage.test }
+
+  - id: ACC-37
+    name: Tracebrume
+    domain: tracebrume.test
+    industry: Éditeur SaaS pour développeurs (observabilité)
+    city: Lille
+    plan: team
+    seats: 32
+    customer_since: 2025-07
+    health: vert
+    contacts:
+      - { name: Léo Chassagne, role: CTO, persona: adrien, email: leo.chassagne@tracebrume.test }
+      - { name: Emma Rivière, role: Product manager, email: emma.riviere@tracebrume.test }
+
+  - id: ACC-38
+    name: Couvrance
+    domain: couvrance.test
+    industry: Insurtech (assurance des indépendants)
+    city: Paris
+    plan: business
+    seats: 45
+    customer_since: 2025-02
+    health: vert
+    contacts:
+      - { name: Aurélie Fontanel, role: Responsable conformité, persona: noemie, email: aurelie.fontanel@couvrance.test }
+      - { name: Nicolas Brunet, role: CTO, persona: adrien, email: nicolas.brunet@couvrance.test }
+
+  - id: ACC-39
+    name: Sillonaire
+    domain: sillonaire.test
+    industry: Drones agricoles (cartographie des parcelles)
+    city: Agen
+    plan: team
+    seats: 19
+    customer_since: 2024-06
+    health: orange
+    contacts:
+      - { name: Quentin Ferrand, role: Responsable des opérations terrain, persona: lea, email: quentin.ferrand@sillonaire.test }
+      - { name: Sabine Huet, role: Cheffe de projet hardware, persona: elise, email: sabine.huet@sillonaire.test }
+
+  - id: ACC-40
+    name: Fablab La Rivetière
+    domain: fablab-rivetiere.test
+    industry: Association (fablab)
+    city: Saint-Étienne
+    plan: free
+    seats: 8
+    customer_since: 2026-03
+    health: vert
+    contacts:
+      - { name: Rémi Gaudin, role: Animateur du fablab, email: remi.gaudin@fablab-rivetiere.test }

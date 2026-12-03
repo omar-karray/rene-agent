@@ -1,12 +1,14 @@
 # PO Copilot: unified docker stack.
 # ------------------------------------------------------------------------------------------------
 # One `make up` brings up the whole stack. It grows task by task (docs/PLAN.md D6); services still to
-# come (Plane T0.3, Prefect/BookStack/flows TS.1) are in infra/compose.sketch.yml for reference.
-# Outside the stack: LM Studio on the Mac mini (LMSTUDIO_URL), Cloudflare R2 (storage), Mistral API.
+# come (Prefect/BookStack/flows TS.1) are in infra/compose.sketch.yml for reference.
+# Outside the stack: LM Studio on the Mac mini (LMSTUDIO_URL) and the Mistral API.
 #
 # Traefik is the ONLY HTTP entry point (port 80, bound to 127.0.0.1). Services opt in with labels.
 #   http://copilot.localhost        PO Copilot UI   (/api/* -> copilot-api, prefix stripped)
 #   http://mail.localhost           Mailpit UI + API
+#   http://plane.localhost          Plane (-> plane-proxy, which routes Plane's own services)
+#   http://storage.localhost        Silo console (S3 API stays internal: http://silo:9000)
 #   http://traefik.localhost        Traefik dashboard
 # Published for dev tools only (loopback): Postgres 5433, SMTP 1025.
 # Every image tag is pinned; bump deliberately and note it in docs/JOURNAL.md.
@@ -14,11 +16,78 @@
 
 name: po-copilot
 
+networks:
+  default:        # everything that talks to Traefik or to our services
+  plane:          # Plane internals; its proxy resolves upstreams by these aliases (web, api, space, admin, live)
+
 volumes:
   pgdata:
   mailpitdata:
+  silodata:
+  plane-db:
+  plane-redis:
+  plane-mq:
+  plane-logs:
+  plane-proxy-config:
+  plane-proxy-data:
 
 x-traefik-net: &traefik-net "traefik.docker.network=po-copilot_default"
+
+# ── Plane v1.5.1 ── values from the release's deployments/cli/community/{docker-compose.yml,variables.env}
+x-plane-env: &plane-env
+  # app
+  WEB_URL: http://plane.localhost
+  APP_DOMAIN: plane.localhost
+  CORS_ALLOWED_ORIGINS: http://plane.localhost
+  DEBUG: "0"
+  SECRET_KEY: ${PLANE_SECRET_KEY:?run make env}
+  LIVE_SERVER_SECRET_KEY: ${PLANE_LIVE_SECRET_KEY:?run make env}
+  GUNICORN_WORKERS: "1"
+  API_BASE_URL: http://api:8000
+  API_KEY_RATE_LIMIT: ${PLANE_API_RATE_LIMIT:-300/minute}
+  AUTHENTICATION_RATE_LIMIT: 10/minute
+  NUM_PROXIES: "2"                       # Traefik + plane-proxy
+  # webhooks to our API are private-network targets: allow-list them past Plane's SSRF check
+  WEBHOOK_ALLOWED_HOSTS: copilot-api
+  # db / cache / queue (Plane's own, never shared)
+  PGHOST: plane-db
+  PGDATABASE: plane
+  POSTGRES_USER: plane
+  POSTGRES_PASSWORD: ${PLANE_DB_PASSWORD:?run make env}
+  POSTGRES_DB: plane
+  POSTGRES_PORT: "5432"
+  DATABASE_URL: postgresql://plane:${PLANE_DB_PASSWORD}@plane-db:5432/plane
+  REDIS_HOST: plane-redis
+  REDIS_PORT: "6379"
+  REDIS_URL: redis://plane-redis:6379/
+  AMQP_URL: amqp://plane:plane@plane-mq:5672/plane
+  # storage: our shared silo (ADR-023), reached as "plane-minio" on the plane network. Plane creates its
+  # bucket "uploads" at boot; USE_MINIO=1 makes presigned URLs use the request host (plane.localhost)
+  # and plane-proxy forwards /uploads/* to silo.
+  USE_MINIO: "1"
+  MINIO_ENDPOINT_SSL: "0"
+  AWS_REGION: ""
+  AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-po-copilot}
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?run make env}
+  AWS_S3_ENDPOINT_URL: http://plane-minio:9000
+  AWS_S3_BUCKET_NAME: uploads
+  FILE_SIZE_LIMIT: "5242880"
+  # proxy (Caddy)
+  SITE_ADDRESS: ":80"                    # plain HTTP behind Traefik
+  BUCKET_NAME: uploads
+  TRUSTED_PROXIES: private_ranges
+  CERT_EMAIL: ""
+  CERT_ACME_CA: https://acme-v02.api.letsencrypt.org/directory
+  CERT_ACME_DNS: ""
+  LISTEN_HTTP_PORT: "80"
+  LISTEN_HTTPS_PORT: "443"
+
+x-plane-backend: &plane-backend
+  image: makeplane/plane-backend:v1.5.1
+  environment: *plane-env
+  volumes: [plane-logs:/code/plane/logs]
+  networks: [plane]
+  restart: unless-stopped
 
 services:
   # ═══════════════════════════ EDGE ═══════════════════════════
@@ -70,8 +139,11 @@ services:
     environment:
       MP_DATABASE: /data/mailpit.db
       MP_MAX_MESSAGES: 5000
+      # Plane's own mails (invites, resets) land here too: tag them so the copilot's ingest skips them
+      MP_TAG: plane=from:${PLANE_EMAIL_FROM:-noreply@cadenza.test}
     volumes: [mailpitdata:/data]
     ports: ["127.0.0.1:1025:1025"]        # SMTP for seeding/testing; UI goes through Traefik
+    networks: [default, plane]            # plane: Plane's api/worker send instance mail to mailpit:1025
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
@@ -85,6 +157,46 @@ services:
       - traefik.http.services.mail.loadbalancer.server.port=8025
     restart: unless-stopped
 
+  silo:                                  # S3-compatible storage, MinIO fork maintained by Pigsty (ADR-023)
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-po-copilot}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?run make env}
+    volumes: [silodata:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      default:
+      plane: { aliases: [plane-minio] }  # the name Plane's proxy and backend expect
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.storage.rule=Host(`storage.localhost`)
+      - traefik.http.routers.storage.entrypoints=web
+      - traefik.http.services.storage.loadbalancer.server.port=9001
+    restart: unless-stopped
+
+  silo-init:                             # one-shot: create our bucket (Plane creates "uploads" itself)
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        code=$$(curl -s -o /dev/null -w '%{http_code}' -X PUT --aws-sigv4 'aws:amz:us-east-1:s3'
+        --user "$$KEY:$$SECRET" "http://silo:9000/$$BUCKET");
+        echo "PUT bucket $$BUCKET -> HTTP $$code";
+        [ "$$code" = 200 ] || [ "$$code" = 409 ]
+    environment:
+      KEY: ${S3_ACCESS_KEY_ID:-po-copilot}
+      SECRET: ${S3_SECRET_ACCESS_KEY:?run make env}
+      BUCKET: ${S3_BUCKET:-po-copilot}
+    depends_on:
+      silo: { condition: service_healthy }
+    restart: "no"
+
   # ═══════════════════════════ THE PRODUCT: PO COPILOT ═══════════════════════════
   copilot-api:
     build: ./api
@@ -97,6 +209,8 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       mailpit: { condition: service_healthy }
+      silo-init: { condition: service_completed_successfully }
+    networks: [default, plane]           # reaches Plane (proxy, webhooks from plane-worker)
     labels:
       - traefik.enable=true
       - *traefik-net
@@ -121,4 +235,135 @@ services:
       - traefik.http.routers.copilot-web.rule=Host(`copilot.localhost`)
       - traefik.http.routers.copilot-web.entrypoints=web
       - traefik.http.services.copilot-web.loadbalancer.server.port=3000
+    restart: unless-stopped
+
+  # ═══════════════════════════ PLANE: the SaaS's backlog (v1.5.1) ═══════════════════════════
+  plane-db:
+    image: postgres:15.7-alpine
+    command: postgres -c 'max_connections=1000'
+    environment:
+      POSTGRES_USER: plane
+      POSTGRES_PASSWORD: ${PLANE_DB_PASSWORD:?run make env}
+      POSTGRES_DB: plane
+      PGDATA: /var/lib/postgresql/data
+    volumes: [plane-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plane -d plane"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [plane]
+    restart: unless-stopped
+
+  plane-redis:
+    image: valkey/valkey:7.2.11-alpine
+    volumes: [plane-redis:/data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [plane]
+    restart: unless-stopped
+
+  plane-mq:
+    image: rabbitmq:3.13.6-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: plane
+      RABBITMQ_DEFAULT_PASS: plane
+      RABBITMQ_DEFAULT_VHOST: plane
+    volumes: [plane-mq:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    networks: [plane]
+    restart: unless-stopped
+
+  plane-migrator:
+    <<: *plane-backend
+    command: ./bin/docker-entrypoint-migrator.sh
+    depends_on:
+      plane-db: { condition: service_healthy }
+      plane-redis: { condition: service_healthy }
+    restart: "no"
+
+  plane-api:
+    <<: *plane-backend
+    command: ./bin/docker-entrypoint-api.sh
+    depends_on:
+      plane-migrator: { condition: service_completed_successfully }
+      plane-mq: { condition: service_healthy }
+      silo: { condition: service_healthy }
+    networks:
+      plane: { aliases: [api] }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/instances/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+
+  plane-worker:
+    <<: *plane-backend
+    command: ./bin/docker-entrypoint-worker.sh
+    depends_on:
+      plane-api: { condition: service_healthy }
+    networks: [default, plane]           # delivers webhooks to copilot-api
+
+  plane-beat:
+    <<: *plane-backend
+    command: ./bin/docker-entrypoint-beat.sh
+    depends_on:
+      plane-api: { condition: service_healthy }
+
+  plane-web:
+    image: makeplane/plane-frontend:v1.5.1
+    depends_on: [plane-api]
+    networks:
+      plane: { aliases: [web] }
+    restart: unless-stopped
+
+  plane-space:
+    image: makeplane/plane-space:v1.5.1
+    depends_on: [plane-api]
+    networks:
+      plane: { aliases: [space] }
+    restart: unless-stopped
+
+  plane-admin:
+    image: makeplane/plane-admin:v1.5.1
+    depends_on: [plane-api]
+    networks:
+      plane: { aliases: [admin] }
+    restart: unless-stopped
+
+  plane-live:
+    image: makeplane/plane-live:v1.5.1
+    environment:
+      API_BASE_URL: http://api:8000
+      LIVE_SERVER_SECRET_KEY: ${PLANE_LIVE_SECRET_KEY:?run make env}
+      REDIS_HOST: plane-redis
+      REDIS_PORT: "6379"
+      REDIS_URL: redis://plane-redis:6379/
+    depends_on: [plane-api]
+    networks:
+      plane: { aliases: [live] }
+    restart: unless-stopped
+
+  plane-proxy:
+    image: makeplane/plane-proxy:v1.5.1
+    environment: *plane-env
+    volumes:
+      - plane-proxy-config:/config
+      - plane-proxy-data:/data
+    depends_on: [plane-web, plane-api, plane-space, plane-admin, plane-live]
+    networks: [default, plane]
+    labels:
+      - traefik.enable=true
+      - *traefik-net
+      - traefik.http.routers.plane.rule=Host(`plane.localhost`)
+      - traefik.http.routers.plane.entrypoints=web
+      - traefik.http.services.plane.loadbalancer.server.port=80
     restart: unless-stopped

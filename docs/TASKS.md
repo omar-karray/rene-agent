@@ -9,12 +9,13 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 ## P0 — Foundations and risk spikes
 - [x] **T0.1** `C` Git repo, layout (`api/ web/ seed/ evals/ infra/ scripts/ docs/`), Makefile (honest stubs), `.env.example`, `make env` (secrets), README; docs synced with PLAN v2.1.
 - [x] **T0.2** `C` Core compose: Traefik ≥ v3.6.1 (only entry point, `*.localhost`), postgres+pgvector (DBs copilot/prefect), mailpit, copilot-api stub (`/health`, `/debug/sse`), copilot-web stub. Pinned tags, healthchecks. Check: every URL answers, SSE streams through Traefik.
-- [ ] **T0.3 / S1** `C` Plane spike: pinned release in the stack (plane-db pg15, migrator, api, worker, beat, web, space, admin, live, proxy, valkey, rabbitmq), no bucket. `docs/PLANE.md` (admin, workspace `flowboard`, API key). Prove by script: project, work item, intake, comment; **rate limit**; **backdating**; **webhook to `copilot-api` incl. Intake**. Fallbacks named; Plane fails in 1.5 d → Vikunja ADR.
-- [ ] **S2** `C` `Storage` interface (`r2`, `local`, runtime switch, best-effort writes), R2 round-trip from the api container.
-- [ ] **S3** `C` LLM spike: structured output (`json_schema`) local (Mac mini) + Mistral, throughput, unreachable-host behaviour; choose the embeddings model and the dated Mistral id; go/no-go for live local stories.
+- [x] **T0.3 / S1** `C` Plane spike: pinned release in the stack (plane-db pg15, migrator, api, worker, beat, web, space, admin, live, proxy, valkey, rabbitmq), no bucket. `docs/PLANE.md` (admin, workspace `cadenza`, API key). Prove by script: project, work item, intake, comment; **rate limit**; **backdating**; **webhook to `copilot-api` incl. Intake**. Fallbacks named; Plane fails in 1.5 d → Vikunja ADR.
+- [ ] **S2** `C` `Storage` interface (`s3`, `local`, runtime switch, best-effort writes), round-trip against silo from the api container (R2 = same backend, other endpoint).
+- [~] **S3** `C` (local done: GO for live stories, `reasoning_effort="none"`; open: Mistral (no plan yet), unreachable host, embeddings choice) LLM spike: structured output (`json_schema`) local (Mac mini) + Mistral, throughput, unreachable-host behaviour; choose the embeddings model and the dated Mistral id; go/no-go for live local stories.
 - [ ] **S4** `C` Docs site: Starlight in `docs/site/` (FR), block pages, docs lint, Cloudflare Pages Git integration.
 - [ ] **T0.4** `C` FastAPI skeleton grows: settings (pydantic-settings), `/health` checking db, storage, mailpit, plane, LM Studio, Mistral.
 - [ ] **T0.5** `C` Next.js skeleton grows: shadcn, layout with nav + header model badge, API client, health page.
+- [x] **TB.0** `C` One-command reviewer setup: `make setup` (prereqs → env + up → wait → bootstrap → status), idempotent `make bootstrap` (Plane admin, workspace, API key, webhook, SMTP → Mailpit, no click), `make status`, `plane-password`, `clean`, guarded `nuke`. Verified live + from zero (journal).
 - [ ] **TB.1** `C` Free-agent baseline (½ d): one ReAct agent on 10 seed items, JSON validity and failures measured.
 
 ## P1 — Walking skeleton (golden path, thin, 10 seed items)
@@ -33,9 +34,10 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **T9.5** `C` Replay provider keyed by `(graph, node, entity)` + `make record` (re-recorded at every gate).
 - [ ] **G1** `C` Exit: reset → seed → ingest → themes → ranking → story → approve → item in Plane, both providers. Dry run #1, slide storyboard v1, backup video v0.
 
-## P2 — Gold set, evals, determinism
-- [ ] **T2.1** `C` `seed/data/*.json`: accounts, emails, tickets, comments, backlog (FR), the 9 planted signals (ARCHITECTURE §8) + noise. LLM-drafted, **human-reviewed**. Plus `gold_queries.json`.
-- [ ] **T2.2** `C` `seed/labels.json`: expected kind + theme per item (human).
+## P2 — Gold set, evals, determinism (dataset as code: `docs/DATASET.md`)
+- [~] **T2.0** `C` World canon `seed/world/*.yaml` (company, product, personas, strategy, 25 accounts, 25 backlog items incl. 5 reference stories) + schema, derived facts and integrity validators (`api/app/seed/world.py`). Drafted by Claude, **owner review pending**.
+- [x] **T2.1** `C` (273 items; `gold_queries.json` still open) `seed/scenario.yaml` (9 planted signals + noise as specs, dates relative to `DEMO_NOW`) + generator: code expands specs into slots, the LLM writes only the French text (structured output); output frozen in `seed/data/*.json`. Plus `gold_queries.json`.
+- [ ] **T2.2** `C` `seed/labels.json` derived from the slots by code; **owner reads every generated text** (fix / reject), outcome in the journal.
 - [ ] **T2.3** `C` `seed_mailpit.py` (dates over 8 weeks), `seed_plane.py` (rate-limit aware), `seed_storage.py`. `make seed`, idempotent.
 - [ ] **T9.1** `C` `evals/run.py` v1: theme recall, kind accuracy, JSON validity, latency, cost → `evals/report.md`, both providers.
 - [ ] **T9.4** `C` `make demo-bake` / `make demo-reset` (< 3 min): copilot + plane-db + prefect dumps, Plane valkey flush + restart, Mailpit volume, storage golden prefix, `DEMO_NOW`.

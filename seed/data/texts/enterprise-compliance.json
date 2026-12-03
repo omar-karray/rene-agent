@@ -1,0 +1,205 @@
+{
+  "FB-0003": {
+    "subject": "Historique des modifications de membres et de rôles",
+    "body": "Constat : dans l'administration de l'espace de travail, on voit la liste actuelle des membres et leurs rôles, mais aucune trace des changements. Impossible de savoir qui a fait entrer une personne, qui l'a retirée, ni qui a modifié ses droits.\n\nBesoin : un historique des actions d'administration, au minimum :\n- ajout d'un membre, et par qui ;\n- retrait d'un membre, et par qui ;\n- changement de rôle (ancien rôle, nouveau rôle, auteur).\n\nContexte : en tant qu'assureur, nous devons pouvoir justifier qui a eu accès à quoi. Aujourd'hui, sur Cadenza, je ne peux répondre que de mémoire.\n\nAurélie"
+  },
+  "FB-0004": {
+    "subject": "Authentification SAML via Azure AD pour nos équipes",
+    "body": "Contexte : Réseau Clinalys a souscrit l'offre Enterprise de Cadenza en partie parce que l'authentification unique SAML y figurait. À ce jour, elle n'est toujours pas disponible sur notre espace de travail.\n\nBesoin : que nos collaborateurs, au siège comme dans les établissements, se connectent à Cadenza avec leur compte Azure AD, comme pour le reste de nos applications métier, au lieu d'un mot de passe propre à Cadenza.\n\nPourquoi : un identifiant de plus à gérer pour les équipes soignantes et administratives, et une politique de mots de passe que nous ne maîtrisons pas.\n\nPouvez-vous nous indiquer où en est ce sujet ?\n\nPatrick Delcourt, DSI"
+  },
+  "FB-0008": {
+    "subject": "Engagement contractuel sur l'hébergement des données",
+    "body": "Bonjour,\n\nDans le cadre de notre revue annuelle des sous-traitants, je reprends le dossier Cadenza et je bute sur un point que je n'arrive pas à documenter : la localisation de nos données.\n\nCouvrance assure des travailleurs indépendants. Les projets que nous suivons dans Cadenza contiennent régulièrement des éléments issus de dossiers clients : noms, situations professionnelles, parfois des pièces jointes. Au titre du RGPD, je dois pouvoir garantir à notre direction, et le cas échéant à l'autorité compétente, que ces données ne quittent pas l'Union européenne.\n\nOr je ne trouve, ni dans vos conditions générales ni dans l'annexe sur le traitement des données, d'engagement écrit sur ce point. Je ne sais pas aujourd'hui où sont hébergées nos données, et une affirmation orale ne me suffira pas.\n\nPourriez-vous me préciser :\n- dans quels pays nos données sont hébergées ;\n- si vous pouvez vous engager contractuellement à un hébergement exclusivement dans l'Union européenne, par exemple via un avenant à notre contrat ?\n\nSans cet engagement, je devrai classer Cadenza en risque élevé dans notre cartographie.\n\nBien cordialement,\nAurélie Fontanel\nResponsable conformité, Couvrance"
+  },
+  "FB-0014": {
+    "subject": "Export du journal des actions d'administration",
+    "body": "Demande d'évolution, sans caractère urgent.\n\nDans le cadre de nos contrôles qualité, nos auditeurs externes nous demandent de plus en plus souvent des preuves sur la gestion des accès aux outils utilisés par nos établissements. Pour Cadenza, nous n'avons rien à leur remettre en dehors de captures d'écran.\n\nIl serait utile de disposer d'un journal des actions d'administration exportable dans un format exploitable, CSV par exemple, que nous pourrions joindre directement à nos dossiers de contrôle.\n\nSi ce sujet est déjà dans vos cartons, merci de nous tenir informés.\n\nP. Delcourt"
+  },
+  "FB-0020": {
+    "subject": "Facture du mois dernier introuvable",
+    "body": "Bonjour,\n\nNotre service comptable me réclame la facture Cadenza du mois dernier pour boucler ses rapprochements. Je suis allé voir dans les paramètres de l'espace de travail, côté facturation, mais je ne vois que les factures plus anciennes. Ou alors je ne regarde pas au bon endroit.\n\nEst-ce que vous pourriez me la renvoyer en PDF, ou m'indiquer où la télécharger ? Rien d'urgent.\n\nMerci d'avance,\nAntoine Perrin\nChef de produit e-commerce, Kinetik Sport"
+  },
+  "FB-0022": {
+    "body": "bonjour, la carte du fablab qui paye l'abonnement a expiré, on en a une nouvelle. je trouve pas où changer la carte bancaire dans les paramètres, vous pouvez m'aiguiller ? merci"
+  },
+  "FB-0028": {
+    "subject": "Comptes des salariés partis toujours actifs",
+    "body": "Pas de provisioning SCIM côté Cadenza : quand quelqu'un quitte Talvenda, son compte reste ouvert tant qu'on ne le supprime pas à la main. On en a retrouvé plusieurs encore actif. Notre audit de sécurité va forcément le relever. Une solution est prévue ?"
+  },
+  "FB-0030": {
+    "subject": "Engagement SSO de l'offre Enterprise",
+    "body": "Bonjour,\n\nJe reviens vers vous au sujet d'un engagement de votre offre Enterprise : l'authentification unique SAML, mentionnée lors de la signature de notre contrat, n'est toujours pas en service chez Groupe Hexalis.\n\nNos équipes ont bien activé la double authentification obligatoire sur l'espace de travail, et c'est appréciable. Mais elle ne répond pas à notre exigence : notre politique interne impose que tout outil SaaS passe par notre fournisseur d'identité, avec une seule authentification pour l'utilisateur.\n\nPourriez-vous me confirmer que le SSO reste au programme, et m'indiquer à quelle échéance nous pouvons l'envisager ?\n\nCordialement,\nBertrand Lemaire\nDSI adjoint, Groupe Hexalis"
+  },
+  "FB-0033": {
+    "body": "Ce journal figure comme « prévu » dans la description de l'offre Enterprise que nous payons. Prévu depuis combien de temps ? Pour une banque, ne pas pouvoir tracer les actions des administrateurs n'a rien d'un détail."
+  },
+  "FB-0034": {
+    "subject": "Sauvegardes et sous-traitants",
+    "body": "Bonjour,\n\nPour compléter notre registre des traitements, pouvez-vous nous indiquer où sont stockées les sauvegardes de nos données Cadenza, et nous transmettre la liste de vos sous-traitants ultérieurs ?\n\nMerci d'avance,\nGérald Picard\nRSSI, Arvelle Numérique"
+  },
+  "FB-0048": {
+    "body": "Même besoin ici, ce serait précieux pour notre revue trimestrielle des accès, qu'on fait aujourd'hui entièrement à la main."
+  },
+  "FB-0050": {
+    "subject": "Ajouter des personnes à notre espace",
+    "body": "Bonjour,\n\nNous accueillons une nouvelle promotion de porteurs de projet à la pépinière, et j'aimerais leur donner accès à notre espace de travail Cadenza, où nous suivons l'accompagnement de chaque jeune entreprise.\n\nJe ne trouve pas comment ajouter des sièges à l'espace. Faut-il passer par vous, ou est-ce que je peux le faire moi-même depuis l'administration ? Et comment cela se répercute-t-il sur ce que nous payons ?\n\nMerci pour votre aide,\nBastien Colin\nChargé d'accompagnement, Pépinière Lisière"
+  },
+  "FB-0052": {
+    "subject": "Brancher Cadenza sur Okta (comptes et départs)",
+    "body": "On gère tous nos outils depuis Okta, sauf Cadenza. Résultat : création des comptes à la main, et quand un pigiste ou un salarié s'en va, son accès reste ouvert jusqu'à ce que quelqu'un y pense. Il nous faut la connexion via Okta et un provisioning SCIM, là c'est franchement pénible."
+  },
+  "FB-0060": {
+    "subject": "Authentification unique : point bloquant pour l'audit",
+    "body": "Constat : la double authentification obligatoire est activée chez nous, mais nos contrôles internes exigent une authentification centralisée par SAML pour tout outil SaaS. La double authentification ne remplace pas cette exigence.\n\nConséquence : ce point restera ouvert lors de notre audit de sécurité. Merci de nous communiquer une position claire."
+  },
+  "FB-0061": {
+    "subject": "Hébergement HDS pour nos projets cliniques",
+    "body": "Certaines tâches de nos projets de télésurveillance contiennent des données de santé (comptes rendus, extraits de suivi patient). Pour continuer à les gérer dans Cadenza, il nous faut un hébergement certifié HDS. Est-ce le cas aujourd'hui, ou est-ce envisagé ?"
+  },
+  "FB-0065": {
+    "subject": "Traçabilité des changements de droits",
+    "body": "Bonjour,\n\nUne demande sans urgence, mais qui nous tient à cœur côté sécurité.\n\nNous ne trouvons dans Cadenza aucun moyen de savoir qui a ajouté ou retiré un membre de notre espace, ni qui a modifié le rôle d'un utilisateur. Le cas s'est présenté récemment : une collègue a disparu d'un projet du jour au lendemain, et personne n'a pu dire qui l'avait retirée.\n\nUn historique des droits, même simple (action, auteur, horodatage), suffirait à couvrir ce besoin.\n\nEst-ce un sujet sur lequel vous travaillez ?\n\nMerci,\nRaphaël Kessler\nRSSI, Ostrale Paiements"
+  },
+  "FB-0071": {
+    "subject": "Passage de l'offre Gratuit à Team",
+    "body": "Nous arrivons à la limite des 10 sièges de l'offre Gratuit avec les renforts de la période fiscale. Comment passer à l'offre Team ? Le changement se fait-il en ligne, et la facturation démarre-t-elle tout de suite ?"
+  },
+  "FB-0073": {
+    "subject": "Authentification SAML via Azure AD – Banque Orvane",
+    "body": "Madame, Monsieur,\n\nEn tant que RSSI de Banque Orvane, je me permets de vous relancer sur un point qui conditionne l'usage de Cadenza chez nous.\n\nLors de la souscription de l'offre Enterprise, l'authentification unique par SAML nous a été présentée comme incluse. Elle n'est toujours pas livrée. Or notre politique de sécurité est sans ambiguïté : toute application utilisée par nos collaborateurs doit s'authentifier via notre annuaire Azure AD, avec nos règles d'accès conditionnel et nos groupes. Les comptes locaux, avec un mot de passe géré hors de notre annuaire, sont une exception que je dois justifier à chaque comité des risques.\n\nConcrètement, l'extension de Cadenza à d'autres directions de la banque est suspendue tant que ce point n'est pas réglé. Les équipes métier attendent, et je n'ai aucun argument pour lever le blocage.\n\nJe vous serais reconnaissant de me transmettre :\n- l'état d'avancement réel de la fonctionnalité SAML ;\n- les modalités prévues pour le raccordement à Azure AD (métadonnées, attributs attendus).\n\nJe reste disponible pour un échange avec vos équipes techniques.\n\nCordialement,\nStéphane Royer\nRSSI, Banque Orvane"
+  },
+  "FB-0075": {
+    "subject": "Questionnaire sécurité bloqué : localisation des données",
+    "body": "Notre questionnaire de sécurité fournisseur pour Cadenza est bloqué sur une seule rubrique : la localisation des données.\n\nQuestions sans réponse à ce jour :\n- dans quel pays sont hébergées les données de notre espace de travail ?\n- Cadenza peut-il garantir qu'elles restent dans l'Union européenne ?\n\nTant que cette rubrique est vide, le dossier ne peut pas passer en comité, et notre DPO refuse d'étendre l'usage de Cadenza à de nouvelles équipes. Plusieurs projets sont en attente.\n\nMerci de nous apporter une réponse écrite, et rapide.\n\nS. Royer, RSSI"
+  },
+  "FB-0080": {
+    "subject": "Besoin d'une piste d'audit exportable",
+    "body": "Contexte\nArvelle Numérique met Cadenza à disposition de plusieurs communes adhérentes pour le suivi de leurs projets numériques. Chaque commune a ses propres administrateurs, qui gèrent les membres et les rôles de leurs projets.\n\nProblème\nLors des contrôles demandés par nos élus ou menés par des auditeurs externes, on nous demande de démontrer la maîtrise des accès : qui a ouvert un compte, qui a retiré un agent, qui a modifié des droits. Cadenza ne conserve pas ces informations de façon consultable, et encore moins exportable. Nous reconstituons les faits à partir d'échanges de mails, ce qui n'est ni fiable ni opposable.\n\nAttendu\n- Une piste d'audit des actions d'administration (création, retrait, changement de rôle).\n- Un export dans un format ouvert (CSV ou équivalent), filtrable par période, à remettre tel quel à un auditeur.\n- Une conservation suffisamment longue pour couvrir l'intervalle entre deux contrôles.\n\nCe besoin s'inscrit dans notre démarche de mise en conformité RGPD et de sécurisation des systèmes d'information mutualisés.\n\nGérald Picard, RSSI"
+  },
+  "FB-0089": {
+    "body": "La double authentification est en place chez nous, merci. Le vrai manque maintenant, c'est le provisioning SCIM : les comptes des salariés qui quittent Clinalys restent actifs tant qu'on ne les ferme pas à la main. Le renouvellement de notre contrat dépendra de ce point."
+  },
+  "FB-0091": {
+    "subject": "Journal d'audit : prévu, mais pour quand ?",
+    "body": "Bonjour,\n\nNous étudions l'offre Enterprise, et l'une des raisons serait le journal d'audit. Or celui-ci n'y est indiqué que comme « prévu ».\n\nPour une insurtech comme Couvrance, c'est un élément déterminant : notre contrôle interne doit pouvoir retracer les actions des administrateurs sur tous nos outils. Je ne peux pas recommander une montée en gamme sur la base d'une fonctionnalité annoncée sans aucune visibilité.\n\nPourriez-vous m'indiquer où en est ce journal, et ce qu'il contiendra exactement ?\n\nBien à vous,\nAurélie Fontanel\nResponsable conformité, Couvrance"
+  },
+  "FB-0096": {
+    "subject": "Changement d'adresse de facturation",
+    "body": "Bonjour,\n\nPetite question rapide : on vient de déménager et je voudrais mettre à jour l'adresse de facturation sur nos prochaines factures Cadenza. Je peux le faire moi-même quelque part, ou je vous envoie la nouvelle adresse ?\n\nMerci et belle journée !\nHélène Le Gall\nAgence Cormoran"
+  },
+  "FB-0097": {
+    "subject": "Revue des accès : Cadenza nous bloque",
+    "body": "Bonjour Hugo,\n\nChaque trimestre, nous faisons la revue des accès à l'ensemble de nos applications, comme l'exige notre politique de sécurité d'établissement de santé. Pour Cadenza, l'exercice est devenu impossible à mener correctement : nous voyons qui a accès aujourd'hui, mais pas les modifications intervenues depuis la revue précédente.\n\nLa revue en cours doit être validée par notre direction, et Cadenza y apparaîtra comme non conforme faute de traçabilité des actions d'administration.\n\nAvez-vous une solution, même provisoire, pour obtenir l'historique des changements de droits ? Un journal d'audit nous débloquerait complètement.\n\nPatrick Delcourt\nDSI, Réseau Clinalys"
+  },
+  "FB-0100": {
+    "subject": "Re: SSO",
+    "body": "Bonjour Hugo,\n\nComme dit au téléphone, la double authentification ne nous suffit pas : ce qu'on attend, c'est le SSO SAML qui était annoncé avec l'offre Enterprise. On l'attend toujours, et ça commence sérieusement à peser en interne.\n\nFrédéric Tessier\nResponsable IT et sécurité, Talvenda"
+  },
+  "FB-0107": {
+    "subject": "Besoin de la facture PDF du mois dernier",
+    "body": "Bonjour,\n\nMa comptable boucle les comptes de l'atelier et il lui manque la facture Cadenza du mois dernier. Je dois la lui transmettre rapidement, sinon elle ne peut pas finaliser sa saisie.\n\nJ'ai cherché dans mon espace et dans mes mails, sans succès. Je ne suis pas très à l'aise avec la partie administration, donc il est possible que je sois passée à côté.\n\nPourriez-vous me l'envoyer en PDF, ou me dire précisément où la récupérer ?\n\nMerci beaucoup,\nAiko Lefebvre\nFondatrice, Les Ateliers Kaori"
+  },
+  "FB-0109": {
+    "subject": "Clause de localisation des données UE",
+    "body": "Bonjour,\n\nDans le cadre du registre des prestataires que nous tenons au titre de DORA, nous revoyons les clauses contractuelles de nos fournisseurs SaaS. Pour Cadenza, il nous manque une clause de localisation : notre contrat ne précise pas où les données d'Ostrale Paiements sont hébergées.\n\nNous souhaiterions ajouter, par avenant, un engagement d'hébergement des données dans l'Union européenne. Pouvez-vous nous dire si c'est envisageable de votre côté, et nous indiquer l'interlocuteur juridique compétent ?\n\nJe vous remercie par avance.\n\nSamia Ouali\nDirectrice conformité et risques, Ostrale Paiements"
+  },
+  "FB-0117": {
+    "body": "Même besoin chez Banque Orvane. Le minimum pour nous : savoir qui a ajouté ou retiré un membre, et qui a modifié un rôle, avec l'horodatage. Le reste peut venir ensuite."
+  },
+  "FB-0118": {
+    "body": "La double auth ne nous dispense pas de gérer les comptes a la main. On veut une connexion via notre Azure AD et du SCIM : aujourd'hui, un salarié qui quitte Hexalis garde son accès à Cadenza. Pour un groupe comme le nôtre, ce n'est pas acceptable."
+  },
+  "FB-0127": {
+    "subject": "Export du journal d'audit pour notre organisme notifié",
+    "body": "Bonjour,\n\nMédivelle conçoit des solutions de télésurveillance médicale soumises au marquage CE. Dans ce cadre, notre organisme notifié audite régulièrement notre système qualité, y compris les outils qui servent à piloter nos développements. Cadenza en fait partie.\n\nLors du dernier audit, on nous a demandé de démontrer qui avait accès à nos projets et qui avait modifié ces accès sur la période contrôlée. Nous n'avons rien pu produire d'autre que la liste actuelle des membres. L'écart a été noté, et nous devons y répondre avant le prochain passage.\n\nCe qu'il nous faudrait : un journal des actions d'administration que nous puissions exporter (en CSV), sur une période choisie, et transmettre tel quel à l'auditeur. Sans cet export, nous serons contraints de tenir un registre manuel en parallèle, ce qui est fastidieux et peu crédible.\n\nJ'avoue être déçue de ne rien trouver à ce sujet dans la feuille de route partagée. Pouvez-vous me dire si un export de ce type est envisagé ?\n\nCordialement,\nLaure Bastide\nResponsable qualité et affaires réglementaires, Médivelle"
+  },
+  "FB-0128": {
+    "subject": "Question sur l'authentification unique",
+    "body": "Bonjour,\n\nNotre RSSI prépare le renouvellement de notre contrat Cadenza et me demande où en est l'authentification unique. Je lui ai rappelé que la double authentification est activée, mais pour lui ça ne remplace pas un vrai SSO. Avez-vous des éléments à me transmettre ?\n\nMerci,\nAgathe Morin\nMédiapôle Lumen"
+  },
+  "FB-0137": {
+    "body": "Toujours d'actualité ? Ce journal est affiché comme « prévu » dans notre offre Enterprise, et notre contrôle interne nous le réclame au titre de DORA. Une visibilité, même approximative, nous aiderait."
+  },
+  "FB-0141": {
+    "subject": "Carte bancaire à remplacer",
+    "body": "Bonjour,\n\nLa carte de l'entreprise rattachée à notre abonnement Cadenza va être remplacée. J'ai voulu modifier le moyen de paiement, mais je ne trouve pas où ça se passe. Vous pouvez m'indiquer la marche à suivre ?\n\nAntoine Perrin\nKinetik Sport"
+  },
+  "FB-0145": {
+    "subject": "Localisation des sauvegardes et liste des sous-traitants",
+    "body": "Bonjour Hugo,\n\nTout d'abord merci pour votre réactivité lors de nos derniers échanges, c'est appréciable.\n\nJe prépare la mise à jour de notre dossier de conformité pour l'ensemble des outils utilisés par Réseau Clinalys, et j'ai deux questions sur Cadenza auxquelles je n'ai pas trouvé de réponse dans votre documentation.\n\nPremièrement, les sauvegardes. Au-delà de l'hébergement principal, où sont stockées les copies de sauvegarde de nos données ? Dans quel pays, et chez quel prestataire ? C'est souvent l'angle mort de ce type de dossier, et notre direction souhaite une réponse précise.\n\nDeuxièmement, la liste de vos sous-traitants. Nous aurions besoin de la liste à jour des sous-traitants qui interviennent dans le traitement de nos données (hébergement, sauvegarde, envoi des e-mails, support), avec leur pays d'établissement. Idéalement, nous aimerions aussi être prévenus lorsqu'un nouveau sous-traitant est ajouté.\n\nCes éléments nous permettront de compléter notre registre et de rassurer nos établissements, qui posent de plus en plus de questions sur le devenir des informations qu'ils saisissent dans leurs outils.\n\nSi un document de synthèse existe déjà, un simple envoi suffira.\n\nBien cordialement,\nPatrick Delcourt\nDirecteur des systèmes d'information, Réseau Clinalys"
+  },
+  "FB-0152": {
+    "subject": "Fédération d'identité Okta / Cadenza",
+    "body": "Bonjour l'équipe Cadenza,\n\nChez Ostrale Paiements, l'ensemble des accès aux applications passe par Okta. Cadenza est aujourd'hui l'une des rares exceptions, avec des identifiants gérés à part.\n\nNous avions pourtant retenu votre offre Enterprise en partie pour l'authentification SAML qu'elle promettait. Sauf erreur de ma part, elle n'est toujours pas disponible, et je ne trouve rien à ce sujet dans vos notes de version.\n\nPouvez-vous me dire si la fonctionnalité est toujours prévue et, le cas échéant, quand nous pourrions la tester avec notre tenant Okta ?\n\nBien cordialement,\nRaphaël Kessler\nRSSI, Ostrale Paiements"
+  },
+  "FB-0164": {
+    "body": "comment on ajoute des sièges ? on a des nouveaux bénévoles et je trouve pas le bouton"
+  },
+  "FB-0175": {
+    "subject": "Revue trimestrielle des droits : pas d'historique",
+    "body": "Chaque trimestre, nous vérifions les droits de chaque agent sur nos outils mutualisés. Sur Cadenza, cette revue est laborieuse :\n- on voit les rôles actuels, mais pas qui les a attribués ;\n- un agent retiré d'un projet disparaît sans laisser de trace ;\n- impossible de comparer avec la revue précédente.\n\nOn finit par tenir un tableur à côté, mis à jour à la main par chaque commune. Ça ne tient pas.\n\nAttendu : un historique des droits et des actions des administrateurs, consultable pour la période écoulée.\n\nG. Picard"
+  },
+  "FB-0177": {
+    "subject": "Comptes actifs après départ : risque pour notre audit",
+    "body": "Bonjour,\n\nEn vérifiant la liste des utilisateurs de notre espace, nous avons constaté que plusieurs collaborateurs ayant quitté Banque Orvane disposaient encore d'un compte actif sur Cadenza. Faute de provisioning SCIM, la désactivation repose sur une action manuelle de nos administrateurs, qui est régulièrement oubliée.\n\nCe constat sera relevé lors de notre prochain audit de sécurité, et il nous sera demandé un plan de remédiation. Je ne peux pas y inscrire « suppression manuelle des comptes ».\n\nPouvez-vous me dire si la synchronisation automatique des comptes depuis notre annuaire est envisagée ?\n\nCordialement,\nStéphane Royer\nRSSI, Banque Orvane"
+  },
+  "FB-0179": {
+    "subject": "Données de santé et hébergement HDS",
+    "body": "Bonjour,\n\nNous lançons une offre de prévoyance pour les indépendants, et les équipes qui la gèrent commencent à suivre dans Cadenza des dossiers d'arrêt de travail. Certaines tâches contiennent donc, de fait, des données de santé.\n\nPour être en règle, ces données doivent être confiées à un hébergeur certifié HDS. Pouvez-vous me confirmer si l'hébergement de Cadenza bénéficie de cette certification ? Si ce n'est pas le cas, est-ce un sujet à l'étude ?\n\nEn attendant votre réponse, j'ai demandé aux équipes de ne plus joindre de pièces médicales aux tâches.\n\nCordialement,\nAurélie Fontanel\nResponsable conformité, Couvrance"
+  },
+  "FB-0180": {
+    "subject": "Re: Authentification unique, toujours en attente",
+    "body": "Bonjour Hugo,\n\nJe me permets de revenir vers vous, car le sujet de l'authentification unique n'avance pas et je commence à manquer de réponses à donner en interne.\n\nPour rappel, Réseau Clinalys a choisi l'offre Enterprise de Cadenza notamment parce que le SSO SAML faisait partie des engagements présentés. Nous l'attendons toujours.\n\nVos équipes nous ont conseillé, en attendant, d'activer la double authentification obligatoire. C'est fait, et je ne la remets pas en cause. Mais elle ne répond pas au même besoin : elle renforce la connexion à Cadenza, elle ne rattache pas cette connexion à notre identité d'entreprise. Nos soignants et nos équipes administratives continuent donc de jongler avec un mot de passe de plus, et notre politique de mots de passe ne s'applique pas à Cadenza.\n\nDans un établissement de santé, ce genre d'exception finit toujours par coûter : réinitialisations au support, mots de passe notés sur un coin de bureau, et des explications à donner à notre direction.\n\nJ'aimerais un retour clair : le SSO SAML est-il toujours au programme, et avec quelle priorité ? Une simple confirmation écrite nous aiderait déjà beaucoup.\n\nBien cordialement,\nPatrick Delcourt\nDirecteur des systèmes d'information, Réseau Clinalys"
+  },
+  "FB-0182": {
+    "subject": "Qui a modifié ce rôle ?",
+    "body": "Un de nos gestionnaires est passé de simple membre à administrateur sans que personne ne sache qui l'a décidé. Cadenza ne garde aucune trace des ajouts, des retraits ou des changement de rôle. Pour une équipe conformité, c'est un vrai trou dans la raquette."
+  },
+  "FB-0183": {
+    "subject": "Passer à l'offre Team : quelques questions",
+    "body": "Bonjour,\n\nNous utilisons Cadenza en offre Gratuit à la pépinière depuis un moment, pour suivre l'accompagnement des projets que nous hébergeons. L'outil convient bien à l'équipe, mais nous arrivons au bout de la limite de 10 sièges : entre les chargés d'accompagnement, les mentors bénévoles et quelques porteurs de projet, nous ne pouvons plus inviter personne.\n\nNous envisageons donc de passer à l'offre Team, mais avant de valider j'ai besoin de clarifier quelques points pour notre directrice et pour la trésorerie :\n- le passage se fait-il directement depuis l'administration de l'espace, ou faut-il passer par vous ?\n- nos projets, tâches et commentaires actuels sont-ils conservés tels quels ?\n- la facturation est-elle mensuelle, et à partir de quand démarre-t-elle ?\n- pouvons-nous recevoir les factures au nom de la structure porteuse, pour nos financeurs ?\n\nJe préfère être sûr de tout avant de basculer : notre budget est serré et nous avons des comptes à rendre.\n\nMerci d'avance pour vos réponses,\nBastien Colin\nChargé d'accompagnement, Pépinière Lisière"
+  },
+  "FB-0211": {
+    "subject": "Question sur l'export des actions d'administration",
+    "body": "Bonjour,\n\nNotre politique de sécurité nous impose de pouvoir présenter aux auditeurs la trace des opérations sensibles réalisées sur nos outils, dont les changements de droits.\n\nEst-il possible aujourd'hui d'extraire de Cadenza un historique des actions des administrateurs, même partiel ? Je n'ai rien trouvé dans l'administration de l'espace. Si ce n'est pas encore disponible, je vous serais reconnaissant d'étudier un export exploitable par un auditeur (CSV par exemple).\n\nJe reste à votre disposition pour préciser nos attentes.\n\nCordialement,\nPatrick Delcourt\nDSI, Réseau Clinalys"
+  },
+  "FB-0216": {
+    "subject": "Okta + SCIM : on bloque les nouveaux accès",
+    "body": "Bonjour,\n\nJe vais être direct : notre direction a gelé l'ouverture de nouveaux comptes Cadenza tant que les accès ne sont pas pilotés depuis Okta. Les équipes qui devaient arriver sur l'outil attendent donc.\n\nLe problème est simple. Chez Talvenda, Okta est la source de vérité pour toutes nos applications : on y crée les gens, on les y désactive. Cadenza reste à part, sans provisioning SCIM, et chaque départ laisse derriere lui un compte actif que quelqu'un doit penser à fermer.\n\nOn a besoin de la connexion via Okta et de la synchronisation des comptes. Où en êtes-vous ?\n\nFrédéric Tessier\nResponsable IT et sécurité, Talvenda"
+  },
+  "FB-0217": {
+    "subject": "Avis DPO en suspens : où sont nos données ?",
+    "body": "Notre DPO a suspendu son avis sur Cadenza : il lui manque la localisation exacte des données et l'assurance qu'elles restent dans l'UE. Sans cet avis, de nouvelles communes ne peuvent pas rejoindre l'outil. Pouvez vous nous répondre par écrit ?"
+  },
+  "FB-0228": {
+    "subject": "Hexalis : intégration Teams, à passer en priorité",
+    "body": "Salut Camille,\n\nJe sors d'un échange avec Claire Vasseur, la directrice PMO de Groupe Hexalis. Elle revient à la charge sur l'intégration Microsoft Teams : chez eux, tout le pilotage passe par Teams, et aujourd'hui Cadenza ne s'y connecte pas du tout. Pour elle, c'est devenu un point bloquant.\n\nJe te rappelle le poids du compte : 1 200 sièges, un contrat Enterprise à 21 000 € par mois. Et le renouvellement est clairement en jeu, elle me l'a fait comprendre sans détour : sans avancée sur Teams, la discussion va être compliquée.\n\nEst-ce que tu peux passer ça en priorité ? J'ai besoin de revenir vers elle vite avec quelque chose de concret, sinon on prend un vrai risque sur ce compte.\n\nMerci d'avance,\nJulien"
+  },
+  "FB-0232": {
+    "subject": "Authentification unique : point de blocage pour notre audit",
+    "body": "Bonjour Camille,\n\nHugo m'a indiqué que vous étiez la bonne interlocutrice pour les sujets produit, je me permets donc de vous écrire directement.\n\nGroupe Hexalis conduit un audit de sécurité de ses applications SaaS, filiale par filiale. Cadenza y figure, et un point ressortira inévitablement : l'absence d'authentification unique. Les auditeurs vérifient que chaque outil est raccordé à notre fournisseur d'identité ; Cadenza ne l'est pas.\n\nOn m'objecte régulièrement que la double authentification obligatoire est activée sur notre espace. C'est exact, et nous l'avons mise en place dès qu'elle a été disponible. Mais elle ne remplace pas le SSO : elle sécurise un mot de passe supplémentaire, alors que notre objectif est justement de supprimer ces mots de passe et de centraliser le contrôle des accès.\n\nJe dois présenter une trajectoire aux auditeurs. Sans engagement de votre part, Cadenza sera classé en écart, avec un plan d'action à notre charge que je ne suis pas en mesure de tenir seul.\n\nPouvez-vous me dire si le SSO fait partie de vos priorités, et si un échange avec votre équipe technique est envisageable ?\n\nCordialement,\nBertrand Lemaire\nDSI adjoint, Groupe Hexalis"
+  },
+  "FB-0237": {
+    "subject": "Adresse de facturation à modifier",
+    "body": "Bonjour,\n\nLe cabinet a transféré son siège social, et nos factures Cadenza doivent désormais porter la nouvelle adresse, faute de quoi nous ne pourrons pas les comptabiliser correctement. Déformation professionnelle oblige, je suis un peu pointilleuse sur ce point.\n\nPourriez-vous m'indiquer la marche à suivre pour modifier l'adresse de facturation ? Si la modification doit passer par vous, je vous transmettrai les nouvelles coordonnées par retour de mail. Rien d'urgent, la prochaine facture suffira.\n\nCordialement,\nIsabelle Chevalier\nCabinet Ferlane"
+  },
+  "FB-0247": {
+    "subject": "Journal d'audit de l'offre Enterprise",
+    "body": "Madame, Monsieur,\n\nBanque Orvane a souscrit l'offre Enterprise de Cadenza. Parmi les éléments listés dans cette offre figure un journal d'audit, accompagné de la mention « prévu ». Je souhaite savoir ce que recouvre concrètement cette mention.\n\nDans le cadre de DORA, chacun de nos prestataires de services numériques fait l'objet d'une évaluation, et la capacité à tracer les actions à privilèges en est un critère explicite. Pour Cadenza, je dois aujourd'hui indiquer que cette traçabilité n'existe pas, ce qui dégrade l'évaluation du prestataire et déclenche un suivi renforcé.\n\nConcrètement, nous aurions besoin :\n- d'un enregistrement des actions des administrateurs (gestion des membres, des rôles, des paramètres de l'espace) ;\n- d'une consultation de ces traces par nos équipes sécurité.\n\nUne fonctionnalité affichée comme « prévue » dans une offre contractuelle devrait, à mon sens, s'accompagner d'un calendrier. Pourriez-vous me communiquer l'état d'avancement de ce journal et, si possible, son niveau de priorité ?\n\nJe vous remercie par avance.\n\nStéphane Royer\nRSSI, Banque Orvane"
+  },
+  "FB-0248": {
+    "subject": "Demande d'engagement d'hébergement dans l'UE",
+    "body": "Bonjour Camille,\n\nJe vous écris au sujet d'un point qui devient bloquant pour nous.\n\nMédivelle est en train de finaliser un contrat avec un groupement hospitalier pour le déploiement de notre solution de télésurveillance. Parmi ses exigences, le groupement demande que tous nos outils de pilotage, Cadenza compris, s'engagent contractuellement à héberger les données dans l'Union européenne. La signature est suspendue à ce point.\n\nAujourd'hui, notre contrat avec Cadenza ne contient aucune clause de ce type, et je ne suis pas en mesure d'affirmer où se trouvent nos données. Je ne doute pas que vous ayez une réponse, mais il me faut un engagement écrit, pas une indication orale.\n\nConcrètement, pourriez-vous :\n- m'indiquer où sont hébergées les données de notre espace de travail ;\n- me dire si Cadenza peut s'engager, par avenant ou dans ses conditions contractuelles, à un hébergement exclusivement dans l'Union européenne ;\n- me préciser le délai nécessaire pour obtenir ce document ?\n\nJe sais que ce type de demande remonte souvent côté juridique ; n'hésitez pas à me mettre en relation avec la bonne personne.\n\nCordialement,\nLaure Bastide\nResponsable qualité et affaires réglementaires, Médivelle"
+  },
+  "FB-0254": {
+    "subject": "Toujours pas de connexion via Okta",
+    "body": "Bonjour l'équipe Cadenza,\n\nJe relance sur l'authentification unique, encore une fois.\n\nChez Médiapôle Lumen, Cadenza est utilisé par les rédactions, la production et les équipes techniques. Tout ce monde se connecte chaque matin à nos autres outils via Okta, en un clic. Pour Cadenza, il faut un identifiant et un mot de passe à part, et c'est vers moi qu'on se tourne quand quelqu'un l'a oublié en pleine préparation d'une émission.\n\nQuand nous avons signé pour l'offre Enterprise, le SSO SAML faisait partie de ce qui nous avait été présenté. On nous a dit que c'était en préparation. Depuis, rien de concret, et je n'ai aucune information à transmettre à ma direction ni aux équipes.\n\nNotre besoin est pourtant classique : brancher Cadenza sur notre annuaire Okta, pour que les rédacteurs, les monteurs et les chargés de production utilisent leur compte habituel.\n\nEst-ce que c'est encore prévu ? Si oui, peut-on au moins avoir un ordre de grandeur ? On est prêts à tester une version en avant-première si ça aide.\n\nAgathe Morin\nResponsable outils collaboratifs, Médiapôle Lumen"
+  },
+  "FB-0257": {
+    "body": "pas d'historique des droits dans l'admin ? pr la revue des accès du trimestre on refait tout a la main"
+  },
+  "FB-0269": {
+    "subject": "Récupérer la facture PDF du mois dernier",
+    "body": "Bonjour,\n\nNotre comptable me relance pour la facture Cadenza du mois dernier, qu'elle n'a jamais reçue de son côté. Je pensais la trouver dans l'espace de travail, mais je sais pas trop où regarder : je passe mes journées sur les plannings clients, beaucoup moins dans la partie admin.\n\nCe que je cherche :\n- la facture du mois dernier, en PDF ;\n- savoir où la retrouver à l'avenir, pour ne plus vous déranger.\n\nSi vous pouvez me l'envoyer directement, c'est parfait aussi. Merci !\n\nHélène"
+  }
+}

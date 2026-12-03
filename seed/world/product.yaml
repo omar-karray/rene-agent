@@ -1,0 +1,82 @@
+# Cadenza: catalogue fonctionnel. Statut : disponible | partiel | absent.
+# Les fonctionnalités "absent" demandées par les clients sont les thèmes que l'agent doit découvrir.
+
+modules:
+  - id: kanban
+    name: Tableaux Kanban
+    status: disponible
+    features: [colonnes par statut, glisser-déposer, filtres par responsable, limites WIP]
+    known_limits: [Lenteur au-delà de 500 cartes (BL-14), pas de navigation clavier (BL-24)]
+
+  - id: tasks
+    name: Listes et tâches
+    status: disponible
+    features: [sous-tâches, responsables multiples, échéances, étiquettes, vue calendrier (v4.10), export CSV]
+    known_limits: [Pas de tâches récurrentes (BL-07), pas de champs personnalisés (BL-09)]
+
+  - id: gantt
+    name: Vue Gantt
+    status: partiel
+    features: [frise des tâches et jalons, zoom semaine / mois, export image PNG d'un écran]
+    known_limits:
+      - Export PDF absent ; l'export PNG ne capture que la partie visible de l'écran
+      - Dépendances entre tâches en cours de développement (BL-11)
+
+  - id: sprints
+    name: Sprints et backlog
+    status: disponible
+    features: [backlog priorisé, sprints de 2 semaines, estimation en points, vélocité]
+    known_limits: [Pas de graphique burndown (BL-17)]
+
+  - id: reporting
+    name: Tableaux de bord et rapports
+    status: partiel
+    features: [avancement par projet, charge par personne, export CSV]
+    known_limits: [Pas de rapport client prêt à envoyer]
+
+  - id: comments
+    name: Commentaires et mentions
+    status: disponible
+    features: [commentaires sur les tâches, mentions @ avec notification, pièces jointes]
+
+  - id: notifications
+    name: Notifications
+    status: disponible
+    features: [notifications web, e-mail, résumé quotidien (v4.11), push mobiles (nouveau moteur v4.12)]
+    known_limits: [Doublons de notifications avec l'intégration Slack (BL-06)]
+
+  - id: mobile
+    name: Applications mobiles
+    status: disponible
+    features: [iOS et Android, consultation et mise à jour des tâches, notifications push]
+    known_limits: ["Pas de mode hors ligne : l'application exige une connexion"]
+
+  - id: integrations
+    name: Intégrations
+    status: partiel
+    features: [Slack (notifications), Google Drive (pièces jointes), GitHub (en cours, BL-16), import Trello (v4.11), API publique]
+    known_limits: [Pas d'intégration Microsoft Teams]
+
+  - id: auth
+    name: Authentification et sécurité
+    status: partiel
+    features: [e-mail et mot de passe, connexion Google, double authentification obligatoire par espace]
+    known_limits: [Pas de SSO SAML (promis dans l'offre Enterprise), pas de provisioning SCIM]
+
+  - id: admin
+    name: Administration et facturation
+    status: disponible
+    features: [gestion des membres et rôles, facturation par siège, factures PDF]
+    known_limits: [Pas de journal d'audit (BL-19), page de facturation à refondre (BL-12)]
+
+  - id: search
+    name: Recherche
+    status: disponible
+    features: [recherche plein texte dans les tâches et commentaires]
+    known_limits: [Pas de filtre par auteur (BL-22)]
+
+  - id: onboarding
+    name: Prise en main
+    status: partiel
+    features: [projet d'exemple, centre d'aide]
+    known_limits: [Pas de checklist de démarrage (BL-25), pas de modèles de projets partagés (BL-15)]
