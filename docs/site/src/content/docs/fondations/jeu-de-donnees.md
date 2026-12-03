@@ -123,9 +123,9 @@ La relecture humaine de chacun des 273 textes est en cours. Son bilan (textes co
 - **Les dates sont relatives** : chaque retour est daté « il y a N jours, à telle heure » (heure de Paris), à partir
   de l'horloge de démo. Si l'horloge est plus tôt que le dernier retour de la journée, tout le jeu recule d'un jour :
   rien n'est jamais daté dans le futur et les écarts entre retours ne bougent pas.
-- **Plane ne garde pas l'expéditeur** d'un ticket ni d'un commentaire créés par l'API : il voyage donc sur une
-  première ligne fixe, « De : Nom &lt;adresse&gt; », comme un helpdesk qui transfère un e-mail. L'ingestion la relit.
-- **Plane ne garde pas une date de création passée** : la vraie date des tickets et commentaires sera conservée
-  dans notre base, à l'ingestion (en cours).
+- **Plane ne garde ni l'expéditeur ni une date passée** d'un ticket ou d'un commentaire créés par l'API : les deux
+  voyagent sur une première ligne fixe, « De : Nom &lt;adresse&gt; · 2026-11-02 09:30+01:00 », comme un helpdesk qui
+  transfère un e-mail. Plane affiche la date du chargement ; l'ingestion relit cette ligne et garde la vraie date
+  dans notre base.
 
 Mesuré sur la stack : le premier chargement prend une dizaine de secondes ; le second, une seconde, sans rien créer.

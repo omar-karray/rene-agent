@@ -322,6 +322,7 @@ async def test_plane_items_carry_their_sender_and_no_gold_label(
     source = by_id[ticket.external_id or ""]
     relayed = parse_relayed(ticket.description_html or "")
     assert relayed.sender and relayed.sender.email == source.author.email
+    assert relayed.sent_at == dates[source.id]  # Plane cannot keep it; the relay line does
     assert relayed.text.split("\n\n")[0] == source.body.split("\n\n")[0].strip()
     for html in [i.issue_detail.description_html or "" for i in plane.intake] + [
         c.comment_html for c in plane.comment_list

@@ -14,8 +14,8 @@ Plane's rate limit is waited out by `PlaneClient`.
 Dates (rule 13): an item is dated `days_ago` days before the anchor day, at its local time (`DEMO_TIMEZONE`).
 The anchor is the day of `now()`, or the day before when the clock is earlier than the dataset's last item of
 that day: nothing is ever dated in the future and the spacing between items never changes. E-mails and drops
-carry their date; Plane cannot store a past `created_at` (docs/PLANE.md), so the date of a Plane item lives in
-our database (owner decision), computed by the same `dated()`.
+carry their date; Plane cannot store a past `created_at` (docs/PLANE.md), so a Plane ticket or comment carries
+it on its relay line (`app/connectors/relay.py`), and ingestion stores it in our database (owner decision).
 
 Usage: `python -m app.seed.load [storage] [mailpit] [plane]` (all three when none is named), `make seed`.
 """
@@ -271,7 +271,7 @@ async def seed_plane(
         await plane.create_intake_item(
             project.id,
             _subject(t),
-            relayed_html(_sender(t), t.body),
+            relayed_html(_sender(t), dates[t.id], t.body),
             external_source=EXTERNAL_SOURCE,
             external_id=t.id,
         )
@@ -293,7 +293,7 @@ async def seed_plane(
                 await plane.create_comment(
                     project.id,
                     plane_ids[backlog_id],
-                    relayed_html(_sender(c), c.body),
+                    relayed_html(_sender(c), dates[c.id], c.body),
                     external_source=EXTERNAL_SOURCE,
                     external_id=c.id,
                 )
