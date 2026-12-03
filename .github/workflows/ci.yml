@@ -1,0 +1,100 @@
+# CI: the same `make` targets a developer runs locally (Makefile, "Development" and docs sections), one job per part
+# of the repo, in parallel. Offline by design: no secrets, no `.env`, no docker, no LLM, no database (the tests use
+# fakes and an in-memory checkpointer; ARCHITECTURE §9). `make e2e` and `make eval` need the running stack and an
+# LLM, so they stay local.
+#
+# Actions are pinned to a full commit SHA (immutable), with the release tag in a comment for humans and Dependabot.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: the jobs only read the code.
+permissions:
+  contents: read
+
+# A newer push on the same branch or PR cancels the run in progress; runs on main are never cancelled, so every
+# commit on main gets a result (that is what the README badge shows).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # Same versions as the images (api/Dockerfile: uv 0.13.12; web/Dockerfile and docs/site/.node-version: Node 24).
+  UV_VERSION: "0.13.12"
+  NODE_VERSION: "24"
+
+jobs:
+  api:
+    name: api (ruff, mypy, pytest)
+    # A branch of this repo already gets a push run on the same commit: its pull_request run would be a duplicate.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: api/uv.lock
+      - name: Install dependencies (fails if uv.lock is out of date)
+        working-directory: api
+        run: uv sync --locked
+      - name: make lint-api
+        run: make lint-api
+      - name: make test
+        run: make test
+
+  web:
+    name: web (eslint, tsc)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json # pnpm version from its `packageManager` field
+          cache: true
+          cache_dependency_path: web/pnpm-lock.yaml
+      - name: Install dependencies
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: make lint-web
+        run: make lint-web
+
+  docs:
+    name: docs (both sites + docs lint)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: docs/site/package.json
+          cache: true
+          cache_dependency_path: |
+            docs/site/pnpm-lock.yaml
+            seed/site/pnpm-lock.yaml
+      # Each target installs with --frozen-lockfile, builds, then runs scripts/docs_lint.py on sources and dist
+      # (no `.env` here: the secret patterns, IP, host, e-mail and brief rules still apply).
+      - name: make docs-lint (public docs site)
+        run: make docs-lint
+      - name: make cadenza-build (Cadenza wiki)
+        run: make cadenza-build

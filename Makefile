@@ -5,7 +5,6 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 UV_SCRIPT := uv run --quiet --script
-PROVIDER ?= local
 WAIT_TIMEOUT ?= 900
 # Read one key from .env without `include .env` (values may hold characters make would interpret).
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
@@ -15,9 +14,9 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
         up down restart ps logs build \
         migrate db-check embeddings-pull \
         plane-password \
-        test lint docs docs-build docs-lint docs-deploy \
+        test lint lint-api lint-web docs docs-build docs-lint docs-deploy \
         cadenza cadenza-build cadenza-deploy \
-        seed e2e eval demo-bake demo-reset \
+        seed ingest e2e eval demo-bake demo-reset \
         clean nuke
 
 define todo
@@ -120,11 +119,19 @@ connectors-check: ## From inside copilot-api: read-only round of the Plane and M
 test: ## Unit + graph tests, offline
 	cd api && uv run pytest
 
-lint: ## ruff (api + scripts + infra), mypy, eslint, tsc, docs lint (docs site + Cadenza wiki)
-	cd api && uv run ruff check . ../scripts ../infra && uv run ruff format --check . ../scripts ../infra && uv run mypy
-	cd web && pnpm lint && pnpm typecheck
+# CI (.github/workflows/ci.yml) calls these same targets, one job per part, so local and CI cannot diverge.
+lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (docs site + Cadenza wiki)
+	@$(MAKE) --no-print-directory lint-api
+	@$(MAKE) --no-print-directory lint-web
 	@$(MAKE) --no-print-directory docs-lint
 	@$(MAKE) --no-print-directory cadenza-build
+
+lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + evals/run.py)
+	cd api && uv run ruff check . ../scripts ../infra ../evals && uv run ruff format --check . ../scripts ../infra ../evals
+	cd api && uv run mypy && uv run mypy ../evals/run.py
+
+lint-web: ## eslint + tsc (web)
+	cd web && pnpm lint && pnpm typecheck
 
 ##@ Docs site (public, French: docs/site, Astro Starlight; deployed by Workers Builds, see docs/site/README.md)
 
@@ -165,14 +172,19 @@ cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint
 
 ##@ Data and demo
 
-seed: ## Load the Cadenza dataset into storage, Mailpit and Plane (idempotent; make seed T=plane for one)
+seed: ## Load the Cadenza dataset into accounts, storage, Mailpit and Plane (idempotent; make seed T=plane for one)
 	$(COMPOSE) exec copilot-api python -m app.seed.load $(T)
+
+ingest: ## Run the ingest graph: the four channels into the feedback table (idempotent; same as POST /ingest/run)
+	$(COMPOSE) exec copilot-api python -m app.graphs.ingest
 
 e2e: ## Full pipeline against the running stack
 	$(call todo,T9.2)
 
-eval: ## LLM evals: make eval PROVIDER=local|mistral
-	$(call todo,T9.1)
+eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]
+	@test -n "$(PROVIDER)" || { echo "usage: make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]"; exit 2; }
+	cd api && PYTHONPATH=. uv run python ../evals/run.py --provider $(PROVIDER) \
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(BATCH),--batch-size $(BATCH))
 
 demo-bake: ## Snapshot the current state as the golden demo state
 	$(call todo,T9.4)

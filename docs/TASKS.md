@@ -16,6 +16,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [x] **T0.4** `C` (`/health` = readiness: 7 checks run concurrently, 3.5 s cap each, 200 ok/degraded, 503 when a required one (db, active storage, active LLM) is down; `/health/live` = liveness for the Docker healthcheck; probes shared with `/system/overview` in `app/probes.py`) FastAPI skeleton grows: settings (pydantic-settings), `/health` checking db, storage, mailpit, plane, LM Studio, Mistral.
 - [x] **T0.5** `C` Next.js skeleton grows: shadcn, layout with nav + header model badge, API client, health page. Done: product shell in `app/(produit)/` (nav with "À venir" pages, model badge from `/health/llm`, discreet console link), bilingual FR/EN UI with a switch (French default, localStorage, typed dictionaries in `web/lib/i18n/`), shared `request()` in `web/lib/api.ts` (503 + JSON = data), `/etat` page on the `/health` contract.
 - [x] **TC.1** `C` Developer console at `/console` (English, local only, no public docs page): live architecture overview (`/system/overview`), dataset review for T2.2 (`seed/review/decisions.json`), tasks, journal, plan & docs (whitelisted, never the brief). `make console`, URL in `make status`.
+- [x] **TC.2** `C` (ADR-026) Console Playground at `/console/playground`: chat with the active model (no tools, no product data), streamed (`POST /llm/playground`, SSE: token / done / error), system prompt, stop, per-answer metrics (provider, model, first token, seconds); replay and locked Mistral refused (409).
 - [x] **TB.0** `C` One-command reviewer setup: `make setup` (prereqs → env + up → wait → bootstrap → status), idempotent `make bootstrap` (Plane admin, workspace, API key, webhook, SMTP → Mailpit, no click), `make status`, `plane-password`, `clean`, guarded `nuke`. Verified live + from zero (journal).
 - [ ] **TB.1** `C` Free-agent baseline (½ d): one ReAct agent on 10 seed items, JSON validity and failures measured.
 
@@ -25,8 +26,8 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [x] **T1.3** `C` (`app/db/models.py`, `session.py`, `migrations/` (config in `pyproject.toml`, no alembic.ini), revision `0001`; HNSW cosine index on `feedback.embedding`; vocabularies as VARCHAR + CHECK; `make migrate` explicit, called by `make setup`, never at container start; `make db-check`) SQLAlchemy models + Alembic (ARCHITECTURE §5, stable theme identity), pgvector index.
 - [x] **T1.4** `C` (`app/db/checkpointer.py`: `AsyncPostgresSaver` on a psycopg pool, tables set up by `make migrate`; interrupt → resume tested offline on the in-memory saver and live in `make db-check`; wiring into the API lifespan comes with the first graph, T6.4) `PostgresSaver` checkpointer (psycopg3).
 - [x] **T3.1** `C` `MailpitClient`, `PlaneClient`, `Storage` + respx fixtures. *(Storage done in S2; Plane/Mailpit facts in `docs/PLANE.md`; `make connectors-check`.)*
-- [ ] **T3.2** `C` `ingest` graph (parallel fetch → normalize → dedupe → upsert → archive raw). `/ingest/run`.
-- [ ] **T4.1** `C` Extraction node + prompt + `FeedbackInsight` schema, batched, customer text delimited.
+- [x] **T3.2** `C` `ingest` graph (parallel fetch → normalize → dedupe → upsert → archive raw). `/ingest/run`. *(`make ingest`; accounts via `make seed T=accounts`; migration 0002.)*
+- [x] **T4.1** `C` (`app/domain/insight.py` schema + verbatim quote grounding in code, `app/graphs/analyze_extract.py` `extract_insights`, `prompts/extract_feedback.md` v2, router `check` hook sharing the single retry; batch size 1 chosen by measurement vs 5; full local run: kind 96.3 %, JSON 98.9 % first try / 100 % after retry, injection 1/1) Extraction node + prompt + `FeedbackInsight` schema, batched, customer text delimited.
 - [ ] **T4.2** `C` Clustering (deterministic, seeded) + theme naming node (thin; incremental in P3).
 - [x] **T5.1** `C` (`app/domain/scoring.py`, 100 % line + branch coverage; rules in `strategy.yaml` `scoring:`, validated by `world.py`; Effort in story points; MoSCoW budgets 60/80/100 % cumulative, LLM proposal = ceiling; suspicious and bug evidence excluded from every factor) `scoring.py`: reach, confidence, RICE, value/effort, MoSCoW capacity rule (code, D9). 100 % unit coverage.
 - [ ] **T6.1** `C` `UserStory` schema, draft prompt (persona from evidence, Gherkin AC).
@@ -42,9 +43,9 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **T2.2** `C` `seed/labels.json` derived from the slots by code; **owner reads every generated text** (fix / reject), outcome in the journal.
 - [x] **T2.3** `C` (`app/seed/load.py`, `make seed [T=plane]`: storage 51 drops, Mailpit 98 mails over SMTP, Plane CAD 25 backlog + 79 intake + 45 comments; sender and date relayed on a first line `De : Name <email> · 2026-11-02 09:30+01:00` (`app/connectors/relay.py`, owner decision), read back by ingestion; idempotent, measured live; demo-bake coverage of Mailpit, `drops/` and plane-db is T9.4's) `seed_mailpit.py` (dates over 8 weeks), `seed_plane.py` (rate-limit aware), `seed_storage.py`. `make seed`, idempotent.
 - [ ] **T2.4** `P` (owner idea, 2026-12-03; owner shapes it) More customer sources beyond the support inbox, Intake, comments and in-app: e.g. App Store / Play Store reviews, reaching the agent as drops in storage like in-app comments.
-- [ ] **T9.1** `C` `evals/run.py` v1: theme recall, kind accuracy, JSON validity, latency, cost → `evals/report.md`, both providers.
+- [~] **T9.1** `C` (local done: `make eval PROVIDER=local [LIMIT=40|all] [BATCH=n]`, seeded stratified order, `evals/runs/*.json` + `report.json` + `report.md`; Mistral refuses until TT.1; theme recall pending T4.2, backlog matching T4.4) `evals/run.py` v1: theme recall, kind accuracy, JSON validity, latency, cost → `evals/report.md`, both providers.
 - [ ] **T9.4** `C` `make demo-bake` / `make demo-reset` (< 3 min): copilot + plane-db + prefect dumps, Plane valkey flush + restart, Mailpit volume, storage golden prefix (silo `po-copilot` bucket + the `copilot-storage` volume of the `local` backend), `DEMO_NOW`.
-- [ ] **T9.6** `C` GitHub Actions (lint + test), badge.
+- [x] **T9.6** `C` (`.github/workflows/ci.yml`: jobs api / web / docs in parallel on the same make targets as local (`lint-api` + `test`, `lint-web`, `docs-lint` + `cadenza-build`), offline, no secrets, actions pinned by SHA; proven in a clean clone with cold caches and no `.env`; README badge. **First real run happens on the owner's push**) GitHub Actions (lint + test), badge.
 - [ ] **TH.1** `C` (human) 30-min conversation with a real PO: validate pains and the time figures.
 
 ## P3 — Depth of the three blocks + trust
@@ -75,6 +76,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **T8.2** `P` Plane webhook (or polling fallback) → ingest + triage single item.
 - [ ] **TT.6** `P` Sprint proposal (`/sprint/propose`, knapsack in code + screen *Proposition de sprint*).
 - [ ] **TT.7** `P` Home "Depuis votre dernière visite" + time-saved counter.
+- [ ] **T8.0** `C` (owner decision, ADR-026; right after G1) Assistant v0 in the console, to test the agent along the build: `search_feedback`, `get_themes`, `get_ranking` as they exist, more tools as their graphs land; becomes T8.1/T7.5 in the product.
 - [ ] **T8.1** `F` Chat `assistant` (verify `create_react_agent` vs LangChain 1.x `create_agent`), 6 tools, write behind interrupt.
 - [ ] **T7.5** `F` Chat drawer (SSE, tool-call chips).
 - [ ] **TR.5** `F` FastMCP at `/mcp`; `propose_to_plane` returns an approval URL only. Client: MCP Inspector or Claude Desktop via `mcp-remote`.

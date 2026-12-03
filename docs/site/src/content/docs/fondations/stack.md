@@ -72,6 +72,14 @@ lancement : une dizaine de minutes, surtout du téléchargement d'images.
 D'autres commandes : `make status` (état de chaque service, sans jamais afficher un secret), `make test`,
 `make lint`, `make down` (arrête en gardant les données).
 
+## Intégration continue
+
+À chaque push, GitHub Actions lance en parallèle **les mêmes cibles `make` qu'en local**, sans secret, sans base de
+données ni modèle de langage : `make lint-api` et `make test` (ruff, mypy, tests unitaires et de graphes, hors
+ligne), `make lint-web` (eslint, TypeScript), `make docs-lint` et `make cadenza-build` (les deux sites construits
+puis passés au filtre de publication). Les évaluations appellent les vrais modèles : elles restent une porte de fin
+de phase lancée en local (voir [Évaluations](/fondations/evaluations/)).
+
 ## Santé du système
 
 L'API distingue deux questions, avec deux adresses :
