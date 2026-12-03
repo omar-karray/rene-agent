@@ -55,4 +55,5 @@ first).
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md) · [Decisions](docs/DECISIONS.md) · [Tasks](docs/TASKS.md) · [Journal](docs/JOURNAL.md)
+- Public docs site (French, Astro Starlight): [`docs/site/`](docs/site/README.md), `make docs` / `make docs-build` / `make docs-lint`.
 - Rules for coding agents: [`AGENTS.md`](AGENTS.md) (`CLAUDE.md` is a symlink to it).

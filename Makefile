@@ -14,7 +14,7 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 .PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check \
         up down restart ps logs build \
         plane-password \
-        test lint \
+        test lint docs docs-build docs-lint \
         seed e2e eval demo-bake demo-reset \
         clean nuke
 
@@ -98,9 +98,22 @@ storage-check: ## From inside copilot-api: health of both storage backends + a p
 test: ## Unit + graph tests, offline
 	cd api && uv run pytest
 
-lint: ## ruff (api + scripts + infra), mypy, eslint, tsc
+lint: ## ruff (api + scripts + infra), mypy, eslint, tsc, docs lint
 	cd api && uv run ruff check . ../scripts ../infra && uv run ruff format --check . ../scripts ../infra && uv run mypy
 	cd web && pnpm lint && pnpm typecheck
+	@$(MAKE) --no-print-directory docs-lint
+
+##@ Docs site (public, French: docs/site, Astro Starlight; deployed by Workers Builds, see docs/site/README.md)
+
+docs: ## Docs site dev server (http://localhost:4321)
+	cd docs/site && pnpm install --frozen-lockfile && pnpm dev
+
+docs-build: ## Build the static site into docs/site/dist, then run the docs lint (fails closed, as in the deploy)
+	cd docs/site && pnpm install --frozen-lockfile && pnpm run build
+
+# The site's `pnpm run build` is `astro build && python3 ../../scripts/docs_lint.py src public dist`: the same build
+# as the deploy, so the lint always runs on a fresh dist and a failure stops `make lint` like it stops a deploy.
+docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, private IPs/hosts, real e-mails, the brief
 
 ##@ Data and demo
 

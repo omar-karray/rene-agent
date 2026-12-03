@@ -1,0 +1,18 @@
+// Cloudflare Worker serving the docs site as static assets (no Worker script).
+// Deployed by Workers Builds on every push to the production branch: build = `pnpm run build` (astro build, then the
+// docs lint: a lint failure stops the deploy), deploy = `npx wrangler deploy`. Settings: README.md.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Must match the Worker created in the dashboard and connected to the repo.
+	"name": "thiga-po-copilot",
+	"compatibility_date": "2026-12-03",
+	"assets": {
+		"directory": "./dist",
+		// Starlight builds dist/404.html: unknown paths get it with a 404 status.
+		"not_found_handling": "404-page",
+		// Starlight emits folder/index.html: /page/ is served, /page redirects to /page/.
+		"html_handling": "auto-trailing-slash"
+	},
+	// Keep the <name>.<subdomain>.workers.dev URL on: a wrangler deploy re-applies this value. Access guards it.
+	"workers_dev": true
+}

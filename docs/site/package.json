@@ -1,0 +1,25 @@
+{
+  "name": "po-copilot-docs",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && pnpm run lint",
+    "lint": "python3 ../../scripts/docs_lint.py src public dist",
+    "preview": "astro preview",
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.14"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  }
+}
