@@ -24,12 +24,10 @@ from typing import Literal, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
-from app.seed.world import Account, Contact, Segment, World, check_integrity, load_world, segment_of
+from app.domain.vocabulary import CHANNELS, Channel, FeedbackKind, Segment
+from app.seed.world import Account, Contact, World, check_integrity, load_world, segment_of
 
-Channel = Literal["email", "intake", "comment", "inapp"]
-CHANNELS: tuple[Channel, ...] = ("email", "intake", "comment", "inapp")
 CHANNELS_WITH_SUBJECT: frozenset[Channel] = frozenset({"email", "intake"})
-Kind = Literal["bug", "feature_request", "ux", "question", "praise", "churn_risk"]
 LengthBand = Literal["xs", "s", "m", "l"]
 LENGTH_BANDS: tuple[LengthBand, ...] = ("xs", "s", "m", "l")
 Flag = Literal["suspicious_instruction", "single_account_pressure"]
@@ -94,7 +92,7 @@ class Theme(_Model):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     label: str
     signal: int | None = Field(default=None, ge=1, le=9)
-    kind: Kind
+    kind: FeedbackKind
     expected_outcome: str = Field(pattern=OUTCOME_PATTERN)
     brief: str
     accounts: list[str] = Field(default_factory=list)
@@ -223,7 +221,7 @@ class Slot(_Model):
     theme: str
     theme_label: str
     signal: int | None
-    kind: Kind
+    kind: FeedbackKind
     expected_outcome: str
     backlog_match: str | None
     flags: list[Flag]
@@ -254,7 +252,7 @@ class Label(_Model):
     days_ago: int
     theme: str
     signal: int | None
-    kind: Kind
+    kind: FeedbackKind
     expected_outcome: str
     backlog_match: str | None
     flags: list[Flag]

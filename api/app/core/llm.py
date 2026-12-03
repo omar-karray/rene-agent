@@ -7,9 +7,12 @@ Providers
 - `replay`: answers from recorded calls, no model at all: the demo fallback when the Mac mini or the network
   fails. `LLM_RECORD=true` records every successful call (key = schema + messages, provider-independent).
 
-Every call is structured (hard rule 2): `with_structured_output(method="json_schema")`, one retry that
-feeds the validation error back (`prompts/retry_invalid_output.md`), then `LLMOutputError`. A transport
-failure raises `LLMUnavailable` at once: no hidden client retries, the caller or the PO switches provider.
+Every call the product makes is structured (hard rule 2): `with_structured_output(method="json_schema")`, one
+retry that feeds the validation error back (`prompts/retry_invalid_output.md`), then `LLMOutputError`. The
+caller's optional `check` (code validation against its inputs) shares that retry. A transport failure raises
+`LLMUnavailable` at once: no hidden client retries, the caller or the PO switches provider. The one exception
+to structured output is `stream`: free text for the developer console's playground (TC.2), read by a person,
+parsed by no code.
 
 Spike S3 findings encoded here: thinking off for structured calls (`reasoning_effort="none"`: with
 thinking on, the JSON grammar made Gemma loop and leak its reasoning into fields), an output-token cap
@@ -25,7 +28,7 @@ import json
 import os
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -51,6 +54,7 @@ RETRY_PROMPT = (PROMPTS_DIR / "retry_invalid_output.md").read_text(encoding="utf
 
 T = TypeVar("T", bound=BaseModel)
 Redactor = Callable[[str], str]
+type Check[V: BaseModel] = Callable[[V], V]  # code-side validation of an answer, see LLMClient.structured
 
 
 class LLMError(Exception):
@@ -184,7 +188,12 @@ class LLMClient:
             return message
         return message.model_copy(update={"content": self._redactor(message.content)})
 
-    async def structured(self, schema: type[T], messages: Sequence[BaseMessage]) -> Structured[T]:
+    async def structured(
+        self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None
+    ) -> Structured[T]:
+        """`check` is the caller's code-side validation against its own inputs (a quote must be in the text):
+        it returns the value, possibly normalised, or raises `ValueError`. A failed check is an invalid
+        output like a schema error: it spends the same single retry, with its message fed back."""
         history = [self._redact(m) for m in messages]
         bound = self.model.with_structured_output(schema, method="json_schema", include_raw=True)
         error = ""
@@ -197,21 +206,39 @@ class LLMClient:
                     raise LLMUnavailable(f"{self.config.name}: {type(e).__name__}: {str(e)[:300]}") from e
                 parsed = out.get("parsed") if isinstance(out, dict) else None
                 if isinstance(parsed, schema):
-                    usage = getattr(out.get("raw"), "usage_metadata", None) or {}
-                    return Structured(
-                        value=parsed,
-                        provider=self.config.name,
-                        model=self.config.model,
-                        attempts=attempt,
-                        seconds=time.monotonic() - t0,
-                        input_tokens=usage.get("input_tokens"),
-                        output_tokens=usage.get("output_tokens"),
+                    try:
+                        value = parsed if check is None else check(parsed)
+                    except ValueError as e:  # pydantic's ValidationError is a ValueError too
+                        error = str(e)[:500]
+                    else:
+                        usage = getattr(out.get("raw"), "usage_metadata", None) or {}
+                        return Structured(
+                            value=value,
+                            provider=self.config.name,
+                            model=self.config.model,
+                            attempts=attempt,
+                            seconds=time.monotonic() - t0,
+                            input_tokens=usage.get("input_tokens"),
+                            output_tokens=usage.get("output_tokens"),
+                        )
+                else:
+                    error = (
+                        str(out.get("parsing_error") if isinstance(out, dict) else out)[:500]
+                        or "empty output"
                     )
-                error = (
-                    str(out.get("parsing_error") if isinstance(out, dict) else out)[:500] or "empty output"
-                )
                 history = [*history, HumanMessage(RETRY_PROMPT.format(error=error))]
         raise LLMOutputError(f"{self.config.name}: invalid structured output after one retry: {error}")
+
+    async def stream(self, messages: Sequence[BaseMessage]) -> AsyncIterator[str]:
+        """Free text, piece by piece, behind the same gate and redaction as structured calls (console)."""
+        history = [self._redact(m) for m in messages]
+        async with self._gate:
+            try:
+                async for chunk in self.model.astream(history):
+                    if isinstance(chunk.content, str) and chunk.content:
+                        yield chunk.content
+            except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
+                raise LLMUnavailable(f"{self.config.name}: {type(e).__name__}: {str(e)[:300]}") from e
 
 
 class ReplayStore:
@@ -335,8 +362,14 @@ class LLMRouter:
         self.active = cast(ProviderName, name)
 
     async def structured(
-        self, schema: type[T], messages: Sequence[BaseMessage], *, provider: ProviderName | None = None
+        self,
+        schema: type[T],
+        messages: Sequence[BaseMessage],
+        *,
+        provider: ProviderName | None = None,
+        check: Check[T] | None = None,
     ) -> Structured[T]:
+        """A structured call on the active provider. Replay skips `check`: it holds only checked values."""
         name = provider or self.active
         if name == "replay":
             value = self.replay.load(schema, messages)
@@ -345,10 +378,17 @@ class LLMRouter:
             return Structured(
                 value=value, provider="replay", model="replay", attempts=0, seconds=0.0, replayed=True
             )
-        result = await self.client(name).structured(schema, messages)
+        result = await self.client(name).structured(schema, messages, check=check)
         if self.record:
             self.replay.save(schema, messages, result)
         return result
+
+    def stream(self, messages: Sequence[BaseMessage]) -> AsyncIterator[str]:
+        """Free text from the active provider (the console's playground). Replay holds only structured
+        answers, and a locked cloud provider has no client, so both are refused before any token."""
+        if self.active == "replay":
+            raise LLMUnavailable("replay holds recorded structured answers only: switch to a model to chat")
+        return self.client(self.active).stream(messages)
 
     async def health(self) -> dict[str, Any]:
         checks = await asyncio.gather(

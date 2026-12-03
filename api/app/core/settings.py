@@ -4,11 +4,12 @@ Secrets are typed as `SecretStr` so they never appear in a repr, a log line or a
 The LLM layer keeps reading its own keys (`app/core/llm.py`), so a provider switch never needs a restart.
 """
 
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # api/app/core/settings.py → the repository root, when the API runs outside docker.
@@ -20,9 +21,13 @@ class Settings(BaseSettings):
 
     database_url: SecretStr = SecretStr("")
     mailpit_url: str = "http://mailpit:8025"
+    smtp_host: str = "mailpit"  # seeding and the weekly digest send through Mailpit's SMTP
+    smtp_port: int = 1025
+    support_inbox: str = "support@cadenza.test"
     plane_base_url: str = "http://plane-proxy"
     plane_api_key: SecretStr = SecretStr("")
     plane_workspace_slug: str = "cadenza"
+    plane_project: str = "CAD"  # identifier of the project ingest reads (created by `make seed`)
     # object storage (S2, app/core/storage.py): silo today, R2 = other endpoint and keys
     storage_backend: Literal["s3", "local"] = "s3"
     s3_endpoint_url: str = "http://silo:9000"
@@ -31,10 +36,30 @@ class Settings(BaseSettings):
     s3_secret_access_key: SecretStr = SecretStr("")
     s3_bucket: str = "po-copilot"
     local_storage_dir: Path = Path("var/storage")
+    # embedding model files (T1.2, app/core/embeddings.py): the `copilot-models` volume in the container
+    embeddings_cache_dir: Path = Path("var/models")
     traefik_url: str = "http://traefik"
+    # the two published sites (Cloudflare Workers, ADR-021), shown and checked in the console
+    docs_site_url: str = "https://thiga-po-copilot.ok-demo.workers.dev"
+    cadenza_wiki_url: str = "https://cadenza-wiki.ok-demo.workers.dev"
     web_url: str = "http://copilot-web:3000"
     # docs/ and seed/ of the repository: mounted at /repo in the container (console endpoints).
     repo_dir: Path = _REPO_DIR
+    # demo clock (rule 13, ADR-022, app/core/clock.py): ISO-8601 with an offset; empty = the real clock
+    demo_now: datetime | None = None
+    demo_timezone: str = "Europe/Paris"  # the PO's and the dataset's local time
+
+    @field_validator("demo_now", mode="before")
+    @classmethod
+    def _demo_now(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator("demo_now")
+    @classmethod
+    def _demo_now_offset(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("DEMO_NOW needs an offset, e.g. 2026-12-10T18:00:00+01:00")
+        return value
 
 
 @lru_cache

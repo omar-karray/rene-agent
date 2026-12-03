@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api, type Component, type Layer } from "../_lib/api";
+import { displayUrl } from "./published-sites";
 import { QueryError, StatusDot } from "./status";
 
 const LAYERS: { id: Layer; title: string; blurb: string }[] = [
@@ -15,7 +16,7 @@ const LAYERS: { id: Layer; title: string; blurb: string }[] = [
   { id: "apps", title: "Applications", blurb: "Our two services, plus scheduled flows later" },
   { id: "data", title: "Data", blurb: "Relational + vector store, object storage" },
   { id: "integrations", title: "Integrations", blurb: "The PO's real tools: inbox and backlog" },
-  { id: "ai", title: "AI", blurb: "Chat models (switchable at runtime), replay, embeddings" },
+  { id: "ai", title: "AI", blurb: "Chat models (switchable at runtime), replay, in-process embeddings" },
 ];
 
 const PROVIDERS = [
@@ -55,14 +56,14 @@ function ComponentCard({ c }: { c: Component }) {
             </div>
           ))}
         </dl>
-        {c.url && !planned && (
+        {c.url && (
           <a
             href={c.url}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1 text-xs font-medium text-foreground underline-offset-4 hover:underline"
           >
-            {c.url.replace("http://", "")} <ExternalLink className="size-3" />
+            {displayUrl(c.url)} <ExternalLink className="size-3" />
           </a>
         )}
       </CardContent>

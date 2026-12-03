@@ -28,6 +28,7 @@ DOCS = {
     "dataset": "docs/DATASET.md",
     "plane": "docs/PLANE.md",
     "demo": "docs/DEMO.md",
+    "evals": "evals/report.md",  # the latest eval run per provider (T9.1)
 }
 FEEDBACK = "seed/data/feedback.json"
 DECISIONS = "seed/review/decisions.json"

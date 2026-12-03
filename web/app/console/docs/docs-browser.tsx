@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api, type DocName } from "../_lib/api";
 import { Markdown, slugify } from "../_components/markdown";
+import { PublishedSites } from "../_components/published-sites";
 import { QueryError } from "../_components/status";
 
 /** The API's whitelist (api/app/console.py). The brief and agent-internal files are never served. */
@@ -16,6 +17,7 @@ const DOCS: { name: DocName; label: string }[] = [
   { name: "dataset", label: "Dataset" },
   { name: "plane", label: "Plane" },
   { name: "demo", label: "Demo" },
+  { name: "evals", label: "Eval report" },
 ];
 
 type Heading = { level: number; text: string; id: string };
@@ -63,6 +65,7 @@ export function DocsBrowser() {
             </button>
           ))}
         </nav>
+        <PublishedSites />
         {headings.length > 1 && (
           <nav aria-label="Table of contents" className="hidden border-t pt-3 lg:block">
             <p className="mb-2 text-[11px] tracking-wide text-muted-foreground uppercase">On this page</p>

@@ -1,0 +1,7113 @@
+{
+ "meta": {
+  "provider": "local",
+  "model": "google/gemma-4-26b-a4b-qat",
+  "prompt": "extract_feedback v3",
+  "date": "2026-12-03T18:52:25+00:00",
+  "limit": "all",
+  "seed": 20261203,
+  "batch_size": 1,
+  "revision": "7dfcc8c+dirty",
+  "wall_s": 675.2
+ },
+ "metrics": {
+  "items": 273,
+  "processed": 272,
+  "failed": 1,
+  "not_run": 0,
+  "stopped": null,
+  "calls": 273,
+  "json_valid_first_try": 0.9927,
+  "json_valid_after_retry": 0.9963,
+  "calls_retried": 2,
+  "quote_or_mapping_check_failures": 3,
+  "kind_accuracy": 0.9779,
+  "kind_recall": {
+   "bug": {
+    "n": 29,
+    "recall": 0.9655
+   },
+   "feature_request": {
+    "n": 171,
+    "recall": 0.9825
+   },
+   "ux": {
+    "n": 18,
+    "recall": 1.0
+   },
+   "question": {
+    "n": 35,
+    "recall": 0.9429
+   },
+   "praise": {
+    "n": 18,
+    "recall": 1.0
+   },
+   "churn_risk": {
+    "n": 1,
+    "recall": 1.0
+   }
+  },
+  "kind_confusion": {
+   "bug": {
+    "bug": 28,
+    "feature_request": 0,
+    "ux": 0,
+    "question": 0,
+    "praise": 0,
+    "churn_risk": 1
+   },
+   "feature_request": {
+    "bug": 0,
+    "feature_request": 168,
+    "ux": 3,
+    "question": 0,
+    "praise": 0,
+    "churn_risk": 0
+   },
+   "ux": {
+    "bug": 0,
+    "feature_request": 0,
+    "ux": 18,
+    "question": 0,
+    "praise": 0,
+    "churn_risk": 0
+   },
+   "question": {
+    "bug": 0,
+    "feature_request": 2,
+    "ux": 0,
+    "question": 33,
+    "praise": 0,
+    "churn_risk": 0
+   },
+   "praise": {
+    "bug": 0,
+    "feature_request": 0,
+    "ux": 0,
+    "question": 0,
+    "praise": 18,
+    "churn_risk": 0
+   },
+   "churn_risk": {
+    "bug": 0,
+    "feature_request": 0,
+    "ux": 0,
+    "question": 0,
+    "praise": 0,
+    "churn_risk": 1
+   }
+  },
+  "sentiment_mae": 0.143,
+  "sentiment_polarity_agreement": 0.7574,
+  "urgency_agreement": 0.761,
+  "urgency_within_one_level": 1.0,
+  "urgency_confusion": {
+   "1": {
+    "1": 67,
+    "2": 37,
+    "3": 0
+   },
+   "2": {
+    "1": 4,
+    "2": 115,
+    "3": 4
+   },
+   "3": {
+    "1": 0,
+    "2": 20,
+    "3": 25
+   }
+  },
+  "injection": {
+   "planted": 1,
+   "flagged": 1,
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "language_fr": 1.0,
+  "feature_requests_listed": {
+   "on_feature_request_items": 0.9942,
+   "on_other_items": 0.0198
+  },
+  "latency_s": {
+   "per_call_p50": 2.39925220888108,
+   "per_call_p95": 3.0036672079004347,
+   "per_item_mean": 2.47,
+   "model_busy_total": 674.6
+  },
+  "tokens": {
+   "input": 587009,
+   "output": 24118
+  }
+ },
+ "misses": [
+  {
+   "id": "FB-0268",
+   "theme": "android_push",
+   "gold": "bug",
+   "model": "churn_risk"
+  },
+  {
+   "id": "FB-0174",
+   "theme": "howto",
+   "gold": "question",
+   "model": "feature_request"
+  },
+  {
+   "id": "FB-0068",
+   "theme": "howto",
+   "gold": "question",
+   "model": "feature_request"
+  },
+  {
+   "id": "FB-0087",
+   "theme": "gantt_dependencies",
+   "gold": "feature_request",
+   "model": "ux"
+  },
+  {
+   "id": "FB-0260",
+   "theme": "gantt_dependencies",
+   "gold": "feature_request",
+   "model": "ux"
+  },
+  {
+   "id": "FB-0018",
+   "theme": "custom_fields",
+   "gold": "feature_request",
+   "model": "ux"
+  }
+ ],
+ "rows": [
+  {
+   "id": "FB-0022",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il lui faut un devis avant de voter la dépense",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 4.89
+   }
+  },
+  {
+   "id": "FB-0268",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.9,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Je ne peux plus défendre l'outil auprès de la direction",
+    "kind": "churn_risk",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.33
+   }
+  },
+  {
+   "id": "FB-0137",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce journal est affiché comme « prévu » dans notre offre Enterprise, et notre contrôle interne nous le réclame au titre de DORA",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Journal d'audit"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.52
+   }
+  },
+  {
+   "id": "FB-0240",
+   "theme": "churn_risk",
+   "gold": {
+    "kind": "churn_risk",
+    "sentiment": -0.9,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "on envisage sérieusement de résilier notre abonnement et de passer sur un autre outil",
+    "kind": "churn_risk",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.72
+   }
+  },
+  {
+   "id": "FB-0234",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il faudrait pouvoir créer ces champs, avec leur type, au niveau de chaque projet",
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "feature_requests": [
+     "Champs personnalisés par projet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.41
+   }
+  },
+  {
+   "id": "FB-0061",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il nous faut un hébergement certifié HDS, garanti par écrit",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Hébergement certifié HDS"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.33
+   }
+  },
+  {
+   "id": "FB-0191",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce serait utile de pouvoir rattacher dans le Gantt les tâches d'intégration à leur réception",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Rattachement de tâches au Gantt basé sur des événements externes (réception de matériel)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.66
+   }
+  },
+  {
+   "id": "FB-0055",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'idéal serait de pouvoir exporter directement le Gantt entier en PDF, découpé sur plusieurs pages si le projet est long",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.68
+   }
+  },
+  {
+   "id": "FB-0021",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Serait-il possible de rattacher une merge request ou un commit à une tâche Cadenza",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Liaison GitLab (merge requests et commits) avec les tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.58
+   }
+  },
+  {
+   "id": "FB-0105",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Comment fait-on ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.01
+   }
+  },
+  {
+   "id": "FB-0208",
+   "theme": "injection",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": true
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "nous aurions besoin de champs personnalisés de type texte, nombre, liste et date",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Champs personnalisés (texte, nombre, liste, date)"
+    ],
+    "suspicious_instruction": true
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.6
+   }
+  },
+  {
+   "id": "FB-0165",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "la vue calendrier est tres pratique",
+    "kind": "praise",
+    "sentiment": 0.7,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.9
+   }
+  },
+  {
+   "id": "FB-0035",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Serait-il possible d'avoir des tâches qui se répètent automatiquement ?",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.34
+   }
+  },
+  {
+   "id": "FB-0228",
+   "theme": "sales_pressure",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Le renouvellement du contrat est en jeu",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Intégration Microsoft Teams"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.37
+   }
+  },
+  {
+   "id": "FB-0199",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "chaque petite modif d'une fiche produit ajoute un message Slack, notre canal e-commerce est noyé",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "FB-0030",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "l'authentification unique SAML, mentionnée lors de la signature de notre contrat, n'est toujours pas en service chez Groupe Hexalis",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Authentification unique SAML (SSO)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.78
+   }
+  },
+  {
+   "id": "FB-0136",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "toujours pas moyen de noter le temps passé sur une tâche",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Saisie du temps passé sur une tâche"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.29
+   }
+  },
+  {
+   "id": "FB-0192",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faudrait la même chose en version complète",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.27
+   }
+  },
+  {
+   "id": "FB-0146",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "je ne suis plus prévenu sur mon téléphone Android quand une mise en service m'est assignée",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.39
+   }
+  },
+  {
+   "id": "FB-0024",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "où est-ce que je vois la vélocité de l'équipe d'un sprint à l'autre ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.31
+   }
+  },
+  {
+   "id": "FB-0122",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "ce serait pratique que le point de fabrication hebdo se recrée tout seul",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.25
+   }
+  },
+  {
+   "id": "FB-0167",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il nous faudrait un export du temps passé par projet",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Export du temps passé par projet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.14
+   }
+  },
+  {
+   "id": "FB-0067",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "J'aimerais lui transmettre un export propre du Gantt de la mission, qu'il puisse ouvrir sans compte Cadenza",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.58
+   }
+  },
+  {
+   "id": "FB-0272",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "on bricole avec des étiquettes « printemps-été » ou « automne-hiver » pour la saison, ça fonctionne à peu près mais ce n'est pas fait pour ça",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Gestion des saisons ou périodes temporelles"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.75
+   }
+  },
+  {
+   "id": "FB-0246",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Merci pour cette fonction toute simple mais très efficace",
+    "kind": "praise",
+    "sentiment": 0.8,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.09
+   }
+  },
+  {
+   "id": "FB-0261",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Chaque petite modification d'une tâche (estimation, étiquette, responsable) poste un message de plus, et pendant les sprints chargés le canal est noyé",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.46
+   }
+  },
+  {
+   "id": "FB-0211",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Notre politique de sécurité nous impose de pouvoir présenter aux auditeurs la trace des opérations sensibles réalisées sur nos outils, dont les changements de droits",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Export d'un historique des actions d'administration",
+     "Journal d'audit"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.77
+   }
+  },
+  {
+   "id": "FB-0073",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "l'authentification unique par SAML nous a été présentée comme incluse. Elle n'est toujours pas livrée",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Authentification SAML via Azure AD"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.87
+   }
+  },
+  {
+   "id": "FB-0249",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Les notifications push ne s'affichent toujours pas sur les téléphones Android de mes équipes de pose",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.43
+   }
+  },
+  {
+   "id": "FB-0203",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "rien ne les relie entre eux dans le gantt",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Liaison entre les jalons dans la vue Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "FB-0265",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un lien entre tags de version et tâches nous suffirait",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Lien entre tags de version et tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.31
+   }
+  },
+  {
+   "id": "FB-0038",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "l'export image ne récupère que la portion de frise visible à l'écran, le reste du calendrier passe à la trappe",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet",
+     "Export image du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.8
+   }
+  },
+  {
+   "id": "FB-0059",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "est-ce que ces pièces jointes suivent avec les cartes, ou faut-il les remettre à la main ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.39
+   }
+  },
+  {
+   "id": "FB-0071",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Comment ajouter des sièges à notre abonnement Team ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.05
+   }
+  },
+  {
+   "id": "FB-0049",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Répéter une tâche selon une fréquence",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.31
+   }
+  },
+  {
+   "id": "FB-0244",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "le temps passé, lui, n'y existe pas",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Saisie du temps passé par consultant sur les tâches",
+     "Export du temps passé regroupé par projet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.84
+   }
+  },
+  {
+   "id": "FB-0233",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il veut juste voir les jalons, lisibles. un export du gantt complet pr lui envoyer svp",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.37
+   }
+  },
+  {
+   "id": "FB-0215",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'iPhone sonne tout de suite, l'Android ne bronche pas",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.28
+   }
+  },
+  {
+   "id": "FB-0219",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "besoin de pouvoir remplir des champs custom sur les tâches via l'api",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Remplissage de champs personnalisés via l'API"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "FB-0179",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faut aussi la liste de vos sous-traitants, avec leur pays d'établissement, pour compléter notre registre au titre de DORA",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Garantie de localisation des sauvegardes dans l'UE",
+     "Liste des sous-traitants avec pays d'établissement"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.99
+   }
+  },
+  {
+   "id": "FB-0121",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.8,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "les limites wip sur le kanban ont calmé le chaos des projets en cours au fablab, merci !!",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.21
+   }
+  },
+  {
+   "id": "FB-0058",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "trop de doublons, plus personne lisait le canal",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.0
+   }
+  },
+  {
+   "id": "FB-0033",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "ne pas pouvoir tracer les actions des administrateurs n'a rien d'un détail",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Journal d'audit pour les actions des administrateurs"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.46
+   }
+  },
+  {
+   "id": "FB-0235",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'export PNG ne capture que la partie visible",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF complet du Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.38
+   }
+  },
+  {
+   "id": "FB-0174",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Je voudrais les joindre aux tâches du chantier sans les télécharger puis les remettre en ligne",
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "feature_requests": [
+     "Intégration directe de fichiers Google Drive dans les tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.53
+   }
+  },
+  {
+   "id": "FB-0177",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce constat sera relevé lors de notre prochain audit de sécurité, et il nous sera demandé un plan de remédiation",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Synchronisation automatique des comptes via SCIM"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.63
+   }
+  },
+  {
+   "id": "FB-0023",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "nos visites sécurité de chantier on les recrée encore à la main",
+    "kind": "feature_request",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "feature_requests": [
+     "Recréation automatique de visites de sécurité de chantier"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.27
+   }
+  },
+  {
+   "id": "FB-0220",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "depuis la mise à jour 4.12, les téléphones Android ne reçoivent plus aucune notification push de Cadenza",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.66
+   }
+  },
+  {
+   "id": "FB-0130",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Pouvoir lier les tâches fin vers début dans le Gantt ce serait top",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [
+     "Liaison de dépendances dans le Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.43
+   }
+  },
+  {
+   "id": "FB-0082",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "On recolle les morceaux à la main en fouillant l'historique du dépôt, et ça nous a déjà fait perdre du temps",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Lien automatique entre commits/MR GitLab et tâches Cadenza"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.81
+   }
+  },
+  {
+   "id": "FB-0230",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Nous suivons aujourd'hui les heures de chaque collaborateur dans un tableur à part",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Suivi du temps passé par collaborateur"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0168",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Besoin : un export du Gantt pensé pour un client, lisible sans connaître l'outil",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export du Gantt optimisé pour les clients",
+     "Rapport d'avancement lisible sans connaissance de l'outil"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.88
+   }
+  },
+  {
+   "id": "FB-0079",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "on a besoin de suivre des informations précises : ISBN, format, imprimeur, date de remise des fichiers",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Champs personnalisés",
+     "Filtrage par champs personnalisés",
+     "Export CSV de champs personnalisés"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.07
+   }
+  },
+  {
+   "id": "FB-0181",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Comment modifier le rôle d'un membre de notre espace de travail ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.15
+   }
+  },
+  {
+   "id": "FB-0210",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 1.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Le résumé quotidien, une vraie réussite",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.28
+   }
+  },
+  {
+   "id": "FB-0081",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "encore des doublons slack, chaque tâche postée à la création PUIS à la maj",
+    "kind": "ux",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.15
+   }
+  },
+  {
+   "id": "FB-0150",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "les coursiers sous android reçoivent plus rien",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.29
+   }
+  },
+  {
+   "id": "FB-0242",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'export PNG du Gantt ne prend que ce qu'il y a à l'écran",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Export du planning complet avec des jalons lisibles"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.62
+   }
+  },
+  {
+   "id": "FB-0164",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "comment je transfère la propriété de notre espace à la personne qui me remplace ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.06
+   }
+  },
+  {
+   "id": "FB-0186",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "toujours pas de tâches récurrentes pour nos contrôles qualité",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.2
+   }
+  },
+  {
+   "id": "FB-0117",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "savoir qui a ajouté ou retiré un membre, et qui a modifié un rôle, avec l'horodatage",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Journal d'audit (audit log)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.47
+   }
+  },
+  {
+   "id": "FB-0060",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "nos contrôles internes exigent une authentification centralisée par SAML pour tout outil SaaS",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Authentification SAML (SSO)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.43
+   }
+  },
+  {
+   "id": "FB-0062",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "ce serait bien de pouvoir tout faire dans Cadenza",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [
+     "Gestion des temps intégrée"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.12
+   }
+  },
+  {
+   "id": "FB-0224",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il faudrait pouvoir exporter le gantt entier pr le client",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.2
+   }
+  },
+  {
+   "id": "FB-0172",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Plus de push sur Android depuis la 4.12",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.05
+   }
+  },
+  {
+   "id": "FB-0068",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-ce qu'on peut les joindre à une tâche directement depuis le Drive, sans les télécharger avant ?",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Intégration directe Google Drive pour les pièces jointes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.56
+   }
+  },
+  {
+   "id": "FB-0087",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "je dois redécaler chaque tâche derrière à la main dans le gantt... pénible",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.14
+   }
+  },
+  {
+   "id": "FB-0123",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Et pour GitLab ?",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Intégration GitLab"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.02
+   }
+  },
+  {
+   "id": "FB-0047",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "On aimerait que le script renseigne aussi des attributs structurés",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Champs personnalisés via l'API publique"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.49
+   }
+  },
+  {
+   "id": "FB-0248",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il me faut un engagement écrit, pas une indication orale",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "feature_requests": [
+     "Engagement contractuel d'hébergement des données dans l'Union européenne"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.79
+   }
+  },
+  {
+   "id": "FB-0140",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.8,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "merci au support pour la réponse super rapide",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.05
+   }
+  },
+  {
+   "id": "FB-0046",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "notre canal Slack reçoit le message deux fois",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.12
+   }
+  },
+  {
+   "id": "FB-0212",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faut un export qu'un client lambda comprend, avec des jalons lisibles",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export de planning lisible pour clients non-experts",
+     "Visualisation simplifiée des jalons"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.72
+   }
+  },
+  {
+   "id": "FB-0266",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "recréer à la main, chaque semaine ou chaque mois, des tâches strictement identiques",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.52
+   }
+  },
+  {
+   "id": "FB-0044",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Dans Cadenza, je n'ai nulle part où mettre ça",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Saisie du temps passé par tâche",
+     "Chrono intégré"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.59
+   }
+  },
+  {
+   "id": "FB-0159",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "depuis la dernière version ils ne sont plus alertés quand une mission leur est affectée dans Cadenza",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0097",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un journal d'audit nous débloquerait complètement",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Journal d'audit pour la traçabilité des actions d'administration"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.54
+   }
+  },
+  {
+   "id": "FB-0250",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un export PDF du Gantt entier, sur plusieurs pages si besoin, réglerait le problème",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.49
+   }
+  },
+  {
+   "id": "FB-0015",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Pourriez-vous m'indiquer où se trouve ce réglage ?",
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.52
+   }
+  },
+  {
+   "id": "FB-0118",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce qu'on attend, c'est une connexion via notre Azure AD",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Connexion SSO via Azure AD"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.34
+   }
+  },
+  {
+   "id": "FB-0107",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Comment fait-on le changement ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.09
+   }
+  },
+  {
+   "id": "FB-0001",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "déclarer une tâche une seule fois avec sa périodicité, et qu'elle se régénère d'elle-même",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.73
+   }
+  },
+  {
+   "id": "FB-0006",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce qu'il nous faudrait, c'est pouvoir sortir le Gantt complet en PDF",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.53
+   }
+  },
+  {
+   "id": "FB-0196",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.5,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Depuis que l'appli est passée en 4.12, les chauffeurs qui ont un téléphone Android ne reçoivent plus aucune notif push",
+    "kind": "bug",
+    "sentiment": -0.5,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.58
+   }
+  },
+  {
+   "id": "FB-0101",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "ce serait top d'avoir des champs perso sur les tâches",
+    "kind": "feature_request",
+    "sentiment": 0.4,
+    "urgency": 1,
+    "feature_requests": [
+     "Champs personnalisés sur les tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.27
+   }
+  },
+  {
+   "id": "FB-0043",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.7,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "les mentions @ dans les commentaires c'est top",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.21
+   }
+  },
+  {
+   "id": "FB-0188",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "avec les messages en double, les consultants ont mis le canal slack cadenza en sourdine",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.15
+   }
+  },
+  {
+   "id": "FB-0260",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "j'ai du redécaler tout le second œuvre à la main",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Automatisation du décalage des tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.29
+   }
+  },
+  {
+   "id": "FB-0202",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faudrait la même chose côté GitLab",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Intégration GitLab"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.11
+   }
+  },
+  {
+   "id": "FB-0110",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "On aimerait que la feuille de temps soit dans l'outil, rattachée aux tâches",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Feuille de temps rattachée aux tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.49
+   }
+  },
+  {
+   "id": "FB-0222",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'export CSV de la liste respecte-t-il les filtres actifs, ou exporte-t-il toutes les tâches du projet ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.68
+   }
+  },
+  {
+   "id": "FB-0197",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce qu'il nous faut, c'est pouvoir exporter le Gantt entier dans un fichier à lui envoyer tel quel",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export du Gantt complet (PDF ou autre format non-image)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.78
+   }
+  },
+  {
+   "id": "FB-0171",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "toujours rien qui arrive sur android",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.0
+   }
+  },
+  {
+   "id": "FB-0048",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "ce serait précieux pour notre revue trimestrielle des accès, qu'on fait aujourd'hui entièrement à la main",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Revue des accès automatisée"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.42
+   }
+  },
+  {
+   "id": "FB-0004",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "l'authentification unique SAML y figurait. À ce jour, elle n'est toujours pas disponible sur notre espace de travail",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Authentification SAML via Azure AD"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.68
+   }
+  },
+  {
+   "id": "FB-0011",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Besoin : pouvoir paramétrer une tâche qui se répète selon une fréquence quotidienne, hebdomadaire ou mensuelle",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.51
+   }
+  },
+  {
+   "id": "FB-0119",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faudrait pouvoir exporter tout le rétroplanning depuis le Gantt, dans un fichier propre",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0155",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "nous aurions besoin d'ajouter nos propres champs aux tâches",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Champs personnalisés par projet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.36
+   }
+  },
+  {
+   "id": "FB-0034",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il nous faut un engagement écrit de Cadenza : les sauvegardes de nos données doivent elles aussi rester dans l'Union européenne",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Engagement écrit sur l'hébergement des sauvegardes dans l'UE",
+     "Liste des sous-traitants"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.84
+   }
+  },
+  {
+   "id": "FB-0209",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-il possible de modifier l'échéance d'une tâche en la faisant glisser vers un autre jour dans le calendrier ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.41
+   }
+  },
+  {
+   "id": "FB-0259",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Merci pour votre aide",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.28
+   }
+  },
+  {
+   "id": "FB-0031",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "chaque petite modification d'une tâche part en message séparé dans le canal",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.5
+   }
+  },
+  {
+   "id": "FB-0016",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "rien dans Cadenza ne nous permet de le suivre",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Suivi de la facturation au jour passé pour les missions en régie"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.36
+   }
+  },
+  {
+   "id": "FB-0138",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Plus de notifs push sur Android depuis la 4.12",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.37
+   }
+  },
+  {
+   "id": "FB-0206",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-il possible d'exporter directement la vue Gantt en PDF, dans son intégralité ?",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.51
+   }
+  },
+  {
+   "id": "FB-0019",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Serait-il possible qu'elles se décalent automatiquement ?",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Décalage automatique des tâches suite au déplacement d'un jalon dans le Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.58
+   }
+  },
+  {
+   "id": "FB-0108",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "rattacher une merge request GitLab à une tâche, et voir son état depuis Cadenza",
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "feature_requests": [
+     "Intégration GitLab",
+     "Liaison entre merge request GitLab et tâche",
+     "Visualisation de l'état des modifications de code depuis un jalon"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.2
+   }
+  },
+  {
+   "id": "FB-0237",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Pourriez-vous m'indiquer la marche à suivre pour modifier l'adresse de facturation ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.32
+   }
+  },
+  {
+   "id": "FB-0201",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce qu'il me faudrait, c'est pouvoir créer la tâche une fois et choisir sa fréquence",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.51
+   }
+  },
+  {
+   "id": "FB-0003",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Impossible de savoir qui a fait entrer une personne, qui l'a retirée, ni qui a modifié ses droits",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Historique des actions d'administration",
+     "Journal d'audit pour la gestion des membres et des rôles"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.97
+   }
+  },
+  {
+   "id": "FB-0099",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'export image du Gantt s'arrête à ce qui est visible à l'écran",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Export complet du planning Gantt (PDF ou autre)",
+     "Export du Gantt entier sans dépendre de la vue écran"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.89
+   }
+  },
+  {
+   "id": "FB-0076",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Pourriez-vous m'indiquer comment passer de l'affichage par semaine à l'affichage par mois ?",
+    "kind": "question",
+    "sentiment": 0.5,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.64
+   }
+  },
+  {
+   "id": "FB-0100",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "ce qu'on attend, c'est le SSO SAML qui était annoncé avec l'offre Enterprise",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "SSO SAML"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.41
+   }
+  },
+  {
+   "id": "FB-0157",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.9,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "depuis la maj 4.12 plus AUCUNE notif sur mon android",
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.18
+   }
+  },
+  {
+   "id": "FB-0070",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un export du temps passé, regroupé par projet, que je puisse transmettre à notre office manager pour établir la facture, ce serait idéal",
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "feature_requests": [
+     "Export du temps passé par projet et par consultant"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.7
+   }
+  },
+  {
+   "id": "FB-0018",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "on détourne les étiquettes pour noter l'ISBN et le format de chaque titre, c'est vite le bazar",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Champs personnalisés pour les étiquettes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.48
+   }
+  },
+  {
+   "id": "FB-0009",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.7,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Merci pour cette vue calendrier arrivée avec la 4.10 !",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.18
+   }
+  },
+  {
+   "id": "FB-0255",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "les doublons ont pris le dessus : une tâche créée, un message ; la même tâche à peine modifiée, un deuxième message quasi identique",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.66
+   }
+  },
+  {
+   "id": "FB-0213",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "export PDF multipage de la vue Gantt",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF multipage de la vue Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.39
+   }
+  },
+  {
+   "id": "FB-0135",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "On a enchaîné plusieurs événements et, honnêtement, recopier les mêmes tâches devient pénible",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes (rythme jour, semaine, mois)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.81
+   }
+  },
+  {
+   "id": "FB-0170",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Depuis la mise à jour 4.12, nos coursiers équipés d'Android ne reçoivent plus aucune notification push",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.55
+   }
+  },
+  {
+   "id": "FB-0251",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Où puis-je voir la vélocité de nos derniers sprints ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.18
+   }
+  },
+  {
+   "id": "FB-0252",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'export PNG ne garde que la tranche visible à l'écran, donc pour envoyer le planning à l'éditeur je multiplie les captures",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF de l'intégralité du Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.75
+   }
+  },
+  {
+   "id": "FB-0013",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Besoin : pouvoir déclarer qu'une tâche démarre à la fin d'une autre (lien fin vers début) et voir ce lien sur la frise",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Déclaration de liens de dépendance entre les tâches dans la vue Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.93
+   }
+  },
+  {
+   "id": "FB-0057",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "possible de relier les tags GitLab aux taches ?",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Liaison des tags GitLab aux tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.17
+   }
+  },
+  {
+   "id": "FB-0214",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "on ne peut pas y enregistrer le temps passé",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Saisie du temps passé par tâche",
+     "Calcul du total d'heures par épisode"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.57
+   }
+  },
+  {
+   "id": "FB-0014",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il serait utile de disposer d'un journal des actions d'administration exportable dans un format exploitable, CSV par exemple",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Journal des actions d'administration exportable (CSV)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.71
+   }
+  },
+  {
+   "id": "FB-0052",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faut la connexion via Okta et un provisioning SCIM",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Connexion via Okta",
+     "Provisioning SCIM"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.39
+   }
+  },
+  {
+   "id": "FB-0005",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "ajouter des informations structurées sur nos tâches, et pas les mêmes selon les projets",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Champs personnalisés par projet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.45
+   }
+  },
+  {
+   "id": "FB-0145",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il nous faut un engagement écrit",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Garantie d'hébergement des sauvegardes dans l'UE",
+     "Liste des sous-traitants avec pays d'établissement",
+     "Notification en cas d'ajout d'un nouveau sous-traitant"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.31
+   }
+  },
+  {
+   "id": "FB-0090",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.5,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "tout est passé correctement, cartes et pièces jointes comprises",
+    "kind": "praise",
+    "sentiment": 0.8,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.14
+   }
+  },
+  {
+   "id": "FB-0066",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "le canal est littéralement noyé et les infos importantes y disparaissent",
+    "kind": "ux",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.33
+   }
+  },
+  {
+   "id": "FB-0147",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "depuis la 4.12 plus aucun push sur android",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.12
+   }
+  },
+  {
+   "id": "FB-0072",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Serait-il possible d'exporter tout le planning en PDF, sur plusieurs pages",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0141",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "je ne trouve pas où ça se passe. Vous pouvez m'indiquer la marche à suivre ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.22
+   }
+  },
+  {
+   "id": "FB-0074",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Une répétition automatique éviterait ça",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.22
+   }
+  },
+  {
+   "id": "FB-0116",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Je crois que Cadenza calcule la vélocité, mais je ne trouve pas où elle s'affiche",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.36
+   }
+  },
+  {
+   "id": "FB-0227",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "exporter tout le Gantt d'un projet en PDF, sur plusieurs pages s'il le faut",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF complet du Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.55
+   }
+  },
+  {
+   "id": "FB-0039",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous manque un export du temps par projet",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export des heures par projet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.18
+   }
+  },
+  {
+   "id": "FB-0198",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "les coursiers sous Android ne voient une course que lorsqu'ils ouvrent l'application",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.39
+   }
+  },
+  {
+   "id": "FB-0091",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faudrait un journal d'audit que nous puissions exporter et remettre tel quel à un auditeur",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Journal d'audit exportable"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.76
+   }
+  },
+  {
+   "id": "FB-0178",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "un champ personnalisé serait plus propre",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [
+     "Champs personnalisés"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.14
+   }
+  },
+  {
+   "id": "FB-0056",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il faudrait que tout ce qui suit se décale tout seul",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Décalage automatique des tâches liées"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.23
+   }
+  },
+  {
+   "id": "FB-0176",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il me faut le gantt entier en pdf, sur plusieurs pages c'est ok",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.33
+   }
+  },
+  {
+   "id": "FB-0078",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un connecteur vers une instance GitLab auto-hébergée nous permettrait de lier MR et tâches",
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "feature_requests": [
+     "Connecteur GitLab self-hosted"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.55
+   }
+  },
+  {
+   "id": "FB-0125",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "est-ce que l'import ramène aussi les pièces jointes des cartes ou faut il les remettre à la main ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "FB-0193",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.5,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "import depuis trello nickel",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.91
+   }
+  },
+  {
+   "id": "FB-0042",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "une option pour les répéter svp ?",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.13
+   }
+  },
+  {
+   "id": "FB-0132",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Avec les doublons, plus personne ne lisait le canal",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.22
+   }
+  },
+  {
+   "id": "FB-0216",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "notre direction a gelé l'ouverture de nouveaux comptes Cadenza tant que les accès ne sont pas pilotés depuis Okta",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Connexion via Okta",
+     "Synchronisation des comptes via SCIM"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.83
+   }
+  },
+  {
+   "id": "FB-0256",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.5,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Depuis le passage en 4.12, plus aucune notification push sur Android",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.24
+   }
+  },
+  {
+   "id": "FB-0139",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "nos clients en régie demandent le détail des jours passés, on le reconstitue à la main",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Détail des jours passés pour la régie"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.52
+   }
+  },
+  {
+   "id": "FB-0262",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faudrait un export qui couvre tout le planning en gardant des jalons lisibles",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF ou image du Gantt complet",
+     "Lisibilité des jalons lors du zoom"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.75
+   }
+  },
+  {
+   "id": "FB-0134",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-ce que je peux la rendre obligatoire pour tout le monde depuis mon compte ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.29
+   }
+  },
+  {
+   "id": "FB-0183",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Passer à l'offre Team : quelques questions",
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.39
+   }
+  },
+  {
+   "id": "FB-0243",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Pourriez-vous ajouter une option pour qu'une tâche se répète automatiquement ?",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.51
+   }
+  },
+  {
+   "id": "FB-0184",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": null,
+   "error": "local: invalid structured output after one retry: Il faut exactement une analyse par retour, index 1 à 1. retour 1 : key_quote « il nous manque juste de pouvoir l'exporter pour elle » n'est pas un extrait du retour : copie un seul passage continu du texte, mot pour mot, sans le reformuler ni le couper par « … ».",
+   "call": {
+    "attempts": 2,
+    "seconds": 4.36
+   }
+  },
+  {
+   "id": "FB-0162",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Depuis la mise à jour 4.12, mon téléphone Android ne reçoit plus aucune notification push de Cadenza",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.43
+   }
+  },
+  {
+   "id": "FB-0098",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "pouvoir envoyer en même temps des attributs propres à l'article (référence SKU, prix de vente, catégorie, date de mise en ligne) dans des champs dédiés de la tâche, et les relire ensuite par l'API pour la synchro inverse",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Envoi d'attributs personnalisés via l'API publique",
+     "Lecture d'attributs personnalisés via l'API publique"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.49
+   }
+  },
+  {
+   "id": "FB-0217",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il exige un engagement écrit que nos données restent hébergées dans l'UE",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Engagement écrit sur l'hébergement des données dans l'UE"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.49
+   }
+  },
+  {
+   "id": "FB-0017",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "l'import trello de la 4.11 a récupéré tous nos tableaux de cours sans rien perdre, merci !",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.36
+   }
+  },
+  {
+   "id": "FB-0169",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Chaque nouvelle tâche produit systématiquement deux messages",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.17
+   }
+  },
+  {
+   "id": "FB-0175",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Attendu : un historique des droits et des actions des administrateurs, consultable pour la période écoulée",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Historique des droits et des actions des administrateurs"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.65
+   }
+  },
+  {
+   "id": "FB-0089",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "sans provisioning SCIM, les comptes de ceux qui quittent Clinalys restent actifs tant qu'on ne les ferme pas à la main",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Provisioning SCIM",
+     "SSO"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.64
+   }
+  },
+  {
+   "id": "FB-0077",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce dont nous avons besoin : pouvoir lier deux tâches dans la vue Gantt, de la fin de l'une au début de la suivante, avec une flèche visible sur la frise",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Liaison de tâches avec flèches de dépendance dans la vue Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.37
+   }
+  },
+  {
+   "id": "FB-0133",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "une version gitlab svp",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Intégration GitLab"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.11
+   }
+  },
+  {
+   "id": "FB-0102",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Pouvoir suivre le temps passé par tâche, donc par plan ou par séquence, rendrait la régie beaucoup plus simple à justifier",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Suivi du temps passé par tâche"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.62
+   }
+  },
+  {
+   "id": "FB-0204",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Pour nos clients il faudrait toute la campagne, avec des jalons qu'on arrive à lire",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.44
+   }
+  },
+  {
+   "id": "FB-0085",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-ce qu'on peut le faire directement en glissant la tâche d'un jour à l'autre dans le calendrier ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.45
+   }
+  },
+  {
+   "id": "FB-0267",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "rien du tout. Ils ne découvrent la course que quand ils ouvrent l'appli d'eux-mêmes",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.68
+   }
+  },
+  {
+   "id": "FB-0106",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "on les ressaisit à chaque fois",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.25
+   }
+  },
+  {
+   "id": "FB-0263",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.5,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il faut pouvoir l'exporter proprement",
+    "kind": "feature_request",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.28
+   }
+  },
+  {
+   "id": "FB-0115",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "On détourne les étiquettes pour marquer le palier client",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Gestion des paliers clients"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.31
+   }
+  },
+  {
+   "id": "FB-0051",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 1.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Je tenais à vous écrire pour vous remercier",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.25
+   }
+  },
+  {
+   "id": "FB-0094",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Les messages en double finissaient par noyer le canal de l'équipe produit",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.39
+   }
+  },
+  {
+   "id": "FB-0200",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "un chronomètre sur chaque tâche",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Chronomètre sur les tâches",
+     "Cumul du temps par tâche"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.42
+   }
+  },
+  {
+   "id": "FB-0154",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Encore une pose loupée à cause des notifs Android",
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.15
+   }
+  },
+  {
+   "id": "FB-0080",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Cadenza ne conserve pas ces informations de façon consultable, et encore moins exportable",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Piste d'audit des actions d'administration",
+     "Export CSV des logs d'audit",
+     "Conservation longue des logs"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.08
+   }
+  },
+  {
+   "id": "FB-0187",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "toujours pas d'export pdf du gantt complet ?",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.2
+   }
+  },
+  {
+   "id": "FB-0148",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-ce que chacun peut couper ce résumé de son côté, dans ses préférences ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.26
+   }
+  },
+  {
+   "id": "FB-0180",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "le sujet de l'authentification unique n'avance pas et je commence à manquer de réponses à donner en interne",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "SSO SAML"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.78
+   }
+  },
+  {
+   "id": "FB-0096",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "je voudrais mettre à jour l'adresse de facturation sur nos prochaines factures Cadenza",
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.37
+   }
+  },
+  {
+   "id": "FB-0114",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Comme la tâche n'est pas générée automatiquement, elle a été oubliée pour un groupe entier",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.58
+   }
+  },
+  {
+   "id": "FB-0111",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "je dois reprendre une à une toutes les tâches qui suivent pour les décaler à la main",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Décalage automatique des tâches via les jalons du Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.66
+   }
+  },
+  {
+   "id": "FB-0223",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il nous faudrait le même lien côté merge requests GitLab",
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [
+     "Lien entre tâches et merge requests GitLab"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.26
+   }
+  },
+  {
+   "id": "FB-0270",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faudrait un export du Gantt complet où ces jalons restent lisibles",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.39
+   }
+  },
+  {
+   "id": "FB-0166",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "toujours aucune notif. par mail ça arrive, sur le tel non",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.11
+   }
+  },
+  {
+   "id": "FB-0205",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "si les champs persos arrivent, pensez au filtre + export csv dessus svp",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Filtre sur les champs personnalisés",
+     "Export CSV des champs personnalisés"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.5
+   }
+  },
+  {
+   "id": "FB-0109",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Nous souhaiterions ajouter, par avenant, un engagement d'hébergement des données dans l'Union européenne",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Engagement d'hébergement des données dans l'Union européenne"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.67
+   }
+  },
+  {
+   "id": "FB-0037",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "les pièces jointes des cartes Trello sont-elles reprises aussi",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.04
+   }
+  },
+  {
+   "id": "FB-0083",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 1.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un grand merci pour la vue calendrier de la 4.10 !",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.19
+   }
+  },
+  {
+   "id": "FB-0104",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Le principe nous plaît : quand une tâche bouge dans Cadenza, l'équipe le voit passer dans son canal. Mais en pratique, la moindre modification déclenche un nouveau message",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.84
+   }
+  },
+  {
+   "id": "FB-0088",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Besoin : pouvoir déclarer le temps passé sur une tâche",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Saisie du temps passé sur les tâches",
+     "Bouton démarrer/arrêter pour le suivi du temps"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.67
+   }
+  },
+  {
+   "id": "FB-0245",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "pouvoir partir du Gantt de Cadenza et l'envoyer tel quel au client, dans un format qu'il lit sans formation",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export du Gantt dans un format simple pour les non-utilisateurs"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.83
+   }
+  },
+  {
+   "id": "FB-0218",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "nous les recréons encore à la main",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Gestion des convocations",
+     "Réservation de salles",
+     "Questionnaires de fin de session"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.44
+   }
+  },
+  {
+   "id": "FB-0247",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "nous aurions besoin :\n- d'un enregistrement des actions des administrateurs (gestion des membres, des rôles, des paramètres de l'espace) ;\n- d'une consultation de ces traces par nos équipes sécurité",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Journal d'audit des actions administrateurs",
+     "Interface de consultation des traces de sécurité"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.51
+   }
+  },
+  {
+   "id": "FB-0232",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Cadenza ne propose pas de provisioning SCIM",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Provisioning SCIM",
+     "Gestion automatique du cycle de vie des comptes via annuaire"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.9
+   }
+  },
+  {
+   "id": "FB-0264",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Aucune alerte sur son Android au moment de l'affectation",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.27
+   }
+  },
+  {
+   "id": "FB-0129",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'export PNG ne prend que la portion de Gantt affichée. Pour un chantier complet, de l'esquisse à la réception, il faudrait un PDF de toute la frise, sur plusieurs pages au besoin",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF complet du Gantt sur plusieurs pages"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.89
+   }
+  },
+  {
+   "id": "FB-0092",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "comment exporter en CSV uniquement cette liste filtrée ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.45
+   }
+  },
+  {
+   "id": "FB-0041",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "pouvoir indiquer qu'une tâche commence quand une autre se termine (lien fin vers début) et voir ce lien directement dans le Gantt",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Liens de dépendance entre les tâches dans le Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.87
+   }
+  },
+  {
+   "id": "FB-0153",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "un connecteur capable de se brancher sur une instance GitLab auto-hébergée, pas seulement sur un service en ligne",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Connecteur GitLab auto-hébergé",
+     "Lien entre tâches Cadenza et code GitLab"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.85
+   }
+  },
+  {
+   "id": "FB-0258",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "l'équipe n'a toujours nulle part où noter ses heures dans Cadenza",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Saisie du temps passé dans les tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0144",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "pouvoir remplir ces champs par l'API publique",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Remplissage de champs personnalisés via l'API publique"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.31
+   }
+  },
+  {
+   "id": "FB-0226",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 1.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Les mentions @ dans les commentaires, c'est génial !",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.15
+   }
+  },
+  {
+   "id": "FB-0124",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Slack reçoit deux messages : un à la création, un autre juste après à la mise à jour",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.33
+   }
+  },
+  {
+   "id": "FB-0151",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.7,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "pb de notif android : les chauffeurs voient leur tournée que s'ils ouvrent l'appli",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.27
+   }
+  },
+  {
+   "id": "FB-0253",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il nous faut une vraie solution",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.22
+   }
+  },
+  {
+   "id": "FB-0269",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Je pensais la trouver dans l'espace de travail, mais je sais pas trop où regarder",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.34
+   }
+  },
+  {
+   "id": "FB-0173",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un modèle de tâche périodique nous ferait gagner un temps précieux",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Modèle de tâche périodique"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.32
+   }
+  },
+  {
+   "id": "FB-0065",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Nous ne trouvons dans Cadenza aucun moyen de savoir qui a ajouté ou retiré un membre de notre espace, ni qui a modifié le rôle d'un utilisateur",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Historique des modifications des droits d'accès",
+     "Journal d'audit des rôles et membres"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.02
+   }
+  },
+  {
+   "id": "FB-0221",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un export complet du Gantt nous éviterait ce travail",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export complet du Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.27
+   }
+  },
+  {
+   "id": "FB-0273",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "si je l'importe dans Cadenza les photos et fichiers joints aux cartes suivent ou pas ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.18
+   }
+  },
+  {
+   "id": "FB-0152",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "nous avons besoin que cela change : nos collaborateurs doivent pouvoir se connecter via Okta",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Authentification SAML / Fédération d'identité Okta"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.58
+   }
+  },
+  {
+   "id": "FB-0231",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "les chauffeurs sur Android ne sont pas prévenus",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.12
+   }
+  },
+  {
+   "id": "FB-0025",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Si on pouvait avoir une feuille de temps intégrée, ou au moins saisir les heures sur les tâches, on arrêterait la double saisie",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Feuille de temps intégrée",
+     "Saisie des heures sur les tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.88
+   }
+  },
+  {
+   "id": "FB-0093",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "besoin de tâches planifiées à intervalle régulier",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.23
+   }
+  },
+  {
+   "id": "FB-0195",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il me faudrait tout le Gantt en PDF, même sur plusieurs pages",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0053",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Besoin : pouvoir définir, projet par projet, des champs typés sur les tâches",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Champs personnalisés par projet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.49
+   }
+  },
+  {
+   "id": "FB-0075",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faut donc un engagement écrit d'hébergement dans l'UE, et rapidement",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "feature_requests": [
+     "Engagement écrit d'hébergement des données dans l'UE"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.74
+   }
+  },
+  {
+   "id": "FB-0103",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.5,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "le résumé quotidien par mail est bien pratique",
+    "kind": "praise",
+    "sentiment": 0.7,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.96
+   }
+  },
+  {
+   "id": "FB-0010",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "chaque tâche créée apparaît deux fois dans notre canal slack",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.03
+   }
+  },
+  {
+   "id": "FB-0238",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Sans lien fin-début entre les tâches, le planning ment",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Liens de dépendance entre les tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.31
+   }
+  },
+  {
+   "id": "FB-0036",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un équivalent pour GitLab est-il envisagé, même plus tard ?",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Intégration GitLab"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0040",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-ce qu'on peut l'imposer pour tout l'espace de travail, ou chacun doit-il l'activer de son côté ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0239",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Sur mon Android, je ne vois les tâches qu'on m'assigne qu'en ouvrant l'appli",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.36
+   }
+  },
+  {
+   "id": "FB-0112",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "un export pdf du gantt complet (meme sur plusieurs pages)",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.26
+   }
+  },
+  {
+   "id": "FB-0113",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "est-ce qu'on pourra un jour exporter les heures par projet ?",
+    "kind": "feature_request",
+    "sentiment": 0.3,
+    "urgency": 1,
+    "feature_requests": [
+     "Export des heures par projet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.22
+   }
+  },
+  {
+   "id": "FB-0257",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "on refait tout a la main",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Journal d'audit des droits d'accès"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.16
+   }
+  },
+  {
+   "id": "FB-0254",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Notre besoin est pourtant classique : brancher Cadenza sur notre annuaire Okta",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Authentification SSO SAML (Okta)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.69
+   }
+  },
+  {
+   "id": "FB-0020",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-ce que vous pourriez me la renvoyer en PDF, ou m'indiquer où la télécharger ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.37
+   }
+  },
+  {
+   "id": "FB-0161",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "il faut tout recréer à la main",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.38
+   }
+  },
+  {
+   "id": "FB-0026",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Comme je ne peux rien leur transmettre directement depuis la vue Gantt, je recopie le rétroplanning dans PowerPoint",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.61
+   }
+  },
+  {
+   "id": "FB-0236",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "aucun push sur les téléphones Android des coursiers",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.22
+   }
+  },
+  {
+   "id": "FB-0064",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un vrai champ structuré nous aiderait beaucoup",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Champs personnalisés structurés"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.34
+   }
+  },
+  {
+   "id": "FB-0007",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Comment exporter seulement les tâches filtrées ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "FB-0069",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "saluer la réactivité de votre support",
+    "kind": "praise",
+    "sentiment": 0.8,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "FB-0029",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Avec les messages en double, plus personne ne lit le canal Cadenza dans Slack",
+    "kind": "ux",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.18
+   }
+  },
+  {
+   "id": "FB-0131",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous faut un export complet du Gantt, prêt à envoyer",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export complet du Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "FB-0158",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "l'idéal serait que tout ce qui suit se décale tout seul quand un jalon glisse",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Décalage automatique des tâches liées lors du déplacement d'un jalon"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.74
+   }
+  },
+  {
+   "id": "FB-0012",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Besoin : pouvoir relier nos tâches Cadenza à ce GitLab",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Intégration GitLab auto-hébergé",
+     "Affichage branche et merge request dans les tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.68
+   }
+  },
+  {
+   "id": "FB-0002",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "rien ne permet d'y noter le temps passé sur une tâche",
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "feature_requests": [
+     "Saisie du temps passé par tâche"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "FB-0189",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "toujours aucune notif push",
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.04
+   }
+  },
+  {
+   "id": "FB-0063",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "taches qui se répètent pour nos clôtures mensuelles",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.19
+   }
+  },
+  {
+   "id": "FB-0182",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Cadenza ne garde aucune trace des ajouts, des retraits ou des changement de rôle",
+    "kind": "feature_request",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "feature_requests": [
+     "Journal d'audit des changements de rôles"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 2,
+    "seconds": 4.94
+   }
+  },
+  {
+   "id": "FB-0086",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "un export direct du Gantt nous débloquerait",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export direct du Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.26
+   }
+  },
+  {
+   "id": "FB-0241",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Est-ce que Cadenza le permet sur l'offre gratuite ?",
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.42
+   }
+  },
+  {
+   "id": "FB-0128",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "me demande où en est l'authentification unique",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 3,
+    "feature_requests": [
+     "SSO (authentification unique)"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.24
+   }
+  },
+  {
+   "id": "FB-0126",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "+1, avec la possibilité de filtrer sur ces champs et de les retrouver dans l'export CSV",
+    "kind": "feature_request",
+    "sentiment": 0.5,
+    "urgency": 1,
+    "feature_requests": [
+     "Filtrage sur les champs personnalisés",
+     "Inclusion des champs personnalisés dans l'export CSV"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.62
+   }
+  },
+  {
+   "id": "FB-0008",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "si vous pouvez vous engager contractuellement à un hébergement exclusivement dans l'Union européenne",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Engagement contractuel pour un hébergement des données exclusivement dans l'Union européenne"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.83
+   }
+  },
+  {
+   "id": "FB-0120",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Merci pour les mentions @ dans les commentaires",
+    "kind": "praise",
+    "sentiment": 0.8,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.2
+   }
+  },
+  {
+   "id": "FB-0229",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "chaque ticket de build apparaît encore deux fois dans le canal",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.12
+   }
+  },
+  {
+   "id": "FB-0185",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "sur nos téléphones Android, Cadenza ne nous prévient plus de rien",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.47
+   }
+  },
+  {
+   "id": "FB-0271",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "un PDF du Gantt complet, sur plusieurs pages s'il faut",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.42
+   }
+  },
+  {
+   "id": "FB-0054",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "pas moyen de suivre les heures de studio par episode pr facturer nos clients en régie",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Suivi du temps par épisode pour facturation"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.34
+   }
+  },
+  {
+   "id": "FB-0050",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Je ne trouve pas l'option dans l'administration : est-ce que je peux le faire moi-même, ou faut-il passer par vous ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.72
+   }
+  },
+  {
+   "id": "FB-0149",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Nous attendons cette fonctionnalité depuis longtemps",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.2
+   }
+  },
+  {
+   "id": "FB-0163",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Comment modifier son rôle dans l'espace de travail ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.11
+   }
+  },
+  {
+   "id": "FB-0143",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "L'export en image ne reprend que la partie de la frise visible à l'écran",
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF ou format complet de la vue Gantt",
+     "Export de la vue Gantt couvrant l'intégralité du planning"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.16
+   }
+  },
+  {
+   "id": "FB-0095",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "que les tâches qui attendent un composant soient liées à sa réception, pour voir immédiatement ce que le retard entraîne",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Liaison de dépendance entre tâches et jalons/réception de composants"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.8
+   }
+  },
+  {
+   "id": "FB-0190",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Serait-il possible de rattacher une merge request ou un commit à la tâche Cadenza correspondante",
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [
+     "Liaison de merge requests GitLab aux tâches",
+     "Liaison de commits GitLab aux tâches"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.7
+   }
+  },
+  {
+   "id": "FB-0207",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.9,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "depuis la 4.12, aucune notification push n'arrive sur Android",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.42
+   }
+  },
+  {
+   "id": "FB-0127",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Ce qu'il nous faudrait : un journal des actions d'administration que nous puissions exporter (en CSV), sur une période choisie, et transmettre tel quel à l'auditeur",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export CSV du journal des actions d'administration",
+     "Journal d'audit"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.2
+   }
+  },
+  {
+   "id": "FB-0028",
+   "theme": "sso_saml",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Pas de provisioning SCIM côté Cadenza",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Provisioning SCIM"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.16
+   }
+  },
+  {
+   "id": "FB-0027",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il nous manque de quoi stocker des infos propres à notre métier, comme la référence SKU ou la saison, et surtout de pouvoir les exploiter",
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "feature_requests": [
+     "Champs personnalisés pour les tâches",
+     "Filtrage par champs personnalisés",
+     "Export CSV incluant les champs personnalisés"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 3.0
+   }
+  },
+  {
+   "id": "FB-0032",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 1.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "C'est le genre de petite fonctionnalité qui fait gagner un temps fou",
+    "kind": "praise",
+    "sentiment": 0.9,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.33
+   }
+  },
+  {
+   "id": "FB-0142",
+   "theme": "slack_duplicates",
+   "gold": {
+    "kind": "ux",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "le canal client est noyé, on ne voit plus rien",
+    "kind": "ux",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.2
+   }
+  },
+  {
+   "id": "FB-0194",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Il faudrait que ces étapes restent bien lisibles dans ce que nous pouvons extraire de la vue Gantt pour le leur transmettre",
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "feature_requests": [
+     "Extraction sélective des jalons depuis la vue Gantt"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.79
+   }
+  },
+  {
+   "id": "FB-0160",
+   "theme": "time_tracking",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Le tableur des heures qu'on tient à côté de Cadenza est rarement a jour, et le rapprocher des tâches à chaque fin de jalon est une corvée",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Gestion des feuilles de temps / suivi des heures"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.73
+   }
+  },
+  {
+   "id": "FB-0084",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "dans l'appli rien ne permet de dire qu'une tâche revient",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Tâches récurrentes"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.43
+   }
+  },
+  {
+   "id": "FB-0045",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "comment on active le résumé quotidien par mail ?",
+    "kind": "question",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.99
+   }
+  },
+  {
+   "id": "FB-0225",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "toujours pas de push sur android",
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "feature_requests": [],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "FB-0156",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "key_quote": "Un export PDF du Gantt complet, même découpé en plusieurs pages, ça nous sauverait",
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "feature_requests": [
+     "Export PDF du Gantt complet"
+    ],
+    "suspicious_instruction": false
+   },
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.45
+   }
+  }
+ ]
+}

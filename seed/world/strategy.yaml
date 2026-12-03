@@ -44,6 +44,45 @@ delivery:
   sprint_capacity_points: 40      # deux équipes, vélocité moyenne observée
   squads: 2
 
+# Règles de scoring (T5.1), lues par api/app/domain/scoring.py. Le modèle choisit un niveau d'Impact avec la
+# grille ci-dessous et propose une catégorie MoSCoW ; le code calcule tout le reste (règle 1 : le LLM lit et écrit,
+# le code calcule). Les formules sont documentées dans le module et sur la page « Arbitrer les priorités ».
+scoring:
+  impact_scale:                     # de la plus faible à la plus forte ; valeurs RICE classiques
+    - level: minimal
+      value: 0.25
+      label: Minimal
+      rubric: Effet marginal ou cosmétique, que les clients concernés remarqueront à peine.
+    - level: low
+      value: 0.5
+      label: Faible
+      rubric: Confort d'usage ; un contournement simple existe et les clients s'en accommodent.
+    - level: medium
+      value: 1
+      label: Moyen
+      rubric: Améliore nettement un usage existant pour les clients concernés, sans toucher un OKR.
+    - level: high
+      value: 2
+      label: Fort
+      rubric: Lève une douleur forte et récurrente dans un usage clé, ou sert un OKR sans le débloquer à lui seul.
+    - level: massive
+      value: 3
+      label: Massif
+      rubric: >
+        Débloque directement un OKR du semestre (signature ou renouvellement Enterprise, churn TPE / PME)
+        ou lève un blocage qui empêche les clients concernés d'utiliser Cadenza.
+  confidence:                       # 3 critères remplis → high, 2 → medium, 0 ou 1 → low
+    min_items: 5                    # volume : au moins 5 retours retenus
+    min_channels: 2                 # diversité : au moins 2 canaux distincts
+    min_agreement: 0.7              # accord : 70 % des retours du même côté (les neutres comptent des deux)
+    neutral_band: 0.2               # |sentiment| <= 0,2 = neutre
+    values: { low: 0.5, medium: 0.8, high: 1.0 }
+  effort_tshirt_points: { XS: 1, S: 2, M: 5, L: 8, XL: 13 }   # estimation en taille de t-shirt → points
+  moscow:                           # parts cumulées de la capacité (D9, règle DSDM)
+    must: 0.6                       # Must <= 60 %
+    should: 0.8                     # Must + Should <= 80 %
+    could: 1.0                      # Must + Should + Could <= 100 %, le reste en Won't
+
 principles:
   - Un bug qui casse un usage existant passe avant une nouvelle fonctionnalité.
   - Une demande portée par un seul client ne se priorise pas sans preuve d'un besoin plus large.

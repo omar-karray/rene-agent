@@ -5,18 +5,18 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 UV_SCRIPT := uv run --quiet --script
-PROVIDER ?= local
 WAIT_TIMEOUT ?= 900
 # Read one key from .env without `include .env` (values may hold characters make would interpret).
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check \
+.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check \
         up down restart ps logs build \
+        migrate db-check embeddings-pull \
         plane-password \
-        test lint docs docs-build docs-lint docs-deploy \
+        test lint lint-api lint-web docs docs-build docs-lint docs-deploy \
         cadenza cadenza-build cadenza-deploy \
-        seed e2e eval demo-bake demo-reset \
+        seed ingest analyze studio e2e eval demo-bake demo-reset \
         clean nuke
 
 define todo
@@ -31,10 +31,12 @@ help: ## List targets by section
 
 ##@ Setup (a reviewer runs `make setup` once after git clone)
 
-setup: ## Everything, idempotent: prereqs, env + up, wait, bootstrap, status
+setup: ## Everything, idempotent: prereqs, env + up, wait, migrate, embedding model, bootstrap, status
 	@$(MAKE) --no-print-directory prereqs
 	@$(MAKE) --no-print-directory up
 	@$(MAKE) --no-print-directory wait
+	@$(MAKE) --no-print-directory migrate
+	@$(MAKE) --no-print-directory embeddings-pull
 	@$(MAKE) --no-print-directory bootstrap
 	@$(MAKE) --no-print-directory status
 
@@ -79,6 +81,21 @@ logs: ## Follow logs (make logs S=copilot-api)
 build: ## Build our images
 	$(COMPOSE) build
 
+##@ Database and embeddings (run inside copilot-api)
+
+# Explicit, never at container start: a failed migration stops this command with its error instead of
+# looping the API, and a restored demo dump is never migrated behind the PO's back (app/db/migrate.py).
+migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables (idempotent; run after a pull)
+	$(COMPOSE) exec copilot-api python -m app.db.migrate
+
+# The only step that downloads the model (~1.2 GB into the copilot-models volume); the API then loads it
+# from the volume only, so the demo never waits on the network. Run by `make setup`.
+embeddings-pull: ## Download the embedding model once into the copilot-models volume, then time it
+	$(COMPOSE) exec copilot-api python -m app.core.embeddings pull
+
+db-check: ## Schema at head and in sync, vector insert + nearest neighbours, checkpoint round trip, embedding timings
+	$(COMPOSE) exec copilot-api python -m app.db.check
+
 ##@ Plane
 
 plane-password: ## Set the Plane admin password interactively (Plane's reset_password)
@@ -94,16 +111,27 @@ llm-check: ## From inside copilot-api: health of every provider + one real struc
 storage-check: ## From inside copilot-api: health of both storage backends + a put/get/list/delete round trip
 	$(COMPOSE) exec copilot-api python -m app.core.storage
 
+connectors-check: ## From inside copilot-api: read-only round of the Plane and Mailpit clients
+	$(COMPOSE) exec copilot-api python -m app.connectors
+
 ##@ Development
 
 test: ## Unit + graph tests, offline
 	cd api && uv run pytest
 
-lint: ## ruff (api + scripts + infra), mypy, eslint, tsc, docs lint (docs site + Cadenza wiki)
-	cd api && uv run ruff check . ../scripts ../infra && uv run ruff format --check . ../scripts ../infra && uv run mypy
-	cd web && pnpm lint && pnpm typecheck
+# CI (.github/workflows/ci.yml) calls these same targets, one job per part, so local and CI cannot diverge.
+lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (docs site + Cadenza wiki)
+	@$(MAKE) --no-print-directory lint-api
+	@$(MAKE) --no-print-directory lint-web
 	@$(MAKE) --no-print-directory docs-lint
 	@$(MAKE) --no-print-directory cadenza-build
+
+lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + evals/run.py)
+	cd api && uv run ruff check . ../scripts ../infra ../evals && uv run ruff format --check . ../scripts ../infra ../evals
+	cd api && uv run mypy && uv run mypy ../evals/run.py
+
+lint-web: ## eslint + tsc (web)
+	cd web && pnpm lint && pnpm typecheck
 
 ##@ Docs site (public, French: docs/site, Astro Starlight; deployed by Workers Builds, see docs/site/README.md)
 
@@ -144,14 +172,34 @@ cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint
 
 ##@ Data and demo
 
-seed: ## Seed Mailpit, Plane, storage
-	$(call todo,T2.3)
+seed: ## Load the Cadenza dataset into accounts, storage, Mailpit and Plane (idempotent; make seed T=plane for one)
+	$(COMPOSE) exec copilot-api python -m app.seed.load $(T)
+
+ingest: ## Run the ingest graph: the four channels into the feedback table (idempotent; same as POST /ingest/run)
+	$(COMPOSE) exec copilot-api python -m app.graphs.ingest
+
+analyze: ## Run the analyze graph on the active model: extract, embed, cluster, name themes (idempotent)
+	$(COMPOSE) exec copilot-api python -m app.graphs.analyze
+
+# LangGraph Studio (TC.5): the dev server runs inside copilot-api (same code, network, models volume), reached
+# at http://localhost through Traefik (127.0.0.1 only; the host Studio accepts by default). Its packages
+# (`studio` dependency group) are not in the image: the first step installs them into the running container
+# (again after each rebuild) and makes
+# the server's state folder `/app/.langgraph_api` writable for the runtime user. No data
+# leaves the machine: tracing and CLI analytics are off for this process. Ctrl-C stops it.
+studio: ## LangGraph Studio, local: open https://smith.langchain.com/studio/?baseUrl=http://localhost (no tracing)
+	$(COMPOSE) exec -u root copilot-api sh -c 'uv sync --locked --inexact --no-dev --group studio --no-install-project \
+		&& install -d -o copilot /app/.langgraph_api'
+	$(COMPOSE) exec -e LANGSMITH_TRACING=false -e LANGGRAPH_CLI_NO_ANALYTICS=1 copilot-api \
+		langgraph dev --config langgraph.json --host 0.0.0.0 --port 2024 --no-browser --no-reload
 
 e2e: ## Full pipeline against the running stack
 	$(call todo,T9.2)
 
-eval: ## LLM evals: make eval PROVIDER=local|mistral
-	$(call todo,T9.1)
+eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]
+	@test -n "$(PROVIDER)" || { echo "usage: make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]"; exit 2; }
+	cd api && PYTHONPATH=. uv run python ../evals/run.py --provider $(PROVIDER) \
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(BATCH),--batch-size $(BATCH))
 
 demo-bake: ## Snapshot the current state as the golden demo state
 	$(call todo,T9.4)

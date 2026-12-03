@@ -61,3 +61,18 @@ def test_integrity_check_reports_missing_persona(world: World) -> None:
     broken = world.model_copy(update={"personas": world.personas[:-1]})
 
     assert any("personas" in e for e in check_integrity(broken))
+
+
+def test_integrity_check_reports_scoring_rules_outside_d9_and_fibonacci(world: World) -> None:
+    scoring = world.strategy.scoring
+    loose = scoring.model_copy(
+        update={
+            "moscow": scoring.moscow.model_copy(update={"must": 0.7}),
+            "effort_tshirt_points": {**scoring.effort_tshirt_points, "M": 4},
+        }
+    )
+    broken = world.model_copy(update={"strategy": world.strategy.model_copy(update={"scoring": loose})})
+
+    errors = check_integrity(broken)
+    assert any("D9" in e for e in errors)
+    assert any("T-shirt M" in e for e in errors)

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://langgra.ph/schema.json",
+  "dependencies": ["."],
+  "graphs": {
+    "ingest": "./app/studio.py:ingest",
+    "analyze": "./app/studio.py:analyze"
+  },
+  "python_version": "3.12"
+}

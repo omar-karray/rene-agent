@@ -176,6 +176,36 @@ async def test_two_invalid_answers_raise_output_error() -> None:
     assert len(model.calls) == 2
 
 
+async def test_a_failed_code_check_spends_the_single_retry_with_its_message() -> None:
+    def no_bug(verdict: Verdict) -> Verdict:
+        if verdict.kind == "bug":
+            raise ValueError("kind: pas de bug dans ce texte")
+        return verdict
+
+    model = ScriptedModel([ok("bug"), ok("feature_request")])
+
+    result = await client_with(model).structured(Verdict, MESSAGES, check=no_bug)
+
+    assert (result.value.kind, result.attempts) == ("feature_request", 2)
+    assert "pas de bug dans ce texte" in str(model.calls[1][-1].content)
+
+
+async def test_a_check_can_normalise_the_value_and_a_second_failure_raises() -> None:
+    model = ScriptedModel([ok("bug")])
+    result = await client_with(model).structured(
+        Verdict, MESSAGES, check=lambda v: Verdict(kind="feature_request")
+    )
+    assert result.value.kind == "feature_request"
+
+    def refuse(verdict: Verdict) -> Verdict:
+        raise ValueError("toujours faux")
+
+    model = ScriptedModel([ok(), ok()])
+    with pytest.raises(LLMOutputError, match="toujours faux"):
+        await client_with(model).structured(Verdict, MESSAGES, check=refuse)
+    assert len(model.calls) == 2
+
+
 async def test_transport_error_is_unavailable_and_not_retried() -> None:
     model = ScriptedModel([httpx.ConnectError("no route to host")])
 

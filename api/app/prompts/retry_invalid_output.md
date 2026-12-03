@@ -1,4 +1,4 @@
-Ta réponse précédente ne respectait pas le schéma demandé.
+Ta réponse précédente ne respectait pas le schéma ou les règles demandées.
 
 Erreur de validation :
 {error}

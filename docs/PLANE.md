@@ -19,7 +19,26 @@ It runs inside the unified compose stack (`plane-*` services) behind Traefik at 
 | Instance e-mail | `InstanceConfiguration` rows (`ENABLE_SMTP`, `EMAIL_*`, password encrypted), read at send time | Set to Mailpit by `make bootstrap` |
 | Rate limit | `API_KEY_RATE_LIMIT`, default `60/minute`, configurable | Raised to `300/minute` (`PLANE_API_RATE_LIMIT`) for seeding |
 | Storage | Uploads use presigned **POST** (not supported by R2); `create_bucket` creates `uploads` at boot | Our shared silo, aliased `plane-minio`; uploads work (ADR-023) |
-| Backdating | `created_at` is `auto_now_add=True` (`TimeAuditModel`): a value sent through the API is silently ignored | Measured by `scripts/spike_plane.py` (fails); seeding approach pending (T2.3) |
+| Backdating | `created_at` is `auto_now_add=True` (`TimeAuditModel`): a value sent through the API is silently ignored | Measured by `scripts/spike_plane.py` (fails); dates live in our database (owner decision, T2.3) |
+
+## Facts established by T3.1 (`PlaneClient`, recorded in `api/tests/fixtures/plane/`)
+
+| Topic | Fact | Consequence for PO Copilot |
+|---|---|---|
+| Pagination | Lists are cursor-paginated: `per_page`, `cursor`, answer `next_page_results` + `next_cursor` | `PlaneClient._all` follows the cursors |
+| External ids | A work-item list filtered by `external_source` + `external_id` returns **that one item** (not a page), 404 if none | `find_work_item`: our idempotency handle for seeding and the push |
+| Duplicates | Creating with a taken external id answers 409 `{"error", "id"}` | `PlaneConflict.existing_id` |
+| Intake | `external_source` / `external_id` are ignored on intake create | `create_intake_item` PATCHes them on the intake's work item afterwards |
+| Intake detail | `issue_detail.state` is the whole state object (`group: triage`), where lists send its id | Normalised to the id in `WorkItem` |
+| Comments | Carry `external_source` / `external_id` | Seeded comments are idempotent too |
+| Rate limit | 429 with `X-RateLimit-Reset` (epoch seconds) and `X-RateLimit-Remaining` | Wait for the reset (1-60 s), at most two waits |
+| Pages | No pages endpoint in the public API (404) | The Cadenza wiki stays in `seed/docs`, read as files |
+| Intake sender (T2.3) | `source` / `source_email` are ignored on intake create (always `IN_APP`, `None`); a comment's actor is the API key's user | Sender and date travel on a fixed first line, `<p>De : Name &lt;email&gt; · 2026-11-02 09:30+01:00</p>` (`app/connectors/relay.py`); ingestion stores the date in our database |
+| Stored HTML (T2.3) | Intake and comment HTML come back verbatim; a work item's `description_html` comes back wrapped in `<div>`; `description_stripped` drops paragraph breaks | Ingestion parses the HTML (`parse_relayed`), never the stripped text |
+| Blank description (T2.3) | `description_html: ""` on create answers 400 | `NewWorkItem` sends `<p></p>`, Plane's own empty value |
+| Pending intake (T2.3) | Not in the work-item list, and `GET work-items/{id}` answers 404; the intake list's `issue_detail` carries the external id | Seeding reads both lists once instead of one lookup per item |
+| Ingest keys (T3.2) | Intake and comment ids are stable UUIDs; there is no project-wide comment list | `source_ref` = intake id / comment id; comments are read one work item at a time (25 calls for CAD) |
+| Ingest dates (T3.2) | Spot-check: intake `9ff33d5d…` has `created_at` 2026-12-03T16:57Z (seeding), its relay line says `2026-10-07 15:18+02:00` | `feedback.received_at` = the relay date (stored 2026-10-07 13:18 UTC); `created_at` only when there is no relay line |
 
 ## First-run setup: automated by `make bootstrap`
 
@@ -74,5 +93,6 @@ Test path: `docker compose exec plane-api python manage.py test_email someone@ca
 ### Backdating
 
 The spike's two backdating checks fail by design of Plane: `created_at` is `auto_now_add=True` (`TimeAuditModel`), so
-the REST API silently ignores a `created_at` sent on create. How seeded history gets its dates is an open decision
-for T2.3 (owner).
+the REST API silently ignores a `created_at` sent on create. Owner decision (T2.3): Plane keeps its own
+`created_at`; a relayed ticket or comment carries when the customer wrote it on its first line
+(`De : Name <email> · 2026-11-02 09:30+01:00`), and ingestion stores that date in our database.

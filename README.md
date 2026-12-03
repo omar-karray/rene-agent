@@ -1,5 +1,7 @@
 # PO Copilot
 
+[![CI](https://github.com/omar-karray/thiga-po-copilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omar-karray/thiga-po-copilot/actions/workflows/ci.yml)
+
 An AI agent that helps the Product Owner of a SaaS **understand** multichannel customer feedback, **decide** priorities
 (RICE / MoSCoW) and **formalize** user stories, then push them to Plane **after human approval**.
 Built for the Thiga *AI Product Builder* technical test.
@@ -39,6 +41,11 @@ set without showing values. The LLM keys (`LMSTUDIO_*`, `MISTRAL_*`) are filled 
 Useful targets (`make help` lists them all): `make status` · `make logs S=plane-api` · `make down` (keeps data) ·
 `make plane-password` · `make test` · `make lint` · `make clean` (caches only) · `make nuke` (deletes all data, asks
 first).
+
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): on every push and pull request, three parallel jobs
+run the same make targets as above, offline, with no secrets: `api` (`make lint-api`, `make test`), `web`
+(`make lint-web`), `docs` (`make docs-lint`, `make cadenza-build`). `make e2e` and `make eval` need the stack and
+an LLM, so they stay local.
 
 ## Repository layout
 
