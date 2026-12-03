@@ -1,0 +1,145 @@
+/**
+ * The health contracts of copilot-api and how the product UI reads them.
+ *
+ * Pure functions only (no React, no fetch, no path aliases): parsing, tones and the model badge live here, so they can
+ * be checked without a browser. Words come from the dictionaries in ./i18n.
+ */
+import type { Dictionary } from "./i18n/fr";
+import { DICTIONARIES, formatLatency, type Locale } from "./i18n/locale";
+
+// ── GET /api/health ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+export type OverallStatus = "ok" | "degraded" | "down";
+export type CheckStatus = OverallStatus | "disabled";
+export type ActiveLlm = "local" | "mistral" | "replay";
+
+export type Check = {
+  id: string;
+  label: string;
+  /** "unknown" when the API sends a value this UI does not know yet. */
+  status: CheckStatus | "unknown";
+  required: boolean;
+  latency_ms: number | null;
+  detail: string | null;
+};
+
+/** `/api/health` as the UI uses it. Every field the API may omit is nullable, so an older API never crashes the page. */
+export type HealthReport = {
+  status: OverallStatus | "unknown";
+  version: string | null;
+  checkedAt: string | null;
+  llm: { active: ActiveLlm; model: string | null } | null;
+  /** null: the API answered without per-check details (liveness-only body). */
+  checks: Check[] | null;
+};
+
+const OVERALL_STATUSES: readonly string[] = ["ok", "degraded", "down"];
+const CHECK_STATUSES: readonly string[] = ["ok", "degraded", "down", "disabled"];
+const ACTIVE_LLMS: readonly string[] = ["local", "mistral", "replay"];
+
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+const str = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
+const num = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+function parseCheck(raw: unknown): Check | null {
+  if (!isObject(raw)) return null;
+  const id = str(raw.id);
+  if (!id) return null;
+  return {
+    id,
+    label: str(raw.label) ?? id,
+    status: CHECK_STATUSES.includes(raw.status as string) ? (raw.status as CheckStatus) : "unknown",
+    required: raw.required === true,
+    latency_ms: num(raw.latency_ms),
+    detail: str(raw.detail),
+  };
+}
+
+/** Reads any `/api/health` body defensively: the full contract, the old liveness body, or garbage. */
+export function parseHealth(raw: unknown): HealthReport {
+  const body = isObject(raw) ? raw : {};
+  const llm = isObject(body.llm) && ACTIVE_LLMS.includes(body.llm.active as string)
+    ? { active: body.llm.active as ActiveLlm, model: str(body.llm.model) }
+    : null;
+  const checks = Array.isArray(body.checks)
+    ? body.checks.map(parseCheck).filter((check): check is Check => check !== null)
+    : null;
+  return {
+    // The old liveness body says "ok" without checks: it proves the API is up, not that its dependencies are.
+    status: checks !== null && OVERALL_STATUSES.includes(body.status as string) ? (body.status as OverallStatus) : "unknown",
+    version: str(body.version),
+    checkedAt: str(body.checked_at),
+    llm,
+    checks,
+  };
+}
+
+// ── GET /api/health/llm (LLMRouter.health() in api/app/core/llm.py) ─────────────────────────────────────────────────
+
+export type ProviderHealth = {
+  provider: "local" | "mistral";
+  status: "ok" | "unreachable" | "misconfigured" | "model_missing";
+  model: string;
+  latency_ms: number | null;
+  detail: string;
+};
+
+export type LlmHealth = {
+  active: ActiveLlm;
+  providers: ProviderHealth[];
+  replay: { recordings: number; recording: boolean };
+};
+
+// ── Tones and labels ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Visual tone, mapped to colours by the components. */
+export type Tone = "ok" | "warn" | "bad" | "off" | "replay" | "pending";
+
+export const OVERALL_TONE: Record<HealthReport["status"], Tone> = { ok: "ok", degraded: "warn", down: "bad", unknown: "off" };
+
+export const CHECK_TONE: Record<Check["status"], Tone> = {
+  ok: "ok",
+  degraded: "warn",
+  down: "bad",
+  disabled: "off",
+  unknown: "off",
+};
+
+/**
+ * The check's name in the UI language, keyed by its id. The server's `label` is French; it is only the fallback for an
+ * id this UI does not know yet. (The server's `detail` is French free text and is shown as-is.)
+ */
+export function checkLabel(check: Pick<Check, "id" | "label">, d: Dictionary): string {
+  const labels: Record<string, string> = d.health.checks;
+  return Object.hasOwn(labels, check.id) ? labels[check.id] : check.label;
+}
+
+/** "google/gemma-4-26b-a4b-qat" → "gemma-4-26b-a4b-qat": the organisation prefix adds nothing in a header. */
+export function shortModel(model: string): string {
+  return model.slice(model.lastIndexOf("/") + 1);
+}
+
+export type ModelBadge = { text: string; tone: Tone; title: string };
+
+/** The header badge: which model answers right now. `failed`: the last call to /api/health/llm failed. */
+export function modelBadge(llm: LlmHealth | undefined, failed: boolean, locale: Locale): ModelBadge {
+  const b = DICTIONARIES[locale].badge;
+  if (failed) return { text: b.text(b.apiDown), tone: "bad", title: b.apiDownTitle };
+  if (!llm) return { text: b.text("…"), tone: "pending", title: b.pendingTitle };
+  const name = b.providers[llm.active];
+  if (llm.active === "replay") {
+    return { text: b.text(`${name} · ${b.recordings(llm.replay.recordings)}`), tone: "replay", title: b.replayTitle };
+  }
+  const provider = llm.providers.find((p) => p.provider === llm.active);
+  if (!provider) return { text: b.text(name), tone: "off", title: b.unknownTitle };
+  if (provider.status === "ok") {
+    const latency = provider.latency_ms === null ? "" : ` (${formatLatency(provider.latency_ms, locale)})`;
+    return { text: b.text(`${name} · ${shortModel(provider.model)}`), tone: "ok", title: b.responds(provider.model + latency) };
+  }
+  return {
+    text: b.text(`${name} · ${b.problems[provider.status]}`),
+    tone: "bad",
+    title: [provider.model, provider.detail].filter(Boolean).join(" · "),
+  };
+}

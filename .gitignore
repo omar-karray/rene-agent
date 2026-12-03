@@ -19,9 +19,12 @@ node_modules/
 out/
 dist/
 .astro/
+.wrangler/
 *.tsbuildinfo
 
 # misc
 .DS_Store
 *.log
 infra/backups/
+# recorded LLM answers when the API runs outside docker
+api/var/

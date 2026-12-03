@@ -1,0 +1,323 @@
+# Backlog existant de Cadenza, chargé dans Plane (projet "Cadenza", identifiant CAD) par le seed (T2.3).
+# id = clé stable (external_id dans Plane). kind : story | bug | chore. state : backlog | todo | in_progress | done.
+# priority (valeurs Plane) : urgent | high | medium | low | none. points : suite de Fibonacci, sur les items estimés.
+# reference: true = story déjà estimée, servant d'exemple pour l'estimation relative (TR.4 / T6.3).
+# Absents volontairement (l'agent doit les découvrir comme nouveaux) : SSO SAML, export PDF du Gantt,
+# intégration Microsoft Teams, mode hors ligne mobile, correctif des notifications Android.
+
+items:
+  # ── Stories de référence (livrées et estimées) ────────────────────────────────
+  - id: BL-01
+    title: Exporter une liste de tâches en CSV
+    kind: story
+    module: tasks
+    state: done
+    priority: medium
+    points: 2
+    created_days_ago: 300
+    labels: [export]
+    reference: true
+    story:
+      as_a: cheffe de projet
+      i_want: exporter les tâches d'une liste au format CSV
+      so_that: je puisse les retravailler dans un tableur
+      acceptance_criteria:
+        - given: une liste contenant des tâches
+          when: je clique sur « Exporter en CSV »
+          then: un fichier CSV est téléchargé avec une ligne par tâche (titre, statut, responsable, échéance, étiquettes)
+        - given: une liste filtrée
+          when: j'exporte en CSV
+          then: seules les tâches visibles avec le filtre sont exportées
+
+  - id: BL-02
+    title: Exporter la vue Gantt en image PNG
+    kind: story
+    module: gantt
+    state: done
+    priority: medium
+    points: 3
+    created_days_ago: 260
+    labels: [export, gantt]
+    reference: true
+    story:
+      as_a: cheffe de projet en agence
+      i_want: exporter la vue Gantt affichée en image PNG
+      so_that: je puisse l'insérer dans un point d'avancement client
+      acceptance_criteria:
+        - given: la vue Gantt d'un projet
+          when: je clique sur « Exporter en image »
+          then: une image PNG de la zone affichée est téléchargée
+        - given: un zoom au mois
+          when: j'exporte en image
+          then: l'image respecte le zoom et les couleurs des jalons
+
+  - id: BL-03
+    title: Mentionner un membre dans un commentaire avec notification
+    kind: story
+    module: comments
+    state: done
+    priority: high
+    points: 5
+    created_days_ago: 220
+    labels: [collaboration]
+    reference: true
+    story:
+      as_a: membre d'équipe
+      i_want: mentionner un collègue avec @ dans un commentaire
+      so_that: il soit prévenu sans que j'aie à lui écrire ailleurs
+      acceptance_criteria:
+        - given: je rédige un commentaire
+          when: je tape @ suivi des premières lettres d'un nom
+          then: une liste des membres du projet correspondants s'affiche
+        - given: un commentaire publié avec une mention
+          when: il est enregistré
+          then: la personne mentionnée reçoit une notification web et e-mail avec un lien vers la tâche
+        - given: une personne mentionnée qui n'a pas accès au projet
+          when: je publie
+          then: un avertissement m'indique qu'elle ne verra pas le commentaire
+
+  - id: BL-04
+    title: Vue calendrier des échéances
+    kind: story
+    module: tasks
+    state: done
+    priority: high
+    points: 8
+    created_days_ago: 160
+    labels: [vues]
+    reference: true
+    story:
+      as_a: cheffe de projet
+      i_want: voir les tâches de mes projets dans un calendrier mensuel selon leur échéance
+      so_that: je repère d'un coup d'œil les semaines surchargées
+      acceptance_criteria:
+        - given: des tâches avec une échéance
+          when: j'ouvre la vue calendrier
+          then: chaque tâche apparaît le jour de son échéance, colorée par projet
+        - given: une tâche dans le calendrier
+          when: je la glisse sur un autre jour
+          then: son échéance est mise à jour et l'historique de la tâche le trace
+        - given: plus de 4 tâches le même jour
+          when: j'affiche le mois
+          then: un lien « +N » ouvre la liste complète du jour
+
+  - id: BL-05
+    title: Importer des tableaux depuis Trello
+    kind: story
+    module: integrations
+    state: done
+    priority: high
+    points: 13
+    created_days_ago: 120
+    labels: [import, acquisition]
+    reference: true
+    story:
+      as_a: administrateur d'un espace de travail
+      i_want: importer mes tableaux Trello avec leurs cartes, listes, membres et pièces jointes
+      so_that: mon équipe puisse passer à Cadenza sans ressaisie
+      acceptance_criteria:
+        - given: un fichier d'export JSON Trello valide
+          when: je lance l'import
+          then: chaque liste devient une colonne et chaque carte une tâche, avec ses commentaires
+        - given: des membres Trello sans compte Cadenza
+          when: l'import se termine
+          then: un rapport liste les membres à inviter
+        - given: un import de plus de 1 000 cartes
+          when: il est en cours
+          then: une barre de progression s'affiche et je peux quitter la page sans l'interrompre
+
+  # ── Cibles de rapprochement des signaux plantés ───────────────────────────────
+  - id: BL-06
+    title: "Slack : regrouper les notifications et supprimer les doublons"
+    kind: story
+    module: integrations
+    state: backlog
+    priority: medium
+    created_days_ago: 60
+    labels: [slack, notifications]
+    description: >
+      Plusieurs clients signalent recevoir la même notification deux fois dans Slack (création puis mise à jour).
+      Regrouper les événements d'une même tâche sur 1 minute et dédoublonner.
+
+  - id: BL-07
+    title: Tâches récurrentes (quotidiennes, hebdomadaires, mensuelles)
+    kind: story
+    module: tasks
+    state: backlog
+    priority: low
+    created_days_ago: 420
+    labels: [tâches]
+    description: >
+      Pouvoir définir qu'une tâche se recrée automatiquement selon une fréquence. Demande ancienne, jamais cadrée.
+
+  # ── Reste du backlog ──────────────────────────────────────────────────────────
+  - id: BL-08
+    title: Mode sombre
+    kind: story
+    module: onboarding
+    state: backlog
+    priority: low
+    created_days_ago: 380
+    labels: [interface]
+
+  - id: BL-09
+    title: Champs personnalisés sur les tâches
+    kind: story
+    module: tasks
+    state: backlog
+    priority: medium
+    created_days_ago: 240
+    labels: [tâches]
+    description: Ajouter des champs typés (texte, nombre, liste, date) définis par projet.
+
+  - id: BL-10
+    title: Suivi du temps passé par tâche
+    kind: story
+    module: tasks
+    state: backlog
+    priority: medium
+    created_days_ago: 200
+    labels: [temps]
+
+  - id: BL-11
+    title: Dépendances entre tâches dans la vue Gantt
+    kind: story
+    module: gantt
+    state: in_progress
+    priority: high
+    points: 8
+    created_days_ago: 90
+    labels: [gantt]
+
+  - id: BL-12
+    title: Refonte de la page de facturation
+    kind: chore
+    module: admin
+    state: todo
+    priority: medium
+    points: 5
+    created_days_ago: 75
+    labels: [facturation]
+
+  - id: BL-13
+    title: Migrer la base de données vers PostgreSQL 16
+    kind: chore
+    module: admin
+    state: in_progress
+    priority: medium
+    points: 5
+    created_days_ago: 50
+    labels: [technique]
+
+  - id: BL-14
+    title: Accélérer le tableau Kanban au-delà de 500 cartes
+    kind: story
+    module: kanban
+    state: todo
+    priority: high
+    points: 8
+    created_days_ago: 110
+    labels: [performance]
+
+  - id: BL-15
+    title: Modèles de projets partagés dans l'espace de travail
+    kind: story
+    module: onboarding
+    state: backlog
+    priority: medium
+    created_days_ago: 180
+    labels: [modèles]
+
+  - id: BL-16
+    title: "GitHub : lier une pull request à une tâche"
+    kind: story
+    module: integrations
+    state: in_progress
+    priority: medium
+    points: 5
+    created_days_ago: 65
+    labels: [github]
+
+  - id: BL-17
+    title: Graphique burndown du sprint
+    kind: story
+    module: sprints
+    state: todo
+    priority: medium
+    points: 3
+    created_days_ago: 95
+    labels: [sprints, rapports]
+
+  - id: BL-18
+    title: Résumé quotidien des notifications par e-mail
+    kind: story
+    module: notifications
+    state: done
+    priority: medium
+    points: 5
+    created_days_ago: 140
+    labels: [notifications]
+
+  - id: BL-19
+    title: Journal d'audit des actions des administrateurs
+    kind: story
+    module: admin
+    state: backlog
+    priority: medium
+    created_days_ago: 150
+    labels: [sécurité, enterprise]
+
+  - id: BL-20
+    title: Double authentification obligatoire par espace de travail
+    kind: story
+    module: auth
+    state: done
+    priority: high
+    points: 5
+    created_days_ago: 280
+    labels: [sécurité]
+
+  - id: BL-21
+    title: Archiver automatiquement les tâches terminées depuis 90 jours
+    kind: story
+    module: tasks
+    state: backlog
+    priority: low
+    created_days_ago: 130
+    labels: [tâches]
+
+  - id: BL-22
+    title: "Recherche : filtrer par auteur"
+    kind: story
+    module: search
+    state: backlog
+    priority: low
+    created_days_ago: 100
+    labels: [recherche]
+
+  - id: BL-23
+    title: Échéances décalées d'un jour pour les utilisateurs hors fuseau de Paris
+    kind: bug
+    module: tasks
+    state: todo
+    priority: high
+    created_days_ago: 30
+    labels: [bug, fuseau horaire]
+
+  - id: BL-24
+    title: Navigation au clavier dans le tableau Kanban
+    kind: story
+    module: kanban
+    state: backlog
+    priority: medium
+    created_days_ago: 170
+    labels: [accessibilité]
+
+  - id: BL-25
+    title: Checklist de démarrage pour les nouveaux espaces de travail
+    kind: story
+    module: onboarding
+    state: backlog
+    priority: medium
+    created_days_ago: 85
+    labels: [activation]

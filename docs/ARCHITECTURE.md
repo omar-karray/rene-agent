@@ -10,14 +10,14 @@
 
 ## 1. The story we tell
 
-The fictional startup **Flowboard** sells a project-management SaaS. Its backlog lives in **Plane** (self-hosted), the
+The fictional startup **Cadenza** sells a project-management SaaS. Its backlog lives in **Plane** (self-hosted), the
 real project-management tool standing in for "their platform". Feedback comes in through three channels:
 
 | Channel   | In the stack                                | How the agent reads it                    |
 |-----------|---------------------------------------------|-------------------------------------------|
 | Emails    | **Mailpit** (SMTP sink + REST API)          | `GET /api/v1/messages`, `/api/v1/message/{id}` |
 | Tickets   | **Plane Intake** (triage queue)             | Plane REST API, intake issues             |
-| Comments  | **Plane work-item comments** + in-app comments JSON dropped in **Cloudflare R2** (`drops/`) | Plane API + S3 `GetObject` |
+| Comments  | **Plane work-item comments** + in-app comments JSON dropped in **S3 storage** (silo, `drops/`) | Plane API + S3 `GetObject` |
 
 The PO opens **PO Copilot** (Next.js), sees what customers are saying, gets a justified ranking, edits AI-drafted user
 stories, and — after explicit approval — pushes them to Plane. **The agent never writes to the backlog without the PO.**
@@ -42,7 +42,7 @@ ticket triggers live triage via webhook.
 └──────────┘           │ + fastembed    │──REST────────▶│ mailpit :8025/:1025│
                        │ :8000          │──REST/webhook▶│ plane (+proxy)     │
                        └───────┬────────┘               └────────────────────┘
-                               ├──HTTPS──▶ Cloudflare R2 (S3 API; `local` backend as fallback)
+                               ├──S3─────▶ silo (self-hosted S3, shared with Plane; `local` fallback)
                                └──HTTPS──▶ Mistral API (cloud, switchable)
 ```
 
@@ -51,15 +51,15 @@ ticket triggers live triage via webhook.
 | `copilot-web` | `./web` (Next.js, App Router)       | PO-facing UI |
 | `copilot-api` | `./api` (Python 3.12, uv)           | FastAPI + LangGraph graphs, connectors, scoring |
 | `postgres` | `pgvector/pgvector:0.8.7-pg16`      | Domain data, embeddings, LangGraph `PostgresSaver` checkpoints |
-| Cloudflare R2 | managed, outside the stack (ADR-018) | Raw feedback archive, in-app comments drop, exports (stories .md, digest). `local` backend for tests and offline fallback |
+| `silo` (+ `silo-init`) | `pgsty/silo` (MinIO fork by Pigsty, ADR-023) | S3 storage: our bucket `po-copilot` (raw archive, in-app drops, exports) and Plane's `uploads`. Console at http://storage.localhost. `local` backend for tests |
 | `mailpit`  | `axllent/mailpit`                   | Email channel: seed via SMTP :1025, read via API :8025 |
-| `plane-*`  | Official Plane images (migrator, api, worker, beat, web, space, admin, live, proxy) + postgres 15 (`plane-db`) + valkey + rabbitmq | Backlog + Intake + comments, UI/API at http://plane.localhost (Traefik → plane-proxy). Same stack, its own Postgres 15; no bucket (Plane uploads out of scope, ADR-018). Its upstreams use aliases on the internal `plane` network. |
+| `plane-*`  | Official Plane images (migrator, api, worker, beat, web, space, admin, live, proxy) + postgres 15 (`plane-db`) + valkey + rabbitmq | Backlog + Intake + comments, UI/API at http://plane.localhost (Traefik → plane-proxy). Same stack, its own Postgres 15; bucket `uploads` in our silo (alias `plane-minio`). Its upstreams use aliases on the internal `plane` network. |
 | LM Studio  | App on the Mac mini, not containerized (ADR-019) | Local inference on the GPU |
 
 **One unified stack, no profiles** (grown task by task, PLAN D6): `docker compose up -d` starts the product
 (`copilot-api`, `copilot-web`, later `copilot-flows`), the simulated company (Plane, Mailpit, later BookStack and
 Prefect) and shared infra (Postgres for copilot + prefect); Plane has its own Postgres 15. Outside the stack: LM Studio
-on the Mac mini, Cloudflare R2, Mistral API. The product/simulation split is conceptual, see `docs/SIMULATION.md`.
+on the Mac mini and the Mistral API. The product/simulation split is conceptual, see `docs/SIMULATION.md`.
 
 **Traefik v3 is the single entry point** (port 80, docker provider, opt-in labels). No other service publishes an HTTP
 port; only SMTP 1025 and Postgres 5433 stay published for dev tools.
@@ -87,18 +87,21 @@ Service-to-service calls never go through Traefik: they use internal names (`cop
 
 ## 3. LLM layer — switchable providers
 
-One factory, `app/core/llm.py`, returns a LangChain `BaseChatModel`:
+One module, `app/core/llm.py` (T1.1, ADR-024), is the only place that imports a chat-model class (hard rule 3):
 
-| Provider  | Class                                              | Default model (env)        |
-|-----------|----------------------------------------------------|----------------------------|
-| `local`   | `ChatOpenAI(base_url=LMSTUDIO_URL, api_key="lm-studio")` | `mistral-small-3.x` (same family as the cloud model → clean comparison) |
-| `mistral` | `ChatMistralAI`                                    | Mistral Small, **pinned dated id** (same size as local → fair comparison); Medium optional |
-| `replay`  | Recorded responses keyed by `(graph, node, entity)` | Last-resort demo fallback, `make record` |
+| Provider  | What it is | Model (env) |
+|-----------|------------|-------------|
+| `local`   | **Any OpenAI-compatible server we host**, through `ChatOpenAI(base_url=LMSTUDIO_URL)`: LM Studio on the Mac mini today (exposed on the laptop by LM Link, reached from containers at `host.docker.internal:1234`), Ollama, vLLM or a rented GPU server tomorrow: only the URL changes. | `google/gemma-4-26b-a4b-qat` (MoE, 4 B active parameters: ~50 tok/s; chosen in spike S3) |
+| `mistral` | Cloud API through `ChatMistralAI`. **Blocked until PII redaction exists** (TT.1, hard rule 12): a cloud client cannot be built without a redactor. Owner decision: no Mistral plan for now. | Mistral Small, **pinned dated id** once the plan is active (D8) |
+| `replay`  | Recorded structured answers, no model: the first fallback when the Mac mini or the network fails. `LLM_RECORD=true` records every successful call; the key is `sha256(schema + messages)`, so a recording made on any provider replays anywhere. Stored in the `copilot-replay` volume. | none |
 
-- Selection order: per-request header `X-LLM-Provider` → runtime setting (`PUT /settings/llm`, shown as a toggle in the UI header) → `LLM_PROVIDER` env.
-- **Embeddings are in-process** (ADR-020): `fastembed` (ONNX, CPU) with one multilingual MiniLM-class model, fixed dimension, independent of the chat provider. No customer text goes to a cloud embedding API; switching the chat model is instant. Vectors keep their `embedding_model`. Tests use fake embeddings.
-- Every LLM call goes through `with_structured_output(PydanticModel)` + validation + **1 retry with the validation error fed back**. Small local models are flaky with free-form tool calling, so the three core features are **deterministic graphs with structured-output nodes**, not free-roaming agents. Free tool calling is used only in the chat assistant.
-- Each run stores `provider`, `model`, `latency_ms`, `tokens` → used in the local-vs-cloud comparison slide.
+- **Every call is structured** (hard rule 2): `with_structured_output(method="json_schema", include_raw=True)` → validation → **one retry with the validation error fed back** (`prompts/retry_invalid_output.md`) → `LLMOutputError`. Transport failures raise `LLMUnavailable` immediately: no hidden client retries.
+- **Spike S3 findings encoded**: `reasoning_effort="none"` (with thinking on, the JSON grammar made Gemma loop and leak its reasoning into fields); output cap 2 000 tokens; connect timeout 3 s (an unreachable server fails in ~3 s, measured); `LLM_LOCAL_CONCURRENCY=1` (the Mac mini never runs two requests at once).
+- **Runtime switch**: `PUT /llm/active {"provider": "local|mistral|replay"}` (the Réglages toggle); refused with 409 for a provider that cannot run (cloud without redaction). `GET /health/llm`: each provider's `GET /models` (reachable, authorised, serving the configured model; no customer text sent), the active provider, the replay recordings. Note: for Mistral, `/models` answers even without a paid plan, so health "ok" does not prove chat access. `make llm-check` runs the health plus one real structured call from inside `copilot-api`.
+- **Embeddings are in-process** (ADR-020, amended): `fastembed` (ONNX, CPU) with **`google/embeddinggemma-300m`** (768 d), independent of the chat provider. No customer text goes to a cloud embedding API; switching the chat model is instant. Vectors keep their `embedding_model`. Tests use fake embeddings.
+- **No LlamaIndex** (ADR-024): retrieval is plain SQL on pgvector (+ `tsvector('french')`, TR.1) over small corpora (273 feedbacks, ~30 wiki pages, 25 backlog items); orchestration is LangGraph. A second framework would add concepts without adding capability.
+- Small local models are flaky with free-form tool calling, so the three core features are **deterministic graphs with structured-output nodes**, not free-roaming agents. Free tool calling is used only in the chat assistant.
+- Each call returns `provider`, `model`, `attempts`, `seconds`, `input_tokens`, `output_tokens` (`Structured`) → stored per run, used in the local-vs-cloud comparison.
 
 ---
 
@@ -110,6 +113,9 @@ and sorting are plain Python, so they are testable and explainable.
 ### 4.1 `ingest` (no LLM)
 `fetch_mailpit` ∥ `fetch_plane_intake` ∥ `fetch_plane_comments` ∥ `fetch_storage_drops` → `normalize` → `dedupe (hash)` → `upsert feedback`
 Idempotent: `(channel, source_ref)` is unique. Raw payloads are archived to `storage://raw/{channel}/{date}/` (best-effort, never blocks ingest).
+`fetch_mailpit` reads only messages addressed to the support inbox (`support@cadenza.test`) and skips the Mailpit tag
+`plane`: Plane's own mails (invites, resets, notifications) and our weekly digest share the same Mailpit, and must
+never become customer feedback (Mailpit auto-tags Plane's sender, see `docs/PLANE.md`).
 
 ### 4.2 `analyze` — **COMPRENDRE**
 ```
@@ -151,7 +157,7 @@ Example questions: "What are enterprise customers complaining about this month?"
 "Draft the story for offline mode".
 
 ### 4.6 `digest` (bonus)
-Weekly run: new themes, spikes, ranking changes → HTML email sent to `po@flowboard.test` via Mailpit SMTP.
+Weekly run: new themes, spikes, ranking changes → HTML email sent to `po@cadenza.test` via Mailpit SMTP.
 
 ---
 
@@ -196,7 +202,10 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async).
 | GET  | `/runs/{id}/trace` (SSE) | Live graph trace for the UI panel |
 | *    | `/mcp` | PO Copilot MCP server (FastMCP, streamable HTTP) |
 | POST | `/simulate/inject` `{signal, count, segment}` | Live demo injection from hand-written templates (PLAN D7) |
-| GET  | `/health` | api, db, storage (r2), mailpit, plane, lmstudio, mistral reachability |
+| GET  | `/health` | Readiness (`app/health.py`): checks `database`, `storage` (active backend), `mailpit`, `plane`, `llm_local`, `llm_mistral`, `llm_replay`, concurrent, 3.5 s cap each. Each check: `status` ok/degraded/down/disabled, `required`, `latency_ms`, French `detail` (never a secret). Required: db, active storage, active LLM. Overall `down` if a required check is down (HTTP 503), else `degraded` if any check is down/degraded, else `ok` (HTTP 200); same body both ways. Mistral is `disabled` while locked (TT.1) |
+| GET  | `/health/live` | Liveness: instant, checks nothing external. Used by the Docker HEALTHCHECK (so `depends_on`), `make status` and `make bootstrap` |
+| GET  | `/health/storage` | Both storage backends (S3 `HeadBucket`, local directory writable) and the active one |
+| PUT  | `/storage/active` `{backend: s3\|local}` | Runtime storage switch (Réglages, demo fallback) |
 
 ---
 
@@ -215,7 +224,7 @@ Four screens plus a persistent chat drawer. UI copy is in **French** (the jury a
 
 ## 8. Seed data (we build it, as the brief says)
 
-`seed/` holds a hand-curated French dataset for a fictional SaaS, *Flowboard*:
+`seed/` holds a hand-curated French dataset for a fictional SaaS, *Cadenza*:
 - ~25 accounts (SMB / mid / enterprise, MRR), ~60 emails, ~40 intake tickets, ~50 comments, ~25 existing backlog items (5 of them already estimated, used as references).
 - **Planted signals** so tests can assert the agent finds them:
   1. SSO/SAML demanded by enterprise accounts (few accounts, high MRR)
@@ -326,5 +335,5 @@ The full timed script, reset procedure, fallbacks and Q&A sheet live in `docs/DE
 | Live latency | Batch extraction, cache runs, show streaming progress, one-click cloud fallback |
 | Over-engineering (the jury grades proportionality) | No multi-agent swarm; 4 workflow graphs + 1 small ReAct chat; Langfuse optional; one MCP server, not one per tool |
 | Demo state drifts between rehearsals | `make demo-bake` / `make demo-reset` (DB dumps, Plane cache, Mailpit volume, storage golden prefix, `DEMO_NOW`) in < 3 min; incremental clustering; simulation frozen during the demo |
-| Network down at the venue (Mac mini, Mistral, R2 fail together) | Runtime switches to replay + `local` storage; phone-hotspot rung; one rehearsal on a foreign network (PLAN §6) |
-| Customer data sent to the cloud | PII redaction on the Mistral path; in-process embeddings; local provider by default; raw archive in a private R2 bucket (ADR-018 trade-off) |
+| Network down at the venue (Mac mini and Mistral fail together) | Runtime switch to replay (storage is local, unaffected); phone-hotspot rung; one rehearsal on a foreign network (PLAN §6) |
+| Customer data sent to the cloud | PII redaction on the Mistral path; in-process embeddings; local provider by default; storage self-hosted (silo, ADR-023) |

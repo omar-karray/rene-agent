@@ -1,0 +1,237 @@
+{
+  "FB-0009": {
+    "body": "Merci pour cette vue calendrier arrivée avec la 4.10 ! Pour suivre les échéances de nos dossiers de subvention et de nos rapports aux financeurs, c'est exactement ce qu'il nous fallait. Toute l'équipe programmes l'utilise désormais."
+  },
+  "FB-0010": {
+    "body": "chaque tâche créée apparaît deux fois dans notre canal slack : une fois à la création, une fois à la première modif. un peu lourd"
+  },
+  "FB-0017": {
+    "body": "l'import trello de la 4.11 a récupéré tous nos tableaux de cours sans rien perdre, merci !"
+  },
+  "FB-0029": {
+    "body": "Même souci chez nous. Avec les messages en double, plus personne ne lit le canal Cadenza dans Slack, du coup les vraies infos sur les projets clients passent a la trappe. On hésite à débrancher l'intégration."
+  },
+  "FB-0031": {
+    "subject": "Intégration Slack : un message par modification, canal saturé",
+    "body": "Côté équipe dev, on a un irritant avec l'intégration Slack.\n\nConstat : chaque petite modification d'une tâche part en message séparé dans le canal. Un changement de responsable, un passage en revue, une étiquette ajoutée, une estimation corrigée : à chaque fois, un message de plus. Sur une tâche qui bouge beaucoup pendant le sprint, on se retrouve avec une rafale de messages quasi identiques, et il faut remonter tout le fil pour comprendre où elle en est vraiment.\n\nRésultat : le canal est noyé. Les infos utiles (une tâche bloquée, un changement de priorité) passent au milieu du bruit, et plusieurs développeurs ont déjà mis le canal en sourdine.\n\nOn a regardé si on pouvait filtrer de notre côté avec l'API publique et un petit service intermédiaire, mais maintenir ça à côté de notre propre produit n'a pas de sens pour une équipe de notre taille.\n\nRien de bloquant, l'info arrive bien, mais ce bruit nous coûte de l'attention à chaque daily. Si les messages d'une même tâche pouvaient arrêter de s'empiler, ce serait déjà beaucoup.\n\nLéo Chassagne, CTO"
+  },
+  "FB-0032": {
+    "subject": "Merci pour le résumé du matin !",
+    "body": "Bonjour l'équipe Cadenza,\n\nJe voulais simplement vous dire merci pour le résumé quotidien par e-mail sorti avec la 4.11. Ça a changé mes matinées : avant, j'ouvrais Cadenza et je cherchais partout ce qui avait bougé la veille sur nos projets clients. Maintenant, un e-mail en arrivant, je vois les retours sur les maquettes, les livrables validés et ce qui m'attend, et je peux m'organiser avant même le premier café.\n\nToute l'équipe créa l'a activé dans la foulée. C'est le genre de petite fonctionnalité qui fait gagner un temps fou.\n\nBravo et continuez comme ça !\n\nGaël Prévost\nDirecteur artistique, Plume et Pixel"
+  },
+  "FB-0043": {
+    "body": "les mentions @ dans les commentaires c'est top, les bénévoles voient enfin quand on a besoin d'eux sur un projet 👍"
+  },
+  "FB-0046": {
+    "subject": "Messages Slack en double à la création des tâches",
+    "body": "Bonjour,\n\nPetit irritant, rien d'urgent : quand un consultant crée une tâche pour une mission, notre canal Slack reçoit le message deux fois. Une première fois à la création, puis une seconde, presque identique, dès que la tâche est complétée ou modifiée. Sur une journée de cadrage où l'on crée beaucoup de tâches, le canal devient vite illisible, y compris pour le client qui y a accès.\n\nQuand vous aurez un moment, ce serait bien de regarder.\n\nOlivier Chauvin"
+  },
+  "FB-0051": {
+    "subject": "Un grand merci pour les limites WIP",
+    "body": "Bonjour,\n\nJe tenais à vous écrire pour vous remercier. Dans notre petit atelier, tout est fait à la main et nous avions la mauvaise habitude de lancer trop de commandes en même temps : des pièces à moitié émaillées partout, et des délais qui s'allongeaient.\n\nDepuis que nous avons fixé une limite WIP sur la colonne « En fabrication » de notre tableau Kanban, on voit tout de suite quand on en fait trop, et on s'oblige à finir avant de commencer autre chose. Résultat : l'atelier est plus calme et nos clientes reçoivent leurs commandes plus vite.\n\nMerci, sincèrement. Pour un outil que nous utilisons gratuitement, c'est un vrai cadeau.\n\nAiko Lefebvre\nFondatrice, Les Ateliers Kaori"
+  },
+  "FB-0058": {
+    "body": "on a fini par couper l'intégration slack, trop de doublons, plus personne lisait le canal"
+  },
+  "FB-0066": {
+    "subject": "Slack : un message à chaque modif, le canal déborde",
+    "body": "Bonjour,\n\nCôté outils, on a un irritant avec l'intégration Slack. La moindre modification d'une tâche part en message séparé : un ticket de build qui change de responsable, un bug de gameplay qui passe en test, une étiquette corrigée… À chaque fois, un message de plus dans le canal de production.\n\nSur une journée de crunch, le canal est littéralement noyé et les infos importantes y disparaissent. Les artistes et les devs ont commencé à le mettre en sourdine, ce qui est franchement agaçant pour une intégration qu'on avait branchée justement pour rester au courant.\n\nRien ne se perd, mais on y laisse du temps et de l'attention pour rien.\n\nAnaïs Roche\nLead outils et build, Lunaroc Games"
+  },
+  "FB-0069": {
+    "subject": "Merci au support",
+    "body": "Bonjour,\n\nUn petit mot pour saluer la réactivité de votre support. Nous avions une question sur l'organisation de nos projets de formation et sur les droits de nos formateurs vacataires dans Cadenza ; la réponse est arrivée très vite, claire, avec les bonnes explications, et nous avons pu avancer sans attendre.\n\nCe n'est pas si courant, et c'est appréciable pour une petite équipe pédagogique comme la nôtre, qui n'a pas de service informatique.\n\nBonne continuation,\nFlorence Blanc\nResponsable pédagogique, Institut Montaigu Formation"
+  },
+  "FB-0081": {
+    "body": "encore des doublons slack, chaque tâche postée à la création PUIS à la maj. ça spamme le canal pour rien"
+  },
+  "FB-0083": {
+    "body": "Un grand merci pour la vue calendrier de la 4.10 ! Suivre les échéances de toutes nos startups accompagnées sur un seul écran, c'est exactement ce qui nous manquait. Bravo à toute l'équipe !"
+  },
+  "FB-0090": {
+    "subject": "Import Trello réussi",
+    "body": "Bonjour,\n\nPetit retour : nous avons importé nos anciens tableaux Trello avec l'outil de la 4.11, et tout est passé correctement, cartes et pièces jointes comprises. Cela nous a évité une ressaisie fastidieuse. Merci.\n\nNathalie Girard\nCoordinatrice de programmes, Fondation Ardéa"
+  },
+  "FB-0094": {
+    "subject": "Intégration Slack coupée chez nous",
+    "body": "Bonjour Camille,\n\nPour info, on a désactivé l'intégration Slack de Cadenza chez Tracebrume. Les messages en double finissaient par noyer le canal de l'équipe produit, et les gens avaient pris l'habitude de le passer en muet, y compris pour les notifications qui comptaient vraiment.\n\nLe problème, c'est qu'on a perdu au passage ce qui nous servait : voir passer les tâches qui changent de sprint ou de responsable sans ouvrir Cadenza. Aujourd'hui on fait le point à la main en stand-up.\n\nOn la réactivera volontiers quand les doublons seront réglés.\n\nLéo Chassagne\nCTO, Tracebrume"
+  },
+  "FB-0103": {
+    "body": "le résumé quotidien par mail est bien pratique, je trie mes priorités du sprint dès le matin"
+  },
+  "FB-0104": {
+    "subject": "Canal Slack envahi par les notifications Cadenza",
+    "body": "Bonjour,\n\nJe gère l'outil au quotidien pour le cabinet et je reçois pas mal de remarques des consultants à propos de l'intégration Slack.\n\nLe principe nous plaît : quand une tâche bouge dans Cadenza, l'équipe le voit passer dans son canal. Mais en pratique, la moindre modification déclenche un nouveau message : création, changement d'échéance, nouvelle personne assignée, commentaire, passage en terminé. Une seule tâche peut ainsi produire une avalanche de messages dans la journée, et certains se ressemblent tellement qu'on a l'impression de lire deux fois la même chose.\n\nAu bout du compte, le canal est noyé. Il ressemble à un fil d'actualité sans fin, les consultants ne le regardent plus, et les informations qui comptent vraiment (une échéance client avancée, une tâche réassignée) passent inaperçues. J'ai même dû relayer certaines nouvelles à la main, ce qui est un comble.\n\nCe n'est pas urgent, l'outil fonctionne, mais c'est un vrai agacement pour toute l'équipe. Si ce flot de messages pouvait se calmer, tout le monde y gagnerait.\n\nMerci d'avance,\nSarah Benoît\nOffice manager, Altimance Conseil"
+  },
+  "FB-0120": {
+    "body": "Merci pour les mentions @ dans les commentaires : elles ont simplifié nos allers-retours entre graphistes. On tague la bonne personne sur la maquette et elle répond directement, plus besoin de courir après les validations."
+  },
+  "FB-0121": {
+    "body": "les limites wip sur le kanban ont calmé le chaos des projets en cours au fablab, merci !!"
+  },
+  "FB-0124": {
+    "subject": "Doublons dans Slack",
+    "body": "Quand on crée une fiche produit à traiter dans Cadenza, Slack reçoit deux messages : un à la création, un autre juste après à la mise à jour. Ce n'est pas bloquant, mais le canal e-commerce s'en trouve encombré. Merci de regarder à l'occasion."
+  },
+  "FB-0132": {
+    "subject": "Re: intégration Slack",
+    "body": "Bonjour,\n\nPetite mise à jour de notre côté : faute de mieux, on a coupé l'intégration Slack sur le projet du jeu en cours. Avec les doublons, plus personne ne lisait le canal. Dommage, elle nous était utile.\n\nAnaïs Roche\nLead outils et build, Lunaroc Games"
+  },
+  "FB-0138": {
+    "subject": "Plus de notifs push sur Android depuis la 4.12",
+    "body": "Depuis la mise à jour 4.12, les téléphones Android de mes poseurs ne reçoivent plus aucune notification push. Ni quand on leur assigne une intervention, ni quand on déplace un chantier dans le planning.\n\nCe qui est bizarre : mon collègue sur iPhone reçoit tout, exactement comme avant. Le problème a l'air limité à Android.\n\nConséquence concrète : une équipe s'est présentée sur un toit alors que la pose avait été décalée, personne n'avait vu le changement. Du temps perdu et un client pas content.\n\nAttendu : que les push refonctionnent sur Android comme avant la maj.\n\nRomain"
+  },
+  "FB-0140": {
+    "body": "merci au support pour la réponse super rapide, on a pu reprendre le travail à l'atelier tout de suite"
+  },
+  "FB-0142": {
+    "body": "slack : un message à chaque petite modif d'une tâche, le canal client est noyé, on ne voit plus rien"
+  },
+  "FB-0146": {
+    "subject": "Android : aucune alerte quand on m'assigne une mise en service",
+    "body": "Constaté :\n- je ne suis plus prévenu sur mon téléphone Android quand une mise en service m'est assignée\n- je découvre les interventions seulement quand j'ouvre l'appli moi-même, parfois des heures après\n- appli désinstallée puis réinstallée, autorisations de notification vérifiées, optimisation batterie désactivée : aucun changement\n\nAvant la 4.12 tout marchait. Sur site client on a les mains dans les robots, je ne vais pas rouvrir l'appli en permanence pour voir si on m'a rajouté un entrepôt.\n\nAttendu : recevoir la notif à l'assignation, comme avant.\n\nCyril"
+  },
+  "FB-0147": {
+    "body": "depuis la 4.12 plus aucun push sur android. les mails arrivent et sur le web c'est ok, mais nos télépilotes sont jamais devant un ordi"
+  },
+  "FB-0150": {
+    "body": "les coursiers sous android reçoivent plus rien. appli réinstallée, réglages du tel vérifiés, rien. les mails arrivent eux, ça sert à rien en scooter"
+  },
+  "FB-0151": {
+    "body": "pb de notif android : les chauffeurs voient leur tournée que s'ils ouvrent l'appli. ceux sur iphone sont prévenus normalement"
+  },
+  "FB-0154": {
+    "body": "Encore une pose loupée à cause des notifs Android. Mes gars ne voient l'intervention que s'ils pensent à ouvrir l'appli. On a réinstallé, fouillé les paramètres du téléphone, autorisé tout ce qui pouvait l'être : toujours rien qui sonne. C'est bloquant pour nous."
+  },
+  "FB-0157": {
+    "body": "depuis la maj 4.12 plus AUCUNE notif sur mon android, mon chef d'équipe sur iphone les reçoit. j'ai raté une réception de chantier, inadmissible"
+  },
+  "FB-0159": {
+    "subject": "Notifications Android non reçues par les télépilotes",
+    "body": "Bonjour,\n\nNos télépilotes partent cartographier les parcelles avec un téléphone Android, et depuis la dernière version ils ne sont plus alertés quand une mission leur est affectée dans Cadenza. Ils ne la voient qu'en ouvrant l'application, ce qu'ils ne font evidemment pas en plein vol.\n\nNotre chef de base est sur iPhone et lui reçoit les notifications sans problème, donc le souci semble propre à Android.\n\nPour l'instant on compense par des appels, mais ce n'est pas tenable longtemps. Pouvez-vous regarder ?\n\nQuentin Ferrand"
+  },
+  "FB-0162": {
+    "subject": "Notifications push Android",
+    "body": "Bonjour,\n\nDepuis la mise à jour 4.12, mon téléphone Android ne reçoit plus aucune notification push de Cadenza. Les e-mails et les notifications dans le navigateur arrivent bien, mais sur site je n'ai que le téléphone sous la main. Pouvez-vous vérifier de votre côté ?\n\nMerci,\nCyril Mallet\nTechnicien de mise en service, Alvéane Robotique"
+  },
+  "FB-0165": {
+    "body": "la vue calendrier est tres pratique pr voir les échéances de nos sessions de formation, merci"
+  },
+  "FB-0166": {
+    "body": "réinstallé l'appli sur les android des chauffeurs, verifié les autorisations... toujours aucune notif. par mail ça arrive, sur le tel non"
+  },
+  "FB-0169": {
+    "subject": "Double message Slack à chaque nouvelle tâche",
+    "body": "Bonjour,\n\nCôté Tracebrume, on a creusé un peu le comportement de l'intégration Slack. Chaque nouvelle tâche produit systématiquement deux messages : le premier à la création, le second quelques secondes plus tard, quand Cadenza enregistre la mise à jour qui suit (assignation, étiquette, estimation). Le contenu des deux est presque identique.\n\nRien n'est perdu, mais sur un sprint chargé ça gonfle le canal et l'équipe a du mal à repérer ce qui compte. Un dédoublonnage côté Cadenza réglerait le problème.\n\nLéo Chassagne\nCTO, Tracebrume"
+  },
+  "FB-0170": {
+    "subject": "Les coursiers ne reçoivent plus les notifications",
+    "body": "Bonjour,\n\nJe suis dispatcheuse chez Vélocité Coursiers. Depuis la mise à jour 4.12, nos coursiers équipés d'Android ne reçoivent plus aucune notification push quand je leur attribue une course. Ceux qui ont un iPhone les reçoivent normalement, sans avoir rien changé.\n\nConcrètement, je dois maintenant appeler chaque coursier sous Android pour lui dire de regarder l'appli, ce qui me fait perdre un temps fou aux heures de pointe, et certaines courses partent en retard.\n\nEst-ce un problème connu ? Y a-t-il quelque chose à faire de notre côté en attendant ?\n\nMerci d'avance,\nInès Barbier\nDispatcheuse, Vélocité Coursiers"
+  },
+  "FB-0171": {
+    "body": "toujours rien qui arrive sur android. je vois les tâches assignées qu'en ouvrant l'appli. réinstallation + réglages du tel vérifiés, pareil"
+  },
+  "FB-0172": {
+    "body": "Plus de push sur Android depuis la 4.12. Le mail arrive, le web aussi, mais sur le toit on regarde pas ses mails"
+  },
+  "FB-0185": {
+    "subject": "Re: notifications Android, toujours rien",
+    "body": "Bonjour,\n\nJe reviens vers vous pour le problème de notifications, car la situation n'a pas bougé et elle commence à nous coûter cher.\n\nPour rappel : sur nos téléphones Android, Cadenza ne nous prévient plus de rien. Quand le planificateur m'assigne une mise en service ou une intervention de maintenance sur un robot, je ne le découvre qu'en ouvrant l'application de moi-même. Si je suis en train de calibrer une flotte dans un entrepôt, ça peut attendre longtemps.\n\nLe plus frustrant, c'est que mon collègue qui a un iPhone reçoit toutes les notifications normalement. Même espace de travail, mêmes projets, même planificateur. Le souci est donc clairement côté Android.\n\nRécemment, un client nous a attendus sur site alors que l'intervention avait été avancée dans Cadenza : je n'avais tout simplement pas vu la modification. Ce genre de raté passe très mal auprès d'un client dont l'entrepôt tourne au ralenti.\n\nPouvez-vous me dire si le problème est identifié et si un correctif est en cours ? Nous avons besoin d'une réponse, même provisoire, pour organiser l'équipe.\n\nCordialement,\nCyril Mallet\nTechnicien de mise en service, Alvéane Robotique"
+  },
+  "FB-0188": {
+    "body": "avec les messages en double, les consultants ont mis le canal slack cadenza en sourdine… dommage"
+  },
+  "FB-0189": {
+    "subject": "Push Android KO malgré réinstallation",
+    "body": "Appli réinstallée sur les téléphones Android de l'équipe, notifications autorisées, économie d'énergie coupée : toujours aucune notif push. Les e-mails de Cadenza et les notifications web, eux, arrivent bien. Sur le terrain on n'a que le téléphone, donc les missions de vol sont vues en retard."
+  },
+  "FB-0193": {
+    "body": "import depuis trello nickel, nos tableaux de suivi des startups sont passés sans souci"
+  },
+  "FB-0196": {
+    "subject": "Notifs des tournées sur Android",
+    "body": "Bonjour l'équipe Cadenza,\n\nPetit message pour vous signaler un souci qui nous gêne pas mal côté exploitation. Depuis que l'appli est passée en 4.12, les chauffeurs qui ont un téléphone Android ne reçoivent plus aucune notif push quand je leur affecte une tournée ou que je modifie un arrêt. Pour ceux sur iPhone, rien à signaler, tout arrive comme d'habitude.\n\nDu coup je passe mes débuts de journée au téléphone pour prévenir chacun, et on a deja eu un enlèvement oublié chez un client.\n\nVous avez une idée de quand ça sera corrigé ?\n\nMerci,\nLéa Fontaine\nCoordinatrice des tournées, Logistique Varenne"
+  },
+  "FB-0198": {
+    "subject": "Coursiers Android pas prévenus des nouvelles courses",
+    "body": "Constaté : les coursiers sous Android ne voient une course que lorsqu'ils ouvrent l'application. Aucun signal sur le téléphone au moment où je la leur attribue.\n\nDéjà tenté :\n- désinstallation et réinstallation de l'appli\n- vérification des autorisations de notification dans les paramètres Android\n- désactivation de l'économiseur de batterie\nAucun effet.\n\nImpact : des colis qui attendent chez l'expéditeur alors que le coursier passe à côté, des clients qui rappellent. Je passe mon temps à téléphoner pour compenser.\n\nAttendu : la notif au moment de l'attribution, comme avant.\n\nInès, dispatch"
+  },
+  "FB-0199": {
+    "body": "Pareil ici : chaque petite modif d'une fiche produit ajoute un message Slack, notre canal e-commerce est noyé."
+  },
+  "FB-0207": {
+    "subject": "4.12 : notifications Android HS",
+    "body": "Je le redis parce que c'est vraiment pénible : depuis la 4.12, aucune notification push n'arrive sur Android. Pas une. Les mails de Cadenza tombent bien, les notifs dans le navigateur aussi, mais quand je suis sur un chantier je n'ouvre ni l'un ni l'autre.\n\nRésultat : un sous-traitant a été réaffecté sur un autre lot et je ne l'ai su qu'en fin de journée. Du temps perdu sur le gros œuvre, et un planning à refaire.\n\nC'est un outil de chantier, il doit prévenir sur le téléphone. Merci de corriger ça vite.\n\nJulie Marchand"
+  },
+  "FB-0210": {
+    "subject": "Le résumé quotidien, une vraie réussite",
+    "body": "Bonjour Camille,\n\nJe voulais vous faire part d'un retour très positif sur le résumé quotidien par e-mail apparu avec la 4.11. À la fondation, une partie de l'équipe programmes n'ouvre Cadenza que de temps en temps : bénévoles, chargés de mission en déplacement auprès des structures partenaires. Grâce au résumé reçu chaque matin, chacun sait ce qui a avancé et ce qu'on attend de lui, sans avoir à se connecter.\n\nNos réunions d'équipe sont devenues plus courtes et beaucoup plus concrètes. C'est un vrai changement dans notre façon de travailler, et toute l'équipe l'a adopté.\n\nMerci et bravo à vous tous !\n\nNathalie Girard\nCoordinatrice de programmes, Fondation Ardéa"
+  },
+  "FB-0215": {
+    "subject": "Chantiers assignés invisibles sans ouvrir l'appli (Android)",
+    "body": "On a fait le test dans l'équipe : on assigne la même intervention à un poseur sur Android et à un autre sur iPhone. L'iPhone sonne tout de suite, l'Android ne bronche pas. Le poseur sous Android ne voit le chantier qu'en ouvrant l'appli lui-même.\n\nDu coup chaque matin je dois passer derrière tout le monde pour vérifier qu'ils ont bien regardé leur planning. Ça fonctionnait avant la mise à jour, donc c'est une régression.\n\nAttendu : même comportement que sur iOS.\n\nRomain C."
+  },
+  "FB-0220": {
+    "subject": "Régression notifications push Android depuis la 4.12",
+    "body": "Bonjour,\n\nJe remonte ce problème sous forme de ticket, avec un maximum d'éléments, parce qu'il pèse sur toute notre activité terrain.\n\nContexte : nos télépilotes reçoivent leurs missions de cartographie dans Cadenza, chaque mission étant une tâche assignée avec la parcelle, l'exploitant et la fenêtre météo. Ils partent le matin avec leur téléphone et comptent sur la notification pour savoir si une mission est ajoutée, annulée ou déplacée.\n\nConstaté :\n- depuis la mise à jour 4.12, les téléphones Android ne reçoivent plus aucune notification push de Cadenza\n- sur iPhone, avec le même compte et les mêmes projets, les notifications arrivent normalement\n- tous les modèles Android de l'équipe sont touchés, pas un appareil en particulier\n\nImpact : une mission annulée à cause du vent n'a pas été vue, le télépilote a fait le déplacement pour rien. Une autre, ajoutée en urgence par un client, n'a été découverte que le soir.\n\nAttendu : retrouver les notifications push sur Android, comme avant la 4.12.\n\nMerci de nous tenir au courant.\nQuentin Ferrand, responsable des opérations terrain"
+  },
+  "FB-0225": {
+    "body": "toujours pas de push sur android. j'ai tout réinstallé, vérifié les notifs dans les réglages, désactivé l'optimisation batterie, rien. les mails arrivent bien eux, mais en entrepot on les lit pas"
+  },
+  "FB-0226": {
+    "body": "Les mentions @ dans les commentaires, c'est génial ! Je tague directement le formateur ou la graphiste sur le module de cours concerné et la relecture avance toute seule. Fini les relances par mail. Merci, merci 😊"
+  },
+  "FB-0229": {
+    "body": "Toujours d'actualité ? Chez nous chaque ticket de build apparaît encore deux fois dans le canal : une fois à la création, une fois à la première mise à jour. Pas dramatique, mais c'est du bruit."
+  },
+  "FB-0231": {
+    "subject": "Tournées modifiées non signalées aux chauffeurs Android",
+    "body": "Bonjour,\n\nQuand je modifie une tournée dans Cadenza, les chauffeurs sur Android ne sont pas prévenus. Ils ne voient le changement que s'ils ouvrent l'appli, et en conduisant ils ne le font pas, ce qui est bien normal.\n\nNos chauffeurs ont réinstallé l'application et on a vérifié ensemble les parametres de notification de leurs téléphones : tout est autorisé, et pourtant rien ne s'affiche.\n\nOn s'organise avec des SMS en attendant mais ça double le travail.\n\nLéa"
+  },
+  "FB-0236": {
+    "subject": "Toujours pas de push Android, ça devient critique",
+    "body": "Toujours le même problème depuis la mise à jour 4.12 : aucun push sur les téléphones Android des coursiers. J'ai vérifié à nouveau : les notifications web s'affichent sur mon poste de dispatch et les e-mails partent bien, donc Cadenza génère bien les alertes. C'est uniquement l'envoi vers Android qui ne fonctionne plus.\n\nOn rate des enlèvements, des clients appellent pour savoir où est leur coursier, et l'équipe ne fait plus confiance à l'appli. Il nous faut un correctif rapidement.\n\nInès Barbier, dispatch"
+  },
+  "FB-0239": {
+    "subject": "Android toujours muet",
+    "body": "Bonjour,\n\nSur mon Android, je ne vois les tâches qu'on m'assigne qu'en ouvrant l'appli. Mon chef de chantier sur iOS est prévenu normalement, lui. C'est pénible au quotidien. Pouvez-vous me dire où en est le correctif ?\n\nJulie Marchand\nConductrice de travaux, Oriel Habitat"
+  },
+  "FB-0240": {
+    "subject": "Notifications Android : nous envisageons de résilier",
+    "body": "Bonjour,\n\nJe suis le gérant de Vélocité Coursiers et je vous écris parce que la situation est devenue intenable.\n\nDepuis la version 4.12, les notifications ne fonctionnent plus sur les téléphones Android, et la plupart de mes coursiers sont sous Android. Concrètement, quand une course leur est attribuée, ils ne sont plus prévenus. Ma dispatcheuse vous l'a signalé à plusieurs reprises, par ticket et par e-mail, et rien ne bouge.\n\nPendant ce temps, mes coursiers ratent des courses. Des colis restent chez l'expéditeur, des clients professionnels nous appellent pour se plaindre, et certains commencent à regarder ailleurs. Dans notre métier, une course ratée, c'est un client qu'on risque de perdre. Je ne peux pas me permettre ça à cause d'un logiciel.\n\nLe plus grave, c'est que mon équipe ne croit plus à l'outil. On avait choisi Cadenza pour arrêter de tout gérer au téléphone, et aujourd'hui on y est revenus. Mes coursiers me demandent pourquoi on paie pour une application qui ne les prévient même pas.\n\nJe vous le dis clairement : on envisage sérieusement de résilier notre abonnement et de passer sur un autre outil. J'attends de votre part une réponse précise sur la prise en charge du problème, pas un message automatique.\n\nDamien Roux\nGérant, Vélocité Coursiers"
+  },
+  "FB-0246": {
+    "subject": "Limites WIP : adoptées !",
+    "body": "Bonjour,\n\nOn a activé les limites WIP sur notre tableau Kanban de production et l'équipe créa a enfin arrêté de tout démarrer en même temps. Les livrables sortent plus régulièrement. Merci pour cette fonction toute simple mais très efficace.\n\nGaël Prévost\nDirecteur artistique, Plume et Pixel"
+  },
+  "FB-0249": {
+    "subject": "Notifs Android : on a tout essayé",
+    "body": "Bonjour Camille,\n\nJe me permets de vous écrire directement, on m'a dit que vous suiviez le produit. Les notifications push ne s'affichent toujours pas sur les téléphones Android de mes équipes de pose.\n\nDe notre côté, on a tout essayé : réinstallation de l'application, vérification des autorisations, du mode ne pas déranger, de l'économie de batterie. Rien n'y fait. À côté de ça, les mails de Cadenza et les notifications sur le site arrivent sans souci, ce qui nous dépanne au bureau mais pas sur les toits.\n\nSi vous avez besoin d'un téléphone de test ou de journaux, dites-moi.\n\nBonne journée,\nRomain Castel\nChef d'équipe pose, Volterre Solaire"
+  },
+  "FB-0255": {
+    "subject": "Retour d'usage : intégration Slack désactivée",
+    "body": "Bonjour,\n\nJe vous fais un retour d'usage sur l'intégration Slack, sans urgence, mais je pense qu'il peut servir.\n\nChez Nuance Digitale, on l'avait branchée sur le canal de chaque projet client pour que développeurs et chefs de projet voient passer les tâches sans ouvrir Cadenza. Au début, c'était pratique. Puis les doublons ont pris le dessus : une tâche créée, un message ; la même tâche à peine modifiée, un deuxième message quasi identique. Sur un projet en phase de recette, le canal se remplissait de répétitions.\n\nCe qui s'est passé ensuite est assez classique : les gens ont mis le canal en muet, puis plus personne ne le regardait, y compris quand un retour client important y passait. On a fini par debrancher l'intégration sur la plupart des projets.\n\nAujourd'hui on revient à des messages écrits à la main dans Slack, ce qui marche, mais on a perdu l'automatisme.\n\nSi les doublons disparaissent, on la rebranchera sans hésiter.\n\nYanis Ferreira\nDéveloppeur lead, Nuance Digitale"
+  },
+  "FB-0256": {
+    "subject": "Pas de notification push Android (4.12)",
+    "body": "Depuis le passage en 4.12, plus aucune notification push sur Android. Sur iOS, même compte, tout arrive normalement. Nos techniciens de mise en service sous Android ratent donc des interventions. Toujours d'actualité chez nous."
+  },
+  "FB-0259": {
+    "subject": "Merci pour votre aide",
+    "body": "Bonjour l'équipe support,\n\nJe voulais prendre un moment pour vous remercier, parce qu'on ne le fait pas assez souvent.\n\nAu fablab, Cadenza sert à organiser les projets des adhérents et des bénévoles : réparations, ateliers pour les scolaires, fabrication de mobilier pour le quartier. Nous utilisons l'offre gratuite et je dois avouer que je ne m'attendais pas à grand-chose côté accompagnement.\n\nQuand j'ai eu un doute sur la façon d'organiser nos projets et nos membres, j'ai écrit au support un peu au hasard. La réponse est arrivée très vite, avec des explications claires, sans jargon, et même une suggestion pour mieux ranger nos tableaux. Pour ma question de suivi, même réactivité.\n\nPour une petite structure animée en grande partie par des bénévoles, c'est précieux : on n'a personne pour passer des heures à chercher dans une documentation.\n\nBref, merci à la personne qui m'a répondu et à toute l'équipe. On continue avec Cadenza avec plaisir et on le recommande autour de nous.\n\nRémi Gaudin\nAnimateur du fablab, Fablab La Rivetière"
+  },
+  "FB-0261": {
+    "body": "Pour compléter : chez nous ce n'est pas seulement le doublon à la création. Chaque petite modification d'une tâche (estimation, étiquette, responsable) poste un message de plus, et pendant les sprints chargés le canal est noyé."
+  },
+  "FB-0264": {
+    "subject": "Missions non notifiées sur Android, encore",
+    "body": "Encore une mission découverte trop tard : le télépilote ne l'a vue qu'en rouvrant l'application après son vol. Aucune alerte sur son Android au moment de l'affectation.\n\nOn a refait tous les contrôles : appli supprimée puis réinstallée, autorisations vérifiées, batterie non optimisée pour Cadenza, téléphone redémarré. Rien ne change.\n\nOn ne peut pas demander aux équipes de rafraîchir l'appli entre chaque vol. Ce bug nous fait perdre des créneaux météo qu'on ne rattrape pas.\n\nQuentin"
+  },
+  "FB-0267": {
+    "subject": "Coursiers Android : courses vues seulement à l'ouverture de l'appli",
+    "body": "Je refais un point complet, puisque le problème est toujours là.\n\nFonctionnement attendu : quand j'attribue une course à un coursier dans Cadenza, son téléphone sonne et il voit l'adresse d'enlèvement. C'est comme ça qu'on travaillait avant.\n\nConstaté aujourd'hui :\n- coursiers sur iPhone : la notification arrive immédiatement, aucun souci\n- coursiers sur Android : rien du tout. Ils ne découvrent la course que quand ils ouvrent l'appli d'eux-mêmes, entre deux livraisons, ou quand je les appelle\n\nCe que ça change pour nous : en livraison urbaine, quelques minutes de retard suffisent pour rater un créneau. Des colis restent chez l'expéditeur, des clients appellent le standard, et je passe mes journées à téléphoner au lieu de dispatcher. Certains coursiers parlent d'acheter un iPhone pour être tranquilles, ce qui n'est évidemment pas une solution.\n\nJe sais que d'autres messages ont été envoyés par notre société. Pouvez-vous nous donner un statut clair : bug identifié ou pas, correctif envisagé ou pas ?\n\nInès Barbier\nDispatcheuse, Vélocité Coursiers"
+  },
+  "FB-0268": {
+    "subject": "Notifs Android toujours mortes, on n'en peut plus",
+    "body": "Ça fait depuis la 4.12 que les chauffeurs sur Android ne reçoivent plus aucune notif. Toujours pas corrigé. Les mails partent, les notifs web s'affichent sur mon écran, donc Cadenza sait bien qu'il se passe quelque chose, mais rien n'arrive sur les téléphones.\n\nCe matin encore, une tournée modifiée que le chauffeur n'a pas vue : livraison ratée, client furieux. Je ne peux plus défendre l'outil auprès de la direction.\n\nIl faut corriger ça maintenant.\n\nLéa Fontaine"
+  }
+}

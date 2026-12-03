@@ -3,7 +3,7 @@
 Everything runs in ONE docker compose stack. The split below is conceptual, for the presentation:
 
 - **The product**, PO Copilot (`copilot-api`, `copilot-web`): what Thiga grades.
-- **The simulated company**, Flowboard (Plane, BookStack, Mailpit, Prefect + `copilot-flows`): a living environment so
+- **The simulated company**, Cadenza (Plane, BookStack, Mailpit, Prefect + `copilot-flows`): a living environment so
   the agent works on something that moves.
 
 > Scope by horizon (`docs/PLAN.md` §4, D7): Core/Pro ship only **live injection** (`POST /simulate/inject` + the
@@ -19,7 +19,7 @@ Everything runs in ONE docker compose stack. The split below is conceptual, for 
 ## BookStack setup
 1. Generate the app key once: `docker run --rm --entrypoint /bin/bash lscr.io/linuxserver/bookstack:latest appkey` → `BOOKSTACK_APP_KEY` (verify the command for the pinned image tag).
 2. Log in at http://wiki.localhost with the image's default admin (see image docs), change the password, give the admin role the "Access system API" permission, create an API token → `BOOKSTACK_TOKEN_ID` / `BOOKSTACK_TOKEN_SECRET`.
-3. `make seed-docs` creates the shelf "Flowboard Produit" with books: *Vision & OKR*, *Personas*, *PRD*, *Release notes*.
+3. `make seed-docs` creates the shelf "Cadenza Produit" with books: *Vision & OKR*, *Personas*, *PRD*, *Release notes*.
 
 ## Prefect flows (`./flows`, served by `copilot-flows`)
 Prefect decides **when** things run; LangGraph decides **how** the agent reasons. Flows only call the api or the

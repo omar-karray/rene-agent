@@ -1,30 +1,76 @@
-# PO Copilot: developer entry points. `make help` lists them.
+# PO Copilot: developer entry points. `make help` lists them by section.
+# A reviewer needs one command after `git clone`: `make setup`.
 # Targets not built yet fail loudly with the task that will implement them (never a silent no-op).
 
 SHELL := /bin/bash
 COMPOSE := docker compose
+UV_SCRIPT := uv run --quiet --script
 PROVIDER ?= local
+WAIT_TIMEOUT ?= 900
+# Read one key from .env without `include .env` (values may hold characters make would interpret).
+env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down ps logs build test lint seed e2e eval demo-bake demo-reset
+.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check \
+        up down restart ps logs build \
+        plane-password \
+        test lint docs docs-build docs-lint docs-deploy \
+        cadenza cadenza-build cadenza-deploy \
+        seed e2e eval demo-bake demo-reset \
+        clean nuke
 
 define todo
 	@echo "not implemented yet: $(1) (see docs/TASKS.md)"; exit 1
 endef
 
-help: ## List targets
-	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+help: ## List targets by section
+	@awk 'BEGIN {FS = ":.*## "} \
+	  /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5); next} \
+	  /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@echo
 
-env: ## Create .env from .env.example and generate secrets (idempotent)
+##@ Setup (a reviewer runs `make setup` once after git clone)
+
+setup: ## Everything, idempotent: prereqs, env + up, wait, bootstrap, status
+	@$(MAKE) --no-print-directory prereqs
+	@$(MAKE) --no-print-directory up
+	@$(MAKE) --no-print-directory wait
+	@$(MAKE) --no-print-directory bootstrap
+	@$(MAKE) --no-print-directory status
+
+prereqs: ## Check docker, uv, openssl, Docker memory and port 80
+	@$(UV_SCRIPT) scripts/doctor.py prereqs
+
+env: ## Create .env from .env.example and generate secrets (never overwrites a value)
 	@./scripts/gen-env.sh
 
-up: env ## Start the whole stack (docker compose up -d --build)
+bootstrap: ## Configure the running stack: Plane admin, workspace, API key, webhook, SMTP (idempotent)
+	@$(UV_SCRIPT) scripts/bootstrap.py
+
+wait: ## Block until every service is healthy (WAIT_TIMEOUT=900 seconds)
+	@$(UV_SCRIPT) scripts/doctor.py wait $(WAIT_TIMEOUT)
+
+status: ## Health of every service, URLs, Plane config, .env keys (values never shown)
+	@$(UV_SCRIPT) scripts/doctor.py status
+
+doctor: status ## Alias of status
+
+console: ## Open the developer console (live architecture, dataset review, tasks, journal, plan)
+	@url=http://copilot.localhost/console; echo "Console: $$url"; \
+	command -v open >/dev/null && open "$$url" || { command -v xdg-open >/dev/null && xdg-open "$$url" >/dev/null 2>&1; } || true
+
+##@ Stack
+
+up: env ## Build and start the whole stack (docker compose up -d --build)
 	$(COMPOSE) up -d --build
 
-down: ## Stop the stack (volumes kept)
+down: ## Stop the stack (volumes and data kept)
 	$(COMPOSE) down
 
-ps: ## Service status and health
+restart: ## Restart one service or all (make restart S=copilot-api)
+	$(COMPOSE) restart $(S)
+
+ps: ## Raw docker compose status
 	$(COMPOSE) ps
 
 logs: ## Follow logs (make logs S=copilot-api)
@@ -33,12 +79,70 @@ logs: ## Follow logs (make logs S=copilot-api)
 build: ## Build our images
 	$(COMPOSE) build
 
+##@ Plane
+
+plane-password: ## Set the Plane admin password interactively (Plane's reset_password)
+	@email='$(call env_value,PLANE_ADMIN_EMAIL)'; [[ -n "$$email" ]] || { echo "PLANE_ADMIN_EMAIL is empty in .env"; exit 1; }; \
+	echo "Resetting the Plane password of $$email (keep PLANE_ADMIN_PASSWORD in .env in sync if you change it)"; \
+	$(COMPOSE) exec plane-api python manage.py reset_password "$$email"
+
+##@ Connectors (checked from inside copilot-api)
+
+llm-check: ## From inside copilot-api: health of every provider + one real structured call on the active one
+	$(COMPOSE) exec copilot-api python -m app.core.llm
+
+storage-check: ## From inside copilot-api: health of both storage backends + a put/get/list/delete round trip
+	$(COMPOSE) exec copilot-api python -m app.core.storage
+
+##@ Development
+
 test: ## Unit + graph tests, offline
 	cd api && uv run pytest
 
-lint: ## ruff, mypy, eslint, tsc
-	cd api && uv run ruff check . && uv run ruff format --check . && uv run mypy
+lint: ## ruff (api + scripts + infra), mypy, eslint, tsc, docs lint (docs site + Cadenza wiki)
+	cd api && uv run ruff check . ../scripts ../infra && uv run ruff format --check . ../scripts ../infra && uv run mypy
 	cd web && pnpm lint && pnpm typecheck
+	@$(MAKE) --no-print-directory docs-lint
+	@$(MAKE) --no-print-directory cadenza-build
+
+##@ Docs site (public, French: docs/site, Astro Starlight; deployed by Workers Builds, see docs/site/README.md)
+
+docs: ## Docs site dev server (http://localhost:4321)
+	cd docs/site && pnpm install --frozen-lockfile && pnpm dev
+
+docs-build: ## Build the static site into docs/site/dist, then run the docs lint (fails closed, as in the deploy)
+	cd docs/site && pnpm install --frozen-lockfile && pnpm run build
+
+# The site's `pnpm run build` is `astro build && python3 ../../scripts/docs_lint.py src public dist`: the same build
+# as the deploy, so the lint always runs on a fresh dist and a failure stops `make lint` like it stops a deploy.
+docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, private IPs/hosts, real e-mails, the brief
+
+# Quick fix without a PR: the same build and lint as Workers Builds, then an upload to the same Worker from this machine.
+# The next push to main redeploys from Git, so commit the fix as well or it disappears.
+docs-deploy: docs-build ## Deploy the docs site now from this Mac (build, lint, wrangler deploy); commit the fix too
+	@test -n "$(call env_value,CLOUDFLARE_ACCOUNT_ID)" \
+	  || { echo "CLOUDFLARE_ACCOUNT_ID is not set in .env (see: wrangler whoami)"; exit 1; }
+	cd docs/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) pnpm exec wrangler deploy
+	@git status --short docs/site | grep -q . && echo "Reminder: docs/site has uncommitted changes; commit them before the next push to main." || true
+
+##@ Cadenza wiki (the fictional company's wiki: seed/site, Astro Starlight on seed/docs; a Cloudflare Worker, see seed/site/README.md)
+
+cadenza: ## Cadenza wiki dev server (http://localhost:4322)
+	cd seed/site && pnpm install --frozen-lockfile && pnpm dev
+
+# `pnpm run build` is `astro build && python3 ../../scripts/docs_lint.py ../docs src public dist`: the seed pages, the
+# site sources and the built site are all scanned, and a finding fails the build (part of `make lint`).
+cadenza-build: ## Build the wiki into seed/site/dist, then run the docs lint on seed/docs, sources and dist (fails closed)
+	cd seed/site && pnpm install --frozen-lockfile && pnpm run build
+
+# Upload to the Worker `cadenza-wiki` (no Git integration): what is on this Mac is what gets published.
+# First time: Cloudflare Access goes on the Worker's workers.dev address BEFORE the real site (seed/site/README.md).
+cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint, wrangler deploy to the cadenza-wiki Worker)
+	@test -n "$(call env_value,CLOUDFLARE_ACCOUNT_ID)" \
+	  || { echo "CLOUDFLARE_ACCOUNT_ID is not set in .env (see: wrangler whoami)"; exit 1; }
+	cd seed/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) pnpm exec wrangler deploy
+
+##@ Data and demo
 
 seed: ## Seed Mailpit, Plane, storage
 	$(call todo,T2.3)
@@ -54,3 +158,16 @@ demo-bake: ## Snapshot the current state as the golden demo state
 
 demo-reset: ## Restore the golden demo state
 	$(call todo,T9.4)
+
+##@ Cleanup
+
+clean: ## Remove caches and build output (keeps .venv, node_modules, .env and all data)
+	rm -rf .ruff_cache .mypy_cache .pytest_cache api/.ruff_cache api/.mypy_cache api/.pytest_cache \
+	       api/.coverage api/htmlcov web/.next web/out web/*.tsbuildinfo
+	find . -name __pycache__ -type d -not -path '*/.venv/*' -not -path '*/node_modules/*' -prune -exec rm -rf {} +
+
+nuke: ## DESTRUCTIVE: stop the stack and DELETE every data volume (asks to type "nuke")
+	@echo "This stops project po-copilot and deletes ALL its volumes: Plane, Postgres, Mailpit, silo data."
+	@echo ".env is kept: the next \`make setup\` re-registers the same Plane admin, API key and webhook secret."
+	@read -r -p 'Type "nuke" to confirm: ' answer && [[ "$$answer" == nuke ]] || { echo "aborted"; exit 1; }
+	$(COMPOSE) down -v --remove-orphans

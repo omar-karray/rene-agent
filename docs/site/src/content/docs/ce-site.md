@@ -1,0 +1,51 @@
+---
+title: Ce site
+description: Comment cette documentation est construite, publiée et vérifiée avant chaque publication.
+---
+
+Ce site est le livrable « Documentation » du projet. Il est écrit en français pour un lecteur extérieur ; le code, ses
+commentaires et la documentation interne de développement sont en anglais.
+
+## Construction et publication
+
+- **Astro Starlight** : un site statique avec navigation, recherche intégrée et thème clair ou sombre, sans serveur.
+  Le thème par défaut est gardé, avec une couleur d'accent.
+- **Cloudflare Workers**, qui sert les fichiers statiques du site, branché sur le dépôt Git (Workers Builds) : chaque
+  push sur la branche principale reconstruit et republie le site. Pas de pipeline à maintenir. L'accès est protégé
+  par Cloudflare Access.
+- **Échec par défaut** : la construction du site lance le contrôle décrit plus bas juste après la génération des
+  pages. S'il trouve un problème, la construction échoue et rien n'est publié.
+- **Schémas** : un schéma SVG dessiné à la main pour le parcours principal, et des schémas en texte dans des blocs de
+  code ailleurs. Mermaid a été écarté : les extensions disponibles le dessinent soit dans le navigateur (une
+  bibliothèque JavaScript lourde à charger sur chaque page), soit à la construction avec un navigateur sans interface
+  (une dépendance lourde pour la plateforme de build). Pour une poignée de schémas qui changent peu, le texte et le
+  SVG suffisent et restent lisibles dans le dépôt.
+
+## Ce qui n'est jamais publié
+
+- L'énoncé du test, qui appartient à Thiga.
+- Les documents internes destinés aux agents de code et le journal brut : la [démarche](/) en publie un résumé.
+- Tout secret, adresse réseau privée, nom de machine privé ou vraie adresse e-mail.
+
+## Le contrôle avant publication
+
+Un script vérifie à la fois **les sources** du site et **le site construit** : une fuite ajoutée par un composant,
+une extension ou la construction elle-même serait aussi détectée. Il échoue, et bloque le lint du projet, sur :
+
+| Règle | Ce qui est bloqué |
+|---|---|
+| Secrets | Clés privées, jetons de fournisseurs (cloud, GitHub, Slack, Plane…), affectations du type « mot de passe = valeur » ; et la valeur exacte de chaque secret de la configuration locale, signalée par son nom, jamais par sa valeur |
+| Adresses IP privées | Les plages 10/8, 172.16/12, 192.168/16 et 100.64/10 (réseaux privés et Tailscale) |
+| Noms de machines privés | Les domaines locaux ou internes (`.local`, `.lan`, `.internal`, `.home.arpa`) et les noms Tailscale |
+| Adresses e-mail | Toute adresse hors des domaines réservés aux exemples (`.test`, `.example`, `example.com`, `example.org`) |
+| Documents privés | Le nom du fichier de l'énoncé, et toute mention de l'énoncé de Thiga comme source citée |
+
+Il n'existe pas de commentaire pour ignorer une règle : une page qui doit parler d'une règle le fait sans écrire la
+valeur interdite, comme celle-ci. Les adresses locales en `*.localhost` sont permises : elles désignent la machine
+de chacun.
+
+```bash
+make docs        # serveur de développement
+make docs-build  # construction du site statique
+make docs-lint   # construction, puis contrôle des sources et du site construit (inclus dans make lint)
+```

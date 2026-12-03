@@ -1,0 +1,50 @@
+# Stratégie produit de Cadenza pour S1 2027. Source du contexte stratégique (Impact) et des deux lentilles.
+# Les poids de segment sont des paramètres lus par le code de scoring, jamais par un prompt.
+
+vision: >
+  Devenir l'outil de gestion de projet de référence des équipes françaises qui travaillent pour des clients,
+  de l'agence de 10 personnes au grand groupe.
+
+north_star_metric: Nombre d'espaces de travail actifs chaque semaine
+
+okrs:
+  - id: O1
+    objective: Conquérir les grands comptes
+    key_results:
+      - id: KR1.1
+        text: Signer 8 nouveaux comptes Enterprise
+      - id: KR1.2
+        text: Débloquer les renouvellements Enterprise conditionnés à des exigences de sécurité
+  - id: O2
+    objective: Garder nos clients TPE / PME
+    key_results:
+      - id: KR2.1
+        text: Ramener le churn mensuel des comptes TPE / PME de 2,1 % à 1,5 %
+      - id: KR2.2
+        text: Faire passer le NPS des agences de 31 à 40
+  - id: O3
+    objective: Fiabiliser l'expérience mobile
+    key_results:
+      - id: KR3.1
+        text: Zéro incident de notification mobile ouvert plus de 7 jours
+
+# Deux lentilles stratégiques : même données, poids différents. Le PO choisit, l'agent rend l'arbitrage explicite.
+lenses:
+  - id: croissance_enterprise
+    name: Croissance enterprise
+    okrs: [O1]
+    segment_weights: { smb: 0.8, mid: 1.0, enterprise: 1.6 }
+  - id: retention_smb
+    name: Rétention SMB
+    okrs: [O2]
+    segment_weights: { smb: 1.5, mid: 1.0, enterprise: 0.8 }
+
+delivery:
+  sprint_length_days: 14
+  sprint_capacity_points: 40      # deux équipes, vélocité moyenne observée
+  squads: 2
+
+principles:
+  - Un bug qui casse un usage existant passe avant une nouvelle fonctionnalité.
+  - Une demande portée par un seul client ne se priorise pas sans preuve d'un besoin plus large.
+  - Toute promesse commerciale non livrée est un risque de churn.

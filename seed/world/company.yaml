@@ -1,0 +1,95 @@
+# Cadenza: canon de l'entreprise (fictive). Voir docs/DATASET.md.
+# Toute personne, entreprise et adresse de ce dossier est inventée. Domaines e-mail en *.test uniquement.
+
+company:
+  name: Cadenza
+  legal_name: Cadenza SAS
+  fictional: true
+  tagline: "Le bon tempo pour vos projets."
+  pitch: >
+    Cadenza est un logiciel SaaS de gestion de projet pour les équipes de 5 à 2 000 personnes :
+    tableaux Kanban, listes, vue Gantt, sprints, commentaires et intégrations.
+  founded: 2021
+  headquarters: Lyon
+  employees: 46
+  customers_total: 1240        # espaces de travail payants ; les 25 comptes de accounts.yaml en sont un échantillon
+  domain: cadenza.test
+  support_email: support@cadenza.test
+  product_owner_email: camille.moreau@cadenza.test
+
+# Équipe interne (n'écrit pas de feedback client, sauf la pression commerciale du signal #8)
+team:
+  - id: camille
+    name: Camille Moreau
+    role: Product Owner
+    email: camille.moreau@cadenza.test
+    note: Utilisatrice de PO Copilot. Reçoit environ 180 retours clients par semaine sur 3 canaux.
+  - id: nadia
+    name: Nadia Benali
+    role: Chief Product Officer
+    email: nadia.benali@cadenza.test
+  - id: julien
+    name: Julien Mercier
+    role: Account Executive (grands comptes)
+    email: julien.mercier@cadenza.test
+    note: Porte la demande Microsoft Teams du Groupe Hexalis (signal #8).
+  - id: ines
+    name: Inès Faure
+    role: Responsable support
+    email: ines.faure@cadenza.test
+  - id: hugo
+    name: Hugo Lambert
+    role: Customer Success Manager
+    email: hugo.lambert@cadenza.test
+  - id: romain
+    name: Romain Petit
+    role: Tech lead
+    email: romain.petit@cadenza.test
+    note: Valide les estimations en points.
+
+# Offres. Le prix est par siège et par mois ; Enterprise est négocié (contract_mrr_eur sur le compte).
+plans:
+  - id: free
+    name: Gratuit
+    price_per_seat_eur: 0
+    max_seats: 10
+  - id: team
+    name: Team
+    price_per_seat_eur: 9
+  - id: business
+    name: Business
+    price_per_seat_eur: 19
+  - id: enterprise
+    name: Enterprise
+    price_per_seat_eur: null    # sur devis
+    includes: [SLA 99,9 %, support dédié, journal d'audit (prévu), SSO SAML (promis, non livré)]
+
+# Segments : dérivés du nombre de sièges par le code, jamais saisis à la main.
+segments:
+  smb: { label: TPE / PME, max_seats: 50 }
+  mid: { label: ETI, max_seats: 250 }
+  enterprise: { label: Grands comptes, max_seats: null }
+
+# Historique des versions, en jours avant DEMO_NOW (les dates absolues sont calculées par le code).
+releases:
+  - version: "4.10"
+    days_ago: 70
+    highlights: [Vue calendrier des échéances]
+  - version: "4.11"
+    days_ago: 42
+    highlights: [Import de tableaux depuis Trello, Résumé quotidien par e-mail]
+  - version: "4.12"
+    days_ago: 21
+    highlights: [Nouveau moteur de notifications push pour iOS et Android]
+
+# Vocabulaire produit, pour que données, prompts et interface parlent la même langue.
+glossary:
+  espace de travail: Compte client ; contient des projets et des membres.
+  projet: Ensemble de tâches partagé par une équipe.
+  tâche: Unité de travail, avec responsable, échéance, étiquettes et sous-tâches.
+  tableau: Vue Kanban d'un projet (colonnes par statut).
+  vue Gantt: Frise chronologique des tâches et jalons d'un projet.
+  jalon: Échéance clé d'un projet, affichée dans la vue Gantt.
+  sprint: Période de 2 semaines avec un engagement en points.
+  étiquette: Libellé libre posé sur une tâche.
+  siège: Utilisateur facturé dans un espace de travail.

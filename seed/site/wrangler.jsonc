@@ -1,0 +1,18 @@
+// Cloudflare Worker serving the Cadenza wiki as static assets (no Worker script), like docs/site.
+// Deployed from the owner's Mac by `make cadenza-deploy` (build, docs lint, `wrangler deploy`). No Git integration.
+// Not a Pages project: since wrangler 4.170, new Pages projects are created as Workers (2026-12-03).
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "cadenza-wiki",
+	"compatibility_date": "2026-12-03",
+	"assets": {
+		"directory": "./dist",
+		// Starlight builds dist/404.html: unknown paths get it with a 404 status.
+		"not_found_handling": "404-page",
+		// Starlight emits folder/index.html: /page/ is served, /page redirects to /page/.
+		"html_handling": "auto-trailing-slash"
+	},
+	// One address, <name>.<subdomain>.workers.dev, guarded by Cloudflare Access; no per-version preview URLs.
+	"workers_dev": true,
+	"preview_urls": false
+}

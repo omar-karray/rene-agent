@@ -9,6 +9,18 @@ if [[ ! -f .env ]]; then
   echo "created .env from .env.example"
 fi
 
+# Append keys added to .env.example since .env was created (values never overwritten).
+added=0
+while IFS= read -r line; do
+  [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
+  key="${BASH_REMATCH[1]}"
+  if ! grep -q "^${key}=" .env; then
+    echo "$line" >> .env
+    added=$((added + 1))
+  fi
+done < .env.example
+[[ $added -gt 0 ]] && echo "added ${added} new key(s) from .env.example"
+
 count=0
 while grep -q '=<generated>$' .env; do
   key=$(grep -m1 '=<generated>$' .env | cut -d= -f1)
@@ -19,6 +31,8 @@ while grep -q '=<generated>$' .env; do
 done
 echo "generated ${count} secret(s)"
 
-missing=$(grep -E '^[A-Z0-9_]+=$' .env | grep -v '^DEMO_NOW=' | cut -d= -f1 | tr '\n' ' ' || true)
+# PLANE_API_KEY / PLANE_WEBHOOK_SECRET are filled by `make bootstrap`; DEMO_NOW empty means the real clock.
+missing=$(grep -E '^[A-Z0-9_]+=$' .env | grep -vE '^(DEMO_NOW|PLANE_API_KEY|PLANE_WEBHOOK_SECRET)=' \
+  | cut -d= -f1 | tr '\n' ' ' || true)
 [[ -n "$missing" ]] && echo "still empty (filled by a human, see docs/PLAN.md §7): $missing"
 exit 0

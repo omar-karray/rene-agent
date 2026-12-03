@@ -18,7 +18,7 @@ Grading: business understanding 20 · approach 20 · presentation 20 · technica
 - [ ] Backup video of the full demo on the desktop
 - [ ] Browser: one window, tabs in order (copilot, plane, mail, wiki, prefect), zoom 125 %, bookmarks bar hidden, notifications off
 - [ ] Claude Desktop (or another MCP client) connected to `http://copilot.localhost/mcp`
-- [ ] Laptop on power, screen mirroring tested. **Network is required** (Mac mini, R2, Mistral): venue wifi tested, phone hotspot ready; offline = replay + `local` storage (runtime switch in Réglages)
+- [ ] Laptop on power, screen mirroring tested. **Network is required** for the LLM (Mac mini, Mistral); storage is local (silo): venue wifi tested, phone hotspot ready; offline = replay + `local` storage (runtime switch in Réglages)
 
 ## 2. Demo script (10 min, timed)
 
@@ -53,7 +53,7 @@ hotspot. Both fail → replay mode + `local` storage. Total failure → backup v
 |---|---|
 | How do you limit hallucinations? | Structured output, citations on every claim, math in code, evals on a labelled gold set, the PO approves every write |
 | What does it cost per week? | Measured cost/run × runs/week (eval report); local = ~0 marginal cost |
-| GDPR / client data? | Local model by default; PII redaction before any cloud LLM call; embeddings computed in-process; storage is one setting (private R2 bucket in the demo, the client's own S3 in production) |
+| GDPR / client data? | Local model by default; PII redaction before any cloud LLM call; embeddings computed in-process; storage is self-hosted (silo) and one setting away from the client's own S3 |
 | Does it scale to 10,000 feedbacks/week? | Batch extraction, incremental clustering, pgvector indexes; the bottleneck is LLM throughput → batching + cloud for bulk |
 | Why LangGraph and not a single agent? | Inspectable steps, persisted HITL, reliable on small models; measured JSON failures with a free agent |
 | Why not fine-tune? | Not enough labelled data; prompts + retrieval + evals iterate faster; fine-tuning only if a measured gap remains |

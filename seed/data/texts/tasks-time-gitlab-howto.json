@@ -1,0 +1,298 @@
+{
+  "FB-0001": {
+    "subject": "Maintenance des robots : tâches à recréer sans arrêt",
+    "body": "Bonjour Camille,\n\nSur nos programmes de déploiement en entrepôt, chaque robot livré demande une maintenance préventive tous les mois (contrôle des capteurs, usure des roues, mise à jour de la carte du site) et quelques vérifications chaque semaine. Aujourd'hui, dans Cadenza, quelqu'un de l'équipe recrée ces tâches à la main, robot par robot, semaine après semaine. C'est fastidieux et cela n'apporte rien d'autre que de la recopie.\n\nCe qu'il nous faudrait : déclarer une tâche une seule fois avec sa périodicité, et qu'elle se régénère d'elle-même avec le bon responsable et la bonne échéance.\n\nEst-ce un sujet que vous envisagez ?\n\nCordialement,\nÉlodie Marchetti\nResponsable de programme, Alvéane Robotique"
+  },
+  "FB-0011": {
+    "subject": "Tâches périodiques pour nos contrôles qualité",
+    "body": "Besoin : pouvoir paramétrer une tâche qui se répète selon une fréquence quotidienne, hebdomadaire ou mensuelle.\nCas d'usage : nos contrôles qualité (vérification des alertes de télésurveillance chaque jour, revue des réclamations chaque semaine, revue des indicateurs qualité chaque mois). Ces tâches sont aujourd'hui saisies une par une.\nLaure Bastide"
+  },
+  "FB-0023": {
+    "body": "Toujours rien ? On l'a demandé il y a des mois, nos visites sécurité de chantier on les recrée encore à la main"
+  },
+  "FB-0035": {
+    "subject": "Tâches qui reviennent régulièrement",
+    "body": "Bonjour,\n\nRécemment, nous avons oublié de relancer les feuilles d'émargement d'une session de formation : la tâche mensuelle n'avait tout simplement pas été recréée. Serait-il possible d'avoir des tâches qui se répètent automatiquement ?\n\nMerci d'avance,\nFlorence Blanc\nResponsable pédagogique, Institut Montaigu Formation"
+  },
+  "FB-0042": {
+    "body": "chaque mois je refais a la main les mêmes tâches de suivi d'impression, une option pour les répéter svp ?"
+  },
+  "FB-0049": {
+    "subject": "Répéter une tâche selon une fréquence",
+    "body": "Bonjour,\n\nPetite demande pas urgente, mais qui nous simplifierait la vie. Sur nos événements, certaines tâches reviennent tout le temps : le point quotidien avec le traiteur pendant la semaine du salon, la relance hebdo des prestataires, le bilan mensuel des devis signés avec nos clients.\n\nCe serait top de pouvoir créer la tâche une fois et choisir sa fréquence : tous les jours, toutes les semaines ou tous les mois. Avec le même responsable, et l'échéance qui avance toute seule.\n\nPour l'instant on fait des copier-coller. Ça marche, mais bon.\n\nMerci !\nElsa"
+  },
+  "FB-0063": {
+    "body": "ça fait longtemps qu'on vous parle des taches qui se répètent pour nos clôtures mensuelles… toujours rien ?"
+  },
+  "FB-0074": {
+    "body": "Même besoin chez nous. Le contrôle hebdomadaire des chariots élévateurs est une tâche qu'on recrée à la main, et elle est déjà passée à la trappe : un chariot a tourné sans vérification. Une répétition automatique éviterait ça."
+  },
+  "FB-0084": {
+    "subject": "Recréer chaque semaine les mêmes tâches de contrôle",
+    "body": "Sur les sites clients, après la mise en service on a des contrôles à faire régulièrement sur les robots : calibration des capteurs chaque semaine, vérif des batteries et des bornes de recharge chaque mois.\n\nAujourd'hui : dans l'appli rien ne permet de dire qu'une tâche revient. Du coup je ressaisis les tâches de la semaine d'avant, je change l'échéance, je réassigne. Sur plusieurs sites, ça fait beaucoup de temps perdu.\n\nCe qu'il faudrait : créer la tâche une fois avec sa fréquence, et qu'elle se recrée toute seule.\n\nCyril"
+  },
+  "FB-0093": {
+    "subject": "Relance : tâches à intervalle régulier",
+    "body": "Je reviens sur notre besoin de tâches planifiées à intervalle régulier : au jour, à la semaine ou au mois. Exemple concret : la vérification journalière du bon fonctionnement des dispositifs connectés, qui devrait apparaître dans la liste de l'équipe sans qu'on ait à la saisir.\nL. Bastide"
+  },
+  "FB-0106": {
+    "body": "Je relance ce sujet, on en parlait deja avec votre support il y a un bon moment et ce n'est toujours pas sorti. Sur nos chantiers, la réunion sécurité et le contrôle des échafaudages reviennent chaque semaine, on les ressaisit à chaque fois."
+  },
+  "FB-0114": {
+    "subject": "Oubli d'une tâche périodique, besoin de répétition auto",
+    "body": "Bonjour,\n\nJe reviens vers vous après un raté chez nous. L'envoi des questionnaires de satisfaction en fin de session revient chaque mois, et nous le recréons à la main. Comme la tâche n'est pas générée automatiquement, elle a été oubliée pour un groupe entier, et nous n'avons pas pu fournir les évaluations attendues par le financeur de la formation. Ce n'est pas dramatique, mais c'est le genre d'oubli qu'on ne peut pas se permettre.\n\nEst-ce que Cadenza pourrait recréer une tâche toute seule à intervalle régulier ? Nous n'avons pas besoin de quelque chose de compliqué.\n\nFlorence Blanc"
+  },
+  "FB-0122": {
+    "body": "ce serait pratique que le point de fabrication hebdo se recrée tout seul, je le refais à la main à chaque fois"
+  },
+  "FB-0135": {
+    "subject": "Re: tâches qui se répètent",
+    "body": "Bonjour Hugo,\n\nComme évoqué lors de notre dernier point, je reviens sur les tâches répétitives. On a enchaîné plusieurs événements et, honnêtement, recopier les mêmes tâches devient pénible. On a de tout : des vérifs quotidiennes pendant les montages, des points hebdomadaires avec les clients, des relances mensuelles aux fournisseurs.\n\nIl nous faudrait une option « répéter » sur la tâche, avec le choix du rythme : jour, semaine ou mois. Là, on perd un vrai temps chaque semaine à tout ressaisir, et c'est du temps qu'on ne passe pas avec nos clients.\n\nBonne journée,\nElsa Moulin\nCheffe de projet événementiel, Collectif Orée"
+  },
+  "FB-0149": {
+    "body": "Nous attendons cette fonctionnalité depuis longtemps. Dans un cabinet comptable, presque tout est périodique : déclarations de TVA mensuelles, clôtures, relances des pièces clients. Est-ce que ce sujet avance ?"
+  },
+  "FB-0161": {
+    "subject": "Tâches à refaire toutes les semaines",
+    "body": "Salut l'équipe Cadenza,\n\nJe coordonne les tournées chez Varenne et on a une liste de trucs à faire chaque semaine : contrôle des véhicules, vérif des documents de bord, inventaire des sangles et des transpalettes. Tout est dans Cadenza, mais il faut tout recréer à la main.\n\nIl y a pas longtemps, la tâche de contrôle d'un camion n'a pas été recréée, personne ne l'a vu, et le camion est parti avec un feu arrière HS. Rien de grave au final, mais on a eu chaud.\n\nSi les tâches pouvaient revenir toutes seules, ça éviterait ce genre de truc. Pas urgent, mais ce serait bien.\n\nLéa Fontaine\nCoordinatrice des tournées, Logistique Varenne"
+  },
+  "FB-0173": {
+    "body": "Nous en sommes toujours à recréer manuellement les tâches de maintenance préventive de nos robots, chaque mois et pour chaque site. Un modèle de tâche périodique nous ferait gagner un temps précieux."
+  },
+  "FB-0186": {
+    "body": "on vous l'a demandé il y a longtemps : toujours pas de tâches récurrentes pour nos contrôles qualité ?"
+  },
+  "FB-0201": {
+    "subject": "Tâches qui se répètent sur nos chantiers",
+    "body": "Bonjour,\n\nSur nos chantiers, c'est toujours le même rythme : le contrôle des accès tous les jours, la réunion sécurité chaque semaine, le point avec le maître d'ouvrage chaque mois. Aujourd'hui je recrée ces tâches à la main pour chaque chantier.\n\nCe qu'il me faudrait, c'est pouvoir créer la tâche une fois et choisir sa fréquence : quotidienne, hebdomadaire ou mensuelle. Cadenza s'occuperait du reste.\n\nC'est pas bloquant, mais à force c'est usant.\n\nJulie Marchand\nConductrice de travaux, Oriel Habitat"
+  },
+  "FB-0218": {
+    "body": "Toujours rien de neuf ? Nous l'avions demandé il y a longtemps déjà : convocations, réservations de salles et questionnaires de fin de session reviennent chaque mois, et nous les recréons encore à la main."
+  },
+  "FB-0243": {
+    "subject": "Une relance oubliée chez l'imprimeur",
+    "body": "Bonjour,\n\nJe gère la fabrication chez Éditions Pivoine. Une partie de notre suivi revient à l'identique : chaque mois, la vérification des stocks chez le distributeur et la relance des imprimeurs.\n\nComme ces tâches ne se recréent pas toutes seules, l'une d'elles est passée à la trappe récemment : la relance d'un imprimeur n'a pas été faite, et la réimpression d'un titre qui marchait bien a pris du retard. Les libraires l'ont attendu plusieurs semaines.\n\nPourriez-vous ajouter une option pour qu'une tâche se répète automatiquement ? Cela éviterait ce genre d'oubli.\n\nCordialement,\nMathilde Garnier\nResponsable de fabrication, Éditions Pivoine"
+  },
+  "FB-0266": {
+    "subject": "Toujours les mêmes tâches à recréer",
+    "body": "Bonjour Camille,\n\nOn prépare notre saison d'événements et je réorganise nos projets dans Cadenza. Une chose me prend toujours autant de temps : recréer à la main, chaque semaine ou chaque mois, des tâches strictement identiques. La relance des prestataires, le point d'avancement envoyé au client, le rapprochement des devis et des factures fournisseurs… je les ressaisis à chaque fois, avec le même responsable et les mêmes sous-tâches.\n\nPouvoir les programmer une fois pour toutes nous ferait gagner un temps précieux en pleine saison. Je sais que ce n'est pas simple, mais ce serait vraiment top.\n\nMerci et belle journée,\nElsa Moulin\nCheffe de projet événementiel, Collectif Orée"
+  },
+
+  "FB-0002": {
+    "subject": "Temps passé par dossier client",
+    "body": "Bonjour,\n\nAu cabinet, chaque collaborateur doit justifier le temps consacré à chaque dossier client : saisie comptable, révision, liasse fiscale. Nous utilisons Cadenza pour répartir ces missions, mais rien ne permet d'y noter le temps passé sur une tâche.\n\nIl serait très utile de pouvoir l'indiquer directement sur la tâche, au moment où on la traite, plutôt que de le reconstituer de mémoire en fin de semaine.\n\nCe n'est pas pressé, mais je tenais à vous le signaler.\n\nCordialement,\nIsabelle Chevalier\nExpert-comptable associée, Cabinet Ferlane"
+  },
+  "FB-0016": {
+    "body": "Pareil chez nous. Nos missions en régie sont facturées au jour passé, et rien dans Cadenza ne nous permet de le suivre."
+  },
+  "FB-0025": {
+    "subject": "Feuille de temps à côté de Cadenza",
+    "body": "Salut l'équipe,\n\nChez Lunaroc, une partie de notre activité est faite en prestation pour d'autres éditeurs (portages, co-développement). Le planning des sprints est dans Cadenza, mais le temps passé, lui, vit dans un tableur partagé que chacun remplit en fin de semaine. Résultat : des oublis, et je passe pas mal de temps à faire le rapprochement entre les tâches et les lignes du tableur.\n\nSi on pouvait avoir une feuille de temps intégrée, ou au moins saisir les heures sur les tâches, on arrêterait la double saisie. Pas urgent, mais ce serait vraiment confortable.\n\nJérémy Faucher\nProducteur, Lunaroc Games"
+  },
+  "FB-0039": {
+    "subject": "Export des heures par projet pour la facturation",
+    "body": "Nos coproductions sont facturées aux heures passées par l'équipe animation. Il nous manque un export du temps par projet : à chaque échéance de facturation, je reconstitue les heures plan par plan à partir des souvenirs de chacun. Pas fiable.\nMargot"
+  },
+  "FB-0044": {
+    "subject": "Saisir le temps sur une tâche ?",
+    "body": "Bonjour Camille,\n\nPetite frustration côté production. Nos motion designers jonglent entre plusieurs projets clients, et en fin de mois je dois savoir combien de temps a été passé sur chaque animation pour vérifier qu'on reste dans le budget vendu.\n\nDans Cadenza, je n'ai nulle part où mettre ça. Ce qu'on voudrait est tout simple : sur la tâche, un endroit pour noter « j'ai passé tant de temps dessus », voire un petit chrono à lancer quand on commence.\n\nAujourd'hui on fait sans, et j'ai l'impression de piloter à l'aveugle.\n\nBonne journée,\nLison Carré\nProductrice, Studio Taffetas"
+  },
+  "FB-0054": {
+    "body": "pas moyen de suivre les heures de studio par episode pr facturer nos clients en régie ?? on galère"
+  },
+  "FB-0062": {
+    "body": "on tient nos temps dans un tableur à côté, ce serait bien de pouvoir tout faire dans Cadenza"
+  },
+  "FB-0070": {
+    "subject": "Préparer nos factures de régie",
+    "body": "Bonjour Hugo,\n\nComme je vous le disais au téléphone, je prépare chaque fin de mois la facturation de nos missions de conseil. Pour celles qui sont au temps passé, il me faut les jours consommés par projet, consultant par consultant.\n\nCadenza nous sert à organiser les missions, mais je ne peux rien en sortir de ce côté-là. Un export du temps passé, regroupé par projet, que je puisse transmettre à notre office manager pour établir la facture, ce serait idéal.\n\nRien d'urgent, mais si c'est dans vos réflexions, je suis preneur.\n\nBien à vous,\nOlivier Chauvin\nManager de mission, Altimance Conseil"
+  },
+  "FB-0088": {
+    "subject": "Saisie des heures directement dans les tâches",
+    "body": "Contexte : on est un studio de jeux vidéo, et une partie de nos contrats de prestation se facture au temps passé. L'équipe vit dans Cadenza toute la journée (sprints, bugs, tâches de prod).\n\nBesoin : pouvoir déclarer le temps passé sur une tâche, pendant qu'on bosse dessus ou au moment où on la ferme. Idéalement un bouton démarrer / arrêter, sinon une saisie manuelle suffit.\n\nPourquoi maintenant : on attaque un nouveau contrat en régie et le client veut le détail du temps par fonctionnalité. Sans saisie dans l'outil, ça va être pénible.\n\nJérémy"
+  },
+  "FB-0102": {
+    "body": "Contente de voir ce sujet dans le backlog. Chez nous, une partie des productions est facturée en régie : le client paie les jours réellement passés par les animateurs et les compositeurs, pas un forfait. Aujourd'hui on reconstruit ces jours à partir des plannings, c'est approximatif, et ça crée parfois des discussions délicates avec le client au moment de la facture. Pouvoir suivre le temps passé par tâche, donc par plan ou par séquence, rendrait la régie beaucoup plus simple à justifier."
+  },
+  "FB-0110": {
+    "subject": "Feuille de temps tenue hors de Cadenza",
+    "body": "Aujourd'hui l'équipe remplit un tableur de temps en parallèle de Cadenza. Double saisie, oublis, et je recolle les morceaux chaque fin de mois pour facturer les clients. On aimerait que la feuille de temps soit dans l'outil, rattachée aux tâches."
+  },
+  "FB-0113": {
+    "body": "est-ce qu'on pourra un jour exporter les heures par projet ? pour faire nos factures ce serait top"
+  },
+  "FB-0136": {
+    "body": "toujours pas moyen de noter le temps passé sur une tâche... pour nous c'est la base, on facture nos clients à l'heure. une simple saisie du temps sur chaque tache suffirait"
+  },
+  "FB-0139": {
+    "body": "Même besoin : nos clients en régie demandent le détail des jours passés, on le reconstitue à la main."
+  },
+  "FB-0160": {
+    "body": "Toujours d'actualité chez nous. Le tableur des heures qu'on tient à côté de Cadenza est rarement a jour, et le rapprocher des tâches à chaque fin de jalon est une corvée."
+  },
+  "FB-0167": {
+    "body": "il nous faudrait un export du temps passé par projet pour préparer les factures clients, c'est prévu ?"
+  },
+  "FB-0200": {
+    "subject": "Chrono sur les tâches",
+    "body": "Idée côté production : un chronomètre sur chaque tâche, que le motion designer lance quand il commence et arrête quand il a fini. Le temps se cumulerait sur la tâche. Ça nous aiderait beaucoup pour les projets facturés au temps passé.\nLison"
+  },
+  "FB-0214": {
+    "subject": "Facturation en régie : suivre les heures de studio",
+    "body": "Bonjour,\n\nChez Lyrelle, une bonne part du doublage est facturée en régie : le client paie les heures de studio, de direction artistique et de détection réellement passées sur chaque épisode. Cadenza nous sert à planifier les sessions et les épisodes, mais on ne peut pas y enregistrer le temps passé.\n\nConséquence : on reconstitue les heures après coup, on en oublie forcément, et c'est autant de temps qu'on ne facture pas. Sur une série complète, ça finit par se voir.\n\nCe qu'il faudrait : saisir les heures sur la tâche de chaque session, puis retrouver le total par épisode au moment de facturer.\n\nRachida Mansour"
+  },
+  "FB-0230": {
+    "body": "Nous suivons aujourd'hui les heures de chaque collaborateur dans un tableur à part, puis nous les rapprochons des missions de Cadenza. Si cette fonctionnalité arrive, ce fichier pourra enfin disparaître."
+  },
+  "FB-0244": {
+    "subject": "Export du temps passé par projet : on bloque",
+    "body": "Bonjour Camille,\n\nJe me permets de vous écrire directement, car le sujet commence à nous coûter cher.\n\nAltimance accompagne des clients sur des missions de transformation, et une bonne partie de ces missions est facturée au temps passé. Chaque fin de mois, je dois envoyer à chaque client le détail des jours consommés par projet, avec le nom des consultants et la nature des travaux. C'est ce document qui déclenche la facture.\n\nCadenza est l'outil où l'équipe organise tout le travail : les tâches, les livrables, les échéances. Mais le temps passé, lui, n'y existe pas. Je dois donc demander à chaque consultant de me redonner ses jours, comparer avec ce que je vois dans les tâches, corriger les écarts, puis tout remettre en forme. Cela me prend un temps considérable, et il est déjà arrivé qu'un client conteste une facture faute de détail suffisant.\n\nCe dont j'aurais besoin :\n- que chaque consultant puisse saisir son temps sur les tâches ;\n- un export de ce temps, regroupé par projet, que je puisse joindre à la facture.\n\nJe sais que ce n'est pas le cœur de votre produit, mais pour un cabinet de conseil c'est central. Est-ce quelque chose que vous regardez ?\n\nBien cordialement,\nOlivier Chauvin\nManager de mission, Altimance Conseil"
+  },
+  "FB-0258": {
+    "subject": "Re: saisie du temps",
+    "body": "Salut,\n\nJe relance sur la saisie du temps passé dans les tâches. On démarre une prestation facturée à l'heure, et l'équipe n'a toujours nulle part où noter ses heures dans Cadenza. C'est franchement pénalisant.\n\nJérémy Faucher\nProducteur, Lunaroc Games"
+  },
+
+  "FB-0012": {
+    "subject": "Intégration avec un GitLab auto-hébergé",
+    "body": "Contexte : on a vu passer l'intégration GitHub dans votre backlog. Chez nous, le code est sur une instance GitLab auto-hébergée, dans notre propre infra (données de santé, hébergement HDS oblige), et on n'utilise pas GitHub.\n\nBesoin : pouvoir relier nos tâches Cadenza à ce GitLab, c'est-à-dire voir depuis la tâche la branche, la merge request liée et son statut.\n\nContrainte : l'instance est chez nous, donc il faut pouvoir renseigner l'adresse de notre serveur et un jeton d'accès.\n\nPas urgent, c'est un confort pour l'équipe dev.\n\nMehdi"
+  },
+  "FB-0021": {
+    "subject": "Lier nos merge requests GitLab aux tâches",
+    "body": "Bonjour,\n\nNous développons le firmware de nos modules Eurorack sur GitLab. Serait-il possible de rattacher une merge request ou un commit à une tâche Cadenza, pour retrouver le code lié à chaque correction ?\n\nMerci,\nTristan Le Bihan\nCofondateur et responsable hardware, Oscilaine Instruments"
+  },
+  "FB-0036": {
+    "subject": "Intégration GitHub… et GitLab ?",
+    "body": "Bonjour Camille,\n\nJ'ai vu sur la feuille de route partagée que l'intégration GitHub avance, et je comprends que ce soit une priorité. Malheureusement, chez Alvéane, elle ne nous servira pas : toute l'équipe firmware et logiciel embarqué travaille sur GitLab, et nous n'avons pas l'intention d'en changer.\n\nSur nos programmes, relier les tâches du planning au code serait pourtant très utile, notamment pour suivre les corrections avant une mise en service chez un client.\n\nUn équivalent pour GitLab est-il envisagé, même plus tard ?\n\nCordialement,\nÉlodie Marchetti\nResponsable de programme, Alvéane Robotique"
+  },
+  "FB-0057": {
+    "body": "possible de relier les tags GitLab aux taches ? on aimerait voir quelle version du firmware des drones corrige quoi"
+  },
+  "FB-0078": {
+    "subject": "Connecteur pour GitLab self-hosted",
+    "body": "On héberge nous-mêmes notre GitLab, on n'a pas de compte GitHub et on n'en aura pas. Un connecteur vers une instance GitLab auto-hébergée nous permettrait de lier MR et tâches. On attaque un sprint de refonte, ce serait utile dès maintenant."
+  },
+  "FB-0082": {
+    "subject": "Commits GitLab et tâches Cadenza",
+    "body": "Bonjour l'équipe Cadenza,\n\nCôté Oscilaine, on enchaîne les corrections sur le firmware de nos oscillateurs et de nos séquenceurs avant une nouvelle série. Le problème : quand une tâche passe en terminé dans Cadenza, rien n'indique quel commit ou quelle merge request GitLab l'a réglée. On recolle les morceaux à la main en fouillant l'historique du dépôt, et ça nous a déjà fait perdre du temps au moment de valider les modules.\n\nCe qu'on voudrait : citer l'identifiant de la tâche dans un message de commit ou dans une MR, et que le lien apparaisse tout seul sur la tâche.\n\nMerci de nous dire si c'est envisageable.\n\nTristan Le Bihan\nCofondateur et responsable hardware, Oscilaine Instruments"
+  },
+  "FB-0108": {
+    "subject": "Suite à notre échange : GitLab plutôt que GitHub",
+    "body": "Bonjour Hugo,\n\nSuite à notre dernier point de suivi, je vous mets notre besoin par écrit, pour que vous puissiez le transmettre à l'équipe produit.\n\nChez Alvéane Robotique, nous développons des robots autonomes pour entrepôts. Le planning de chaque programme vit dans Cadenza : jalons de prototype, essais sur site, certification CE, puis production en série. Le code, lui, est sur un GitLab que nous hébergeons nous-mêmes : firmware des cartes moteur, logiciel de navigation, outils de mise en service.\n\nNous avons bien noté que l'intégration GitHub est en cours de développement. C'est une bonne chose, mais pour nous elle ne changera rien : nous n'utilisons pas GitHub, et nos contraintes de confidentialité nous empêchent d'y déposer notre code.\n\nCe qui nous aiderait :\n- rattacher une merge request GitLab à une tâche, et voir son état depuis Cadenza ;\n- retrouver, depuis un jalon, l'ensemble des modifications de code qui s'y rattachent.\n\nCe n'est pas urgent, nos équipes s'organisent autrement pour l'instant. Mais si l'intégration GitHub est conçue de façon assez générique, peut-être qu'un connecteur GitLab pourrait suivre sans trop d'effort ?\n\nJe reste disponible pour en parler avec la personne qui s'en occupe.\n\nCordialement,\nÉlodie Marchetti\nResponsable de programme, Alvéane Robotique"
+  },
+  "FB-0123": {
+    "body": "Et pour GitLab ? Nous, on veut surtout savoir quelle version de firmware corrige quelle tâche."
+  },
+  "FB-0133": {
+    "body": "l'intégration github qui arrive nous servira à rien, chez nous tout est sur gitlab. une version gitlab svp"
+  },
+  "FB-0153": {
+    "subject": "Connecteur pour notre GitLab auto-hébergé",
+    "body": "Constat : tout le firmware de nos modules Eurorack, et les outils de test de la chaîne de production, sont versionnés sur un GitLab que nous hébergeons nous-mêmes, à l'atelier. Nous n'avons pas de compte GitHub et ne comptons pas en ouvrir.\n\nDemande :\n- un connecteur capable de se brancher sur une instance GitLab auto-hébergée, pas seulement sur un service en ligne ;\n- de quoi voir, depuis une tâche Cadenza, le travail de code qui s'y rapporte.\n\nOn prépare une nouvelle série de modules, ça nous servirait rapidement.\n\nTristan"
+  },
+  "FB-0190": {
+    "subject": "Lier merge requests GitLab et tâches",
+    "body": "Sur nos programmes de robots, chaque correction passe par une merge request sur GitLab. Serait-il possible de rattacher une merge request ou un commit à la tâche Cadenza correspondante, pour voir depuis le planning où en est le code ? Rien d'urgent.\nÉlodie Marchetti"
+  },
+  "FB-0202": {
+    "body": "Elle ne nous servira pas, tout notre code de drone est sur GitLab. Il nous faudrait la même chose côté GitLab."
+  },
+  "FB-0223": {
+    "body": "Le principe nous intéresse beaucoup : voir depuis la tâche la merge request ou le commit qui la traite. Mais chez nous tout passe par GitLab, donc il nous faudrait le même lien côté merge requests GitLab."
+  },
+  "FB-0265": {
+    "subject": "Savoir quel firmware corrige quelle tâche",
+    "body": "Quand un module revient en SAV, on doit savoir si la version de firmware qu'il embarque contient déjà la correction. Aujourd'hui rien ne relie nos versions GitLab aux tâches Cadenza, donc on fouille l'historique à la main. Un lien entre tags de version et tâches nous suffirait.\nTristan"
+  },
+
+  "FB-0007": {
+    "subject": "Comment exporter seulement les tâches filtrées ?",
+    "body": "Bonjour,\n\nJe prépare le bilan d'un de nos programmes de soutien et j'aimerais extraire les tâches qui le concernent pour les retravailler dans un tableur. J'ai bien vu l'export CSV, mais je ne sais pas s'il reprend le filtre que j'ai appliqué sur la liste (par responsable et par étiquette) ou s'il exporte toutes les tâches du projet.\n\nY a-t-il une manip particulière pour n'exporter que ce qui est affiché ? Je n'ai rien trouvé dans le centre d'aide, mais j'ai peut-être mal cherché.\n\nMerci d'avance,\nNathalie Girard"
+  },
+  "FB-0015": {
+    "subject": "Limiter le nombre de cartes par colonne",
+    "body": "Bonjour,\n\nÀ l'atelier, le tableau Kanban est devenu notre outil de suivi des projets : esquisse, avant-projet, permis de construire, consultation des entreprises, chantier. Ça fonctionne bien et toute l'équipe s'y est mise.\n\nNotre difficulté est plutôt d'organisation : la colonne « En cours » finit toujours par déborder. Chacun attaque de nouvelles planches avant d'avoir terminé les précédentes, et on se retrouve avec beaucoup de dossiers entamés et peu de livrables envoyés aux clients. Un confrère m'a parlé des limites de travail en cours, ce qu'il appelle les limites WIP, et il m'a semblé comprendre que Cadenza permet d'en fixer une par colonne.\n\nPourriez-vous m'indiquer où se trouve ce réglage ? J'ai parcouru les paramètres du projet et ceux du tableau sans le trouver. J'aimerais aussi savoir ce qui se passe quand la limite est atteinte : la colonne est-elle simplement signalée, ou devient-il impossible d'y glisser une nouvelle carte ?\n\nRien d'urgent, nous voulons simplement mettre cela en place avant le démarrage de nos prochains dossiers.\n\nMerci pour votre aide et bonne journée,\nVincent Arnaud\nArchitecte associé, Atelier Sarrasin"
+  },
+  "FB-0024": {
+    "body": "bonjour, on vient de passer en sprints de deux semaines sur le projet de portail des communes. où est-ce que je vois la vélocité de l'équipe d'un sprint à l'autre ? j'en ai besoin pour le comité de suivi"
+  },
+  "FB-0037": {
+    "body": "Avant de lancer notre import : les pièces jointes des cartes Trello sont-elles reprises aussi, ou faut-il les rajouter à la main ?"
+  },
+  "FB-0040": {
+    "subject": "Imposer la double authentification à toute l'équipe",
+    "body": "Notre responsable sécurité souhaite que tous les membres de l'espace utilisent la double authentification. Est-ce qu'on peut l'imposer pour tout l'espace de travail, ou chacun doit-il l'activer de son côté ? Si c'est un réglage d'administration, où le trouver ?\nLucie"
+  },
+  "FB-0045": {
+    "body": "hello, comment on active le résumé quotidien par mail ? un collègue le reçoit et moi non"
+  },
+  "FB-0059": {
+    "body": "Petite question avant de nous lancer : notre tableau Trello de commandes contient beaucoup de photos et de croquis joints aux cartes. Si je l'importe, est-ce que ces pièces jointes suivent avec les cartes, ou faut-il les remettre à la main ? Je ne trouve pas la réponse dans le centre d'aide."
+  },
+  "FB-0068": {
+    "subject": "Joindre un fichier Google Drive à une tâche",
+    "body": "Salut ! Au fablab, tous nos plans de découpe laser et nos modèles à imprimer sont rangés sur Google Drive. Est-ce qu'on peut les joindre à une tâche directement depuis le Drive, sans les télécharger avant ? Je n'ai pas trouvé le bouton.\nMerci, Rémi"
+  },
+  "FB-0076": {
+    "subject": "Vue Gantt : voir plusieurs mois d'un coup",
+    "body": "Bonjour l'équipe Cadenza,\n\nJe coordonne les programmes de la Fondation Ardéa, et depuis que nous avons basculé nos projets dans Cadenza, la vue Gantt est devenue l'outil préféré de notre conseil d'orientation pour comprendre où en sont les actions financées. C'est bien plus parlant que nos anciens tableaux.\n\nJ'ai une question toute simple, mais je n'arrive pas à trouver la réponse seule. Quand j'ouvre la vue Gantt d'un programme, l'affichage est découpé par semaines. C'est parfait pour suivre le détail des ateliers, mais nos programmes s'étalent sur de longs mois, avec des jalons espacés : appels à projets, comités de sélection, versements, bilans. À l'échelle de la semaine, je dois faire défiler longtemps pour passer d'un jalon à l'autre, et je perds la vision d'ensemble.\n\nJ'ai cru comprendre qu'il existe un zoom au mois. Pourriez-vous m'indiquer comment passer de l'affichage par semaine à l'affichage par mois ? Est-ce un réglage du projet, ou un bouton dans la vue elle-même ? Et ce choix est-il conservé pour les autres membres de l'équipe ?\n\nMerci beaucoup pour votre aide, et bravo pour l'outil.\n\nBien cordialement,\nNathalie Girard\nCoordinatrice de programmes, Fondation Ardéa"
+  },
+  "FB-0085": {
+    "subject": "Décaler une échéance depuis la vue calendrier",
+    "body": "Bonjour,\n\nOn utilise la vue calendrier pour suivre les rendus de nos dossiers (dépôts de permis, rendus d'esquisse aux clients). Un maître d'ouvrage vient de nous accorder un délai sur un rendu, et je voudrais déplacer l'échéance de la tâche.\n\nEst-ce qu'on peut le faire directement en glissant la tâche d'un jour à l'autre dans le calendrier ? Je n'ai pas trouvé comment, à part ouvrir la tâche et changer la date à la main. Faut-il passer par là à chaque fois ?\n\nOn a plusieurs rendus à recaler en ce moment, d'où la question.\n\nVincent Arnaud"
+  },
+  "FB-0092": {
+    "subject": "Export CSV d'une liste filtrée pour le comité des élus",
+    "body": "Bonjour,\n\nArvelle Numérique pilote dans Cadenza le déploiement des services numériques pour les communes adhérentes. Chaque projet compte beaucoup de tâches, réparties entre nos chefs de projet et les référents des communes.\n\nPour préparer le prochain comité des élus, je dois leur transmettre la liste des tâches qui concernent leurs communes. J'ai appliqué des filtres sur la liste (par responsable et par étiquette) et l'affichage correspond exactement à ce dont j'ai besoin.\n\nMa question : comment exporter en CSV uniquement cette liste filtrée ? Je vois bien qu'un export CSV existe, mais je ne sais pas s'il tient compte des filtres actifs ou s'il exporte tout le projet. Dans ce second cas, y a-t-il une façon de procéder pour ne garder que la sélection ?\n\nPar ailleurs, savez-vous si les étiquettes et les sous-tâches apparaissent dans le fichier ? Cela m'éviterait des retraitements dans le tableur.\n\nJe vous remercie par avance pour votre retour. Rien d'urgent, le comité n'est pas tout de suite, mais je préfère anticiper.\n\nMartine Lebrun\nDirectrice de projets, Arvelle Numérique"
+  },
+  "FB-0105": {
+    "subject": "Limiter les cartes dans la colonne relecture",
+    "body": "Bonjour,\n\nNous suivons la conception de nos nouvelles formations sur un tableau Kanban, avec une colonne par étape : rédaction, relecture, mise en page, validation. La colonne relecture est souvent embouteillée, et notre équipe de relecteurs est petite.\n\nJ'ai lu qu'on pouvait fixer un nombre maximum de cartes dans une colonne. Comment fait-on ? Est-ce que cela se règle colonne par colonne, et faut-il des droits particuliers pour le faire ?\n\nMerci par avance,\nFlorence Blanc"
+  },
+  "FB-0116": {
+    "subject": "Question sur la vélocité",
+    "body": "Bonjour,\n\nL'équipe contenus de Classyne vient de passer en sprints, sur le modèle de nos collègues développeurs : des cycles de deux semaines, avec une estimation en points pour chaque module de cours à produire.\n\nAprès quelques sprints, j'aimerais voir combien de points nous terminons d'un sprint à l'autre, pour mieux calibrer nos engagements. Je crois que Cadenza calcule la vélocité, mais je ne trouve pas où elle s'affiche. Est-ce dans le backlog, dans le sprint terminé, ou ailleurs ?\n\nMerci pour votre aide,\nLucie Ternant\nResponsable des contenus pédagogiques, Classyne"
+  },
+  "FB-0125": {
+    "body": "salut ! une des startups qu'on accompagne veut migrer son tableau Trello dans notre espace. est-ce que l'import ramène aussi les pièces jointes des cartes ou faut il les remettre à la main ?"
+  },
+  "FB-0134": {
+    "subject": "Double authentification pour tout l'atelier",
+    "body": "Bonjour, j'aimerais que toutes les personnes de mon espace aient la double authentification activée, pas seulement moi. Est-ce que je peux la rendre obligatoire pour tout le monde depuis mon compte ? Je ne trouve pas où.\nAiko"
+  },
+  "FB-0148": {
+    "subject": "Désactiver le résumé quotidien",
+    "body": "Bonjour,\n\nAu fablab, nos bénévoles reçoivent chaque jour le résumé de Cadenza par e-mail. Certains l'apprécient, d'autres passent rarement au fablab et trouvent que ça fait beaucoup de mails.\n\nEst-ce que chacun peut couper ce résumé de son côté, dans ses préférences ? Et inversement, comment le réactiver si on change d'avis ? Je préfère leur donner la bonne marche à suivre plutôt que de les laisser chercher.\n\nMerci et bonne continuation,\nRémi Gaudin\nAnimateur du fablab, Fablab La Rivetière"
+  },
+  "FB-0163": {
+    "subject": "Modifier le rôle d'une bénévole",
+    "body": "Bonjour, une bénévole qui avait rejoint l'espace comme simple membre va désormais coordonner un programme avec moi. Comment modifier son rôle dans l'espace de travail ? Faut-il la retirer puis la réinviter ?\nMerci, Nathalie"
+  },
+  "FB-0174": {
+    "subject": "Plans sur Google Drive à joindre aux tâches",
+    "body": "Nos plans et nos notices sont sur Google Drive. Je voudrais les joindre aux tâches du chantier sans les télécharger puis les remettre en ligne. Il me semble que Cadenza sait le faire : comment s'y prend-on ?\nMerci !"
+  },
+  "FB-0181": {
+    "subject": "Modifier le rôle d'un membre",
+    "body": "Madame, Monsieur,\n\nDans le cadre de notre revue des droits, je dois retirer les droits d'administration à un agent qui change de service, tout en lui laissant l'accès à ses projets. Comment modifier le rôle d'un membre de notre espace de travail ?\n\nCordialement,\nGérald Picard\nRSSI, Arvelle Numérique"
+  },
+  "FB-0209": {
+    "subject": "Vue calendrier : déplacer une tâche",
+    "body": "Bonjour,\n\nUne de nos sessions de formation vient d'être reportée et je dois décaler plusieurs échéances : convocations, réservation de salle, envoi des supports. J'utilise la vue calendrier pour les voir d'un coup d'œil.\n\nEst-il possible de modifier l'échéance d'une tâche en la faisant glisser vers un autre jour dans le calendrier ? Ou faut-il passer par la fiche de chaque tâche ? Les convocations doivent partir rapidement, d'où ma question.\n\nMerci beaucoup,\nFlorence Blanc\nResponsable pédagogique, Institut Montaigu Formation"
+  },
+  "FB-0222": {
+    "subject": "Export CSV : récupérer seulement les tâches filtrées",
+    "body": "Contexte : je prépare une analyse des bugs remontés par nos enseignants sur les derniers sprints. Dans Cadenza, j'ai une liste filtrée sur l'étiquette « bug » et sur quelques responsables, ce qui me donne exactement le périmètre voulu. Je veux récupérer cette liste en CSV pour la croiser avec nos données d'usage.\n\nQuestions :\n- L'export CSV de la liste respecte-t-il les filtres actifs, ou exporte-t-il toutes les tâches du projet ?\n- Si les filtres ne sont pas pris en compte, quelle est la bonne méthode pour n'exporter que la sélection ?\n- Quelles colonnes contient le fichier ? J'ai besoin au minimum de l'identifiant, du titre, du responsable, des étiquettes, de l'échéance et du statut.\n- L'encodage et le séparateur sont-ils fixes ? Notre outil d'analyse est un peu capricieux là-dessus, je préfère savoir avant d'écrire le script d'import.\n\nJe sais que l'API publique permettrait de faire la même chose, mais pour une analyse ponctuelle l'export depuis l'interface me suffit largement.\n\nMerci,\nPaul"
+  },
+  "FB-0241": {
+    "subject": "Limites WIP sur le tableau des startups accompagnées",
+    "body": "Bonjour l'équipe Cadenza,\n\nJe suis chargé d'accompagnement à la Pépinière Lisière, un incubateur qui suit de jeunes entreprises de la création jusqu'à leur première levée de fonds. Nous utilisons un tableau Kanban pour suivre nos accompagnements : une carte par startup, et des colonnes pour les grandes étapes (diagnostic, plan d'action, mise en relation, suivi).\n\nÇa marche très bien, mais nous avons un souci d'organisation interne : l'équipe lance parfois trop de diagnostics en même temps, et le suivi des startups en pâtit. Une collègue venue d'un autre incubateur m'a dit qu'il était possible de plafonner le nombre de cartes dans une colonne, avec ce qu'on appelle les limites WIP.\n\nEst-ce que Cadenza le permet sur l'offre gratuite ? Si oui, où se trouve le réglage, et peut-on mettre une limite différente selon la colonne ? Je voudrais en parler à l'équipe lors de notre prochaine réunion, donc une petite explication pas à pas m'aiderait beaucoup.\n\nMerci d'avance et bonne journée !\n\nBastien Colin\nChargé d'accompagnement, Pépinière Lisière"
+  },
+  "FB-0251": {
+    "subject": "Voir notre vélocité",
+    "body": "Bonjour,\n\nÀ l'atelier, on organise depuis peu la fabrication des commandes en sprints de deux semaines. Où puis-je voir la vélocité de nos derniers sprints ? J'en ai besoin pour planifier les prochaines commandes.\n\nMerci !\nAiko Lefebvre\nFondatrice, Les Ateliers Kaori"
+  },
+  "FB-0273": {
+    "body": "on a encore un vieux tableau Trello pour l'inventaire des machines, si je l'importe dans Cadenza les photos et fichiers joints aux cartes suivent ou pas ? merci"
+  }
+}
