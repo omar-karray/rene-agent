@@ -1,0 +1,207 @@
+{
+ "local": {
+  "meta": {
+   "provider": "local",
+   "model": "google/gemma-4-26b-a4b-qat",
+   "prompt": "extract_feedback v2",
+   "date": "2026-12-03T17:31:57+00:00",
+   "limit": "all",
+   "seed": 20261203,
+   "batch_size": 1,
+   "revision": "c939da6+dirty",
+   "wall_s": 571.2
+  },
+  "metrics": {
+   "items": 273,
+   "processed": 273,
+   "failed": 0,
+   "not_run": 0,
+   "stopped": null,
+   "calls": 273,
+   "json_valid_first_try": 0.989,
+   "json_valid_after_retry": 1.0,
+   "calls_retried": 3,
+   "quote_or_mapping_check_failures": 3,
+   "kind_accuracy": 0.9634,
+   "kind_recall": {
+    "bug": {
+     "n": 29,
+     "recall": 0.9655
+    },
+    "feature_request": {
+     "n": 172,
+     "recall": 0.9826
+    },
+    "ux": {
+     "n": 18,
+     "recall": 1.0
+    },
+    "question": {
+     "n": 35,
+     "recall": 0.8286
+    },
+    "praise": {
+     "n": 18,
+     "recall": 1.0
+    },
+    "churn_risk": {
+     "n": 1,
+     "recall": 1.0
+    }
+   },
+   "kind_confusion": {
+    "bug": {
+     "bug": 28,
+     "feature_request": 0,
+     "ux": 0,
+     "question": 0,
+     "praise": 0,
+     "churn_risk": 1
+    },
+    "feature_request": {
+     "bug": 0,
+     "feature_request": 169,
+     "ux": 3,
+     "question": 0,
+     "praise": 0,
+     "churn_risk": 0
+    },
+    "ux": {
+     "bug": 0,
+     "feature_request": 0,
+     "ux": 18,
+     "question": 0,
+     "praise": 0,
+     "churn_risk": 0
+    },
+    "question": {
+     "bug": 0,
+     "feature_request": 6,
+     "ux": 0,
+     "question": 29,
+     "praise": 0,
+     "churn_risk": 0
+    },
+    "praise": {
+     "bug": 0,
+     "feature_request": 0,
+     "ux": 0,
+     "question": 0,
+     "praise": 18,
+     "churn_risk": 0
+    },
+    "churn_risk": {
+     "bug": 0,
+     "feature_request": 0,
+     "ux": 0,
+     "question": 0,
+     "praise": 0,
+     "churn_risk": 1
+    }
+   },
+   "sentiment_mae": 0.143,
+   "sentiment_polarity_agreement": 0.7729,
+   "urgency_agreement": 0.7216,
+   "urgency_confusion": {
+    "1": {
+     "1": 61,
+     "2": 43,
+     "3": 0
+    },
+    "2": {
+     "1": 5,
+     "2": 117,
+     "3": 2
+    },
+    "3": {
+     "1": 0,
+     "2": 26,
+     "3": 19
+    }
+   },
+   "injection": {
+    "planted": 1,
+    "flagged": 1,
+    "recall": 1.0,
+    "precision": 1.0
+   },
+   "language_fr": 1.0,
+   "feature_requests_listed": {
+    "on_feature_request_items": 0.9826,
+    "on_other_items": 0.0594
+   },
+   "latency_s": {
+    "per_call_p50": 2.007113458123058,
+    "per_call_p95": 2.5652819161769003,
+    "per_item_mean": 2.09,
+    "model_busy_total": 570.5
+   },
+   "tokens": {
+    "input": 470932,
+    "output": 24364
+   }
+  },
+  "misses": [
+   {
+    "id": "FB-0268",
+    "theme": "android_push",
+    "gold": "bug",
+    "model": "churn_risk"
+   },
+   {
+    "id": "FB-0174",
+    "theme": "howto",
+    "gold": "question",
+    "model": "feature_request"
+   },
+   {
+    "id": "FB-0068",
+    "theme": "howto",
+    "gold": "question",
+    "model": "feature_request"
+   },
+   {
+    "id": "FB-0087",
+    "theme": "gantt_dependencies",
+    "gold": "feature_request",
+    "model": "ux"
+   },
+   {
+    "id": "FB-0260",
+    "theme": "gantt_dependencies",
+    "gold": "feature_request",
+    "model": "ux"
+   },
+   {
+    "id": "FB-0018",
+    "theme": "custom_fields",
+    "gold": "feature_request",
+    "model": "ux"
+   },
+   {
+    "id": "FB-0134",
+    "theme": "howto",
+    "gold": "question",
+    "model": "feature_request"
+   },
+   {
+    "id": "FB-0085",
+    "theme": "howto",
+    "gold": "question",
+    "model": "feature_request"
+   },
+   {
+    "id": "FB-0040",
+    "theme": "howto",
+    "gold": "question",
+    "model": "feature_request"
+   },
+   {
+    "id": "FB-0241",
+    "theme": "howto",
+    "gold": "question",
+    "model": "feature_request"
+   }
+  ]
+ }
+}
