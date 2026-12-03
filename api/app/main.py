@@ -7,6 +7,7 @@ streaming passes through Traefik unbuffered (T0.2).
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -15,13 +16,21 @@ from fastapi.responses import StreamingResponse
 
 from app import __version__
 from app.console import router as console_router
+from app.db.session import dispose_engine
 from app.health import router as health_router
 from app.llm_routes import router as llm_router
 from app.storage_routes import router as storage_router
 from app.system import router as system_router
 from app.webhooks import router as webhooks_router
 
-app = FastAPI(title="PO Copilot API", version=__version__)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    await dispose_engine()  # the engine is built on first use (app/db/session.py); close its pool
+
+
+app = FastAPI(title="PO Copilot API", version=__version__, lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(webhooks_router)
 app.include_router(llm_router)

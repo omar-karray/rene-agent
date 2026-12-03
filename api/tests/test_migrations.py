@@ -1,0 +1,59 @@
+"""Alembic (T1.3), offline: one linear history, and the SQL the migrations would run (`upgrade --sql`).
+
+That the migrated database matches the models is checked live by `make db-check` (`alembic check`).
+"""
+
+import io
+from collections.abc import Iterator
+
+import pytest
+from alembic import command
+from alembic.script import ScriptDirectory
+
+from app.core.settings import get_settings
+from app.db.migrate import alembic_config, include_name
+from app.db.models import Base
+
+
+@pytest.fixture
+def offline_sql(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    """The SQL of `alembic upgrade head --sql`: no connection is made in offline mode."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
+    get_settings.cache_clear()
+    buffer = io.StringIO()
+    config = alembic_config()
+    config.output_buffer = buffer
+    command.upgrade(config, "head", sql=True)
+    yield buffer.getvalue()
+    get_settings.cache_clear()
+
+
+def test_history_is_linear_with_one_head() -> None:
+    script = ScriptDirectory.from_config(alembic_config())
+    assert len(script.get_heads()) == 1
+    assert [r.down_revision for r in script.walk_revisions() if r.down_revision is None] == [None]
+
+
+def test_upgrade_creates_every_model_table(offline_sql: str) -> None:
+    for table in Base.metadata.tables:
+        assert f"CREATE TABLE {table} (" in offline_sql
+
+
+def test_upgrade_enables_pgvector_and_builds_the_hnsw_index(offline_sql: str) -> None:
+    assert "CREATE EXTENSION IF NOT EXISTS vector" in offline_sql
+    assert "embedding VECTOR(768)" in offline_sql
+    assert "CREATE INDEX ix_feedback_embedding_hnsw ON feedback USING hnsw (embedding vector_cosine_ops)" in (
+        offline_sql
+    )
+
+
+def test_upgrade_names_the_vocabulary_checks(offline_sql: str) -> None:
+    assert "CONSTRAINT ck_feedback_kind CHECK" in offline_sql
+    assert "CONSTRAINT ck_story_status CHECK" in offline_sql
+
+
+def test_alembic_ignores_tables_it_does_not_own() -> None:
+    """LangGraph's checkpoint tables share the database; `alembic check` must not propose to drop them."""
+    assert include_name("feedback", "table", {})
+    assert not include_name("checkpoints", "table", {})
+    assert include_name("ix_anything", "index", {})

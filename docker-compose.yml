@@ -31,6 +31,7 @@ volumes:
   plane-proxy-config:
   plane-proxy-data:
   copilot-replay:        # recorded LLM answers, the `replay` provider (demo fallback)
+  copilot-models:        # embedding model files (~1.2 GB), a cache: not part of the demo snapshot
   copilot-storage:       # files of the `local` storage backend (fallback when silo is not used)
 
 x-traefik-net: &traefik-net "traefik.docker.network=po-copilot_default"
@@ -215,6 +216,7 @@ services:
       silo-init: { condition: service_completed_successfully }
     volumes:
       - copilot-replay:/app/var/replay
+      - copilot-models:/app/var/models  # embedding model files: downloaded once by `make embeddings-pull`
       - copilot-storage:/data/storage   # `local` storage backend (fallback; s3 = silo)
       # console (/console/*): project docs and dataset read-only; only the review verdicts are writable
       - ./docs:/repo/docs:ro

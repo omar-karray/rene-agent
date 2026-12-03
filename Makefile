@@ -11,8 +11,9 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check \
+.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check \
         up down restart ps logs build \
+        migrate db-check embeddings-pull \
         plane-password \
         test lint docs docs-build docs-lint docs-deploy \
         cadenza cadenza-build cadenza-deploy \
@@ -31,10 +32,12 @@ help: ## List targets by section
 
 ##@ Setup (a reviewer runs `make setup` once after git clone)
 
-setup: ## Everything, idempotent: prereqs, env + up, wait, bootstrap, status
+setup: ## Everything, idempotent: prereqs, env + up, wait, migrate, embedding model, bootstrap, status
 	@$(MAKE) --no-print-directory prereqs
 	@$(MAKE) --no-print-directory up
 	@$(MAKE) --no-print-directory wait
+	@$(MAKE) --no-print-directory migrate
+	@$(MAKE) --no-print-directory embeddings-pull
 	@$(MAKE) --no-print-directory bootstrap
 	@$(MAKE) --no-print-directory status
 
@@ -79,6 +82,21 @@ logs: ## Follow logs (make logs S=copilot-api)
 build: ## Build our images
 	$(COMPOSE) build
 
+##@ Database and embeddings (run inside copilot-api)
+
+# Explicit, never at container start: a failed migration stops this command with its error instead of
+# looping the API, and a restored demo dump is never migrated behind the PO's back (app/db/migrate.py).
+migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables (idempotent; run after a pull)
+	$(COMPOSE) exec copilot-api python -m app.db.migrate
+
+# The only step that downloads the model (~1.2 GB into the copilot-models volume); the API then loads it
+# from the volume only, so the demo never waits on the network. Run by `make setup`.
+embeddings-pull: ## Download the embedding model once into the copilot-models volume, then time it
+	$(COMPOSE) exec copilot-api python -m app.core.embeddings pull
+
+db-check: ## Schema at head and in sync, vector insert + nearest neighbours, checkpoint round trip, embedding timings
+	$(COMPOSE) exec copilot-api python -m app.db.check
+
 ##@ Plane
 
 plane-password: ## Set the Plane admin password interactively (Plane's reset_password)
@@ -93,6 +111,9 @@ llm-check: ## From inside copilot-api: health of every provider + one real struc
 
 storage-check: ## From inside copilot-api: health of both storage backends + a put/get/list/delete round trip
 	$(COMPOSE) exec copilot-api python -m app.core.storage
+
+connectors-check: ## From inside copilot-api: read-only round of the Plane and Mailpit clients
+	$(COMPOSE) exec copilot-api python -m app.connectors
 
 ##@ Development
 
@@ -144,8 +165,8 @@ cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint
 
 ##@ Data and demo
 
-seed: ## Seed Mailpit, Plane, storage
-	$(call todo,T2.3)
+seed: ## Load the Cadenza dataset into storage, Mailpit and Plane (idempotent; make seed T=plane for one)
+	$(COMPOSE) exec copilot-api python -m app.seed.load $(T)
 
 e2e: ## Full pipeline against the running stack
 	$(call todo,T9.2)

@@ -18,10 +18,13 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
 COPY app ./app
 
-# mount points of the replay and local-storage volumes, owned by the runtime user
+# mount points of the replay, embedding-model and local-storage volumes, owned by the runtime user
 RUN useradd --system --uid 10001 copilot \
- && mkdir -p /app/var/replay /data/storage && chown -R copilot /app/var /data/storage
+ && mkdir -p /app/var/replay /app/var/models /data/storage && chown -R copilot /app/var /data/storage
 USER copilot
+# Hugging Face hub state (locks, metadata) next to the model files, in the volume; no telemetry.
+ENV HF_HOME=/app/var/models/huggingface \
+    HF_HUB_DISABLE_TELEMETRY=1
 
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
