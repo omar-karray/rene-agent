@@ -1,0 +1,304 @@
+"""LLM provider layer (app/core/llm.py): offline, on scripted fake models (hard rules 2, 3, 7, 12)."""
+
+import asyncio
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Literal, cast
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableLambda
+from pydantic import BaseModel
+
+from app.core.llm import (
+    CloudRedactionRequired,
+    LLMClient,
+    LLMOutputError,
+    LLMRouter,
+    LLMUnavailable,
+    ProviderConfig,
+    ReplayStore,
+    chat_model,
+    check_health,
+)
+from app.llm_routes import get_llm_router
+from app.main import app
+
+pytestmark = pytest.mark.anyio
+
+APP_DIR = Path(__file__).resolve().parents[1] / "app"
+LOCAL_ENV = {
+    "LMSTUDIO_URL": "http://mac-mini.test:1234/v1",
+    "LMSTUDIO_MODEL": "google/gemma-4-26b-a4b-qat",
+    "LLM_PROVIDER": "local",
+}
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+class Verdict(BaseModel):
+    kind: Literal["bug", "feature_request"]
+
+
+class ScriptedModel:
+    """Stands in for a chat model: each call returns the next scripted structured output (or raises it)."""
+
+    def __init__(self, outputs: list[Any], delay: float = 0.0) -> None:
+        self.outputs = list(outputs)
+        self.delay = delay
+        self.calls: list[list[BaseMessage]] = []
+        self.kwargs: dict[str, Any] = {}
+        self.active = 0
+        self.max_active = 0
+
+    def with_structured_output(self, schema: type[BaseModel], **kwargs: Any) -> RunnableLambda[Any, Any]:
+        self.kwargs = kwargs
+        return RunnableLambda(self._call)
+
+    async def _call(self, messages: list[BaseMessage]) -> Any:
+        self.calls.append(list(messages))
+        self.active += 1
+        self.max_active = max(self.max_active, self.active)
+        await asyncio.sleep(self.delay)
+        self.active -= 1
+        out = self.outputs.pop(0)
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+
+def ok(kind: str = "bug") -> dict[str, Any]:
+    return {"parsed": Verdict.model_validate({"kind": kind}), "parsing_error": None, "raw": None}
+
+
+def invalid(error: str = "kind: Input should be 'bug' or 'feature_request'") -> dict[str, Any]:
+    return {"parsed": None, "parsing_error": error, "raw": None}
+
+
+def client_with(model: ScriptedModel, concurrency: int = 1) -> LLMClient:
+    config = ProviderConfig.from_env("local", {**LOCAL_ENV, "LLM_LOCAL_CONCURRENCY": str(concurrency)})
+    return LLMClient(config, cast(BaseChatModel, model))
+
+
+MESSAGES: list[BaseMessage] = [
+    SystemMessage("classe"),
+    HumanMessage("<retour_client>ça plante</retour_client>"),
+]
+
+
+# ── provider factory ─────────────────────────────────────────────────────────────
+
+
+def test_local_model_encodes_spike_s3_findings() -> None:
+    model: Any = chat_model(ProviderConfig.from_env("local", LOCAL_ENV))
+
+    assert model.reasoning_effort == "none"  # thinking off: no reasoning leaking into JSON fields
+    assert model.max_retries == 0  # our single retry is the only one
+    assert model.max_tokens == 2000  # a degenerate loop stops
+    assert model.request_timeout == (3.0, 120.0)  # (connect, read): an unreachable server fails fast
+    assert model.model_name == "google/gemma-4-26b-a4b-qat"
+    assert model.openai_api_base == "http://mac-mini.test:1234/v1"
+
+
+@pytest.mark.parametrize("url", ["", "http://<mac-mini-host>:1234/v1"])
+def test_unconfigured_local_provider_is_unavailable(url: str) -> None:
+    with pytest.raises(LLMUnavailable, match="not configured"):
+        chat_model(ProviderConfig.from_env("local", {**LOCAL_ENV, "LMSTUDIO_URL": url}))
+
+
+def test_cloud_client_cannot_exist_without_a_redactor() -> None:
+    config = ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"})
+    with pytest.raises(CloudRedactionRequired):
+        LLMClient(config)
+    with pytest.raises(CloudRedactionRequired):
+        LLMRouter({**LOCAL_ENV, "MISTRAL_API_KEY": "k"}).set_active("mistral")
+
+
+async def test_cloud_client_sends_only_redacted_text() -> None:
+    model = ScriptedModel([ok()])
+    config = ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"})
+    client = LLMClient(
+        config, cast(BaseChatModel, model), redactor=lambda s: s.replace("ça plante", "[REDACTED]")
+    )
+
+    await client.structured(Verdict, MESSAGES)
+
+    assert "ça plante" not in str(model.calls[0][1].content)
+
+
+def test_only_llm_module_imports_chat_model_classes() -> None:
+    pattern = re.compile(r"\b(ChatOpenAI|ChatMistralAI)\b|langchain_(openai|mistralai)")
+    offenders = [
+        str(p.relative_to(APP_DIR))
+        for p in APP_DIR.rglob("*.py")
+        if p != APP_DIR / "core" / "llm.py" and pattern.search(p.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
+
+
+# ── structured calls ─────────────────────────────────────────────────────────────
+
+
+async def test_valid_first_answer_needs_one_attempt() -> None:
+    model = ScriptedModel([ok("feature_request")])
+
+    result = await client_with(model).structured(Verdict, MESSAGES)
+
+    assert result.value.kind == "feature_request"
+    assert (result.attempts, result.provider) == (1, "local")
+    assert model.kwargs == {"method": "json_schema", "include_raw": True}
+
+
+async def test_invalid_answer_is_retried_once_with_the_error_fed_back() -> None:
+    model = ScriptedModel([invalid("kind: Input should be 'bug'"), ok()])
+
+    result = await client_with(model).structured(Verdict, MESSAGES)
+
+    assert result.attempts == 2
+    retry = model.calls[1]
+    assert retry[: len(MESSAGES)] == MESSAGES
+    assert "kind: Input should be 'bug'" in str(retry[-1].content)
+    assert "ne respectait pas le schéma" in str(retry[-1].content)
+
+
+async def test_two_invalid_answers_raise_output_error() -> None:
+    model = ScriptedModel([invalid(), invalid()])
+
+    with pytest.raises(LLMOutputError, match="after one retry"):
+        await client_with(model).structured(Verdict, MESSAGES)
+    assert len(model.calls) == 2
+
+
+async def test_transport_error_is_unavailable_and_not_retried() -> None:
+    model = ScriptedModel([httpx.ConnectError("no route to host")])
+
+    with pytest.raises(LLMUnavailable, match="ConnectError"):
+        await client_with(model).structured(Verdict, MESSAGES)
+    assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize(("concurrency", "expected"), [(1, 1), (3, 3)])
+async def test_concurrency_gate_protects_the_local_server(concurrency: int, expected: int) -> None:
+    model = ScriptedModel([ok(), ok(), ok()], delay=0.02)
+    client = client_with(model, concurrency)
+
+    await asyncio.gather(*(client.structured(Verdict, MESSAGES) for _ in range(3)))
+
+    assert model.max_active == expected
+
+
+# ── router: runtime switch, record and replay ────────────────────────────────────
+
+
+async def test_recorded_call_replays_without_any_model(tmp_path: Path) -> None:
+    model = ScriptedModel([ok("feature_request")])
+    router = LLMRouter(
+        {**LOCAL_ENV, "LLM_RECORD": "true", "LLM_REPLAY_DIR": str(tmp_path)},
+        models={"local": cast(BaseChatModel, model)},
+    )
+    await router.structured(Verdict, MESSAGES)
+
+    router.set_active("replay")
+    replayed = await router.structured(Verdict, MESSAGES)
+
+    assert replayed.value.kind == "feature_request"
+    assert replayed.replayed
+    assert len(model.calls) == 1
+    assert router.replay.count() == 1
+    with pytest.raises(LLMUnavailable, match="no recording"):
+        await router.structured(Verdict, [HumanMessage("autre retour")])
+
+
+def test_replay_key_ignores_provider_but_not_content() -> None:
+    other = [*MESSAGES[:1], HumanMessage("<retour_client>autre</retour_client>")]
+
+    assert ReplayStore.key(Verdict, MESSAGES) == ReplayStore.key(Verdict, list(MESSAGES))
+    assert ReplayStore.key(Verdict, MESSAGES) != ReplayStore.key(Verdict, other)
+
+
+def test_unknown_provider_is_refused() -> None:
+    with pytest.raises(ValueError, match="LLM_PROVIDER"):
+        LLMRouter({**LOCAL_ENV, "LLM_PROVIDER": "openai"})
+    with pytest.raises(ValueError, match="unknown provider"):
+        LLMRouter(LOCAL_ENV).set_active("claude")
+
+
+# ── health ───────────────────────────────────────────────────────────────────────
+
+
+def transport(handler: Callable[[httpx.Request], httpx.Response]) -> httpx.MockTransport:
+    return httpx.MockTransport(handler)
+
+
+def models_response(*ids: str) -> Callable[[httpx.Request], httpx.Response]:
+    return lambda request: httpx.Response(200, json={"data": [{"id": i} for i in ids]})
+
+
+async def test_health_ok_when_the_model_is_served() -> None:
+    config = ProviderConfig.from_env("local", LOCAL_ENV)
+    health = await check_health(config, transport=transport(models_response("google/gemma-4-26b-a4b-qat")))
+    assert health.status == "ok"
+
+
+async def test_health_reports_a_missing_model() -> None:
+    config = ProviderConfig.from_env("local", LOCAL_ENV)
+    health = await check_health(config, transport=transport(models_response("qwen/qwen3.8-27b")))
+    assert health.status == "model_missing"
+
+
+async def test_health_reports_an_unreachable_server() -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("timed out", request=request)
+
+    health = await check_health(ProviderConfig.from_env("local", LOCAL_ENV), transport=transport(refuse))
+    assert (health.status, health.detail) == ("unreachable", "ConnectTimeout")
+
+
+async def test_health_reports_auth_errors_and_missing_config() -> None:
+    mistral = ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"})
+    denied = await check_health(mistral, transport=transport(lambda r: httpx.Response(401)))
+    missing = await check_health(ProviderConfig.from_env("mistral", {}))
+
+    assert (denied.status, denied.detail) == ("misconfigured", "HTTP 401")
+    assert missing.status == "misconfigured"
+
+
+# ── endpoints ────────────────────────────────────────────────────────────────────
+
+
+def test_endpoints_report_health_and_switch_provider(tmp_path: Path) -> None:
+    router = LLMRouter(
+        {**LOCAL_ENV, "LLM_REPLAY_DIR": str(tmp_path)},
+        transport=transport(models_response("google/gemma-4-26b-a4b-qat")),
+    )
+    app.dependency_overrides[get_llm_router] = lambda: router
+    try:
+        client = TestClient(app)
+        health = client.get("/health/llm").json()
+        switched = client.put("/llm/active", json={"provider": "replay"})
+        cloud = client.put("/llm/active", json={"provider": "mistral"})
+        unknown = client.put("/llm/active", json={"provider": "claude"})
+    finally:
+        app.dependency_overrides.clear()
+
+    assert health["active"] == "local"
+    assert {p["provider"]: p["status"] for p in health["providers"]} == {
+        "local": "ok",
+        "mistral": "misconfigured",
+    }
+    assert switched.json() == {"active": "replay"}
+    assert cloud.status_code == 409
+    assert unknown.status_code == 422
+
+
+def test_mistral_model_is_built_with_the_same_guards() -> None:
+    model: Any = chat_model(ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"}))
+
+    assert (model.model, model.max_retries, model.max_tokens) == ("mistral-medium-2604", 0, 2000)

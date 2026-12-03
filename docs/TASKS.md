@@ -11,7 +11,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [x] **T0.2** `C` Core compose: Traefik ≥ v3.6.1 (only entry point, `*.localhost`), postgres+pgvector (DBs copilot/prefect), mailpit, copilot-api stub (`/health`, `/debug/sse`), copilot-web stub. Pinned tags, healthchecks. Check: every URL answers, SSE streams through Traefik.
 - [x] **T0.3 / S1** `C` Plane spike: pinned release in the stack (plane-db pg15, migrator, api, worker, beat, web, space, admin, live, proxy, valkey, rabbitmq), no bucket. `docs/PLANE.md` (admin, workspace `cadenza`, API key). Prove by script: project, work item, intake, comment; **rate limit**; **backdating**; **webhook to `copilot-api` incl. Intake**. Fallbacks named; Plane fails in 1.5 d → Vikunja ADR.
 - [ ] **S2** `C` `Storage` interface (`s3`, `local`, runtime switch, best-effort writes), round-trip against silo from the api container (R2 = same backend, other endpoint).
-- [~] **S3** `C` (local done: GO for live stories, `reasoning_effort="none"`; open: Mistral (no plan yet), unreachable host, embeddings choice) LLM spike: structured output (`json_schema`) local (Mac mini) + Mistral, throughput, unreachable-host behaviour; choose the embeddings model and the dated Mistral id; go/no-go for live local stories.
+- [x] **S3** `C` (GO for live local stories; `reasoning_effort="none"`; unreachable host fails in ~3 s; embeddings = embeddinggemma-300m; cloud = `mistral-medium-2604`) LLM spike: structured output (`json_schema`) local (Mac mini) + Mistral, throughput, unreachable-host behaviour; choose the embeddings model and the dated Mistral id; go/no-go for live local stories.
 - [ ] **S4** `C` Docs site: Starlight in `docs/site/` (FR), block pages, docs lint, Cloudflare Pages Git integration.
 - [ ] **T0.4** `C` FastAPI skeleton grows: settings (pydantic-settings), `/health` checking db, storage, mailpit, plane, LM Studio, Mistral.
 - [ ] **T0.5** `C` Next.js skeleton grows: shadcn, layout with nav + header model badge, API client, health page.
@@ -19,7 +19,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **TB.1** `C` Free-agent baseline (½ d): one ReAct agent on 10 seed items, JSON validity and failures measured.
 
 ## P1 — Walking skeleton (golden path, thin, 10 seed items)
-- [ ] **T1.1** `C` `app/core/llm.py`: provider factory (local / mistral / replay), runtime switch, `structured(model, schema, prompt)` with retry-on-validation-error, run metrics.
+- [x] **T1.1** `C` (ADR-024; per-request header and run storage come with the graphs) `app/core/llm.py`: provider factory (local / mistral / replay), runtime switch, `structured(model, schema, prompt)` with retry-on-validation-error, run metrics.
 - [ ] **T1.2** `C` In-process embeddings (`fastembed`, fixed dimension), fake embeddings for tests (ADR-020).
 - [ ] **T1.3** `C` SQLAlchemy models + Alembic (ARCHITECTURE §5, stable theme identity), pgvector index.
 - [ ] **T1.4** `C` `PostgresSaver` checkpointer (psycopg3).

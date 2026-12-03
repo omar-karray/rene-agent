@@ -13,10 +13,12 @@ from typing import Annotated
 from fastapi import FastAPI, Query
 from fastapi.responses import StreamingResponse
 
+from app.llm_routes import router as llm_router
 from app.webhooks import router as webhooks_router
 
 app = FastAPI(title="PO Copilot API", version="0.1.0")
 app.include_router(webhooks_router)
+app.include_router(llm_router)
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}

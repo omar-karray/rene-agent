@@ -30,6 +30,7 @@ volumes:
   plane-logs:
   plane-proxy-config:
   plane-proxy-data:
+  copilot-replay:        # recorded LLM answers, the `replay` provider (demo fallback)
 
 x-traefik-net: &traefik-net "traefik.docker.network=po-copilot_default"
 
@@ -210,6 +211,8 @@ services:
       postgres: { condition: service_healthy }
       mailpit: { condition: service_healthy }
       silo-init: { condition: service_completed_successfully }
+    volumes:
+      - copilot-replay:/app/var/replay
     networks: [default, plane]           # reaches Plane (proxy, webhooks from plane-worker)
     labels:
       - traefik.enable=true

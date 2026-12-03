@@ -87,18 +87,21 @@ Service-to-service calls never go through Traefik: they use internal names (`cop
 
 ## 3. LLM layer — switchable providers
 
-One factory, `app/core/llm.py`, returns a LangChain `BaseChatModel`:
+One module, `app/core/llm.py` (T1.1, ADR-024), is the only place that imports a chat-model class (hard rule 3):
 
-| Provider  | Class                                              | Default model (env)        |
-|-----------|----------------------------------------------------|----------------------------|
-| `local`   | `ChatOpenAI(base_url=LMSTUDIO_URL, api_key="lm-studio")` | `mistral-small-3.x` (same family as the cloud model → clean comparison) |
-| `mistral` | `ChatMistralAI`                                    | Mistral Small, **pinned dated id** (same size as local → fair comparison); Medium optional |
-| `replay`  | Recorded responses keyed by `(graph, node, entity)` | Last-resort demo fallback, `make record` |
+| Provider  | What it is | Model (env) |
+|-----------|------------|-------------|
+| `local`   | **Any OpenAI-compatible server we host**, through `ChatOpenAI(base_url=LMSTUDIO_URL)`: LM Studio on the Mac mini today (exposed on the laptop by LM Link, reached from containers at `host.docker.internal:1234`), Ollama, vLLM or a rented GPU server tomorrow: only the URL changes. | `google/gemma-4-26b-a4b-qat` (MoE, 4 B active parameters: ~50 tok/s; chosen in spike S3) |
+| `mistral` | Cloud API through `ChatMistralAI`. **Blocked until PII redaction exists** (TT.1, hard rule 12): a cloud client cannot be built without a redactor. Owner decision: no Mistral plan for now. | Mistral Small, **pinned dated id** once the plan is active (D8) |
+| `replay`  | Recorded structured answers, no model: the first fallback when the Mac mini or the network fails. `LLM_RECORD=true` records every successful call; the key is `sha256(schema + messages)`, so a recording made on any provider replays anywhere. Stored in the `copilot-replay` volume. | none |
 
-- Selection order: per-request header `X-LLM-Provider` → runtime setting (`PUT /settings/llm`, shown as a toggle in the UI header) → `LLM_PROVIDER` env.
-- **Embeddings are in-process** (ADR-020): `fastembed` (ONNX, CPU) with one multilingual MiniLM-class model, fixed dimension, independent of the chat provider. No customer text goes to a cloud embedding API; switching the chat model is instant. Vectors keep their `embedding_model`. Tests use fake embeddings.
-- Every LLM call goes through `with_structured_output(PydanticModel)` + validation + **1 retry with the validation error fed back**. Small local models are flaky with free-form tool calling, so the three core features are **deterministic graphs with structured-output nodes**, not free-roaming agents. Free tool calling is used only in the chat assistant.
-- Each run stores `provider`, `model`, `latency_ms`, `tokens` → used in the local-vs-cloud comparison slide.
+- **Every call is structured** (hard rule 2): `with_structured_output(method="json_schema", include_raw=True)` → validation → **one retry with the validation error fed back** (`prompts/retry_invalid_output.md`) → `LLMOutputError`. Transport failures raise `LLMUnavailable` immediately: no hidden client retries.
+- **Spike S3 findings encoded**: `reasoning_effort="none"` (with thinking on, the JSON grammar made Gemma loop and leak its reasoning into fields); output cap 2 000 tokens; connect timeout 3 s (an unreachable server fails in ~3 s, measured); `LLM_LOCAL_CONCURRENCY=1` (the Mac mini never runs two requests at once).
+- **Runtime switch**: `PUT /llm/active {"provider": "local|mistral|replay"}` (the Réglages toggle); refused with 409 for a provider that cannot run (cloud without redaction). `GET /health/llm`: each provider's `GET /models` (reachable, authorised, serving the configured model; no customer text sent), the active provider, the replay recordings. Note: for Mistral, `/models` answers even without a paid plan, so health "ok" does not prove chat access. `make llm-check` runs the health plus one real structured call from inside `copilot-api`.
+- **Embeddings are in-process** (ADR-020, amended): `fastembed` (ONNX, CPU) with **`google/embeddinggemma-300m`** (768 d), independent of the chat provider. No customer text goes to a cloud embedding API; switching the chat model is instant. Vectors keep their `embedding_model`. Tests use fake embeddings.
+- **No LlamaIndex** (ADR-024): retrieval is plain SQL on pgvector (+ `tsvector('french')`, TR.1) over small corpora (273 feedbacks, ~30 wiki pages, 25 backlog items); orchestration is LangGraph. A second framework would add concepts without adding capability.
+- Small local models are flaky with free-form tool calling, so the three core features are **deterministic graphs with structured-output nodes**, not free-roaming agents. Free tool calling is used only in the chat assistant.
+- Each call returns `provider`, `model`, `attempts`, `seconds`, `input_tokens`, `output_tokens` (`Structured`) → stored per run, used in the local-vs-cloud comparison.
 
 ---
 

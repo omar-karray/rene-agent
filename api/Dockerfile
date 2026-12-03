@@ -18,7 +18,8 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
 COPY app ./app
 
-RUN useradd --system --uid 10001 copilot
+RUN useradd --system --uid 10001 copilot \
+ && mkdir -p /app/var/replay && chown -R copilot /app/var   # replay volume mount point
 USER copilot
 
 EXPOSE 8000
