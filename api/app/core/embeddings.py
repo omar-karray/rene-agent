@@ -148,6 +148,16 @@ def get_embedder() -> Embedder:
 #   none  load from the cache only (what the API does), then time one embedding and a batch of ten
 
 
+def cached_model_bytes(cache_dir: Path) -> int:
+    """Bytes of model files in the cache, 0 when the model is not there. Reads the directory, never loads."""
+    if not any(cache_dir.glob(f"models--*{EMBEDDING_MODEL.split('/')[-1]}*")):
+        return 0
+    # the Hugging Face cache links files (symlinks and hard links): count each inode once, as `du` does
+    files = (f for f in cache_dir.rglob("*") if f.is_file() and not f.is_symlink())
+    sizes = {(st.st_dev, st.st_ino): st.st_size for st in (f.stat() for f in files)}
+    return sum(sizes.values())
+
+
 def benchmark(embedder: Embedder) -> str:
     """Time one embedding, then ten: French texts of ~100 words, the dataset's average length."""
     body = (

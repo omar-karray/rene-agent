@@ -7,8 +7,10 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from app.core.embeddings import cached_model_bytes
 from app.core.llm import LLMRouter
 from app.core.settings import Settings
+from app.core.storage import LocalBackend, Storage
 from app.system import collect
 
 pytestmark = pytest.mark.anyio
@@ -47,6 +49,11 @@ def stack(request: httpx.Request, *, down: set[str] = frozenset()) -> httpx.Resp
         return httpx.Response(200, headers={"Server": "Silo"})
     if host == "copilot-web":
         return httpx.Response(200, text="<html></html>")
+    if host == "thiga-po-copilot.ok-demo.workers.dev":  # behind Cloudflare Access
+        login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/thiga-po-copilot.ok-demo.workers.dev"
+        return httpx.Response(302, headers={"location": login})
+    if host == "cadenza-wiki.ok-demo.workers.dev":  # public for now
+        return httpx.Response(200, text="<html></html>")
     return httpx.Response(404)
 
 
@@ -55,11 +62,23 @@ async def fake_pg(dsn: str) -> dict[str, str]:
     return {"version": "16.10", "pgvector": "0.8.7", "size": "9 MB", "db": "copilot"}
 
 
-async def run(tmp_path: Path, down: set[str] = frozenset()) -> dict[str, dict[str, object]]:  # type: ignore[assignment]
+async def run(
+    tmp_path: Path,
+    down: set[str] = frozenset(),  # type: ignore[assignment]
+    *,
+    model_pulled: bool = True,
+) -> dict[str, dict[str, object]]:
+    models = tmp_path / "models"
+    if model_pulled:
+        (models / "models--onnx-community--embeddinggemma-300m-ONNX").mkdir(parents=True)
+        (models / "blobs").mkdir()
+        (models / "blobs" / "model.onnx").write_bytes(b"0" * 1000)
+    settings = SETTINGS.model_copy(update={"embeddings_cache_dir": models})
+    storage = Storage({"local": LocalBackend(tmp_path / "storage")}, active="local")
     transport = httpx.MockTransport(lambda r: stack(r, down=down))
-    llm = LLMRouter({**LOCAL_ENV, "LLM_REPLAY_DIR": str(tmp_path)}, transport=transport)
+    llm = LLMRouter({**LOCAL_ENV, "LLM_REPLAY_DIR": str(tmp_path / "replay")}, transport=transport)
     async with httpx.AsyncClient(transport=transport) as client:
-        overview = await collect(SETTINGS, client, llm, api_version="0.1.0", pg_probe=fake_pg)
+        overview = await collect(settings, client, llm, storage, api_version="0.1.0", pg_probe=fake_pg)
     return {c.id: c.model_dump() for c in overview.components}
 
 
@@ -69,6 +88,7 @@ async def test_every_component_reports_status_version_and_details(tmp_path: Path
     assert {k: v["status"] for k, v in cards.items() if v["status"] != "planned"} == {
         "traefik": "ok", "web": "ok", "api": "ok", "postgres": "ok", "silo": "ok", "mailpit": "ok",
         "plane": "ok", "llm-local": "ok", "llm-mistral": "degraded", "llm-replay": "ok",
+        "storage-client": "ok", "embeddings": "ok", "docs-site": "ok", "cadenza-wiki": "ok",
     }  # fmt: skip
     assert cards["traefik"]["version"] == "3.8.0"
     assert cards["postgres"]["details"]["pgvector"] == "0.8.7"
@@ -76,9 +96,42 @@ async def test_every_component_reports_status_version_and_details(tmp_path: Path
     assert cards["plane"]["details"]["api key"] == "valid"
     assert cards["llm-local"]["details"]["active"] == "yes"
     assert cards["llm-mistral"]["details"]["in the app"].startswith("locked")
-    assert {cards[k]["details"]["task"] for k in ("embeddings", "storage-client", "docs-site")} == {
-        "T1.2", "S2", "S4"
-    }  # fmt: skip
+    assert cards["storage-client"]["details"]["active"] == "local"
+    assert cards["embeddings"]["details"]["in this process"] == "loads on first use"
+
+
+def test_linked_model_files_are_counted_once(tmp_path: Path) -> None:
+    blob = tmp_path / "blobs" / "model.onnx"
+    blob.parent.mkdir()
+    blob.write_bytes(b"0" * 1000)
+    snapshot = tmp_path / "models--onnx-community--embeddinggemma-300m-ONNX" / "snapshots"
+    snapshot.mkdir(parents=True)
+    (snapshot / "model.onnx").symlink_to(blob)
+    (snapshot / "model.onnx_data").hardlink_to(blob)
+    assert cached_model_bytes(tmp_path) == 1000
+
+
+async def test_published_sites_carry_their_link_and_who_can_read_them(tmp_path: Path) -> None:
+    cards = await run(tmp_path)
+
+    assert cards["docs-site"]["url"] == "https://thiga-po-copilot.ok-demo.workers.dev"
+    assert cards["docs-site"]["details"]["access"] == "Cloudflare Access (login)"
+    assert cards["cadenza-wiki"]["details"]["access"] == "public"
+    assert cards["cadenza-wiki"]["details"]["deploy"] == "make cadenza-deploy"
+
+
+async def test_an_unreachable_site_keeps_its_link(tmp_path: Path) -> None:
+    cards = await run(tmp_path, down={"cadenza-wiki.ok-demo.workers.dev"})
+
+    assert cards["cadenza-wiki"]["status"] == "down"
+    assert cards["cadenza-wiki"]["url"] == "https://cadenza-wiki.ok-demo.workers.dev"
+
+
+async def test_a_missing_embedding_model_says_how_to_fix_it(tmp_path: Path) -> None:
+    cards = await run(tmp_path, model_pulled=False)
+
+    assert cards["embeddings"]["status"] == "down"
+    assert cards["embeddings"]["details"]["fix"] == "make embeddings-pull"
 
 
 async def test_a_down_service_is_one_red_card_not_a_broken_page(tmp_path: Path) -> None:

@@ -15,10 +15,13 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app import __version__
+from app.core.embeddings import EMBEDDING_DIM, EMBEDDING_MODEL, cached_model_bytes, get_embedder
 from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
+from app.core.storage import Storage
 from app.llm_routes import get_llm_router
 from app.probes import PgProbe, probe_mailpit, probe_plane, probe_postgres, timed
+from app.storage_routes import get_storage
 from app.webhooks import last_delivery
 
 Layer = Literal["edge", "apps", "data", "integrations", "ai"]
@@ -66,6 +69,7 @@ async def collect(
     settings: Settings,
     client: httpx.AsyncClient,
     llm: LLMRouter,
+    storage: Storage,
     *,
     api_version: str,
     pg_probe: PgProbe = probe_postgres,
@@ -115,7 +119,6 @@ async def collect(
                 "version": response.headers.get("server"),
                 "details": {
                     "buckets": f"uploads (Plane), {s.s3_bucket} (ours)",
-                    "our client": "S2, not built",
                 },
             }
         )
@@ -153,6 +156,58 @@ async def collect(
                 },
             }
         )
+
+    async def storage_client() -> Component:
+        report, ms = await _timed(storage.health())
+        backends = {b["backend"]: b for b in report["backends"]}
+        details = {"active": report["active"]}
+        for name, b in backends.items():
+            details[name] = b["status"] if not b["error"] else f"{b['status']}: {b['error']}"
+        active_ok = backends[report["active"]]["status"] == "ok"
+        return COMPONENTS["storage-client"].model_copy(
+            update={"status": "ok" if active_ok else "down", "latency_ms": ms, "details": details}
+        )
+
+    async def embeddings() -> Component:
+        size = await asyncio.to_thread(cached_model_bytes, s.embeddings_cache_dir)
+        base = COMPONENTS["embeddings"]
+        if not size:
+            return base.model_copy(
+                update={
+                    "status": "down",
+                    "details": {"model": EMBEDDING_MODEL, "fix": "make embeddings-pull"},
+                }
+            )
+        loaded = get_embedder.cache_info().currsize > 0
+        return base.model_copy(
+            update={
+                "status": "ok",
+                "details": {
+                    "model": EMBEDDING_MODEL,
+                    "dimension": str(EMBEDDING_DIM),
+                    "files": f"{size / 1e9:.1f} GB in the volume",
+                    "in this process": "loaded" if loaded else "loads on first use",
+                },
+            }
+        )
+
+    def published(card_id: str, url: str) -> Callable[[], Awaitable[Component]]:
+        """A public site: 200 = open to all, a redirect to Cloudflare Access = behind its login."""
+
+        async def check() -> Component:
+            response, ms = await _timed(client.get(url, follow_redirects=False))
+            if response.status_code == 200:
+                status, access = "ok", "public"
+            elif response.is_redirect and ".cloudflareaccess.com/" in response.headers.get("location", ""):
+                status, access = "ok", "Cloudflare Access (login)"
+            else:
+                status, access = "degraded", f"HTTP {response.status_code}"
+            base = COMPONENTS[card_id]
+            return base.model_copy(
+                update={"status": status, "latency_ms": ms, "details": {"access": access, **base.details}}
+            )
+
+        return check
 
     async def llm_cards() -> list[Component]:
         report = await llm.health()
@@ -196,14 +251,22 @@ async def collect(
         "silo": silo,
         "mailpit": mailpit,
         "plane": plane,
+        "storage-client": storage_client,
+        "embeddings": embeddings,
+        "docs-site": published("docs-site", s.docs_site_url),
+        "cadenza-wiki": published("cadenza-wiki", s.cadenza_wiki_url),
     }
-    results = await asyncio.gather(*(_probe(COMPONENTS[k], f) for k, f in probes.items()))
+    cards = dict(
+        zip(probes, await asyncio.gather(*(_probe(COMPONENTS[k], f) for k, f in probes.items())), strict=True)
+    )
     try:
         ai = await asyncio.wait_for(llm_cards(), PROBE_TIMEOUT_S + 6)
     except Exception as e:
         ai = [_down(COMPONENTS[k], e) for k in ("llm-local", "llm-mistral", "llm-replay")]
     api = COMPONENTS["api"].model_copy(update={"status": "ok", "version": api_version})
-    components = [*results[:2], api, *results[2:], *ai, *PLANNED]
+    for card_id, url in (("docs-site", s.docs_site_url), ("cadenza-wiki", s.cadenza_wiki_url)):
+        cards[card_id] = cards[card_id].model_copy(update={"url": url})  # from settings, down or not
+    components = [cards["traefik"], cards["web"], api, *(cards[k] for k in list(probes)[2:]), *ai, *PLANNED]
     counts = {
         status: sum(1 for c in components if c.status == status)
         for status in ("ok", "degraded", "down", "planned")
@@ -255,6 +318,29 @@ COMPONENTS: dict[str, Component] = {
             "Backlog: work items, intake, comments, webhooks",
             "http://plane.localhost",
         ),
+        _c(
+            "storage-client",
+            "Storage client",
+            "data",
+            "Our s3 / local backends, switchable at runtime (PUT /storage/active)",
+        ),
+        _c(
+            "docs-site",
+            "Thiga docs site",
+            "edge",
+            "How PO Copilot is built, in French (the brief's Documentation deliverable)",
+            source="docs/site",
+            deploy="Workers Builds on main; make docs-deploy for a quick fix",
+        ),
+        _c(
+            "cadenza-wiki",
+            "Cadenza wiki",
+            "edge",
+            "The fictional company's internal wiki (seed/docs), read by the agent",
+            source="seed/site",
+            deploy="make cadenza-deploy",
+        ),
+        _c("embeddings", "Embeddings", "ai", "In-process fastembed, 768-d vectors, never a cloud API"),
         _c("llm-local", "Mac mini · LM Studio", "ai", "Self-hosted model (OpenAI-compatible API)"),
         _c("llm-mistral", "Mistral API", "ai", "Cloud model, behind PII redaction"),
         _c("llm-replay", "Replay", "ai", "Recorded LLM answers: offline demo fallback"),
@@ -262,9 +348,6 @@ COMPONENTS: dict[str, Component] = {
 }
 
 PLANNED = [
-    _c("embeddings", "Embeddings", "ai", "In-process fastembed, google/embeddinggemma-300m", task="T1.2"),
-    _c("storage-client", "Storage client", "data", "Our s3/local backends on silo", task="S2"),
-    _c("docs-site", "Docs site", "edge", "Starlight on Cloudflare Pages (public)", task="S4"),
     _c("prefect", "Prefect", "apps", "Scheduled flows (digest, re-ingest)", task="TS.1"),
     _c("bookstack", "BookStack", "integrations", "Product wiki (Cadenza docs)", task="TS.1"),
 ]
@@ -274,6 +357,7 @@ PLANNED = [
 async def system_overview(
     settings: Annotated[Settings, Depends(get_settings)],
     llm: Annotated[LLMRouter, Depends(get_llm_router)],
+    storage: Annotated[Storage, Depends(get_storage)],
 ) -> Overview:
     async with httpx.AsyncClient(timeout=httpx.Timeout(PROBE_TIMEOUT_S, connect=2.0)) as client:
-        return await collect(settings, client, llm, api_version=__version__)
+        return await collect(settings, client, llm, storage, api_version=__version__)

@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # embedding model files (T1.2, app/core/embeddings.py): the `copilot-models` volume in the container
     embeddings_cache_dir: Path = Path("var/models")
     traefik_url: str = "http://traefik"
+    # the two published sites (Cloudflare Workers, ADR-021), shown and checked in the console
+    docs_site_url: str = "https://thiga-po-copilot.ok-demo.workers.dev"
+    cadenza_wiki_url: str = "https://cadenza-wiki.ok-demo.workers.dev"
     web_url: str = "http://copilot-web:3000"
     # docs/ and seed/ of the repository: mounted at /repo in the container (console endpoints).
     repo_dir: Path = _REPO_DIR
