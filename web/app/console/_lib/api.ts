@@ -33,7 +33,7 @@ export type JournalEntry = {
   dead_ends: string;
 };
 
-export type DocName = "plan" | "architecture" | "decisions" | "dataset" | "plane" | "demo";
+export type DocName = "plan" | "architecture" | "decisions" | "dataset" | "plane" | "demo" | "evals";
 export type Doc = { name: DocName; path: string; markdown: string };
 
 export type Decision = "ok" | "fix" | "reject";
@@ -66,6 +66,32 @@ export type Item = {
 };
 export type Progress = { total: number; reviewed: number; ok: number; fix: number; reject: number };
 export type Dataset = { items: Item[]; progress: Progress };
+
+export type GraphEdge = { source: string; target: string; conditional: boolean };
+export type GraphView = { name: string; summary: string; nodes: string[]; edges: GraphEdge[]; mermaid: string };
+/** One node of a run, from the step recorder (TC.3). Runs recorded before TC.3 have no `steps`. */
+export type StepStats = { node: string; runs: number; seconds: number; llm_calls: number; errors: number };
+export type RunView = {
+  id: number;
+  graph: string;
+  provider: string | null;
+  model: string | null;
+  started_at: string;
+  finished_at: string | null;
+  seconds: number | null;
+  stats: Record<string, unknown> & { steps?: StepStats[] };
+};
+export type ThemeView = { id: number; label: string; summary: string; size: number };
+export type DataView = {
+  feedback: number;
+  processed: number;
+  embedded: number;
+  flagged: number;
+  by_channel: Record<string, number>;
+  by_kind: Record<string, number>;
+  in_themes: number;
+  themes: ThemeView[];
+};
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type PlaygroundDone = {
@@ -138,6 +164,9 @@ export const api = {
   journal: () => request<JournalEntry[]>("/console/journal"),
   doc: (name: DocName) => request<Doc>(`/console/docs/${name}`),
   dataset: () => request<Dataset>("/console/dataset"),
+  graphs: () => request<GraphView[]>("/console/graphs"),
+  runs: (limit = 30) => request<RunView[]>(`/console/runs?limit=${limit}`),
+  data: () => request<DataView>("/console/data"),
   review: (id: string, decision: Decision | null, note: string) =>
     request<{ review: Review | null; progress: Progress }>(`/console/dataset/${id}/review`, {
       method: "PUT",

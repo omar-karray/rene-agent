@@ -219,6 +219,10 @@ async def test_a_first_run_extracts_everything_and_names_one_theme_per_group() -
         "bug": 4,
         "question": 1,
     }
+    # the recorder (TC.3): every node, in run order (model calls through the router: test_recorder.py,
+    # since this scripted model is a plain runnable, not a chat model)
+    steps = [s["node"] for s in store.runs[1]["stats"]["steps"]]
+    assert steps == ["load_unprocessed", "extract", "embed", "cluster", "name_themes", "save_themes"]
 
 
 async def test_a_rerun_with_nothing_new_extracts_nothing_and_creates_no_theme() -> None:

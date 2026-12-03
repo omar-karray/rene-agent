@@ -56,6 +56,7 @@ from app.graphs.ingest_normalize import (
     from_mail,
 )
 from app.graphs.ingest_store import IngestStore, SqlIngestStore
+from app.graphs.recorder import StepRecorder
 
 log = logging.getLogger(__name__)
 
@@ -340,7 +341,8 @@ async def run_ingest(context: IngestContext) -> IngestReport:
     """One ingest run, recorded in the `run` table."""
     run_id = await context.store.start_run("ingest", context.clock())
     started = time.perf_counter()
-    state = await GRAPH.ainvoke({"stats": {}}, context=context)
+    recorder = StepRecorder()
+    state = await GRAPH.ainvoke({"stats": {}}, {"callbacks": [recorder]}, context=context)
     stats: Stats = state.get("stats", {})
     channels = {c: stats.get(c, ChannelStats()) for c in CHANNELS}
     report = IngestReport(
@@ -349,7 +351,9 @@ async def run_ingest(context: IngestContext) -> IngestReport:
         total=sum(channels.values(), ChannelStats()),
         seconds=round(time.perf_counter() - started, 2),
     )
-    run_stats = report.model_dump(mode="json", exclude={"run_id"}, exclude_none=True)
+    run_stats = report.model_dump(mode="json", exclude={"run_id"}, exclude_none=True) | {
+        "steps": [step.model_dump() for step in recorder.steps()]
+    }
     await context.store.finish_run(run_id, context.clock(), run_stats)
     return report
 

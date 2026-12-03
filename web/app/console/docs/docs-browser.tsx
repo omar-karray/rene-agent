@@ -17,6 +17,7 @@ const DOCS: { name: DocName; label: string }[] = [
   { name: "dataset", label: "Dataset" },
   { name: "plane", label: "Plane" },
   { name: "demo", label: "Demo" },
+  { name: "evals", label: "Eval report" },
 ];
 
 type Heading = { level: number; text: string; id: string };

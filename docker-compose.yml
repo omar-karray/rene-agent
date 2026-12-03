@@ -220,6 +220,7 @@ services:
       - copilot-storage:/data/storage   # `local` storage backend (fallback; s3 = silo)
       # console (/console/*): project docs and dataset read-only; only the review verdicts are writable
       - ./docs:/repo/docs:ro
+      - ./evals:/repo/evals:ro   # the eval report, shown in the console's Plan & docs (TC.3)
       - ./seed:/repo/seed:ro
       - ./seed/review:/repo/seed/review
     networks: [default, plane]           # reaches Plane (proxy, webhooks from plane-worker)

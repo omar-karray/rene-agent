@@ -231,6 +231,9 @@ async def test_each_run_is_recorded_with_its_stats(sources: Sources) -> None:
 
     run = sources.store.runs[report.run_id]
     assert (run["graph"], run["started_at"], run["finished_at"]) == ("ingest", NOW, NOW)
+    steps = {s["node"]: s for s in run["stats"]["steps"]}  # the recorder (TC.3)
+    assert set(steps) == {*FETCHES, "normalize", "dedupe", "upsert", "archive_raw"}
+    assert all(s["runs"] == 1 and s["llm_calls"] == 0 for s in steps.values())  # no model in ingest
     assert run["stats"]["channels"]["email"] == {
         "fetched": 98,
         "new": 98,

@@ -59,6 +59,7 @@ from app.domain.vocabulary import FeedbackKind
 from app.graphs.analyze_extract import Extraction, FeedbackItem, extract_insights
 from app.graphs.analyze_store import AnalyzeStore, NewTheme, Point, Processed, SqlAnalyzeStore
 from app.graphs.analyze_themes import Naming, name_clusters
+from app.graphs.recorder import StepRecorder
 from app.seed.world import Module, load_world
 
 # Kinds that form themes (measured in T4.2, journal): needs and problems. Questions, praise and the churn
@@ -266,7 +267,8 @@ def build_graph() -> StateGraph[AnalyzeState, AnalyzeContext, AnalyzeState, Anal
     graph.add_edge(START, "load_unprocessed")
     graph.add_edge("load_unprocessed", "extract")
     graph.add_edge("extract", "embed")
-    graph.add_conditional_edges("embed", after_embed)
+    # The possible targets, listed: LangGraph draws the graph (console, docs) from them, not from the code.
+    graph.add_conditional_edges("embed", after_embed, ["extract", "cluster", END])
     graph.add_edge("cluster", "name_themes")
     graph.add_edge("name_themes", "save_themes")
     graph.add_edge("save_themes", END)
@@ -303,11 +305,13 @@ async def run_analyze(context: AnalyzeContext) -> AnalyzeReport:
     model = router.configs[provider].model if provider != "replay" else "replay"
     run_id = await context.store.start_run(context.clock(), provider, model)
     started = time.perf_counter()
-    config: RunnableConfig = {"recursion_limit": RECURSION_LIMIT}
+    recorder = StepRecorder()
+    config: RunnableConfig = {"recursion_limit": RECURSION_LIMIT, "callbacks": [recorder]}
     state = cast(AnalyzeState, await GRAPH.ainvoke({}, config, context=replace(context, run_id=run_id)))
     report = report_of(run_id, provider, model, state, time.perf_counter() - started)
     stats = report.model_dump(mode="json", exclude={"run_id", "provider", "model"}) | {
-        "kinds": state.get("kinds", {})
+        "kinds": state.get("kinds", {}),
+        "steps": [step.model_dump() for step in recorder.steps()],
     }
     await context.store.finish_run(run_id, context.clock(), stats)
     return report

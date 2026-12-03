@@ -247,6 +247,7 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 | POST | `/sprint/propose` `{capacity, lens}` | Sprint proposal |
 | GET  | `/home/since?ts=` | "Depuis votre dernière visite" |
 | GET  | `/runs/{id}/trace` (SSE) | Live graph trace for the UI panel |
+| GET  | `/console/graphs` · `/console/runs` · `/console/data` | Developer console "Graphs & runs" (TC.3): each compiled graph as LangGraph describes it (nodes, edges, Mermaid), the `run` rows with per-node stats, data counts and themes. Per-node stats come from `app/graphs/recorder.py`, a LangChain callback handler passed in each run's config: time and model calls (retries included) per node, saved in `run.stats.steps`; names and numbers only, never text. TT.8's live trace reuses it |
 | *    | `/mcp` | PO Copilot MCP server (FastMCP, streamable HTTP) |
 | POST | `/simulate/inject` `{signal, count, segment}` | Live demo injection from hand-written templates (PLAN D7) |
 | GET  | `/health` | Readiness (`app/health.py`): checks `database`, `storage` (active backend), `mailpit`, `plane`, `llm_local`, `llm_mistral`, `llm_replay`, concurrent, 3.5 s cap each. Each check: `status` ok/degraded/down/disabled, `required`, `latency_ms`, French `detail` (never a secret). Required: db, active storage, active LLM. Overall `down` if a required check is down (HTTP 503), else `degraded` if any check is down/degraded, else `ok` (HTTP 200); same body both ways. Mistral is `disabled` while locked (TT.1) |

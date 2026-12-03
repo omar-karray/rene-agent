@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 const TABS = [
   { href: "/console", label: "Architecture" },
+  { href: "/console/graphs", label: "Graphs & runs" },
   { href: "/console/review", label: "Dataset review" },
   { href: "/console/tasks", label: "Tasks" },
   { href: "/console/journal", label: "Journal" },
