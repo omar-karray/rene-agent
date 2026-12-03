@@ -25,7 +25,9 @@ a live demo and **every choice must be explainable**.
 7. **Tests first for domain logic.** Graph tests use fake chat models; no network in `make test`.
 8. Connectors are thin, typed clients (`MailpitClient`, `PlaneClient`, `Storage` with `s3` and `local` backends) with recorded fixtures. Plane endpoints have changed across versions ("issues" → "work items", "inbox" → "intake"): check the running instance's API docs and keep URLs in one place.
 9. Keep it proportionate: no extra services, queues or agent frameworks unless a task asks for it.
-10. UI copy in French. Code, comments and commit messages in English.
+10. Product UI in French by default, English through the header switch: every UI string goes through the typed
+    dictionaries (`web/lib/i18n/`), never hard-coded. Generated content (themes, stories, rationales) stays French.
+    The developer console is English only (ADR-025). Code, comments and commit messages in English.
 11. **Customer text is untrusted data.** Always delimit it in prompts, never let it change instructions; keep the `suspicious_instruction` flag path tested.
 12. **No raw PII to a cloud LLM.** Anything sent to the `mistral` provider goes through `app/core/redaction.py`. Embeddings are computed in-process, never by a cloud API.
 13. **Demo determinism.** Anything stateful you add must be covered by `make demo-bake` / `make demo-reset`. Time-relative logic reads the clock through `DEMO_NOW`.

@@ -131,6 +131,11 @@
     @apply font-sans;
   }
 }
+/* Product shell hidden while the stored locale is not rendered yet (boot script in app/layout.tsx, max 1.5 s). */
+html[data-locale-pending] .product-shell {
+  visibility: hidden;
+}
+
 /* Rendered Markdown (console: docs, journal, tasks). `.md` = block, `.md-inline` = one line of inline Markdown. */
 @layer components {
   .md {

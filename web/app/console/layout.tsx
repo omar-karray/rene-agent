@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ConsoleNav } from "./_components/nav";
-import { Providers } from "./providers";
+import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
   title: "Console · PO Copilot",

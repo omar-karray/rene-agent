@@ -1,0 +1,78 @@
+/**
+ * Product locale: which one is active, where the choice is kept, and per-locale formatting. Pure functions only.
+ *
+ * The choice lives in localStorage, not in a cookie: with `cacheComponents`, reading `cookies()` outside <Suspense>
+ * fails the static-shell validation, and `<html lang>` cannot sit inside a Suspense boundary. The server therefore
+ * always renders French; a tiny inline script (`localeBootScript`) fixes `<html lang>` before first paint and hides
+ * the product shell until React has rendered the stored locale, so an English reader never sees French flash by.
+ */
+import { en } from "./en";
+import { fr, type Dictionary } from "./fr";
+
+export const LOCALES = ["fr", "en"] as const;
+export type Locale = (typeof LOCALES)[number];
+export const DEFAULT_LOCALE: Locale = "fr";
+export const STORAGE_KEY = "po-copilot.locale";
+/** Set on <html> by the boot script while the stored locale differs from the server-rendered one. */
+export const PENDING_ATTRIBUTE = "data-locale-pending";
+
+export const DICTIONARIES: Record<Locale, Dictionary> = { fr, en };
+
+export function parseLocale(value: unknown): Locale {
+  return LOCALES.includes(value as Locale) ? (value as Locale) : DEFAULT_LOCALE;
+}
+
+type KeyValueStore = Pick<Storage, "getItem" | "setItem">;
+
+/** The stored choice, or French. Never throws: storage can be disabled (private mode, strict settings). */
+export function readStoredLocale(storage: KeyValueStore | undefined): Locale {
+  try {
+    return parseLocale(storage?.getItem(STORAGE_KEY));
+  } catch {
+    return DEFAULT_LOCALE;
+  }
+}
+
+/** Returns false when the choice could not be kept (it then lasts for the page only). */
+export function writeStoredLocale(storage: KeyValueStore | undefined, locale: Locale): boolean {
+  try {
+    storage?.setItem(STORAGE_KEY, locale);
+    return storage !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Inline <head> script. Runs before the body is parsed: sets <html lang> to the stored locale and, when it is not the
+ * server-rendered default, marks <html> pending (CSS hides the product shell). LocaleSync clears the mark once React
+ * shows the right language; a timeout clears it anyway, so a JS failure never leaves the page blank.
+ */
+export function localeBootScript(): string {
+  const key = JSON.stringify(STORAGE_KEY);
+  const locales = JSON.stringify(LOCALES);
+  const fallback = JSON.stringify(DEFAULT_LOCALE);
+  const attribute = JSON.stringify(PENDING_ATTRIBUTE);
+  return `(function(){try{var d=document.documentElement,l=localStorage.getItem(${key});if(${locales}.indexOf(l)<0||l===${fallback})return;d.lang=l;d.setAttribute(${attribute},"");setTimeout(function(){d.removeAttribute(${attribute})},1500)}catch(e){}})()`;
+}
+
+// ── Formatting ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** en-GB rather than en-US: 24-hour clock and day-month order, like the French UI. */
+const INTL_LOCALE: Record<Locale, string> = { fr: "fr-FR", en: "en-GB" };
+
+/** 42 → "42 ms"; 1234 → "1,2 s" (fr) or "1.2 s" (en); null → "—". */
+export function formatLatency(ms: number | null, locale: Locale): string {
+  if (ms === null) return "—";
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const seconds = new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: 1 }).format(ms / 1000);
+  return `${seconds} s`;
+}
+
+/** ISO 8601 → "3 déc. 2026, 14:03:22" (fr) or "3 Dec 2026, 14:03:22" (en), browser time zone; null when unreadable. */
+export function formatDateTime(iso: string | null, locale: Locale, timeZone?: string): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "medium", timeZone });
+}

@@ -1,4 +1,5 @@
 /** Typed client for the console endpoints of copilot-api (same origin: Traefik routes /api to the API). */
+import { request } from "@/lib/api";
 
 export type Status = "ok" | "degraded" | "down" | "planned";
 export type Layer = "edge" | "apps" | "data" | "integrations" | "ai";
@@ -65,16 +66,6 @@ export type Item = {
 };
 export type Progress = { total: number; reviewed: number; ok: number; fix: number; reject: number };
 export type Dataset = { items: Item[]; progress: Progress };
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, { cache: "no-store", ...init });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    const detail = body && typeof body.detail === "string" ? body.detail : `HTTP ${response.status}`;
-    throw new Error(detail);
-  }
-  return (await response.json()) as T;
-}
 
 export const api = {
   overview: () => request<Overview>("/system/overview"),
