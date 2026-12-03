@@ -508,6 +508,35 @@ def test_moscow_proposal_is_a_ceiling_never_a_promotion() -> None:
     assert [d.proposed for d in decisions] == ["should", "wont", "could", "must"]
 
 
+def test_moscow_fills_musts_first_so_a_could_ranked_higher_never_takes_a_musts_capacity() -> None:
+    # the live case of run 22: Coulds ranked above SSO (13 pts, proposed Must) filled the sprint in rank order
+    items = _ranked(8, 8, 8, 8, 13)
+    proposals = dict.fromkeys(["I1", "I2", "I3", "I4"], "could") | {"I5": "must"}
+
+    decisions = moscow(items, capacity=40, rules=RULES.moscow, proposals=proposals)
+
+    assert [(d.candidate_id, d.category, d.reason) for d in decisions] == [  # rank order kept
+        ("I1", "could", "within_budget"),  # 13 + 8 = 21
+        ("I2", "could", "within_budget"),  # 29
+        ("I3", "could", "within_budget"),  # 37
+        ("I4", "wont", "over_capacity"),  # 45 > 40
+        ("I5", "must", "within_budget"),  # placed first: 13 ≤ 24
+    ]
+    assert [d.committed_after for d in decisions] == [21, 29, 37, 37, 13]
+
+
+def test_moscow_a_must_over_its_budget_falls_to_should_before_the_proposed_shoulds() -> None:
+    # Must ≤ 24: I1 (20) is Must; I2 (8) would pass 24 → Should, placed before I3 (proposed Should)
+    proposals = {"I3": "should"}
+    decisions = moscow(_ranked(20, 8, 8), capacity=40, rules=RULES.moscow, proposals=proposals)
+
+    assert [(d.category, d.reason) for d in decisions] == [
+        ("must", "within_budget"),
+        ("should", "demoted_over_budget"),  # 28 ≤ 32
+        ("could", "demoted_over_budget"),  # 36 > 32 for Should, ≤ 40 as Could
+    ]
+
+
 def test_moscow_with_zero_capacity_puts_everything_in_wont_and_refuses_negative() -> None:
     assert [d.category for d in moscow(_ranked(1, 2), capacity=0, rules=RULES.moscow)] == ["wont", "wont"]
     with pytest.raises(ValueError, match="capacity"):

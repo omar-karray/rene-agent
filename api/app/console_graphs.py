@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import Feedback, LlmCall, LlmSystemPrompt, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
-from app.graphs import analyze, ingest
+from app.graphs import analyze, ingest, prioritize
 
 router = APIRouter(prefix="/console", tags=["console"])
 
@@ -40,6 +40,10 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     "analyze": (
         analyze.GRAPH,
         "Read each new feedback with the model, embed it, group the unthemed ones and name the groups.",
+    ),
+    "prioritize": (
+        prioritize.GRAPH,
+        "Assess each request's Impact with the model, score RICE in code, propose MoSCoW, explain the rank.",
     ),
 }
 MAX_RUNS = 200

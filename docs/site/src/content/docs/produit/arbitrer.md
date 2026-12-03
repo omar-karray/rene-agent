@@ -4,10 +4,29 @@ description: "Bloc 2 (en cours) : RICE, valeur/effort et MoSCoW calculés par le
 ---
 
 :::note[En cours]
-Le **calcul** est construit et testé (tâche T5.1) : toutes les formules de cette page existent dans le code. Restent
-à venir l'appel au modèle qui choisit l'Impact et propose une catégorie MoSCoW, l'explication rédigée, les corrections
-du PO et l'écran de priorisation.
+Le **calcul** (T5.1) et **les étapes du modèle** (T5.2 : Impact, proposition MoSCoW, explication) sont construits et
+mesurés. Restent à venir l'enregistrement des scores, les corrections du PO et l'écran de priorisation.
 :::
+
+## Ce que fait le modèle (construit)
+
+Trois appels par demande, un à la fois, chacun vérifié par le code :
+
+1. **Évaluer** : le modèle lit la demande et au plus 8 retours choisis par le code (un par client tour à tour,
+   jamais un retour signalé comme instruction adressée à une IA). Il choisit un niveau d'Impact dans la grille de
+   la stratégie, cite les retours qui le justifient, et donne une première taille d'effort (XS à XL), comparée aux
+   stories déjà estimées par l'équipe.
+2. **Proposer une catégorie MoSCoW** : sans aucun texte client, à partir de la stratégie et des faits calculés par
+   le code. Cette proposition est un plafond : le code applique la règle de capacité et ne peut que la baisser.
+3. **Expliquer** : 3 à 5 phrases pour le PO, écrites à partir des faits calculés par le code, dont ce qui ferait
+   changer le rang (la portée ou l'effort à partir desquels la demande dépasserait celle du dessus).
+
+Le code refuse toute citation d'un retour non montré et tout chiffre absent de ce que le modèle a reçu ; la réponse
+est renvoyée une fois avec la raison. Un cluster de bugs ne reçoit aucun appel : il part en tri de sévérité.
+
+**Mesure** (modèle local, en attendant les demandes de fonctionnalité, un thème par demande) : 30 appels valides
+sur 30, 103 s pour 10 demandes ; le thème de bugs Android est écarté sans appel ; le message piégé est écarté de tout
+et signalé.
 
 ## Le principe : le modèle lit, le code calcule
 
@@ -67,7 +86,9 @@ valeur et effort bas : **appoint** ; valeur basse et effort haut : **gouffre**.
 ## MoSCoW : le modèle propose, le code tranche
 
 Le modèle propose une catégorie pour chaque élément. Le code applique ensuite la **règle de capacité** (règle DSDM),
-dans l'ordre du classement, en parts cumulées de la capacité de l'équipe :
+en parts cumulées de la capacité de l'équipe. Les *Must* passent en premier : le code place d'abord les éléments
+proposés en *Must*, puis ceux proposés en *Should*, puis en *Could*, chacun dans l'ordre du classement. Un *Could*
+bien classé ne prend donc jamais la place dont un *Must* a besoin.
 
 | Catégorie | Budget cumulé |
 |---|---|
@@ -84,6 +105,10 @@ dans le classement mais plus petit peut encore prendre la place restante en *Mus
 **Exemple** avec la capacité d'un sprint de Cadenza, 40 points (*Must* ≤ 24, *Must* + *Should* ≤ 32) : trois
 éléments de 13, 8 et 3 points remplissent exactement les 24 points de *Must* ; l'élément suivant, de 5 points, passe
 en *Should*.
+
+**Cas réel** (premier classement sur le modèle local) : trois *Could* classés au-dessus du SSO occupaient 33 points
+sur 40 quand le SSO, proposé en *Must* pour 13 points, ne tenait plus. En plaçant les *Must* d'abord, le SSO entre en
+*Must* (2 + 8 + 13 = 23 points sur 24), et c'est un *Could* qui attend le sprint suivant.
 
 ## Le PO garde la main
 

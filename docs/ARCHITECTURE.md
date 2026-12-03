@@ -173,15 +173,24 @@ collect_candidates → compute_evidence_metrics (code) → llm_assess (per item)
 - **Confidence** (50/80/100 %) = code: evidence volume × channel diversity × sentiment consistency, counted as criteria met (3 → 100 %, 2 → 80 %, else 50 %); single-account pressure caps it at 50 %. Thresholds in `strategy.yaml` (`scoring:`).
 - **Effort** = story points from `stories` when available, else an LLM T-shirt estimate mapped to **story points** (`strategy.yaml`), so Effort and the capacity share one unit (T5.1).
 - `RICE = R × I × C / E`, computed in `app/domain/scoring.py` (pure functions, unit-tested).
-- Alternative frameworks on the same data: **MoSCoW** (the LLM proposes a category, used as a ceiling; **code** enforces the capacity rule, Must ≤ 60 %, Must+Should ≤ 80 %, all ≤ 100 % of capacity, rest Won't), **Value/Effort** quadrant (medians of the scored set). Formulas: `app/domain/scoring.py` docstring.
+- Alternative frameworks on the same data: **MoSCoW** (the LLM proposes a category, used as a ceiling; **code** enforces the capacity rule, Must ≤ 60 %, Must+Should ≤ 80 %, all ≤ 100 % of capacity, rest Won't; proposed Musts placed first, ADR-035), **Value/Effort** quadrant (medians of the scored set). Formulas: `app/domain/scoring.py` docstring.
 - PO overrides (any factor, or the weights) re-rank **instantly without an LLM call**; the override is stored as `source=po`.
 - `explain` → 3–5 sentence rationale per item: the top evidence, the trade-off, and what would change the ranking.
+
+Built in T5.2 (`app/graphs/prioritize.py`, ADR-034): `collect_candidates → select_evidence → llm_assess → score → propose_moscow → moscow → explain` (persist: T5.3).
+- `select_evidence` (code): at most 8 scorable, unflagged evidence items per candidate, one per account in turn; a bug cluster or a request with no scorable evidence gets no model call.
+- `llm_assess`: one call per candidate → Impact level + justification + citations (block indices, mapped to feedback ids by code) + T-shirt effort anchored on the reference stories; story points win when they exist.
+- `score` and `moscow` are `scoring.py`; `propose_moscow` (one call per item) reads no customer text, only the request, the justification and the code's facts. Its proposal is a ceiling.
+- `explain`: 3–5 sentences from facts computed by code, including the Reach and Effort beyond which the item would pass the one above.
+- Every model step's check refuses, on the single retry, a citation outside what was shown and any figure absent from its input. A lost provider during assess or MoSCoW ends the run without a ranking.
+- Until T4.4, candidates are stand-ins built from themes (`SqlThemeStandIns`). Shown in the console's Graphs & runs.
 
 ### 4.4 `stories` — **FORMALISER**
 ```
 draft → invest_critic → (revise ≤ 2) → estimate → [interrupt: PO review] → push_to_plane
 ```
 - `draft` → `UserStory { title, as_a, i_want, so_that, acceptance_criteria[Gherkin: given/when/then], out_of_scope, dependencies, open_questions }`. Persona comes from the evidence (segment / role).
+  Built (T6.1): `app/domain/story.py` (`UserStory`, canon field names, 2–6 criteria, `persona_id` and `evidence_ids` set by code) and `app/graphs/stories_draft.py` (`StoryDrafter`): the model reads the need and at most 8 of its feedback items (ranked by the caller, flagged items never shown; channel and segment, no author), with the modules, the six personas and the canon's first reference story in the system prompt. Code refuses an unknown persona, a cited number not shown, two identical criteria (one retry with the reason) and maps the cited numbers to feedback ids. `python -m app.graphs.stories_draft` drafts one per theme, read-only.
 - `invest_critic`: a second structured call scores INVEST criteria and returns concrete fixes; the graph loops at most twice.
 - `estimate`: Fibonacci points + rationale, **relative** to 3–5 reference stories already estimated in Plane (few-shot), plus complexity drivers (front/back/data/integration/unknowns). If > 13 points → suggest a split.
 - `interrupt()` (LangGraph human-in-the-loop, persisted by `PostgresSaver`): the PO edits/approves in the UI → `Command(resume=...)` → `push_to_plane` (idempotent: external id stored before the call; `interrupt()` alone in its node, since LangGraph re-runs the node on resume) creates the work item (description in Markdown/HTML, labels, priority, estimate, link back to evidence). Exported `.md` copy goes to storage (`exports/`).

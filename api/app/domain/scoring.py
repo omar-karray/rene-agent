@@ -31,11 +31,13 @@ Formulas (each factor keeps its inputs, so the "Pourquoi ?" drawer can take any 
                time_sink (low V, high E).
 - Rank       RICE descending; tie → lower Effort first (cheaper first), then candidate id ascending.
                RICE is compared rounded to 9 decimals so float noise never decides a tie.
-- MoSCoW     (D9) Walk the ranked items; the LLM's proposal is a ceiling (no proposal = Must). An item gets
-               the highest category, from its ceiling down to Could, that keeps every cumulative budget it
-               touches: Must ≤ must x capacity, Must + Should ≤ should x capacity, Must + Should + Could ≤
-               could x capacity (60 / 80 / 100 % by default, DSDM). Nothing fits → Won't. First fit: a
-               smaller item further down may still take budget a bigger one above could not use.
+- MoSCoW     (D9, ADR-035) Musts first, as in DSDM. The LLM's proposal is a ceiling (no proposal = Must).
+               Items are placed by ceiling, proposed Musts then Shoulds then Coulds, in rank order within a
+               ceiling; each gets the highest category, from its ceiling down to Could, that keeps every
+               cumulative budget it touches: Must ≤ must x capacity, Must + Should ≤ should x capacity,
+               Must + Should + Could ≤ could x capacity (60 / 80 / 100 % by default). Nothing fits → Won't.
+               So a Could ranked higher never takes the capacity a proposed Must needs. First fit: a smaller
+               item further down may still take budget a bigger one above could not use.
 - Flags      single_account_pressure, suspicious_evidence_excluded, weak_signal (C is low),
                no_evidence (nothing left to score), in this order.
 
@@ -259,7 +261,7 @@ class MoscowDecision(_Frozen):
     category: MoSCoW
     reason: MoscowReason
     effort: float
-    committed_after: float  # Must + Should + Could points once this item is placed
+    committed_after: float  # Must + Should + Could points once this item is placed (fill order); Won't: final
 
 
 class RankedItem(_Frozen):
@@ -487,7 +489,9 @@ def moscow(
     rules: MoscowRules,
     proposals: Mapping[str, MoSCoW] | None = None,
 ) -> tuple[MoscowDecision, ...]:
-    """D9 capacity rule over items in rank order (`rank()`). Proposals are ceilings, never promotions."""
+    """D9 capacity rule, Musts first (ADR-035). Items are placed by ceiling (proposed Musts, then Shoulds,
+    then Coulds), in rank order (`rank()`) within a ceiling; each gets the highest category from its ceiling
+    down that still fits. Proposals are ceilings, never promotions. Decisions come back in rank order."""
     if capacity < 0:
         raise ValueError(f"capacity must be >= 0 story points, got {capacity}")
     budget: dict[MoSCoW, float] = {
@@ -496,27 +500,27 @@ def moscow(
         "could": capacity * rules.could,
     }
     spent: dict[MoSCoW, float] = {"must": 0.0, "should": 0.0, "could": 0.0}
-    proposed_by_id = proposals or {}
+    ceiling = {s.candidate_id: (proposals or {}).get(s.candidate_id, "must") for s in ranked}
+    placed: dict[str, tuple[MoSCoW, float]] = {}  # candidate id → (category, committed after placing it)
+    candidates = [s for s in ranked if ceiling[s.candidate_id] != "wont"]
+    for s in sorted(candidates, key=lambda s: COMMITTED.index(ceiling[s.candidate_id])):  # stable: rank kept
+        for category in COMMITTED[COMMITTED.index(ceiling[s.candidate_id]) :]:
+            if _fits(spent, budget, category, s.effort.points):
+                spent[category] += s.effort.points
+                placed[s.candidate_id] = (category, sum(spent.values()))
+                break
+    total = sum(spent.values())
     decisions: list[MoscowDecision] = []
     for s in ranked:
-        proposed = proposed_by_id.get(s.candidate_id, "must")
-        points = s.effort.points
-        category: MoSCoW = "wont"
-        if proposed != "wont":
-            for c in COMMITTED[COMMITTED.index(proposed) :]:
-                if _fits(spent, budget, c, points):
-                    category = c
-                    break
-        if category != "wont":
-            spent[category] += points
+        category, committed = placed.get(s.candidate_id, ("wont", total))
         decisions.append(
             MoscowDecision(
                 candidate_id=s.candidate_id,
-                proposed=proposed,
+                proposed=ceiling[s.candidate_id],
                 category=category,
-                reason=_moscow_reason(proposed, category),
-                effort=points,
-                committed_after=sum(spent.values()),
+                reason=_moscow_reason(ceiling[s.candidate_id], category),
+                effort=s.effort.points,
+                committed_after=committed,
             )
         )
     return tuple(decisions)

@@ -41,7 +41,9 @@ PROMPT = load_prompt("extract_feedback")
 # see the decision there and in evals/report.md. Kept a parameter so a faster provider can be re-measured.
 BATCH_SIZE = 1
 
-_DELIMITER = re.compile(r"<(/?)(retour_client)", re.IGNORECASE)
+# Every block tag a prompt wraps untrusted text in: feedback (every graph), the need a story is drafted from
+# (T6.1), the candidate and the computed facts of prioritize (T5.2).
+_DELIMITER = re.compile(r"<(/?)(retour_client|besoin|candidat|faits)", re.IGNORECASE)
 
 
 class FeedbackItem(BaseModel):
@@ -110,15 +112,16 @@ class Extraction:
             raise LLMUnavailable(self.stopped)
 
 
-def _defuse(text: str) -> str:
-    """A delimiter written in the customer text has its `<` swapped for U+2039 (single angle quotation
-    mark): it reads the same to the model but cannot close the block or open another."""
+def defuse(text: str) -> str:
+    """A delimiter written in untrusted text has its `<` swapped for U+2039 (single angle quotation
+    mark): it reads the same to the model but cannot close the block or open another. Shared by every prompt
+    that delimits customer text (extraction, theme naming, story drafting)."""
     return _DELIMITER.sub("\u2039\\1\\2", text)
 
 
 def render_blocks(items: Sequence[FeedbackItem]) -> str:
     return "\n\n".join(
-        f'<retour_client index="{n}" canal="{item.channel}">\n{_defuse(item.text)}\n</retour_client>'
+        f'<retour_client index="{n}" canal="{item.channel}">\n{defuse(item.text)}\n</retour_client>'
         for n, item in enumerate(items, start=1)
     )
 
@@ -174,7 +177,7 @@ def assemble(answer: InsightBatch, texts: Sequence[str]) -> InsightBatch:
 async def _call(
     router: LLMRouter, system: str, chunk: Sequence[FeedbackItem]
 ) -> tuple[CallReport, InsightBatch | None]:
-    texts = [_defuse(item.text) for item in chunk]
+    texts = [defuse(item.text) for item in chunk]
     ids = tuple(item.id for item in chunk)
     check_failures = 0
 
