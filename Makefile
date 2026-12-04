@@ -1,4 +1,4 @@
-# PO Copilot: developer entry points. `make help` lists them by section.
+# René (the brief's PO Copilot): developer entry points. `make help` lists them by section.
 # A reviewer needs one command after `git clone`: `make setup`.
 # Targets not built yet fail loudly with the task that will implement them (never a silent no-op).
 

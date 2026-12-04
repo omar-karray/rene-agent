@@ -1,11 +1,11 @@
-# PO Copilot: unified docker stack.
+# René: unified docker stack.
 # ------------------------------------------------------------------------------------------------
 # One `make up` brings up the whole stack. It grows task by task (docs/PLAN.md D6); services still to
 # come (Prefect/BookStack/flows TS.1) are in infra/compose.sketch.yml for reference.
 # Outside the stack: LM Studio on the Mac mini (LMSTUDIO_URL) and the Mistral API.
 #
 # Traefik is the ONLY HTTP entry point (port 80, bound to 127.0.0.1). Services opt in with labels.
-#   http://copilot.localhost        PO Copilot UI   (/api/* -> copilot-api, prefix stripped)
+#   http://copilot.localhost        René UI         (/api/* -> copilot-api, prefix stripped)
 #   http://mail.localhost           Mailpit UI + API
 #   http://plane.localhost          Plane (-> plane-proxy, which routes Plane's own services)
 #   http://storage.localhost        Silo console (S3 API stays internal: http://silo:9000)
@@ -200,7 +200,7 @@ services:
       silo: { condition: service_healthy }
     restart: "no"
 
-  # ═══════════════════════════ THE PRODUCT: PO COPILOT ═══════════════════════════
+  # ══════════════════════════════ THE PRODUCT: RENÉ ══════════════════════════════
   copilot-api:
     build: ./api
     env_file: .env

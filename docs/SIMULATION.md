@@ -2,7 +2,7 @@
 
 Everything runs in ONE docker compose stack. The split below is conceptual, for the presentation:
 
-- **The product**, PO Copilot (`copilot-api`, `copilot-web`): what Thiga grades.
+- **The product**, René (`copilot-api`, `copilot-web`): what Thiga grades.
 - **The simulated company**, Cadenza (Plane, BookStack, Mailpit, Prefect + `copilot-flows`): a living environment so
   the agent works on something that moves.
 

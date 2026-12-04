@@ -1,8 +1,9 @@
-# PO Copilot
+# René
 
 [![CI](https://github.com/omar-karray/thiga-po-copilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omar-karray/thiga-po-copilot/actions/workflows/ci.yml)
 
-An AI agent that helps the Product Owner of a SaaS **understand** multichannel customer feedback, **decide** priorities
+**René, the Product Owners' copilot at Cadenza** (the brief's "PO Copilot"; the name is ADR-048, the repo, services
+and hostnames keep `copilot`). An AI agent that helps the Product Owner of a SaaS **understand** multichannel customer feedback, **decide** priorities
 (RICE / MoSCoW) and **formalize** user stories, then push them to Plane **after human approval**.
 Built for the Thiga *AI Product Builder* technical test.
 
@@ -25,7 +26,7 @@ First run: ~10 minutes, mostly image downloads. Details: [`docs/PLANE.md`](docs/
 
 | URL | Service |
 |---|---|
-| http://copilot.localhost | PO Copilot UI (`/api/*` → API) |
+| http://copilot.localhost | René UI (`/api/*` → API) |
 | http://copilot.localhost/console | Developer console (English, local only): live architecture, dataset review, tasks, journal, plan (`make console`) |
 | http://mail.localhost | Mailpit (e-mail channel; Plane's own mails are tagged `plane`) |
 | http://plane.localhost | Plane (the SaaS's backlog), admin console at `/god-mode/` |

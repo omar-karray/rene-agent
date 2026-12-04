@@ -1,4 +1,4 @@
-# PO Copilot: delivery plan
+# René: delivery plan
 
 > v2.2 · 2026-12-03 · status: **approved, in execution** (storage: self-hosted silo, ADR-023)
 > v1 was reviewed by an independent agent (Fable, medium effort): verdict "approve with changes". v2 integrates the

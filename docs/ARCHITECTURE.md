@@ -1,10 +1,13 @@
-# PO Copilot — Architecture
+# René — Architecture
 
 > Thiga "AI Product Builder" technical test. An AI agent that helps the Product Owner of a project-management SaaS
 > **understand** customer feedback, **decide** on priorities, and **formalize** user stories.
 > Evaluation weights: business understanding 20%, approach 20%, presentation 20%, technical quality 15%, UX 15%, completeness 10%.
 > → Every technical choice must stay *proportionate* and *defensible in 30 seconds*.
 > Delivery order, horizons and the spec changes D1–D12 live in `docs/PLAN.md`; decisions in `docs/DECISIONS.md`.
+> The product is named **René**, the Product Owners' copilot at Cadenza (formerly "PO Copilot", the brief's name;
+> ADR-048). The display name lives in `web/lib/brand.ts` and `api/app/core/brand.py`; technical identifiers keep
+> `copilot` (`copilot-api`, `copilot.localhost`, the `po-copilot` bucket and Plane `external_source`).
 
 ---
 
@@ -19,7 +22,7 @@ real project-management tool standing in for "their platform". Feedback comes in
 | Tickets   | **Plane Intake** (triage queue)             | Plane REST API, intake issues             |
 | Comments  | **Plane work-item comments** + in-app comments JSON dropped in **S3 storage** (silo, `drops/`) | Plane API + S3 `GetObject` |
 
-The PO opens **PO Copilot** (Next.js), sees what customers are saying, gets a justified ranking, edits AI-drafted user
+The PO opens **René** (Next.js), sees what customers are saying, gets a justified ranking, edits AI-drafted user
 stories, and — after explicit approval — pushes them to Plane. **The agent never writes to the backlog without the PO.**
 
 Closing the loop (the "surprise" bit): a **weekly PO digest** is emailed back through Mailpit, and a new Plane Intake
@@ -66,7 +69,7 @@ port; only SMTP 1025 and Postgres 5433 stay published for dev tools.
 
 | URL | Service |
 |---|---|
-| http://copilot.localhost | PO Copilot UI (`/api/*` → copilot-api, prefix stripped: same origin, no CORS, SSE passes through) |
+| http://copilot.localhost | René UI (`/api/*` → copilot-api, prefix stripped: same origin, no CORS, SSE passes through) |
 | http://plane.localhost | Plane (Traefik → plane-proxy → Plane internals) |
 | http://wiki.localhost | BookStack |
 | http://prefect.localhost | Prefect UI + API |
@@ -307,7 +310,7 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 | GET  | `/strategy` | The strategy lenses from `strategy.yaml`: segment weights (the only thing a lens changes: Reach), the OKRs each serves with their KR texts, every OKR, and the wiki's lens page; the Priorisation lens selector and explainer read it (TT.5, `app/strategy_routes.py`) |
 | GET  | `/runs/{id}/trace` (SSE) | Live graph trace (TT.8): `run`, `node_start`, `node_end` (seconds + numeric `counts`), `llm_call`, then `done`/`error`; replayed from the first event to a late subscriber; runs started by this API process only (`app/graphs/trace.py`). Product screens show it in one run panel (`web/app/(produit)/_components/run-panel.tsx`): Priorisation for prioritize runs, Insights for analysis runs and the injection chain (simulator → ingest → analyze), with the PO's step names over the graphs' nodes (`web/lib/run-trace.ts`) |
 | GET  | `/console/graphs` · `/console/runs` · `/console/data` | Developer console "Graphs & runs" (TC.3): each compiled graph as LangGraph describes it (nodes, edges, Mermaid), the `run` rows with per-node stats, data counts and themes. Per-node stats come from `app/graphs/recorder.py`, a LangChain callback handler passed in each run's config: time and model calls (retries included) per node, saved in `run.stats.steps`; names and numbers only, never text. TT.8's live trace reuses it |
-| *    | `/mcp` | PO Copilot MCP server (FastMCP, streamable HTTP) |
+| *    | `/mcp` | René MCP server (FastMCP, streamable HTTP) |
 | GET  | `/simulate` | `{enabled, signals}`: whether the simulator is on (`SIMULATE_ENABLED`) and each signal of `seed/inject/` with what it writes (intake tickets, in-app comments, accounts), for the « Injecter un signal » dialog (TS.4, `app/simulate_routes.py`) |
 | POST | `/simulate/inject` `{signal, count≤12}` | Live demo injection (PLAN D7, TS.4, `app/simulate.py`): the simulator plays the customers and writes the signal's first `count` hand-written items as Plane Intake tickets (relay line dated `minutes_before` the demo clock, `external_source = cadenza-simulation`, `external_id = SIM-…`) and in-app drops (`drops/inapp/SIM-….json`), nothing else. → `{signal, written:{intake, inapp}, already}`; a second click writes nothing. 403 when off, 422 unknown signal, 409 during an ingest/analysis/prioritize run or another injection, 503 no Plane project, 502 Plane or storage down. The screen then starts `/ingest/run` and `/analysis/run` itself. Covered by `make demo-reset` (Plane DB and storage restored whole); never bake after an inject |
 | GET  | `/health` | Readiness (`app/health.py`): checks `database`, `storage` (active backend), `mailpit`, `plane`, `llm_local`, `llm_mistral`, `llm_replay`, concurrent, 3.5 s cap each. Each check: `status` ok/degraded/down/disabled, `required`, `latency_ms`, French `detail` (never a secret). Required: db, active storage, active LLM. Overall `down` if a required check is down (HTTP 503), else `degraded` if any check is down/degraded, else `ok` (HTTP 200); same body both ways. Mistral is `disabled` while locked (TT.1) |
@@ -393,13 +396,13 @@ Optional, only if recall is weak: multilingual reranker (bge-reranker-v2-m3). Re
 
 ---
 
-## 11. MCP: expose PO Copilot, don't wrap everything
+## 11. MCP: expose René, don't wrap everything
 
-- **PO Copilot MCP server** (recommended): FastMCP mounted in FastAPI at `/mcp` (streamable HTTP), routed by Traefik at
+- **René MCP server** (recommended): FastMCP mounted in FastAPI at `/mcp` (streamable HTTP), routed by Traefik at
   `http://copilot.localhost/mcp`. It calls the **same service layer** as the REST API: no duplicated logic.
   - Tools: `search_feedback`, `get_themes`, `get_ranking(framework, lens)`, `explain_item`, `draft_story`, `propose_to_plane`.
   - Resources: approved PRDs, current OKRs, last digest.
-  - `propose_to_plane` never writes: it creates a draft and returns the approval URL in PO Copilot (the HITL rule holds).
+  - `propose_to_plane` never writes: it creates a draft and returns the approval URL in René (the HITL rule holds).
   - Demo line: "the PO can also use the agent from Claude Desktop, Le Chat or Cursor."
 - **Plane's official MCP server** (optional, chat only): `makeplane/plane-mcp-server` loaded with `langchain-mcp-adapters`
   in the `assistant` graph. Verify compatibility with the pinned Plane release. The core workflows keep the typed

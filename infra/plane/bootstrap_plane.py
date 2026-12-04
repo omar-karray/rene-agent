@@ -132,7 +132,7 @@ with transaction.atomic():
         token = APIToken.all_objects.filter(token=api_key).first()
         if token is None:
             APIToken.objects.create(
-                token=api_key, label=TOKEN_LABEL, user=user, description="PO Copilot (bootstrap)"
+                token=api_key, label=TOKEN_LABEL, user=user, description="René (bootstrap)"
             )
             say("created", "API token, registered with the PLANE_API_KEY value from .env")
         elif not token_usable(token):
@@ -149,9 +149,7 @@ with transaction.atomic():
         if token is not None:
             say("adopted", f"existing API token '{TOKEN_LABEL}' -> .env")
         else:
-            token = APIToken.objects.create(
-                label=TOKEN_LABEL, user=user, description="PO Copilot (bootstrap)"
-            )
+            token = APIToken.objects.create(label=TOKEN_LABEL, user=user, description="René (bootstrap)")
             say("created", f"API token '{TOKEN_LABEL}' -> .env")
         api_key = token.token
 

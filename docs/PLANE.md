@@ -5,7 +5,7 @@ It runs inside the unified compose stack (`plane-*` services) behind Traefik at 
 
 ## Facts established by spike S1 (source: the v1.5.1 tag of `makeplane/plane`)
 
-| Topic | Fact | Consequence for PO Copilot |
+| Topic | Fact | Consequence for René |
 |---|---|---|
 | Release | v1.5.1 (2026-11-25), images `makeplane/plane-*:v1.5.1`, amd64 + arm64 | Pinned in `docker-compose.yml` |
 | Env | Copied from `deployments/cli/community/{docker-compose.yml,variables.env}` | `x-plane-env` in compose |
@@ -23,7 +23,7 @@ It runs inside the unified compose stack (`plane-*` services) behind Traefik at 
 
 ## Facts established by T3.1 (`PlaneClient`, recorded in `api/tests/fixtures/plane/`)
 
-| Topic | Fact | Consequence for PO Copilot |
+| Topic | Fact | Consequence for René |
 |---|---|---|
 | Pagination | Lists are cursor-paginated: `per_page`, `cursor`, answer `next_page_results` + `next_cursor` | `PlaneClient._all` follows the cursors |
 | External ids | A work-item list filtered by `external_source` + `external_id` returns **that one item** (not a page), 404 if none | `find_work_item`: our idempotency handle for seeding and the push |

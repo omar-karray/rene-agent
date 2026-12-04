@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["httpx>=0.28"]
 # ///
-"""Spike S1: prove what PO Copilot needs from Plane v1.5.1, against the running stack.
+"""Spike S1: prove what René needs from Plane v1.5.1, against the running stack.
 
 Run: `uv run scripts/spike_plane.py` (reads PLANE_API_KEY / PLANE_WORKSPACE_SLUG from .env).
 Checks: auth · project with intake · work item · comment · intake item · backdating (created_at) ·
