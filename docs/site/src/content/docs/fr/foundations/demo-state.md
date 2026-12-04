@@ -55,6 +55,11 @@ horloge, et donne la ligne à remettre dans la configuration. Sans cela, les don
 autre « maintenant », et le pic planté se déplacerait. Si `DEMO_NOW` est vide au moment de la sauvegarde, celle-ci
 prévient que les fenêtres de temps glisseront avec l'horloge réelle.
 
+Les heures des exécutions elles-mêmes ne sont pas du temps de démo : le début d'une exécution et sa durée sont un
+journal de ce qui s'est réellement passé, donc la base les horodate avec l'horloge réelle. La console affiche les
+vraies durées, l'écran Priorisation indique quand le classement a réellement été calculé, et une restauration sait
+distinguer une exécution en cours d'une exécution interrompue.
+
 ## Mesures
 
 Sur la pile de développement (MacBook Pro M1 Pro, Docker), le 2026-12-04, avec une sauvegarde de 4,7 Mo :

@@ -5,15 +5,15 @@ the insert says `ON CONFLICT DO NOTHING`, so two runs at once still store each f
 """
 
 from collections.abc import Collection, Sequence
-from datetime import datetime
 from typing import Any, Protocol
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.dml import ReturningInsert
 
-from app.db.models import Account, Channel, Feedback, Run
+from app.db import runs
+from app.db.models import Account, Channel, Feedback
 from app.graphs.ingest_normalize import NewFeedback
 
 FeedbackKey = tuple[str, str]  # (channel, source_ref): the natural key of a feedback
@@ -34,9 +34,9 @@ class IngestStore(Protocol):
         """Inserts what is not there yet; returns the keys actually inserted."""
         ...
 
-    async def start_run(self, graph: str, at: datetime) -> int: ...
+    async def start_run(self, graph: str) -> int: ...
 
-    async def finish_run(self, run_id: int, at: datetime, stats: dict[str, Any]) -> None: ...
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None: ...
 
 
 class SqlIngestStore:
@@ -70,16 +70,11 @@ class SqlIngestStore:
             inserted = await session.execute(statement)
             return {(str(channel), ref) for channel, ref in inserted.tuples()}
 
-    async def start_run(self, graph: str, at: datetime) -> int:
-        async with self._sessions() as session, session.begin():
-            run = Run(graph=graph, started_at=at)
-            session.add(run)
-            await session.flush()
-            return run.id
+    async def start_run(self, graph: str) -> int:
+        return await runs.start_run(self._sessions, graph)
 
-    async def finish_run(self, run_id: int, at: datetime, stats: dict[str, Any]) -> None:
-        async with self._sessions() as session, session.begin():
-            await session.execute(update(Run).where(Run.id == run_id).values(finished_at=at, stats=stats))
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
+        await runs.finish_run(self._sessions, run_id, stats)
 
 
 def insert_feedback(values: list[dict[str, Any]]) -> ReturningInsert[Channel, str]:

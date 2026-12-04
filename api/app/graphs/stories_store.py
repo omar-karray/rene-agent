@@ -9,14 +9,14 @@
 """
 
 from collections import Counter
-from datetime import datetime
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, Run, Story, Theme
+from app.db import runs
+from app.db.models import Account, Evidence, FeatureRequest, Feedback, Story, Theme
 from app.domain.story import UserStory
 from app.graphs.stories_draft import StoryEvidence, StoryRequest
 
@@ -70,9 +70,9 @@ class StoriesStore(Protocol):
 
     async def get_story(self, story_id: int) -> StoryRecord | None: ...
 
-    async def start_run(self, at: datetime, provider: str, model: str) -> int: ...
+    async def start_run(self, provider: str, model: str) -> int: ...
 
-    async def finish_run(self, run_id: int, at: datetime, stats: dict[str, Any]) -> None: ...
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None: ...
 
 
 class SqlStoriesStore:
@@ -167,13 +167,8 @@ class SqlStoriesStore:
                 plane_issue_id=row.plane_issue_id,
             )
 
-    async def start_run(self, at: datetime, provider: str, model: str) -> int:
-        async with self._sessions() as session, session.begin():
-            run = Run(graph=GRAPH_NAME, provider=provider, model=model, started_at=at)
-            session.add(run)
-            await session.flush()
-            return run.id
+    async def start_run(self, provider: str, model: str) -> int:
+        return await runs.start_run(self._sessions, GRAPH_NAME, provider, model)
 
-    async def finish_run(self, run_id: int, at: datetime, stats: dict[str, Any]) -> None:
-        async with self._sessions() as session, session.begin():
-            await session.execute(update(Run).where(Run.id == run_id).values(finished_at=at, stats=stats))
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
+        await runs.finish_run(self._sessions, run_id, stats)

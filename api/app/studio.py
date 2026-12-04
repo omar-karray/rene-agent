@@ -147,10 +147,10 @@ def factory(graph: Graph, open_run: OpenRun, *, min_recursion: int = DEFAULT_REC
 async def _ingest_run() -> AsyncIterator[LiveRun]:
     settings = get_settings()
     async with ingest_graph.ingest_context(settings, Storage.from_settings(settings)) as context:
-        run_id = await context.store.start_run("ingest", context.clock())
+        run_id = await context.store.start_run("ingest")
 
         async def finish(stats: dict[str, Any]) -> None:
-            await context.store.finish_run(run_id, context.clock(), stats)
+            await context.store.finish_run(run_id, stats)
 
         yield LiveRun(context=context, run_id=run_id, finish=finish)
 
@@ -167,10 +167,10 @@ async def _analyze_run() -> AsyncIterator[LiveRun]:
     provider = router.active
     model = router.configs[provider].model if provider != "replay" else "replay"
     context = analyze_graph.analyze_context(get_settings(), router, logger.info)
-    run_id = await context.store.start_run(context.clock(), provider, model)
+    run_id = await context.store.start_run(provider, model)
 
     async def finish(stats: dict[str, Any]) -> None:
-        await context.store.finish_run(run_id, context.clock(), stats)
+        await context.store.finish_run(run_id, stats)
 
     calls = [CallLog(run_id, context.calls)] if context.calls is not None else []
     yield LiveRun(context=replace(context, run_id=run_id), run_id=run_id, finish=finish, handlers=calls)

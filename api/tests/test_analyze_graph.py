@@ -124,11 +124,11 @@ class MemoryStore:
             self.links.update(dict.fromkeys(theme.member_ids, len(self.themes)))
         return ids
 
-    async def start_run(self, at: datetime, provider: str, model: str) -> int:
+    async def start_run(self, provider: str, model: str) -> int:
         self.runs[len(self.runs) + 1] = {"provider": provider, "model": model}
         return len(self.runs)
 
-    async def finish_run(self, run_id: int, at: datetime, stats: dict[str, Any]) -> None:
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
         self.runs[run_id]["stats"] = stats
 
     # feature requests (T4.4)

@@ -23,7 +23,6 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from pydantic import BaseModel
 
 from app.connectors.plane import PlaneClient
-from app.core.clock import now
 from app.core.llm import LLMOutputError, LLMUnavailable
 from app.core.settings import get_settings
 from app.db.checkpointer import open_checkpointer
@@ -97,7 +96,6 @@ async def get_stories_context(llm: Router, storage: StorageDep) -> StoriesContex
         plane=lambda: PlaneClient.from_settings(settings),
         exports=storage,
         checkpointer=await runtime.checkpointer(),
-        clock=lambda: now(settings),
         project=settings.plane_project,
         calls=SqlCallSink(get_sessionmaker()),
     )

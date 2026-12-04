@@ -220,11 +220,11 @@ class MemoryStore:
     async def candidates(self) -> list[CandidateSource]:
         return list(self.sources)
 
-    async def start_run(self, at: datetime, provider: str, model: str) -> int:
+    async def start_run(self, provider: str, model: str) -> int:
         self.runs[len(self.runs) + 1] = {"provider": provider, "model": model}
         return len(self.runs)
 
-    async def finish_run(self, run_id: int, at: datetime, stats: dict[str, Any]) -> None:
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
         self.runs[run_id]["stats"] = stats
 
 
@@ -233,7 +233,6 @@ def context(store: MemoryStore, model: ScriptedModel, **options: Any) -> Priorit
         router=LLMRouter(LOCAL_ENV, models={"local": cast(BaseChatModel, model)}),
         store=store,
         world=WORLD,
-        clock=lambda: NOW,
         **options,
     )
 

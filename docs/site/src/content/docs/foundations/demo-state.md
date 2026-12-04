@@ -51,6 +51,11 @@ value the API was running with. A reset refuses to restore under another clock, 
 configuration. Without that, the restored data would be read with a different "now", and the planted spike would move.
 If `DEMO_NOW` is empty at bake time, the bake warns that the windows will drift with the real clock.
 
+The times of the runs themselves are not demo time: when a run started and how long it took are a log of what
+really happened, so the database stamps them with the real clock. The console shows true durations, the
+Prioritization screen shows when the ranking was really scored, and a reset can tell a run in progress from a
+crashed one.
+
 ## Measured
 
 On the development stack (MacBook Pro M1 Pro, Docker), 2026-12-04, with a bake of 4.7 MB:

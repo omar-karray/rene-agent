@@ -30,7 +30,6 @@ import time
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, replace
-from datetime import datetime
 from typing import Any, Literal, Protocol, TypedDict, cast
 from uuid import uuid4
 
@@ -137,7 +136,6 @@ class StoriesContext:
     plane: Callable[[], AbstractAsyncContextManager[PlanePort]]  # opened for the push only
     exports: ExportSink
     checkpointer: BaseCheckpointSaver[Any]
-    clock: Callable[[], datetime]
     project: str = "CAD"  # the Plane project's identifier
     calls: CallSink | None = None
     run_id: int = 0
@@ -283,7 +281,7 @@ async def _invoke(context: StoriesContext, graph_input: Any, thread_id: str) -> 
     router = context.router
     provider = router.active
     model = router.configs[provider].model if provider != "replay" else "replay"
-    run_id = await context.store.start_run(context.clock(), provider, model)
+    run_id = await context.store.start_run(provider, model)
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder]
     if context.calls is not None:
@@ -300,7 +298,7 @@ async def _invoke(context: StoriesContext, graph_input: Any, thread_id: str) -> 
         state = cast(StoriesState, await graph.ainvoke(graph_input, config, context=ctx))
     except Exception as e:
         error = f"{type(e).__name__}: {e}"[:500]
-        await context.store.finish_run(run_id, context.clock(), {"error": error, "steps": steps()})
+        await context.store.finish_run(run_id, {"error": error, "steps": steps()})
         raise
     snapshot = await graph.aget_state(config)
     outcome = StoryOutcome(
@@ -323,7 +321,7 @@ async def _invoke(context: StoriesContext, graph_input: Any, thread_id: str) -> 
         "seconds": round(time.perf_counter() - started, 2),
         "steps": steps(),
     }
-    await context.store.finish_run(run_id, context.clock(), stats)
+    await context.store.finish_run(run_id, stats)
     return outcome
 
 

@@ -140,7 +140,9 @@ class IngestContext:
     plane: PlaneClient
     storage: Storage
     store: IngestStore
-    clock: Callable[[], datetime]  # the demo clock (`DEMO_NOW`): dates the raw archive and the run
+    clock: Callable[
+        [], datetime
+    ]  # the demo clock (`DEMO_NOW`): dates the raw archive (run rows: `app/db/runs.py`)
     support_inbox: str
     plane_project: str  # identifier, e.g. CAD
 
@@ -353,7 +355,7 @@ async def run_ingest(
     `trace`: publish the run live (`/runs/{id}/trace`), names and numbers only, ending with the report;
     `on_started`: told the run id once its row exists (the API answers `POST /ingest/run` with it at once).
     """
-    run_id = await context.store.start_run("ingest", context.clock())
+    run_id = await context.store.start_run("ingest")
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder]
     if trace is not None:
@@ -374,7 +376,7 @@ async def run_ingest(
         error = f"{type(e).__name__}: {e}"[:500]
         if trace is not None:  # first: a follower is never left waiting, even if the database is what failed
             await trace.publish(run_id, {"type": "error", "detail": error}, last=True)
-        await context.store.finish_run(run_id, context.clock(), {"error": error, "steps": steps()})
+        await context.store.finish_run(run_id, {"error": error, "steps": steps()})
         raise
     stats: Stats = state.get("stats", {})
     channels = {c: stats.get(c, ChannelStats()) for c in CHANNELS}
@@ -385,7 +387,7 @@ async def run_ingest(
         seconds=round(time.perf_counter() - started, 2),
     )
     run_stats = report.model_dump(mode="json", exclude={"run_id"}, exclude_none=True) | {"steps": steps()}
-    await context.store.finish_run(run_id, context.clock(), run_stats)
+    await context.store.finish_run(run_id, run_stats)
     if trace is not None:
         await trace.publish(run_id, {"type": "done", "report": report.model_dump(mode="json")}, last=True)
     return report

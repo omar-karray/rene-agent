@@ -8,6 +8,7 @@ Field order is generation order: the model reads the text, picks the evidence qu
 Descriptions are in French because the model reads them in the JSON schema it is constrained by.
 """
 
+import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -71,18 +72,23 @@ _EQUIVALENT = str.maketrans(
 _SPACE_OPTIONAL_BEFORE = frozenset(":;!?\u00bb")
 _SPACE_OPTIONAL_AFTER = frozenset("\u00ab")
 _EDGES = " \"'.…"  # stripped around a quote: wrapping quotes, a trailing "…" or "..." marking a cut
+# A list marker that opens a line ("- ", "• ", "1. ", "2) ") is layout, like the line break before it: a
+# model copying two list lines together drops it (measured: FB-0309, rejected on every analyze run). Only at
+# the start of a line and followed by a space: a dash inside a sentence stays content.
+_LIST_MARKER = re.compile(r"^[ \t]*(?:[-*\u2022\u2013]|\d{1,2}[.)])(?=[ \t])", re.MULTILINE)
 
 
 def _fold(text: str) -> tuple[str, list[int]]:
-    """Text with equivalent characters unified, whitespace runs collapsed to one space (or none where French
-    typography makes it optional) and case folded, plus, for each folded character, the index of the source
-    character it came from (to cut the verbatim span back out)."""
+    """Text with equivalent characters unified, whitespace runs and line-opening list markers collapsed to
+    one space (or none where French typography makes it optional) and case folded, plus, for each folded
+    character, the index of the source character it came from (to cut the verbatim span back out)."""
     folded: list[str] = []
     origin: list[int] = []
     space_at: int | None = None  # start of the whitespace run waiting to be emitted
     previous = ""
+    layout = {i for m in _LIST_MARKER.finditer(text) for i in range(m.start(), m.end())}
     for i, char in enumerate(text):
-        if char.isspace():  # includes the no-break spaces
+        if char.isspace() or i in layout:  # whitespace (no-break spaces included) and list markers
             space_at = i if space_at is None else space_at
             continue
         if (

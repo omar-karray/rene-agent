@@ -469,7 +469,7 @@ async def run_analyze(
     router = context.router
     provider = router.active
     model = router.configs[provider].model if provider != "replay" else "replay"
-    run_id = await context.store.start_run(context.clock(), provider, model)
+    run_id = await context.store.start_run(provider, model)
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder]
     if context.calls is not None:
@@ -490,7 +490,7 @@ async def run_analyze(
         state = cast(AnalyzeState, await GRAPH.ainvoke({}, config, context=replace(context, run_id=run_id)))
     except Exception as e:
         error = f"{type(e).__name__}: {e}"[:500]
-        await context.store.finish_run(run_id, context.clock(), {"error": error, "steps": steps()})
+        await context.store.finish_run(run_id, {"error": error, "steps": steps()})
         if trace is not None:
             await trace.publish(run_id, {"type": "error", "detail": error}, last=True)
         raise
@@ -499,7 +499,7 @@ async def run_analyze(
         "kinds": state.get("kinds", {}),
         "steps": steps(),
     }
-    await context.store.finish_run(run_id, context.clock(), stats)
+    await context.store.finish_run(run_id, stats)
     if trace is not None:
         await trace.publish(run_id, {"type": "done", "report": report.model_dump(mode="json")}, last=True)
     return report

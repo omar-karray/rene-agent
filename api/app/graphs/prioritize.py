@@ -42,7 +42,6 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import datetime
 from typing import Any, TypedDict, cast
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -51,7 +50,6 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
-from app.core.clock import now
 from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.db.session import dispose_engine, get_sessionmaker
@@ -94,7 +92,6 @@ class PrioritizeContext:
     router: LLMRouter
     store: PrioritizeStore
     world: World  # the canon: OKRs, Impact rubric, scoring rules, lenses, capacity, modules, references
-    clock: Callable[[], datetime]  # the demo clock (`DEMO_NOW`)
     calls: CallSink | None = None  # the LLM call log (TC.4); None: calls are not kept (tests)
     scores: ScoresStore | None = None  # where the judgments are saved (T5.3); None: a dry run
     run_id: int = 0  # set by `run_prioritize` before the graph starts
@@ -365,7 +362,7 @@ async def run_prioritize(
     router = context.router
     provider = router.active
     model = router.configs[provider].model if provider != "replay" else "replay"
-    run_id = await context.store.start_run(context.clock(), provider, model)
+    run_id = await context.store.start_run(provider, model)
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder]
     if context.calls is not None:
@@ -387,13 +384,13 @@ async def run_prioritize(
         state = cast(PrioritizeState, await GRAPH.ainvoke({}, config, context=ctx))
     except Exception as e:
         error = f"{type(e).__name__}: {e}"[:500]
-        await context.store.finish_run(run_id, context.clock(), {"error": error, "steps": steps()})
+        await context.store.finish_run(run_id, {"error": error, "steps": steps()})
         if trace is not None:
             await trace.publish(run_id, {"type": "error", "detail": error}, last=True)
         raise
     report = report_of(ctx, provider, model, state, time.perf_counter() - started)
     stats = report.stats()
-    await context.store.finish_run(run_id, context.clock(), stats | {"steps": steps()})
+    await context.store.finish_run(run_id, stats | {"steps": steps()})
     if trace is not None:
         await trace.publish(run_id, {"type": "done", "report": stats}, last=True)
     return report
@@ -413,7 +410,6 @@ def prioritize_context(
         router=router,
         store=SqlFeatureRequests(get_sessionmaker()),
         world=load_world(settings.repo_dir / "seed" / "world"),
-        clock=lambda: now(settings),
         calls=SqlCallSink(get_sessionmaker()),
         scores=SqlScores(get_sessionmaker()) if save else None,
         lens=lens,

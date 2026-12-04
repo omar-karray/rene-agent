@@ -123,3 +123,49 @@ def test_grounding_a_paraphrase_fails_with_a_message_the_model_can_act_on() -> N
     with pytest.raises(ValueError, match="mot pour mot") as error:
         ground_quote(parsed, TEXT)
     assert "les notifications ne marchent plus" in str(error.value)
+
+
+# ── list markers are layout, like line breaks (feedback 609 = FB-0309) ─────────────────────────────
+
+LIST = (
+    "Constaté :\n"
+    "- des événements de tâche n'arrivent jamais sur notre adresse de réception ;\n"
+    "- d'autres arrivent avec plusieurs heures de retard.\n\n"
+    "Pour reproduire :\n"
+    "1. ouvrir la tâche\n"
+    "2) changer le statut\n"
+    "  • rien ne part\n"
+    "La synchro - celle des sinistres - casse."
+)
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        (  # the answer the model gave twice for FB-0309: two bullet lines, the dashes dropped
+            "des événements de tâche n'arrivent jamais sur notre adresse de réception ;\n"
+            "d'autres arrivent avec plusieurs heures de retard.",
+            "des événements de tâche n'arrivent jamais sur notre adresse de réception ;\n"
+            "- d'autres arrivent avec plusieurs heures de retard",  # the final "." trimmed like any quote's
+        ),
+        (
+            "- d'autres arrivent avec plusieurs heures de retard",
+            "d'autres arrivent avec plusieurs heures de retard",
+        ),
+        ("ouvrir la tâche changer le statut", "ouvrir la tâche\n2) changer le statut"),
+        ("changer le statut rien ne part", "changer le statut\n  • rien ne part"),
+    ],
+)
+def test_a_copy_that_drops_or_keeps_list_markers_is_still_a_copy(quote: str, expected: str) -> None:
+    assert locate_quote(quote, LIST) == expected  # the span is the customer's characters, markers included
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "La synchro celle des sinistres casse",  # a dash inside a sentence is content, not layout
+        "des événements n'arrivent jamais sur notre adresse",  # a word dropped is still not a copy
+    ],
+)
+def test_list_markers_are_layout_only_at_the_start_of_a_line(quote: str) -> None:
+    assert locate_quote(quote, LIST) is None

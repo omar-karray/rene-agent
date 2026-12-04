@@ -108,13 +108,13 @@ class FakeStore:
         self.rows |= new
         return set(new)
 
-    async def start_run(self, graph: str, at: datetime) -> int:
+    async def start_run(self, graph: str) -> int:
         run_id = len(self.runs) + 1
-        self.runs[run_id] = {"graph": graph, "started_at": at, "finished_at": None, "stats": {}}
+        self.runs[run_id] = {"graph": graph, "finished": False, "stats": {}}
         return run_id
 
-    async def finish_run(self, run_id: int, at: datetime, stats: dict[str, Any]) -> None:
-        self.runs[run_id] |= {"finished_at": at, "stats": stats}
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
+        self.runs[run_id] |= {"finished": True, "stats": stats}
 
     def row(self, channel: str, source_ref: str) -> NewFeedback:
         return self.rows[(channel, source_ref)]
@@ -236,7 +236,7 @@ async def test_each_run_is_recorded_with_its_stats(sources: Sources) -> None:
     report = await sources.ingest()
 
     run = sources.store.runs[report.run_id]
-    assert (run["graph"], run["started_at"], run["finished_at"]) == ("ingest", NOW, NOW)
+    assert (run["graph"], run["finished"]) == ("ingest", True)  # times: the database's now(), app/db/runs.py
     steps = {s["node"]: s for s in run["stats"]["steps"]}  # the recorder (TC.3)
     assert set(steps) == {*FETCHES, "normalize", "dedupe", "upsert", "archive_raw"}
     assert all(s["runs"] == 1 and s["llm_calls"] == 0 for s in steps.values())  # no model in ingest

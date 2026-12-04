@@ -71,11 +71,11 @@ class MemoryStore:
         row = self.stories.get(story_id)
         return None if row is None else StoryRecord(id=story_id, **row)
 
-    async def start_run(self, at: datetime, provider: str, model: str) -> int:
+    async def start_run(self, provider: str, model: str) -> int:
         self.runs[len(self.runs) + 1] = {"graph": "stories"}
         return len(self.runs)
 
-    async def finish_run(self, run_id: int, at: datetime, stats: dict[str, Any]) -> None:
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
         self.runs[run_id]["stats"] = stats
 
 
@@ -155,7 +155,6 @@ class World:
             plane=plane,
             exports=self.exports,
             checkpointer=self.saver,
-            clock=lambda: NOW,
         )
 
 
