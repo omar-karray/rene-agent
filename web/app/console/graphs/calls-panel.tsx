@@ -36,7 +36,7 @@ function Block({
       </div>
       <pre
         className={`max-h-80 overflow-auto rounded-md border bg-background p-2 text-[11px] leading-relaxed whitespace-pre-wrap ${
-          tone === "error" ? "border-red-200 text-red-700" : ""
+          tone === "error" ? "border-bad-line text-bad" : ""
         }`}
       >
         {text}

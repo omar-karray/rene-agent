@@ -185,7 +185,7 @@ export function AssistantBench() {
             {events.map((e) => (
               <li key={`${e.run_id}-${e.seq}`} className="flex gap-2 border-b border-dashed py-0.5 last:border-0">
                 <span className="w-8 shrink-0 text-right text-muted-foreground">{e.seq}</span>
-                <span className={cn("w-20 shrink-0", e.type === "error" && "text-red-600")}>{e.type}</span>
+                <span className={cn("w-20 shrink-0", e.type === "error" && "text-bad")}>{e.type}</span>
                 <span className="break-all text-muted-foreground">{payload(e)}</span>
               </li>
             ))}
@@ -247,7 +247,7 @@ function Entry({ entry }: { entry: ChatEntry }) {
             {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
             <span className="font-medium">{entry.name}</span>
             <span className="truncate text-muted-foreground">{JSON.stringify(entry.args)}</span>
-            <span className={cn("ml-auto shrink-0", entry.error ? "text-red-600" : "text-muted-foreground")}>
+            <span className={cn("ml-auto shrink-0", entry.error ? "text-bad" : "text-muted-foreground")}>
               {entry.summary === null
                 ? "running…"
                 : entry.error
@@ -272,7 +272,7 @@ function Entry({ entry }: { entry: ChatEntry }) {
           <div className="font-mono text-[11px] text-muted-foreground">
             answer · turn {entry.turn} · {entry.provider ?? "-"} {entry.model ?? ""} ·{" "}
             {entry.seconds !== null ? `${entry.seconds} s` : "-"}
-            {entry.fallback && <span className="text-amber-600"> · FALLBACK</span>} · {entry.at}
+            {entry.fallback && <span className="text-warn"> · FALLBACK</span>} · {entry.at}
           </div>
           <Markdown text={entry.text} />
           <div className="font-mono text-[11px] text-muted-foreground">
@@ -282,14 +282,14 @@ function Entry({ entry }: { entry: ChatEntry }) {
       );
     case "stopped":
       return (
-        <div className="font-mono text-[11px] text-amber-700">
+        <div className="font-mono text-[11px] text-warn">
           stopped · turn {entry.turn}
           {entry.partial && ` · partial answer discarded (${entry.partial.length} chars)`}
         </div>
       );
     case "error":
       return (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <div className="rounded-md border border-bad-line bg-bad-subtle px-3 py-2 text-xs text-bad">
           error · turn {entry.turn} · {entry.retryable ? "retryable" : "not retryable"}: {entry.detail}
         </div>
       );

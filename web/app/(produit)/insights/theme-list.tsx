@@ -11,6 +11,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, type Locale } from "@/lib/i18n/locale";
 import { CHANNELS, type BugTriage, type Theme } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { AiBlock, AiChip, AiText } from "../_components/ai";
 import { SeverityBadge, useTriage } from "../_components/bug-triage";
 import { ErrorNote } from "../_components/error-note";
 import { useFeedbackSheet } from "../_components/feedback-sheet";
@@ -85,7 +86,7 @@ function InsightsBody({ locale, t, fresh }: { locale: Locale; t: Dictionary; fre
         <div className="flex items-baseline justify-between gap-2">
           <SectionLabel id="insights-themes">{t.themes.count(themes.data.length)}</SectionLabel>
         </div>
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {themes.data.map((theme) => (
             <ThemeCard
               key={theme.id}
@@ -135,6 +136,7 @@ function ThemeCard({
       description: theme.user_problem,
       filter: { theme: theme.id },
       quotes: theme.quotes,
+      by: theme.generated_by,
     });
   return (
     <li
@@ -142,23 +144,22 @@ function ThemeCard({
       aria-labelledby={titleId}
       className={cn(
         "flex flex-col gap-3 rounded-xl border bg-background p-5 transition-colors hover:border-foreground/20",
-        isNew && "border-sky-400 ring-2 ring-sky-200",
+        isNew && "border-info-dot ring-2 ring-info-line",
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          {/* Generated content: French in both locales. */}
-          <h3 id={titleId} className="leading-snug font-semibold" lang="fr">
+        {/* Written by the model (name_theme), French in both locales: its thin violet rule. */}
+        <AiBlock className="flex min-w-0 flex-col gap-1">
+          <h3 id={titleId} className="leading-snug font-semibold">
             {theme.label}
           </h3>
-          <p className="line-clamp-2 text-sm text-muted-foreground" lang="fr">
-            {theme.user_problem}
-          </p>
-        </div>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{theme.user_problem}</p>
+        </AiBlock>
         <Sparkline weeks={theme.trend.weeks} spike={theme.trend.spike} label={t.themes.weeks(theme.trend.weeks)} />
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
+        <AiChip by={theme.generated_by} />
         {isNew && <Badge className="bg-sky-600 text-white">{t.simulate.newTheme}</Badge>}
         {joined > 0 && <Badge variant="secondary">{t.simulate.joined(joined)}</Badge>}
         {theme.trend.spike &&<SignalBadge signal="attention">{t.themes.rising}</SignalBadge>}
@@ -213,8 +214,8 @@ function ThemeCard({
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3">
-        <p className="min-w-0 truncate text-xs text-muted-foreground" title={request?.title} lang="fr">
-          {request ? request.title : t.themes.noRequest}
+        <p className="min-w-0 truncate text-xs text-muted-foreground" title={request?.title}>
+          {request ? <AiText lang="fr">{request.title}</AiText> : t.themes.noRequest}
         </p>
         <Button variant="outline" size="sm" onClick={openList} aria-haspopup="dialog" className="shrink-0">
           {t.themes.seeAll(theme.size)}

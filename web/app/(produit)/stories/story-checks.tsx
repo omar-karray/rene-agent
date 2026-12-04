@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
-import type { Estimate, InvestLevel, InvestVerdict, StoryView } from "@/lib/product";
+import type { Estimate, GeneratedBy, InvestLevel, InvestVerdict, StoryView } from "@/lib/product";
+import { AiBlock, AiChip } from "../_components/ai";
 import { FeedbackRefs } from "../_components/feedback-sheet";
 import { SignalBadge, StatusPill } from "../_components/status";
 import { Num, SectionLabel } from "../_components/text";
@@ -12,7 +13,8 @@ import { Num, SectionLabel } from "../_components/text";
  * « Contrôles »: what the agent checked before the story reached the PO, read before approving (T7.3). INVEST as the
  * critic judged it, the relative estimate with the comparisons that explain it, and the evidence. Everything is as
  * the API stored it: levels, points, `passed`, `split_suggested` are code's (api/app/domain/invest.py,
- * estimation.py); this column only shows them.
+ * estimation.py); this column only shows them. What the model wrote (the levels and their reasons, the points and
+ * the comparisons that explain them) carries its violet chip and rule; code's verdicts stay neutral.
  */
 export function StoryChecks({ view, edited, t }: { view: StoryView; edited: boolean; t: Dictionary }) {
   const c = t.stories.checks;
@@ -22,14 +24,14 @@ export function StoryChecks({ view, edited, t }: { view: StoryView; edited: bool
         <SectionLabel id="story-checks">{c.title}</SectionLabel>
         <p className="text-xs text-muted-foreground">{c.hint}</p>
       </div>
-      <Block title={c.invest.title}>
+      <Block title={c.invest.title} by={view.invest && promptOf(view.generated_by, view.invest.prompt)}>
         {view.invest ? (
           <InvestCheck verdict={view.invest} edited={edited} t={t} />
         ) : (
           <Missing failure={view.invest_failure} failed={c.invest.failed} none={c.invest.none} t={t} />
         )}
       </Block>
-      <Block title={c.estimate.title}>
+      <Block title={c.estimate.title} by={view.estimate && promptOf(view.generated_by, view.estimate.prompt)}>
         {view.estimate ? (
           <EstimateCheck estimate={view.estimate} edited={edited} t={t} />
         ) : (
@@ -50,10 +52,19 @@ export function StoryChecks({ view, edited, t }: { view: StoryView; edited: bool
   );
 }
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
+/** The drafting run, narrowed to the one prompt that wrote this check (its stored ref). */
+function promptOf(by: GeneratedBy | null | undefined, prompt: string): GeneratedBy {
+  return by ? { ...by, prompts: [prompt] } : { provider: null, model: null, run_id: null, at: null, prompts: [prompt] };
+}
+
+/** `by`: the model wrote this check; undefined or null: nothing of the model's to show. */
+function Block({ title, by, children }: { title: string; by?: GeneratedBy | null; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 rounded-xl border bg-background p-4">
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {by && <AiChip by={by} />}
+      </div>
       {children}
     </section>
   );
@@ -73,7 +84,7 @@ function Missing({
 }) {
   if (!failure) return <p className="text-sm text-muted-foreground">{none}</p>;
   return (
-    <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+    <div className="rounded-md border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">
       <p>{failed}</p>
       <p className="mt-0.5 text-xs opacity-75" lang="en">
         {t.common.technicalDetail} {failure}
@@ -107,6 +118,7 @@ function InvestCheck({ verdict, edited, t }: { verdict: InvestVerdict; edited: b
           </span>
         </Caveat>
       )}
+      <AiBlock>
       <ol className="flex flex-col divide-y">
         {verdict.criteria.map((c) => (
           <li key={c.key} className="flex gap-3 py-2 first:pt-0 last:pb-0">
@@ -130,6 +142,7 @@ function InvestCheck({ verdict, edited, t }: { verdict: InvestVerdict; edited: b
           </li>
         ))}
       </ol>
+      </AiBlock>
     </div>
   );
 }
@@ -145,9 +158,8 @@ function EstimateCheck({ estimate, edited, t }: { estimate: Estimate; edited: bo
         </span>
       </div>
       {(estimate.stale || edited) && <Caveat>{e.stale}</Caveat>}
-      <p className="text-sm" lang="fr">
-        {estimate.rationale}
-      </p>
+      <AiBlock className="flex flex-col gap-3">
+      <p className="text-sm">{estimate.rationale}</p>
 
       {estimate.comparisons.length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -205,9 +217,10 @@ function EstimateCheck({ estimate, edited, t }: { estimate: Estimate; edited: bo
           </ul>
         </div>
       )}
+      </AiBlock>
 
       {estimate.split_suggested && (
-        <div className="flex flex-col gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <div className="flex flex-col gap-1.5 rounded-md border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">
           <p className="font-medium">{e.split(estimate.split_threshold)}</p>
           {estimate.split.length === 0 ? (
             <p>{e.splitEmpty}</p>
@@ -226,5 +239,5 @@ function EstimateCheck({ estimate, edited, t }: { estimate: Estimate; edited: bo
 
 /** A caveat on a check (it describes the text before the PO's edits, a revision failed): attention, in words. */
 function Caveat({ children }: { children: ReactNode }) {
-  return <p className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">{children}</p>;
+  return <p className="rounded-md bg-warn-subtle px-2 py-1 text-xs text-warn">{children}</p>;
 }

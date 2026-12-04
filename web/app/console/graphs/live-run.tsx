@@ -39,7 +39,7 @@ function IngestResult({ report }: { report: IngestReport }) {
       {channels
         .filter(([, c]) => c.error)
         .map(([name, c]) => (
-          <span key={name} className="block text-red-600">
+          <span key={name} className="block text-bad">
             {name}: {c.error}
           </span>
         ))}
@@ -119,7 +119,7 @@ export function LiveRun() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {start.error && <p className="text-xs text-red-600">{refusal(start.variables, start.error)}</p>}
+        {start.error && <p className="text-xs text-bad">{refusal(start.variables, start.error)}</p>}
         {runId === null ? (
           <p className="text-xs text-muted-foreground">
             Runs started here are followed live, node by node. Runs from `make ingest`, `make analyze` or another
@@ -129,7 +129,7 @@ export function LiveRun() {
           <>
             <RunProgress summary={s} elapsed={trace.elapsed} text={TEXT} mono />
             {trace.lost && (
-              <p className="text-xs text-amber-700">
+              <p className="text-xs text-warn">
                 The live trace of run #{runId} is gone (the API restarted, or the run is too old): see the table.
               </p>
             )}

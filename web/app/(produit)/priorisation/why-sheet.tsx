@@ -1,18 +1,18 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Info } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatNumber, type Locale } from "@/lib/i18n/locale";
 import { MOSCOW, type Moscow, type RankingItem, type ScorePatch } from "@/lib/product";
+import { AiBlock, AiChip, AiText, Computed } from "../_components/ai";
 import { useChatSelection } from "../_components/chat/chat-context";
 import { ErrorNote } from "../_components/error-note";
-import { FeedbackRefs, useFeedbackSheet } from "../_components/feedback-sheet";
+import { useFeedbackSheet } from "../_components/feedback-sheet";
+import { Evidence, Rationale } from "../_components/request-why";
 import { SIGNAL_TEXT } from "../_components/status";
 import { SectionLabel } from "../_components/text";
 import { useOverride, useRanking, type Scope } from "./use-ranking";
@@ -35,7 +35,8 @@ export function useOpenWhy(scope: Scope, onMoved: (ids: Set<number>) => void) {
 
 /**
  * Why this rank: the formula with the API's own values, each factor and what it was counted from, the model's
- * explanation, the notes (pressure, relayed, set aside), the evidence as « #id » chips that open the feedback in
+ * explanation (violet: what the model judged or wrote, Impact and the rationale; neutral « calculé »: what code
+ * counted, Reach, Confidence, RICE), the notes (pressure, relayed, set aside), the evidence as « #id » chips that open the feedback in
  * this same sheet, then what the PO can still decide here: the MoSCoW ceiling, a note, a reset. Impact and Effort
  * are edited inline in the table: one edit path each.
  */
@@ -67,21 +68,23 @@ function Formula({ item, locale, t }: { item: RankingItem; locale: Locale; t: Di
         <p className="text-xs text-muted-foreground">{t.ranking.formulaRice}</p>
         <p className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-sm tabular-nums">
           <Term label={c.reach} value={n(item.reach.value)} />×
-          <Term label={c.impact} value={n(item.impact.value)} />×
+          <Term label={c.impact} value={n(item.impact.value)} ai={!item.overrides?.impact_level} />×
           <Term label={c.confidence} value={n(item.confidence.value)} />÷
           <Term label={c.effort} value={n(item.effort.points, 1)} />=
           <span className="text-base font-semibold">{n(item.rice)}</span>
+          <Computed className="ml-1 self-center" />
         </p>
       </div>
     </section>
   );
 }
 
-function Term({ label, value }: { label: string; value: string }) {
+/** One factor of the formula; `ai`: the model judged it (Impact's level), shown in the model's ink. */
+function Term({ label, value, ai = false }: { label: string; value: string; ai?: boolean }) {
   return (
     <span className="inline-flex flex-col items-center">
-      <span>{value}</span>
-      <span className="font-sans text-[0.65rem] text-muted-foreground">{label}</span>
+      <span className={ai ? "text-ai" : undefined}>{value}</span>
+      <span className={`font-sans text-[0.65rem] ${ai ? "text-ai" : "text-muted-foreground"}`}>{label}</span>
     </span>
   );
 }
@@ -95,6 +98,15 @@ function Factor({ label, children }: { label: ReactNode; children: ReactNode }) 
   );
 }
 
+function FactorLabel({ text, computed }: { text: string; computed?: boolean }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      {text}
+      {computed && <Computed />}
+    </span>
+  );
+}
+
 function Factors({ item, locale, t }: { item: RankingItem; locale: Locale; t: Dictionary }) {
   const f = t.ranking.factors;
   const segments = Object.entries(item.reach.by_segment).filter(([, count]) => count);
@@ -102,7 +114,7 @@ function Factors({ item, locale, t }: { item: RankingItem; locale: Locale; t: Di
     <section aria-labelledby="why-factors" className="flex flex-col gap-2">
       <SectionLabel id="why-factors">{t.ranking.factorsTitle}</SectionLabel>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <Factor label={t.ranking.columns.reach}>
+        <Factor label={<FactorLabel text={t.ranking.columns.reach} computed />}>
           {f.reach(item.reach.accounts)}
           {item.reach.weighted && `, ${f.weighted}`}
           {segments.length > 0 && (
@@ -114,7 +126,7 @@ function Factors({ item, locale, t }: { item: RankingItem; locale: Locale; t: Di
             <span className={`block text-xs ${SIGNAL_TEXT.attention}`}>{f.relayed(item.relayed_by_staff)}</span>
           )}
         </Factor>
-        <Factor label={t.ranking.columns.confidence}>
+        <Factor label={<FactorLabel text={t.ranking.columns.confidence} computed />}>
           {f.confidence(item.confidence.items, item.confidence.channels.length)} (
           {t.ranking.confidenceLevels[item.confidence.level] ?? item.confidence.level})
           <span className="block text-xs text-muted-foreground">
@@ -126,76 +138,30 @@ function Factors({ item, locale, t }: { item: RankingItem; locale: Locale; t: Di
             <span className={`block text-xs ${SIGNAL_TEXT.attention}`}>{f.pressureCap}</span>
           )}
         </Factor>
-        <Factor label={`${t.ranking.columns.impact} · ${t.ranking.impactLevels[item.impact.level]}`}>
-          <span lang="fr">{item.impact.justification}</span>
+        <Factor
+          label={
+            <span className="flex flex-wrap items-center gap-1.5">
+              {`${t.ranking.columns.impact} · ${t.ranking.impactLevels[item.impact.level]}`}
+              {item.overrides?.impact_level ? (
+                <span className="font-normal">({t.ai.po})</span>
+              ) : (
+                <AiChip by={item.generated_by} />
+              )}
+            </span>
+          }
+        >
+          <AiBlock className="mt-1">{item.impact.justification}</AiBlock>
         </Factor>
         <Factor label={`${t.ranking.columns.effort} · ${f.effortPoints(formatNumber(item.effort.points, locale))}`}>
-          {item.effort.source === "tshirt" && item.effort.tshirt ? f.effortTshirt(item.effort.tshirt) : f.effortGiven}
+          {item.effort.source === "tshirt" && item.effort.tshirt ? (
+            <AiText>{f.effortTshirt(item.effort.tshirt)}</AiText>
+          ) : (
+            f.effortGiven
+          )}
         </Factor>
       </dl>
       {item.suspicious_excluded.length > 0 && (
         <p className={`text-xs ${SIGNAL_TEXT.attention}`}>{f.suspicious(item.suspicious_excluded)}</p>
-      )}
-    </section>
-  );
-}
-
-function Rationale({ item, t }: { item: RankingItem; t: Dictionary }) {
-  return (
-    <section aria-labelledby="why-rationale" className="flex flex-col gap-2">
-      <div className="flex items-center gap-1.5">
-        <SectionLabel id="why-rationale">{t.ranking.rationale}</SectionLabel>
-        {item.rationale && item.rationale_stale && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="rounded-full text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                aria-label={`${t.ranking.staleQuiet}. ${t.ranking.rationaleStale}`}
-              >
-                <Info className="size-3.5" aria-hidden />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-xs">{t.ranking.rationaleStale}</TooltipContent>
-          </Tooltip>
-        )}
-      </div>
-      {item.rationale ? (
-        <p className="text-sm leading-relaxed" lang="fr">
-          {item.rationale}
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">{t.ranking.rationaleMissing}</p>
-      )}
-    </section>
-  );
-}
-
-function Evidence({ item, t }: { item: RankingItem; t: Dictionary }) {
-  const e = t.ranking.evidence;
-  const groups: [string, string[]][] = [
-    [e.impact, item.impact.cited_feedback_ids],
-    [e.rationale, item.rationale_cited_ids],
-    [e.relayed, item.relayed_by_staff],
-    [e.suspicious, item.suspicious_excluded],
-  ];
-  const shown = groups.filter(([, ids]) => ids.length > 0);
-  return (
-    <section aria-labelledby="why-evidence" className="flex flex-col gap-2">
-      <SectionLabel id="why-evidence">{e.title}</SectionLabel>
-      {shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{e.none}</p>
-      ) : (
-        <dl className="flex flex-col gap-2">
-          {shown.map(([label, ids]) => (
-            <div key={label} className="flex flex-col gap-1">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd>
-                <FeedbackRefs ids={ids} />
-              </dd>
-            </div>
-          ))}
-        </dl>
       )}
     </section>
   );

@@ -14,6 +14,21 @@ export type Segment = (typeof SEGMENTS)[number];
 export type RequestKind = "feature" | "bug";
 export type RequestStatus = "new" | "matched" | "in_backlog";
 
+// ── Provenance (app/provenance.py): who wrote a text, for the « IA » chip ─────────────────────────────
+
+/**
+ * The run that wrote a text: its provider and model as the run recorded them, when it ended, and the prompt files
+ * (`"name_theme"`, or a stored ref such as `"invest_critic v2"`). Null on a view: not knowable, the chip says « IA »
+ * alone. `run_id` and `at` are null when the model is known but not the exact run (a frozen demo clock).
+ */
+export type GeneratedBy = {
+  provider: string | null;
+  model: string | null;
+  run_id: number | null;
+  at: string | null;
+  prompts: string[];
+};
+
 // ── Themes and feature requests ─────────────────────────────────────────────────────────────────────
 
 export type FeatureLink = {
@@ -22,6 +37,7 @@ export type FeatureLink = {
   kind: RequestKind;
   status: RequestStatus;
   matched_ref: string | null;
+  generated_by?: GeneratedBy | null; // title and description
 };
 
 export type Quote = { feedback_id: number; text: string; channel: Channel; segment: Segment | null };
@@ -45,6 +61,8 @@ export type Theme = {
   quotes: Quote[];
   /** Members flagged as instructions to an AI (TT.2, signal #7): whole text, counted in `size`, never scored. */
   flagged: Quote[];
+  /** The run that named it: label, summary and user problem (`name_theme`). */
+  generated_by?: GeneratedBy | null;
 };
 
 export type Feature = {
@@ -56,6 +74,7 @@ export type Feature = {
   theme_id: number | null;
   evidence_count: number;
   matched_ref: string | null;
+  generated_by?: GeneratedBy | null;
 };
 
 // ── One feedback and lists of them (T7.1, app/feedback_routes.py): the side sheet ──────────────────
@@ -91,6 +110,11 @@ export type FeedbackDetail = Omit<FeedbackItem, "quote"> & {
   themes: { id: number; label: string }[];
   requests: { id: number; title: string; kind: RequestKind }[];
   source: { ref: string; url: string | null };
+  /** The needs extraction read in it, as the model worded them; [] when not analysed. */
+  needs: string[];
+  analysed: boolean;
+  /** The extraction run (`extract_feedback`): kind, urgency, sentiment, key quote, needs and the flag are its reading. */
+  generated_by: GeneratedBy | null;
 };
 
 /** `GET /insights/summary`: the top of Insights, and « À regarder » in the API's order. */
@@ -187,6 +211,11 @@ export type RankingItem = {
   rationale_cited_ids: string[]; // the feedback the explanation cites
   rationale_stale: boolean;
   overrides: Overrides | null;
+  /**
+   * The prioritize run whose model judged this item: Impact (level, justification, T-shirt), the MoSCoW proposal and
+   * the rationale. Reach, Confidence, points, RICE, rank, quadrant and the MoSCoW category are code's.
+   */
+  generated_by?: GeneratedBy | null;
 };
 
 export type NotRanked = { feature_request_id: number; title: string; reason: string };
@@ -328,6 +357,8 @@ export type StoryView = {
   estimate: Estimate | null;
   estimate_failure: string | null;
   plane_issue_id: string | null;
+  /** The run that drafted the current text, with the draft, revise, INVEST and estimate prompts. */
+  generated_by?: GeneratedBy | null;
 };
 
 /**
@@ -354,6 +385,7 @@ export function outcomeView(outcome: StoryOutcome, featureRequestId: number): St
     estimate: outcome.estimate ?? null,
     estimate_failure: outcome.estimate_failure ?? null,
     plane_issue_id: outcome.plane_issue_id,
+    generated_by: outcome.generated_by ?? null,
   };
 }
 

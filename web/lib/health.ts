@@ -137,26 +137,38 @@ export function shortModel(model: string): string {
   return model.slice(model.lastIndexOf("/") + 1);
 }
 
-export type ModelBadge = { text: string; tone: Tone; title: string };
+// The tokens after a model's family name: its size, its quantization, its channel ("26b", "a4b", "qat", "latest").
+const MODEL_DETAIL = /^(\d+(\.\d+)?[bmk]|a\d+b|e\d+b|qat|latest|instruct|it|chat|gguf|mlx|fp\d+|q\d\w*|\d{4})$/i;
+
+/** `google/gemma-4-26b-a4b-qat` → `gemma-4`, `mistral-small-latest` → `mistral-small`: the « IA » chip's short name. */
+export function modelFamily(model: string): string {
+  const tokens = shortModel(model).split(":")[0].split("-");
+  const end = tokens.findIndex((token, i) => i > 0 && MODEL_DETAIL.test(token));
+  return (end === -1 ? tokens : tokens.slice(0, end)).join("-");
+}
+
+/** `value`: what follows « Modèle : » (the header shows it alone beside the dot); `text`: the full sentence. */
+export type ModelBadge = { text: string; value: string; tone: Tone; title: string };
 
 /** The header badge: which model answers right now. `failed`: the last call to /api/health/llm failed. */
 export function modelBadge(llm: LlmHealth | undefined, failed: boolean, locale: Locale): ModelBadge {
   const b = DICTIONARIES[locale].badge;
-  if (failed) return { text: b.text(b.apiDown), tone: "bad", title: b.apiDownTitle };
-  if (!llm) return { text: b.text("…"), tone: "pending", title: b.pendingTitle };
+  const badge = (value: string, tone: Tone, title: string): ModelBadge => ({ text: b.text(value), value, tone, title });
+  if (failed) return badge(b.apiDown, "bad", b.apiDownTitle);
+  if (!llm) return badge("…", "pending", b.pendingTitle);
   const name = b.providers[llm.active];
   if (llm.active === "replay") {
-    return { text: b.text(`${name} · ${b.recordings(llm.replay.recordings)}`), tone: "replay", title: b.replayTitle };
+    return badge(`${name} · ${b.recordings(llm.replay.recordings)}`, "replay", b.replayTitle);
   }
   const provider = llm.providers.find((p) => p.provider === llm.active);
-  if (!provider) return { text: b.text(name), tone: "off", title: b.unknownTitle };
+  if (!provider) return badge(name, "off", b.unknownTitle);
   if (provider.status === "ok") {
     const latency = provider.latency_ms === null ? "" : ` (${formatLatency(provider.latency_ms, locale)})`;
-    return { text: b.text(`${name} · ${shortModel(provider.model)}`), tone: "ok", title: b.responds(provider.model + latency) };
+    return badge(`${name} · ${shortModel(provider.model)}`, "ok", b.responds(provider.model + latency));
   }
-  return {
-    text: b.text(`${name} · ${b.problems[provider.status]}`),
-    tone: "bad",
-    title: [provider.model, provider.detail].filter(Boolean).join(" · "),
-  };
+  return badge(
+    `${name} · ${b.problems[provider.status]}`,
+    "bad",
+    [provider.model, provider.detail].filter(Boolean).join(" · "),
+  );
 }

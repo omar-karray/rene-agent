@@ -19,6 +19,7 @@ import {
   type StoryView,
   type UserStory,
 } from "@/lib/product";
+import { AiChip } from "../_components/ai";
 import { ErrorNote } from "../_components/error-note";
 import { Num } from "../_components/text";
 import { StoryChecks } from "./story-checks";
@@ -75,13 +76,18 @@ export function StoryEditor({
         <span className="text-sm text-muted-foreground">
           {s.request} <Num>#{view.feature_request_id}</Num>
         </span>
-        {view.waiting && changed && <span className="text-xs text-amber-700">{s.edited}</span>}
+        {view.waiting && changed && <span className="text-xs text-warn">{s.edited}</span>}
       </div>
 
       <Outcome view={view} outcome={outcome} t={t} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="flex min-w-0 flex-col gap-5 rounded-xl border bg-background p-5">
+          {/* The words are the model's until the PO edits them: its chip, then the PO's own mark. */}
+          <p className="-mb-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <AiChip by={view.generated_by} showRun />
+            {view.waiting && changed ? <span className="text-warn">{s.edited}</span> : t.ai.draft}
+          </p>
           <Field label={s.fields.title}>
             <Input value={edits.title} onChange={(e) => set("title", e.target.value)} disabled={!editable} lang="fr" />
           </Field>
@@ -233,7 +239,7 @@ function Outcome({ view, outcome, t }: { view: StoryView; outcome: StoryOutcome 
   // The readable ref (CAD-185) comes with the approval's answer; a reopened story only has Plane's internal id.
   const ref = outcome?.plane_ref;
   return (
-    <div className="flex flex-col gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+    <div className="flex flex-col gap-1 rounded-md border border-ok-line bg-ok-subtle px-3 py-2 text-sm text-ok">
       {ref ? (
         <p className="font-medium">{s.pushed(ref)}</p>
       ) : view.plane_issue_id ? (

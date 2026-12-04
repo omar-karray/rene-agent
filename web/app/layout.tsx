@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { BRAND } from "@/lib/brand";
+import { ThemeSync } from "@/components/theme";
 import { localeBootScript } from "@/lib/i18n/locale";
+import { themeBootScript } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PO Copilot",
-  description: "L'assistant IA du Product Owner : comprendre, arbitrer, formaliser.",
+  title: BRAND.name,
+  description: `${BRAND.tagline.fr} : comprendre, arbitrer, formaliser.`,
 };
 
 // IBM Plex, vendored (latin subset, app/fonts/OFL.txt): served from our own origin, never fetched at build time.
@@ -30,14 +33,19 @@ const plexMono = localFont({
 });
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  // The server renders the default locale (French); the boot script switches <html lang> to the stored one before
-  // first paint, hence suppressHydrationWarning on <html> only (lib/i18n/locale.ts).
+  // The server renders the default locale (French) in the light theme; two boot scripts switch <html lang> and the
+  // `.dark` class to the stored choices before first paint, hence suppressHydrationWarning on <html> only
+  // (lib/i18n/locale.ts, lib/theme.ts).
   return (
     <html lang="fr" className={cn("h-full antialiased", plexSans.variable, plexMono.variable)} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: localeBootScript() }} />
       </head>
-      <body className="flex min-h-full flex-col font-sans">{children}</body>
+      <body className="flex min-h-full flex-col font-sans">
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }

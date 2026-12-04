@@ -52,7 +52,7 @@ function ComponentCard({ c }: { c: Component }) {
           {Object.entries(c.details).map(([key, value]) => (
             <div key={key} className="contents">
               <dt className="text-muted-foreground">{key}</dt>
-              <dd className={cn("break-words", key === "error" && "text-red-600")}>{value}</dd>
+              <dd className={cn("break-words", key === "error" && "text-bad")}>{value}</dd>
             </div>
           ))}
         </dl>
@@ -92,7 +92,7 @@ function ProviderSwitch({ active }: { active: string }) {
           </Button>
         ))}
       </div>
-      {mutation.error && <p className="max-w-md text-xs text-red-600">{mutation.error.message}</p>}
+      {mutation.error && <p className="max-w-md text-xs text-bad">{mutation.error.message}</p>}
     </div>
   );
 }

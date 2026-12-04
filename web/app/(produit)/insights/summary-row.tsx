@@ -6,6 +6,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { formatDateTime, type Locale } from "@/lib/i18n/locale";
 import { CHANNELS, SEVERITIES, type BugTriage, type InsightsSummary, type Theme, type WatchItem } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { AiText } from "../_components/ai";
 import { useFeedbackSheet } from "../_components/feedback-sheet";
 import { SIGNAL_TEXT, SignalBadge } from "../_components/status";
 import { Num, SectionLabel } from "../_components/text";
@@ -136,7 +137,7 @@ export function WatchStrip({
                 className={cn(
                   "group flex h-full w-full flex-col gap-1.5 rounded-xl border bg-background p-4 text-left transition-colors",
                   "outline-none hover:border-foreground/30 focus-visible:ring-3 focus-visible:ring-ring/50",
-                  item.kind === "spike" ? "border-amber-200" : item.severity === "S1" ? "border-red-200" : undefined,
+                  item.kind === "spike" ? "border-warn-line" : item.severity === "S1" ? "border-bad-line" : undefined,
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
@@ -154,8 +155,8 @@ export function WatchStrip({
                     aria-hidden
                   />
                 </span>
-                <span className="font-medium" lang="fr">
-                  {item.label}
+                <span className="font-medium">
+                  <AiText lang="fr">{item.label}</AiText>
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {item.kind === "spike" ? (

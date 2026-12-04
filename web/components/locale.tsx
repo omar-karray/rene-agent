@@ -1,11 +1,22 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { ChevronDown } from "lucide-react";
+import { HEADER_CONTROL } from "@/components/header-control";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   DEFAULT_LOCALE,
   DICTIONARIES,
   LOCALES,
   PENDING_ATTRIBUTE,
+  parseLocale,
   readStoredLocale,
   writeStoredLocale,
   type Locale,
@@ -59,27 +70,27 @@ export function LocaleSync() {
   return null;
 }
 
-/** FR | EN switch. */
-export function LocaleSwitch() {
+/** Language menu: a compact « FR ⌄ » trigger, then « Français » and « English », each named in itself, a check on the current one. */
+export function LocaleMenu({ className }: { className?: string }) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
+  const current = t.shell.languageCurrent(t.shell.languages[locale]);
   return (
-    <div role="group" aria-label={t.shell.language} className="flex rounded-md border bg-background p-0.5 text-xs">
-      {LOCALES.map((l) => (
-        <button
-          key={l}
-          type="button"
-          lang={l}
-          aria-pressed={l === locale}
-          onClick={() => setLocale(l)}
-          className={cn(
-            "rounded px-2 py-0.5 font-medium uppercase transition-colors",
-            l === locale ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label={current} title={current} className={cn(HEADER_CONTROL, "pr-1.5", className)}>
+        <span className="uppercase">{locale}</span>
+        <ChevronDown className="size-3.5 opacity-70" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-40">
+        <DropdownMenuLabel>{t.shell.language}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={locale} onValueChange={(value) => setLocale(parseLocale(value))}>
+          {LOCALES.map((l) => (
+            <DropdownMenuRadioItem key={l} value={l} lang={l}>
+              {t.shell.languages[l]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -122,7 +122,7 @@ export function Playground() {
                 ) : (
                   !turn.error && <p className="animate-pulse text-muted-foreground">…</p>
                 )}
-                {turn.error && <p className="text-xs text-red-600">{turn.error}</p>}
+                {turn.error && <p className="text-xs text-bad">{turn.error}</p>}
                 {turn.done && (
                   <p className="font-mono text-[11px] text-muted-foreground">
                     {turn.done.provider} · {shortModel(turn.done.model)} · first token{" "}

@@ -22,7 +22,7 @@ const DECISIONS: { id: Decision; label: string; key: string; icon: typeof Check;
   { id: "reject", label: "Reject", key: "3", icon: X, tone: "bg-red-600 text-white hover:bg-red-700" },
 ];
 
-const DOT: Record<Decision, string> = { ok: "bg-emerald-500", fix: "bg-amber-500", reject: "bg-red-500" };
+const DOT: Record<Decision, string> = { ok: "bg-ok-dot", fix: "bg-warn-dot", reject: "bg-bad-dot" };
 
 /** Same rule as the generator's word check: whitespace-separated tokens. */
 const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -119,7 +119,7 @@ function Detail({ item, onDecide, pending }: { item: Item; onDecide: (d: Decisio
             {item.sentiment} · {item.urgency}
           </Meta>
           <Meta label="Words">
-            <span className={cn(outOfBand && "font-semibold text-red-600")}>
+            <span className={cn(outOfBand && "font-semibold text-bad")}>
               {words}
             </span>{" "}
             <span className="text-muted-foreground">
@@ -357,7 +357,7 @@ export function DatasetReview() {
               )}
             >
               <div className="flex items-center gap-2 text-xs">
-                <span className={cn("size-2 shrink-0 rounded-full", i.review ? DOT[i.review.decision] : "bg-zinc-200")} />
+                <span className={cn("size-2 shrink-0 rounded-full", i.review ? DOT[i.review.decision] : "bg-dot-off")} />
                 <span className="font-mono">{i.id}</span>
                 <span className="text-muted-foreground">{i.channel}</span>
                 <span className="ml-auto truncate text-muted-foreground">{i.kind}</span>

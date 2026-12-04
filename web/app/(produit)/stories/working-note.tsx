@@ -20,7 +20,7 @@ export function WorkingNote({ kind }: { kind: "draft" | "regenerate" }) {
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-col gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900"
+      className="flex flex-col gap-1.5 rounded-md border border-info-line bg-info-subtle px-3 py-2 text-sm text-info"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Loader2 className="size-4 animate-spin" aria-hidden />

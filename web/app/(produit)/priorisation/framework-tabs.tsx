@@ -20,6 +20,7 @@ import {
   type ScorePatch,
 } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { AiText } from "../_components/ai";
 import { errorMessage } from "../_components/error-note";
 import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
@@ -98,7 +99,9 @@ function RiceTable({ items, ...shared }: { items: RankingItem[] } & FrameworkSha
               <ReadOnlyHeader label={c.reach} t={t} />
             </th>
             <th scope="col" className="px-3 py-2 font-medium">
-              {c.impact}
+              <span title={t.ai.written}>
+                <AiText>{c.impact}</AiText>
+              </span>
             </th>
             <th scope="col" className="px-3 py-2 text-right font-medium">
               <ReadOnlyHeader label={c.confidence} t={t} />
@@ -137,18 +140,18 @@ function RiceRow({ item, scope, moved, onMoved, onWhy, locale, t }: { item: Rank
   const wasMoved = moved.has(item.feature_request_id);
   const commit = (patch: ScorePatch) => save.mutate({ featureId: item.feature_request_id, patch });
   return (
-    <tr className={cn("align-middle transition-colors", wasMoved && "bg-amber-50/70")}>
+    <tr className={cn("align-middle transition-colors", wasMoved && "bg-warn-subtle/70")}>
       <td className="px-3 py-2.5 text-right">
         <Num className="font-medium">{item.rank}</Num>
         {wasMoved && <span className="sr-only">{t.ranking.rankChanged}</span>}
       </td>
       <td className="max-w-72 px-3 py-2.5">
-        <p className="font-medium" lang="fr">
-          {item.title}
+        <p className="font-medium">
+          <AiText lang="fr">{item.title}</AiText>
         </p>
         {item.matched_ref && <p className="text-xs text-muted-foreground">{t.ranking.matched(item.matched_ref)}</p>}
         {save.isError && (
-          <p role="alert" className="text-xs text-red-700">
+          <p role="alert" className="text-xs text-bad">
             {errorMessage(save.error, t, { 404: t.ranking.override.notFound, 422: t.ranking.override.invalid })}
           </p>
         )}
@@ -163,7 +166,12 @@ function RiceRow({ item, scope, moved, onMoved, onWhy, locale, t }: { item: Rank
             onValueChange={(level) => commit({ impact_level: level as ImpactLevel })}
             disabled={save.isPending}
           >
-            <SelectTrigger size="sm" className="w-28" aria-label={t.ranking.impactEdit(item.title)}>
+            <SelectTrigger
+              size="sm"
+              // The model's level in its ink; once the PO set it, neutral with the PO mark.
+              className={cn("w-28", !o?.impact_level && "border-ai/30 bg-ai-muted/60 text-ai")}
+              aria-label={t.ranking.impactEdit(item.title)}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -199,7 +207,9 @@ function RiceRow({ item, scope, moved, onMoved, onWhy, locale, t }: { item: Rank
       <td className="px-3 py-2.5">
         <p className="whitespace-nowrap">
           {item.moscow.proposed !== item.moscow.category && (
-            <span className="text-muted-foreground">{t.ranking.moscow[item.moscow.proposed]} → </span>
+            <span className={o?.moscow ? "text-muted-foreground" : "text-ai/80"} title={o?.moscow ? undefined : t.ai.written}>
+              {t.ranking.moscow[item.moscow.proposed]} →{" "}
+            </span>
           )}
           <span className="font-medium">{t.ranking.moscow[item.moscow.category]}</span>
           {o?.moscow && <PoMark t={t} />}
@@ -374,8 +384,8 @@ function ItemLine({
       <div className="flex min-w-0 items-baseline gap-2">
         <Num className="w-6 shrink-0 text-right text-xs text-muted-foreground">{item.rank}</Num>
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium" lang="fr" title={item.title}>
-            {item.title}
+          <p className="truncate text-sm font-medium" title={item.title}>
+            <AiText lang="fr">{item.title}</AiText>
           </p>
           <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
             <span>

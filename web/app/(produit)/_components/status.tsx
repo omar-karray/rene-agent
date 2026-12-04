@@ -4,28 +4,29 @@ import type { Severity } from "@/lib/product";
 import { cn } from "@/lib/utils";
 
 /*
- * The only place the product maps a meaning to a colour. Colour is for signal only, and always comes with text:
+ * The only place the product maps a meaning to a colour, through the signal tokens of app/globals.css (a light and a
+ * dark value each). Colour is for signal only, and always comes with text:
  * amber = attention (a spike, single-account pressure, a flagged message), red = bugs (S1 solid, S2 outline,
  * S3 neutral), emerald = ok or approved, violet = replay. Everything else stays neutral.
  */
 
 /** Tone → colours, for statuses (health, model badge, run outcomes). */
 export const TONE_DOT: Record<Tone, string> = {
-  ok: "bg-emerald-500",
-  warn: "bg-amber-500",
-  bad: "bg-red-500",
-  off: "bg-zinc-300",
-  replay: "bg-violet-500",
-  pending: "bg-zinc-300 animate-pulse",
+  ok: "bg-ok-dot",
+  warn: "bg-warn-dot",
+  bad: "bg-bad-dot",
+  off: "bg-dot-off",
+  replay: "bg-replay-dot",
+  pending: "bg-dot-off animate-pulse",
 };
 
 export const TONE_PILL: Record<Tone, string> = {
-  ok: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  warn: "border-amber-200 bg-amber-50 text-amber-800",
-  bad: "border-red-200 bg-red-50 text-red-800",
-  off: "border-zinc-200 bg-zinc-50 text-zinc-600",
-  replay: "border-violet-200 bg-violet-50 text-violet-800",
-  pending: "border-zinc-200 bg-zinc-50 text-zinc-500",
+  ok: "border-ok-line bg-ok-subtle text-ok",
+  warn: "border-warn-line bg-warn-subtle text-warn",
+  bad: "border-bad-line bg-bad-subtle text-bad",
+  off: "border-border bg-muted text-muted-foreground",
+  replay: "border-replay-line bg-replay-subtle text-replay",
+  pending: "border-border bg-muted text-muted-foreground",
 };
 
 export function StatusDot({ tone, className }: { tone: Tone; className?: string }) {
@@ -55,30 +56,30 @@ export function StatusPill({ tone, label, className }: { tone: Tone; label: stri
 export type Signal = "attention" | Severity | "ok" | "replay" | "neutral";
 
 const SIGNAL_BADGE: Record<Signal, string> = {
-  attention: "border-amber-300 bg-amber-50 text-amber-800",
-  S1: "border-red-600 bg-red-600 text-white",
-  S2: "border-red-300 bg-background text-red-700",
+  attention: "border-warn-dot/50 bg-warn-subtle text-warn",
+  S1: "border-bad-solid bg-bad-solid text-white",
+  S2: "border-bad-dot/50 bg-background text-bad",
   S3: "border-border bg-background text-muted-foreground",
-  ok: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  replay: "border-violet-200 bg-violet-50 text-violet-800",
+  ok: "border-ok-line bg-ok-subtle text-ok",
+  replay: "border-replay-line bg-replay-subtle text-replay",
   neutral: "border-border bg-background text-foreground",
 };
 
 /** SVG fill of a chart mark (sparkline bars, quadrant dots): neutral unless it carries a signal. */
 export const SIGNAL_FILL: Record<"neutral" | "muted" | "attention", string> = {
-  neutral: "fill-zinc-500",
-  muted: "fill-zinc-300",
-  attention: "fill-amber-500",
+  neutral: "fill-foreground/55",
+  muted: "fill-foreground/20",
+  attention: "fill-warn-dot",
 };
 
 /** Text colour of a signal, for a line that explains a badge (« 23 retours ces 14 derniers jours… »). */
 export const SIGNAL_TEXT: Record<Signal, string> = {
-  attention: "text-amber-800",
-  S1: "text-red-700",
-  S2: "text-red-700",
+  attention: "text-warn",
+  S1: "text-bad",
+  S2: "text-bad",
   S3: "text-muted-foreground",
-  ok: "text-emerald-800",
-  replay: "text-violet-800",
+  ok: "text-ok",
+  replay: "text-replay",
   neutral: "text-foreground",
 };
 

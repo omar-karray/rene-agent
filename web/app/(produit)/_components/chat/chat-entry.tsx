@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import type { ChatEntry, Ref, RefType, ToolSummary } from "@/lib/assistant";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
+import { AiBlock, AiChip } from "../ai";
 import { AnswerMarkdown, RefChips } from "./refs";
 import { StoryCard } from "./story-card";
 
@@ -34,6 +35,7 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   draft_story: FileText,
 };
 const REF_ORDER: readonly RefType[] = ["feedback", "theme", "request", "story"];
+const ANSWER_PROMPTS = ["assistant_system", "assistant_answer"]; // api/app/graphs/assistant.py
 
 function refsOf(summary: ToolSummary | null): Ref[] {
   if (!summary) return [];
@@ -74,16 +76,16 @@ export function Entry({ entry, onRetry }: { entry: ChatEntry; onRetry: (question
       return (
         <div className="space-y-1">
           {entry.partial && (
-            <div className="opacity-60">
+            <AiBlock className="opacity-60">
               <AnswerMarkdown text={entry.partial} allowed={null} />
-            </div>
+            </AiBlock>
           )}
           <p className="text-xs text-muted-foreground italic">{t.chat.stopped}</p>
         </div>
       );
     case "error":
       return (
-        <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
+        <div role="alert" className="flex flex-col gap-2 rounded-lg border border-bad-line bg-bad-subtle px-3 py-2 text-sm text-bad">
           <p className="flex items-center gap-1.5 font-medium">
             <AlertTriangle className="size-4" aria-hidden />
             {t.chat.failed}
@@ -122,7 +124,7 @@ function ToolChip({ entry, locale }: { entry: Extract<ChatEntry, { kind: "tool" 
         >
           {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
           <span className="font-medium">{label}</span>
-          <span className={cn("ml-auto text-muted-foreground", entry.error && "text-amber-700")}>
+          <span className={cn("ml-auto text-muted-foreground", entry.error && "text-warn")}>
             {running
               ? t.chat.toolRunning
               : entry.error
@@ -149,7 +151,7 @@ function ToolChip({ entry, locale }: { entry: Extract<ChatEntry, { kind: "tool" 
               </dl>
             )}
             {entry.error ? (
-              <p className="text-amber-800" lang="fr">
+              <p className="text-warn" lang="fr">
                 {entry.error}
               </p>
             ) : (
@@ -181,16 +183,20 @@ function Answer({ entry, locale }: { entry: Extract<ChatEntry, { kind: "answer" 
       // clipboard refused (permissions): nothing to do
     }
   };
-  const by =
-    entry.model && entry.seconds !== null ? `${entry.model} · ${formatLatency(entry.seconds * 1000, locale)}` : undefined;
+  const took = entry.seconds !== null ? formatLatency(entry.seconds * 1000, locale) : undefined;
+  // A fallback is code's: the tools' results, laid out without the model. No violet, no chip.
+  const by = entry.fallback
+    ? null
+    : { provider: entry.provider, model: entry.model, run_id: entry.run_id ?? null, at: entry.at, prompts: ANSWER_PROMPTS };
+  const Body = entry.fallback ? "div" : AiBlock;
   return (
     <div className="group flex flex-col gap-2">
       {entry.fallback && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">{t.chat.fallback}</p>
+        <p className="rounded-md border border-warn-line bg-warn-subtle px-2 py-1.5 text-xs text-warn">{t.chat.fallback}</p>
       )}
-      <div lang="fr">
+      <Body lang="fr">
         <AnswerMarkdown text={entry.text} allowed={entry.refs} />
-      </div>
+      </Body>
       {entry.refs.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-muted-foreground">{t.chat.sources}</span>
@@ -198,7 +204,8 @@ function Answer({ entry, locale }: { entry: Extract<ChatEntry, { kind: "answer" 
         </div>
       )}
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-        <span title={by}>
+        {by && <AiChip by={by} />}
+        <span title={took}>
           <Time at={entry.at} locale={locale} />
         </span>
         <Button

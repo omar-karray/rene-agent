@@ -12,17 +12,17 @@ import { Markdown } from "../_components/markdown";
 import { QueryError } from "../_components/status";
 
 const STATUS: Record<TaskStatus, { icon: typeof Circle; tone: string; label: string }> = {
-  done: { icon: CircleCheck, tone: "text-emerald-600", label: "done" },
-  in_progress: { icon: CircleDot, tone: "text-amber-500", label: "in progress" },
-  open: { icon: Circle, tone: "text-zinc-300", label: "open" },
+  done: { icon: CircleCheck, tone: "text-ok", label: "done" },
+  in_progress: { icon: CircleDot, tone: "text-warn-dot", label: "in progress" },
+  open: { icon: Circle, tone: "text-muted-foreground/50", label: "open" },
 };
 
 /** Horizon tags of docs/TASKS.md: Core, Pro, Full, stretch. */
 const HORIZON: Record<string, { label: string; tone: string }> = {
-  C: { label: "Core", tone: "border-zinc-300 text-zinc-700" },
-  P: { label: "Pro", tone: "border-sky-300 text-sky-700" },
-  F: { label: "Full", tone: "border-violet-300 text-violet-700" },
-  S: { label: "Stretch", tone: "border-zinc-200 text-zinc-400" },
+  C: { label: "Core", tone: "border-foreground/25 text-foreground/80" },
+  P: { label: "Pro", tone: "border-info-dot/50 text-info" },
+  F: { label: "Full", tone: "border-replay-dot/50 text-replay" },
+  S: { label: "Stretch", tone: "border-border text-muted-foreground" },
 };
 
 const percentOf = (c: Counts) => (c.total ? Math.round((c.done / c.total) * 100) : 0);

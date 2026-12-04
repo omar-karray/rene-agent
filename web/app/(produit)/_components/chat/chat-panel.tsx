@@ -1,50 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowUp, Loader2, MessageSquarePlus, Sparkles, Square, X } from "lucide-react";
+import { useLayoutEffect, useRef, type FormEvent } from "react";
+import { ArrowUp, Loader2, Square, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
-import { MAX_QUESTION_CHARS, type Live, type PageContext } from "@/lib/assistant";
+import { MAX_QUESTION_CHARS, type Live, type Page, type PageContext, type Ref } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
-import { cn } from "@/lib/utils";
-import { CHAT_WIDTH, useChat } from "./chat-context";
+import { AiBlock } from "../ai";
+import { useRefTitle } from "../catalog";
+import { useChat } from "./chat-context";
 import { Entry } from "./chat-entry";
+import { ComposerBar, useLlmHealth } from "./composer-bar";
 import { AnswerMarkdown } from "./refs";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
 
 /**
- * The assistant panel (T7.5): fixed on the right, 400 px, kept mounted while closed (the thread's scroll and the draft
- * stay). Esc stops a running answer first, then closes the panel; a sheet opened from a link closes itself first.
+ * The thread and its composer (T7.5), inside René's window (chat-window.tsx), which keeps them mounted while it is
+ * reduced to its pill, docked or floating: the scroll stays. The draft is the window's, so « nouvelle conversation »
+ * can clear it.
  */
-export function ChatPanel() {
+export function ChatThread({ draft, setDraft }: { draft: string; setDraft: (draft: string) => void }) {
   const chat = useChat();
   const locale = useLocale();
   const t = DICTIONARIES[locale];
-  const [draft, setDraft] = useState("");
   const log = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
   const assistant = chat?.assistant;
   const entries = assistant?.chat.entries ?? [];
   const live = assistant?.chat.live ?? null;
+  const shown = chat?.layout.kind;
+  const llm = useLlmHealth();
 
   // Keep to the bottom while the PO has not scrolled up to read.
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [assistant?.chat, chat?.open]);
+  }, [assistant?.chat, shown]);
 
   if (!chat || !assistant) return null;
-  const { open, setOpen, docked, page, selection, composer } = chat;
+  const { page, selection } = chat;
   const running = assistant.running;
+  // The live health first: the model menu below (or Réglages) may have switched the provider since the thread was read.
+  const canChat = llm.data ? llm.data.active !== "replay" : assistant.canChat;
   const context: PageContext = { page, selection };
 
   function send(text: string) {
     const question = text.trim();
-    if (!question || running || assistant?.canChat === false) return;
+    if (!question || running || canChat === false) return;
     stick.current = true;
     void assistant?.send(question, context);
   }
@@ -55,55 +61,13 @@ export function ChatPanel() {
     setDraft("");
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLElement>) {
-    if (e.key !== "Escape") return;
-    e.preventDefault();
-    if (running) void assistant?.stop();
-    else setOpen(false);
-  }
-
   const starters = [
     ...(selection ? t.chat.starters.selection[selection.type](selection.id) : []),
     ...t.chat.starters.pages[page],
   ].slice(0, 4);
 
   return (
-    <aside
-      id="chat-panel"
-      aria-label={t.chat.title}
-      hidden={!open}
-      onKeyDown={onKeyDown}
-      style={{ width: `min(100vw, ${CHAT_WIDTH}px)` }}
-      className={cn(
-        "fixed inset-y-0 right-0 z-40 flex-col border-l bg-background",
-        open ? "flex" : "hidden",
-        !docked && "shadow-2xl",
-      )}
-    >
-      <header className="flex items-center gap-2 border-b px-3 py-2.5">
-        <Sparkles className="size-4" aria-hidden />
-        <h2 className="text-sm font-semibold">{t.chat.title}</h2>
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={running || entries.length === 0}
-            onClick={() => {
-              assistant.reset();
-              setDraft("");
-              composer.current?.focus();
-            }}
-            aria-label={t.chat.newConversation}
-            title={running ? t.chat.newConversationBusy : t.chat.newConversation}
-          >
-            <MessageSquarePlus aria-hidden />
-          </Button>
-          <Button variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label={t.chat.close} title={t.chat.close}>
-            <X aria-hidden />
-          </Button>
-        </div>
-      </header>
-
+    <>
       <div
         ref={log}
         role="log"
@@ -114,12 +78,12 @@ export function ChatPanel() {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_PX;
         }}
-        className="flex-1 space-y-4 overflow-y-auto px-4 py-4"
+        className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
       >
         {entries.length === 0 && !running ? (
-          <div className="flex flex-col gap-4 pt-2">
-            <p className="text-sm text-muted-foreground">{t.chat.intro}</p>
-            {assistant.canChat !== false && (
+          <div className="flex flex-col gap-4 pt-1">
+            <p className="text-sm leading-relaxed text-muted-foreground">{t.chat.intro}</p>
+            {canChat !== false && (
               <div className="flex flex-col gap-1.5">
                 <p className="text-xs font-medium text-muted-foreground">{t.chat.starters.title}</p>
                 {starters.map((s) => (
@@ -146,25 +110,9 @@ export function ChatPanel() {
       </p>
 
       <form onSubmit={submit} className="border-t p-3">
-        {selection && (
-          <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground" title={t.chat.contextHint}>
-            {t.chat.context} ·{" "}
-            <span className="rounded border bg-muted/50 px-1 font-mono text-foreground">
-              {t.chat.refs[selection.type](selection.id)}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => chat.setSelection(null)}
-              aria-label={t.chat.contextClear}
-              title={t.chat.contextClear}
-            >
-              <X aria-hidden />
-            </Button>
-          </p>
-        )}
-        <div className="rounded-xl border bg-background focus-within:ring-3 focus-within:ring-ring/50">
+        <ContextLine page={page} selection={selection} onClear={() => chat.setSelection(null)} t={t} />
+        {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo. */}
+        <div className="rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]">
           <Composer
             value={draft}
             onChange={setDraft}
@@ -172,7 +120,7 @@ export function ChatPanel() {
               send(draft);
               setDraft("");
             }}
-            disabled={assistant.canChat === false}
+            disabled={canChat === false}
             busy={running}
             t={t}
           />
@@ -183,14 +131,22 @@ export function ChatPanel() {
                 <Square className="fill-current" aria-hidden />
               </Button>
             ) : (
-              <Button type="submit" size="icon-sm" disabled={!draft.trim() || assistant.canChat === false} aria-label={t.chat.send} title={t.chat.send}>
+              <Button
+                type="submit"
+                size="icon-sm"
+                disabled={!draft.trim() || canChat === false}
+                aria-label={t.chat.send}
+                title={t.chat.send}
+                className="bg-ai text-ai-foreground hover:bg-ai/90 focus-visible:border-ai focus-visible:ring-ai/40 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+              >
                 <ArrowUp aria-hidden />
               </Button>
             )}
           </div>
         </div>
-        {assistant.canChat === false && (
-          <p className="mt-2 text-xs text-amber-800">
+        <ComposerBar entries={entries} />
+        {canChat === false && (
+          <p className="mt-2 text-xs text-warn">
             {t.chat.replay}{" "}
             <Link href="/reglages" className="underline underline-offset-2">
               {t.chat.replayLink}
@@ -199,7 +155,7 @@ export function ChatPanel() {
           </p>
         )}
       </form>
-    </aside>
+    </>
   );
 }
 
@@ -236,34 +192,87 @@ function Composer({
           if (!busy) onSend(); // while an answer runs, Enter waits: the button is Stop
         }
       }}
-      className="block max-h-45 min-h-10 w-full resize-none field-sizing-content bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+      className="scroll-thin block max-h-45 min-h-10 w-full resize-none field-sizing-content bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
     />
   );
+}
+
+/**
+ * What René receives with the question, in words, on one line: « Contexte : Insights · Retour #397 ». The page is
+ * informative; the selection (with its title from the catalogue) can be removed. The whole line is the tooltip
+ * when it is cut.
+ */
+function ContextLine({
+  page,
+  selection,
+  onClear,
+  t,
+}: {
+  page: Page;
+  selection: Ref | null;
+  onClear: () => void;
+  t: Dictionary;
+}) {
+  const title = useRefTitle(selection);
+  const item = selection ? t.chat.contextItem[selection.type](selection.id, title) : null;
+  const whole = [`${t.chat.contextLead} ${t.chat.pages[page]}`, item].filter(Boolean).join(" · ");
+  return (
+    <p className="mb-2 flex h-6 min-w-0 items-center gap-1.5 text-xs text-muted-foreground" title={`${whole}\n${t.chat.contextHint}`}>
+      <span className="shrink-0">{t.chat.contextLead}</span>
+      <span className="shrink-0 text-foreground/80">{t.chat.pages[page]}</span>
+      {item && (
+        <>
+          <span aria-hidden className="shrink-0">
+            ·
+          </span>
+          <span className="inline-flex h-6 min-w-0 items-center rounded-md border bg-muted/40 pl-1.5 text-foreground">
+            <span className="min-w-0 truncate" lang="fr">
+              {item}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="shrink-0 text-muted-foreground"
+              onClick={onClear}
+              aria-label={t.chat.contextClear(item)}
+              title={t.chat.contextClear(item)}
+            >
+              <X aria-hidden />
+            </Button>
+          </span>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** What the running turn does now, in the PO's words. */
+export function liveLabel(live: Live, t: Dictionary): string {
+  const status = live.status;
+  if (status === null) return t.chat.phases.thinking;
+  if (status.phase === "tool" && status.tool === "draft_story") {
+    return [t.chat.drafting, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · ");
+  }
+  if (status.phase === "tool" && status.tool) return `${t.chat.tools[status.tool] ?? status.tool}…`;
+  return t.chat.phases[status.phase];
 }
 
 /** The running turn: what it does now, then the answer as it streams. */
 function LiveTurn({ live, t }: { live: Live; t: Dictionary }) {
   const status = live.status;
-  const label =
-    status === null
-      ? t.chat.phases.thinking
-      : status.phase === "tool" && status.tool === "draft_story"
-        ? [t.chat.drafting, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · ")
-        : status.phase === "tool" && status.tool
-          ? `${t.chat.tools[status.tool] ?? status.tool}…`
-          : t.chat.phases[status.phase];
   const showStatus = status === null || status.phase !== "answering" || live.text === "";
   return (
     <div className="flex flex-col gap-2">
       {live.text && (
-        <div lang="fr" className="after:ml-0.5 after:inline-block after:h-3.5 after:w-1.5 after:animate-pulse after:bg-foreground/60">
+        <AiBlock className="after:ml-0.5 after:inline-block after:h-3.5 after:w-1.5 after:animate-pulse after:bg-ai/60">
           <AnswerMarkdown text={live.text} allowed={null} />
-        </div>
+        </AiBlock>
       )}
       {showStatus && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          {label}
+          {liveLabel(live, t)}
         </p>
       )}
     </div>

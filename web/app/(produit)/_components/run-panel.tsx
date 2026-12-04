@@ -67,10 +67,10 @@ export function RunPanel({
       <div
         className={cn(
           "rounded-md border px-3 py-2 text-sm",
-          outcome.tone === "info" && "border-sky-200 bg-sky-50 text-sky-900",
-          outcome.tone === "good" && "border-emerald-200 bg-emerald-50 text-emerald-900",
-          outcome.tone === "warn" && "border-amber-200 bg-amber-50 text-amber-900",
-          outcome.tone === "bad" && "border-red-200 bg-red-50 text-red-900",
+          outcome.tone === "info" && "border-info-line bg-info-subtle text-info",
+          outcome.tone === "good" && "border-ok-line bg-ok-subtle text-ok",
+          outcome.tone === "warn" && "border-warn-line bg-warn-subtle text-warn",
+          outcome.tone === "bad" && "border-bad-line bg-bad-subtle text-bad",
         )}
       >
         <p>{outcome.text}</p>

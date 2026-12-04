@@ -98,6 +98,19 @@ export function formatNumber(value: number, locale: Locale, digits = 1): string 
   return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: digits }).format(value);
 }
 
+/** A token count, short: 842 → "842"; 1834 → "1,8 k" (fr) or "1.8k" (en); 2 400 000 → "2,4 M" or "2.4M". */
+export function formatTokens(count: number, locale: Locale): string {
+  const [value, unit] = count >= 1e6 ? [count / 1e6, "M"] : count >= 1e3 ? [count / 1e3, "k"] : [count, ""];
+  const digits = formatNumber(value, locale, unit ? 1 : 0);
+  if (!unit) return digits;
+  return locale === "fr" ? `${digits} ${unit}` : `${digits}${unit}`; // French puts a thin space before a unit
+}
+
+/** A share, whole: 0.194 → "19 %" (fr) or "19%" (en). */
+export function formatPercent(share: number, locale: Locale): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], { style: "percent", maximumFractionDigits: 0 }).format(share);
+}
+
 /** Whole euros, as the API computed them: 28800 → "28 800 €" (fr) or "€28,800" (en). */
 export function formatEuros(value: number, locale: Locale): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], {

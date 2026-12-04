@@ -12,6 +12,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDate, formatDateTime, type Locale } from "@/lib/i18n/locale";
 import { CHANNELS } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { AiText } from "../_components/ai";
 import { ErrorNote } from "../_components/error-note";
 import { useFeedbackSheet } from "../_components/feedback-sheet";
 import { SIGNAL_TEXT, SignalBadge } from "../_components/status";
@@ -187,8 +188,8 @@ function ThemesCard({ news, locale, t }: { news: News; locale: Locale; t: Dictio
           {news.new_themes.map((theme) => (
             <li key={theme.theme_id}>
               <ThemeButton themeId={theme.theme_id} label={theme.label}>
-                <span className="font-medium" lang="fr">
-                  {theme.label}
+                <span className="font-medium">
+                  <AiText lang="fr">{theme.label}</AiText>
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {n.themeFacts(theme.size, formatDate(theme.first_feedback_at, locale) ?? "—")}
@@ -208,8 +209,8 @@ function ThemesCard({ news, locale, t }: { news: News; locale: Locale; t: Dictio
               <ThemeButton themeId={spike.theme_id} label={spike.label}>
                 <span className="flex flex-wrap items-center gap-2">
                   <SignalBadge signal="attention">{t.themes.rising}</SignalBadge>
-                  <span className="font-medium" lang="fr">
-                    {spike.label}
+                  <span className="font-medium">
+                    <AiText lang="fr">{spike.label}</AiText>
                   </span>
                 </span>
                 <span className={cn("text-xs", SIGNAL_TEXT.attention)}>
@@ -242,8 +243,8 @@ function BugsCard({ bugs, locale, t }: { bugs: BugNews[]; locale: Locale; t: Dic
                       {t.triage.badge(bug.severity)}
                     </SignalBadge>
                     {bug.new && <SignalBadge signal="neutral">{n.newBug}</SignalBadge>}
-                    <span className="font-medium" lang="fr">
-                      {bug.title}
+                    <span className="font-medium">
+                      <AiText lang="fr">{bug.title}</AiText>
                     </span>
                   </span>
                   <span className="text-xs text-muted-foreground">

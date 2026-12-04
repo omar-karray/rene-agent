@@ -1,19 +1,22 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, type FeedbackFilter } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { DICTIONARIES, formatDate, formatDateTime, formatEuros, formatNumber, type Locale } from "@/lib/i18n/locale";
-import type { FeedbackDetail, FeedbackItem, Quote } from "@/lib/product";
+import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
+import type { FeedbackItem, GeneratedBy, Quote } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { useChatSelection } from "./chat/chat-context";
+import { AiChip } from "./ai";
+import { useChat, useChatSelection } from "./chat/chat-context";
+import { FeedbackFacts } from "./feedback-detail";
 import { ErrorNote } from "./error-note";
+import { RequestTitle, RequestView } from "./request-detail";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
 
@@ -22,17 +25,43 @@ import { Num, SectionLabel } from "./text";
  * own words with their facts, without leaving the screen. One sheet per page, two levels at most: a list (a
  * theme's feedback, the evidence of a score) or a panel (« Pourquoi ? »), then one feedback, with « Revenir »
  * back to where it was opened from. A panel is a view of this same sheet, never a dialog inside a dialog.
+ *
+ * The sheet is not modal, so René's window stays usable with it: the window sits above the sheet (docked on the
+ * left, or floating wherever the PO put it), the sheet above the page. The sheet draws its own dimmed backdrop (a
+ * click there still closes it) and leaves the window's clicks and Esc to the window; opening a view never moves,
+ * reduces or hides the window. Docked, the sheet never slides under the panel.
  */
 
 export type SheetView =
   | { kind: "feedback"; id: number }
-  | { kind: "list"; title: string; description?: string; filter: FeedbackFilter; quotes?: Quote[] }
+  /** A feature request (« demande »): what Priorisation ranks and what becomes a story (request-detail.tsx). */
+  | { kind: "request"; id: number }
+  | {
+      kind: "list";
+      title: string;
+      description?: string;
+      filter: FeedbackFilter;
+      quotes?: Quote[];
+      /** The title and description are the model's (a theme's name and problem): the run that wrote them. */
+      by?: GeneratedBy | null;
+    }
   | { kind: "panel"; title: string; description?: string; content: ReactNode };
 
 type SheetState = { view: SheetView; parent: SheetView | null } | null;
-type SheetApi = { open: (view: SheetView) => void; openFeedback: (id: number) => void };
+type SheetApi = {
+  /** A fresh sheet on this view. */
+  open: (view: SheetView) => void;
+  /** One level down from the open view (« Revenir » goes back to it); a fresh sheet when none is open. */
+  push: (view: SheetView) => void;
+  openFeedback: (id: number) => void;
+};
 
 const SheetContext = createContext<SheetApi | null>(null);
+
+/** Whether an event's target sits inside René's window (its root element). */
+function isInside(root: RefObject<HTMLElement | null> | undefined, target: EventTarget | null): boolean {
+  return target instanceof Node && (root?.current?.contains(target) ?? false);
+}
 
 export function useFeedbackSheet(): SheetApi | null {
   return useContext(SheetContext);
@@ -43,6 +72,7 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
   const api = useMemo<SheetApi>(
     () => ({
       open: (view) => setState({ view, parent: null }),
+      push: (view) => setState((current) => ({ view, parent: current?.view ?? null })),
       // From a list or a panel: one level down, « Revenir » goes back. From the page: a fresh sheet.
       openFeedback: (id) =>
         setState((current) => ({
@@ -56,15 +86,41 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
     () => setState((current) => (current?.parent ? { view: current.parent, parent: null } : current)),
     [],
   );
+  const open = state !== null;
+  const chat = useChat();
+  const chatRoot = chat?.root;
+  const inChat = (target: EventTarget | null) => isInside(chatRoot, target);
+  // Radix judges a click outside when the click lands, after the chat may have re-rendered its target away (the pill
+  // that opens the window, a swapped icon): where the pointer went down is recorded as it happens.
+  const downInChat = useRef(false);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      downInChat.current = isInside(chatRoot, e.target);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [chatRoot]);
+  // Docked, René's panel holds the left edge: the sheet keeps to the room beside it.
+  const dock = chat?.layout.kind === "docked" ? chat.layout.width : 0;
   return (
     <SheetContext.Provider value={api}>
       {children}
-      <Sheet open={state !== null} onOpenChange={(open) => !open && setState(null)}>
+      {open && (
+        <div
+          aria-hidden
+          className="fixed inset-0 z-50 bg-black/10 duration-100 dark:bg-black/50 animate-in fade-in-0 supports-backdrop-filter:backdrop-blur-xs"
+        />
+      )}
+      <Sheet open={open} onOpenChange={(next) => !next && setState(null)} modal={false}>
         <SheetContent
           side="right"
           showCloseButton={false}
-          // Beside the docked assistant panel, not over it (`--chat-offset`, chat/chat-context.tsx).
-          className="w-full gap-0 p-0 data-[side=right]:right-[var(--chat-offset,0px)] data-[side=right]:sm:max-w-xl"
+          // The assistant's window stays usable beside the sheet: its clicks and its Esc are its own.
+          onPointerDownOutside={(e) => downInChat.current && e.preventDefault()}
+          onFocusOutside={(e) => inChat(e.target) && e.preventDefault()}
+          onEscapeKeyDown={(e) => inChat(document.activeElement) && e.preventDefault()}
+          style={dock ? { maxWidth: `min(36rem, calc(100vw - ${dock}px))` } : undefined}
+          className="w-full gap-0 p-0 data-[side=right]:sm:max-w-xl"
         >
           {state && <SheetBody view={state.view} onBack={state.parent ? back : null} />}
         </SheetContent>
@@ -115,15 +171,21 @@ function SheetBody({ view, onBack }: { view: SheetView; onBack: (() => void) | n
   const locale = useLocale();
   const t = DICTIONARIES[locale];
   const heading = useRef<HTMLHeadingElement>(null);
-  const key = view.kind === "feedback" ? `f${view.id}` : `${view.kind}:${view.title}`;
+  const key = view.kind === "feedback" || view.kind === "request" ? `${view.kind}:${view.id}` : `${view.kind}:${view.title}`;
   useEffect(() => heading.current?.focus(), [key]); // a new view: focus its title, so readers hear it
-  // What the PO opened becomes the assistant's context: a feedback, or a theme's list.
+  // What the PO opened becomes the assistant's context: a feedback, a request, or a theme's list.
   const themeId = view.kind === "list" && "theme" in view.filter ? view.filter.theme : null;
   useChatSelection("feedback", view.kind === "feedback" ? view.id : null);
+  useChatSelection("request", view.kind === "request" ? view.id : null);
   useChatSelection("theme", themeId);
 
-  const title = view.kind === "feedback" ? t.feedback.title(view.id) : view.title;
-  const description = view.kind === "feedback" ? undefined : view.description;
+  const title =
+    view.kind === "feedback"
+      ? t.feedback.title(view.id)
+      : view.kind === "request"
+        ? t.chat.refs.request(view.id)
+        : view.title;
+  const description = view.kind === "feedback" || view.kind === "request" ? undefined : view.description;
   return (
     <>
       <SheetHeader className="gap-2 border-b p-5 pr-14">
@@ -142,12 +204,17 @@ function SheetBody({ view, onBack }: { view: SheetView; onBack: (() => void) | n
             <>
               {t.feedback.label} <Num>#{view.id}</Num>
             </>
+          ) : view.kind === "request" ? (
+            <RequestTitle id={view.id} t={t} />
           ) : (
             title
           )}
         </SheetTitle>
+        {view.kind === "list" && view.by !== undefined && <AiChip by={view.by} className="w-fit" />}
         {description ? (
-          <SheetDescription>{description}</SheetDescription>
+          <SheetDescription lang={view.kind === "list" && view.by !== undefined ? "fr" : undefined}>
+            {description}
+          </SheetDescription>
         ) : (
           <SheetDescription className="sr-only">{title}</SheetDescription>
         )}
@@ -160,6 +227,8 @@ function SheetBody({ view, onBack }: { view: SheetView; onBack: (() => void) | n
       <div className="flex-1 overflow-y-auto p-5">
         {view.kind === "feedback" ? (
           <FeedbackView id={view.id} locale={locale} t={t} />
+        ) : view.kind === "request" ? (
+          <RequestView id={view.id} locale={locale} t={t} />
         ) : view.kind === "list" ? (
           <ListView filter={view.filter} quotes={view.quotes} locale={locale} t={t} />
         ) : (
@@ -175,145 +244,6 @@ function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictio
   if (query.isPending) return <Skeleton className="h-72 w-full rounded-lg" />;
   if (query.isError) return <ErrorNote error={query.error} byStatus={{ 404: t.feedback.notFound }} />;
   return <FeedbackFacts feedback={query.data} locale={locale} t={t} />;
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
-  );
-}
-
-function FeedbackFacts({ feedback: f, locale, t }: { feedback: FeedbackDetail; locale: Locale; t: Dictionary }) {
-  const ft = t.feedback;
-  return (
-    <div className="flex flex-col gap-6">
-      {f.suspicious_instruction && (
-        <div className="flex flex-col gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <SignalBadge signal="attention" className="w-fit">
-            {t.themes.flagged}
-          </SignalBadge>
-          <p className="text-xs text-amber-900">{t.themes.flaggedWhy}</p>
-        </div>
-      )}
-      {f.internal_author && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
-          {ft.relayed}
-        </p>
-      )}
-
-      <section aria-labelledby="fb-facts" className="flex flex-col gap-2">
-        <SectionLabel id="fb-facts">{ft.facts}</SectionLabel>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-          <Fact label={ft.received}>
-            <Num>{formatDateTime(f.received_at, locale) ?? "—"}</Num>
-          </Fact>
-          <Fact label={ft.channel}>{t.common.channels[f.channel]}</Fact>
-          <Fact label={ft.kind}>{f.kind ? ft.kinds[f.kind] : ft.unknown}</Fact>
-          <Fact label={ft.urgency}>{f.urgency ? <Num>{ft.urgencyValue(f.urgency)}</Num> : ft.unknown}</Fact>
-          <Fact label={ft.sentiment}>
-            {f.sentiment ? (
-              <>
-                {t.themes.sentiment.sides[f.sentiment.side]}{" "}
-                <Num className="text-muted-foreground">({formatNumber(f.sentiment.value, locale, 2)})</Num>
-              </>
-            ) : (
-              ft.unknown
-            )}
-          </Fact>
-          <Fact label={ft.language}>{f.language ? <Num>{f.language}</Num> : ft.unknown}</Fact>
-        </dl>
-      </section>
-
-      {f.key_quote && !f.suspicious_instruction && (
-        <section aria-labelledby="fb-quote" className="flex flex-col gap-2">
-          <SectionLabel id="fb-quote">{ft.keyQuote}</SectionLabel>
-          <blockquote className="border-l-2 border-foreground/30 pl-3 text-sm italic" lang="fr">
-            {f.key_quote}
-          </blockquote>
-        </section>
-      )}
-
-      <section aria-labelledby="fb-text" className="flex flex-col gap-2">
-        <SectionLabel id="fb-text">{ft.text}</SectionLabel>
-        {/* The customer's own words, escaped by React, line breaks kept. Read by the PO only. */}
-        <p className="rounded-lg border bg-muted/30 p-4 text-sm leading-relaxed whitespace-pre-line" lang="fr">
-          {f.text}
-        </p>
-        {f.truncated && <p className="text-xs text-muted-foreground">{ft.truncated}</p>}
-      </section>
-
-      <section aria-labelledby="fb-account" className="flex flex-col gap-2">
-        <SectionLabel id="fb-account">{ft.account}</SectionLabel>
-        {f.account ? (
-          <div className="flex flex-col gap-2 rounded-lg border p-4">
-            <p className="font-medium">
-              {f.account.name} <Num className="text-xs text-muted-foreground">{f.account.id}</Num>
-            </p>
-            <dl className="grid grid-cols-3 gap-x-6">
-              <Fact label={ft.segment}>{t.common.segments[f.account.segment]}</Fact>
-              <Fact label={ft.plan}>{f.account.plan}</Fact>
-              <Fact label={ft.arr}>
-                <Num>{formatEuros(f.account.arr, locale)}</Num>
-              </Fact>
-            </dl>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{ft.noAccount}</p>
-        )}
-      </section>
-
-      <div className="grid gap-6 sm:grid-cols-2">
-        <section aria-labelledby="fb-themes" className="flex flex-col gap-2">
-          <SectionLabel id="fb-themes">{ft.themes}</SectionLabel>
-          {f.themes.length ? (
-            <ul className="flex flex-col gap-1 text-sm" lang="fr">
-              {f.themes.map((theme) => (
-                <li key={theme.id}>{theme.label}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{ft.none}</p>
-          )}
-        </section>
-        <section aria-labelledby="fb-requests" className="flex flex-col gap-2">
-          <SectionLabel id="fb-requests">{ft.requests}</SectionLabel>
-          {f.requests.length ? (
-            <ul className="flex flex-col gap-1 text-sm">
-              {f.requests.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-2">
-                  <span lang="fr">{r.title}</span>
-                  {r.kind === "bug" && <SignalBadge signal="S3">{ft.kinds.bug}</SignalBadge>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{ft.none}</p>
-          )}
-        </section>
-      </div>
-
-      <section aria-labelledby="fb-source" className="flex flex-col gap-2">
-        <SectionLabel id="fb-source">{ft.source}</SectionLabel>
-        {f.source.url ? (
-          <a
-            href={f.source.url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex w-fit items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
-          >
-            {ft.openSource}
-            <ExternalLink className="size-3.5" aria-hidden />
-          </a>
-        ) : (
-          <p className="text-xs text-muted-foreground">{ft.sourceUnchecked}</p>
-        )}
-        <Num className="text-xs break-all text-muted-foreground">{f.source.ref}</Num>
-      </section>
-    </div>
-  );
 }
 
 function ListView({

@@ -1,8 +1,9 @@
 /**
  * French product copy: the default locale and the reference dictionary. `Dictionary` is derived from it, so the English
  * one (en.ts) fails `tsc` on a missing or extra key. Generated content (themes, stories, rationales) is not here: it
- * stays French because the customer data is French.
+ * stays French because the customer data is French. The product's name and its lines come from lib/brand.ts (ADR-048).
  */
+import { BRAND } from "../brand";
 import type {
   Channel,
   CostArea,
@@ -23,6 +24,9 @@ import type {
 import type { Page, Phase, RefType } from "../assistant";
 import type { StoryCountStatus } from "../home";
 import type { AnalyzeStep, StepState } from "../run-trace";
+import type { MatchRelation, StateGroup, Via } from "../flux";
+import type { ThemeChoice } from "../theme";
+import type { Locale } from "./locale";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -32,6 +36,14 @@ export const fr = {
     soon: "bientôt",
     console: "Console développeur",
     language: "Langue",
+    languageCurrent: (name: string) => `Langue : ${name}`,
+    /* Each language named in itself, as a language menu does. */
+    languages: { fr: "Français", en: "English" } satisfies Record<Locale, string>,
+    theme: "Thème",
+    themeCurrent: (name: string) => `Thème : ${name}`,
+    themes: { light: "Clair", dark: "Sombre", system: "Système" } satisfies Record<ThemeChoice, string>,
+    menu: "Ouvrir le menu des écrans",
+    tagline: BRAND.short.fr,
   },
   screens: {
     insights: {
@@ -55,13 +67,18 @@ export const fr = {
     },
     etat: {
       label: "État du système",
-      summary: "Les services dont PO Copilot dépend, vérifiés en continu.",
+      summary: `Les services dont ${BRAND.name} dépend, vérifiés en continu.`,
+    },
+    flux: {
+      label: "Flux",
+      summary:
+        "Tous les retours clients d'un côté, le backlog Plane de l'autre : ce que disent les clients, et où cela mène dans le backlog.",
     },
   },
   home: {
-    title: "L'assistant IA du Product Owner",
+    title: BRAND.tagline.fr,
     intro:
-      "PO Copilot lit les retours clients de tous les canaux, propose des priorités et rédige les user stories. Chaque proposition garde ses preuves, et rien n'est écrit dans Plane sans votre validation.",
+      `${BRAND.name} lit les retours clients de tous les canaux, propose des priorités et rédige les user stories. Chaque proposition garde ses preuves, et rien n'est écrit dans Plane sans votre validation.`,
     step: (n: number) => `Étape ${n}`,
     steps: {
       comprendre: {
@@ -150,7 +167,7 @@ export const fr = {
     } satisfies Record<Channel, string>,
     segments: { smb: "TPE / PME", mid: "ETI", enterprise: "Grand compte" } satisfies Record<Segment, string>,
     errors: {
-      unreachable: "L'API de PO Copilot ne répond pas. Vérifiez l'état du système, puis réessayez.",
+      unreachable: `L'API de ${BRAND.name} ne répond pas. Vérifiez l'état du système, puis réessayez.`,
       notFound: "Élément introuvable.",
       conflict: "Action impossible pour l'instant : une autre action est en cours ou déjà faite.",
       invalid: "La demande a été refusée : une valeur n'est pas valide.",
@@ -215,7 +232,7 @@ export const fr = {
     title: (id: number) => `Retour #${id}`,
     open: (id: number) => `Ouvrir le retour #${id}`,
     close: "Fermer",
-    back: "Revenir à la liste",
+    back: "Revenir",
     notFound: "Ce retour est introuvable : il a peut-être été supprimé lors d'une réinitialisation.",
     empty: "Aucun retour à montrer.",
     facts: "En bref",
@@ -250,6 +267,39 @@ export const fr = {
     source: "Source",
     openSource: "Ouvrir dans l'outil d'origine",
     sourceUnchecked: "Lien vers l'outil d'origine pas encore disponible : voici la référence du message.",
+    reading: "Lecture de l'IA",
+    readingHint: "Ce que le modèle a lu dans ce message. Le texte du client, lui, reste tel quel.",
+    needs: "Besoins exprimés",
+    notAnalysed: "Pas encore lu par l'IA : il le sera à la prochaine analyse.",
+    route: "Où il a mené",
+    theme: "Thème",
+    request: "Demande",
+    rank: "Rang",
+    rankValue: (n: number) => `n° ${n}`,
+    rice: "RICE",
+    impact: "Impact",
+    notRanked: "Pas classée",
+    bugApart: "Bug : classé à part, au triage",
+    openTheme: (label: string) => `Voir les retours du thème « ${label} »`,
+    openWhy: "Pourquoi ce rang ?",
+    openWhyLabel: (title: string) => `Pourquoi ce rang : ${title}`,
+    openRequest: (title: string) => `Ouvrir la demande « ${title} »`,
+    // The « demande » view of the sheet: a feature request, what Priorisation ranks and what becomes a story.
+    demande: {
+      label: "Demande",
+      number: (id: number) => `#${id}`,
+      explain:
+        "Un besoin consolidé à partir des retours d'un thème ; c'est ce que la priorisation classe et ce qui devient une user story.",
+      notFound: "Cette demande est introuvable : elle a peut-être été remplacée lors d'une nouvelle analyse.",
+      ranking: "Au classement",
+      rankHint: "Classement par défaut (sans lentille, capacité du sprint).",
+      theme: "Thème d'origine",
+      evidence: (n: number) => `${plural(n, "retour", "retours")} à l'appui`,
+      evidenceNone: "Aucun retour cité : classez-la pour voir ses preuves.",
+      backlog: "Déjà au backlog",
+      backlogHint: "Cette demande correspond à un élément existant du backlog Plane.",
+      openRanking: "Voir dans Priorisation",
+    },
   },
   triage: {
     badge: (severity: Severity) => `Bug · ${severity}`,
@@ -273,11 +323,11 @@ export const fr = {
   simulate: {
     label: "Simulation",
     button: "Injecter un signal",
-    buttonHint: "Simulation : des clients fictifs écrivent maintenant, puis PO Copilot collecte et analyse leurs retours.",
+    buttonHint: `Simulation : des clients fictifs écrivent maintenant, puis ${BRAND.name} collecte et analyse leurs retours.`,
     busy: "Une analyse est en cours : injectez un signal une fois qu'elle est terminée.",
     title: "Injecter un signal",
     description:
-      "Le simulateur joue des clients fictifs qui écrivent maintenant. PO Copilot n'écrit rien dans Plane : il collecte puis analyse ces retours comme tous les autres.",
+      `Le simulateur joue des clients fictifs qui écrivent maintenant. ${BRAND.name} n'écrit rien dans Plane : il collecte puis analyse ces retours comme tous les autres.`,
     signal: "Signal",
     writes: (intake: number, inapp: number) =>
       `${plural(intake, "ticket", "tickets")} dans Plane Intake, ${plural(inapp, "commentaire in-app", "commentaires in-app")}`,
@@ -285,8 +335,8 @@ export const fr = {
     stepsTitle: "Ce qui va se passer",
     steps: [
       "Le simulateur écrit les retours, datés d'aujourd'hui, comme des clients le feraient.",
-      "PO Copilot collecte les nouveaux retours, sans modèle.",
-      "PO Copilot les analyse avec le modèle : lecture, regroupement en thèmes, rapprochement avec le backlog.",
+      `${BRAND.name} collecte les nouveaux retours, sans modèle.`,
+      `${BRAND.name} les analyse avec le modèle : lecture, regroupement en thèmes, rapprochement avec le backlog.`,
     ],
     idempotent: "Un second clic n'écrit rien de plus : chaque retour a une clé fixe.",
     cancel: "Annuler",
@@ -295,7 +345,7 @@ export const fr = {
     panelTitle: "Signal injecté : collecte puis analyse",
     stepNames: { inject: "Écriture des retours (simulateur)", collect: "Collecte des retours" },
     injecting: "Le simulateur écrit les retours…",
-    collecting: "PO Copilot collecte les nouveaux retours…",
+    collecting: `${BRAND.name} collecte les nouveaux retours…`,
     collectFailed: "La collecte a échoué : rien n'a été analysé. Les retours écrits restent en place ; relancez l'injection.",
     written: (written: number, already: number) =>
       `Simulateur : ${plural(written, "retour écrit", "retours écrits")}${already > 0 ? `, ${plural(already, "déjà en place", "déjà en place")}` : ""}.`,
@@ -711,7 +761,7 @@ export const fr = {
     },
     storage: {
       title: "Stockage",
-      hint: "Où PO Copilot archive les retours bruts et les exports.",
+      hint: `Où ${BRAND.name} archive les retours bruts et les exports.`,
       label: "Stockage actif",
       options: {
         s3: { name: "S3 (silo)", text: "Le stockage objet partagé avec Plane." },
@@ -737,7 +787,7 @@ export const fr = {
     text: (value: string) => `Modèle : ${value}`,
     providers: { local: "Local", mistral: "Mistral", replay: "Rejeu" },
     apiDown: "API injoignable",
-    apiDownTitle: "L'API de PO Copilot ne répond pas.",
+    apiDownTitle: `L'API de ${BRAND.name} ne répond pas.`,
     pendingTitle: "Vérification en cours.",
     recordings: (n: number) => `${n} enregistrement${n > 1 ? "s" : ""}`,
     replayTitle: "Les réponses sont rejouées depuis des enregistrements : aucun modèle n'est appelé.",
@@ -748,7 +798,7 @@ export const fr = {
   health: {
     title: "État du système",
     subtitle: (seconds: number) =>
-      `Les services dont PO Copilot dépend, vérifiés automatiquement toutes les ${seconds} secondes.`,
+      `Les services dont ${BRAND.name} dépend, vérifiés automatiquement toutes les ${seconds} secondes.`,
     overall: {
       ok: { label: "Tout fonctionne", description: "Tous les services répondent normalement." },
       degraded: {
@@ -757,7 +807,7 @@ export const fr = {
       },
       down: {
         label: "Service indisponible",
-        description: "Un service indispensable ne répond pas : PO Copilot ne peut pas fonctionner normalement.",
+        description: `Un service indispensable ne répond pas : ${BRAND.name} ne peut pas fonctionner normalement.`,
       },
       unknown: { label: "État inconnu", description: "L'API répond, mais sans le détail des vérifications." },
     },
@@ -784,34 +834,81 @@ export const fr = {
     version: "Version :",
     lastCheck: "Dernière vérification :",
     refresh: "Vérifier maintenant",
-    unreachable: "Impossible de joindre l'API de PO Copilot",
+    unreachable: `Impossible de joindre l'API de ${BRAND.name}`,
     unreachableHint: "Les vérifications s'afficheront dès qu'elle répondra.",
     technicalDetail: "Détail technique :",
     stale: "La dernière vérification a échoué ; les résultats ci-dessous sont ceux de la vérification précédente.",
     noDetails: "Détails indisponibles : l'API ne fournit pas encore le détail des vérifications service par service.",
   },
+  ai: {
+    label: "IA",
+    written: "Écrit par l'IA",
+    details: (model: string | null) => `Écrit par l'IA${model ? ` (${model})` : ""} : voir le détail`,
+    title: "Écrit par le modèle",
+    provider: "Fournisseur",
+    model: "Modèle",
+    run: "Exécution",
+    runLabel: (id: number) => `run #${id}`,
+    prompts: "Prompts",
+    date: "Date",
+    unknown: "Le modèle qui l'a écrit n'est pas enregistré pour cet élément.",
+    runUnknown: "Exécution exacte non identifiable : l'horloge de démo est figée.",
+    rule: "Le modèle lit et rédige. Les nombres, les rangs, les scores et les dates sont calculés par le code.",
+    computed: "calculé",
+    computedTitle: "Calculé par le code à partir des données, sans modèle.",
+    po: "fixé par la PO",
+    legend: "En violet, ce que le modèle a jugé ou écrit. Le reste est calculé par le code.",
+    draft: "Brouillon écrit par le modèle : relisez-le et corrigez-le avant de valider.",
+    providers: { local: "Local (LM Studio)", mistral: "Mistral (cloud)", replay: "Rejeu" } as Record<string, string>,
+  },
   chat: {
-    title: "Assistant",
-    launcher: "Assistant",
-    open: "Ouvrir l'assistant",
-    close: "Fermer l'assistant",
-    shortcut: (keys: string) => `Ouvrir ou fermer : ${keys}`,
+    title: BRAND.name,
+    launcher: `Demander à ${BRAND.name}`,
+    open: `Ouvrir la conversation avec ${BRAND.name}`,
+    launcherStreaming: "Réponse en cours…",
+    launcherUnread: "Nouvelle réponse",
+    shortcut: (keys: string) => `Ouvrir ou réduire : ${keys}`,
     newConversation: "Nouvelle conversation",
     newConversationBusy: "Arrêtez la réponse en cours avant d'ouvrir une nouvelle conversation.",
     intro:
       "Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic.",
-    log: "Conversation avec l'assistant",
+    log: `Conversation avec ${BRAND.name}`,
     placeholder: "Posez une question…",
     send: "Envoyer",
     stop: "Arrêter la réponse",
-    hint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou fermer",
+    hint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
     replay: "Le rejeu sert des réponses enregistrées : il ne converse pas. Choisissez un modèle dans",
     replayLink: "Réglages",
     context: "Contexte",
-    contextHint: "L'assistant sait ce que vous regardez.",
-    contextClear: "Ne plus envoyer ce contexte",
+    contextLead: "Contexte :",
+    contextHint: `Ce que ${BRAND.name} reçoit avec votre question : la page affichée et ce que vous avez ouvert.`,
+    contextClear: (label: string) => `Ne plus envoyer « ${label} »`,
+    pages: {
+      accueil: "Accueil",
+      insights: "Insights",
+      priorisation: "Priorisation",
+      stories: "User stories",
+      flux: "Flux",
+      reglages: "Réglages",
+      etat: "État du système",
+    } satisfies Record<Page, string>,
+    /** What the PO has open, in words; `title` is the request's title or the theme's name when known. */
+    contextItem: {
+      feedback: (id: number) => `Retour #${id}`,
+      request: (id: number, title: string | null) => (title ? `Demande #${id} — ${title}` : `Demande #${id}`),
+      theme: (id: number, title: string | null) => (title ? `Thème — ${title}` : `Thème #${id}`),
+      story: (id: number) => `Story #${id}`,
+    } satisfies Record<RefType, (id: number, title: string | null) => string>,
     unread: "Nouvelle réponse",
     streaming: "Réponse en cours",
+    minimise: "Réduire",
+    expand: "Agrandir",
+    restore: "Taille normale",
+    dock: "Ancrer à gauche",
+    float: "Fenêtre flottante",
+    move: "Déplacer la fenêtre (flèches du clavier)",
+    resize: "Redimensionner la fenêtre (flèches du clavier)",
+    dockResize: "Largeur du panneau (flèches du clavier)",
     sending: "Envoi…",
     phases: {
       queued: "En attente du modèle : il termine une autre demande…",
@@ -845,17 +942,37 @@ export const fr = {
     sources: "Sources",
     refs: {
       feedback: (id: number) => `#${id}`,
-      request: (id: number) => `Demande ${id}`,
+      request: (id: number) => `Demande #${id}`,
       theme: (id: number) => `Thème ${id}`,
       story: (id: number) => `Story #${id}`,
     } satisfies Record<RefType, (id: number) => string>,
+    requestTag: "Demande",
     refTitles: {
       feedback: (id: number) => `Ouvrir le retour #${id}`,
-      request: (id: number) => `Voir la demande ${id} dans la priorisation`,
+      request: (id: number) => `Ouvrir la demande #${id} : le besoin consolidé que la priorisation classe`,
       theme: (id: number) => `Voir les retours du thème ${id}`,
       story: (id: number) => `Ouvrir la story #${id} dans l'éditeur`,
     } satisfies Record<RefType, (id: number) => string>,
     themeSheet: (id: number) => `Retours du thème ${id}`,
+    /** The quiet line under the composer: the model that answers (a menu to switch it), the last answer's tokens. */
+    bar: {
+      model: (name: string) => `Modèle : ${name}. Changer de modèle`,
+      menuTitle: `Modèle de ${BRAND.name}`,
+      scope: `Ce choix vaut pour tout ${BRAND.name} (analyse, priorisation, stories), pas seulement la conversation.`,
+      locked: "Verrouillé tant que les données ne sont pas pseudonymisées",
+      replay: "Rejoue des réponses enregistrées : ne converse pas",
+      switching: "Changement…",
+      switchFailed: "Changement refusé",
+      tokens: (n: string) => `${n} jetons`,
+      tokensLabel: (n: string) => `${n} jetons pour la dernière réponse : voir le détail`,
+      last: "Dernière réponse",
+      inOut: (input: string, output: string) => `${input} en entrée · ${output} en sortie`,
+      calls: (n: number) => plural(n, "appel au modèle", "appels au modèle"),
+      total: "Conversation",
+      totalValue: (total: string, answers: number) => `${total} jetons sur ${plural(answers, "réponse", "réponses")}`,
+      context: (used: string, size: string, percent: string) => `Contexte : ${used} sur ${size} jetons (${percent})`,
+      reported: "Comptés par le fournisseur du modèle, jamais estimés.",
+    },
     copy: "Copier la réponse",
     copied: "Copié",
     fallback:
@@ -885,6 +1002,7 @@ export const fr = {
           "Rédige une story pour la demande en tête du classement",
           "Quels retours justifient la demande en tête ?",
         ],
+        flux: ["Quels sujets ressortent le plus des retours ?", "Y a-t-il des bugs critiques ?"],
         reglages: ["Quels sujets ressortent le plus des retours ?", "Quelles demandes sont en tête du classement ?"],
         etat: ["Quels sujets ressortent le plus des retours ?", "Y a-t-il des bugs critiques ?"],
       } satisfies Record<Page, string[]>,
@@ -904,6 +1022,103 @@ export const fr = {
       approving: "Envoi dans Plane…",
       rejecting: "Rejet…",
       loading: "Chargement de la story…",
+    },
+  },
+  flux: {
+    title: "Flux",
+    subtitle:
+      "Ce que disent les clients, à gauche ; ce qui est dans le backlog Plane, à droite. Choisissez un retour pour voir à quels tickets il mène, un ticket pour ne garder que les retours derrière lui.",
+    tabs: { label: "Colonne affichée", feed: "Retours", backlog: "Backlog Plane" },
+    feed: {
+      label: "Retours clients",
+      search: "Rechercher dans le texte des retours",
+      searchPlaceholder: "Rechercher…",
+      channels: "Canaux",
+      period: "Période",
+      allTime: "Toute la période",
+      lastDays: (days: number) => `${days} derniers jours`,
+      kind: "Type",
+      allKinds: "Tous les types",
+      total: (n: number) => plural(n, "retour", "retours"),
+      behind: (ref: string) => `Derrière ${ref}`,
+      clearBehind: (ref: string) => `Retirer le filtre ${ref}`,
+      clearFilters: "Effacer les filtres",
+      empty: "Aucun retour pour l'instant : les canaux n'ont pas encore été lus.",
+      emptyFiltered: "Aucun retour ne correspond à ces filtres.",
+      emptyBehind: (ref: string) => `Aucun retour connu derrière ${ref}.`,
+      loadMore: "Afficher les suivants",
+      loadingMore: "Chargement des suivants…",
+      end: "Vous avez tout vu.",
+      noAccount: "Sans compte identifié",
+      relayed: "relayé par l'équipe",
+      unanalysed: `Pas encore lu par ${BRAND.name}`,
+      flagged: "Signalé",
+      flaggedHint:
+        `Ce message contient des instructions adressées à l'IA. Il est affiché tel quel, comme du texte : il n'a rien changé au travail de ${BRAND.name}.`,
+      reading: `Lecture de ${BRAND.name}`,
+      urgency: (n: number) => `urgence ${n}/3`,
+      needs: `Besoins lus par ${BRAND.name}`,
+      keyQuote: "Citation retenue",
+      text: "Message complet",
+      themes: "Thèmes",
+      request: "Demande",
+      backlog: "Dans le backlog",
+      none: "Aucun.",
+      noBacklogRef: "Ne mène encore à aucun ticket du backlog.",
+      via: {
+        request: "demande rapprochée de ce ticket",
+        story: `story poussée par ${BRAND.name}`,
+        comment: "commentaire sous ce ticket",
+        intake: "arrivé comme ce ticket",
+      } satisfies Record<Via, string>,
+      showInBacklog: (ref: string) => `Voir ${ref} dans le backlog`,
+      unknownRef: "ticket non lu",
+      planePartial:
+        "Plane ne répond pas : les liens par commentaire et par ticket d'intake n'apparaissent pas pour l'instant.",
+    },
+    backlog: {
+      label: "Backlog Plane",
+      items: (n: number) => plural(n, "ticket", "tickets"),
+      refresh: "Relire Plane",
+      open: (ref: string) => `Ouvrir ${ref} dans Plane`,
+      byRene: `par ${BRAND.name}`,
+      byReneHint: (id: number) => `Story #${id} rédigée par ${BRAND.name}, validée par le PO, puis poussée dans Plane.`,
+      feedbackCount: (n: number) =>
+        n === 0 ? "aucun retour derrière ce ticket" : `${plural(n, "retour", "retours")} derrière ce ticket`,
+      select: (ref: string) => `Ne garder que les retours derrière ${ref}`,
+      highlighted: "Lié au retour choisi",
+      empty: "Le projet Plane n'a aucun ticket pour l'instant.",
+      unavailable:
+        "Plane ne répond pas pour l'instant. Les retours restent consultables ; le backlog reviendra dès que Plane répondra.",
+      noProject: "Le projet Plane attendu n'existe pas encore : il est créé au chargement des données de démonstration.",
+      retry: "Réessayer",
+      states: {
+        backlog: "À faire",
+        unstarted: "Prévu",
+        started: "En cours",
+        completed: "Livré",
+        cancelled: "Annulé",
+      } satisfies Record<StateGroup, string>,
+      requests: "Demandes liées",
+      noRequests: "Aucune demande liée : les retours viennent de commentaires ou de l'intake.",
+      verdicts: {
+        meme_besoin: "même besoin",
+        couvre: "le couvre",
+        partiel: "en partie",
+        voisin: "voisin",
+        different: "différent",
+      } satisfies Record<MatchRelation, string>,
+      matched: `rapprochée par ${BRAND.name}`,
+      story: (id: number) => `story #${id}`,
+    },
+    workspace: {
+      collapse: (pane: string) => `Replier « ${pane} »`,
+      expand: (pane: string) => `Déplier « ${pane} »`,
+      resize: "Largeur des colonnes",
+      resizeHint:
+        "Glisser pour régler la largeur, double-clic pour revenir à la répartition par défaut (flèches au clavier).",
+      linked: (n: number) => plural(n, "ticket lié", "tickets liés"),
+      columns: { ticket: "Ticket", title: "Titre", feedback: "Retours" },
     },
   },
 };

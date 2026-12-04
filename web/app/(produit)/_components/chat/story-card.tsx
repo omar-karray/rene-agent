@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { outcomeView, type StoryAction, type StoryOutcome, type StoryView } from "@/lib/product";
+import { AiBlock, AiChip } from "../ai";
 import { ErrorNote } from "../error-note";
 import { FeedbackRefs } from "../feedback-sheet";
 
@@ -33,17 +34,19 @@ export function StoryCard({ storyId }: { storyId: number }) {
 
   if (story.isPending) return <p className="text-xs text-muted-foreground">{t.chat.story.loading}</p>;
   if (story.isError) return <ErrorNote error={story.error} byStatus={{ 404: s.errors.notFound }} />;
-  const { story: body, status, waiting } = story.data;
+  const { story: body, status, waiting, generated_by } = story.data;
   const outcome = decide.data;
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-semibold leading-snug" lang="fr">{body.title}</h3>
-        <Badge variant={status === "draft" ? "secondary" : "outline"}>
-          {s.statuses[status]}
-        </Badge>
+        <span className="flex items-center gap-1.5">
+          <AiChip by={generated_by} />
+          <Badge variant={status === "draft" ? "secondary" : "outline"}>{s.statuses[status]}</Badge>
+        </span>
       </header>
+      <AiBlock className="flex flex-col gap-3">
       <p className="leading-relaxed">
         <span className="text-muted-foreground">{s.fields.as_a}</span> {body.as_a},{" "}
         <span className="text-muted-foreground">{s.fields.i_want}</span> {body.i_want}{" "}
@@ -74,6 +77,7 @@ export function StoryCard({ storyId }: { storyId: number }) {
             </section>
           ),
       )}
+      </AiBlock>
       <section className="flex flex-wrap items-center gap-2">
         <h4 className="text-xs font-medium text-muted-foreground">{s.fields.evidence}</h4>
         <FeedbackRefs ids={body.evidence_ids} />
@@ -101,7 +105,7 @@ export function StoryCard({ storyId }: { storyId: number }) {
         )}
       </footer>
       {outcome?.status === "pushed" && (
-        <p className="text-xs text-emerald-700">
+        <p className="text-xs text-ok">
           {outcome.plane_ref ? s.pushed(outcome.plane_ref) : outcome.plane_issue_id ? s.pushedId(outcome.plane_issue_id) : null}
         </p>
       )}

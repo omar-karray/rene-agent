@@ -10,6 +10,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatNumber } from "@/lib/i18n/locale";
 import type { BugTriage, NotRanked, Ranking } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { AiChip } from "../_components/ai";
 import { SeverityBadge, TriageFacts, useTriage } from "../_components/bug-triage";
 import { ErrorNote } from "../_components/error-note";
 import { PageHeader, SectionLabel } from "../_components/text";
@@ -150,12 +151,19 @@ function RankingBody({
   const scoredAt = formatDateTime(ranking.scored_at, locale);
   const triage = useTriage();
   const points = formatNumber(ranking.capacity, locale);
+  const by = ranking.items.find((item) => item.generated_by)?.generated_by;
   return (
     <div className={cn("flex flex-col gap-4 transition-opacity", stale && "opacity-60")} aria-busy={stale}>
       <p className="text-sm text-muted-foreground">
         {ranking.run_id !== null && scoredAt && `${t.ranking.scoredAt(ranking.run_id, scoredAt)} `}
         {ranking.capacity === ranking.default_capacity ? t.ranking.capacityDefault(points) : t.ranking.capacityTried(points)}
       </p>
+      {ranking.items.length > 0 && (
+        <p className="-mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <AiChip by={by} showRun />
+          {t.ai.legend}
+        </p>
+      )}
       {ranking.items.length === 0 ? (
         <p className="rounded-xl border border-dashed bg-background p-5 text-sm text-muted-foreground">
           {t.ranking.empty}

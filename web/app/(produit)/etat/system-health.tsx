@@ -46,14 +46,14 @@ function HealthBody({ locale, t }: { locale: Locale; t: Dictionary }) {
   // Never got an answer: the API itself is out of reach (a 503 with a report is an answer, see lib/api.ts).
   if (!report) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-5 text-red-900">
+      <div className="flex flex-col gap-3 rounded-xl border border-bad-line bg-bad-subtle p-5 text-bad">
         <p className="flex items-center gap-2 font-medium">
           <StatusDot tone="bad" />
           {t.health.unreachable}
         </p>
         <p className="text-sm">{t.health.unreachableHint}</p>
         {health.error && (
-          <p className="text-xs text-red-700">
+          <p className="text-xs text-bad">
             {t.health.technicalDetail} {health.error.message}
           </p>
         )}
@@ -68,7 +68,7 @@ function HealthBody({ locale, t }: { locale: Locale; t: Dictionary }) {
   return (
     <div className="flex flex-col gap-4">
       {health.isError && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="rounded-md border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">
           {t.health.stale}
         </p>
       )}

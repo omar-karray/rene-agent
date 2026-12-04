@@ -14,7 +14,7 @@ import { ApiError, jsonBody, request } from "./api";
 
 export type RefType = "feedback" | "request" | "theme" | "story";
 export type Ref = { type: RefType; id: number };
-export type Page = "accueil" | "insights" | "priorisation" | "stories" | "reglages" | "etat";
+export type Page = "accueil" | "insights" | "priorisation" | "stories" | "flux" | "reglages" | "etat";
 export type PageContext = { page: Page; selection?: Ref | null };
 
 export type Phase = "queued" | "thinking" | "tool" | "answering" | "checking";
@@ -29,6 +29,18 @@ export type AnswerBody = {
   fallback: boolean;
   at: string;
 };
+/**
+ * A turn's tokens, as the provider reported them and the API summed them over the turn's model calls (`usage` event,
+ * then the answer's entry). Null tokens: a call reported none, nothing to show. `context_tokens`: the largest prompt
+ * of one call; `context_window`: the model's, null while no provider tells it.
+ */
+export type TurnUsage = {
+  input_tokens: number | null;
+  output_tokens: number | null;
+  calls: number;
+  context_tokens: number | null;
+  context_window: number | null;
+};
 export type DoneReason = "answered" | "stopped" | "failed";
 
 type Sequenced = { seq: number; run_id: number | null };
@@ -41,6 +53,7 @@ export type AssistantEvent = Sequenced &
     | { type: "token"; text: string }
     | { type: "reset"; reason: "check" | "fallback" }
     | ({ type: "answer" } & AnswerBody)
+    | ({ type: "usage" } & TurnUsage)
     | { type: "error"; detail: string; retryable: boolean }
     | { type: "done"; reason: DoneReason }
   );
@@ -52,6 +65,7 @@ export const EVENT_TYPES = [
   "token",
   "reset",
   "answer",
+  "usage",
   "error",
   "done",
 ] as const satisfies readonly AssistantEvent["type"][];
@@ -70,7 +84,8 @@ export type ChatEntry =
       story_id?: number;
       error?: string;
     }
-  | ({ kind: "answer"; turn: number } & AnswerBody)
+  // run_id: from a live event only; usage: none for a fallback, nor for an answer older than the `usage` event
+  | ({ kind: "answer"; turn: number; run_id?: number | null; usage?: TurnUsage | null } & AnswerBody)
   | { kind: "stopped"; turn: number; partial: string }
   | { kind: "error"; turn: number; detail: string; retryable: boolean; question: string | null };
 
@@ -191,8 +206,25 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return { ...seen, live: { ...live, text: "" } };
     case "answer": {
       const { text, refs, provider, model, seconds, fallback, at } = action;
-      const answer: ChatEntry = { kind: "answer", turn, text, refs, provider, model, seconds, fallback, at };
+      const answer: ChatEntry = {
+        kind: "answer",
+        turn,
+        run_id: action.run_id,
+        text,
+        refs,
+        provider,
+        model,
+        seconds,
+        fallback,
+        at,
+      };
       return { ...seen, entries: [...state.entries, answer], live: { ...live, text: "", status: null } };
+    }
+    case "usage": {
+      const { input_tokens, output_tokens, calls, context_tokens, context_window } = action;
+      const usage: TurnUsage = { input_tokens, output_tokens, calls, context_tokens, context_window };
+      const entries = state.entries.map((e) => (e.kind === "answer" && e.turn === turn ? { ...e, usage } : e));
+      return { ...seen, entries };
     }
     case "error": {
       const question = [...state.entries].reverse().find((e) => e.kind === "user")?.text ?? null;
@@ -205,6 +237,27 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return { ...seen, entries, live: null };
     }
   }
+}
+
+/** A turn whose tokens were all reported. */
+export type CountedUsage = TurnUsage & { input_tokens: number; output_tokens: number };
+
+function counted(usage: TurnUsage | null | undefined): usage is CountedUsage {
+  return usage != null && usage.input_tokens !== null && usage.output_tokens !== null;
+}
+
+/**
+ * What the composer bar shows: the last answer's tokens, and the thread's total over the answers whose tokens were
+ * reported (how many is said beside it). Null when the last answer has none to show: not answered yet, a fallback
+ * (code's, no model), or a provider that reported nothing. Sums only: the API's numbers, never an estimate.
+ */
+export function tokenUsage(entries: readonly ChatEntry[]): { last: CountedUsage; total: number; answers: number } | null {
+  const answers = entries.filter((e): e is Extract<ChatEntry, { kind: "answer" }> => e.kind === "answer");
+  const last = answers.at(-1);
+  if (!last || last.fallback || !counted(last.usage)) return null;
+  const reported = answers.map((a) => a.usage).filter(counted);
+  const total = reported.reduce((sum, u) => sum + u.input_tokens + u.output_tokens, 0);
+  return { last: last.usage, total, answers: reported.length };
 }
 
 /** The refs an answer may link to: its own (the API checked them against what the tools returned). */

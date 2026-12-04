@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { Fragment, useEffect, useId, useState } from "react";
+import { useResolvedTheme } from "@/components/theme";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -97,11 +98,12 @@ function Diagram({ source }: { source: string }) {
   const id = `graph-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [svg, setSvg] = useState<string>();
   const [error, setError] = useState<string>();
+  const theme = useResolvedTheme(); // Mermaid draws fixed colours: redraw in its dark theme when the page is dark
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const mermaid = (await import("mermaid")).default;
-      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme === "dark" ? "dark" : "neutral" });
       try {
         const rendered = await mermaid.render(id, source);
         if (!cancelled) setSvg(rendered.svg);
@@ -112,8 +114,8 @@ function Diagram({ source }: { source: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id, source]);
-  if (error) return <pre className="overflow-x-auto text-xs text-red-600">{error}</pre>;
+  }, [id, source, theme]);
+  if (error) return <pre className="overflow-x-auto text-xs text-bad">{error}</pre>;
   if (!svg) return <Skeleton className="h-64" />;
   // The SVG comes from mermaid with securityLevel "strict" (sanitised), from text our own API generates.
   return <div className="flex justify-center overflow-x-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -215,7 +217,7 @@ function StepsTable({ runId, steps }: { runId: number; steps: StepStats[] }) {
                 s.llm_calls
               )}
             </td>
-            <td className={cn("py-1 text-right tabular-nums", s.errors > 0 && "text-red-600")}>{s.errors}</td>
+            <td className={cn("py-1 text-right tabular-nums", s.errors > 0 && "text-bad")}>{s.errors}</td>
           </tr>
         ))}
       </tbody>

@@ -59,6 +59,8 @@ export function QuadrantChart({
             dataKey="effort"
             name={t.ranking.quadrantAxes.effort}
             tick={{ className: "fill-muted-foreground font-mono text-xs" }}
+            axisLine={{ className: "stroke-border" }}
+            tickLine={{ className: "stroke-border" }}
             label={{ value: t.ranking.quadrantAxes.effort, position: "insideBottom", offset: -16, className: "fill-muted-foreground text-xs" }}
           />
           <YAxis
@@ -66,10 +68,12 @@ export function QuadrantChart({
             dataKey="value"
             name={t.ranking.quadrantAxes.value}
             tick={{ className: "fill-muted-foreground font-mono text-xs" }}
+            axisLine={{ className: "stroke-border" }}
+            tickLine={{ className: "stroke-border" }}
             label={{ value: t.ranking.quadrantAxes.value, angle: -90, position: "insideLeft", className: "fill-muted-foreground text-xs" }}
           />
-          <ReferenceLine x={lines.effort_median} strokeDasharray="4 4" className="stroke-zinc-400" />
-          <ReferenceLine y={lines.value_median} strokeDasharray="4 4" className="stroke-zinc-400" />
+          <ReferenceLine x={lines.effort_median} strokeDasharray="4 4" className="stroke-foreground/35" />
+          <ReferenceLine y={lines.value_median} strokeDasharray="4 4" className="stroke-foreground/35" />
           <Tooltip cursor={false} content={(props) => <PointTip {...props} n={n} t={t} />} />
           <Scatter data={data} isAnimationActive={false} className={SIGNAL_FILL.neutral}>
             <LabelList dataKey="rank" position="top" className="fill-foreground font-mono text-xs" />

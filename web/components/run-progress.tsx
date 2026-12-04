@@ -62,7 +62,7 @@ export function RunProgress({
         <span>{text.elapsed(elapsed)}</span>
       </p>
       {end?.type === "error" && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-bad">
           {text.error} <span className="font-mono text-xs">{end.detail}</span>
         </p>
       )}
@@ -85,9 +85,9 @@ function Step({ step, text, mono }: { step: StepView; text: RunProgressText; mon
         "flex items-center gap-1.5 rounded-md border px-2 py-1",
         step.state === "waiting" && "border-dashed text-muted-foreground",
         step.state === "skipped" && "border-dashed text-muted-foreground/70",
-        step.state === "running" && "animate-pulse border-sky-300 bg-sky-50 text-sky-950",
+        step.state === "running" && "animate-pulse border-info-dot/50 bg-info-subtle text-info",
         step.state === "done" && "bg-background",
-        step.state === "failed" && "border-red-300 bg-red-50 text-red-900",
+        step.state === "failed" && "border-bad-dot/50 bg-bad-subtle text-bad",
       )}
     >
       <Icon
@@ -95,7 +95,7 @@ function Step({ step, text, mono }: { step: StepView; text: RunProgressText; mon
         className={cn(
           "size-3.5 shrink-0",
           step.state === "running" && "animate-spin",
-          step.state === "done" && "text-emerald-600",
+          step.state === "done" && "text-ok",
         )}
       />
       <span className={cn(mono && "font-mono text-xs")}>{text.step(step.id)}</span>

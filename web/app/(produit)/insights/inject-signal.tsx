@@ -199,7 +199,7 @@ export function InjectSignal({ runs, t }: { runs: InsightsRuns; t: Dictionary })
 
 function SimulationLabel({ t }: { t: Dictionary }) {
   return (
-    <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
+    <Badge variant="outline" className="border-warn-dot/50 bg-warn-subtle text-warn">
       {t.simulate.label}
     </Badge>
   );
@@ -299,7 +299,7 @@ export function InsightsRunPanel({ runs, locale, t }: { runs: InsightsRuns; loca
       <RunPanel
         title={s.panelTitle}
         aside={
-          <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
+          <Badge variant="outline" className="border-warn-dot/50 bg-warn-subtle text-warn">
             {s.label}
           </Badge>
         }

@@ -16,27 +16,34 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { useAssistant, type Assistant, type AssistantEvent, type Page, type Ref, type RefType } from "@/lib/assistant";
+import { DEFAULT_PREFS, layout, parsePrefs, type ChatMode, type Layout, type WindowPrefs } from "./geometry";
 
 /*
- * The chat panel's state (T7.5), held by the product layout: it outlives every page change, so a turn keeps
- * streaming while the PO moves around, and the thread (its id in localStorage) survives a reload. The panel is docked:
- * it pushes the page when at least 1120 px remain beside its 400 px (a viewport of 1520 px), and overlays the
- * page otherwise.
+ * The assistant's state (T7.5), held by the product layout: it outlives every page change, so a turn keeps
+ * streaming while the PO moves around (window open or reduced to its pill, docked or floating), and the thread (its
+ * id in localStorage) survives a reload. The window's mode, placement, size and position are the PO's, remembered
+ * per browser (a versioned key; the first version's value is migrated once). The feedback sheet has no say in where
+ * the window sits: they coexist, the window above the sheet.
  */
 
-export const CHAT_WIDTH = 400;
-// The width the screens need beside the panel: the ranking table and the header fit in 1120 px, not less.
-const PAGE_MIN_WIDTH = 1120;
-const DOCK_QUERY = `(min-width: ${CHAT_WIDTH + PAGE_MIN_WIDTH}px)`;
 const THREAD_KEY = "po-copilot.chat-thread";
+const PREFS_KEY = "po-copilot.chat-window.v2";
+const LEGACY_PREFS_KEY = "po-copilot.chat-window"; // v1: open | minimised (a strip) | closed
 
 type ChatApi = {
   assistant: Assistant;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  /** Pushes the page rather than covering it. */
-  docked: boolean;
-  /** An answer arrived while the panel was closed. */
+  prefs: WindowPrefs;
+  /** Where the window sits now: launcher, floating window, docked panel or bottom sheet. */
+  layout: Layout;
+  setMode: (mode: ChatMode) => void;
+  /**
+   * Changes the PO's window prefs. `transient`: while a drag runs, the screen follows but nothing is stored; the
+   * last call (without it) stores the result.
+   */
+  setPrefs: (patch: Partial<WindowPrefs>, options?: { transient?: boolean }) => void;
+  /** On a phone the bottom sheet covers the page: before showing something there, René steps down to its pill. */
+  yieldToPage: () => void;
+  /** An answer arrived while the window was not open. */
   unread: boolean;
   page: Page;
   /** What the PO has open on the page (a feedback, a theme, a request, a story), sent with each message. */
@@ -44,6 +51,7 @@ type ChatApi = {
   setSelection: Dispatch<SetStateAction<Ref | null>>;
   /** The last final answer, for screen readers: tokens are never announced one by one. */
   announcement: string;
+  root: RefObject<HTMLDivElement | null>;
   launcher: RefObject<HTMLButtonElement | null>;
   composer: RefObject<HTMLTextAreaElement | null>;
 };
@@ -58,6 +66,7 @@ const PAGES: Record<string, Page> = {
   insights: "insights",
   priorisation: "priorisation",
   stories: "stories",
+  flux: "flux",
   reglages: "reglages",
   etat: "etat",
 };
@@ -66,18 +75,67 @@ export function pageOf(pathname: string): Page {
   return PAGES[pathname.split("/")[1] ?? ""] ?? "accueil";
 }
 
-function subscribeMedia(onChange: () => void) {
-  const query = window.matchMedia(DOCK_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
+// ── The PO's window prefs, one per browser (localStorage; for the page alone when storage is off) ─────
+
+let prefsCache: WindowPrefs | null = null;
+const prefsListeners = new Set<() => void>();
+
+function store(prefs: WindowPrefs): void {
+  try {
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // storage disabled: the prefs last for the page
+  }
 }
 
-function useDockable(): boolean {
-  return useSyncExternalStore(
-    subscribeMedia,
-    () => window.matchMedia(DOCK_QUERY).matches,
-    () => false,
-  );
+function readPrefs(): WindowPrefs {
+  if (prefsCache === null) {
+    try {
+      const current = window.localStorage.getItem(PREFS_KEY);
+      const legacy = current === null ? window.localStorage.getItem(LEGACY_PREFS_KEY) : null;
+      prefsCache = parsePrefs(current, legacy);
+      if (legacy !== null) {
+        // Migrated once: the old « minimised » strip is now the pill.
+        store(prefsCache);
+        window.localStorage.removeItem(LEGACY_PREFS_KEY);
+      }
+    } catch {
+      prefsCache = DEFAULT_PREFS;
+    }
+  }
+  return prefsCache;
+}
+
+function writePrefs(next: WindowPrefs, transient = false): void {
+  prefsCache = next;
+  if (!transient) store(next);
+  prefsListeners.forEach((listener) => listener());
+}
+
+function subscribePrefs(listener: () => void) {
+  prefsListeners.add(listener);
+  return () => prefsListeners.delete(listener);
+}
+
+// The viewport as a stable string snapshot ("1440x900"): a new object per read would re-render forever.
+function subscribeViewport(listener: () => void) {
+  window.addEventListener("resize", listener);
+  return () => window.removeEventListener("resize", listener);
+}
+const viewportKey = () => `${window.innerWidth}x${window.innerHeight}`;
+
+/** The product top bar's height (layout.tsx, `data-product-header`): the docked panel starts below it. */
+const TOP_FALLBACK = 57;
+function useTopBarHeight(): number {
+  const [height, setHeight] = useState(TOP_FALLBACK);
+  useEffect(() => {
+    const header = document.querySelector<HTMLElement>("[data-product-header]");
+    if (!header) return;
+    const observer = new ResizeObserver(() => setHeight(Math.round(header.getBoundingClientRect().height)));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+  return height;
 }
 
 /** `[label](fb:12)` → "label": what a screen reader hears of an answer. */
@@ -86,16 +144,20 @@ function spoken(text: string): string {
 }
 
 export function ChatProvider({ children }: { children: ReactNode }) {
-  const [open, setOpenState] = useState(false); // closed on every load: the PO opens it
+  // The server renders the launcher; the stored prefs take over once hydrated.
+  const prefs = useSyncExternalStore(subscribePrefs, readPrefs, () => DEFAULT_PREFS);
+  const viewport = useSyncExternalStore(subscribeViewport, viewportKey, () => "1440x900");
+  const top = useTopBarHeight();
   const [unread, setUnread] = useState(false);
   const [selection, setSelection] = useState<Ref | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const openRef = useRef(open);
+  const root = useRef<HTMLDivElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const page = pageOf(usePathname());
-  const dockable = useDockable();
-  const docked = open && dockable;
+
+  const [vw, vh] = viewport.split("x").map(Number);
+  const where = useMemo(() => layout(prefs, { width: vw, height: vh }, top), [prefs, vw, vh, top]);
 
   // A selection belongs to its page. Adjusted while rendering, not in an effect: no frame shows the old one.
   const [selectionPage, setSelectionPage] = useState(page);
@@ -107,66 +169,88 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const onEvent = useCallback((event: AssistantEvent) => {
     if (event.type !== "answer") return;
     setAnnouncement(spoken(event.text));
-    if (!openRef.current) setUnread(true);
+    if (readPrefs().mode !== "open") setUnread(true);
   }, []);
   const assistant = useAssistant(THREAD_KEY, onEvent);
 
-  const setOpen = useCallback((next: boolean) => {
-    openRef.current = next;
-    setOpenState(next);
-    if (next) setUnread(false);
+  // Focus follows the PO's own moves (not a reload): the composer when opened, the pill when reduced.
+  const focusNext = useRef<ChatMode | null>(null);
+  const setMode = useCallback((mode: ChatMode) => {
+    focusNext.current = mode;
+    writePrefs({ ...readPrefs(), mode });
+    if (mode === "open") setUnread(false);
   }, []);
-
-  // The page and the feedback sheet leave room for the docked panel (globals: `--chat-offset`).
   useEffect(() => {
-    document.documentElement.style.setProperty("--chat-offset", docked ? `${CHAT_WIDTH}px` : "0px");
-    return () => {
-      document.documentElement.style.removeProperty("--chat-offset");
-    };
-  }, [docked]);
+    const wanted = focusNext.current;
+    if (wanted === null || wanted !== prefs.mode) return;
+    focusNext.current = null;
+    (wanted === "open" ? composer : launcher).current?.focus();
+  }, [prefs.mode, where.kind]);
 
-  // ⌘K / Ctrl+K anywhere in the product: the browser's own shortcut (search bar) is taken over.
+  const setPrefs = useCallback(
+    (patch: Partial<WindowPrefs>, options?: { transient?: boolean }) =>
+      writePrefs({ ...readPrefs(), ...patch }, options?.transient === true),
+    [],
+  );
+  const yieldToPage = useCallback(() => {
+    if (where.kind === "bottom-sheet") setMode("closed");
+  }, [where.kind, setMode]);
+
+  // ⌘K / Ctrl+K anywhere in the product (the browser's own shortcut is taken over): opens the window and puts the
+  // cursor in the composer; from inside the open window, reduces it to its pill.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
       e.preventDefault();
-      setOpen(!openRef.current);
+      const inside = root.current?.contains(document.activeElement) ?? false;
+      if (readPrefs().mode === "open" && inside) setMode("closed");
+      else if (readPrefs().mode === "open") composer.current?.focus();
+      else setMode("open");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setOpen]);
-
-  // Focus follows the panel: into the composer when it opens, back to the launcher when it closes.
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (open) composer.current?.focus();
-    else if (wasOpen.current) launcher.current?.focus();
-    wasOpen.current = open;
-  }, [open]);
+  }, [setMode]);
 
   const value = useMemo<ChatApi>(
     () => ({
       assistant,
-      open,
-      setOpen,
-      docked,
+      prefs,
+      layout: where,
+      setMode,
+      setPrefs,
+      yieldToPage,
       unread,
       page,
       selection,
       setSelection,
       announcement,
+      root,
       launcher,
       composer,
     }),
-    [assistant, open, setOpen, docked, unread, page, selection, announcement],
+    [assistant, prefs, where, setMode, setPrefs, yieldToPage, unread, page, selection, announcement],
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
 
 /**
- * Tells the assistant what the PO opened last on this page (a feedback or a theme in the sheet, « Pourquoi ? » of a
- * request, a story in the editor). It stays the context once the sheet is closed, until another one is opened, the
- * page changes or the PO dismisses it in the panel. Outside the product layout it does nothing.
+ * The page's room for the docked panel: the content beside it moves right by the panel's width, so nothing is
+ * covered. Outside the docked layout it adds nothing.
+ */
+export function ChatDockSpace({ children }: { children: ReactNode }) {
+  const where = useChat()?.layout;
+  const width = where?.kind === "docked" ? where.width : 0;
+  return (
+    <div style={{ paddingLeft: width }} className="chat-dock-space flex min-w-0 flex-1 flex-col">
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Tells the assistant what the PO opened last on this page (a feedback, a theme or a request in the sheet, a story
+ * in the editor). It stays the context once the sheet is closed, until another one is opened, the page changes or
+ * the PO dismisses it in the window. Outside the product layout it does nothing.
  */
 export function useChatSelection(type: RefType, id: number | null): void {
   const setSelection = useChat()?.setSelection;
