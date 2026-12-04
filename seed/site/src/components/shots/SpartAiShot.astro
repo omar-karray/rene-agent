@@ -1,0 +1,172 @@
+---
+// Spart AI screenshot: the list view of an agency project (persona Sophie) with the Spart AI side panel open. The
+// user asks a question; the answer cites the tasks it relies on (their rows carry a cyan rule), says what it could not
+// find in the project, and a suggested assignee and due date for a new task wait for « Appliquer ». Spart AI changes
+// nothing by itself (product.yaml `spart_ai`, wiki page « Assistant Spart AI »).
+import Avatar from './Avatar.astro';
+import Mark from './Mark.astro';
+import Shot from './Shot.astro';
+
+interface Props {
+	label: string;
+}
+const { label } = Astro.props;
+
+type Tone = 0 | 1 | 2 | 'c';
+// [id, title, initials (null: no assignee yet), tone, due, status, cited by the answer]
+type Row = [string, string, string | null, Tone, string, string, boolean];
+const rows: Row[] = [
+	['WEB-24', 'Maquettes de la page d’accueil', 'SM', 'c', '12 déc.', 'En cours', true],
+	['WEB-27', 'Intégrer le formulaire de contact', 'TB', 2, '13 déc.', 'En cours', false],
+	['WEB-29', 'Version mobile du menu', 'MK', 0, '10 déc.', 'En revue', true],
+	['WEB-18', 'Charte typographique', 'CL', 1, '10 déc.', 'En revue', true],
+	['WEB-30', 'Rédiger les textes de la page Offres', 'CL', 1, '16 déc.', 'À faire', false],
+	['WEB-31', 'Relire les textes de la page Offres', null, 0, '—', 'À faire', false],
+];
+const ROW0 = 186;
+const ROW = 50;
+const tabs = ['Tableau', 'Liste', 'Calendrier', 'Gantt', 'Sprints'];
+// The answer, line by line: [text, is a task id] tokens.
+const answer: [string, boolean][][] = [
+	[['Deux tâches en revue ont passé leur échéance :', false]],
+	[['WEB-29', true], [' Version mobile du menu et', false]],
+	[['WEB-18', true], [' Charte typographique.', false]],
+	[['WEB-24', true], [' attend la relecture de la version mobile', false]],
+	[['avant d’être présentée au client.', false]],
+];
+const sources = ['WEB-18', 'WEB-24', 'WEB-29'];
+---
+
+<Shot label={label}>
+	<svg viewBox="0 0 1000 620" width="1000" height="620" aria-hidden="true">
+		<rect x="0.5" y="0.5" width="999" height="619" rx="14" class="sv-win"></rect>
+		<Mark x={24} y={22} size={22} />
+		<text x="58" y="31" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">PROJET · WEB</text>
+		<text x="58" y="52" font-size="18" letter-spacing="-0.3" class="sv-t sv-b">Refonte du site vitrine</text>
+		{
+			tabs.map((tab, i) => (
+				<text x={24 + i * 88} y="108" font-size="13" class={i === 1 ? 'sv-t sv-sb' : 'sv-m'}>
+					{tab}
+				</text>
+			))
+		}
+		<path d="M0.5 78.5h999M0.5 122.5h999" class="sv-line"></path>
+		<rect x="112" y="121" width="34" height="2.5" rx="1" class="sv-c"></rect>
+
+		<text x="24" y="158" font-size="10" letter-spacing="0.8" class="sv-m sv-mono">ID</text>
+		<text x="104" y="158" font-size="10" letter-spacing="0.8" class="sv-m sv-mono">TÂCHE</text>
+		<text x="392" y="158" font-size="10" letter-spacing="0.8" class="sv-m sv-mono">RESP.</text>
+		<text x="452" y="158" font-size="10" letter-spacing="0.8" class="sv-m sv-mono">ÉCHÉANCE</text>
+		<text x="540" y="158" font-size="10" letter-spacing="0.8" class="sv-m sv-mono">STATUT</text>
+		<path d="M24 170.5h952" class="sv-line"></path>
+		{
+			rows.map(([id, title, initials, tone, due, status, cited], i) => {
+				const y = ROW0 + i * ROW;
+				return (
+					<g>
+						{cited && <rect x="12" y={y - 2} width="2.5" height="30" rx="1" class="sv-c" />}
+						<text x="24" y={y + 18} font-size="11.5" class={cited ? 'sv-c-text sv-mono sv-sb' : 'sv-m sv-mono'}>
+							{id}
+						</text>
+						<text x="104" y={y + 18} font-size="13.5" class="sv-t">
+							{title}
+						</text>
+						{initials ? (
+							<Avatar x={404} y={y + 13} r={11} initials={initials} tone={tone} />
+						) : (
+							<circle cx="404" cy={y + 13} r="10.5" fill="none" style="stroke: #5f6670; stroke-dasharray: 3 3" />
+						)}
+						<text x="452" y={y + 18} font-size="11.5" class="sv-m sv-mono">
+							{due}
+						</text>
+						<rect x="540" y={y + 3} width={status.length * 6.6 + 16} height="20" rx="4" class="sv-panel-2" />
+						<text x="548" y={y + 17} font-size="11" class="sv-m">
+							{status}
+						</text>
+						<path d={`M24 ${y + 37.5}h952`} class="sv-line" />
+					</g>
+				);
+			})
+		}
+	</svg>
+
+	<!-- the Spart AI side panel, opened from the project -->
+	<div class="layer" data-depth="1" style="left: 57%; top: 5%; width: 45%;">
+		<svg viewBox="0 0 450 504" width="450" height="504" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="449" height="503" rx="14" class="sv-panel" style="stroke: #2f353e"></rect>
+			<Mark x={20} y={18} size={24} />
+			<text x="54" y="35" font-size="15" class="sv-t sv-b">Spart AI</text>
+			<rect x="124" y="22" width="40" height="19" rx="4" class="sv-c-deep"></rect>
+			<text x="144" y="35.5" font-size="10.5" text-anchor="middle" class="sv-c-text sv-mono">bêta</text>
+			<path d="M418 24l10 10M428 24l-10 10" class="sv-line-strong" style="stroke: #5f6670" stroke-width="1.5"></path>
+			<text x="20" y="66" font-size="11" class="sv-m">Projet Refonte du site vitrine · avec vos droits</text>
+			<path d="M0.5 82.5h449" class="sv-line"></path>
+
+			<rect x="142" y="100" width="288" height="40" rx="12" class="sv-panel-2"></rect>
+			<text x="158" y="125" font-size="13" class="sv-t">Qu’est-ce qui bloque la mise en ligne ?</text>
+
+			{
+				answer.map((tokens, i) => (
+					<text x="20" y={172 + i * 22} font-size="13" class="sv-t">
+						{tokens.map(([text, isId]) =>
+							isId ? (
+								<tspan class="sv-c-text sv-mono sv-sb" font-size="12.5">
+									{text}
+								</tspan>
+							) : (
+								<tspan>{text}</tspan>
+							),
+						)}
+					</text>
+				))
+			}
+
+			<!-- what it could not find -->
+			<rect x="20" y="290" width="410" height="58" rx="10" class="sv-side" style="stroke: #262b33"></rect>
+			<circle cx="40" cy="311" r="8" class="sv-line-strong" style="stroke: #8f96a0" stroke-width="1.4"></circle>
+			<path d="M40 308v6" stroke="#8f96a0" stroke-width="1.6" stroke-linecap="round"></path>
+			<circle cx="40" cy="305.2" r="1" fill="#8f96a0"></circle>
+			<text x="58" y="315" font-size="12.5" class="sv-m">Je ne trouve pas de date de mise en ligne</text>
+			<text x="58" y="334" font-size="12.5" class="sv-m">dans les tâches ni les commentaires du projet.</text>
+
+			<text x="20" y="384" font-size="10" letter-spacing="0.8" class="sv-m sv-mono">SOURCES</text>
+			{
+				sources.map((id, i) => (
+					<g>
+						<rect x={20 + i * 76} y="394" width="66" height="22" rx="5" class="sv-c-deep" />
+						<text x={53 + i * 76} y="409" font-size="11" text-anchor="middle" class="sv-c-text sv-mono">
+							{id}
+						</text>
+					</g>
+				))
+			}
+
+			<rect x="20" y="444" width="410" height="40" rx="10" class="sv-side" style="stroke: #2a2f37"></rect>
+			<text x="36" y="469" font-size="12.5" class="sv-m">Poser une question sur ce projet…</text>
+			<rect x="396" y="452" width="26" height="24" rx="6" class="sv-c"></rect>
+			<path d="M403 464h11M409.5 459l4.5 5-4.5 5" stroke="#03181d" stroke-width="1.8" fill="none"></path>
+		</svg>
+	</div>
+
+	<!-- a suggestion that waits for the user's validation -->
+	<div class="layer" data-depth="3" style="left: 6%; top: 80%; width: 40%;">
+		<svg viewBox="0 0 400 160" width="400" height="160" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="399" height="159" rx="12" class="sv-win" style="stroke: #2f353e"></rect>
+			<text x="18" y="30" font-size="10" letter-spacing="0.8" class="sv-c-text sv-mono">SUGGESTION · SPART AI</text>
+			<text x="382" y="30" font-size="11" text-anchor="end" class="sv-m sv-mono">WEB-31</text>
+			<text x="18" y="55" font-size="14" class="sv-t sv-b">Relire les textes de la page Offres</text>
+			<text x="18" y="75" font-size="11" class="sv-m">D’après les tâches comparables du projet</text>
+			<text x="18" y="104" font-size="11" class="sv-m">Responsable</text>
+			<Avatar x={28} y={127} r={10} initials="CL" tone={1} />
+			<text x="44" y="131.5" font-size="12.5" class="sv-t">Chloé</text>
+			<text x="122" y="104" font-size="11" class="sv-m">Échéance</text>
+			<text x="122" y="131.5" font-size="12.5" class="sv-t sv-mono">17 déc.</text>
+			<rect x="222.5" y="110.5" width="77" height="31" rx="7" class="sv-line-strong"></rect>
+			<text x="261" y="130.5" font-size="12" text-anchor="middle" class="sv-t">Ignorer</text>
+			<rect x="308" y="110" width="76" height="32" rx="7" class="sv-c"></rect>
+			<text x="346" y="130.5" font-size="12" text-anchor="middle" class="sv-ink sv-b" style="font-family: var(--sans)"
+				>Appliquer</text
+			>
+		</svg>
+	</div>
+</Shot>

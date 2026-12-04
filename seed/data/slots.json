@@ -2,7 +2,7 @@
   "scenario_version": 1,
   "seed": 20261203,
   "window_days": 56,
-  "count": 316,
+  "count": 486,
   "slots": [
     {
       "id": "FB-0001",
@@ -11849,6 +11849,6414 @@
       "facts": [
         "les sous-tâches importées arrivent comme des tâches indépendantes, détachées de leur tâche parente",
         "des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0317",
+      "channel": "intake",
+      "theme": "spart_ai_wrong_answers",
+      "theme_label": "Spart AI : réponses inventées ou fausses sur les projets",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-31",
+      "account_name": "Classyne",
+      "industry": "Edtech (plateforme d'apprentissage en ligne)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Lucie Ternant",
+        "email": "lucie.ternant@classyne.test",
+        "role": "Responsable des contenus pédagogiques",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 55,
+      "time": "10:59",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI affirme qu'une tâche est terminée alors qu'elle est encore en cours",
+        "le résumé d'une tâche par Spart AI attribue un commentaire à la mauvaise personne"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0318",
+      "channel": "email",
+      "theme": "search_attachments",
+      "theme_label": "Recherche : retrouver une pièce jointe par son nom ou son contenu",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-08",
+      "account_name": "Oriel Habitat",
+      "industry": "Immobilier et BTP",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Julie Marchand",
+        "email": "julie.marchand@oriel-habitat.test",
+        "role": "Conductrice de travaux",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 55,
+      "time": "15:47",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "retrouver un document joint à une tâche en cherchant un mot de son contenu"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0319",
+      "channel": "comment",
+      "theme": "search_filters",
+      "theme_label": "Recherche : filtrer par auteur, projet ou statut et enregistrer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-22",
+      "backlog_match": "BL-22",
+      "flags": [],
+      "account_id": "ACC-17",
+      "account_name": "Boréal Événements",
+      "industry": "Événementiel",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Margaux Weber",
+        "email": "margaux.weber@boreal-evenements.test",
+        "role": "Responsable de production",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 54,
+      "time": "08:48",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "filtrer les résultats de recherche par auteur"
+      ],
+      "comment_on": "BL-22",
+      "comment_on_title": "Recherche : filtrer par auteur"
+    },
+    {
+      "id": "FB-0320",
+      "channel": "inapp",
+      "theme": "spart_ai_language",
+      "theme_label": "Spart AI : réponses en anglais ou formats anglais pour des utilisateurs francophones",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-06",
+      "account_name": "Éditions Pivoine",
+      "industry": "Édition",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mathilde Garnier",
+        "email": "mathilde.garnier@editions-pivoine.test",
+        "role": "Responsable de fabrication",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 53,
+      "time": "14:57",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI répond en anglais à une question posée en français"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0321",
+      "channel": "comment",
+      "theme": "spart_ai_team_access",
+      "theme_label": "Spart AI : ouvrir la bêta aux espaces de l'offre Team",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-31",
+      "backlog_match": "BL-31",
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 52,
+      "time": "13:11",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI est réservé aux offres Business et Enterprise alors que l'espace est en offre Team"
+      ],
+      "comment_on": "BL-31",
+      "comment_on_title": "Spart AI : ouvrir la bêta à l'offre Team"
+    },
+    {
+      "id": "FB-0322",
+      "channel": "email",
+      "theme": "search_index_stale",
+      "theme_label": "Recherche : nouvelles tâches introuvables pendant des heures, anciens titres, tâches supprimées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-10",
+      "account_name": "Fondation Ardéa",
+      "industry": "Associatif",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Nathalie Girard",
+        "email": "nathalie.girard@fondation-ardea.test",
+        "role": "Coordinatrice de programmes",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 51,
+      "time": "20:01",
+      "sentiment": -0.3,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "une tâche créée n'apparaît dans la recherche qu'au bout de plusieurs heures",
+        "l'équipe n'a pas retrouvé à temps la demande urgente d'un client ou d'un partenaire"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0323",
+      "channel": "intake",
+      "theme": "search_accents",
+      "theme_label": "Recherche : accents, apostrophes et majuscules mal gérés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-36",
+      "account_name": "Lyrelle Doublage",
+      "industry": "Doublage et sous-titrage (localisation audiovisuelle)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Rachida Mansour",
+        "email": "rachida.mansour@lyrelle-doublage.test",
+        "role": "Cheffe de projet localisation",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 47,
+      "time": "14:10",
+      "sentiment": -0.4,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "chercher un mot sans accent ne trouve pas les tâches où il est écrit avec son accent"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0324",
+      "channel": "email",
+      "theme": "spart_ai_task_breakdown",
+      "theme_label": "Spart AI : transformer un compte rendu ou une grosse tâche en tâches et sous-tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-33",
+      "account_name": "Arvelle Numérique",
+      "industry": "Secteur public (opérateur numérique mutualisé des communes)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Martine Lebrun",
+        "email": "martine.lebrun@arvelle-numerique.test",
+        "role": "Directrice de projets",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 47,
+      "time": "15:28",
+      "sentiment": 0.3,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI ne crée pas de tâches, il faut recopier ses propositions à la main"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0325",
+      "channel": "email",
+      "theme": "spart_ai_slow",
+      "theme_label": "Spart AI : réponses très lentes ou qui n'aboutissent pas",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-05",
+      "account_name": "Logistique Varenne",
+      "industry": "Transport et logistique",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Karim Haddad",
+        "email": "karim.haddad@varenne-logistique.test",
+        "role": "Responsable des opérations",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 44,
+      "time": "18:46",
+      "sentiment": -0.4,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI met plusieurs minutes à répondre sur les gros projets"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0326",
+      "channel": "comment",
+      "theme": "spart_ai_project_scope",
+      "theme_label": "Spart AI : choisir les projets et les membres où l'assistant est actif",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-32",
+      "backlog_match": "BL-32",
+      "flags": [],
+      "account_id": "ACC-02",
+      "account_name": "Banque Orvane",
+      "industry": "Banque et assurance",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Stéphane Royer",
+        "email": "stephane.royer@orvane.test",
+        "role": "RSSI",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 43,
+      "time": "09:25",
+      "sentiment": -0.4,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI ne peut être activé ou coupé que pour tout l'espace de travail",
+        "le comité des risques refuse d'activer Spart AI tant qu'on ne peut pas l'exclure de certains projets"
+      ],
+      "comment_on": "BL-32",
+      "comment_on_title": "Spart AI : activer ou désactiver l'assistant par projet"
+    },
+    {
+      "id": "FB-0327",
+      "channel": "intake",
+      "theme": "api_list_filters",
+      "theme_label": "API : filtrer, trier et choisir les champs des listes de tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-34",
+      "backlog_match": "BL-34",
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 41,
+      "time": "10:54",
+      "sentiment": 0.0,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "filtrer la liste des tâches de l'API par statut, responsable ou date de mise à jour"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0328",
+      "channel": "intake",
+      "theme": "api_pagination",
+      "theme_label": "API : la pagination des listes renvoie des tâches en double et en oublie d'autres",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 40,
+      "time": "14:51",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "en suivant le curseur de pagination de l'API, certaines tâches reviennent sur deux pages et d'autres n'apparaissent jamais",
+        "le reporting mensuel de l'équipe repose sur cette synchronisation par l'API"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0329",
+      "channel": "inapp",
+      "theme": "api_quota_raise",
+      "theme_label": "API : relever le quota journalier de requêtes de l'offre Business",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-32",
+      "account_name": "Alvéane Robotique",
+      "industry": "Robotique (robots autonomes pour entrepôts)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Élodie Marchetti",
+        "email": "elodie.marchetti@alveane-robotique.test",
+        "role": "Responsable de programme",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 40,
+      "time": "16:32",
+      "sentiment": -0.5,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "le quota de 50 000 requêtes par jour de l'offre Business est atteint avant la fin de la journée",
+        "des données manquent le lendemain matin dans les outils de pilotage, et la direction s'en aperçoit"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0330",
+      "channel": "inapp",
+      "theme": "spart_ai_slow",
+      "theme_label": "Spart AI : réponses très lentes ou qui n'aboutissent pas",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-28",
+      "account_name": "Pellicane Animation",
+      "industry": "Studio d'animation et effets visuels",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Margot Delisle",
+        "email": "margot.delisle@pellicane-animation.test",
+        "role": "Directrice de production",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 39,
+      "time": "07:45",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Spart AI",
+        "le panneau Spart AI tourne sans fin puis affiche une erreur, sans réponse"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0331",
+      "channel": "comment",
+      "theme": "search_filters",
+      "theme_label": "Recherche : filtrer par auteur, projet ou statut et enregistrer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-22",
+      "backlog_match": "BL-22",
+      "flags": [],
+      "account_id": "ACC-28",
+      "account_name": "Pellicane Animation",
+      "industry": "Studio d'animation et effets visuels",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Kevin Tran",
+        "email": "kevin.tran@pellicane-animation.test",
+        "role": "Coordinateur pipeline",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 39,
+      "time": "13:26",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "restreindre la recherche à un projet ou à un statut"
+      ],
+      "comment_on": "BL-22",
+      "comment_on_title": "Recherche : filtrer par auteur"
+    },
+    {
+      "id": "FB-0332",
+      "channel": "intake",
+      "theme": "spart_ai_team_access",
+      "theme_label": "Spart AI : ouvrir la bêta aux espaces de l'offre Team",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-31",
+      "backlog_match": "BL-31",
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Jade Perret",
+        "email": "jade.perret@cuprelle.test",
+        "role": "Ingénieure outillage et automatisation de la conception",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 39,
+      "time": "18:15",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "passer toute l'équipe à l'offre Business seulement pour essayer Spart AI coûterait trop cher"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0333",
+      "channel": "email",
+      "theme": "api_overage_billing",
+      "theme_label": "Option API étendue : dépassement facturé à tort",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-05",
+      "account_name": "Logistique Varenne",
+      "industry": "Transport et logistique",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Karim Haddad",
+        "email": "karim.haddad@varenne-logistique.test",
+        "role": "Responsable des opérations",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 38,
+      "time": "08:15",
+      "sentiment": -0.7,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "la facture porte une ligne « Dépassement API » pour des jours où le compteur de consommation était sous le quota"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0334",
+      "channel": "inapp",
+      "theme": "spart_ai_task_breakdown",
+      "theme_label": "Spart AI : transformer un compte rendu ou une grosse tâche en tâches et sous-tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Laure Bastide",
+        "email": "laure.bastide@medivelle.test",
+        "role": "Responsable qualité et affaires réglementaires",
+        "persona": "noemie",
+        "internal": false
+      },
+      "days_ago": 38,
+      "time": "10:16",
+      "sentiment": 0.3,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Spart AI",
+        "découper un compte rendu de réunion ou un cahier des charges en tâches avec Spart AI"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0335",
+      "channel": "inapp",
+      "theme": "spart_ai_language",
+      "theme_label": "Spart AI : réponses en anglais ou formats anglais pour des utilisateurs francophones",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mehdi Saïdi",
+        "email": "mehdi.saidi@medivelle.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 38,
+      "time": "16:30",
+      "sentiment": -0.4,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Spart AI",
+        "un résumé de Spart AI mélange le français et l'anglais"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0336",
+      "channel": "email",
+      "theme": "spart_ai_wrong_answers",
+      "theme_label": "Spart AI : réponses inventées ou fausses sur les projets",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 38,
+      "time": "19:19",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI cite une tâche qui n'existe pas dans le projet",
+        "quand l'information n'est pas dans le projet, Spart AI invente une réponse au lieu de dire qu'il ne la trouve pas"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0337",
+      "channel": "intake",
+      "theme": "spart_ai_project_scope",
+      "theme_label": "Spart AI : choisir les projets et les membres où l'assistant est actif",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-32",
+      "backlog_match": "BL-32",
+      "flags": [],
+      "account_id": "ACC-26",
+      "account_name": "Ostrale Paiements",
+      "industry": "Fintech (néobanque et paiements pour les entreprises)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Raphaël Kessler",
+        "email": "raphael.kessler@ostrale.test",
+        "role": "RSSI",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 37,
+      "time": "19:02",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "couper Spart AI sur les projets sensibles (données personnelles, dossiers clients, contrôles internes)"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0338",
+      "channel": "comment",
+      "theme": "discord_threads",
+      "theme_label": "Discord : un fil par tâche et le choix des événements envoyés par salon",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-35",
+      "backlog_match": "BL-35",
+      "flags": [],
+      "account_id": "ACC-40",
+      "account_name": "Fablab La Rivetière",
+      "industry": "Association (fablab)",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Rémi Gaudin",
+        "email": "remi.gaudin@fablab-rivetiere.test",
+        "role": "Animateur du fablab",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 36,
+      "time": "08:42",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "regrouper les messages d'une même tâche dans un fil Discord"
+      ],
+      "comment_on": "BL-35",
+      "comment_on_title": "Discord : un fil par tâche et choix des événements par salon"
+    },
+    {
+      "id": "FB-0339",
+      "channel": "inapp",
+      "theme": "discord_silent",
+      "theme_label": "Discord : les notifications cessent d'arriver dans les salons",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-28",
+      "account_name": "Pellicane Animation",
+      "industry": "Studio d'animation et effets visuels",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Kevin Tran",
+        "email": "kevin.tran@pellicane-animation.test",
+        "role": "Coordinateur pipeline",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 36,
+      "time": "09:47",
+      "sentiment": -0.5,
+      "urgency": 3,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Discord",
+        "les notifications cessent d'arriver dans le salon Discord au bout de quelques jours, sans message d'erreur",
+        "l'équipe ou la communauté rate des changements importants parce que rien n'arrive dans Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0340",
+      "channel": "intake",
+      "theme": "search_index_stale",
+      "theme_label": "Recherche : nouvelles tâches introuvables pendant des heures, anciens titres, tâches supprimées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-18",
+      "account_name": "Cabinet Ferlane",
+      "industry": "Expertise comptable",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Isabelle Chevalier",
+        "email": "isabelle.chevalier@cabinet-ferlane.test",
+        "role": "Expert-comptable associée",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 36,
+      "time": "19:35",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "après avoir renommé une tâche, la recherche ne la trouve plus que sous son ancien titre",
+        "l'équipe n'a pas retrouvé à temps la demande urgente d'un client ou d'un partenaire"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0341",
+      "channel": "inapp",
+      "theme": "discord_create_task",
+      "theme_label": "Discord : créer ou mettre à jour une tâche sans quitter Discord",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-16",
+      "account_name": "Plume et Pixel",
+      "industry": "Studio graphique",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Gaël Prévost",
+        "email": "gael.prevost@plume-pixel.test",
+        "role": "Directeur artistique",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 35,
+      "time": "11:56",
+      "sentiment": 0.1,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "créer une tâche Cadenza directement depuis un message Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0342",
+      "channel": "email",
+      "theme": "discord_silent",
+      "theme_label": "Discord : les notifications cessent d'arriver dans les salons",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-35",
+      "account_name": "Studio Taffetas",
+      "industry": "Motion design et post-production",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Axel Mounier",
+        "email": "axel.mounier@studio-taffetas.test",
+        "role": "Motion designer",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 35,
+      "time": "14:16",
+      "sentiment": -0.3,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Discord",
+        "il faut déconnecter puis reconnecter l'intégration Discord pour que les notifications reviennent",
+        "l'équipe ou la communauté rate des changements importants parce que rien n'arrive dans Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0343",
+      "channel": "inapp",
+      "theme": "discord_rendering",
+      "theme_label": "Discord : mentions illisibles, liens vers les tâches cassés, titres coupés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-16",
+      "account_name": "Plume et Pixel",
+      "industry": "Studio graphique",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Gaël Prévost",
+        "email": "gael.prevost@plume-pixel.test",
+        "role": "Directeur artistique",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 34,
+      "time": "07:26",
+      "sentiment": -0.3,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Discord",
+        "dans Discord, les mentions apparaissent sous forme de code illisible au lieu du nom de la personne"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0344",
+      "channel": "inapp",
+      "theme": "search_accents",
+      "theme_label": "Recherche : accents, apostrophes et majuscules mal gérés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-15",
+      "account_name": "Collectif Orée",
+      "industry": "Événementiel",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Elsa Moulin",
+        "email": "elsa.moulin@collectif-oree.test",
+        "role": "Cheffe de projet événementiel",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 34,
+      "time": "15:05",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "un mot précédé d'une apostrophe, comme « l'affiche » ou « d'équipe », n'est pas trouvé"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0345",
+      "channel": "email",
+      "theme": "api_overage_billing",
+      "theme_label": "Option API étendue : dépassement facturé à tort",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Nathan Ollivier",
+        "email": "nathan.ollivier@cuprelle.test",
+        "role": "Responsable de programme hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 33,
+      "time": "13:22",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "les requêtes refusées ou en erreur sont comptées dans le dépassement facturé"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0346",
+      "channel": "intake",
+      "theme": "discord_threads",
+      "theme_label": "Discord : un fil par tâche et le choix des événements envoyés par salon",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-35",
+      "backlog_match": "BL-35",
+      "flags": [],
+      "account_id": "ACC-31",
+      "account_name": "Classyne",
+      "industry": "Edtech (plateforme d'apprentissage en ligne)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Paul Moisan",
+        "email": "paul.moisan@classyne.test",
+        "role": "Product manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 33,
+      "time": "15:41",
+      "sentiment": 0.2,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "Discord",
+        "choisir les événements envoyés dans chaque salon Discord (statut, commentaire, mention)"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0347",
+      "channel": "inapp",
+      "theme": "spart_ai_wrong_answers",
+      "theme_label": "Spart AI : réponses inventées ou fausses sur les projets",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 32,
+      "time": "10:20",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "une réponse erronée de Spart AI a été reprise telle quelle dans un point d'avancement envoyé à la direction ou à un client",
+        "Spart AI affirme qu'une tâche est terminée alors qu'elle est encore en cours"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0348",
+      "channel": "email",
+      "theme": "api_pagination",
+      "theme_label": "API : la pagination des listes renvoie des tâches en double et en oublie d'autres",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-09",
+      "account_name": "Kinetik Sport",
+      "industry": "Distribution d'articles de sport",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Antoine Perrin",
+        "email": "antoine.perrin@kinetik-sport.test",
+        "role": "Chef de produit e-commerce",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 32,
+      "time": "11:55",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "le problème se produit quand des tâches sont modifiées pendant la lecture de la liste par l'API"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0349",
+      "channel": "intake",
+      "theme": "discord_create_task",
+      "theme_label": "Discord : créer ou mettre à jour une tâche sans quitter Discord",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-39",
+      "account_name": "Sillonaire",
+      "industry": "Drones agricoles (cartographie des parcelles)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Sabine Huet",
+        "email": "sabine.huet@sillonaire.test",
+        "role": "Cheffe de projet hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 32,
+      "time": "15:09",
+      "sentiment": 0.0,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "Discord",
+        "les demandes arrivent sur Discord et sont recopiées à la main dans Cadenza"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0350",
+      "channel": "email",
+      "theme": "api_quota_raise",
+      "theme_label": "API : relever le quota journalier de requêtes de l'offre Business",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mehdi Saïdi",
+        "email": "mehdi.saidi@medivelle.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 32,
+      "time": "18:51",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "la synchronisation de nuit avec un autre logiciel de l'entreprise s'arrête en cours de route, quota de l'API atteint"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0351",
+      "channel": "comment",
+      "theme": "api_list_filters",
+      "theme_label": "API : filtrer, trier et choisir les champs des listes de tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-34",
+      "backlog_match": "BL-34",
+      "flags": [],
+      "account_id": "ACC-09",
+      "account_name": "Kinetik Sport",
+      "industry": "Distribution d'articles de sport",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Antoine Perrin",
+        "email": "antoine.perrin@kinetik-sport.test",
+        "role": "Chef de produit e-commerce",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 32,
+      "time": "20:10",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "ne récupérer par l'API que les tâches modifiées depuis la dernière synchronisation"
+      ],
+      "comment_on": "BL-34",
+      "comment_on_title": "API : filtres, tri et choix des champs sur les listes"
+    },
+    {
+      "id": "FB-0352",
+      "channel": "email",
+      "theme": "api_overage_billing",
+      "theme_label": "Option API étendue : dépassement facturé à tort",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-26",
+      "account_name": "Ostrale Paiements",
+      "industry": "Fintech (néobanque et paiements pour les entreprises)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Samia Ouali",
+        "email": "samia.ouali@ostrale.test",
+        "role": "Directrice conformité et risques",
+        "persona": "noemie",
+        "internal": false
+      },
+      "days_ago": 31,
+      "time": "11:22",
+      "sentiment": -0.5,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "le détail par jour du dépassement sur la facture ne correspond pas au compteur de l'administration",
+        "le service comptable bloque le paiement de la facture tant qu'elle n'est pas corrigée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0353",
+      "channel": "intake",
+      "theme": "search_attachments",
+      "theme_label": "Recherche : retrouver une pièce jointe par son nom ou son contenu",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-18",
+      "account_name": "Cabinet Ferlane",
+      "industry": "Expertise comptable",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Isabelle Chevalier",
+        "email": "isabelle.chevalier@cabinet-ferlane.test",
+        "role": "Expert-comptable associée",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 31,
+      "time": "12:01",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "retrouver une pièce jointe par son nom de fichier"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0354",
+      "channel": "inapp",
+      "theme": "api_quota_raise",
+      "theme_label": "API : relever le quota journalier de requêtes de l'offre Business",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-05",
+      "account_name": "Logistique Varenne",
+      "industry": "Transport et logistique",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Léa Fontaine",
+        "email": "lea.fontaine@varenne-logistique.test",
+        "role": "Coordinatrice des tournées",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 31,
+      "time": "21:47",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "un quota séparé par intégration, pour qu'un script trop gourmand ne bloque pas les autres"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0355",
+      "channel": "comment",
+      "theme": "api_list_filters",
+      "theme_label": "API : filtrer, trier et choisir les champs des listes de tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-34",
+      "backlog_match": "BL-34",
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mehdi Saïdi",
+        "email": "mehdi.saidi@medivelle.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 30,
+      "time": "19:16",
+      "sentiment": 0.0,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "choisir les champs renvoyés par l'API pour alléger les réponses"
+      ],
+      "comment_on": "BL-34",
+      "comment_on_title": "API : filtres, tri et choix des champs sur les listes"
+    },
+    {
+      "id": "FB-0356",
+      "channel": "inapp",
+      "theme": "discord_rendering",
+      "theme_label": "Discord : mentions illisibles, liens vers les tâches cassés, titres coupés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-25",
+      "account_name": "Pépinière Lisière",
+      "industry": "Incubateur",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Bastien Colin",
+        "email": "bastien.colin@pepiniere-lisiere.test",
+        "role": "Chargé d'accompagnement",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 30,
+      "time": "21:32",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Discord",
+        "le lien vers la tâche dans le message Discord ouvre une page introuvable"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0357",
+      "channel": "email",
+      "theme": "discord_silent",
+      "theme_label": "Discord : les notifications cessent d'arriver dans les salons",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-39",
+      "account_name": "Sillonaire",
+      "industry": "Drones agricoles (cartographie des parcelles)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Sabine Huet",
+        "email": "sabine.huet@sillonaire.test",
+        "role": "Cheffe de projet hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 28,
+      "time": "10:39",
+      "sentiment": -0.3,
+      "urgency": 3,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "Discord",
+        "seuls les messages d'un des projets reliés arrivent sur Discord, les autres salons restent muets",
+        "l'équipe ou la communauté rate des changements importants parce que rien n'arrive dans Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0358",
+      "channel": "inapp",
+      "theme": "api_pagination",
+      "theme_label": "API : la pagination des listes renvoie des tâches en double et en oublie d'autres",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-05",
+      "account_name": "Logistique Varenne",
+      "industry": "Transport et logistique",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Léa Fontaine",
+        "email": "lea.fontaine@varenne-logistique.test",
+        "role": "Coordinatrice des tournées",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 28,
+      "time": "15:34",
+      "sentiment": -0.5,
+      "urgency": 3,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "des tâches manquent dans l'outil qui se synchronise avec Cadenza par l'API",
+        "le reporting mensuel de l'équipe repose sur cette synchronisation par l'API"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0359",
+      "channel": "intake",
+      "theme": "discord_rendering",
+      "theme_label": "Discord : mentions illisibles, liens vers les tâches cassés, titres coupés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-34",
+      "account_name": "Oscilaine Instruments",
+      "industry": "Instruments de musique électroniques (synthétiseurs et modules Eurorack)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Tristan Le Bihan",
+        "email": "tristan.lebihan@oscilaine.test",
+        "role": "Cofondateur et responsable hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 27,
+      "time": "09:18",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "dans les messages Discord, les titres de tâche longs sont coupés au milieu d'un mot"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0360",
+      "channel": "email",
+      "theme": "spart_ai_team_access",
+      "theme_label": "Spart AI : ouvrir la bêta aux espaces de l'offre Team",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-31",
+      "backlog_match": "BL-31",
+      "flags": [],
+      "account_id": "ACC-36",
+      "account_name": "Lyrelle Doublage",
+      "industry": "Doublage et sous-titrage (localisation audiovisuelle)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Rachida Mansour",
+        "email": "rachida.mansour@lyrelle-doublage.test",
+        "role": "Cheffe de projet localisation",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 27,
+      "time": "15:59",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "pouvoir résumer les tâches et rédiger les descriptions avec Spart AI dans l'offre Team"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0361",
+      "channel": "intake",
+      "theme": "spart_ai_task_breakdown",
+      "theme_label": "Spart AI : transformer un compte rendu ou une grosse tâche en tâches et sous-tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 27,
+      "time": "18:05",
+      "sentiment": 0.0,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "proposer des sous-tâches pour découper une grosse tâche"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0362",
+      "channel": "email",
+      "theme": "search_attachments",
+      "theme_label": "Recherche : retrouver une pièce jointe par son nom ou son contenu",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-13",
+      "account_name": "Atelier Sarrasin",
+      "industry": "Architecture",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Vincent Arnaud",
+        "email": "vincent.arnaud@atelier-sarrasin.test",
+        "role": "Architecte associé",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 26,
+      "time": "09:18",
+      "sentiment": -0.3,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "aujourd'hui on recopie les mots-clés du document dans la description de la tâche"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0363",
+      "channel": "intake",
+      "theme": "api_pagination",
+      "theme_label": "API : la pagination des listes renvoie des tâches en double et en oublie d'autres",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 26,
+      "time": "13:12",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "le reporting mensuel de l'équipe repose sur cette synchronisation par l'API"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0364",
+      "channel": "email",
+      "theme": "api_list_filters",
+      "theme_label": "API : filtrer, trier et choisir les champs des listes de tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-34",
+      "backlog_match": "BL-34",
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 26,
+      "time": "18:36",
+      "sentiment": 0.0,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "trier les tâches renvoyées par l'API par échéance ou par date de mise à jour"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0365",
+      "channel": "intake",
+      "theme": "search_accents",
+      "theme_label": "Recherche : accents, apostrophes et majuscules mal gérés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-22",
+      "account_name": "Agence Hélianthe",
+      "industry": "Relations presse",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Chloé Dumas",
+        "email": "chloe.dumas@agence-helianthe.test",
+        "role": "Consultante RP senior",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 25,
+      "time": "08:58",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "les résultats changent selon qu'on tape une majuscule ou non"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0366",
+      "channel": "intake",
+      "theme": "search_filters",
+      "theme_label": "Recherche : filtrer par auteur, projet ou statut et enregistrer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-22",
+      "backlog_match": "BL-22",
+      "flags": [],
+      "account_id": "ACC-10",
+      "account_name": "Fondation Ardéa",
+      "industry": "Associatif",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Nathalie Girard",
+        "email": "nathalie.girard@fondation-ardea.test",
+        "role": "Coordinatrice de programmes",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 25,
+      "time": "12:41",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "enregistrer une recherche fréquente pour la relancer en un clic"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0367",
+      "channel": "inapp",
+      "theme": "spart_ai_slow",
+      "theme_label": "Spart AI : réponses très lentes ou qui n'aboutissent pas",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-29",
+      "account_name": "Lunaroc Games",
+      "industry": "Studio de jeux vidéo",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Jérémy Faucher",
+        "email": "jeremy.faucher@lunaroc-games.test",
+        "role": "Producteur",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 25,
+      "time": "13:02",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Spart AI",
+        "le résumé d'une tâche qui a un long fil de commentaires n'aboutit jamais"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0368",
+      "channel": "intake",
+      "theme": "api_quota_raise",
+      "theme_label": "API : relever le quota journalier de requêtes de l'offre Business",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 24,
+      "time": "08:15",
+      "sentiment": -0.1,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "l'option API étendue fait payer le dépassement, alors qu'il faudrait un quota journalier plus élevé dans l'offre",
+        "des données manquent le lendemain matin dans les outils de pilotage, et la direction s'en aperçoit"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0369",
+      "channel": "intake",
+      "theme": "api_overage_billing",
+      "theme_label": "Option API étendue : dépassement facturé à tort",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Aurélie Fontanel",
+        "email": "aurelie.fontanel@couvrance.test",
+        "role": "Responsable conformité",
+        "persona": "noemie",
+        "internal": false
+      },
+      "days_ago": 24,
+      "time": "08:48",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "la ligne « Option API étendue » apparaît deux fois sur la même facture",
+        "le service comptable bloque le paiement de la facture tant qu'elle n'est pas corrigée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0370",
+      "channel": "intake",
+      "theme": "spart_ai_wrong_answers",
+      "theme_label": "Spart AI : réponses inventées ou fausses sur les projets",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-06",
+      "account_name": "Éditions Pivoine",
+      "industry": "Édition",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mathilde Garnier",
+        "email": "mathilde.garnier@editions-pivoine.test",
+        "role": "Responsable de fabrication",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 24,
+      "time": "15:12",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "le résumé d'une tâche par Spart AI attribue un commentaire à la mauvaise personne",
+        "Spart AI cite une tâche qui n'existe pas dans le projet"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0371",
+      "channel": "intake",
+      "theme": "spart_ai_language",
+      "theme_label": "Spart AI : réponses en anglais ou formats anglais pour des utilisateurs francophones",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-10",
+      "account_name": "Fondation Ardéa",
+      "industry": "Associatif",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Nathalie Girard",
+        "email": "nathalie.girard@fondation-ardea.test",
+        "role": "Coordinatrice de programmes",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 24,
+      "time": "16:35",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "les échéances suggérées par Spart AI s'affichent au format de date anglais, le mois avant le jour"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0372",
+      "channel": "email",
+      "theme": "spart_ai_project_scope",
+      "theme_label": "Spart AI : choisir les projets et les membres où l'assistant est actif",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-32",
+      "backlog_match": "BL-32",
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Aurélie Fontanel",
+        "email": "aurelie.fontanel@couvrance.test",
+        "role": "Responsable conformité",
+        "persona": "noemie",
+        "internal": false
+      },
+      "days_ago": 24,
+      "time": "16:41",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "choisir quels membres ou quelles équipes ont le droit d'utiliser Spart AI"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0373",
+      "channel": "inapp",
+      "theme": "search_index_stale",
+      "theme_label": "Recherche : nouvelles tâches introuvables pendant des heures, anciens titres, tâches supprimées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-03",
+      "account_name": "Médiapôle Lumen",
+      "industry": "Médias",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Agathe Morin",
+        "email": "agathe.morin@lumen-media.test",
+        "role": "Responsable outils collaboratifs",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 23,
+      "time": "09:02",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "des tâches supprimées apparaissent encore dans les résultats de recherche",
+        "l'équipe n'a pas retrouvé à temps la demande urgente d'un client ou d'un partenaire"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0374",
+      "channel": "intake",
+      "theme": "discord_create_task",
+      "theme_label": "Discord : créer ou mettre à jour une tâche sans quitter Discord",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-24",
+      "account_name": "Institut Montaigu Formation",
+      "industry": "Formation professionnelle",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Florence Blanc",
+        "email": "florence.blanc@montaigu-formation.test",
+        "role": "Responsable pédagogique",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 23,
+      "time": "12:54",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Discord",
+        "changer le statut d'une tâche sans quitter Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0375",
+      "channel": "intake",
+      "theme": "discord_silent",
+      "theme_label": "Discord : les notifications cessent d'arriver dans les salons",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-34",
+      "account_name": "Oscilaine Instruments",
+      "industry": "Instruments de musique électroniques (synthétiseurs et modules Eurorack)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Tristan Le Bihan",
+        "email": "tristan.lebihan@oscilaine.test",
+        "role": "Cofondateur et responsable hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 22,
+      "time": "08:51",
+      "sentiment": -0.4,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "l'équipe ou la communauté rate des changements importants parce que rien n'arrive dans Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0376",
+      "channel": "comment",
+      "theme": "discord_threads",
+      "theme_label": "Discord : un fil par tâche et le choix des événements envoyés par salon",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-35",
+      "backlog_match": "BL-35",
+      "flags": [],
+      "account_id": "ACC-28",
+      "account_name": "Pellicane Animation",
+      "industry": "Studio d'animation et effets visuels",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Kevin Tran",
+        "email": "kevin.tran@pellicane-animation.test",
+        "role": "Coordinateur pipeline",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 21,
+      "time": "19:51",
+      "sentiment": 0.2,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "le salon Discord reçoit tous les événements du projet et devient difficile à suivre"
+      ],
+      "comment_on": "BL-35",
+      "comment_on_title": "Discord : un fil par tâche et choix des événements par salon"
+    },
+    {
+      "id": "FB-0377",
+      "channel": "email",
+      "theme": "export_task_pdf_layout",
+      "theme_label": "Export PDF d'une tâche : description coupée, images absentes, commentaires dans le désordre",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-19",
+      "account_name": "Volterre Solaire",
+      "industry": "Installation de panneaux solaires",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Romain Castel",
+        "email": "romain.castel@volterre-solaire.test",
+        "role": "Chef d'équipe pose",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 20,
+      "time": "07:13",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "dans le PDF d'une tâche, une longue description est coupée en bas de page"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0378",
+      "channel": "email",
+      "theme": "mcp_action_tools",
+      "theme_label": "Serveur MCP : permettre à l'assistant de commenter et de lancer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Jade Perret",
+        "email": "jade.perret@cuprelle.test",
+        "role": "Ingénieure outillage et automatisation de la conception",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 20,
+      "time": "14:58",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "l'assistant IA ne peut pas publier de commentaire sur une tâche par le serveur MCP"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0379",
+      "channel": "email",
+      "theme": "mcp_2fa_connection",
+      "theme_label": "Serveur MCP : connexion de l'assistant refusée quand la double authentification est obligatoire",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 20,
+      "time": "15:05",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "depuis que la double authentification est obligatoire dans l'espace, la connexion de l'assistant IA au serveur MCP échoue"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0380",
+      "channel": "intake",
+      "theme": "spart_ai_slow",
+      "theme_label": "Spart AI : réponses très lentes ou qui n'aboutissent pas",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-32",
+      "account_name": "Alvéane Robotique",
+      "industry": "Robotique (robots autonomes pour entrepôts)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Élodie Marchetti",
+        "email": "elodie.marchetti@alveane-robotique.test",
+        "role": "Responsable de programme",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 20,
+      "time": "17:15",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI met plusieurs minutes à répondre sur les gros projets"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0381",
+      "channel": "intake",
+      "theme": "api_list_filters",
+      "theme_label": "API : filtrer, trier et choisir les champs des listes de tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-34",
+      "backlog_match": "BL-34",
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Jade Perret",
+        "email": "jade.perret@cuprelle.test",
+        "role": "Ingénieure outillage et automatisation de la conception",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "08:29",
+      "sentiment": 0.1,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "chaque synchronisation relit toutes les tâches du projet et consomme une bonne part du quota journalier de l'API"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0382",
+      "channel": "intake",
+      "theme": "api_quota_raise",
+      "theme_label": "API : relever le quota journalier de requêtes de l'offre Business",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "08:41",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "des données manquent le lendemain matin dans les outils de pilotage, et la direction s'en aperçoit"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0383",
+      "channel": "email",
+      "theme": "search_index_stale",
+      "theme_label": "Recherche : nouvelles tâches introuvables pendant des heures, anciens titres, tâches supprimées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-07",
+      "account_name": "Altimance Conseil",
+      "industry": "Conseil",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Olivier Chauvin",
+        "email": "olivier.chauvin@altimance.test",
+        "role": "Manager de mission",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "09:42",
+      "sentiment": -0.7,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "l'équipe n'a pas retrouvé à temps la demande urgente d'un client ou d'un partenaire"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0384",
+      "channel": "intake",
+      "theme": "automation_due_date_triggers",
+      "theme_label": "Automatisations : déclencheurs sur les échéances et règles communes à tous les projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-10",
+      "account_name": "Fondation Ardéa",
+      "industry": "Associatif",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Nathalie Girard",
+        "email": "nathalie.girard@fondation-ardea.test",
+        "role": "Coordinatrice de programmes",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "10:04",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "déclencher une automatisation quand une échéance approche ou est dépassée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0385",
+      "channel": "email",
+      "theme": "spart_ai_wrong_answers",
+      "theme_label": "Spart AI : réponses inventées ou fausses sur les projets",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-07",
+      "account_name": "Altimance Conseil",
+      "industry": "Conseil",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Olivier Chauvin",
+        "email": "olivier.chauvin@altimance.test",
+        "role": "Manager de mission",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "16:30",
+      "sentiment": -0.7,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "quand l'information n'est pas dans le projet, Spart AI invente une réponse au lieu de dire qu'il ne la trouve pas",
+        "une réponse erronée de Spart AI a été reprise telle quelle dans un point d'avancement envoyé à la direction ou à un client"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0386",
+      "channel": "comment",
+      "theme": "mcp_read_tools",
+      "theme_label": "Serveur MCP : laisser l'assistant lire les sprints, le backlog et l'avancement des projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-33",
+      "backlog_match": "BL-33",
+      "flags": [],
+      "account_id": "ACC-29",
+      "account_name": "Lunaroc Games",
+      "industry": "Studio de jeux vidéo",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Anaïs Roche",
+        "email": "anais.roche@lunaroc-games.test",
+        "role": "Lead outils et build",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "17:12",
+      "sentiment": 0.2,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "l'assistant IA ne peut pas lire le contenu ni l'état du sprint en cours par le serveur MCP"
+      ],
+      "comment_on": "BL-33",
+      "comment_on_title": "Serveur MCP : lire les sprints, le backlog et l'avancement des projets"
+    },
+    {
+      "id": "FB-0387",
+      "channel": "intake",
+      "theme": "spart_ai_task_breakdown",
+      "theme_label": "Spart AI : transformer un compte rendu ou une grosse tâche en tâches et sous-tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-08",
+      "account_name": "Oriel Habitat",
+      "industry": "Immobilier et BTP",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Julie Marchand",
+        "email": "julie.marchand@oriel-habitat.test",
+        "role": "Conductrice de travaux",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "18:48",
+      "sentiment": 0.3,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI ne crée pas de tâches, il faut recopier ses propositions à la main"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0388",
+      "channel": "intake",
+      "theme": "mcp_update_overwrites",
+      "theme_label": "Serveur MCP : une mise à jour par l'assistant efface la description, les responsables ou les étiquettes",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 19,
+      "time": "19:27",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "quand l'assistant IA met à jour une tâche par le serveur MCP, la description existante est effacée et remplacée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0389",
+      "channel": "intake",
+      "theme": "export_project_pdf",
+      "theme_label": "Exporter un projet entier, tâches et commentaires, en un seul document PDF",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-32",
+      "account_name": "Alvéane Robotique",
+      "industry": "Robotique (robots autonomes pour entrepôts)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Élodie Marchetti",
+        "email": "elodie.marchetti@alveane-robotique.test",
+        "role": "Responsable de programme",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "08:21",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "exporter un projet entier, toutes ses tâches avec leur description et leurs commentaires, en un seul document PDF"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0390",
+      "channel": "comment",
+      "theme": "mcp_read_tools",
+      "theme_label": "Serveur MCP : laisser l'assistant lire les sprints, le backlog et l'avancement des projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-33",
+      "backlog_match": "BL-33",
+      "flags": [],
+      "account_id": "ACC-31",
+      "account_name": "Classyne",
+      "industry": "Edtech (plateforme d'apprentissage en ligne)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Paul Moisan",
+        "email": "paul.moisan@classyne.test",
+        "role": "Product manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "10:45",
+      "sentiment": 0.1,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "demander à l'assistant ce qu'il reste dans le backlog priorisé"
+      ],
+      "comment_on": "BL-33",
+      "comment_on_title": "Serveur MCP : lire les sprints, le backlog et l'avancement des projets"
+    },
+    {
+      "id": "FB-0391",
+      "channel": "intake",
+      "theme": "discord_silent",
+      "theme_label": "Discord : les notifications cessent d'arriver dans les salons",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-31",
+      "account_name": "Classyne",
+      "industry": "Edtech (plateforme d'apprentissage en ligne)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Lucie Ternant",
+        "email": "lucie.ternant@classyne.test",
+        "role": "Responsable des contenus pédagogiques",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "13:58",
+      "sentiment": -0.7,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "Discord",
+        "les notifications cessent d'arriver dans le salon Discord au bout de quelques jours, sans message d'erreur"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0392",
+      "channel": "intake",
+      "theme": "export_markdown_broken",
+      "theme_label": "Export Markdown d'un projet : mise en forme cassée, liens morts, fichier vide",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-40",
+      "account_name": "Fablab La Rivetière",
+      "industry": "Association (fablab)",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Rémi Gaudin",
+        "email": "remi.gaudin@fablab-rivetiere.test",
+        "role": "Animateur du fablab",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "15:15",
+      "sentiment": -0.3,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "dans l'export Markdown, les cases à cocher et les tableaux des descriptions arrivent cassés"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0393",
+      "channel": "intake",
+      "theme": "search_attachments",
+      "theme_label": "Recherche : retrouver une pièce jointe par son nom ou son contenu",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-06",
+      "account_name": "Éditions Pivoine",
+      "industry": "Édition",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mathilde Garnier",
+        "email": "mathilde.garnier@editions-pivoine.test",
+        "role": "Responsable de fabrication",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "15:26",
+      "sentiment": 0.1,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "retrouver un document joint à une tâche en cherchant un mot de son contenu"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0394",
+      "channel": "inapp",
+      "theme": "portal_private_leak",
+      "theme_label": "Portail client : tâches non partagées et commentaires internes visibles par le client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-14",
+      "account_name": "Nuance Digitale",
+      "industry": "Agence web",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Camille Bertin",
+        "email": "camille.bertin@nuance-digitale.test",
+        "role": "Cheffe de projet digital",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "16:01",
+      "sentiment": -0.8,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "le portail client affiche des tâches qui n'ont pas été cochées « Visible dans le portail »"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0395",
+      "channel": "intake",
+      "theme": "automation_double_run",
+      "theme_label": "Automatisations : actions exécutées deux fois ou en boucle, e-mails répétés au client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-07",
+      "account_name": "Altimance Conseil",
+      "industry": "Conseil",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Olivier Chauvin",
+        "email": "olivier.chauvin@altimance.test",
+        "role": "Manager de mission",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 18,
+      "time": "19:22",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "une automatisation qui envoie un e-mail au client quand une tâche passe en Terminé l'envoie deux fois"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0396",
+      "channel": "intake",
+      "theme": "mcp_update_overwrites",
+      "theme_label": "Serveur MCP : une mise à jour par l'assistant efface la description, les responsables ou les étiquettes",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 17,
+      "time": "11:16",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "après une mise à jour par l'assistant, les responsables et les étiquettes qu'il n'a pas mentionnés disparaissent de la tâche"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0397",
+      "channel": "inapp",
+      "theme": "mcp_2fa_connection",
+      "theme_label": "Serveur MCP : connexion de l'assistant refusée quand la double authentification est obligatoire",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-02",
+      "account_name": "Banque Orvane",
+      "industry": "Banque et assurance",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Stéphane Royer",
+        "email": "stephane.royer@orvane.test",
+        "role": "RSSI",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 17,
+      "time": "11:32",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "le code de double authentification n'est jamais demandé pendant la connexion, qui se termine par un refus"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0398",
+      "channel": "email",
+      "theme": "export_markdown_broken",
+      "theme_label": "Export Markdown d'un projet : mise en forme cassée, liens morts, fichier vide",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-31",
+      "account_name": "Classyne",
+      "industry": "Edtech (plateforme d'apprentissage en ligne)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Paul Moisan",
+        "email": "paul.moisan@classyne.test",
+        "role": "Product manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 17,
+      "time": "12:11",
+      "sentiment": -0.3,
+      "urgency": 3,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "dans l'export Markdown, les liens vers d'autres tâches pointent vers des adresses qui ne fonctionnent pas",
+        "la documentation publiée à partir de l'export Markdown est fausse ou incomplète"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0399",
+      "channel": "comment",
+      "theme": "portal_client_feedback",
+      "theme_label": "Portail client : laisser le client valider les livrables et commenter",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-30",
+      "backlog_match": "BL-30",
+      "flags": [],
+      "account_id": "ACC-11",
+      "account_name": "Studio Brindille",
+      "industry": "Agence de design",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Pauline Mercadier",
+        "email": "pauline.mercadier@studio-brindille.test",
+        "role": "Cheffe de projet",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 17,
+      "time": "12:48",
+      "sentiment": 0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "le client doit pouvoir valider un livrable directement dans le portail"
+      ],
+      "comment_on": "BL-30",
+      "comment_on_title": "Portail client : validation des livrables et commentaires du client"
+    },
+    {
+      "id": "FB-0400",
+      "channel": "intake",
+      "theme": "export_task_pdf_layout",
+      "theme_label": "Export PDF d'une tâche : description coupée, images absentes, commentaires dans le désordre",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 17,
+      "time": "14:20",
+      "sentiment": -0.4,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "les images collées dans la description d'une tâche n'apparaissent pas dans son PDF"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0401",
+      "channel": "email",
+      "theme": "api_list_filters",
+      "theme_label": "API : filtrer, trier et choisir les champs des listes de tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-34",
+      "backlog_match": "BL-34",
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 17,
+      "time": "19:15",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "filtrer la liste des tâches de l'API par statut, responsable ou date de mise à jour"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0402",
+      "channel": "intake",
+      "theme": "mcp_action_tools",
+      "theme_label": "Serveur MCP : permettre à l'assistant de commenter et de lancer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mehdi Saïdi",
+        "email": "mehdi.saidi@medivelle.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "08:03",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "lancer une recherche plein texte dans tout l'espace de travail depuis l'assistant"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0403",
+      "channel": "comment",
+      "theme": "discord_create_task",
+      "theme_label": "Discord : créer ou mettre à jour une tâche sans quitter Discord",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-40",
+      "account_name": "Fablab La Rivetière",
+      "industry": "Association (fablab)",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Rémi Gaudin",
+        "email": "remi.gaudin@fablab-rivetiere.test",
+        "role": "Animateur du fablab",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "09:43",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "créer une tâche Cadenza directement depuis un message Discord"
+      ],
+      "comment_on": "BL-35",
+      "comment_on_title": "Discord : un fil par tâche et choix des événements par salon"
+    },
+    {
+      "id": "FB-0404",
+      "channel": "email",
+      "theme": "api_overage_billing",
+      "theme_label": "Option API étendue : dépassement facturé à tort",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-09",
+      "account_name": "Kinetik Sport",
+      "industry": "Distribution d'articles de sport",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Antoine Perrin",
+        "email": "antoine.perrin@kinetik-sport.test",
+        "role": "Chef de produit e-commerce",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "10:13",
+      "sentiment": -0.8,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "le service comptable bloque le paiement de la facture tant qu'elle n'est pas corrigée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0405",
+      "channel": "email",
+      "theme": "search_filters",
+      "theme_label": "Recherche : filtrer par auteur, projet ou statut et enregistrer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-22",
+      "backlog_match": "BL-22",
+      "flags": [],
+      "account_id": "ACC-07",
+      "account_name": "Altimance Conseil",
+      "industry": "Conseil",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Olivier Chauvin",
+        "email": "olivier.chauvin@altimance.test",
+        "role": "Manager de mission",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "12:11",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "filtrer les résultats de recherche par auteur"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0406",
+      "channel": "intake",
+      "theme": "mcp_read_tools",
+      "theme_label": "Serveur MCP : laisser l'assistant lire les sprints, le backlog et l'avancement des projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-33",
+      "backlog_match": "BL-33",
+      "flags": [],
+      "account_id": "ACC-34",
+      "account_name": "Oscilaine Instruments",
+      "industry": "Instruments de musique électroniques (synthétiseurs et modules Eurorack)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Tristan Le Bihan",
+        "email": "tristan.lebihan@oscilaine.test",
+        "role": "Cofondateur et responsable hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "13:57",
+      "sentiment": 0.0,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "lire l'avancement d'un projet tel qu'il apparaît dans les tableaux de bord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0407",
+      "channel": "intake",
+      "theme": "mcp_update_overwrites",
+      "theme_label": "Serveur MCP : une mise à jour par l'assistant efface la description, les responsables ou les étiquettes",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "14:19",
+      "sentiment": -0.8,
+      "urgency": 3,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "serveur MCP",
+        "des descriptions détaillées ont été perdues sans moyen de les retrouver, et l'équipe a dû couper l'accès de l'assistant"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0408",
+      "channel": "email",
+      "theme": "portal_client_feedback",
+      "theme_label": "Portail client : laisser le client valider les livrables et commenter",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-30",
+      "backlog_match": "BL-30",
+      "flags": [],
+      "account_id": "ACC-15",
+      "account_name": "Collectif Orée",
+      "industry": "Événementiel",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Elsa Moulin",
+        "email": "elsa.moulin@collectif-oree.test",
+        "role": "Cheffe de projet événementiel",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "15:17",
+      "sentiment": 0.2,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "laisser le client commenter une tâche visible dans le portail"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0409",
+      "channel": "email",
+      "theme": "automation_double_run",
+      "theme_label": "Automatisations : actions exécutées deux fois ou en boucle, e-mails répétés au client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-03",
+      "account_name": "Médiapôle Lumen",
+      "industry": "Médias",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Agathe Morin",
+        "email": "agathe.morin@lumen-media.test",
+        "role": "Responsable outils collaboratifs",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "16:23",
+      "sentiment": -0.8,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "deux automatisations se déclenchent l'une l'autre et la tâche fait des allers-retours entre deux colonnes"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0410",
+      "channel": "email",
+      "theme": "spart_ai_team_access",
+      "theme_label": "Spart AI : ouvrir la bêta aux espaces de l'offre Team",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-31",
+      "backlog_match": "BL-31",
+      "flags": [],
+      "account_id": "ACC-35",
+      "account_name": "Studio Taffetas",
+      "industry": "Motion design et post-production",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Lison Carré",
+        "email": "lison.carre@studio-taffetas.test",
+        "role": "Productrice",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "17:29",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI est réservé aux offres Business et Enterprise alors que l'espace est en offre Team"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0411",
+      "channel": "intake",
+      "theme": "portal_private_leak",
+      "theme_label": "Portail client : tâches non partagées et commentaires internes visibles par le client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-33",
+      "account_name": "Arvelle Numérique",
+      "industry": "Secteur public (opérateur numérique mutualisé des communes)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Gérald Picard",
+        "email": "gerald.picard@arvelle-numerique.test",
+        "role": "Responsable de la sécurité des systèmes d'information",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "18:06",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "les commentaires internes d'une tâche sont visibles par le client dans le portail"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0412",
+      "channel": "email",
+      "theme": "export_project_pdf",
+      "theme_label": "Exporter un projet entier, tâches et commentaires, en un seul document PDF",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Nadège Poulain",
+        "email": "nadege.poulain@ferronde.test",
+        "role": "Responsable PMO",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 16,
+      "time": "19:25",
+      "sentiment": -0.3,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "aujourd'hui il faut exporter les tâches une à une en PDF puis assembler les fichiers"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0413",
+      "channel": "intake",
+      "theme": "export_markdown_broken",
+      "theme_label": "Export Markdown d'un projet : mise en forme cassée, liens morts, fichier vide",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-14",
+      "account_name": "Nuance Digitale",
+      "industry": "Agence web",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Camille Bertin",
+        "email": "camille.bertin@nuance-digitale.test",
+        "role": "Cheffe de projet digital",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 15,
+      "time": "09:32",
+      "sentiment": -0.6,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "l'export Markdown d'un gros projet produit un fichier vide"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0414",
+      "channel": "intake",
+      "theme": "api_quota_raise",
+      "theme_label": "API : relever le quota journalier de requêtes de l'offre Business",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-09",
+      "account_name": "Kinetik Sport",
+      "industry": "Distribution d'articles de sport",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Antoine Perrin",
+        "email": "antoine.perrin@kinetik-sport.test",
+        "role": "Chef de produit e-commerce",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 15,
+      "time": "11:49",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "le quota de 50 000 requêtes par jour de l'offre Business est atteint avant la fin de la journée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0415",
+      "channel": "comment",
+      "theme": "spart_ai_project_scope",
+      "theme_label": "Spart AI : choisir les projets et les membres où l'assistant est actif",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-32",
+      "backlog_match": "BL-32",
+      "flags": [],
+      "account_id": "ACC-04",
+      "account_name": "Réseau Clinalys",
+      "industry": "Santé",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Patrick Delcourt",
+        "email": "patrick.delcourt@clinalys.test",
+        "role": "Directeur des systèmes d'information",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 15,
+      "time": "12:10",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "le comité des risques refuse d'activer Spart AI tant qu'on ne peut pas l'exclure de certains projets"
+      ],
+      "comment_on": "BL-32",
+      "comment_on_title": "Spart AI : activer ou désactiver l'assistant par projet"
+    },
+    {
+      "id": "FB-0416",
+      "channel": "inapp",
+      "theme": "discord_rendering",
+      "theme_label": "Discord : mentions illisibles, liens vers les tâches cassés, titres coupés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-39",
+      "account_name": "Sillonaire",
+      "industry": "Drones agricoles (cartographie des parcelles)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Quentin Ferrand",
+        "email": "quentin.ferrand@sillonaire.test",
+        "role": "Responsable des opérations terrain",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 15,
+      "time": "17:53",
+      "sentiment": -0.3,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Discord",
+        "dans Discord, les mentions apparaissent sous forme de code illisible au lieu du nom de la personne"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0417",
+      "channel": "intake",
+      "theme": "api_pagination",
+      "theme_label": "API : la pagination des listes renvoie des tâches en double et en oublie d'autres",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "10:14",
+      "sentiment": -0.7,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "en suivant le curseur de pagination de l'API, certaines tâches reviennent sur deux pages et d'autres n'apparaissent jamais",
+        "le reporting mensuel de l'équipe repose sur cette synchronisation par l'API"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0418",
+      "channel": "inapp",
+      "theme": "search_accents",
+      "theme_label": "Recherche : accents, apostrophes et majuscules mal gérés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-20",
+      "account_name": "Les Ateliers Kaori",
+      "industry": "Artisanat",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Aiko Lefebvre",
+        "email": "aiko.lefebvre@ateliers-kaori.test",
+        "role": "Fondatrice",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "11:10",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "chercher un mot sans accent ne trouve pas les tâches où il est écrit avec son accent"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0419",
+      "channel": "email",
+      "theme": "mcp_update_overwrites",
+      "theme_label": "Serveur MCP : une mise à jour par l'assistant efface la description, les responsables ou les étiquettes",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mehdi Saïdi",
+        "email": "mehdi.saidi@medivelle.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "12:32",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "quand l'assistant IA met à jour une tâche par le serveur MCP, la description existante est effacée et remplacée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0420",
+      "channel": "email",
+      "theme": "export_project_pdf",
+      "theme_label": "Exporter un projet entier, tâches et commentaires, en un seul document PDF",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "13:13",
+      "sentiment": -0.2,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "l'export Markdown ne convient pas, il ne contient pas les commentaires",
+        "un dossier de fin de projet complet doit être archivé et remis à la réception d'un ouvrage ou d'une installation"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0421",
+      "channel": "email",
+      "theme": "spart_ai_wrong_answers",
+      "theme_label": "Spart AI : réponses inventées ou fausses sur les projets",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-03",
+      "account_name": "Médiapôle Lumen",
+      "industry": "Médias",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Agathe Morin",
+        "email": "agathe.morin@lumen-media.test",
+        "role": "Responsable outils collaboratifs",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "13:59",
+      "sentiment": -0.3,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI affirme qu'une tâche est terminée alors qu'elle est encore en cours",
+        "le résumé d'une tâche par Spart AI attribue un commentaire à la mauvaise personne",
+        "une réponse erronée de Spart AI a été reprise telle quelle dans un point d'avancement envoyé à la direction ou à un client"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0422",
+      "channel": "email",
+      "theme": "spart_ai_language",
+      "theme_label": "Spart AI : réponses en anglais ou formats anglais pour des utilisateurs francophones",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-33",
+      "account_name": "Arvelle Numérique",
+      "industry": "Secteur public (opérateur numérique mutualisé des communes)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Martine Lebrun",
+        "email": "martine.lebrun@arvelle-numerique.test",
+        "role": "Directrice de projets",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "14:51",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI répond en anglais à une question posée en français"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0423",
+      "channel": "email",
+      "theme": "export_task_pdf_layout",
+      "theme_label": "Export PDF d'une tâche : description coupée, images absentes, commentaires dans le désordre",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-08",
+      "account_name": "Oriel Habitat",
+      "industry": "Immobilier et BTP",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thierry Roussel",
+        "email": "thierry.roussel@oriel-habitat.test",
+        "role": "Directeur technique",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "15:31",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "dans le PDF d'une tâche, les commentaires ne sont pas dans l'ordre chronologique"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0424",
+      "channel": "intake",
+      "theme": "mcp_read_tools",
+      "theme_label": "Serveur MCP : laisser l'assistant lire les sprints, le backlog et l'avancement des projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-33",
+      "backlog_match": "BL-33",
+      "flags": [],
+      "account_id": "ACC-32",
+      "account_name": "Alvéane Robotique",
+      "industry": "Robotique (robots autonomes pour entrepôts)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Élodie Marchetti",
+        "email": "elodie.marchetti@alveane-robotique.test",
+        "role": "Responsable de programme",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "15:51",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "la vélocité des derniers sprints n'est pas accessible à l'assistant"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0425",
+      "channel": "intake",
+      "theme": "mcp_2fa_connection",
+      "theme_label": "Serveur MCP : connexion de l'assistant refusée quand la double authentification est obligatoire",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-26",
+      "account_name": "Ostrale Paiements",
+      "industry": "Fintech (néobanque et paiements pour les entreprises)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Raphaël Kessler",
+        "email": "raphael.kessler@ostrale.test",
+        "role": "RSSI",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "17:36",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "dans un espace de test sans double authentification obligatoire, la même connexion fonctionne"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0426",
+      "channel": "email",
+      "theme": "automation_due_date_triggers",
+      "theme_label": "Automatisations : déclencheurs sur les échéances et règles communes à tous les projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mehdi Saïdi",
+        "email": "mehdi.saidi@medivelle.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "17:53",
+      "sentiment": 0.1,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "créer une automatisation une seule fois pour tous les projets de l'espace de travail"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0427",
+      "channel": "comment",
+      "theme": "discord_threads",
+      "theme_label": "Discord : un fil par tâche et le choix des événements envoyés par salon",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-35",
+      "backlog_match": "BL-35",
+      "flags": [],
+      "account_id": "ACC-35",
+      "account_name": "Studio Taffetas",
+      "industry": "Motion design et post-production",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Axel Mounier",
+        "email": "axel.mounier@studio-taffetas.test",
+        "role": "Motion designer",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "18:01",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Discord",
+        "regrouper les messages d'une même tâche dans un fil Discord"
+      ],
+      "comment_on": "BL-35",
+      "comment_on_title": "Discord : un fil par tâche et choix des événements par salon"
+    },
+    {
+      "id": "FB-0428",
+      "channel": "comment",
+      "theme": "mcp_action_tools",
+      "theme_label": "Serveur MCP : permettre à l'assistant de commenter et de lancer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-14",
+      "account_name": "Nuance Digitale",
+      "industry": "Agence web",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Camille Bertin",
+        "email": "camille.bertin@nuance-digitale.test",
+        "role": "Cheffe de projet digital",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 14,
+      "time": "19:10",
+      "sentiment": 0.1,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "serveur MCP",
+        "mentionner un collègue dans un commentaire rédigé par l'assistant"
+      ],
+      "comment_on": "BL-33",
+      "comment_on_title": "Serveur MCP : lire les sprints, le backlog et l'avancement des projets"
+    },
+    {
+      "id": "FB-0429",
+      "channel": "inapp",
+      "theme": "discord_threads",
+      "theme_label": "Discord : un fil par tâche et le choix des événements envoyés par salon",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-35",
+      "backlog_match": "BL-35",
+      "flags": [],
+      "account_id": "ACC-34",
+      "account_name": "Oscilaine Instruments",
+      "industry": "Instruments de musique électroniques (synthétiseurs et modules Eurorack)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Tristan Le Bihan",
+        "email": "tristan.lebihan@oscilaine.test",
+        "role": "Cofondateur et responsable hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 13,
+      "time": "11:14",
+      "sentiment": -0.3,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "choisir les événements envoyés dans chaque salon Discord (statut, commentaire, mention)"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0430",
+      "channel": "intake",
+      "theme": "mcp_2fa_connection",
+      "theme_label": "Serveur MCP : connexion de l'assistant refusée quand la double authentification est obligatoire",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-33",
+      "account_name": "Arvelle Numérique",
+      "industry": "Secteur public (opérateur numérique mutualisé des communes)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Gérald Picard",
+        "email": "gerald.picard@arvelle-numerique.test",
+        "role": "Responsable de la sécurité des systèmes d'information",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 13,
+      "time": "11:28",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "depuis que la double authentification est obligatoire dans l'espace, la connexion de l'assistant IA au serveur MCP échoue"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0431",
+      "channel": "email",
+      "theme": "search_accents",
+      "theme_label": "Recherche : accents, apostrophes et majuscules mal gérés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-12",
+      "account_name": "Agence Cormoran",
+      "industry": "Agence de communication",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Hélène Le Gall",
+        "email": "helene.legall@agence-cormoran.test",
+        "role": "Directrice de clientèle",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 13,
+      "time": "11:32",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "un mot précédé d'une apostrophe, comme « l'affiche » ou « d'équipe », n'est pas trouvé"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0432",
+      "channel": "inapp",
+      "theme": "mcp_update_overwrites",
+      "theme_label": "Serveur MCP : une mise à jour par l'assistant efface la description, les responsables ou les étiquettes",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Jade Perret",
+        "email": "jade.perret@cuprelle.test",
+        "role": "Ingénieure outillage et automatisation de la conception",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 13,
+      "time": "14:16",
+      "sentiment": -0.7,
+      "urgency": 3,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "serveur MCP",
+        "après une mise à jour par l'assistant, les responsables et les étiquettes qu'il n'a pas mentionnés disparaissent de la tâche",
+        "des descriptions détaillées ont été perdues sans moyen de les retrouver, et l'équipe a dû couper l'accès de l'assistant"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0433",
+      "channel": "email",
+      "theme": "api_quota_raise",
+      "theme_label": "API : relever le quota journalier de requêtes de l'offre Business",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-32",
+      "account_name": "Alvéane Robotique",
+      "industry": "Robotique (robots autonomes pour entrepôts)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Élodie Marchetti",
+        "email": "elodie.marchetti@alveane-robotique.test",
+        "role": "Responsable de programme",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 13,
+      "time": "19:07",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "la synchronisation de nuit avec un autre logiciel de l'entreprise s'arrête en cours de route, quota de l'API atteint"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0434",
+      "channel": "email",
+      "theme": "api_pagination",
+      "theme_label": "API : la pagination des listes renvoie des tâches en double et en oublie d'autres",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-32",
+      "account_name": "Alvéane Robotique",
+      "industry": "Robotique (robots autonomes pour entrepôts)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Élodie Marchetti",
+        "email": "elodie.marchetti@alveane-robotique.test",
+        "role": "Responsable de programme",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 12,
+      "time": "07:04",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "le problème se produit quand des tâches sont modifiées pendant la lecture de la liste par l'API"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0435",
+      "channel": "intake",
+      "theme": "portal_client_feedback",
+      "theme_label": "Portail client : laisser le client valider les livrables et commenter",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-30",
+      "backlog_match": "BL-30",
+      "flags": [],
+      "account_id": "ACC-07",
+      "account_name": "Altimance Conseil",
+      "industry": "Conseil",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Olivier Chauvin",
+        "email": "olivier.chauvin@altimance.test",
+        "role": "Manager de mission",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 12,
+      "time": "08:05",
+      "sentiment": 0.1,
+      "urgency": 1,
+      "length_band": "l",
+      "words": [
+        140,
+        260
+      ],
+      "facts": [
+        "aujourd'hui les validations du client arrivent par e-mail et se perdent"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0436",
+      "channel": "intake",
+      "theme": "export_project_pdf",
+      "theme_label": "Exporter un projet entier, tâches et commentaires, en un seul document PDF",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-19",
+      "account_name": "Volterre Solaire",
+      "industry": "Installation de panneaux solaires",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Romain Castel",
+        "email": "romain.castel@volterre-solaire.test",
+        "role": "Chef d'équipe pose",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 12,
+      "time": "08:19",
+      "sentiment": -0.3,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "un dossier de fin de projet complet doit être archivé et remis à la réception d'un ouvrage ou d'une installation"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0437",
+      "channel": "inapp",
+      "theme": "mcp_action_tools",
+      "theme_label": "Serveur MCP : permettre à l'assistant de commenter et de lancer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 12,
+      "time": "10:19",
+      "sentiment": 0.0,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "serveur MCP",
+        "l'assistant IA ne peut pas publier de commentaire sur une tâche par le serveur MCP"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0438",
+      "channel": "intake",
+      "theme": "automation_due_date_triggers",
+      "theme_label": "Automatisations : déclencheurs sur les échéances et règles communes à tous les projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-09",
+      "account_name": "Kinetik Sport",
+      "industry": "Distribution d'articles de sport",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Antoine Perrin",
+        "email": "antoine.perrin@kinetik-sport.test",
+        "role": "Chef de produit e-commerce",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 12,
+      "time": "14:36",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "aujourd'hui la même automatisation est recréée à la main dans chaque projet"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0439",
+      "channel": "inapp",
+      "theme": "discord_create_task",
+      "theme_label": "Discord : créer ou mettre à jour une tâche sans quitter Discord",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-25",
+      "account_name": "Pépinière Lisière",
+      "industry": "Incubateur",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Bastien Colin",
+        "email": "bastien.colin@pepiniere-lisiere.test",
+        "role": "Chargé d'accompagnement",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 11,
+      "time": "12:09",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "les demandes arrivent sur Discord et sont recopiées à la main dans Cadenza"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0440",
+      "channel": "intake",
+      "theme": "discord_silent",
+      "theme_label": "Discord : les notifications cessent d'arriver dans les salons",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-40",
+      "account_name": "Fablab La Rivetière",
+      "industry": "Association (fablab)",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Rémi Gaudin",
+        "email": "remi.gaudin@fablab-rivetiere.test",
+        "role": "Animateur du fablab",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 11,
+      "time": "17:13",
+      "sentiment": -0.5,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "il faut déconnecter puis reconnecter l'intégration Discord pour que les notifications reviennent",
+        "l'équipe ou la communauté rate des changements importants parce que rien n'arrive dans Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0441",
+      "channel": "email",
+      "theme": "discord_rendering",
+      "theme_label": "Discord : mentions illisibles, liens vers les tâches cassés, titres coupés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-24",
+      "account_name": "Institut Montaigu Formation",
+      "industry": "Formation professionnelle",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Florence Blanc",
+        "email": "florence.blanc@montaigu-formation.test",
+        "role": "Responsable pédagogique",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 11,
+      "time": "18:20",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "le lien vers la tâche dans le message Discord ouvre une page introuvable"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0442",
+      "channel": "email",
+      "theme": "automation_double_run",
+      "theme_label": "Automatisations : actions exécutées deux fois ou en boucle, e-mails répétés au client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-28",
+      "account_name": "Pellicane Animation",
+      "industry": "Studio d'animation et effets visuels",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Kevin Tran",
+        "email": "kevin.tran@pellicane-animation.test",
+        "role": "Coordinateur pipeline",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 10,
+      "time": "07:50",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "le client a reçu une série d'e-mails identiques envoyés par une automatisation",
+        "le client s'est plaint, et l'équipe a dû mettre en pause toutes les automatisations du projet"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0443",
+      "channel": "inapp",
+      "theme": "search_attachments",
+      "theme_label": "Recherche : retrouver une pièce jointe par son nom ou son contenu",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 10,
+      "time": "14:51",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "retrouver une pièce jointe par son nom de fichier"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0444",
+      "channel": "inapp",
+      "theme": "mcp_read_tools",
+      "theme_label": "Serveur MCP : laisser l'assistant lire les sprints, le backlog et l'avancement des projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-33",
+      "backlog_match": "BL-33",
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 10,
+      "time": "16:16",
+      "sentiment": 0.2,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "serveur MCP",
+        "l'assistant IA ne peut pas lire le contenu ni l'état du sprint en cours par le serveur MCP"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0445",
+      "channel": "intake",
+      "theme": "export_markdown_broken",
+      "theme_label": "Export Markdown d'un projet : mise en forme cassée, liens morts, fichier vide",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 10,
+      "time": "16:23",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "la documentation publiée à partir de l'export Markdown est fausse ou incomplète"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0446",
+      "channel": "inapp",
+      "theme": "spart_ai_team_access",
+      "theme_label": "Spart AI : ouvrir la bêta aux espaces de l'offre Team",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-31",
+      "backlog_match": "BL-31",
+      "flags": [],
+      "account_id": "ACC-11",
+      "account_name": "Studio Brindille",
+      "industry": "Agence de design",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Pauline Mercadier",
+        "email": "pauline.mercadier@studio-brindille.test",
+        "role": "Cheffe de projet",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 10,
+      "time": "21:29",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "passer toute l'équipe à l'offre Business seulement pour essayer Spart AI coûterait trop cher"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0447",
+      "channel": "inapp",
+      "theme": "api_list_filters",
+      "theme_label": "API : filtrer, trier et choisir les champs des listes de tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-34",
+      "backlog_match": "BL-34",
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 9,
+      "time": "07:06",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "ne récupérer par l'API que les tâches modifiées depuis la dernière synchronisation"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0448",
+      "channel": "intake",
+      "theme": "api_overage_billing",
+      "theme_label": "Option API étendue : dépassement facturé à tort",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-05",
+      "account_name": "Logistique Varenne",
+      "industry": "Transport et logistique",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Karim Haddad",
+        "email": "karim.haddad@varenne-logistique.test",
+        "role": "Responsable des opérations",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 9,
+      "time": "08:48",
+      "sentiment": -0.8,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "la facture porte une ligne « Dépassement API » pour des jours où le compteur de consommation était sous le quota"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0449",
+      "channel": "email",
+      "theme": "portal_private_leak",
+      "theme_label": "Portail client : tâches non partagées et commentaires internes visibles par le client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-07",
+      "account_name": "Altimance Conseil",
+      "industry": "Conseil",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Sarah Benoît",
+        "email": "sarah.benoit@altimance.test",
+        "role": "Office manager",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 9,
+      "time": "19:43",
+      "sentiment": -0.9,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "le client a lu des échanges internes qui ne lui étaient pas destinés, sur les marges ou sur le client lui-même"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0450",
+      "channel": "email",
+      "theme": "spart_ai_project_scope",
+      "theme_label": "Spart AI : choisir les projets et les membres où l'assistant est actif",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-32",
+      "backlog_match": "BL-32",
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Laure Bastide",
+        "email": "laure.bastide@medivelle.test",
+        "role": "Responsable qualité et affaires réglementaires",
+        "persona": "noemie",
+        "internal": false
+      },
+      "days_ago": 8,
+      "time": "14:16",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI ne peut être activé ou coupé que pour tout l'espace de travail"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0451",
+      "channel": "intake",
+      "theme": "portal_private_leak",
+      "theme_label": "Portail client : tâches non partagées et commentaires internes visibles par le client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-03",
+      "account_name": "Médiapôle Lumen",
+      "industry": "Médias",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Agathe Morin",
+        "email": "agathe.morin@lumen-media.test",
+        "role": "Responsable outils collaboratifs",
+        "persona": "marc",
+        "internal": false
+      },
+      "days_ago": 8,
+      "time": "14:57",
+      "sentiment": -0.9,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "le portail est coupé sur tous les projets en attendant une correction"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0452",
+      "channel": "inapp",
+      "theme": "spart_ai_slow",
+      "theme_label": "Spart AI : réponses très lentes ou qui n'aboutissent pas",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-09",
+      "account_name": "Kinetik Sport",
+      "industry": "Distribution d'articles de sport",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Antoine Perrin",
+        "email": "antoine.perrin@kinetik-sport.test",
+        "role": "Chef de produit e-commerce",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 8,
+      "time": "22:56",
+      "sentiment": -0.7,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "le panneau Spart AI tourne sans fin puis affiche une erreur, sans réponse"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0453",
+      "channel": "email",
+      "theme": "mcp_action_tools",
+      "theme_label": "Serveur MCP : permettre à l'assistant de commenter et de lancer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 7,
+      "time": "07:36",
+      "sentiment": 0.1,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "lancer une recherche plein texte dans tout l'espace de travail depuis l'assistant"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0454",
+      "channel": "inapp",
+      "theme": "export_task_pdf_layout",
+      "theme_label": "Export PDF d'une tâche : description coupée, images absentes, commentaires dans le désordre",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Laure Bastide",
+        "email": "laure.bastide@medivelle.test",
+        "role": "Responsable qualité et affaires réglementaires",
+        "persona": "noemie",
+        "internal": false
+      },
+      "days_ago": 7,
+      "time": "15:04",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "dans le PDF d'une tâche, une longue description est coupée en bas de page"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0455",
+      "channel": "email",
+      "theme": "mcp_update_overwrites",
+      "theme_label": "Serveur MCP : une mise à jour par l'assistant efface la description, les responsables ou les étiquettes",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-27",
+      "account_name": "Talvenda",
+      "industry": "Éditeur SaaS RH (scale-up)",
+      "segment": "enterprise",
+      "plan": "enterprise",
+      "author": {
+        "name": "Sonia Benhamou",
+        "email": "sonia.benhamou@talvenda.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 7,
+      "time": "15:44",
+      "sentiment": -0.5,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "des descriptions détaillées ont été perdues sans moyen de les retrouver, et l'équipe a dû couper l'accès de l'assistant"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0456",
+      "channel": "inapp",
+      "theme": "spart_ai_wrong_answers",
+      "theme_label": "Spart AI : réponses inventées ou fausses sur les projets",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-31",
+      "account_name": "Classyne",
+      "industry": "Edtech (plateforme d'apprentissage en ligne)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Lucie Ternant",
+        "email": "lucie.ternant@classyne.test",
+        "role": "Responsable des contenus pédagogiques",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 7,
+      "time": "21:55",
+      "sentiment": -0.6,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "Spart AI cite une tâche qui n'existe pas dans le projet",
+        "quand l'information n'est pas dans le projet, Spart AI invente une réponse au lieu de dire qu'il ne la trouve pas",
+        "une réponse erronée de Spart AI a été reprise telle quelle dans un point d'avancement envoyé à la direction ou à un client"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0457",
+      "channel": "email",
+      "theme": "mcp_read_tools",
+      "theme_label": "Serveur MCP : laisser l'assistant lire les sprints, le backlog et l'avancement des projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-33",
+      "backlog_match": "BL-33",
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 6,
+      "time": "07:04",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "demander à l'assistant ce qu'il reste dans le backlog priorisé"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0458",
+      "channel": "inapp",
+      "theme": "api_overage_billing",
+      "theme_label": "Option API étendue : dépassement facturé à tort",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Jade Perret",
+        "email": "jade.perret@cuprelle.test",
+        "role": "Ingénieure outillage et automatisation de la conception",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 6,
+      "time": "09:14",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "les requêtes refusées ou en erreur sont comptées dans le dépassement facturé"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0459",
+      "channel": "intake",
+      "theme": "mcp_2fa_connection",
+      "theme_label": "Serveur MCP : connexion de l'assistant refusée quand la double authentification est obligatoire",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-38",
+      "account_name": "Couvrance",
+      "industry": "Insurtech (assurance des indépendants)",
+      "segment": "smb",
+      "plan": "business",
+      "author": {
+        "name": "Nicolas Brunet",
+        "email": "nicolas.brunet@couvrance.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 6,
+      "time": "09:32",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "le code de double authentification n'est jamais demandé pendant la connexion, qui se termine par un refus"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0460",
+      "channel": "comment",
+      "theme": "portal_client_feedback",
+      "theme_label": "Portail client : laisser le client valider les livrables et commenter",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-30",
+      "backlog_match": "BL-30",
+      "flags": [],
+      "account_id": "ACC-18",
+      "account_name": "Cabinet Ferlane",
+      "industry": "Expertise comptable",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Isabelle Chevalier",
+        "email": "isabelle.chevalier@cabinet-ferlane.test",
+        "role": "Expert-comptable associée",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 6,
+      "time": "10:09",
+      "sentiment": 0.2,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "le client doit pouvoir valider un livrable directement dans le portail"
+      ],
+      "comment_on": "BL-30",
+      "comment_on_title": "Portail client : validation des livrables et commentaires du client"
+    },
+    {
+      "id": "FB-0461",
+      "channel": "intake",
+      "theme": "automation_double_run",
+      "theme_label": "Automatisations : actions exécutées deux fois ou en boucle, e-mails répétés au client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-33",
+      "account_name": "Arvelle Numérique",
+      "industry": "Secteur public (opérateur numérique mutualisé des communes)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Martine Lebrun",
+        "email": "martine.lebrun@arvelle-numerique.test",
+        "role": "Directrice de projets",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 6,
+      "time": "12:42",
+      "sentiment": -0.8,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "le client s'est plaint, et l'équipe a dû mettre en pause toutes les automatisations du projet"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0462",
+      "channel": "email",
+      "theme": "spart_ai_task_breakdown",
+      "theme_label": "Spart AI : transformer un compte rendu ou une grosse tâche en tâches et sous-tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-32",
+      "account_name": "Alvéane Robotique",
+      "industry": "Robotique (robots autonomes pour entrepôts)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Sébastien Kowal",
+        "email": "sebastien.kowal@alveane-robotique.test",
+        "role": "Lead firmware",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 6,
+      "time": "19:49",
+      "sentiment": 0.2,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "découper un compte rendu de réunion ou un cahier des charges en tâches avec Spart AI"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0463",
+      "channel": "intake",
+      "theme": "api_pagination",
+      "theme_label": "API : la pagination des listes renvoie des tâches en double et en oublie d'autres",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 5,
+      "time": "09:22",
+      "sentiment": -0.3,
+      "urgency": 3,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "des tâches manquent dans l'outil qui se synchronise avec Cadenza par l'API",
+        "le reporting mensuel de l'équipe repose sur cette synchronisation par l'API"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0464",
+      "channel": "intake",
+      "theme": "export_task_pdf_layout",
+      "theme_label": "Export PDF d'une tâche : description coupée, images absentes, commentaires dans le désordre",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-06",
+      "account_name": "Éditions Pivoine",
+      "industry": "Édition",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mathilde Garnier",
+        "email": "mathilde.garnier@editions-pivoine.test",
+        "role": "Responsable de fabrication",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 5,
+      "time": "12:21",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "les images collées dans la description d'une tâche n'apparaissent pas dans son PDF"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0465",
+      "channel": "intake",
+      "theme": "discord_rendering",
+      "theme_label": "Discord : mentions illisibles, liens vers les tâches cassés, titres coupés",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-16",
+      "account_name": "Plume et Pixel",
+      "industry": "Studio graphique",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Gaël Prévost",
+        "email": "gael.prevost@plume-pixel.test",
+        "role": "Directeur artistique",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 5,
+      "time": "12:47",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "dans les messages Discord, les titres de tâche longs sont coupés au milieu d'un mot"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0466",
+      "channel": "email",
+      "theme": "api_quota_raise",
+      "theme_label": "API : relever le quota journalier de requêtes de l'offre Business",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-30",
+      "account_name": "Médivelle",
+      "industry": "Santé numérique (télésurveillance médicale)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Mehdi Saïdi",
+        "email": "mehdi.saidi@medivelle.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 5,
+      "time": "16:03",
+      "sentiment": -0.5,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "un quota séparé par intégration, pour qu'un script trop gourmand ne bloque pas les autres"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0467",
+      "channel": "inapp",
+      "theme": "automation_due_date_triggers",
+      "theme_label": "Automatisations : déclencheurs sur les échéances et règles communes à tous les projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-05",
+      "account_name": "Logistique Varenne",
+      "industry": "Transport et logistique",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Karim Haddad",
+        "email": "karim.haddad@varenne-logistique.test",
+        "role": "Responsable des opérations",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 5,
+      "time": "22:30",
+      "sentiment": 0.1,
+      "urgency": 1,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "déclencher une automatisation quand une échéance approche ou est dépassée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0468",
+      "channel": "email",
+      "theme": "automation_due_date_triggers",
+      "theme_label": "Automatisations : déclencheurs sur les échéances et règles communes à tous les projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 4,
+      "time": "12:01",
+      "sentiment": 0.2,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "créer une automatisation une seule fois pour tous les projets de l'espace de travail"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0469",
+      "channel": "intake",
+      "theme": "spart_ai_wrong_answers",
+      "theme_label": "Spart AI : réponses inventées ou fausses sur les projets",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 4,
+      "time": "18:39",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "une réponse erronée de Spart AI a été reprise telle quelle dans un point d'avancement envoyé à la direction ou à un client",
+        "Spart AI affirme qu'une tâche est terminée alors qu'elle est encore en cours"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0470",
+      "channel": "intake",
+      "theme": "search_filters",
+      "theme_label": "Recherche : filtrer par auteur, projet ou statut et enregistrer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-22",
+      "backlog_match": "BL-22",
+      "flags": [],
+      "account_id": "ACC-31",
+      "account_name": "Classyne",
+      "industry": "Edtech (plateforme d'apprentissage en ligne)",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Lucie Ternant",
+        "email": "lucie.ternant@classyne.test",
+        "role": "Responsable des contenus pédagogiques",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 4,
+      "time": "18:47",
+      "sentiment": 0.2,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "restreindre la recherche à un projet ou à un statut"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0471",
+      "channel": "inapp",
+      "theme": "portal_client_feedback",
+      "theme_label": "Portail client : laisser le client valider les livrables et commenter",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-30",
+      "backlog_match": "BL-30",
+      "flags": [],
+      "account_id": "ACC-36",
+      "account_name": "Lyrelle Doublage",
+      "industry": "Doublage et sous-titrage (localisation audiovisuelle)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Rachida Mansour",
+        "email": "rachida.mansour@lyrelle-doublage.test",
+        "role": "Cheffe de projet localisation",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 4,
+      "time": "21:57",
+      "sentiment": 0.0,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "laisser le client commenter une tâche visible dans le portail"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0472",
+      "channel": "inapp",
+      "theme": "mcp_update_overwrites",
+      "theme_label": "Serveur MCP : une mise à jour par l'assistant efface la description, les responsables ou les étiquettes",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-43",
+      "account_name": "Ferronde Logiciels",
+      "industry": "Éditeur de logiciels de supervision industrielle",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thomas Guérin",
+        "email": "thomas.guerin@ferronde.test",
+        "role": "Engineering manager",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 3,
+      "time": "13:12",
+      "sentiment": -0.6,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "serveur MCP",
+        "quand l'assistant IA met à jour une tâche par le serveur MCP, la description existante est effacée et remplacée"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0473",
+      "channel": "intake",
+      "theme": "spart_ai_slow",
+      "theme_label": "Spart AI : réponses très lentes ou qui n'aboutissent pas",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-05",
+      "account_name": "Logistique Varenne",
+      "industry": "Transport et logistique",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Karim Haddad",
+        "email": "karim.haddad@varenne-logistique.test",
+        "role": "Responsable des opérations",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 3,
+      "time": "14:46",
+      "sentiment": -0.4,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "Spart AI",
+        "le résumé d'une tâche qui a un long fil de commentaires n'aboutit jamais"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0474",
+      "channel": "comment",
+      "theme": "spart_ai_team_access",
+      "theme_label": "Spart AI : ouvrir la bêta aux espaces de l'offre Team",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-31",
+      "backlog_match": "BL-31",
+      "flags": [],
+      "account_id": "ACC-22",
+      "account_name": "Agence Hélianthe",
+      "industry": "Relations presse",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Chloé Dumas",
+        "email": "chloe.dumas@agence-helianthe.test",
+        "role": "Consultante RP senior",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 3,
+      "time": "16:28",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "Spart AI",
+        "pouvoir résumer les tâches et rédiger les descriptions avec Spart AI dans l'offre Team"
+      ],
+      "comment_on": "BL-31",
+      "comment_on_title": "Spart AI : ouvrir la bêta à l'offre Team"
+    },
+    {
+      "id": "FB-0475",
+      "channel": "email",
+      "theme": "discord_threads",
+      "theme_label": "Discord : un fil par tâche et le choix des événements envoyés par salon",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-35",
+      "backlog_match": "BL-35",
+      "flags": [],
+      "account_id": "ACC-40",
+      "account_name": "Fablab La Rivetière",
+      "industry": "Association (fablab)",
+      "segment": "smb",
+      "plan": "free",
+      "author": {
+        "name": "Rémi Gaudin",
+        "email": "remi.gaudin@fablab-rivetiere.test",
+        "role": "Animateur du fablab",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 3,
+      "time": "20:38",
+      "sentiment": 0.0,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "le salon Discord reçoit tous les événements du projet et devient difficile à suivre"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0476",
+      "channel": "inapp",
+      "theme": "export_markdown_broken",
+      "theme_label": "Export Markdown d'un projet : mise en forme cassée, liens morts, fichier vide",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-34",
+      "account_name": "Oscilaine Instruments",
+      "industry": "Instruments de musique électroniques (synthétiseurs et modules Eurorack)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Tristan Le Bihan",
+        "email": "tristan.lebihan@oscilaine.test",
+        "role": "Cofondateur et responsable hardware",
+        "persona": "elise",
+        "internal": false
+      },
+      "days_ago": 3,
+      "time": "21:03",
+      "sentiment": -0.2,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "dans l'export Markdown, les cases à cocher et les tableaux des descriptions arrivent cassés",
+        "la documentation publiée à partir de l'export Markdown est fausse ou incomplète"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0477",
+      "channel": "inapp",
+      "theme": "automation_double_run",
+      "theme_label": "Automatisations : actions exécutées deux fois ou en boucle, e-mails répétés au client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-07",
+      "account_name": "Altimance Conseil",
+      "industry": "Conseil",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Olivier Chauvin",
+        "email": "olivier.chauvin@altimance.test",
+        "role": "Manager de mission",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 2,
+      "time": "09:37",
+      "sentiment": -0.7,
+      "urgency": 3,
+      "length_band": "xs",
+      "words": [
+        5,
+        25
+      ],
+      "facts": [
+        "une automatisation qui envoie un e-mail au client quand une tâche passe en Terminé l'envoie deux fois",
+        "le client s'est plaint, et l'équipe a dû mettre en pause toutes les automatisations du projet"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0478",
+      "channel": "email",
+      "theme": "export_project_pdf",
+      "theme_label": "Exporter un projet entier, tâches et commentaires, en un seul document PDF",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-08",
+      "account_name": "Oriel Habitat",
+      "industry": "Immobilier et BTP",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Thierry Roussel",
+        "email": "thierry.roussel@oriel-habitat.test",
+        "role": "Directeur technique",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 2,
+      "time": "11:26",
+      "sentiment": -0.3,
+      "urgency": 1,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "exporter un projet entier, toutes ses tâches avec leur description et leurs commentaires, en un seul document PDF"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0479",
+      "channel": "email",
+      "theme": "discord_create_task",
+      "theme_label": "Discord : créer ou mettre à jour une tâche sans quitter Discord",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-16",
+      "account_name": "Plume et Pixel",
+      "industry": "Studio graphique",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Gaël Prévost",
+        "email": "gael.prevost@plume-pixel.test",
+        "role": "Directeur artistique",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 2,
+      "time": "12:22",
+      "sentiment": -0.1,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "changer le statut d'une tâche sans quitter Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0480",
+      "channel": "email",
+      "theme": "portal_private_leak",
+      "theme_label": "Portail client : tâches non partagées et commentaires internes visibles par le client",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-14",
+      "account_name": "Nuance Digitale",
+      "industry": "Agence web",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Camille Bertin",
+        "email": "camille.bertin@nuance-digitale.test",
+        "role": "Cheffe de projet digital",
+        "persona": "sophie",
+        "internal": false
+      },
+      "days_ago": 2,
+      "time": "13:09",
+      "sentiment": -0.7,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "le portail client affiche des tâches qui n'ont pas été cochées « Visible dans le portail »"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0481",
+      "channel": "intake",
+      "theme": "mcp_action_tools",
+      "theme_label": "Serveur MCP : permettre à l'assistant de commenter et de lancer une recherche",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "new_feature",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-41",
+      "account_name": "Cuprelle Électronique",
+      "industry": "Électronique (conception de cartes pour capteurs industriels)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Jade Perret",
+        "email": "jade.perret@cuprelle.test",
+        "role": "Ingénieure outillage et automatisation de la conception",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 2,
+      "time": "13:39",
+      "sentiment": -0.1,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "mentionner un collègue dans un commentaire rédigé par l'assistant"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0482",
+      "channel": "intake",
+      "theme": "api_list_filters",
+      "theme_label": "API : filtrer, trier et choisir les champs des listes de tâches",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-34",
+      "backlog_match": "BL-34",
+      "flags": [],
+      "account_id": "ACC-37",
+      "account_name": "Tracebrume",
+      "industry": "Éditeur SaaS pour développeurs (observabilité)",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Léo Chassagne",
+        "email": "leo.chassagne@tracebrume.test",
+        "role": "CTO",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 2,
+      "time": "17:41",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "choisir les champs renvoyés par l'API pour alléger les réponses"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0483",
+      "channel": "intake",
+      "theme": "spart_ai_language",
+      "theme_label": "Spart AI : réponses en anglais ou formats anglais pour des utilisateurs francophones",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-42",
+      "account_name": "Pontavel Inspection",
+      "industry": "Inspection et maintenance d'ouvrages d'art",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Malik Benaïssa",
+        "email": "malik.benaissa@pontavel.test",
+        "role": "Technicien d'inspection",
+        "persona": "lea",
+        "internal": false
+      },
+      "days_ago": 1,
+      "time": "09:39",
+      "sentiment": -0.2,
+      "urgency": 1,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Spart AI",
+        "un résumé de Spart AI mélange le français et l'anglais"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0484",
+      "channel": "email",
+      "theme": "mcp_read_tools",
+      "theme_label": "Serveur MCP : laisser l'assistant lire les sprints, le backlog et l'avancement des projets",
+      "signal": null,
+      "kind": "feature_request",
+      "expected_outcome": "match:BL-33",
+      "backlog_match": "BL-33",
+      "flags": [],
+      "account_id": "ACC-29",
+      "account_name": "Lunaroc Games",
+      "industry": "Studio de jeux vidéo",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Anaïs Roche",
+        "email": "anais.roche@lunaroc-games.test",
+        "role": "Lead outils et build",
+        "persona": "adrien",
+        "internal": false
+      },
+      "days_ago": 1,
+      "time": "11:44",
+      "sentiment": -0.2,
+      "urgency": 2,
+      "length_band": "m",
+      "words": [
+        60,
+        140
+      ],
+      "facts": [
+        "serveur MCP",
+        "lire l'avancement d'un projet tel qu'il apparaît dans les tableaux de bord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0485",
+      "channel": "inapp",
+      "theme": "discord_silent",
+      "theme_label": "Discord : les notifications cessent d'arriver dans les salons",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-28",
+      "account_name": "Pellicane Animation",
+      "industry": "Studio d'animation et effets visuels",
+      "segment": "mid",
+      "plan": "business",
+      "author": {
+        "name": "Kevin Tran",
+        "email": "kevin.tran@pellicane-animation.test",
+        "role": "Coordinateur pipeline",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 1,
+      "time": "13:20",
+      "sentiment": -0.8,
+      "urgency": 3,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "Discord",
+        "seuls les messages d'un des projets reliés arrivent sur Discord, les autres salons restent muets",
+        "l'équipe ou la communauté rate des changements importants parce que rien n'arrive dans Discord"
+      ],
+      "comment_on": null,
+      "comment_on_title": null
+    },
+    {
+      "id": "FB-0486",
+      "channel": "intake",
+      "theme": "search_index_stale",
+      "theme_label": "Recherche : nouvelles tâches introuvables pendant des heures, anciens titres, tâches supprimées",
+      "signal": null,
+      "kind": "bug",
+      "expected_outcome": "bug_triage",
+      "backlog_match": null,
+      "flags": [],
+      "account_id": "ACC-24",
+      "account_name": "Institut Montaigu Formation",
+      "industry": "Formation professionnelle",
+      "segment": "smb",
+      "plan": "team",
+      "author": {
+        "name": "Florence Blanc",
+        "email": "florence.blanc@montaigu-formation.test",
+        "role": "Responsable pédagogique",
+        "persona": null,
+        "internal": false
+      },
+      "days_ago": 1,
+      "time": "16:35",
+      "sentiment": -0.3,
+      "urgency": 2,
+      "length_band": "s",
+      "words": [
+        20,
+        60
+      ],
+      "facts": [
+        "une tâche créée n'apparaît dans la recherche qu'au bout de plusieurs heures"
       ],
       "comment_on": null,
       "comment_on_title": null

@@ -2,8 +2,8 @@
 title: Administration et facturation
 book: Produit
 slug: module-administration-et-facturation
-tags: [module, administration, facturation, membres, invitations, audit]
-sources: [product.admin, BL-12, BL-13, BL-19, company.plans]
+tags: [module, administration, facturation, membres, invitations, audit, api]
+sources: [product.admin, product.api, BL-12, BL-13, BL-19, company.plans]
 ---
 
 # Administration et facturation
@@ -23,6 +23,10 @@ l'abonnement.
 - Facturation par siège : chaque utilisateur facturé occupe un siège, au prix par siège et par mois de l'offre
   choisie.
 - Factures au format PDF.
+- Rubrique API : consommation de l'API du jour et des 30 derniers jours, souscription et résiliation de l'option API
+  étendue. Quand l'option est souscrite, la facture mensuelle porte une ligne « Option API étendue » et, le cas
+  échéant, une ligne « Dépassement API » pour les dépassements du mois précédent, détaillés par jour (règles de calcul
+  dans « Offres et tarifs »).
 
 ## Administration et facturation : limites connues
 

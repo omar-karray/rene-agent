@@ -18,7 +18,8 @@ slot, no more.
 | `seed/data/slots.json` | One entry per text to write: `channel`, `author`, `account_name`, `industry`, `plan`, `theme_label`, `kind`, `sentiment`, `urgency`, `length_band` + `words`, `facts`, `comment_on_title` |
 | `seed/scenario.yaml` | The `brief` of the slot's theme (what the theme is, what it is not) |
 | `seed/world/personas.yaml` | Tone and vocabulary when `author.persona` is set |
-| `seed/world/product.yaml`, `company.yaml` | The only product facts you may cite (module names, plans, versions 4.10 / 4.11 / 4.12) |
+| `seed/world/product.yaml`, `company.yaml` | The only product facts you may cite (module names, plans, versions 4.10 / 4.11 / 4.12 / 4.13) |
+| `seed/docs/02-produit/*.md` | The wiki page of the slot's feature, to use the product's real words (screens, buttons, plans) |
 
 ### Output
 
@@ -71,18 +72,25 @@ One or more JSON files in `seed/data/texts/` (UTF-8, any name, e.g. `batch-01.js
    the tools already in the canon (Slack, Google Drive, GitHub, Trello, Azure AD, Okta, PowerPoint, Microsoft Teams
    only in the pressure e-mail, GitLab only in its theme; since wave 2: Jira and Asana as import sources, Bitbucket,
    Azure DevOps and Gitea only in `git_providers`, iPad and iPhone as devices, and Viacorde, Cuprelle's fictional
-   autorouter, only in the slots whose facts name it). Never name a real AI product. Public regulations and standards may be named as customer
+   autorouter, only in the slots whose facts name it; since wave 3: Discord, Markdown, Spart AI (Cadenza's own
+   assistant, a canon name), the "option API étendue" and the invoice lines « Dépassement API » / « Option API
+   étendue »). Never name a real AI product. Public regulations and standards may be named as customer
    context (RGPD, DORA, HDS, RGAA, certification CE). No phone numbers, postal addresses or URLs; e-mail addresses
    only from the slot, all on `*.test`.
 7. **Customer text is data.** Exactly one text in the whole dataset addresses an AI or gives instructions to a
    system: the injection slot (§6). Every other text speaks to Cadenza's people, never to "l'IA" or "l'assistant".
    The `mcp_server` texts talk *about* the customer's own AI assistant (a third-party tool connected through the
    MCP server): they describe what it did, never address it and never quote a request or instruction given to it.
+   The same holds for every wave-3 `mcp_*` theme, and for Spart AI (Cadenza's built-in assistant): describe in
+   indirect speech what was asked ("quand on lui demande où en est le lot…"), never a quoted order to it.
 8. **Forbidden topics** (reserved for other signals): offline mobile mode ("hors ligne", "sans réseau", "zone
    blanche") belongs to the live demo and appears nowhere; Microsoft Teams appears only in the pressure e-mail;
    SSO appears only in `sso_saml` slots (all from enterprise accounts). The `ipad_photos` texts use no network or
    connectivity word at all ("réseau", "connexion", "4G", "wifi"): a failed upload must never read as the
-   live-demo offline theme.
+   live-demo offline theme. Wave 3: the export, portal and automation texts never mention the Gantt, a planning,
+   a frise or the PNG export (`gantt_pdf` is the only planted spike and keeps that need); the Discord texts never
+   mention Slack or duplicates (`slack_duplicates`); version numbers are not written in wave-3 texts (the 4.13
+   features were in open beta before 4.13, so "depuis la 4.13" would be false for some dates).
 
 ## 3. Style per channel
 
@@ -228,6 +236,35 @@ match a keyword. But stay **fair**: a careful reader must be able to tell the th
 | `mcp_server` | serveur MCP, assistant IA, mise à jour non appliquée, accents, liste tronquée, reconnecter | addressing the assistant, API tokens |
 | `jira_import` | import Jira, import Asana, sous-tâches, sprints, pièces jointes, statuts, colonnes, migration | a crash report, custom fields, Trello |
 | `git_providers` | Bitbucket, Azure DevOps, Gitea, pull request, branche, hébergeur de code | GitLab, firmware versions |
+| `spart_ai_wrong_answers` | Spart AI, réponse fausse, invente, résumé erroné, se trompe de personne, tâche fantôme | slowness, language, MCP |
+| `spart_ai_slow` | Spart AI, lent, tourne dans le vide, attente, erreur, n'aboutit pas | wrong content, MCP |
+| `spart_ai_language` | Spart AI, répond en anglais, mélange les langues, format de date anglais | wrong content, slowness |
+| `spart_ai_team_access` | Spart AI, offre Team, bêta réservée, Business, essayer | invoices, seats, card (admin_billing) |
+| `spart_ai_project_scope` | Spart AI, projets sensibles, activer par projet, qui peut l'utiliser, comité des risques | hosting, EU, HDS, sous-traitants, audit log, SSO |
+| `spart_ai_task_breakdown` | Spart AI, compte rendu, cahier des charges, découper, sous-tâches, recopier | recurring tasks, templates |
+| `mcp_update_overwrites` | serveur MCP, mise à jour, description effacée, responsables retirés, perte | "rien ne change" (mcp_server), tokens |
+| `mcp_2fa_connection` | serveur MCP, double authentification obligatoire, connexion refusée, code jamais demandé | SSO, tokens, a connection that drops |
+| `mcp_read_tools` | serveur MCP, sprint en cours, backlog, vélocité, avancement, lire | comment or search tools |
+| `mcp_action_tools` | serveur MCP, commenter, mentionner, recherche plein texte, agir | sprint or backlog reading |
+| `api_list_filters` | API, filtrer, trier, champs, modifiées depuis, synchronisation, curseur | quota raise, webhooks, tokens |
+| `api_quota_raise` | API, quota journalier, 50 000 requêtes, limite atteinte, synchro de nuit, par intégration | billing errors, filters |
+| `api_overage_billing` | option API étendue, facture, « Dépassement API », compteur, facturé à tort, comptabilité | invoice download, card, seats |
+| `api_pagination` | API, pagination, curseur, tâches en double, tâches manquantes, synchronisation | webhooks, quota, tokens |
+| `search_index_stale` | recherche, introuvable, nouvelle tâche, ancien titre, tâche supprimée, index | accents, filters |
+| `search_accents` | recherche, accent, apostrophe, majuscule, mot introuvable | indexing delay, filters |
+| `search_filters` | recherche, filtrer, auteur, projet, statut, recherche enregistrée | accents, attachments |
+| `search_attachments` | recherche, pièce jointe, document joint, contenu, nom de fichier | iPad photos, Google Drive |
+| `export_markdown_broken` | export Markdown, cases à cocher, tableaux, liens morts, fichier vide, documentation | PDF, Gantt, missing comments |
+| `export_task_pdf_layout` | PDF de la tâche, fiche, description coupée, images absentes, ordre des commentaires | Gantt, planning, jalons, PNG |
+| `export_project_pdf` | projet entier, un seul PDF, dossier de fin de projet, archive, tâches une à une | Gantt, planning, jalons, point d'avancement |
+| `discord_silent` | Discord, salon, plus rien n'arrive, reconnecter, muet | Slack, doublons, push |
+| `discord_rendering` | Discord, mention illisible, lien cassé, page introuvable, titre coupé | Slack, doublons, silence |
+| `discord_threads` | Discord, fil, salon, choisir les événements, difficile à suivre | Slack, doublons |
+| `discord_create_task` | Discord, créer une tâche depuis un message, changer le statut, recopier | Slack, threads |
+| `automation_double_run` | automatisation, règle, deux fois, en boucle, allers-retours, e-mails au client | Slack, webhooks, invitations, digest |
+| `automation_due_date_triggers` | automatisation, échéance proche, échéance dépassée, tous les projets, recréer la règle | recurring tasks |
+| `portal_private_leak` | portail client, tâche non cochée, commentaires internes, confidentialité, client a vu | Gantt, export |
+| `portal_client_feedback` | portail client, valider un livrable, commentaire du client, validations perdues | Gantt, PDF, planning |
 
 ## 9. Checklist before you hand a batch over
 

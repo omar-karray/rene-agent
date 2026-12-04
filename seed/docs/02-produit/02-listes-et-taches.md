@@ -2,8 +2,8 @@
 title: Listes et tâches
 book: Produit
 slug: module-listes-et-taches
-tags: [module, tâches, listes, calendrier, export]
-sources: [product.tasks, BL-01, BL-04, BL-07, BL-09, BL-10, BL-21, BL-23, release 4.10]
+tags: [module, tâches, listes, calendrier, export, pdf, markdown]
+sources: [product.tasks, BL-01, BL-04, BL-07, BL-09, BL-10, BL-21, BL-23, release 4.10, release 4.12]
 ---
 
 # Listes et tâches
@@ -26,11 +26,21 @@ les place selon leur échéance.
   par glisser-déposer pour changer son échéance, lien « +N » quand plus de 4 tâches tombent le même jour.
 - Export CSV d'une liste : une ligne par tâche (titre, statut, responsable, échéance, étiquettes) ; si un filtre est
   actif, seules les tâches visibles sont exportées.
+- Export d'une tâche en PDF (version 4.12) : depuis le menu de la tâche, « Exporter en PDF » produit une fiche
+  imprimable avec le titre, la description (mise en forme et images comprises), les sous-tâches, les commentaires
+  dans l'ordre chronologique et la liste des pièces jointes.
+- Export d'un projet en Markdown (version 4.12) : depuis le menu du projet, « Exporter en Markdown » produit un
+  fichier avec toutes les tâches du projet, leur statut, leur description (listes, cases à cocher, tableaux et liens
+  conservés) et leurs sous-tâches, pour alimenter une documentation ou un dépôt de code.
+
+L'export de la vue Gantt (image PNG de la zone affichée) est décrit sur la page « Vue Gantt ».
 
 ## Listes et tâches : limites connues
 
 - Pas de tâches récurrentes (BL-07).
 - Pas de champs personnalisés (BL-09).
+- Pas d'export d'un projet entier en PDF : l'export PDF porte sur une tâche à la fois.
+- L'export Markdown ne contient ni les commentaires ni les pièces jointes.
 
 ## Listes et tâches : éléments de backlog liés
 

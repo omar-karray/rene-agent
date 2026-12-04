@@ -1,0 +1,136 @@
+---
+// Sprint screenshot: a two-week sprint of a SaaS team (persona Adrien) with its committed points above the
+// prioritised backlog, and the velocity of the last sprints. No burndown: not in the product (BL-17). The committed
+// total is the sum of the rows, computed here, never typed.
+import Avatar from './Avatar.astro';
+import Mark from './Mark.astro';
+import Shot from './Shot.astro';
+
+interface Props {
+	label: string;
+}
+const { label } = Astro.props;
+
+type Tone = 0 | 1 | 2 | 'c';
+type Row = [id: string, title: string, initials: string, tone: Tone, points: number];
+const sprint: Row[] = [
+	['SHOP-112', 'Relance des paniers abandonnés', 'AD', 'c', 8],
+	['SHOP-108', 'Filtre par statut sur la liste des commandes', 'MR', 1, 5],
+	['SHOP-117', 'Corriger l’arrondi des remises', 'JL', 2, 2],
+	['SHOP-104', 'Page de suivi des livraisons', 'AD', 'c', 5],
+	['SHOP-119', 'Tests de charge de l’API commandes', 'MR', 1, 3],
+];
+const backlog: Row[] = [
+	['SHOP-121', 'Historique des modifications d’une fiche client', 'JL', 2, 8],
+	['SHOP-096', 'Export des factures par lot', 'AD', 'c', 5],
+	['SHOP-123', 'Alerte de rupture de stock', 'MR', 1, 5],
+];
+const committed = sprint.reduce((sum, row) => sum + row[4], 0);
+const velocity: [string, number][] = [
+	['18', 21],
+	['19', 24],
+	['20', 19],
+	['21', 26],
+	['22', 23],
+	['23', 25],
+];
+const vMax = Math.max(...velocity.map(([, v]) => v));
+const ROW = 46;
+const SPRINT_Y = 160;
+const BACKLOG_Y = SPRINT_Y + sprint.length * ROW + 64;
+---
+
+<Shot label={label}>
+	<svg viewBox="0 0 1000 640" width="1000" height="640" aria-hidden="true">
+		<rect x="0.5" y="0.5" width="999" height="639" rx="14" class="sv-win"></rect>
+		<Mark x={24} y={22} size={22} />
+		<text x="58" y="31" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">PROJET · SHOP</text>
+		<text x="58" y="52" font-size="18" letter-spacing="-0.3" class="sv-t sv-b">Sprint 24</text>
+		<rect x="152" y="37" width="86" height="20" rx="4" class="sv-panel-2"></rect>
+		<text x="195" y="51" font-size="11" text-anchor="middle" class="sv-m">2 semaines</text>
+		<text x="976" y="31" font-size="10.5" letter-spacing="1" text-anchor="end" class="sv-m sv-mono">ENGAGÉ</text>
+		<text x="976" y="56" font-size="22" text-anchor="end" class="sv-c-text sv-mono sv-sb">{committed} pts</text>
+		<path d="M0.5 78.5h999" class="sv-line"></path>
+
+		{
+			[
+				{ title: 'Sprint 24', rows: sprint, y: SPRINT_Y, active: true },
+				{ title: 'Backlog', rows: backlog, y: BACKLOG_Y, active: false },
+			].map((block) => (
+				<g>
+					<text x="24" y={block.y - 26} font-size="13" class="sv-t sv-sb">
+						{block.title}
+					</text>
+					<text x="976" y={block.y - 26} font-size="11.5" text-anchor="end" class="sv-m sv-mono">
+						{block.rows.length} tâches · {block.rows.reduce((sum, row) => sum + row[4], 0)} pts
+					</text>
+					<path d={`M24 ${block.y - 12.5}h952`} class="sv-line" />
+					{block.rows.map(([id, title, initials, tone, points], i) => {
+						const y = block.y + i * ROW;
+						return (
+							<g opacity={block.active ? 1 : 0.7}>
+								<g transform={`translate(0 ${y})`}>
+									<circle cx="32" cy="9" r="1.6" class="sv-d" />
+									<circle cx="38" cy="9" r="1.6" class="sv-d" />
+									<circle cx="32" cy="15" r="1.6" class="sv-d" />
+									<circle cx="38" cy="15" r="1.6" class="sv-d" />
+									<text x="56" y="17" font-size="11.5" class="sv-m sv-mono">
+										{id}
+									</text>
+									<text x="140" y="17" font-size="13.5" class="sv-t">
+										{title}
+									</text>
+									<rect x="924" y="2" width="52" height="21" rx="5" class={block.active ? 'sv-c-deep' : 'sv-panel-2'} />
+									<text
+										x="950"
+										y="16.5"
+										font-size="11.5"
+										text-anchor="middle"
+										class={block.active ? 'sv-c-text sv-mono sv-sb' : 'sv-m sv-mono'}
+									>
+										{points} pts
+									</text>
+									<path d={`M24 ${ROW - 11.5}h952`} class="sv-line" />
+								</g>
+								<Avatar x={890} y={y + 12.5} r={11} initials={initials} tone={tone} />
+							</g>
+						);
+					})}
+				</g>
+			))
+		}
+	</svg>
+
+	<!-- velocity -->
+	<div class="layer" data-depth="2" style="left: 60%; top: 56%; width: 37%;">
+		<svg viewBox="0 0 370 236" width="370" height="236" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="369" height="235" rx="12" class="sv-win" style="stroke: #2f353e"></rect>
+			<text x="20" y="34" font-size="14" class="sv-t sv-b">Vélocité</text>
+			<text x="20" y="54" font-size="11.5" class="sv-m">Points terminés par sprint</text>
+			{
+				velocity.map(([name, value], i) => {
+					const h = (value / vMax) * 110;
+					const x = 28 + i * 54;
+					const last = i === velocity.length - 1;
+					return (
+						<g>
+							<rect x={x} y={200 - h} width="34" height={h} rx="4" class={last ? 'sv-c' : 'sv-bar-2'} />
+							<text
+								x={x + 17}
+								y={192 - h}
+								font-size="11"
+								text-anchor="middle"
+								class={last ? 'sv-c-text sv-mono sv-sb' : 'sv-m sv-mono'}
+							>
+								{value}
+							</text>
+							<text x={x + 17} y="219" font-size="10.5" text-anchor="middle" class="sv-m sv-mono">
+								S{name}
+							</text>
+						</g>
+					);
+				})
+			}
+		</svg>
+	</div>
+</Shot>

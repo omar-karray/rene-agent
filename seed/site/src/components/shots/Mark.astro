@@ -1,0 +1,16 @@
+---
+// Cadenza's mark, three rising bars (a tempo), drawn at (x, y) inside a parent SVG, `size` units square.
+interface Props {
+	x?: number;
+	y?: number;
+	size?: number;
+}
+const { x = 0, y = 0, size = 24 } = Astro.props;
+---
+
+<g transform={`translate(${x} ${y}) scale(${size / 24})`}>
+	<rect width="24" height="24" rx="6" class="sv-c-deep"></rect>
+	<rect x="5" y="12" width="3.2" height="7" rx="1.6" class="sv-c"></rect>
+	<rect x="10.4" y="8.5" width="3.2" height="10.5" rx="1.6" class="sv-c"></rect>
+	<rect x="15.8" y="5" width="3.2" height="14" rx="1.6" class="sv-c"></rect>
+</g>

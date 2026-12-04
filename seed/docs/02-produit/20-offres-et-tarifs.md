@@ -2,8 +2,8 @@
 title: Offres et tarifs
 book: Produit
 slug: offres-et-tarifs
-tags: [offres, tarifs, facturation, enterprise]
-sources: [company.plans, company.segments, product.admin, product.auth, BL-19]
+tags: [offres, tarifs, facturation, enterprise, api, quotas, option api étendue]
+sources: [company.plans, company.segments, product.admin, product.auth, product.api, product.spart_ai, product.automations, product.client_portal, BL-19]
 ---
 
 # Offres et tarifs
@@ -20,6 +20,19 @@ Référence interne des offres commerciales de Cadenza. Le prix est exprimé par
 | Business | 19 € | |
 | Enterprise | Sur devis | Prix négocié par contrat ; engagements listés ci-dessous |
 
+## Fonctions selon l'offre
+
+| Fonction | Gratuit | Team | Business | Enterprise |
+|---|---|---|---|---|
+| Quota de l'API publique (requêtes par jour) | 1 000 | 10 000 | 50 000 | 200 000 |
+| Option API étendue | non | oui | oui | oui |
+| Portail client | non | oui | oui | oui |
+| Automatisations actives | non | non | jusqu'à 20 | sans limite |
+| Assistant Spart AI (bêta) | non | non | oui | oui |
+
+Les intégrations (Slack, Discord, Google Drive), les exports et le serveur MCP en bêta sont disponibles dans toutes
+les offres.
+
 ## Offre Gratuit
 
 L'offre Gratuit permet à une petite équipe de démarrer sans payer. Elle est limitée à 10 sièges ; au-delà, l'espace
@@ -29,6 +42,22 @@ de travail doit passer à une offre payante.
 
 Les offres Team (9 € par siège et par mois) et Business (19 € par siège et par mois) sont facturées au nombre de
 sièges. Les factures sont disponibles au format PDF dans l'administration de l'espace de travail.
+
+## Option API étendue
+
+L'option API étendue s'adresse aux espaces de travail dont les intégrations dépassent le quota journalier de leur
+offre. Elle se souscrit depuis l'administration de l'espace de travail, rubrique API, dans les offres Team, Business
+et Enterprise.
+
+- **Abonnement** : 49 € par mois et par espace de travail, quel que soit le nombre de sièges, ajouté à la facture
+  mensuelle de l'abonnement (ligne « Option API étendue »).
+- **Dépassement** : avec l'option, les requêtes au-delà du quota journalier ne sont plus refusées. Chaque tranche
+  entamée de 10 000 requêtes au-delà du quota, un jour donné, est facturée 3 €.
+- **Facturation du dépassement** : les dépassements d'un mois sont additionnés et facturés sur la facture du mois
+  suivant, ligne « Dépassement API », avec le détail par jour.
+- **Ce qui est compté** : les mêmes requêtes que pour le quota ; les requêtes refusées, les requêtes en erreur, les
+  appels du serveur MCP pendant sa bêta et l'utilisation de Spart AI ne sont jamais comptés ni facturés.
+- L'option ne relève pas le quota journalier de l'offre : elle facture le dépassement au lieu de le bloquer.
 
 ## Offre Enterprise
 

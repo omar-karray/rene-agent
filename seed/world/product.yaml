@@ -11,8 +11,20 @@ modules:
   - id: tasks
     name: Listes et tâches
     status: disponible
-    features: [sous-tâches, responsables multiples, échéances, étiquettes, vue calendrier (v4.10), export CSV]
-    known_limits: [Pas de tâches récurrentes (BL-07), pas de champs personnalisés (BL-09)]
+    features:
+      - sous-tâches
+      - responsables multiples
+      - échéances
+      - étiquettes
+      - vue calendrier (v4.10)
+      - export CSV
+      - export d'une tâche en PDF avec description, sous-tâches, commentaires et liste des pièces jointes (v4.12)
+      - export d'un projet en Markdown avec les tâches, leur statut, leur description et leurs sous-tâches (v4.12)
+    known_limits:
+      - Pas de tâches récurrentes (BL-07)
+      - pas de champs personnalisés (BL-09)
+      - "Pas d'export d'un projet entier en PDF : l'export PDF porte sur une tâche à la fois"
+      - L'export Markdown ne contient ni les commentaires ni les pièces jointes
 
   - id: gantt
     name: Vue Gantt
@@ -32,7 +44,8 @@ modules:
     name: Tableaux de bord et rapports
     status: partiel
     features: [avancement par projet, charge par personne, export CSV]
-    known_limits: [Pas de rapport client prêt à envoyer]
+    known_limits:
+      - "Pas de rapport client prêt à envoyer en document ; le portail client (v4.13) montre l'avancement en ligne, sans vue Gantt ni export"
 
   - id: comments
     name: Commentaires et mentions
@@ -61,12 +74,14 @@ modules:
     status: partiel
     features:
       - Slack (notifications)
+      - Discord (notifications d'un projet dans un salon, v4.11)
       - Google Drive (pièces jointes)
       - GitHub (en cours, BL-16)
       - import Trello (v4.11)
       - import de projets Jira et Asana (v4.11) avec tâches, responsables, échéances et commentaires
     known_limits:
       - Pas d'intégration Microsoft Teams
+      - "Discord : notifications seulement, pas de création de tâche depuis Discord ; un seul salon par projet qui reçoit tous les événements, sans fil par tâche (BL-35)"
       - Pas d'intégration GitLab, Bitbucket ni Azure DevOps, ni avec un serveur Git auto-hébergé
       - "Import Jira et Asana : sous-tâches importées comme tâches indépendantes, sprints et pièces jointes non repris, statuts non reliés aux colonnes (BL-27)"
 
@@ -74,14 +89,21 @@ modules:
     name: API, webhooks et serveur MCP
     status: disponible
     features:
-      - API REST publique (v2 depuis la v4.11)
+      # No figures in module lines: they are rendered into the agent's prompts, where every figure becomes one the
+      # model may cite (invented-number guard). Quotas and prices live in company.yaml (plans) and the wiki.
+      - API REST publique (v2 depuis la v4.11), listes paginées avec curseur
+      - quota journalier de requêtes par espace de travail, partagé par tous les jetons, fixé par l'offre (v4.11)
+      - "option API étendue (offres payantes, abonnement mensuel) : le dépassement du quota est facturé par tranche de requêtes au lieu d'être refusé"
       - jetons d'API personnels créés depuis son profil
       - webhooks sur les événements des tâches (création, changement de statut, commentaire), avec signature et nouvelles tentatives automatiques (v4.11)
-      - serveur MCP en bêta (v4.12) pour que les assistants IA des clients lisent et mettent à jour projets et tâches
+      - "serveur MCP en bêta (v4.12) pour que les assistants IA des clients lisent et mettent à jour projets et tâches (outils : lister les projets, lister les tâches, lire, créer et mettre à jour une tâche)"
     known_limits:
       - "Jetons d'API rattachés au membre qui les crée, avec tous ses droits, sans date d'expiration ni rotation (BL-26)"
       - Pas de vue administrateur des jetons de l'espace de travail
       - Serveur MCP en bêta, sans engagement de disponibilité
+      - Listes de l'API sans filtre, sans tri ni choix des champs (BL-34)
+      - Quota journalier commun à tous les jetons de l'espace de travail
+      - "Serveur MCP limité aux projets et aux tâches : pas de lecture des sprints, du backlog ni de l'avancement (BL-33), pas de commentaire ni de recherche"
 
   - id: auth
     name: Authentification et sécurité
@@ -98,11 +120,65 @@ modules:
   - id: search
     name: Recherche
     status: disponible
-    features: [recherche plein texte dans les tâches et commentaires]
-    known_limits: [Pas de filtre par auteur (BL-22)]
+    features:
+      - recherche plein texte dans les tâches (titre, description, sous-tâches) et les commentaires
+      - index à jour dans la minute qui suit une création ou une modification
+      - recherche insensible aux accents et aux majuscules
+    known_limits:
+      - Pas de filtre par auteur (BL-22)
+      - pas de filtre par projet, statut ou date, pas de recherche enregistrée
+      - contenu et nom des pièces jointes non indexés
 
   - id: onboarding
     name: Prise en main
     status: partiel
     features: [projet d'exemple, centre d'aide]
     known_limits: [Pas de checklist de démarrage (BL-25), pas de modèles de projets partagés (BL-15)]
+
+  # ── Vague 3 (docs/DATASET.md §4) ───────────────────────────────────────────────
+  - id: spart_ai
+    name: Assistant Spart AI
+    status: partiel
+    features:
+      - assistant IA intégré, en bêta depuis la v4.10, ouvert depuis un projet ou une tâche
+      - résumer une tâche et son fil de commentaires
+      - rédiger ou reformuler la description d'une tâche
+      - répondre aux questions sur un projet en citant les tâches utilisées
+      - suggérer un responsable et une échéance, appliqués seulement après validation
+      - réponses en français ou en anglais, dans la langue de la question
+      - activé par un administrateur pour tout l'espace de travail (offres Business et Enterprise)
+    known_limits:
+      - Bêta sans engagement de disponibilité
+      - Réservé aux offres Business et Enterprise (BL-31)
+      - Activation pour tout l'espace de travail seulement, pas projet par projet (BL-32)
+      - Ne lit pas le contenu des pièces jointes
+      - Ne crée ni ne modifie de tâche par lui-même
+
+  - id: automations
+    name: Automatisations
+    status: disponible
+    features:
+      - "règles « quand… si… alors… » par projet, en bêta ouverte en v4.12, pour tous en v4.13 (offres Business, nombre de règles actives limité, et Enterprise)"
+      - déclencheurs sur création, changement de statut, de responsable, ajout d'étiquette ou de commentaire
+      - conditions sur étiquette, responsable ou colonne d'origine
+      - actions déplacer, assigner, étiqueter, commenter, envoyer un e-mail à un membre ou à une adresse externe
+      - une seule exécution par événement, sans déclenchement en chaîne
+      - historique des exécutions récentes (v4.13)
+    known_limits:
+      - Pas de déclencheur lié aux échéances
+      - Une automatisation ne s'applique qu'à un projet
+      - Pas de règle planifiée (tâches récurrentes, BL-07)
+      - Pas d'action vers Slack, Discord ou un webhook
+
+  - id: client_portal
+    name: Portail client
+    status: disponible
+    features:
+      - vue en lecture seule de l'avancement d'un projet pour un client externe, par lien et sans compte (bêta ouverte en v4.12, pour tous en v4.13, offres payantes)
+      - avancement global, jalons avec leur état, tâches cochées « Visible dans le portail »
+      - jamais de commentaires, pièces jointes, responsables, étiquettes ni tâches non cochées
+      - lien secret révocable, date d'expiration facultative (v4.13)
+    known_limits:
+      - "Lecture seule : le client ne peut ni commenter ni valider (BL-30)"
+      - Pas de vue Gantt ni d'export dans le portail
+      - Un seul lien par projet, sans personnalisation

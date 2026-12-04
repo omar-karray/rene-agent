@@ -1,0 +1,14 @@
+---
+// Frame of a product screenshot: a figure read as ONE image (role="img" + aria-label; the SVG text inside is
+// decoration for sighted readers), holding a base SVG and optional `.layer` children that drift with the scroll at
+// their own rate (data-depth 1 to 3, -1 for a layer behind). Motion and its fallbacks: src/styles/landing.css.
+interface Props {
+	label: string;
+	class?: string;
+}
+const { label, class: className } = Astro.props;
+---
+
+<figure class:list={['shot', className]} role="img" aria-label={label} data-shot>
+	<slot />
+</figure>

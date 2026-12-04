@@ -1,0 +1,30 @@
+---
+// Home page of the wiki, at /wiki/ (the site's `/` is Cadenza's product page, src/pages/index.astro). With the
+// product page, the only pages written for the site itself: every other page is a seed/docs file.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import BookCards from '../../components/BookCards.astro';
+---
+
+<StarlightPage
+	frontmatter={{
+		title: 'Accueil',
+		template: 'splash',
+		hero: {
+			title: 'Wiki interne de Cadenza',
+			tagline:
+				'Vision, OKR, fiches produit, PRD, notes de version et support de Cadenza, éditeur imaginaire d’un logiciel SaaS de gestion de projet.',
+			actions: [
+				{ text: 'Lire la vision produit', link: '/vision-et-strategie/vision-produit/', icon: 'right-arrow' },
+				{ text: 'Page produit', link: '/', variant: 'minimal' },
+			],
+		},
+	}}
+>
+	<p>
+		Cadenza n’existe pas. C’est l’entreprise simulée pour laquelle travaille <strong>René</strong>, l’agent IA qui
+		aide un Product Owner à analyser les retours clients, prioriser et rédiger les user stories. Ce wiki joue le rôle
+		de son Notion ou de son Confluence : l’agent y lit la stratégie pour juger l’impact d’une demande et l’état réel de
+		chaque module. Toute personne, entreprise et adresse citée ici est inventée.
+	</p>
+	<div class="wiki-books"><BookCards /></div>
+</StarlightPage>

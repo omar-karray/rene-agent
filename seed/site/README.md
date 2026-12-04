@@ -1,13 +1,13 @@
 # Cadenza wiki (`seed/site`)
 
-The internal wiki of **Cadenza, the fictional company** PO Copilot works for: vision, OKRs, product pages, PRDs,
+The internal wiki of **Cadenza, the fictional company** René (the PO copilot) works for: vision, OKRs, product pages, PRDs,
 release notes and support, so the jury and the owner can browse the world the copilot reads. French, Astro Starlight
 (same versions as `docs/site`), built to static files in `dist/` and published to the **Cloudflare Worker `cadenza-wiki`**
 (static assets, like `docs/site`) from the owner's Mac. No Git integration. Every page carries the notice
-"Entreprise fictive : contenu de démonstration du projet PO Copilot", and the site asks not to be indexed
+"Entreprise fictive : contenu de démonstration du projet René", and the site asks not to be indexed
 (`robots.txt`, `noindex`). This README is not published.
 
-It is not the PO Copilot documentation: that is `docs/site` (the Thiga deliverable, a Cloudflare Worker).
+It is not René's documentation: that is `docs/site` (the Thiga deliverable, a Cloudflare Worker).
 
 ## Where the content comes from
 
@@ -21,7 +21,21 @@ loader, and `src/wiki-source.mjs` holds the mapping:
 - the seed's leading `# Title` line is dropped from the rendered page (Starlight prints the `title` as the `<h1>`);
 - a page without `title`, `book` or `slug` stops the build. `seed/docs/README.md` (an index, no front matter) is skipped.
 
-The only page written for the site is the home page, `src/pages/index.astro`.
+Two pages are written for the site itself:
+
+- `/`, **Cadenza's product page** (`src/pages/index.astro`), a standalone page outside Starlight: all its copy is in
+  `src/data/landing.ts` (the Spart AI section, features, plans, the « Nouveautés » list, which renders only when not empty), its styles and
+  motion in `src/styles/landing.css`, its screenshots are inline SVG components in `src/components/shots/`. Every
+  claim must match the canon (`seed/world/*.yaml`) and the wiki page it links to. The footer carries the fiction notice.
+- `/wiki/`, the **wiki home** (`src/pages/wiki/index.astro`), with one block per book (`src/components/BookCards.astro`).
+  The header's site title leads there (`src/route-data.ts`).
+
+The wiki's look (IBM Plex, cyan accent, dark by default with the light theme still offered) is `src/styles/theme.css`
+and `src/components/ThemeProvider.astro`; fonts are self-hosted with `@fontsource` (no font CDN).
+
+Motion on the product page: screenshots pop in and their layers drift with the scroll through CSS scroll-driven
+animations (`animation-timeline: view()`); browsers without them get the same effect from a small inline script
+(IntersectionObserver + one rAF-throttled scroll handler); `prefers-reduced-motion` turns all of it off.
 
 ## Commands (from the repo root)
 

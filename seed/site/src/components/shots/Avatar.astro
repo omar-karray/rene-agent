@@ -1,0 +1,26 @@
+---
+// Initials in a circle, centred on (x, y), inside a parent SVG. `tone` picks one of a few neutral fills, `c` the
+// cyan one (the signed-in member).
+interface Props {
+	x: number;
+	y: number;
+	initials: string;
+	r?: number;
+	tone?: 0 | 1 | 2 | 'c';
+}
+const { x, y, initials, r = 11, tone = 0 } = Astro.props;
+const fill = { 0: '#2a3039', 1: '#34313d', 2: '#2c3833', c: '#0b3a44' }[tone];
+const ink = tone === 'c' ? '#67e8f9' : '#d4d8de';
+---
+
+<g>
+	<circle cx={x} cy={y} r={r} fill={fill} stroke="#0f1114" stroke-width="2"></circle>
+	<text
+		x={x}
+		y={y + r * 0.34}
+		text-anchor="middle"
+		font-size={r * 0.82}
+		fill={ink}
+		class="sv-mono sv-sb">{initials}</text
+	>
+</g>

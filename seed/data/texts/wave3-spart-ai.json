@@ -1,0 +1,129 @@
+{
+  "FB-0317": {
+    "subject": "Spart AI : statut et auteur de commentaire erronés",
+    "body": "Constaté sur notre projet de refonte des parcours de formation :\n- quand on demande à Spart AI où en est le module consacré à l'évaluation, il répond que la tâche est terminée. Elle est pourtant toujours en cours chez nous, la relecture pédagogique n'a même pas commencé.\n- dans le résumé d'une autre tâche, Spart AI prête à une conceptrice une remarque qui a en réalité été écrite par un formateur. La décision a l'air de venir de la mauvaise personne.\n\nAttendu : un statut conforme à celui de la tâche, et chaque commentaire attribué à son véritable auteur.\n\nOn se sert de ces résumés pour préparer nos réunions d'équipe ; désormais on doit tout revérifier à la main.\nLucie"
+  },
+  "FB-0320": {
+    "body": "question posée en français à Spart AI sur l'avancement du recueil, reponse entièrement en anglais. pas pratique pour l'équipe fab"
+  },
+  "FB-0321": {
+    "body": "+1, notre espace est en offre Team et Spart AI reste réservé à Business et Enterprise. On aimerait pouvoir le tester côté équipe dev."
+  },
+  "FB-0324": {
+    "subject": "Spart AI : des propositions aux tâches",
+    "body": "Bonjour Camille,\n\nUn petit retour d'usage sur Spart AI, que nous avons activé pour l'équipe projets. Globalement, c'est une bonne surprise : mes chefs de projet s'en servent pour rédiger les descriptions de tâches, et le résultat est propre, lisible, souvent meilleur que ce qu'on écrivait à la va-vite.\n\nLà où ça coince, c'est l'étape d'après. Quand on prépare le déploiement d'un service pour les communes adhérentes, Spart AI propose volontiers une liste d'actions bien formulées : préparer la convention, organiser la formation des agents, planifier la bascule… Mais il ne crée rien lui-même. Il faut donc reprendre chaque proposition, ouvrir une nouvelle tâche, recopier le titre, coller le texte, et recommencer. Sur un rétroplanning un peu dense, ça représente un bon moment de copier-coller, avec le risque d'en oublier une au passage.\n\nCe qui nous rendrait service : pouvoir valider ses propositions et qu'elles deviennent directement des tâches dans le projet, quitte à les relire ensuite. Rien d'urgent, mais ce serait le prolongement naturel de ce que l'outil fait déjà bien.\n\nEst-ce que c'est quelque chose que vous envisagez ?\n\nBonne journée,\nMartine Lebrun\nDirectrice de projets, Arvelle Numérique"
+  },
+  "FB-0325": {
+    "subject": "Lenteur de Spart AI",
+    "body": "Bonjour,\n\nJe vous signale un souci de lenteur avec Spart AI. Sur nos petits projets, les réponses arrivent vite. En revanche, sur le projet qui regroupe toutes nos tournées régionales, et qui compte énormément de tâches, il faut patienter plusieurs minutes avant d'obtenir quoi que ce soit, ne serait-ce que pour savoir qui s'occupe de quoi. Entre temps, l'équipe a souvent abandonné et cherche l'information à la main.\n\nRien de bloquant pour l'instant, mais à ce rythme l'outil perd beaucoup de son intérêt. Pouvez-vous regarder ?\n\nCordialement,\nKarim Haddad\nResponsable des opérations, Logistique Varenne"
+  },
+  "FB-0326": {
+    "body": "Point bloquant pour nous. Aujourd'hui Spart AI s'active ou se coupe uniquement à l'échelle de l'espace de travail entier. Notre comité des risques a rendu un avis défavorable : aucune activation tant que nous ne pourrons pas en exclure certains projets. Nous attendons cette évolution pour avancer."
+  },
+  "FB-0330": {
+    "body": "le panneau Spart AI mouline dans le vide puis affiche une erreur, aucune réponse. on a une prod à boucler, c'est rageant"
+  },
+  "FB-0332": {
+    "subject": "Essayer Spart AI depuis l'offre Team",
+    "body": "Contexte : on est un petit bureau d'études, notre espace Cadenza est en offre Team. On aimerait évaluer Spart AI pour résumer les fils de discussion de nos revues de schémas, qui deviennent vite très longs.\n\nProblème : faire basculer toute l'équipe sur l'offre Business uniquement pour tester l'assistant, c'est une dépense qu'on ne peut pas justifier tant qu'on ne sait pas si l'outil nous sert vraiment.\n\nBesoin : un accès à la bêta de Spart AI depuis l'offre Team, même limité, pour se faire une idée avant de décider quoi que ce soit.\n\nJade"
+  },
+  "FB-0334": {
+    "body": "que Spart AI puisse transformer un compte rendu de réunion ou un cahier des charges en tâches, ce serait précieux pour nos revues qualité"
+  },
+  "FB-0335": {
+    "body": "résumé Spart AI d'une tâche du sprint : moitié en français, moitié en anglais, dans le même paragraphe. pas top à partager"
+  },
+  "FB-0336": {
+    "subject": "Spart AI invente des tâches et des réponses",
+    "body": "Bonjour,\n\nCôté équipe dev, on a un vrai problème de fiabilité avec Spart AI. Quand on l'interroge sur les blocages du sprint, il s'appuie sur une tâche qui n'existe pas dans le projet : le titre a l'air plausible, mais aucune tâche ne correspond. Plus gênant encore : quand on lui demande une information qui ne figure nulle part dans le projet, par exemple qui doit valider un connecteur, il fabrique une réponse au lieu d'indiquer qu'il ne trouve rien.\n\nRésultat, plus personne n'ose se fier à ce qu'il dit sans tout recouper.\n\nThomas Guérin\nEngineering manager, Ferronde Logiciels"
+  },
+  "FB-0337": {
+    "subject": "Désactiver Spart AI sur les projets sensibles",
+    "body": "Nous souhaitons activer Spart AI, mais une partie de nos projets est sensible : traitements de données personnelles, dossiers clients, contrôles internes. Il nous faut pouvoir couper l'assistant sur ces projets précis tout en le laissant actif ailleurs. Merci de nous indiquer si c'est envisagé.\n\nR. Kessler, RSSI"
+  },
+  "FB-0347": {
+    "body": "Spart AI nous a annoncé comme terminée une tâche encore en cours de dev. Le PM a repris sa réponse sans vérifier dans le point d'avancement envoyé a la direction… on a dû se corriger. Merci de regarder ça vite"
+  },
+  "FB-0360": {
+    "subject": "Spart AI avec l'offre Team ?",
+    "body": "Bonjour,\n\nOn a découvert Spart AI et deux fonctions nous parlent beaucoup : le résumé des tâches, pour suivre les longs échanges avec comédiens et clients, et la rédaction des descriptions. Ce serait un vrai plus de pouvoir les utiliser avec notre offre Team : est-ce prévu ?\n\nMerci,\nRachida Mansour\nCheffe de projet localisation, Lyrelle Doublage"
+  },
+  "FB-0361": {
+    "subject": "Spart AI : proposer des sous-tâches",
+    "body": "Sur une inspection détaillée d'ouvrage, on crée souvent une seule grosse tâche qui regroupe tout : piles, tablier, appuis, joints, rapport. Ensuite c'est à moi de la découper à la main en sous-tâches pour savoir ce qui est fait et ce qui reste.\n\nCe serait bien que Spart AI puisse proposer ces sous-tâches à partir de la description de la grosse tâche. Je relirais et je validerais, pas de souci. Là, je passe du temps au bureau à faire ce découpage au lieu d'être sur l'ouvrage.\n\nMalik"
+  },
+  "FB-0367": {
+    "body": "impossible d'avoir le résumé Spart AI de la tâche de notre build jouable, le fil de commentaires est long et ça n'aboutit jamais"
+  },
+  "FB-0370": {
+    "subject": "Résumés Spart AI erronés sur le catalogue",
+    "body": "Deux erreurs relevées avec Spart AI :\n- le résumé d'une tâche de mise en page attribue à notre correctrice un commentaire écrit par le maquettiste ;\n- une de ses réponses renvoie à une tâche qui n'existe pas dans le projet.\nImpossible de s'appuyer sur ces résumés avant de lancer l'impression."
+  },
+  "FB-0371": {
+    "subject": "Format des échéances proposées par Spart AI",
+    "body": "Bonjour,\n\nQuand on crée une tâche dans nos programmes et qu'on laisse Spart AI suggérer une échéance, la date s'affiche à l'anglaise : le mois d'abord, puis le jour. Tout le reste de Cadenza est bien au format français, donc on ne s'en rend pas toujours compte.\n\nEn début de mois, la date devient ambiguë, et une bénévole a déjà validé une échéance en pensant à un tout autre mois. On rattrape, mais c'est piégeux.\n\nAttendu : le jour avant le mois, comme ailleurs dans l'application.\n\nMerci,\nNathalie Girard"
+  },
+  "FB-0372": {
+    "subject": "Spart AI : restreindre l'accès à certains membres",
+    "body": "Madame, Monsieur,\n\nDans le cadre de l'évaluation de Spart AI par notre direction de la conformité, un point fait obstacle. Une fois l'assistant activé, nous ne voyons aucun moyen d'en limiter l'usage à certains collaborateurs.\n\nOr notre politique interne impose de maîtriser qui utilise ce type d'outil : nous souhaiterions le réserver, dans un premier temps, aux équipes produit et marketing, et l'écarter des gestionnaires sinistres tant que les règles d'usage ne sont pas validées.\n\nIl nous faudrait donc pouvoir désigner les membres, ou les équipes, autorisés à utiliser Spart AI. Pouvez-vous nous indiquer si une telle évolution est à l'étude ?\n\nCordialement,\nAurélie Fontanel\nResponsable conformité, Couvrance"
+  },
+  "FB-0380": {
+    "subject": "Spart AI très lent sur le projet principal",
+    "body": "Contexte : notre programme de robot autonome est suivi dans un seul gros projet Cadenza, avec l'ensemble des lots (mécanique, électronique, firmware, certification CE, industrialisation) et une masse de tâches et de commentaires accumulés depuis le premier prototype.\n\nConstaté : dès qu'on interroge Spart AI sur ce projet, la réponse met plusieurs minutes à arriver. C'est le cas même pour des questions simples, comme savoir quelles tâches sont en retard sur le jalon prototype ou qui porte le sujet des délais d'approvisionnement composants. Sur nos petits projets annexes, le même type de question obtient une réponse rapidement.\n\nImpact : en revue de programme, on ne peut pas rester aussi longtemps à attendre devant l'écran. L'équipe a donc arrêté de l'utiliser en réunion, alors que c'était précisément l'usage pour lequel on l'avait activé. Les chefs de lot reviennent à la recherche manuelle dans les tâches, ce qui alourdit la préparation de chaque revue.\n\nAttendu : des temps de réponse sur le projet principal comparables à ceux que l'on observe sur les petits projets.\n\nÉlodie Marchetti\nResponsable de programme, Alvéane Robotique"
+  },
+  "FB-0385": {
+    "subject": "Réponse inventée envoyée au client",
+    "body": "Bonjour,\n\nSituation très désagréable : Spart AI a inventé une réponse sur l'avancement d'une mission, alors que l'information ne figurait nulle part dans le projet. Mon consultant l'a collée telle quelle dans le point envoyé au client. J'ai dû m'excuser. Inacceptable.\n\nOlivier Chauvin\nManager de mission, Altimance Conseil"
+  },
+  "FB-0387": {
+    "subject": "Créer les tâches proposées par Spart AI",
+    "body": "Spart AI nous aide bien à rédiger les tâches du chantier, c'est pratique. Mais il ne crée rien tout seul : chaque proposition, faut la recopier a la main dans une nouvelle tâche. Un moyen de la créer directement, ça ferait gagner du temps.\nJulie"
+  },
+  "FB-0410": {
+    "subject": "Spart AI pour les espaces Team",
+    "body": "Bonjour Hugo,\n\nPetite déception en découvrant Spart AI : notre espace est en offre Team, et la bêta n'est ouverte qu'aux offres Business et Enterprise. Pour un studio comme le nôtre, avec des livrables qui s'enchaînent, ce serait pourtant bien utile. Une ouverture à Team est-elle envisageable ?\n\nLison Carré\nProductrice, Studio Taffetas"
+  },
+  "FB-0415": {
+    "body": "Même situation chez nous. Notre comité des risques s'oppose à l'activation de Spart AI tant qu'il ne sera pas possible d'en exclure certains projets. Cette évolution conditionne directement notre décision d'ouvrir l'assistant à nos équipes."
+  },
+  "FB-0421": {
+    "subject": "Réponses erronées de Spart AI",
+    "body": "Bonjour,\n\nSpart AI a présenté comme terminée une tâche toujours en cours, et l'un de ses résumés prête un commentaire à la mauvaise personne. La première réponse a été reprise sans correction dans un point d'avancement adressé à notre direction. Merci de traiter ce sujet en priorité.\n\nAgathe Morin\nResponsable outils collaboratifs, Médiapôle Lumen"
+  },
+  "FB-0422": {
+    "subject": "Spart AI répond en anglais",
+    "body": "Bonjour Camille,\n\nUn souci avec Spart AI : alors qu'on lui pose nos questions en français, il lui arrive de répondre entièrement en anglais. Typiquement quand une cheffe de projet demande quelles tâches du déploiement sont en retard. Pour nous c'est gênant : on reprend souvent ses réponses dans nos échanges avec les secrétaires de mairie, qui n'ont aucune raison de lire de l'anglais. On reformule à chaque fois, et ça fait perdre du temps.\n\nPouvez-vous jeter un œil ?\n\nBonne journée,\nMartine Lebrun\nDirectrice de projets, Arvelle Numérique"
+  },
+  "FB-0446": {
+    "body": "on voudrait tester Spart AI sur nos projets clients mais passer toute l'agence en Business juste pour essayer, c'est trop cher pour nous. une ouverture à l'offre Team, même en bêta, ce serait top"
+  },
+  "FB-0450": {
+    "subject": "Activation de Spart AI par projet",
+    "body": "Bonjour,\n\nDans le cadre de notre évaluation de Spart AI, un point nous empêche d'aller plus loin. L'assistant s'active ou se désactive pour l'espace de travail dans son ensemble, sans réglage plus fin.\n\nOr notre espace regroupe des projets de nature très différente : développement produit, dossiers réglementaires, suivi qualité. Notre politique interne nous impose de pouvoir décider projet par projet de l'usage d'un tel outil. En l'état, nous sommes contraints de le laisser désactivé partout.\n\nNous souhaiterions disposer d'une activation au niveau du projet. Pouvez-vous nous dire si cette évolution est envisagée ?\n\nCordialement,\nLaure Bastide\nResponsable qualité et affaires réglementaires, Médivelle"
+  },
+  "FB-0452": {
+    "body": "Spart AI : le panneau charge, charge, charge… et au bout du compte un message d'erreur. Aucune réponse, quelque soit la question. Franchement ça donne pas envie de s'en servir, j'ai laissé tomber"
+  },
+  "FB-0456": {
+    "body": "Spart AI s'appuie sur une tâche qui n'existe pas dans notre projet, et quand l'info n'y est pas il invente au lieu de dire qu'il ne la trouve pas. Une de ces réponses est partie telle quelle dans le point d'avancement envoyé à un client. Très embêtant"
+  },
+  "FB-0462": {
+    "subject": "Idée : Spart AI et nos comptes rendus",
+    "body": "Bonjour,\n\nOn utilise Spart AI pour résumer les tâches du lot firmware et ça marche plutôt bien. Une idée pour aller plus loin : après chaque revue technique, on rédige un compte rendu avec une liste d'actions, et pour chaque nouvelle carte on reçoit un cahier des charges assez dense. Aujourd'hui, transformer ces textes en tâches nous prend un temps non négligeable.\n\nSi Spart AI pouvait partir du compte rendu ou du cahier des charges et en tirer directement les tâches correspondantes, on gagnerait beaucoup, d'autant que les actions oubliées finissent souvent par coûter cher en intégration.\n\nEst-ce envisageable ?\n\nSébastien Kowal\nLead firmware, Alvéane Robotique"
+  },
+  "FB-0469": {
+    "subject": "Statut erroné de Spart AI repris dans un reporting",
+    "body": "Constaté : un de nos leads a demandé à Spart AI l'état du sprint pour préparer le point d'avancement destiné à la direction. Spart AI a indiqué qu'une tâche de migration était terminée. Elle était en réalité toujours en cours, la PR n'était même pas mergée. La réponse a été reprise telle quelle dans le reporting envoyé, et on a dû se corriger auprès de la direction.\n\nAttendu : que Spart AI reflète le statut réel des tâches, puisqu'il est censé répondre à partir du projet.\n\nÇa entame sérieusement la confiance de l'équipe dans l'outil.\nThomas"
+  },
+  "FB-0473": {
+    "subject": "Résumé Spart AI qui ne se termine jamais",
+    "body": "Sur la tâche de suivi des litiges transporteurs, le fil de commentaires est très long : chaque incident y est discuté par les chefs de quai et le service client. Quand on lance le résumé de cette tâche avec Spart AI, ça n'aboutit jamais. Sur des tâches plus courtes, le résumé arrive sans problème.\n\nC'est justement sur ces longs fils que le résumé nous serait utile, pour que la personne de permanance comprenne vite où on en est.\n\nKarim Haddad"
+  },
+  "FB-0474": {
+    "body": "+1 : résumer nos tâches et rédiger nos descriptions avec Spart AI en offre Team, on gagnerait un temps fou sur les campagnes presse."
+  },
+  "FB-0483": {
+    "subject": "Résumé Spart AI en franglais",
+    "body": "Le résumé d'une tâche d'inspection par Spart AI commence en français, passe à l'anglais au milieu, puis revient au français à la fin. Les commentaires de la tâche sont pourtant tous en français. Pas bloquant, mais pas terrible pour le rapport.\nMalik"
+  }
+}

@@ -2,7 +2,7 @@
 
 > Cadenza est une entreprise fictive. Toute personne, entreprise et adresse citée dans ces pages est inventée.
 
-French Markdown pages that play the internal product wiki of Cadenza, the simulated company around PO Copilot.
+French Markdown pages that play the internal product wiki of Cadenza, the simulated company around René (the PO copilot).
 They are written **from the canon** (`seed/world/*.yaml`, single source of truth) and serve three purposes:
 
 1. **BookStack seed** (`make seed-docs`, TS.2): shelf "Cadenza Produit" → one book per folder → one page per file.
@@ -36,14 +36,16 @@ File name prefixes (`01-`, `02-`…) give the page order inside a book; they are
 | | `04-principes-de-priorisation.md` | `principes-de-priorisation` |
 | | `05-rituels-produit.md` | `rituels-produit` |
 | **Produit** (`02-produit/`) | `00-vue-d-ensemble.md` | `vue-d-ensemble-du-produit` |
-| | `01-tableaux-kanban.md` … `14-api-webhooks-et-serveur-mcp.md` (14 module pages) | `module-<name>` |
-| | `15-offres-et-tarifs.md` | `offres-et-tarifs` |
+| | `01-tableaux-kanban.md` … `17-portail-client.md` (17 module pages) | `module-<name>` |
+| | `20-offres-et-tarifs.md` | `offres-et-tarifs` |
 | **PRD** (`03-prd/`) | `00-modele-de-prd.md` | `modele-de-prd` |
 | | `01-prd-vue-calendrier.md` | `prd-vue-calendrier-des-echeances` |
 | | `02-prd-import-trello.md` | `prd-import-de-tableaux-depuis-trello` |
+| | `03-prd-portail-client.md` | `prd-portail-client` |
 | **Notes de version** (`04-notes-de-version/`) | `01-version-4-10.md` (`days_ago: 70`) | `notes-de-version-4-10` |
 | | `02-version-4-11.md` (`days_ago: 42`) | `notes-de-version-4-11` |
 | | `03-version-4-12.md` (`days_ago: 21`) | `notes-de-version-4-12` |
+| | `04-version-4-13.md` (`days_ago: 14`) | `notes-de-version-4-13` |
 | **Support** (`05-support/`) | `01-faq.md` | `faq` |
 | | `02-limites-connues-et-contournements.md` | `limites-connues-et-contournements` |
 | | `03-securite-et-conformite.md` | `securite-et-conformite` |
@@ -63,7 +65,9 @@ Persona and customer pages are intentionally absent here: they come from `person
 
 Module page ↔ `product.yaml` id: `01` kanban, `02` tasks, `03` gantt, `04` sprints, `05` reporting, `06` comments,
 `07` notifications, `08` mobile, `09` integrations, `10` auth, `11` admin, `12` search, `13` onboarding,
-`14` api (added with dataset wave 2; the pricing page moved from `14-` to `15-`, its slug is unchanged).
+`14` api (added with dataset wave 2), `15` spart_ai, `16` automations, `17` client_portal (added with dataset wave 3).
+The pricing page moved from `14-` to `15-` (wave 2), then to `20-` (wave 3) so it stays last; its slug is unchanged,
+so its URL and citations do not move.
 
 ## Rules for editing these pages
 
@@ -72,8 +76,17 @@ Module page ↔ `product.yaml` id: `01` kanban, `02` tasks, `03` gantt, `04` spr
 - Backlog states shown in module tables are a snapshot; Plane is the live source.
 - Never describe as available what the canon marks as missing or promised (SSO SAML, SCIM, audit log, Gantt PDF
   export, Microsoft Teams, offline mobile mode, scoped or expiring API tokens, GitLab / Bitbucket / Azure DevOps
-  links, sub-tasks / sprints / attachments / statuses in the Jira and Asana import).
+  links, sub-tasks / sprints / attachments / statuses in the Jira and Asana import; since wave 3: API filters, sort
+  and field selection, per-token quotas, MCP tools beyond projects and tasks, Spart AI on Team or per project,
+  date-based or workspace-wide automations, client comments or validation in the portal, a Gantt in the portal,
+  a whole project exported to PDF, comments in the Markdown export, Discord threads or task creation from Discord,
+  search filters other than full text, attachment indexing).
 - Release notes only describe what shipped; they never pre-announce problems that the agent must discover from
   customer feedback (Android push since 4.12, lost webhooks since 4.11, iPad photo uploads, invitation e-mails,
-  MCP server misbehaviour). Feature gaps of a shipped feature are known limits, and may be stated.
+  MCP server misbehaviour; since wave 3: Spart AI wrong answers, slowness and language, MCP updates that erase
+  fields and connections refused under mandatory 2FA, API pagination and API overage billing, search indexing and
+  accents, Markdown and task PDF exports, Discord notifications that stop or render badly, automations that run
+  twice or in a loop, private tasks or comments shown in the client portal). Pages state the documented behaviour
+  (for example « une automatisation s'exécute une seule fois par événement »), so that a customer report contradicting
+  it reads as a bug. Feature gaps of a shipped feature are known limits, and may be stated.
 - This README is an index, not a wiki page: the seeder skips it (no front matter).
