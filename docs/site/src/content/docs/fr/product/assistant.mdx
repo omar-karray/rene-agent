@@ -3,6 +3,8 @@ title: L'assistant
 description: "Une fenêtre de conversation sur chaque écran, ancrée ou flottante : six outils sur les données du produit, une réponse vérifiée par le code, une story rédigée seulement à la demande du PO et jamais envoyée."
 ---
 
+import SystemFilm from '../../../../components/SystemFilm.astro';
+
 :::note[Construit et prouvé en réel]
 La fenêtre de l'assistant, ses six outils et la réponse vérifiée sont construits, relus et exécutés sur le modèle
 local à travers la pile (mesures plus bas). Il répond en français, comme le reste du contenu généré.
@@ -17,9 +19,12 @@ Les trois blocs sont des workflows : chaque étape est fixe, et le modèle y app
 L'assistant y répond à partir des mêmes données que les écrans, chaque chiffre vérifié par le code. Il peut rédiger
 une story ; il ne peut jamais en envoyer une dans Plane.
 
+<SystemFilm chapter="assistant" />
+
 ## La fenêtre
 
-- **Une pastille, puis une fenêtre.** Sur chaque écran, une pastille en bas à gauche dit « Demander à René » ; un
+- **Une pastille, puis une fenêtre.** Sur chaque écran, une pastille (en bas à gauche tant que le PO ne la déplace
+  pas ; elle se tire à la souris ou aux flèches, et sa place est mémorisée) dit « Demander à René » ; un
   clic, ou ⌘K / Ctrl+K, ouvre la fenêtre, et un seul bouton « Réduire » la ramène à la pastille. Il n'y a que ces
   deux états. Pendant qu'une réponse s'écrit, la pastille affiche « Réponse en cours… » avec un point violet ; une
   réponse terminée que le PO n'a pas vue y laisse un point.
@@ -45,11 +50,17 @@ une story ; il ne peut jamais en envoyer une dans Plane.
   en Markdown, le HTML brut ignoré ; ses liens ne mènent qu'à des identifiants vérifiés.
 - **Arrêter.** Le bouton d'envoi devient Arrêter pendant une réponse. Échap arrête d'abord une réponse en cours,
   puis réduit la fenêtre.
-- **Sous la saisie : le modèle et les jetons.** Une ligne discrète, comme dans un assistant de code. À gauche, le
+- **Elle s'ouvre depuis la pastille.** Flottante, la fenêtre grandit depuis l'endroit où se trouve la pastille, vers
+  le milieu de l'écran (pastille en bas à gauche : le coin bas gauche de la fenêtre sur la pastille ; en haut à
+  droite : son coin haut droit ; entre les deux, en proportion), à la taille que le PO lui a donnée ; « Réduire » la
+  ramène dans la pastille, qui reste à sa place. Pas d'animation quand le système demande moins de mouvement. La
+  pastille se tient à gauche d'un panneau de retour ouvert.
+- **Dans le cadre de saisie : le modèle et les jetons.** Une rangée dans le cadre, sous le texte, comme dans un
+  assistant de code ; l'aide clavier est sous le cadre. À gauche, le
   modèle qui répond, en violet (« gemma-4 · Local ») ; son menu liste chaque fournisseur avec l'identifiant complet de
   son modèle et change le fournisseur actif, exactement comme les Réglages, pour tout René et pas seulement la
   conversation. Un fournisseur qui ne peut pas converser est grisé, avec sa raison : le modèle cloud reste verrouillé
-  tant que les retours ne sont pas pseudonymisés, le rejeu ne contient pas de conversations. À droite, ce qu'a coûté
+  tant que les retours ne sont pas pseudonymisés, le rejeu ne contient pas de conversations. À droite, à côté du bouton d'envoi, ce qu'a coûté
   la dernière réponse (« 5,2 k jetons »), avec au survol l'entrée, la sortie, le nombre d'appels au modèle et le total
   de la conversation. Ce sont les comptes du fournisseur lui-même, additionnés par le code sur tous les appels du tour
   (étapes d'outils, tentative refusée, réponse), jamais estimés : si un appel ne rapporte rien, aucun chiffre n'est

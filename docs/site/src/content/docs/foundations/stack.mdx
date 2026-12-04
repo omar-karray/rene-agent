@@ -3,11 +3,30 @@ title: Stack and infrastructure
 description: A single docker compose stack, a single HTTP entry point, one command to install everything.
 ---
 
-The whole demo runs on a laptop, in **a single docker compose stack, with no profiles**: the product (René)
-and the simulated company (Plane, Mailpit, storage) start together. The local language model runs alongside, on a
-dedicated Mac mini on the local network.
+import SystemFilm from '../../../components/SystemFilm.astro';
 
-## Overview
+The whole demo runs on a laptop, in **a single docker compose stack, with no profiles**: the product (René)
+and the simulated company (Plane, Mailpit, storage) start together. The language model runs outside the stack, on a
+server we control (today LM Studio on a Mac mini on the local network; any self-hosted OpenAI-compatible server
+works the same way), or through a cloud API once pseudonymization is built.
+
+<SystemFilm chapter="stack" />
+
+## The services
+
+| Service | Role | Why this choice |
+|---|---|---|
+| **Traefik** v3 | Single HTTP entry point, readable `*.localhost` addresses | No port juggling across seven interfaces; the UI and the API share the same origin (no CORS); each route is declared next to its service |
+| **Postgres 16 + pgvector** | Product data, embeddings, LangGraph graph state | One database for everything: the data volume is small, a dedicated vector database would be disproportionate |
+| **copilot-api** | FastAPI (Python 3.12) + LangGraph: the agent's graphs, connectors, computations | Explicit graphs give inspectable steps, a persisted human pause and streaming |
+| **copilot-web** | Next.js, TypeScript, Tailwind, shadcn/ui | The PO's interface, in French |
+| **Plane** v1.5.1 | Cadenza's project management tool: backlog, *Intake* queue, comments, webhooks | A real open-source tool with an API: stories land in a real backlog. It keeps its own Postgres 15 database so that its migrations never touch ours |
+| **Mailpit** | The e-mail channel: a test SMTP server with a read API | A real protocol, no external account |
+| **silo** | S3-compatible storage, shared by Plane and René | See [Storage](/foundations/storage/) |
+
+Every image is pinned to a precise version and every service has a health check.
+
+## Who talks to whom
 
 <figure class="diagram">
 
@@ -36,20 +55,6 @@ flowchart LR
 
 <figcaption>One compose stack behind one entry point; only copilot-api talks to the data and the models.</figcaption>
 </figure>
-
-## The services
-
-| Service | Role | Why this choice |
-|---|---|---|
-| **Traefik** v3 | Single HTTP entry point, readable `*.localhost` addresses | No port juggling across seven interfaces; the UI and the API share the same origin (no CORS); each route is declared next to its service |
-| **Postgres 16 + pgvector** | Product data, embeddings, LangGraph graph state | One database for everything: the data volume is small, a dedicated vector database would be disproportionate |
-| **copilot-api** | FastAPI (Python 3.12) + LangGraph: the agent's graphs, connectors, computations | Explicit graphs give inspectable steps, a persisted human pause and streaming |
-| **copilot-web** | Next.js, TypeScript, Tailwind, shadcn/ui | The PO's interface, in French |
-| **Plane** v1.5.1 | Cadenza's project management tool: backlog, *Intake* queue, comments, webhooks | A real open-source tool with an API: stories land in a real backlog. It keeps its own Postgres 15 database so that its migrations never touch ours |
-| **Mailpit** | The e-mail channel: a test SMTP server with a read API | A real protocol, no external account |
-| **silo** | S3-compatible storage, shared by Plane and René | See [Storage](/foundations/storage/) |
-
-Every image is pinned to a precise version and every service has a health check.
 
 ## Local addresses
 

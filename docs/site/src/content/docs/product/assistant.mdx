@@ -3,6 +3,8 @@ title: The assistant
 description: "A chat window on every screen, docked or floating: six tools over the product's own data, an answer checked by code, a story drafted only on the PO's ask and never pushed."
 ---
 
+import SystemFilm from '../../../components/SystemFilm.astro';
+
 :::note[Built and proven live]
 The assistant window, its six tools and the checked answer are built, reviewed and run on the local model through the
 running stack (measurements below). It answers in French, like the rest of the generated content.
@@ -16,9 +18,12 @@ The three blocks are workflows: each step is fixed, and the model fills in judgm
 Gantt?", "what is rising?", "why is this one first?". The assistant answers them from the same data the screens show,
 with every figure checked by code. It can draft a story; it can never send one to Plane.
 
+<SystemFilm chapter="assistant" />
+
 ## The window
 
-- **A pill, then a window.** On every screen, a pill at the bottom left reads « Demander à René » (*Ask René*);
+- **A pill, then a window.** On every screen, a pill (bottom left until the PO drags it elsewhere; arrow keys move
+  it too, and its place is remembered) reads « Demander à René » (*Ask René*);
   a click, or ⌘K / Ctrl+K, opens the window, and one « Réduire » (*Minimize*) button brings it back to the pill.
   There are only these two states. While an answer streams, the pill says « Réponse en cours… » (*Answer in
   progress…*) with a violet dot; a finished answer the PO has not seen leaves a dot on it.
@@ -42,11 +47,16 @@ with every figure checked by code. It can draft a story; it can never send one t
   a « Sources » row. The answer is Markdown with raw HTML ignored; its links lead only to checked ids.
 - **Stopping.** Send turns into Stop while an answer runs. Esc stops a running answer first, then minimizes the
   window.
-- **Under the input: the model and the tokens.** One quiet line, as in a code assistant. On the left, the model
+- **It opens from the pill.** Floating, the window grows from where the pill sits toward the middle of the screen
+  (pill bottom left: the window's bottom-left corner at the pill; top right: its top-right corner; in between,
+  proportionally), keeping the size the PO gave it; « Réduire » shrinks it back into the pill, which stays where it
+  was. No animation when the system asks for reduced motion. The pill keeps left of an open feedback sheet.
+- **In the input frame: the model and the tokens.** One row inside the frame, under the text, as in a code
+  assistant; the keyboard hint sits below the frame. On the left, the model
   that answers, in violet (« gemma-4 · Local »); its menu lists every provider with its full model id and switches
   the active one, exactly as Settings does, for all of René and not only the chat. A provider that cannot chat is
   shown disabled with its reason: the cloud model stays locked until feedback is pseudonymized, replay holds no
-  conversations. On the right, what the last answer cost (« 5,2 k jetons », *5.2k tokens*), with input, output, the
+  conversations. On the right, next to Send, what the last answer cost (« 5,2 k jetons », *5.2k tokens*), with input, output, the
   number of model calls and the conversation's total on hover. These are the provider's own counts, summed by code
   over every call of the turn (tool steps, a refused attempt, the answer), never estimated: if one call reports
   nothing, no figure is shown rather than a low one, and a fallback answer (written by code) shows none.

@@ -3,12 +3,16 @@ title: Understand the feedback
 description: "Block 1 (under construction): collect feedback from the four channels, then group it into themes, spot trends, separate bugs from requests and triage them by severity."
 ---
 
+import SystemFilm from '../../../components/SystemFilm.astro';
+
 :::note[Under construction]
 **Collection**, **extraction**, **themes** (kept stable as new feedback arrives), **rising themes**, **feature
 requests** with backlog matching, **bug triage**, the **feedback sheet** (what René read, where it led) and
 the **signal simulator** for the live demo are built and measured (sections below). Still to come: tracking how long a bug stays
 open. This page is rewritten as things are built, with what actually exists and the measurements obtained.
 :::
+
+<SystemFilm chapter="understand" />
 
 ## Collection (built)
 
@@ -25,7 +29,7 @@ the `feedback` table, one row per message:
 The four reads run **in parallel**, followed by normalization, deduplication, insertion and raw archiving.
 
 - **The real date.** Plane cannot backdate a ticket: a relayed message carries on its first line the sender and the
-  date the customer wrote it (`De : Nom <adresse> · 2026-11-02 09:30+01:00`, i.e. "From: Name <address> · date").
+  date the customer wrote it (`De : Nom <adresse> · 2026-11-02 09:30+01:00`, i.e. "From: Name &lt;address&gt; · date").
   That date is what gets recorded, not the day the ticket was created in Plane.
 - **The customer account** is inferred from the **domain of the sender's address**, matched against each account's
   domain. A new colleague at a customer is therefore recognized without a contact list to maintain. The in-app widget
