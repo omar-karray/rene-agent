@@ -27,9 +27,12 @@ The four reads run **in parallel**, followed by normalization, deduplication, in
   That date is what gets recorded, not the day the ticket was created in Plane.
 - **The customer account** is inferred from the **domain of the sender's address**, matched against each account's
   domain. A new colleague at a customer is therefore recognized without a contact list to maintain. The in-app widget
-  knows the logged-in account: it takes precedence. A member of the Cadenza team (a salesperson relaying a customer's
-  request) is attached to **no** account: the account they mention is a claim, which pressure detection will read
-  later, never a fact made up by collection.
+  knows the logged-in account: it takes precedence.
+- **A message relayed by the Cadenza team.** A salesperson writes from Cadenza's own domain, which belongs to no
+  account. Code then looks in the text for the **full name** of an account, from the closed list of accounts: if
+  exactly one is named, the message is attached to it and marked as written by the team; if none or several are, it
+  stays unattached, never guessed. A short name (« Hexalis » for « Groupe Hexalis ») is not enough. The mark is what
+  [pressure detection](/product/trust/) reads.
 - **What is discarded.** A Plane comment without a relay line was written by the team: it is not customer feedback.
   The same text from the same author arriving through two channels (an e-mail forwarded to Intake) is kept only once,
   in its first version.
@@ -47,7 +50,7 @@ The four reads run **in parallel**, followed by normalization, deduplication, in
 |---|---|
 | First collection (`make ingest`) | 273 new: 98 e-mails, 79 Intake tickets, 45 comments, 51 in-app, 273 archived, in 2.3 s |
 | Second collection | 0 new, 273 discarded, in 1.6 s; with Plane unreachable: its two channels failed, the other two still read |
-| Account matching | 272 out of 273 (99.6%): the only unmatched one is Cadenza's salesperson |
+| Account matching | 272 out of 273 (99.6%) by domain: the only unmatched one was Cadenza's salesperson; since the relayed-message step, their e-mail is attached to the account it names, and all 316 items of the two waves have an account |
 | Recorded dates | from October 7 to December 2, 2026, the ones written by the customers |
 | Offline tests | the graph runs on the real dataset, with fake Plane, Mailpit and database: rerun, one source down, unreadable file, archive unavailable, cross-channel duplicate |
 
@@ -111,7 +114,8 @@ Code groups the feedback; the model only names the groups.
 
 ## Feature requests and the backlog (built)
 
-- **One request per theme**, backed by all its feedback. A theme made mostly of bugs becomes a bug request: it goes
+- **One request per theme**, backed by all its feedback, and each feedback item backs only one request: an item
+  that already started a request stays there, even when a new theme takes it in later. A theme made mostly of bugs becomes a bug request: it goes
   to triage, never into the ranking. A need that fits no theme (the sales e-mail about Microsoft Teams) becomes a
   request of its own, so a single voice is never lost.
 - **Is it already in the backlog? Two steps.** Code keeps the three Plane work items whose titles are closest to the

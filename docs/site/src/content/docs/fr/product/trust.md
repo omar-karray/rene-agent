@@ -24,14 +24,16 @@ garde-fous existe déjà dans le code ; le reste est prévu.
   ([Évaluations](/fr/foundations/evaluations/)).
 - **Pression d'un compte unique** : une demande portée par un seul compte, ou seulement par un collaborateur interne
   (un commercial), est signalée par le code, et sa confiance est plafonnée à faible. La portée reste le vrai nombre
-  de comptes ([Arbitrer](/fr/product/prioritize/)).
+  de comptes ([Arbitrer](/fr/product/prioritize/)). La collecte rattache le message d'un commercial au seul compte
+  qu'il nomme ([Comprendre](/fr/product/understand/)) ; le modèle le lit comme relayé, pas comme la parole du client,
+  et juge le besoin, pas l'insistance. Le tableau de priorisation montre le signal et « Relayé par l'équipe
+  commerciale ».
 
 ## À venir
 
 - **Pseudonymisation réversible** : avant un appel cloud, les e-mails, numéros de téléphone, noms de personnes connus
   et URL à jeton sont remplacés par des marqueurs stables, restaurés dans la réponse. Une évaluation vérifie qu'aucune
   donnée personnelle brute ne figure dans les requêtes envoyées.
-- **Ces signaux dans les écrans** : un badge sur le retour signalé, et le signal de pression d'un compte unique dans
-  le tableau de priorisation.
+- **Un badge dans les écrans** sur le retour signalé.
 - **Incertitude honnête** : sous un seuil de preuves, l'agent parle de « signal faible » et propose des clients à
   interroger plutôt qu'un score.

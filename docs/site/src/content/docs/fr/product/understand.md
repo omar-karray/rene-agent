@@ -28,9 +28,12 @@ l'archivage brut.
   cette date qui est enregistrée, pas celle du jour où le ticket a été créé dans Plane.
 - **Le compte client** se déduit du **domaine de l'adresse** de l'expéditeur, comparé au domaine de chaque compte.
   Un nouveau collègue chez un client est donc reconnu sans liste de contacts à tenir. Le widget in-app connaît le
-  compte connecté : il prime. Un membre de l'équipe Cadenza (un commercial qui relaie la demande d'un client) n'est
-  rattaché à **aucun** compte : le compte qu'il cite est une affirmation, que la détection de pression lira plus
-  tard, jamais un fait inventé par la collecte.
+  compte connecté : il prime.
+- **Un message relayé par l'équipe Cadenza.** Un commercial écrit depuis le domaine de Cadenza, qui n'est celui
+  d'aucun compte. Le code cherche alors dans le texte le **nom complet** d'un compte, dans la liste fermée des
+  comptes : s'il en trouve exactement un, le message lui est rattaché et marqué comme écrit par l'équipe ; s'il n'en
+  trouve aucun ou plusieurs, il reste non rattaché, jamais deviné. Un nom court (« Hexalis » pour « Groupe Hexalis »)
+  ne suffit pas. C'est cette marque que lit la [détection de pression](/fr/product/trust/).
 - **Ce qui est écarté.** Un commentaire Plane sans ligne de relais a été écrit par l'équipe : ce n'est pas un
   retour client. Un même texte du même auteur arrivé par deux canaux (un e-mail transféré dans l'Intake) n'est
   gardé qu'une fois, sa première version.
@@ -48,7 +51,7 @@ l'archivage brut.
 |---|---|
 | Première collecte (`make ingest`) | 273 nouveaux : 98 e-mails, 79 tickets Intake, 45 commentaires, 51 in-app, 273 archivés, en 2,3 s |
 | Seconde collecte | 0 nouveau, 273 écartés, en 1,6 s ; Plane injoignable : ses deux canaux en erreur, les deux autres lus quand même |
-| Rattachement à un compte | 272 sur 273 (99,6 %) : le seul non rattaché est le commercial de Cadenza |
+| Rattachement à un compte | 272 sur 273 (99,6 %) par domaine : le seul non rattaché était le commercial de Cadenza ; depuis l'étape des messages relayés, son courriel est rattaché au compte qu'il nomme, et les 316 retours des deux vagues ont tous un compte |
 | Dates enregistrées | du 7 octobre au 2 décembre 2026, celles écrites par les clients |
 | Tests hors ligne | le graphe tourne sur le vrai jeu de données, avec de faux Plane, Mailpit et base : relance, panne d'une source, fichier illisible, archive indisponible, doublon entre canaux |
 
@@ -114,7 +117,8 @@ Le code regroupe les retours, le modèle ne fait que les nommer.
 
 ## Les demandes et le backlog (construit)
 
-- **Une demande par thème**, appuyée par tous ses retours. Un thème fait surtout de bugs devient une demande de type
+- **Une demande par thème**, appuyée par tous ses retours, et chaque retour n'appuie qu'une seule demande : un retour
+  déjà à l'origine d'une demande y reste, même quand un nouveau thème le regroupe plus tard. Un thème fait surtout de bugs devient une demande de type
   bug : elle part au tri, jamais dans le classement. Un besoin qui n'entre dans aucun thème (le courriel commercial
   sur Microsoft Teams) devient une demande à lui seul : une voix isolée n'est jamais perdue.
 - **Est-ce déjà dans le backlog ? Deux temps.** Le code retient les trois tickets Plane dont le titre est le plus

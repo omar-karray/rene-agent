@@ -191,3 +191,17 @@ async def test_saved_scores_are_the_run_time_factors() -> None:
     [saved] = scores.saved_scores.values()
     assert report.plan is not None
     assert saved[1].rice == report.plan.items[0].score.rice
+
+
+async def test_a_request_carried_by_a_sales_e_mail_says_so_and_carries_the_pressure_flag() -> None:
+    """Signal #8, the sales e-mail linked to its account by ingest (TT.3): the screen says who relayed it."""
+    _, scores = await judged(*SOURCES)
+    teams = SOURCES[2]
+    relayed = teams.model_copy(
+        update={"evidence": tuple(e.model_copy(update={"internal_author": True}) for e in teams.evidence)}
+    )
+    result = await ranking(scores, sources=[SOURCES[0], SOURCES[1], relayed, SOURCES[3]])
+    item = next(i for i in result.items if i.feature_request_id == 3)
+    assert item.relayed_by_staff == ["t1"]
+    assert "single_account_pressure" in item.flags and item.confidence.pressure_cap
+    assert all(i.relayed_by_staff == [] for i in result.items if i.feature_request_id != 3)

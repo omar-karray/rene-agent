@@ -234,6 +234,11 @@ function ItemsTable({
                           {t.ranking.flags[f] ?? f}
                         </Badge>
                       ))}
+                      {item.relayed_by_staff.length > 0 && (
+                        <Badge variant="outline" className="font-normal">
+                          {t.ranking.relayed}
+                        </Badge>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -295,6 +300,9 @@ function ItemDetails({
           <Factor label={`${t.ranking.columns.reach} · ${n(item.reach.value)}`}>
             {f.reach(item.reach.accounts)}
             {item.reach.weighted && `, ${f.weighted}`}
+            {item.relayed_by_staff.length > 0 && (
+              <span className="block text-xs text-amber-700">{f.relayed(item.relayed_by_staff)}</span>
+            )}
             {segments.length > 0 && (
               <span className="block text-xs text-muted-foreground">
                 {segments

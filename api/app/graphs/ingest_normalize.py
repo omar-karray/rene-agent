@@ -6,7 +6,9 @@ One rule per field, whatever the channel:
 - `received_at` is when the customer wrote it: the mail's `Date` header, the relay line's date for Plane
   (Plane cannot store a past date, `app/connectors/relay.py`), the drop's `submitted_at`.
 - `raw_text` is the customer's words, after the subject or ticket title when there is one.
-- `account_id` comes from the sender's e-mail domain (`AccountDirectory`).
+- `account_id` comes from the sender's e-mail domain (`AccountDirectory`). Cadenza's own staff match no
+  account; the ingest graph's `attribute_relayed` step then links a staff message to the one account it names
+  (`is_staff`, `named_account`, TT.3, ADR-040).
 - `content_hash` identifies "the same author saying the same words" across channels (the dedupe node).
 - `raw` is the payload as fetched, archived to storage, never written to the row.
 
@@ -16,8 +18,11 @@ definition, only its sender is unknown.
 """
 
 import hashlib
+import re
+import unicodedata
 from collections.abc import Mapping
 from datetime import datetime
+from email.utils import parseaddr
 from typing import Any
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -75,8 +80,8 @@ class AccountDirectory:
 
     Domain rather than a contact list: a customer's new colleague writing to support is still that customer,
     and the canon guarantees one domain per account. Cadenza's own domain belongs to no account, so a sales
-    rep relaying for a customer stays unmatched: the account they speak for is a claim in the text, never
-    invented here (the pressure detection of ARCHITECTURE §12 reads it).
+    rep relaying for a customer stays unmatched here: the account they speak for is a claim in their text,
+    read afterwards by `named_account`, for staff only (ADR-040).
     """
 
     def __init__(self, domains: Mapping[str, str]) -> None:
@@ -91,6 +96,38 @@ class AccountDirectory:
         if not email or "@" not in email:
             return None
         return self._by_domain.get(email.rsplit("@", 1)[1].lower())
+
+
+def staff_domain(support_inbox: str) -> str:
+    """Cadenza's own e-mail domain: the support inbox's (`support@cadenza.test` → `cadenza.test`)."""
+    return support_inbox.rsplit("@", 1)[-1].lower()
+
+
+def is_staff(author: str | None, domain: str) -> bool:
+    """`author` ("Name <address>" or a bare address) writes from Cadenza's own domain."""
+    address = parseaddr(author or "")[1].lower()
+    return address.endswith(f"@{domain}")
+
+
+def _plain(text: str) -> str:
+    """Accents and case folded, typographic apostrophes straightened, whitespace runs collapsed."""
+    decomposed = unicodedata.normalize("NFKD", text.replace("\u2019", "'"))
+    letters = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return " ".join(letters.casefold().split())
+
+
+def named_account(text: str, names: Mapping[str, str]) -> str | None:
+    """The one account whose full name (`account.name`) a staff message names, as whole words; None when it
+    names none or several. A lookup in the canon's closed list, not an interpretation (ADR-040): a short
+    name ("Hexalis" for "Groupe Hexalis") links nothing, the safe failure, since an unlinked message is still
+    listed to the PO."""
+    plain = _plain(text)
+    named = {
+        account_id
+        for account_id, name in names.items()
+        if re.search(rf"(?<!\w){re.escape(_plain(name))}(?!\w)", plain)
+    }
+    return named.pop() if len(named) == 1 else None
 
 
 def content_hash(author_email: str | None, text: str) -> str:

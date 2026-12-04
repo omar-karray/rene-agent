@@ -16,6 +16,9 @@ from app.graphs.ingest_normalize import (
     from_drop,
     from_intake,
     from_mail,
+    is_staff,
+    named_account,
+    staff_domain,
 )
 
 PARIS_WINTER = timezone(timedelta(hours=1))
@@ -180,3 +183,51 @@ def test_the_raw_payload_is_kept_for_the_archive_but_not_written_to_the_row() ->
 
     assert row.raw["message"] == "Mode hors ligne svp"
     assert "raw" not in row.model_dump()
+
+
+# ── Relayed by Cadenza staff: the account a sales e-mail speaks for (TT.3, ADR-040) ─────────────────
+
+NAMES = {"ACC-01": "Groupe Hexalis", "ACC-05": "Varenne Logistique", "ACC-12": "Plume et Pixel"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Je sors d'un échange avec Claire Vasseur, la directrice PMO de Groupe Hexalis.",
+        "le compte GROUPE HEXALIS veut Teams",  # any case
+        "chez Groupe\nHexalis, tout passe par Teams",  # a line break inside the name
+        "la demande de « Groupe Hexalis » est urgente",  # between guillemets
+        "le renouvellement de l\u2019offre de Groupe Hexalis.",  # typographic apostrophe nearby
+    ],
+)
+def test_a_staff_text_naming_exactly_one_account_speaks_for_it(text: str) -> None:
+    assert named_account(text, NAMES) == "ACC-01"
+
+
+def test_accents_and_case_do_not_hide_a_name() -> None:
+    assert named_account("rendez-vous chez varenne logistique demain", NAMES) == "ACC-05"
+    assert named_account("PLUME ET PIXEL demande un export", NAMES) == "ACC-12"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # a short name is not the account's name: unlinked
+        "Hexalis : intégration Teams, à passer en priorité",
+        "Un client grand compte demande Teams.",  # no account named
+        "Groupe Hexalis et Varenne Logistique demandent la même chose.",  # two accounts: not one voice
+        "le Groupe Hexalisation du marché",  # part of another word
+    ],
+)
+def test_no_name_or_several_names_link_nothing(text: str) -> None:
+    assert named_account(text, NAMES) is None
+
+
+def test_staff_are_the_addresses_of_the_support_inbox_domain() -> None:
+    domain = staff_domain("support@cadenza.test")
+    assert domain == "cadenza.test"
+    assert is_staff("Julien Mercier <julien.mercier@cadenza.test>", domain)
+    assert is_staff("JULIEN.MERCIER@Cadenza.TEST", domain)
+    assert not is_staff("Claire Vasseur <claire.vasseur@hexalis.test>", domain)
+    assert not is_staff("Someone <someone@notcadenza.test>", domain)  # a domain that only ends the same way
+    assert not is_staff(None, domain)

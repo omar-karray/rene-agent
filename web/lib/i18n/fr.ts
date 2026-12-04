@@ -193,6 +193,7 @@ export const fr = {
       weak_signal: "Signal faible",
       no_evidence: "Sans preuve",
     } as Record<string, string>,
+    relayed: "Relayé par l'équipe commerciale",
     matched: (ref: string) => `au backlog : ${ref}`,
     details: "Détails",
     hideDetails: "Masquer",
@@ -213,6 +214,8 @@ export const fr = {
         agreement_ok: "Retours concordants",
       },
       pressureCap: "Plafonnée : la pression vient d'un seul compte",
+      relayed: (ids: string[]) =>
+        `${plural(ids.length, "retour écrit", "retours écrits")} par l'équipe commerciale pour le compte : ${ids.map((id) => `#${id}`).join(", ")}`,
       effortPoints: (points: string) => `${points} points`,
       effortTshirt: (size: string) => `estimé par le modèle : taille ${size}`,
       effortGiven: "estimé en points",

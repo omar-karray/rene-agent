@@ -57,7 +57,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **TR.2** `P` Backlog matching v2: top-5 vector shortlist + structured LLM judge; precision/recall in evals.
 - [ ] **TT.4** `C` Bug triage path (severity, affected accounts), excluded from RICE (signal #9).
 - [ ] **TT.2** `C` Prompt-injection guard: `suspicious_instruction` flag, badge, excluded from scoring (signal #7).
-- [ ] **TT.3** `C` `single_account_pressure` detection + effect on Confidence + display (signal #8).
+- [x] **TT.3** `C` (owner go, 2026-12-04, after review; `attribute_relayed` ingest node, migration 0007 `feedback.internal_author`, prompts `assess_impact` / `explain_score` v2, ADR-040, ADR-027 amended) `single_account_pressure` detection + effect on Confidence + display (signal #8).
 - [ ] **TT.1** `C` PII redaction/restoration on the Mistral path + eval check on recorded payloads.
 - [x] **T5.2** `C` (owner go, 2026-12-03; agent build, lead review; `app/graphs/prioritize*.py`, prompts `assess_impact` / `propose_moscow` / `explain_score` v1, ADR-034; dry run on theme stand-ins `python -m app.graphs.prioritize --dry-run`, writes only the run log; live run 22: 30/30 calls valid, 103 s) `llm_assess` (Impact rubric + justification + citations), `moscow` node (LLM proposes, code enforces), `explain` node.
 - [x] **T5.3** `C` (`graphs/prioritize_ranking.py` (pure re-rank), `prioritize_scores.py` (SQL), `save_scores` node, `app/prioritize_routes.py`, migration 0006, ADR-039; 10 ranking + 6 route tests; live run 28: 45 calls, 140 s, 15 judgments saved; `GET /prioritize` 36 ms; SSO effort override 7th → 2nd, cleared back) `/prioritize`, `PATCH /features/{id}/score` (PO override, instant re-rank, no LLM).

@@ -8,10 +8,11 @@ the counts it would be tempted to compute with.
 
 `SqlFeatureRequests` reads the `feature_request` and `evidence` tables the `analyze` graph fills (T4.4,
 ADR-037): one candidate per request, its kind as saved (`bug` is set aside for triage, never ranked), the
-quote of each evidence row. Evidence whose author belongs to no account (a Cadenza employee relaying a
-customer, a free-mail sender: ADR-027) cannot be counted by Reach, which counts accounts: it is listed as
-`unattributed` and left out of scoring. The sales e-mail about Teams (signal #8) is such a request until the
-pressure detection (TT.3) attributes the account it names: listed, never boosted.
+quote of each evidence row. Evidence whose author belongs to no account (a free-mail sender, ADR-027; a
+Cadenza employee whose message names no single account) cannot be counted by Reach, which counts accounts:
+it is listed as `unattributed` and left out of scoring. A staff message that names one account (the sales
+e-mail about Teams, signal #8) was linked to it by ingest (TT.3, ADR-040) and scores with `internal_author`:
+one account, or only staff, carrying a request is single-account pressure, which caps Confidence.
 
 Nothing here writes product data: the only writes are the run log (`run` row, `graph = "prioritize"`), so a
 dry run shows in the developer console with its steps and model calls. Persisting scores is T5.3.
@@ -84,6 +85,7 @@ class EvidenceRow(BaseModel):
     suspicious: bool
     text: str
     quote: str
+    internal: bool = False  # written by Cadenza staff relaying the account (TT.3)
 
 
 def candidate_of(
@@ -106,6 +108,7 @@ def candidate_of(
                 "kind": r.kind,
                 "sentiment": r.sentiment,
                 "suspicious_instruction": r.suspicious,
+                "internal_author": r.internal,
             }
         )
         for r in attributed
@@ -140,6 +143,7 @@ class SqlFeatureRequests:
                 Feedback.kind,
                 Feedback.sentiment,
                 Feedback.suspicious_instruction,
+                Feedback.internal_author,
                 Feedback.raw_text,
                 Evidence.quote,
             )
@@ -157,9 +161,20 @@ class SqlFeatureRequests:
         ).order_by(FeatureRequest.id)
         async with self._sessions() as session:
             by_request: dict[int, list[EvidenceRow]] = defaultdict(list)
-            for request_id, fid, account, segment, channel, kind, sentiment, suspicious, text, quote in (
-                await session.execute(rows_query)
-            ).tuples():
+            for row in (await session.execute(rows_query)).tuples():
+                (
+                    request_id,
+                    fid,
+                    account,
+                    segment,
+                    channel,
+                    kind,
+                    sentiment,
+                    suspicious,
+                    internal,
+                    text,
+                    quote,
+                ) = row
                 by_request[request_id].append(
                     EvidenceRow(
                         feedback_id=str(fid),
@@ -169,6 +184,7 @@ class SqlFeatureRequests:
                         kind=str(kind),
                         sentiment=float(sentiment or 0.0),
                         suspicious=bool(suspicious),
+                        internal=bool(internal),
                         text=text,
                         quote=quote,
                     )

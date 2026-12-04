@@ -67,6 +67,8 @@ l'élément porte le signal « signal faible ».
 
 **Pression d'un compte unique.** Si toute la demande vient d'un seul compte, ou uniquement de collaborateurs internes
 (un commercial), elle est signalée et sa confiance est plafonnée à faible. La portée reste le vrai nombre de comptes.
+Le message d'un commercial compte pour le compte qu'il nomme (rattaché à la collecte) ; à côté d'un retour du client
+lui-même, il n'ajoute rien et ne déclenche aucun signal : la parole du client porte la demande.
 
 **Effort.** Toujours en **points de story**, comme la capacité de l'équipe : on compare des choses comparables. Les
 tailles de t-shirt valent XS 1, S 2, M 5, L 8, XL 13. Un effort nul est refusé (le score n'aurait pas de sens).

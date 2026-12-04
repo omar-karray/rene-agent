@@ -65,7 +65,9 @@ All three criteria met: **high** confidence (100%). Two: **medium** (80%). Zero 
 carries the "weak signal" flag.
 
 **Single-account pressure.** If the whole request comes from a single account, or only from internal staff (a
-salesperson), it is flagged and its confidence is capped at low. Reach stays the true number of accounts.
+salesperson), it is flagged and its confidence is capped at low. Reach stays the true number of accounts. A
+salesperson's message counts for the account it names (attached at collection); next to a customer's own feedback
+from the same account, it adds nothing and raises no flag: the customer's words carry the request.
 
 **Effort.** Always in **story points**, like the team's capacity: like is compared with like. T-shirt sizes are worth
 XS 1, S 2, M 5, L 8, XL 13. A zero effort is rejected (the score would be meaningless).

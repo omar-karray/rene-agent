@@ -181,6 +181,23 @@ def test_an_item_already_evidence_somewhere_is_never_gathered_again() -> None:
     assert (gathering.drafts, gathering.additions) == ((), {})
 
 
+def test_a_new_theme_leaves_out_an_item_that_already_backs_a_request() -> None:
+    """Analyze run 34: the Teams e-mail, a request of its own since run 25, was re-clustered into a new theme
+    (code platforms); backing both, it gave that theme's request one more account."""
+    teams = voice("513", TEAMS, needs=("Intégration Microsoft Teams",))
+    gathering = gather(
+        [theme(13, teams, voice("576"), voice("587"))], known=[known(17, None, teams)], residual=[]
+    )
+    [draft] = gathering.drafts
+    assert (draft.theme_id, ids(draft.evidence)) == (13, ["576", "587"])
+    assert gathering.additions == {}
+
+
+def test_a_new_theme_made_only_of_items_already_backing_requests_gives_no_draft() -> None:
+    teams = voice("513", TEAMS, needs=("Intégration Microsoft Teams",))
+    assert gather([theme(13, teams)], known=[known(17, None, teams)], residual=[]).drafts == ()
+
+
 def test_a_saved_request_left_without_evidence_attracts_nothing() -> None:
     gathering = gather([], known=[known(5, None)], residual=[voice("8", TEAMS, needs=("Teams",))])
     assert [d.key for d in gathering.drafts] == ["single-8"]

@@ -89,6 +89,7 @@ export type RankingItem = {
   quadrant: Quadrant;
   moscow: { proposed: Moscow; category: Moscow; reason: MoscowReason };
   flags: string[];
+  relayed_by_staff: string[]; // feedback ids written by Cadenza staff for the account (TT.3, ADR-040)
   rationale: string | null;
   rationale_stale: boolean;
   overrides: Overrides | null;

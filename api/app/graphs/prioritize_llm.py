@@ -73,10 +73,15 @@ def shown_evidence(source: CandidateSource, limit: int = MAX_SHOWN) -> tuple[Sho
     )
 
 
+RELAYED = ' relaye_par="equipe_commerciale"'
+
+
 def render_evidence(shown: Sequence[Shown]) -> str:
+    """Each item delimited as data; one written by Cadenza's sales team says so (`relaye_par`, TT.3): it
+    reports a customer's demand, it is not the customer's own words."""
     return "\n\n".join(
-        f'<retour_client index="{s.index}" canal="{s.evidence.channel}" segment="{s.evidence.segment}">\n'
-        f"{defuse(s.text)}\n</retour_client>"
+        f'<retour_client index="{s.index}" canal="{s.evidence.channel}" segment="{s.evidence.segment}"'
+        f"{RELAYED if s.evidence.internal_author else ''}>\n{defuse(s.text)}\n</retour_client>"
         for s in shown
     )
 

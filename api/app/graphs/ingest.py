@@ -2,7 +2,7 @@
 
     START ─┬─ fetch_mailpit ─────────┐
            ├─ fetch_plane_intake ────┤
-           ├─ fetch_plane_comments ──┼─ normalize ─ dedupe ─ upsert ─ archive_raw ─ END
+           ├─ fetch_plane_comments ──┼─ normalize ─ dedupe ─ upsert ─ attribute_relayed ─ archive_raw ─ END
            └─ fetch_storage_drops ───┘
 
 - The four fetches run in parallel (one LangGraph superstep) and `normalize` waits for all of them.
@@ -11,6 +11,10 @@
   item (a mail Mailpit lost, a malformed drop) counts as `failed` and the rest of its channel goes on.
 - Idempotent: mails already stored are not even downloaded again (their Message-ID is in the list), `dedupe`
   drops every other known `(channel, source_ref)`, and the insert ignores conflicts. A re-run inserts nothing.
+- `attribute_relayed` (TT.3, ADR-040) handles messages Cadenza's own staff wrote (the support inbox's domain,
+  which belongs to no account): each is marked `internal_author` and linked to the one account its text names
+  by its full name (`ingest_normalize.named_account`). It reads every stored row still without an account, so
+  the rows of earlier runs are handled too; a staff row naming no account is marked and never retried.
 - `archive_raw` comes last and only for the rows just inserted: a payload is archived once, and a storage
   failure never loses a row (`Storage.put_best_effort`).
 - Per channel, `fetched = new + skipped + failed`; `skipped` holds what was stored already, Plane comments
@@ -58,8 +62,11 @@ from app.graphs.ingest_normalize import (
     from_drop,
     from_intake,
     from_mail,
+    is_staff,
+    named_account,
+    staff_domain,
 )
-from app.graphs.ingest_store import IngestStore, SqlIngestStore
+from app.graphs.ingest_store import IngestStore, Relayed, SqlIngestStore
 from app.graphs.recorder import StepRecorder
 from app.graphs.trace import TraceHandler, TraceHub
 
@@ -118,6 +125,7 @@ class IngestReport(BaseModel):
     run_id: int
     channels: dict[Channel, ChannelStats]
     total: ChannelStats
+    relayed: int = 0  # staff messages linked by `attribute_relayed` to the one account they name (ADR-040)
     seconds: float
 
 
@@ -130,6 +138,7 @@ class IngestState(TypedDict, total=False):
     candidates: list[NewFeedback]  # normalize: one row per customer payload
     unique: list[NewFeedback]  # dedupe: not stored yet, no repeats
     inserted: list[NewFeedback]  # upsert: what the database actually took
+    relayed: int  # attribute_relayed: staff messages linked to the account they name
 
 
 @dataclass(frozen=True)
@@ -140,9 +149,8 @@ class IngestContext:
     plane: PlaneClient
     storage: Storage
     store: IngestStore
-    clock: Callable[
-        [], datetime
-    ]  # the demo clock (`DEMO_NOW`): dates the raw archive (run rows: `app/db/runs.py`)
+    # the demo clock (`DEMO_NOW`): dates the raw archive; run rows use the database clock (`app/db/runs.py`)
+    clock: Callable[[], datetime]
     support_inbox: str
     plane_project: str  # identifier, e.g. CAD
 
@@ -295,6 +303,19 @@ async def upsert(state: IngestState, runtime: Context) -> IngestState:
     return {"inserted": inserted, "stats": stats}
 
 
+async def attribute_relayed(state: IngestState, runtime: Context) -> IngestState:
+    """Staff messages relaying a customer: marked, and linked to the one account they name (ADR-040)."""
+    ctx = runtime.context
+    domain = staff_domain(ctx.support_inbox)
+    staff = [row for row in await ctx.store.unattributed() if is_staff(row.author, domain)]
+    if not staff:
+        return {"relayed": 0}
+    names = await ctx.store.account_names()
+    marks = [Relayed(key=row.key, account_id=named_account(row.text, names)) for row in staff]
+    await ctx.store.mark_relayed(marks)
+    return {"relayed": sum(mark.account_id is not None for mark in marks)}
+
+
 def raw_key(row: NewFeedback, day: str) -> str:
     """`raw/{channel}/{ingest day}/{source_ref}.json` (a `/` in a ref would add a level: replaced)."""
     return f"{RAW_PREFIX}{row.channel}/{day}/{row.source_ref.replace('/', '_')}.json"
@@ -332,11 +353,13 @@ def build_graph() -> StateGraph[IngestState, IngestContext, IngestState, IngestS
     graph.add_node("normalize", normalize)
     graph.add_node("dedupe", dedupe)
     graph.add_node("upsert", upsert)
+    graph.add_node("attribute_relayed", attribute_relayed)
     graph.add_node("archive_raw", archive_raw)
     graph.add_edge(list(FETCHES), "normalize")  # waits for all four
     graph.add_edge("normalize", "dedupe")
     graph.add_edge("dedupe", "upsert")
-    graph.add_edge("upsert", "archive_raw")
+    graph.add_edge("upsert", "attribute_relayed")
+    graph.add_edge("attribute_relayed", "archive_raw")
     graph.add_edge("archive_raw", END)
     return graph
 
@@ -384,6 +407,7 @@ async def run_ingest(
         run_id=run_id,
         channels=channels,
         total=sum(channels.values(), ChannelStats()),
+        relayed=state.get("relayed", 0),
         seconds=round(time.perf_counter() - started, 2),
     )
     run_stats = report.model_dump(mode="json", exclude={"run_id"}, exclude_none=True) | {"steps": steps()}
@@ -416,6 +440,7 @@ def _print(report: IngestReport) -> None:
     for name, s in rows:
         line = f"{name:8} fetched {s.fetched:4}  new {s.new:4}  skipped {s.skipped:4}  failed {s.failed:3}"
         print(f"{line}  archived {s.archived:4}" + (f"  ERROR {s.error}" if s.error else ""))
+    print(f"relayed  {report.relayed:4} staff message(s) linked to the account they name")
     print(f"run {report.run_id} in {report.seconds:.2f} s")
 
 

@@ -13,8 +13,9 @@ What a feature request is (ADR-037):
 - **No duplicates.** A residual need within `DUPLICATE_SIMILARITY` of an existing request joins it; one whose
   match (judged later) is the same work item as another request's joins that request (`fold_by_backlog`).
 - **Stable identity** (ADR-022): a theme has at most one request; an item already evidence of a request is
-  never gathered again; a theme's new members are added to its request. A re-run with nothing new gathers
-  nothing.
+  never gathered again, not even by a new theme it was re-clustered into (one feedback, one request: the
+  `evidence.feedback_id` unique constraint, migration 0008); a theme's new members are added to its request.
+  A re-run with nothing new gathers nothing.
 
 Backlog matching starts here too: `shortlist` keeps the work items closest to a request's evidence, above a
 floor; the judge (`graphs/feature_match.py`) only ever chooses among them.
@@ -176,13 +177,14 @@ def gather(
     drafts: list[Draft] = []
     for t in sorted(themes, key=lambda t: t.id):
         members = _merge(t.members, ())
+        # One feedback, one request: a member already backing a request (a residual need re-clustered into a
+        # new theme, the Teams e-mail in run 34) stays where it was gathered first.
+        new = tuple(m for m in members if m.feedback_id not in taken)
         if t.id in by_theme:
-            request = by_theme[t.id]
-            new = tuple(m for m in members if m.feedback_id not in taken)
             if new:
-                additions[request.id] = new
-        elif any(not m.suspicious for m in members):  # a group of flagged items only has nothing to show
-            drafts.append(Draft(f"theme-{t.id}", request_kind(members), t, members))
+                additions[by_theme[t.id].id] = new
+        elif any(not m.suspicious for m in new):  # a group of flagged items only has nothing to show
+            drafts.append(Draft(f"theme-{t.id}", request_kind(new), t, new))
         taken |= {m.feedback_id for m in members}
 
     singles: list[Voice] = []

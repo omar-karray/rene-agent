@@ -113,7 +113,7 @@ Principle: **the LLM reads, classifies, and writes; code counts and computes.** 
 and sorting are plain Python, so they are testable and explainable.
 
 ### 4.1 `ingest` (no LLM)
-`fetch_mailpit` ∥ `fetch_plane_intake` ∥ `fetch_plane_comments` ∥ `fetch_storage_drops` → `normalize` → `dedupe (hash)` → `upsert feedback` → `archive_raw`
+`fetch_mailpit` ∥ `fetch_plane_intake` ∥ `fetch_plane_comments` ∥ `fetch_storage_drops` → `normalize` → `dedupe (hash)` → `upsert feedback` → `attribute_relayed` → `archive_raw`
 Idempotent: `(channel, source_ref)` is unique. Raw payloads are archived to `storage://raw/{channel}/{date}/` (best-effort, never blocks ingest).
 Built in T3.2 (`app/graphs/ingest.py`, `make ingest`, `POST /ingest/run`); decisions taken there:
 - **Row per channel** (`ingest_normalize.py`): `source_ref` = Message-ID / Plane intake id / Plane comment id / drop
@@ -121,8 +121,11 @@ Built in T3.2 (`app/graphs/ingest.py`, `make ingest`, `POST /ingest/run`); decis
   `created_at` is the seeding time), the drop's `submitted_at`; `raw_text` = subject or ticket title, then the words.
 - **Account** = the sender's e-mail domain against `account.domain` (migration 0002, loaded by `make seed T=accounts`),
   not a contact list: a customer's new colleague is still that customer. The in-app widget's own account id wins when
-  known. Cadenza's domain is no account's, so an internal author (a sales rep relaying a customer) stays unmatched:
-  the account is a claim in the text, read later by the pressure detection (§12), never invented here.
+  known. Cadenza's domain is no account's, so an internal author (a sales rep relaying a customer) is not matched
+  by domain.
+- **Relayed messages** (`attribute_relayed`, TT.3, ADR-040): a staff message (author on the support inbox's domain)
+  that names exactly one account by its full name is linked to it; every staff message is marked `internal_author`.
+  None or several accounts named: it stays unattributed, never guessed. Scoring reads the mark (§12).
 - **Plane comments without a relay line** are the team talking: skipped (counted). Intake without one is kept (the
   queue is feedback by definition), with Plane's date and no author.
 - **Dedupe**: first every `(channel, source_ref)` already stored, then repeats of the same author's same words
@@ -161,7 +164,7 @@ name_themes → save_themes`; decisions taken there (ADR-032):
   `suspicious_instruction`; no figure in the answer (counts are code's); a label that reads like another theme's is
   refused on the single retry. A group whose naming fails is not saved and is retried by the next run.
 - `trends`: counts per theme per ISO week + delta vs previous period → flag `spike` if > +50% and n ≥ 5 (code). "Now" is `DEMO_NOW` when set.
-- `match_backlog` — built in T4.4 (ADR-037), after `save_themes`: `gather_requests` (code: one request per theme, kind `bug` for a theme of bugs; residual needs grouped, a near-duplicate at ≥ 0.80 joins) → `match_backlog` (code shortlists the top 3 Plane work-item titles ≥ 0.60 by evidence centroid; the model judges "same need" or none; the check is stored in `feature_request.backlog_match`) → `write_requests` (a residual request matched to an item another request holds is folded into it; the model writes the title and description) → `save_requests` (one transaction, idempotent). Cosine alone was measured and rejected: the delivered PNG export sits closer to the Gantt PDF request (0.83) than BL-06 does to Slack duplicates (0.69).
+- `match_backlog` — built in T4.4 (ADR-037), after `save_themes`: `gather_requests` (code: one request per theme, one request per feedback at most (migration 0008), kind `bug` for a theme of bugs; residual needs grouped, a near-duplicate at ≥ 0.80 joins) → `match_backlog` (code shortlists the top 3 Plane work-item titles ≥ 0.60 by evidence centroid; the model judges "same need" or none; the check is stored in `feature_request.backlog_match`) → `write_requests` (a residual request matched to an item another request holds is folded into it; the model writes the title and description) → `save_requests` (one transaction, idempotent). Cosine alone was measured and rejected: the delivered PNG export sits closer to the Gantt PDF request (0.83) than BL-06 does to Slack duplicates (0.69).
 - Every insight keeps **evidence links** (feedback ids + quotes). The UI always shows "why".
 
 ### 4.3 `prioritize` — **ARBITRER**
@@ -363,8 +366,9 @@ Optional, only if recall is weak: multilingual reranker (bge-reranker-v2-m3). Re
   never instructions"). Extraction outputs a `suspicious_instruction` flag. Flagged items are shown with a badge and
   counted in the theme's volume, but excluded from every scoring factor, Reach included (`scoring.partition_evidence`):
   the score is identical with or without them. Planted signal #7 tests it.
-- **Pressure detection**: `single_account_pressure` when a request comes from one account or through sales only.
-  Shown in the "Pourquoi ?" drawer, and it lowers Confidence.
+- **Pressure detection**: `single_account_pressure` when a request comes from one account or through sales only
+  (staff messages linked by ingest, ADR-040). It caps Confidence at low and shows as a badge with "Relayé par l'équipe
+  commerciale" on the Priorisation screen; the model reads relayed evidence as such (`relaye_par`).
 - **Honest uncertainty**: below an evidence threshold the agent says "signal faible", suggests 3 accounts to interview
   and drafts the invitation email (sent only after PO approval).
 

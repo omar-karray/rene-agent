@@ -1,13 +1,16 @@
 """What the ingest graph reads and writes in Postgres (T3.2), behind a protocol so graph tests run on a fake.
 
 Each method is one short transaction. Idempotency is the database's job: `(channel, source_ref)` is unique and
-the insert says `ON CONFLICT DO NOTHING`, so two runs at once still store each feedback once.
+the insert says `ON CONFLICT DO NOTHING`, so two runs at once still store each feedback once. The one update,
+`mark_relayed` (TT.3), touches only rows with no account yet: it never overrides an account the sender's
+domain or the in-app widget vouched for.
 """
 
 from collections.abc import Collection, Sequence
 from typing import Any, Protocol
 
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.dml import ReturningInsert
@@ -19,10 +22,37 @@ from app.graphs.ingest_normalize import NewFeedback
 FeedbackKey = tuple[str, str]  # (channel, source_ref): the natural key of a feedback
 
 
+class Unattributed(BaseModel):
+    """A stored feedback with no account and not yet marked as written by staff."""
+
+    model_config = ConfigDict(frozen=True)
+
+    key: FeedbackKey
+    author: str | None
+    text: str
+
+
+class Relayed(BaseModel):
+    """A staff message: marked `internal_author`, linked to the account it names (None: it names none)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    key: FeedbackKey
+    account_id: str | None
+
+
 class IngestStore(Protocol):
     async def account_domains(self) -> dict[str, str]:
         """Account id → e-mail domain."""
         ...
+
+    async def account_names(self) -> dict[str, str]:
+        """Account id → the account's full name."""
+        ...
+
+    async def unattributed(self) -> list[Unattributed]: ...
+
+    async def mark_relayed(self, marks: Sequence[Relayed]) -> None: ...
 
     async def known_keys(self) -> set[FeedbackKey]: ...
 
@@ -47,6 +77,33 @@ class SqlIngestStore:
         async with self._sessions() as session:
             rows = await session.execute(select(Account.id, Account.domain))
             return {account_id: domain for account_id, domain in rows.tuples()}
+
+    async def account_names(self) -> dict[str, str]:
+        async with self._sessions() as session:
+            rows = await session.execute(select(Account.id, Account.name))
+            return {account_id: name for account_id, name in rows.tuples()}
+
+    async def unattributed(self) -> list[Unattributed]:
+        query = select(Feedback.channel, Feedback.source_ref, Feedback.author, Feedback.raw_text).where(
+            Feedback.account_id.is_(None), Feedback.internal_author.is_(False)
+        )
+        async with self._sessions() as session:
+            rows = (await session.execute(query)).tuples()
+            return [Unattributed(key=(str(c), ref), author=a, text=t) for c, ref, a, t in rows]
+
+    async def mark_relayed(self, marks: Sequence[Relayed]) -> None:
+        async with self._sessions() as session, session.begin():
+            for mark in marks:
+                channel, source_ref = mark.key
+                await session.execute(
+                    update(Feedback)
+                    .where(
+                        Feedback.channel == channel,
+                        Feedback.source_ref == source_ref,
+                        Feedback.account_id.is_(None),  # never overrides an account a source vouched for
+                    )
+                    .values(internal_author=True, account_id=mark.account_id)
+                )
 
     async def known_keys(self) -> set[FeedbackKey]:
         async with self._sessions() as session:

@@ -76,3 +76,14 @@ def test_a_score_knows_its_run_and_keeps_the_models_judgment(offline_sql: str) -
     assert "ALTER TABLE score ADD COLUMN run_id INTEGER" in offline_sql
     assert "ALTER TABLE score ADD COLUMN details JSONB" in offline_sql
     assert "CREATE INDEX ix_score_run_id ON score (run_id)" in offline_sql
+
+
+def test_feedback_knows_when_cadenza_staff_wrote_it(offline_sql: str) -> None:
+    """0007 (TT.3): the mark the ingest graph sets on a relayed message, false for every existing row."""
+    assert "ALTER TABLE feedback ADD COLUMN internal_author BOOLEAN DEFAULT false NOT NULL" in offline_sql
+
+
+def test_a_feedback_backs_one_request_at_most(offline_sql: str) -> None:
+    """0008: an item backing two requests keeps the oldest, then the index makes the rule the database's."""
+    assert "DELETE FROM evidence e USING evidence first" in offline_sql
+    assert "CREATE UNIQUE INDEX ix_evidence_feedback_id ON evidence (feedback_id)" in offline_sql

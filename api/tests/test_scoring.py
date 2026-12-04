@@ -613,6 +613,24 @@ def test_trap_sales_pressure_gets_reach_one_low_confidence_and_the_flag() -> Non
     assert s.feedback_ids == ("FB-0228",)
 
 
+def test_a_relayed_request_that_customers_also_make_counts_one_more_account_and_raises_no_flag() -> None:
+    """ADR-040: a sales e-mail naming an account is that account's demand, relayed: +1 Reach. Pressure is
+    only when one account, or only staff, carry the whole request."""
+    customers = (ev("1", "ACC-02", channel="intake"), ev("2", "ACC-03", channel="comment"))
+    mixed = feature("gantt", (*customers, ev("3", "ACC-01", internal=True)), points=5)
+
+    s = score_feature(mixed, RULES)
+
+    assert s.reach.accounts == ("ACC-01", "ACC-02", "ACC-03")
+    assert "single_account_pressure" not in s.flags and not s.confidence.pressure_cap
+
+
+def test_only_staff_carrying_a_request_is_pressure_even_across_accounts() -> None:
+    relayed = (ev("1", "ACC-01", internal=True), ev("2", "ACC-02", internal=True))
+    s = score_feature(feature("teams", relayed, points=5), RULES)
+    assert "single_account_pressure" in s.flags and s.confidence.level == "low"
+
+
 def test_trap_injection_never_changes_the_score_of_the_feature_it_asks_for() -> None:
     honest = _labels("custom_fields")
     with_injection = (*honest, *_labels("injection"))

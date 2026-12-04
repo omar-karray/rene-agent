@@ -22,14 +22,15 @@ code; the rest is planned.
   ([Evaluations](/foundations/evaluations/)).
 - **Single-account pressure**: a request carried by a single account, or only by internal staff (a salesperson), is
   flagged by code, and its confidence is capped at low. The reach stays the real number of accounts
-  ([Prioritize](/product/prioritize/)).
+  ([Prioritize](/product/prioritize/)). Collection attaches a salesperson's message to the one account it names
+  ([Understand](/product/understand/)); the model reads it as relayed, not as the customer's words, and judges the
+  need, not the insistence. The prioritization table shows the flag and « Relayé par l'équipe commerciale ».
 
 ## Coming next
 
 - **Reversible pseudonymization**: before a cloud call, e-mails, phone numbers, known person names and token-bearing
   URLs are replaced with stable placeholders, restored in the response. An evaluation checks that no raw personal
   data appears in the requests sent.
-- **These signals on screen**: a badge on the flagged feedback item, and the single-account pressure flag in the
-  prioritization table.
+- **A badge on screen** on the flagged feedback item.
 - **Honest uncertainty**: below an evidence threshold, the agent speaks of a "weak signal" and suggests customers to
   interview rather than a score.

@@ -33,7 +33,8 @@ function IngestResult({ report }: { report: IngestReport }) {
   return (
     <p className="text-xs tabular-nums">
       Ingest <span className="font-mono">#{report.run_id}</span>: <strong>{report.total.new}</strong> new,{" "}
-      {report.total.skipped} already there, {report.seconds.toFixed(1)} s ·{" "}
+      {report.total.skipped} already there,{report.relayed > 0 && ` ${report.relayed} relayed by staff linked,`}{" "}
+      {report.seconds.toFixed(1)} s ·{" "}
       {channels.map(([name, c]) => `${name} +${c.new}`).join(" · ")}
       {channels
         .filter(([, c]) => c.error)

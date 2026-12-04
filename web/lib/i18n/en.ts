@@ -144,6 +144,7 @@ export const en = {
       weak_signal: "Weak signal",
       no_evidence: "No evidence",
     },
+    relayed: "Relayed by the sales team",
     matched: (ref: string) => `in the backlog: ${ref}`,
     details: "Details",
     hideDetails: "Hide",
@@ -160,6 +161,8 @@ export const en = {
         `${plural(items, "feedback item", "feedback items")} across ${plural(channels, "channel", "channels")}`,
       checks: { volume_ok: "Enough volume", channels_ok: "Several channels", agreement_ok: "Consistent feedback" },
       pressureCap: "Capped: the pressure comes from a single account",
+      relayed: (ids: string[]) =>
+        `${plural(ids.length, "feedback item", "feedback items")} written by the sales team for the account: ${ids.map((id) => `#${id}`).join(", ")}`,
       effortPoints: (points: string) => `${points} points`,
       effortTshirt: (size: string) => `estimated by the model: size ${size}`,
       effortGiven: "estimated in points",

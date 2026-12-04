@@ -38,6 +38,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -234,6 +235,8 @@ class Feedback(Base):
     source_ref: Mapped[str] = mapped_column(String(255))  # the channel's own id (message id, intake id, ...)
     account_id: Mapped[str | None] = mapped_column(ForeignKey("account.id"))  # None: sender not matched
     author: Mapped[str | None] = mapped_column(String(255))
+    # Cadenza staff relaying a customer (TT.3, ADR-040): set by ingest's `attribute_relayed`, read by scoring
+    internal_author: Mapped[bool] = mapped_column(server_default=false())
     received_at: Mapped[datetime]
     content_hash: Mapped[str] = mapped_column(String(64), index=True)  # author + words: ingest dedupe
     raw_text: Mapped[str] = mapped_column(Text)
@@ -305,7 +308,10 @@ class Evidence(Base):
     feature_request_id: Mapped[int] = mapped_column(
         ForeignKey("feature_request.id", ondelete="CASCADE"), primary_key=True
     )
-    feedback_id: Mapped[int] = mapped_column(ForeignKey("feedback.id"), primary_key=True, index=True)
+    # One feedback, one request (migration 0008): Reach counts a request's accounts, never one item twice.
+    feedback_id: Mapped[int] = mapped_column(
+        ForeignKey("feedback.id"), primary_key=True, index=True, unique=True
+    )
     quote: Mapped[str] = mapped_column(Text)
 
 

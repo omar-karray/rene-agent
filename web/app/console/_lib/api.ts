@@ -183,6 +183,7 @@ export type IngestReport = {
   run_id: number;
   channels: Record<IngestChannel, ChannelStats>;
   total: ChannelStats;
+  relayed: number; // staff messages linked to the one account they name (TT.3, ADR-040)
   seconds: number;
 };
 

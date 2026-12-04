@@ -21,7 +21,7 @@ from app.core.settings import Settings
 from app.core.storage import LocalBackend, Storage, StorageError
 from app.graphs.ingest import FETCHES, GRAPH, IngestContext, IngestReport, run_ingest
 from app.graphs.ingest_normalize import NewFeedback
-from app.graphs.ingest_store import FeedbackKey, insert_feedback
+from app.graphs.ingest_store import FeedbackKey, Relayed, Unattributed, insert_feedback
 from app.seed import load
 from app.seed.scenario import FeedbackItem, default_seed_dir
 from app.seed.world import load_world
@@ -91,11 +91,29 @@ class FakeStore:
     """The `IngestStore` protocol in memory, with the database's unique `(channel, source_ref)`."""
 
     domains: dict[str, str]
+    names: dict[str, str] = field(default_factory=dict)
     rows: dict[FeedbackKey, NewFeedback] = field(default_factory=dict)
+    internal: set[FeedbackKey] = field(default_factory=set)  # `feedback.internal_author`
     runs: dict[int, dict[str, Any]] = field(default_factory=dict)
 
     async def account_domains(self) -> dict[str, str]:
         return dict(self.domains)
+
+    async def account_names(self) -> dict[str, str]:
+        return dict(self.names)
+
+    async def unattributed(self) -> list[Unattributed]:
+        return [
+            Unattributed(key=key, author=row.author, text=row.raw_text)
+            for key, row in self.rows.items()
+            if row.account_id is None and key not in self.internal
+        ]
+
+    async def mark_relayed(self, marks: Sequence[Relayed]) -> None:
+        for mark in marks:
+            if self.rows[mark.key].account_id is None:  # never overrides an account a source vouched for
+                self.internal.add(mark.key)
+                self.rows[mark.key] = self.rows[mark.key].model_copy(update={"account_id": mark.account_id})
 
     async def known_keys(self) -> set[FeedbackKey]:
         return set(self.rows)
@@ -191,8 +209,10 @@ async def _sources(
     plane = plane or FakePlane()
     await load.seed_plane(plane, world.backlog, items, dates)
     mails = [_mail(i, dates[i.id]) for i in load.on_channel(items, "email", dates)]
-    domains = {str(r["id"]): str(r["domain"]) for r in load.account_rows(world)}
-    return Sources(FakeMailpit(mails), plane, storage, FakeStore(domains), root)
+    accounts = load.account_rows(world)
+    domains = {str(r["id"]): str(r["domain"]) for r in accounts}
+    names = {str(r["id"]): str(r["name"]) for r in accounts}
+    return Sources(FakeMailpit(mails), plane, storage, FakeStore(domains, names), root)
 
 
 @pytest.fixture
@@ -238,7 +258,7 @@ async def test_each_run_is_recorded_with_its_stats(sources: Sources) -> None:
     run = sources.store.runs[report.run_id]
     assert (run["graph"], run["finished"]) == ("ingest", True)  # times: the database's now(), app/db/runs.py
     steps = {s["node"]: s for s in run["stats"]["steps"]}  # the recorder (TC.3)
-    assert set(steps) == {*FETCHES, "normalize", "dedupe", "upsert", "archive_raw"}
+    assert set(steps) == {*FETCHES, "normalize", "dedupe", "upsert", "attribute_relayed", "archive_raw"}
     assert all(s["runs"] == 1 and s["llm_calls"] == 0 for s in steps.values())  # no model in ingest
     assert run["stats"]["channels"]["email"] == {
         "fetched": EMAILS,
@@ -264,17 +284,45 @@ async def test_plane_feedback_is_dated_by_its_relay_line_not_by_plane(
     assert row.received_at != ticket.created_at  # when the fake Plane stored it
 
 
-async def test_every_customer_is_matched_to_their_account_and_the_internal_author_to_none(
+async def test_every_item_gets_the_account_of_the_canon_and_only_the_sales_e_mail_is_staff(
     sources: Sources, items: list[FeedbackItem]
 ) -> None:
+    """Customers by their domain; the sales rep's e-mail (signal #8) by the one account it names (ADR-040)."""
     await sources.ingest()
     account_of = {i.id: i.account_id for i in items}  # the canon's truth
     matched = {sources.dataset_id(r): r.account_id for r in sources.store.rows.values()}
+    staff = {sources.dataset_id(sources.store.rows[key]) for key in sources.store.internal}
 
-    assert matched[INTERNAL_AUTHOR_ITEM] is None  # julien.mercier@cadenza.test, relaying for ACC-01
-    assert {k: v for k, v in matched.items() if k != INTERNAL_AUTHOR_ITEM} == {
-        k: v for k, v in account_of.items() if k != INTERNAL_AUTHOR_ITEM
-    }
+    assert matched == account_of
+    assert matched[INTERNAL_AUTHOR_ITEM] == "ACC-01"  # julien.mercier@cadenza.test, naming Groupe Hexalis
+    assert staff == {INTERNAL_AUTHOR_ITEM} == {i.id for i in items if i.author.internal}
+
+
+async def test_a_relayed_message_is_linked_once_and_a_second_run_has_nothing_to_do(sources: Sources) -> None:
+    assert (await sources.ingest()).relayed == 1
+    [staff] = sources.store.internal
+    assert await sources.store.unattributed() == []  # every row has an account, or is marked staff
+
+    assert (await sources.ingest()).relayed == 0
+    assert sources.store.internal == {staff}
+    assert sources.store.rows[staff].account_id == "ACC-01"
+
+
+async def test_a_staff_message_naming_no_single_account_is_marked_but_linked_to_none(
+    sources: Sources,
+) -> None:
+    """The safe failure: unlinked, still listed to the PO, and not read again on the next run."""
+    await sources.ingest()
+    [staff] = sources.store.internal
+    sources.store.internal.clear()
+    row = sources.store.rows[staff]
+    sources.store.rows[staff] = row.model_copy(
+        update={"account_id": None, "raw_text": "Un grand compte demande Teams, c'est urgent."}
+    )
+
+    await sources.ingest()
+    assert sources.store.internal == {staff}
+    assert sources.store.rows[staff].account_id is None
 
 
 # ── Failures stay local ─────────────────────────────────────────────────────────────────────────────
@@ -374,7 +422,12 @@ def test_the_four_fetches_start_together_and_join_before_normalize() -> None:
 
     assert {target for source, target in edges if source == "__start__"} == set(FETCHES)
     assert {source for source, target in edges if target == "normalize"} == set(FETCHES)
-    assert {("normalize", "dedupe"), ("dedupe", "upsert"), ("upsert", "archive_raw")} <= edges
+    assert {
+        ("normalize", "dedupe"),
+        ("dedupe", "upsert"),
+        ("upsert", "attribute_relayed"),
+        ("attribute_relayed", "archive_raw"),
+    } <= edges
 
 
 def test_the_insert_ignores_rows_already_stored_and_returns_the_new_keys() -> None:
