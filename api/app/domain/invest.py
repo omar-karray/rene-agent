@@ -1,4 +1,4 @@
-"""INVEST, as PO Copilot's critic applies it (T6.2, ARCHITECTURE §4.4): what code decides around the model.
+"""INVEST, as René's critic applies it (T6.2, ARCHITECTURE §4.4): what code decides around the model.
 
 The model reads a drafted story and gives each INVEST criterion a level, a reason and, when the level is not
 `ok`, a concrete fix (`graphs/stories_critic.py`). Everything that follows from those levels is code:

@@ -5,8 +5,8 @@
   `waiting: true`. Synchronous: 3 model calls when the first critique passes, 7 at worst (about 12 s each on
   the local model, plus a retry when an answer is refused). Nothing is written to Plane.
 - `GET /stories?status=draft|approved|pushed|rejected`: light rows, newest first, for the stories screen.
-- `GET /stories/{id}`: the story as stored, its verdict and estimate (or why there is none), and whether it
-  waits for the PO.
+- `GET /stories/{id}`: the story as stored, its verdict and estimate (or why there is none), whether it
+  waits for the PO, and who wrote it (`generated_by`: the drafting run and its prompts, `graphs/stories.py`).
 - `POST /stories/{id}/resume {action, story?}`: `approve` (as drafted, or with the PO's edited story),
   `reject` or `regenerate`. Only a waiting story can be decided (409 otherwise): the push to Plane happens
   here and only here.
@@ -47,6 +47,7 @@ from app.graphs.stories import (
     list_stories,
     resume_story,
     start_story,
+    story_provenance,
     waiting_story,
 )
 from app.graphs.stories_critic import StoryCritic
@@ -54,6 +55,7 @@ from app.graphs.stories_draft import StoryDrafter
 from app.graphs.stories_estimate import StoryEstimator
 from app.graphs.stories_store import FeatureNotFound, SqlStoriesStore, Status, StepFailure
 from app.llm_routes import Router
+from app.provenance import GeneratedBy
 from app.seed.world import load_world
 from app.storage_routes import StorageDep
 
@@ -137,6 +139,7 @@ class StoryView(BaseModel):
     estimate: Estimate | None = None
     estimate_failure: str | None = None
     plane_issue_id: str | None = None
+    generated_by: GeneratedBy | None = None  # the run that drafted the text; None: no run recorded
 
 
 def _model_error(e: Exception) -> HTTPException:
@@ -182,6 +185,7 @@ async def get_story(story_id: int, ctx: Ctx) -> StoryView:
         estimate=None if isinstance(estimate, StepFailure) else estimate,
         estimate_failure=estimate.failure if isinstance(estimate, StepFailure) else None,
         plane_issue_id=record.plane_issue_id,
+        generated_by=await story_provenance(ctx, record.id, invest, estimate),
     )
 
 

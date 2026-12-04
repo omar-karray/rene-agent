@@ -19,7 +19,7 @@ from app.core.llm import LLMRouter
 from app.graphs.assistant import AssistantContext
 from app.llm_routes import get_llm_router
 from app.main import app
-from tests.fakes import answer_json, tool_call
+from tests.fakes import answer_json, tool_call, with_usage
 from tests.test_assistant_graph import ENV, STOP, Blocking, Chat
 
 
@@ -77,9 +77,11 @@ def thread_of(client: TestClient) -> str:
 @pytest.fixture
 def answering() -> Iterator[tuple[TestClient, Chat]]:
     chat = Chat(
-        tool_call("search_feedback", query="Gantt"),
-        STOP,
-        answer_json("Deux retours : [#101](fb:101), [#102](fb:102).", [("feedback", 101)]),
+        with_usage(tool_call("search_feedback", query="Gantt"), 1200, 20),
+        with_usage(STOP, 1500, 2),
+        with_usage(
+            answer_json("Deux retours : [#101](fb:101), [#102](fb:102).", [("feedback", 101)]), 1800, 60
+        ),
     )
     for client in connect(chat):
         yield client, chat
@@ -97,14 +99,23 @@ def test_a_message_answers_at_once_and_its_events_come_in_order(answering: tuple
     got = follow(client, thread)
 
     kinds = [e["type"] for e in got]
-    assert kinds[:2] == ["user", "status"] and kinds[-2:] == ["answer", "done"]
+    assert kinds[:2] == ["user", "status"] and kinds[-3:] == ["answer", "usage", "done"]
     assert (
         kinds.index("tool_call") < kinds.index("tool_result") < kinds.index("token") < kinds.index("answer")
     )
     assert [e["seq"] for e in got] == list(range(1, len(got) + 1))
     assert {e["run_id"] for e in got} == {turn}
     assert got[-1]["reason"] == "answered"
-    assert got[-2]["text"] == "Deux retours : [#101](fb:101), [#102](fb:102)."
+    assert got[-3]["text"] == "Deux retours : [#101](fb:101), [#102](fb:102)."
+    usage = {k: v for k, v in got[-2].items() if k not in ("seq", "run_id")}
+    assert usage == {
+        "type": "usage",
+        "input_tokens": 4500,
+        "output_tokens": 82,
+        "calls": 3,
+        "context_tokens": 1800,
+        "context_window": None,
+    }
 
 
 def test_a_reattached_stream_resumes_after_the_last_event_seen(answering: tuple[TestClient, Chat]) -> None:
@@ -139,6 +150,7 @@ def test_the_thread_is_read_back_from_its_checkpoint(answering: tuple[TestClient
 
     assert [e["kind"] for e in body["entries"]] == ["user", "tool", "answer"]
     assert body["entries"][0]["context"] == {"page": "insights", "selection": None}
+    assert body["entries"][2]["usage"]["input_tokens"] == 4500  # a reload shows the last answer's tokens
     assert (body["running"], body["provider"], body["last_seq"]) == (
         False,
         "local",

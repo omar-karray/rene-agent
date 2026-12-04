@@ -21,6 +21,7 @@ from email.utils import format_datetime, make_msgid
 from html import escape
 from zoneinfo import ZoneInfo
 
+from app.core import brand
 from app.domain.news import BugNews, News, NewTheme
 from app.domain.vocabulary import Channel
 
@@ -32,7 +33,9 @@ CHANNEL_NAMES: dict[Channel, str] = {
 }
 MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
 FONT = "'IBM Plex Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
-SIGNATURE = "Écrit par le code de PO Copilot à partir des données (aucun modèle), sans le texte des retours."
+SIGNATURE = (
+    f"Écrit par le code de {brand.NAME} à partir des données (aucun modèle), sans le texte des retours."
+)
 
 
 @dataclass(frozen=True)
@@ -171,7 +174,7 @@ def subject(news: News, tz: ZoneInfo) -> str:
     """Counts and a date only: no generated text in a header."""
     a = news.arrivals
     return (
-        f"PO Copilot · depuis le {day(news.since, tz)} : "
+        f"{brand.NAME} · depuis le {day(news.since, tz)} : "
         f"{_plural(a.total, 'retour', 'retours')}, "
         f"{_plural(len(news.new_themes), 'nouveau thème', 'nouveaux thèmes')}, "
         f"{_plural(len(news.bugs), 'bug S1/S2', 'bugs S1/S2')}"
@@ -240,7 +243,7 @@ def render(news: News, links: Links, tz: ZoneInfo) -> Digest:
 def message(digest: Digest, *, sender: str, to: str, at: datetime) -> EmailMessage:
     """The MIME message, text then HTML. `Date` is the demo clock, as in the seeded mails."""
     mail = EmailMessage()
-    mail["From"] = f"PO Copilot <{sender}>"
+    mail["From"] = f"{brand.NAME} <{sender}>"
     mail["To"] = to
     mail["Subject"] = digest.subject
     mail["Date"] = format_datetime(at)

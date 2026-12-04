@@ -166,6 +166,22 @@ def test_the_planted_bugs_get_the_severity_the_dataset_means() -> None:
         "ipad_photos": "S3",
         "invite_emails": "S3",
         "mcp_server": "S2",  # an enterprise account; no request carries it yet (ADR-037)
+        # wave 3 (docs/DATASET.md §4): one S1 per subject, some by breadth (≥ 5 accounts)
+        "spart_ai_wrong_answers": "S1",
+        "spart_ai_slow": "S2",
+        "spart_ai_language": "S2",
+        "mcp_update_overwrites": "S1",
+        "mcp_2fa_connection": "S2",
+        "api_overage_billing": "S1",
+        "api_pagination": "S1",
+        "search_index_stale": "S1",
+        "search_accents": "S2",
+        "export_markdown_broken": "S1",  # breadth: 5 accounts, none enterprise
+        "export_task_pdf_layout": "S2",
+        "discord_silent": "S1",  # breadth: 6 accounts, none enterprise
+        "discord_rendering": "S2",
+        "automation_double_run": "S1",
+        "portal_private_leak": "S1",
     }
 
 

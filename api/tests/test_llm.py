@@ -3,12 +3,15 @@
 import asyncio
 import contextlib
 import itertools
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, cast
 
 import httpx
+import httpx2
+import openai
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -27,13 +30,16 @@ from app.core.llm import (
     ProviderConfig,
     ReplayStore,
     Retry,
+    Tokens,
     ToolSpec,
     chat_model,
     check_health,
+    tokens_of,
+    total_tokens,
 )
 from app.llm_routes import get_llm_router
 from app.main import app
-from tests.fakes import ScriptedToolModel, tool_call
+from tests.fakes import ScriptedToolModel, tool_call, with_usage
 
 pytestmark = pytest.mark.anyio
 
@@ -112,6 +118,10 @@ def test_local_model_encodes_spike_s3_findings() -> None:
     assert model.request_timeout == (3.0, 120.0)  # (connect, read): an unreachable server fails fast
     assert model.model_name == "google/gemma-4-26b-a4b-qat"
     assert model.openai_api_base == "http://mac-mini.test:1234/v1"
+    # a streamed answer asks for its tokens (`stream_options.include_usage`): LangChain leaves it off for a
+    # base URL that is not OpenAI's
+    assert model.stream_usage is True
+    assert model._should_stream_usage() is True
 
 
 @pytest.mark.parametrize("url", ["", "http://<mac-mini-host>:1234/v1"])
@@ -492,6 +502,77 @@ async def test_a_refused_streamed_answer_is_retried_once_with_the_reason() -> No
     final = events[-1]
     assert isinstance(final, Final) and final.result.attempts == 2
     assert "chiffre absent des outils : 99" in str(model.seen[1][-1].content)  # the reason fed back
+
+
+async def test_each_call_reports_the_tokens_its_provider_gave_never_an_estimate() -> None:
+    client, _ = tool_client(
+        [
+            with_usage(tool_call("search_feedback", query="Gantt"), 1200, 18),
+            with_usage(AIMessage('{"reponse": "Il y a 99 retours.", "refs": [1]}'), 1500, 12),
+            with_usage(AIMessage('{"reponse": "Ok.", "refs": []}'), 1530, 6),
+            tool_call("search_feedback", query="sans usage"),
+        ]
+    )
+
+    def check(value: Reply) -> Reply:
+        if "99" in value.reponse:
+            raise ValueError("chiffre absent des outils : 99")
+        return value
+
+    turn = await client.tool_turn(MESSAGES, [SEARCH])
+    events = await collect(client.stream_structured(Reply, MESSAGES, check=check))
+    silent = await client.tool_turn(MESSAGES, [SEARCH])
+
+    assert turn.tokens == {"input_tokens": 1200, "output_tokens": 18}
+    (retry,) = [e for e in events if isinstance(e, Retry)]
+    assert retry.tokens == {"input_tokens": 1500, "output_tokens": 12}  # the refused attempt's own
+    final = events[-1]
+    assert isinstance(final, Final) and final.result.tokens == {"input_tokens": 1530, "output_tokens": 6}
+    assert silent.tokens is None
+
+
+def test_tokens_add_up_only_when_every_call_reported_them() -> None:
+    a: Tokens = {"input_tokens": 100, "output_tokens": 5}
+    b: Tokens = {"input_tokens": 250, "output_tokens": 7}
+
+    assert total_tokens([a, b]) == {"input_tokens": 350, "output_tokens": 12}
+    assert total_tokens([a, None, b]) is None  # a partial sum would understate
+    assert total_tokens([]) is None
+    assert tokens_of(AIMessage("ok")) is None
+    assert tokens_of(with_usage(AIMessage("ok"), 3, 4)) == {"input_tokens": 3, "output_tokens": 4}
+
+
+async def test_the_local_client_asks_a_streamed_answer_for_its_usage_and_reads_it_once() -> None:
+    """The real `ChatOpenAI` of `chat_model`, against a mocked OpenAI-compatible server (no network): the
+    json_schema stream sends `stream_options.include_usage`, and the usage chunk comes back once, not twice
+    (LangChain reads it from the stream's final completion)."""
+    sent: list[dict[str, Any]] = []
+
+    def server(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        sent.append(body)
+        text = '{"reponse": "Bonjour.", "refs": []}'
+        base = {"id": "c", "object": "chat.completion.chunk", "created": 1, "model": "gemma"}
+        delta = {"role": "assistant", "content": text}
+        chunks = [{**base, "choices": [{"index": 0, "delta": delta, "finish_reason": "stop"}]}]
+        if body.get("stream_options", {}).get("include_usage"):
+            usage = {"prompt_tokens": 1234, "completion_tokens": 56, "total_tokens": 1290}
+            chunks.append({**base, "choices": [], "usage": usage})
+        stream = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+        return httpx2.Response(200, text=stream, headers={"content-type": "text/event-stream"})
+
+    config = ProviderConfig.from_env("local", LOCAL_ENV)
+    model: Any = chat_model(config)
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(server))
+    model.root_async_client = openai.AsyncOpenAI(base_url=config.base_url, api_key="k", http_client=http)
+    model.async_client = model.root_async_client.chat.completions
+
+    events = await collect(LLMClient(config, model).stream_structured(Reply, MESSAGES))
+
+    assert sent[0]["stream_options"] == {"include_usage": True}
+    final = events[-1]
+    assert isinstance(final, Final)
+    assert final.result.tokens == {"input_tokens": 1234, "output_tokens": 56}
 
 
 async def test_two_refused_streamed_answers_raise_output_error() -> None:

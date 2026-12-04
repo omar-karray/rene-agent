@@ -31,6 +31,7 @@ from sqlalchemy import insert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.llm import tokens_of
 from app.db.models import LlmCall, LlmSystemPrompt
 
 MAX_ERROR_CHARS = 2000
@@ -130,15 +131,15 @@ class CallLog(AsyncCallbackHandler):
     async def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
         generation = response.generations[0][0] if response.generations and response.generations[0] else None
         message = getattr(generation, "message", None)
-        usage = getattr(message, "usage_metadata", None) or {}
+        tokens = tokens_of(message)
         await self._close(
             run_id,
             response=message_text(message)
             if message is not None
             else (generation.text if generation else ""),
             error=None,
-            input_tokens=usage.get("input_tokens"),
-            output_tokens=usage.get("output_tokens"),
+            input_tokens=None if tokens is None else tokens["input_tokens"],
+            output_tokens=None if tokens is None else tokens["output_tokens"],
         )
 
     async def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:

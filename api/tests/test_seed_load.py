@@ -85,7 +85,7 @@ def test_anchor_reads_the_clock_in_the_dataset_time_zone(items: list[FeedbackIte
 
 def test_channels_are_listed_oldest_first(items: list[FeedbackItem], dates: dict[str, datetime]) -> None:
     emails = load.on_channel(items, "email", dates)
-    assert len(emails) == sum(i.channel == "email" for i in items) == 111  # 98 in wave 1, 13 in wave 2
+    assert len(emails) == sum(i.channel == "email" for i in items) == 164  # waves: 98 + 13 + 53
     assert [dates[e.id] for e in emails] == sorted(dates[e.id] for e in emails)
 
 
@@ -216,7 +216,7 @@ async def test_plane_seeds_backlog_intake_and_comments_then_nothing(
     again = await load.seed_plane(plane, backlog, items, dates)
 
     counts = [len(backlog), *(sum(i.channel == c for i in items) for c in ("intake", "comment"))]
-    assert counts == [27, 94, 50]  # wave 2 added BL-26, BL-27, 15 tickets and 5 comments
+    assert counts == [35, 157, 67]  # wave 2: BL-26, BL-27, 15 tickets, 5 comments; wave 3: BL-28…35, 63, 17
     assert [(o.created, o.kept) for o in first] == [(n, 0) for n in counts]
     assert [(o.created, o.kept) for o in again] == [(0, n) for n in counts]
     assert plane.calls == calls  # the second run wrote nothing

@@ -236,7 +236,7 @@ def test_the_digest_sends_one_mail_to_the_fictional_address(fakes: Fakes) -> Non
     mail = fakes.smtp.sent[0]
     assert mail["To"] == sent["to"] == "po@cadenza.test"
     assert mail["Subject"] == sent["subject"]
-    assert sent["subject"].startswith("PO Copilot · depuis le 27 nov. 2026 : 4 retours, 1 nouveau thème")
+    assert sent["subject"].startswith("René · depuis le 27 nov. 2026 : 4 retours, 1 nouveau thème")
     assert mail["Message-ID"] == sent["message_id"]
     assert sent["since"].startswith("2026-11-27T08:00")
 

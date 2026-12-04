@@ -36,11 +36,15 @@ to the backlog without the PO (hard rule 4).
   Plane has answered.
 - `export` (code): the story as Markdown in storage, `exports/stories/story-<id>.md`, best effort (a storage
   failure never undoes a push).
-- `reject` (code): status `rejected`; nothing leaves PO Copilot. `regenerate` drafts again in the same row.
+- `reject` (code): status `rejected`; nothing leaves René. `regenerate` drafts again in the same row.
 
 The state keys added in T6.2/T6.3 (`critique`, `estimate`, `revisions`, …) are read with `.get()` from
 `review` on: a thread paused before them resumes to the end. `start_story` and `resume_story` run the graph
 with the checkpointer, each invocation recorded as a `run` with its steps and model calls (TC.3, TC.4).
+
+`generated_by` (the « IA » chip, `app/provenance.py`) names the run that drafted the current text (an approve
+or a reject wrote none) and the prompts behind what the PO reads: `draft_story`, `revise_story` when a
+revision rewrote it, and the refs the verdict and the estimate stored with themselves.
 """
 
 import asyncio
@@ -73,6 +77,7 @@ from app.graphs.stories_critic import StoryCritic
 from app.graphs.stories_draft import StoryDrafter, StoryRequest
 from app.graphs.stories_estimate import StoryEstimator
 from app.graphs.stories_store import Status, StepFailure, StoriesStore, StoryRecord, StoryRow
+from app.provenance import GeneratedBy, generated_by
 
 EXTERNAL_SOURCE = "po-copilot"
 EXPORT_PREFIX = "exports/stories"
@@ -413,6 +418,7 @@ class StoryOutcome(BaseModel):
     plane_issue_id: str | None = None
     plane_ref: str | None = None
     export_key: str | None = None
+    generated_by: GeneratedBy | None = None  # the run that drafted the text, and the prompts behind it
 
 
 class StoryListItem(BaseModel):
@@ -428,6 +434,28 @@ class StoryListItem(BaseModel):
 
 
 _locks: dict[int, asyncio.Lock] = {}  # one decision at a time per story, in this process
+
+
+def story_prompts(verdict: object, estimated: object) -> list[str]:
+    """The prompts behind a story's text, verdict and estimate. The draft and the revision keep no ref, so
+    they are named without a version; the verdict and the estimate carry theirs. A failed step wrote
+    nothing."""
+    prompts = ["draft_story"]
+    if isinstance(verdict, InvestVerdict):
+        if verdict.revisions > 0:  # counts the revisions that rewrote the text (a failed one keeps it)
+            prompts.append("revise_story")
+        prompts.append(verdict.prompt)
+    if isinstance(estimated, Estimate):
+        prompts.append(estimated.prompt)
+    return prompts
+
+
+async def story_provenance(
+    context: StoriesContext, story_id: int, verdict: object, estimated: object
+) -> GeneratedBy | None:
+    """Who wrote the story as it stands; None when no drafting run is recorded."""
+    run = await context.store.drafting_run(story_id)
+    return generated_by(run, story_prompts(verdict, estimated))
 
 
 def _graph(context: StoriesContext) -> CompiledStateGraph[Any, Any, Any, Any]:
@@ -500,7 +528,8 @@ async def _invoke(
         "steps": steps(),
     }
     await context.store.finish_run(run_id, stats)
-    return outcome
+    made = await story_provenance(context, outcome.story_id, outcome.invest, outcome.estimate)
+    return outcome.model_copy(update={"generated_by": made})
 
 
 async def start_story(

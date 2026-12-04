@@ -11,7 +11,8 @@ from app.main import app
 from app.stories_routes import get_stories_context
 from tests.test_stories_critic import critique
 from tests.test_stories_draft import answer
-from tests.test_stories_graph import MemoryStore, World, passing
+from tests.test_stories_estimate import estimate_answer
+from tests.test_stories_graph import REVISED, MemoryStore, World, passing
 
 
 class Missing(MemoryStore):
@@ -214,3 +215,60 @@ def test_the_story_list_newest_first_with_a_status_filter(client: TestClient) ->
     assert (rows[0]["points"], rows[0]["invest_passed"]) == (5, True)
     assert [r["story_id"] for r in client.get("/stories", params={"status": "pushed"}).json()] == [1]
     assert client.get("/stories", params={"status": "done"}).status_code == 422
+
+
+# ── Provenance: the « IA » chip on a story ──────────────────────────────────────────────────────────
+
+
+def provenance(run_id: int, *prompts: str) -> dict[str, Any]:
+    return {
+        "provider": "local",
+        "model": "gemma-test",
+        "run_id": run_id,
+        "at": "2026-12-03T09:00:00Z",  # the fake store's clock
+        "prompts": list(prompts),
+    }
+
+
+def test_a_story_names_the_run_that_drafted_it_and_the_stored_prompt_refs(client: TestClient) -> None:
+    body = draft(client)
+    refs = (body["invest"]["prompt"], body["estimate"]["prompt"])
+    assert refs[0].startswith("invest_critic v") and refs[1].startswith("estimate_story v")
+
+    assert body["generated_by"] == provenance(1, "draft_story", *refs)
+    assert client.get("/stories/1").json()["generated_by"] == body["generated_by"]
+
+
+def test_approving_keeps_the_drafting_run_and_a_regenerate_takes_over(client: TestClient) -> None:
+    draft(client)
+    again = client.post("/stories/1/resume", json={"action": "regenerate"}).json()
+    assert again["generated_by"]["run_id"] == 2  # the new text's run
+
+    approved = client.post("/stories/1/resume", json={"action": "approve"}).json()
+    assert approved["generated_by"]["run_id"] == 2  # run 3 approved and pushed: it wrote no text
+    assert client.get("/stories/1").json()["generated_by"]["run_id"] == 2
+
+
+def test_a_revised_story_credits_the_revise_prompt(client: TestClient, world: World) -> None:
+    world.model.messages = iter(
+        [answer(), critique(testable="ko"), answer(title=REVISED), critique(), estimate_answer(5)]
+    )
+    body = draft(client)
+    assert body["invest"]["revisions"] == 1
+    assert body["generated_by"]["prompts"] == [
+        "draft_story",
+        "revise_story",
+        body["invest"]["prompt"],
+        body["estimate"]["prompt"],
+    ]
+
+
+def test_a_failed_step_is_not_credited_and_no_run_means_no_provenance(
+    client: TestClient, world: World
+) -> None:
+    bad = critique(testable={"level": "ko", "reason": "Un critère ne se vérifie pas.", "fix": None})
+    world.model.messages = iter([answer(), bad, bad])  # no verdict, no estimate
+    assert draft(client)["generated_by"]["prompts"] == ["draft_story"]
+
+    world.store.runs.clear()  # the run log is gone: nothing is invented
+    assert client.get("/stories/1").json()["generated_by"] is None

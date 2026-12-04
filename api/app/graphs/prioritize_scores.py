@@ -93,7 +93,13 @@ class SqlScores:
             ).all()
         assert run is not None  # the foreign key
         stats = run.stats or {}
-        info = RunInfo(run_id=run_id, scored_at=run.finished_at or run.started_at, lens=stats.get("lens"))
+        info = RunInfo(
+            run_id=run_id,
+            scored_at=run.finished_at or run.started_at,
+            lens=stats.get("lens"),
+            provider=run.provider,
+            model=run.model,
+        )
         return info, {rid: Judgment.model_validate(details) for rid, details in rows}
 
     async def overrides(self) -> dict[int, Override]:

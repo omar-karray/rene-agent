@@ -25,7 +25,9 @@ Strength = Literal["hard", "judgment", "report"]
 MAX_UNPROCESSED = 1  # extraction left one item invalid twice in the last eval: listed, not a defect
 MIN_KIND_ACCURACY = 0.90  # the last eval read 97.8 %: a broken input would drop far below
 MIN_THEME_PURITY = 0.80  # a planted theme is formed when its theme is at least 80 % its own items
-THEME_RANGE = (10, 22)  # the golden state has 16
+# 16 themes on the first 316 items; wave 3 plans 29 more (MIN_SIZE may merge some).
+# Retune after its first ingest.
+THEME_RANGE = (20, 55)
 MIN_BACKLOG_PRECISION = 0.80  # ADR-037's own revisit line
 
 

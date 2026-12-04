@@ -1,4 +1,4 @@
-"""PO Copilot API entry point.
+"""René API entry point.
 
 Routers per concern (health, LLM, storage, system, console + graphs & runs, webhooks, ingest, analysis,
 prioritize, stories, catalog, triage, feedback, insights, assistant),
@@ -18,10 +18,13 @@ from fastapi.responses import StreamingResponse
 from app import __version__
 from app.analysis_routes import router as analysis_router
 from app.assistant_routes import router as assistant_router
+from app.backlog_routes import router as backlog_router
 from app.catalog_routes import router as catalog_router
 from app.console import router as console_router
 from app.console_graphs import router as console_graphs_router
+from app.core import brand
 from app.db.session import dispose_engine
+from app.feed_routes import router as feed_router
 from app.feedback_routes import router as feedback_router
 from app.health import router as health_router
 from app.home_routes import router as home_router
@@ -46,7 +49,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await dispose_engine()  # the engine is built on first use (app/db/session.py); close its pool
 
 
-app = FastAPI(title="PO Copilot API", version=__version__, lifespan=lifespan)
+app = FastAPI(title=f"{brand.NAME} API", version=__version__, lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(webhooks_router)
 app.include_router(llm_router)
@@ -66,6 +69,8 @@ app.include_router(insights_router)
 app.include_router(assistant_router)
 app.include_router(home_router)
 app.include_router(strategy_router)
+app.include_router(feed_router)
+app.include_router(backlog_router)
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}

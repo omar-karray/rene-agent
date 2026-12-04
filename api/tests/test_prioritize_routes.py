@@ -66,6 +66,13 @@ def test_a_run_answers_at_once_then_the_ranking_comes_from_its_judgments(client:
     gantt = body["items"][0]
     assert (gantt["rank"], gantt["rice"], gantt["moscow"]["category"]) == (1, 2.0, "should")
     assert gantt["rationale"] and gantt["rationale_stale"] is False
+    assert gantt["generated_by"] == {
+        "provider": "local",
+        "model": "gemma-test",
+        "run_id": run_id,
+        "at": body["scored_at"],
+        "prompts": ["assess_impact", "propose_moscow", "explain_score"],
+    }
     assert body["excluded"] == [
         {"feature_request_id": 4, "title": "Notifications Android", "reason": "bug_triage"}
     ]

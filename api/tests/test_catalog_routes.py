@@ -1,6 +1,6 @@
 """`GET /themes` and `GET /features` (T4.5, T7.0): counts, quotes and the request link, on a fake reader."""
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -18,12 +18,38 @@ from app.catalog_routes import (
 )
 from app.domain.feature_requests import matched_ref
 from app.main import app
+from app.provenance import RunRow
 from tests.test_scoring import RULES
 
-GANTT = ThemeRow(id=1, label="Export PDF du Gantt", summary="Résumé.", user_problem="Envoyer le planning.")
-ANDROID = ThemeRow(id=2, label="Push Android", summary="Résumé.", user_problem="Être prévenu.")
-EMPTY = ThemeRow(id=3, label="Thème vide", summary="Résumé.", user_problem="Rien.")
+GANTT = ThemeRow(
+    id=1, label="Export PDF du Gantt", summary="Résumé.", user_problem="Envoyer le planning.", first_run_id=34
+)
+ANDROID = ThemeRow(
+    id=2, label="Push Android", summary="Résumé.", user_problem="Être prévenu.", first_run_id=43
+)
+EMPTY = ThemeRow(  # its naming run is not found (RUNS has no 99)
+    id=3, label="Thème vide", summary="Résumé.", user_problem="Rien.", first_run_id=99
+)
 NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
+MODEL = "google/gemma-4-26b-a4b-qat"
+RUNS = {
+    34: RunRow(
+        id=34,
+        graph="analyze",
+        provider="local",
+        model=MODEL,
+        started_at=datetime(2026, 12, 3, 23, 14, tzinfo=UTC),
+        finished_at=datetime(2026, 12, 3, 23, 16, tzinfo=UTC),
+    ),
+    43: RunRow(
+        id=43,
+        graph="analyze",
+        provider="mistral",
+        model="mistral-small-latest",
+        started_at=datetime(2026, 12, 4, 0, 27, tzinfo=UTC),
+        finished_at=None,
+    ),
+}
 
 CAD_7 = {
     "shortlist": [
@@ -61,6 +87,7 @@ def feature(id: int, theme: int | None, **fields: Any) -> FeatureRow:
         "theme_id": theme,
         "evidence_count": 2,
         "backlog_match": None,
+        "first_run_id": None,
     }
     return FeatureRow.model_validate(values | fields)
 
@@ -78,7 +105,7 @@ class FakeReader:
             member(2, 21, channel="intake"),
         ]
         self.feature_rows = [
-            feature(1, 1, status="matched", backlog_match=CAD_7),
+            feature(1, 1, status="matched", backlog_match=CAD_7, first_run_id=34),
             feature(2, 2, kind="bug"),
             feature(3, None, evidence_count=1),
         ]
@@ -91,6 +118,10 @@ class FakeReader:
 
     async def features(self) -> list[FeatureRow]:
         return self.feature_rows
+
+    async def runs(self, ids: Collection[int | None]) -> dict[int, RunRow]:
+        self.asked_runs = set(ids)
+        return {i: RUNS[i] for i in ids if i in RUNS}
 
 
 @pytest.fixture
@@ -176,7 +207,7 @@ def test_a_long_flagged_text_is_cut(reader: FakeReader) -> None:
 def test_each_theme_carries_its_request_and_its_plane_ref(reader: FakeReader) -> None:
     body = themes()
 
-    assert body[0]["feature_request"] == {
+    assert {k: v for k, v in body[0]["feature_request"].items() if k != "generated_by"} == {
         "id": 1,
         "title": "Demande 1",
         "kind": "feature",
@@ -206,6 +237,7 @@ def test_features_list_every_request_with_its_kind(reader: FakeReader) -> None:
         "theme_id": None,
         "evidence_count": 1,
         "matched_ref": None,
+        "generated_by": None,  # a request with no recorded run: no provenance is invented
     }
 
 
@@ -240,6 +272,42 @@ def test_sentiment_counts_every_member_once_on_the_scoring_band(reader: FakeRead
 
     assert gantt["sentiment"] == {"negative": 2, "neutral": 1, "positive": 1, "unknown": 1}
     assert sum(gantt["sentiment"].values()) == gantt["size"]
+
+
+# ── Provenance: the « IA » chip on what the model wrote ─────────────────────────────────────────────
+
+
+def test_a_themes_name_comes_from_the_run_that_named_it(reader: FakeReader) -> None:
+    """The label, summary and problem are written once, by `name_theme` in the theme's first run (a later run
+    only adds members and moves the centroid)."""
+    by_id = {t["id"]: t for t in themes()}
+
+    assert by_id[1]["generated_by"] == {
+        "provider": "local",
+        "model": MODEL,
+        "run_id": 34,
+        "at": "2026-12-03T23:16:00Z",
+        "prompts": ["name_theme"],
+    }
+    assert by_id[2]["generated_by"]["at"] == "2026-12-04T00:27:00Z"  # unfinished: its start
+    assert by_id[3]["generated_by"] is None  # its run is not found: nothing is invented
+    assert reader.asked_runs - {None} == {34, 43, 99}  # one read for every run of the page
+
+
+def test_a_requests_text_comes_from_the_run_that_created_it(reader: FakeReader) -> None:
+    body = themes()
+    assert body[0]["feature_request"]["generated_by"] == {
+        "provider": "local",
+        "model": MODEL,
+        "run_id": 34,
+        "at": "2026-12-03T23:16:00Z",
+        "prompts": ["write_feature_request"],
+    }
+    assert body[1]["feature_request"]["generated_by"] is None  # first_run_id is null
+
+    listed = {f["id"]: f["generated_by"] for f in TestClient(app).get("/features").json()}
+    assert listed[1] == body[0]["feature_request"]["generated_by"]
+    assert (listed[2], listed[3]) == (None, None)
 
 
 def test_matched_ref_falls_back_to_the_item_id() -> None:

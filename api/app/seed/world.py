@@ -23,11 +23,15 @@ FIBONACCI_POINTS = frozenset(FIBONACCI)  # one scale, estimation's (T6.3)
 EXPECTED_ACCOUNTS = 43
 EXPECTED_SEGMENT_SPLIT = {"enterprise": 6, "mid": 14, "smb": 23}
 EXPECTED_PERSONAS = 6
-EXPECTED_BACKLOG_ITEMS = 27
+EXPECTED_BACKLOG_ITEMS = 35
 EXPECTED_REFERENCE_STORIES = 5
 MUST_MAX_SHARE = 0.6  # PLAN D9: Must never takes more than 60 % of the capacity
-# Themes matched to existing items: planted signals #5 and #4, then wave 2 (API tokens, Jira/Asana import).
-MATCH_TARGETS = ("BL-06", "BL-07", "BL-26", "BL-27")
+# Themes matched to existing items: planted signals #5 and #4, wave 2 (API tokens, Jira/Asana import), wave 3
+# (search filters, client portal, Spart AI, MCP tools, API lists, Discord threads).
+MATCH_TARGETS = (
+    *("BL-06", "BL-07", "BL-26", "BL-27"),
+    *("BL-22", "BL-30", "BL-31", "BL-32", "BL-33", "BL-34", "BL-35"),
+)
 # Planted signals that must be discovered as NEW: no backlog title may already cover them.
 MUST_BE_ABSENT = {
     "SSO / SAML": re.compile(r"\b(sso|saml)\b", re.I),

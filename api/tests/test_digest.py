@@ -76,7 +76,7 @@ def news(**overrides: Any) -> Any:
 def test_the_text_says_what_home_says() -> None:
     digest = render(news(), LINKS, PARIS)
 
-    assert digest.subject == "PO Copilot · depuis le 27 nov. 2026 : 1 retour, 0 nouveau thème, 1 bug S1/S2"
+    assert digest.subject == "René · depuis le 27 nov. 2026 : 1 retour, 0 nouveau thème, 1 bug S1/S2"
     assert "Depuis votre dernière visite, du 27 nov. 2026 au 4 déc. 2026" in digest.text
     assert "- 1 nouveau retour (Ticket Plane 1), de 1 compte." in digest.text
     assert "- Gantt & PDF : 23 retours ces 14 derniers jours, contre 9 avant" in digest.text
@@ -115,7 +115,7 @@ def test_the_message_is_text_with_an_html_alternative_dated_on_the_demo_clock() 
     assert mail.get_content_type() == "multipart/alternative"
     assert [p.get_content_type() for p in mail.iter_parts()] == ["text/plain", "text/html"]
     assert parsedate_to_datetime(mail["Date"]) == AT
-    assert mail["From"] == "PO Copilot <copilot@cadenza.test>"
+    assert mail["From"] == "René <copilot@cadenza.test>"
     assert mail["Message-ID"].endswith("@cadenza.test>")
 
 

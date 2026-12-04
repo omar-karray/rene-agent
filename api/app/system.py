@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app import __version__
+from app.core import brand
 from app.core.embeddings import EMBEDDING_DIM, EMBEDDING_MODEL, cached_model_bytes, get_embedder
 from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
@@ -328,7 +329,7 @@ COMPONENTS: dict[str, Component] = {
             "docs-site",
             "Thiga docs site",
             "edge",
-            "How PO Copilot is built, in French (the brief's Documentation deliverable)",
+            f"How {brand.NAME} is built, in English and French (the brief's Documentation deliverable)",
             source="docs/site",
             deploy="Workers Builds on main; make docs-deploy for a quick fix",
         ),

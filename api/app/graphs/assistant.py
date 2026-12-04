@@ -30,7 +30,15 @@ Two transcripts, both kept whole in the checkpoint (never trimmed): `messages`, 
 current turn's tool calls and results in full.
 
 Events (`AssistantContext.emit`, sequenced by the API's hub): `user`, `status{phase, tool?, step?}`,
-`tool_call`, `tool_result`, `token`, `reset`, `answer`. Names and ids only, except the answer's own text.
+`tool_call`, `tool_result`, `token`, `reset`, `answer`, then `usage` (the turn's last event). Names and ids
+only, except the answer's own text.
+
+Token usage (`turn_usage`, code): every model call of the turn (each tool turn, each answer attempt) keeps
+the tokens its provider reported, in `spent`; after the model's answer, `usage{input_tokens, output_tokens,
+calls, context_tokens, context_window}` sums them, and the answer's entry keeps it for the thread's reload.
+Tokens are null when any call reported none (a partial sum would understate); `context_tokens` is the
+largest prompt one call sent (how full the context got); `context_window` is null: no provider tells it
+cheaply (LM Studio's OpenAI-compatible `/models` lists ids only). A fallback answer is code's: no `usage`.
 
 Each turn is a `run` row (graph `assistant`) with its steps and its model calls (TC.3, TC.4); the thread is
 checkpointed under `chat-<uuid>`.
@@ -64,7 +72,16 @@ from langgraph.graph.message import add_messages
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.core.llm import Final, LLMOutputError, LLMRouter, Partial, Retry, Structured
+from app.core.llm import (
+    Final,
+    LLMOutputError,
+    LLMRouter,
+    Partial,
+    Retry,
+    Structured,
+    Tokens,
+    total_tokens,
+)
 from app.core.prompts import load_prompt
 from app.graphs.assistant_tools import (
     REF_TYPES,
@@ -99,12 +116,13 @@ MAX_QUESTION_CHARS = 2000
 NO_TOOL = "(aucun outil appelé pour cette question)"
 FALLBACK = "Je n'ai pas pu formuler une réponse vérifiée."
 
-Page = Literal["accueil", "insights", "priorisation", "stories", "reglages", "etat"]
+Page = Literal["accueil", "insights", "priorisation", "stories", "flux", "reglages", "etat"]
 PAGE_LABEL: dict[str, str] = {
     "accueil": "Accueil",
     "insights": "Insights (thèmes et retours)",
     "priorisation": "Priorisation (classement RICE, MoSCoW)",
     "stories": "User stories",
+    "flux": "Flux",
     "reglages": "Réglages",
     "etat": "État du système",
 }
@@ -233,6 +251,7 @@ class AssistantState(TypedDict, total=False):
     draftable: list[int]  # the requests a story may be drafted for in this turn (`ToolEnv.draftable`)
     customer_read: bool  # a tool of this turn returned customer words: its ids no longer join `draftable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`assistant_nudge`)
+    spent: list[Tokens | None]  # each model call of this turn, in order: its tokens (None: not reported)
     pending: dict[str, Any] | None  # the validated tool call `tools` runs
     next: Literal["tools", "agent", "answer"]
 
@@ -447,6 +466,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         "draftable": list(dict.fromkeys(draftable)),
         "customer_read": False,
         "nudged": False,
+        "spent": [],
         "pending": None,
     }
 
@@ -474,13 +494,16 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
         return {"next": "answer"}
     await _status(ctx, "thinking")
     turn = await ctx.router.tool_turn(tool_view(state, ctx.demo_now), TOOL_SPECS)
-    tool_turns = state.get("tool_turns", 0) + 1
+    counted: AssistantState = {
+        "tool_turns": state.get("tool_turns", 0) + 1,
+        "spent": [*state.get("spent", []), turn.tokens],
+    }
     if not turn.message.tool_calls:  # its text is never shown (rule 2)
         if state.get("rounds", 0) == 0 and not state.get("nudged"):
             # No tool yet this turn: a small model sometimes answers from nowhere (live: « Y a-t-il des bugs
             # bloquants ? »). Remind it once which tool answers what; a second « no tool » is taken as meant.
-            return {"tool_turns": tool_turns, "nudged": True, "next": "agent"}
-        return {"tool_turns": tool_turns, "next": "answer"}
+            return {**counted, "nudged": True, "next": "agent"}
+        return {**counted, "next": "answer"}
     first = turn.message.tool_calls[0]  # one tool per round: the others are dropped, never run
     call: dict[str, Any] = {
         "name": first["name"],
@@ -490,7 +513,7 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
     asked = AIMessage("", tool_calls=[call])  # the transcript keeps the call alone, without any text
     error = _call_error(call)
     if error is None:
-        return {"messages": [asked], "tool_turns": tool_turns, "pending": call, "next": "tools"}
+        return {**counted, "messages": [asked], "pending": call, "next": "tools"}
     refused = ToolMessage(
         render_result(call["name"], {"erreur": error}),
         tool_call_id=call["id"],
@@ -499,8 +522,8 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
     )
     invalid = state.get("invalid", 0) + 1
     return {
+        **counted,
         "messages": [asked, refused],
-        "tool_turns": tool_turns,
         "invalid": invalid,
         "next": "agent" if invalid <= MAX_INVALID else "answer",
     }
@@ -576,12 +599,26 @@ def fallback(state: AssistantState) -> Answer:
     return Answer(reponse="\n".join(lines), refs=list(dict.fromkeys(refs))[:MAX_REFS])
 
 
+def turn_usage(spent: Sequence[Tokens | None]) -> dict[str, int | None]:
+    """The turn's token usage, from what each of its model calls reported: sums and a maximum, by code."""
+    total = total_tokens(spent)
+    known = None if total is None else [t["input_tokens"] for t in spent if t is not None]
+    return {
+        "input_tokens": None if total is None else total["input_tokens"],
+        "output_tokens": None if total is None else total["output_tokens"],
+        "calls": len(spent),
+        "context_tokens": max(known) if known else None,  # the largest prompt: how full the context got
+        "context_window": None,  # no provider tells it cheaply (see the module docstring)
+    }
+
+
 async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     ctx = runtime.context
     seen = state.get("seen", {})
     allowed = allowed_figures(state, ctx.demo_now)
     await _status(ctx, "answering")
     sent = ""
+    spent = list(state.get("spent", []))
     result: Structured[Answer] | None = None
     stream = ctx.router.stream_structured(
         Answer, answer_view(state, ctx.demo_now), check=lambda a: check_answer(a, seen, allowed)
@@ -596,10 +633,12 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
                         sent = text
                 elif isinstance(event, Retry):
                     sent = ""
+                    spent.append(event.tokens)
                     await ctx.emit({"type": "reset", "reason": "check"})
                     await ctx.emit({"type": "status", "phase": "checking"})
                 elif isinstance(event, Final):
                     result = event.result
+                    spent.append(result.tokens)
     except LLMOutputError:
         result = None
     final = result.value if result is not None else fallback(state)
@@ -615,7 +654,10 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     }
     at = ctx.clock().isoformat(timespec="seconds")
     await ctx.emit({"type": "answer", "at": at, **shown})
-    entry = {"kind": "answer", "turn": state["turn"], "at": at, **shown}
+    usage = None if result is None else turn_usage(spent)  # a fallback is code's: no model answer to count
+    if usage is not None:
+        await ctx.emit({"type": "usage", **usage})
+    entry = {"kind": "answer", "turn": state["turn"], "at": at, **shown, "usage": usage}
     return {"messages": [AIMessage(final.reponse)], "entries": [entry]}
 
 

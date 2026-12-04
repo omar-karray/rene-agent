@@ -9,6 +9,7 @@
   row always matches the thread. `invest` and `estimate` hold the result or a `StepFailure` (why there is
   none): a failed critique or estimate never orphans the story, it reaches the PO without that aid.
 - `run` rows: each invocation of the graph (the draft, each resume) is a run, with its steps and calls.
+  `drafting_run` finds the one that wrote a story's current text (`app/provenance.py`).
 """
 
 from collections import Counter
@@ -19,11 +20,12 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import runs
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, Story, Theme
+from app.db.models import Account, Evidence, FeatureRequest, Feedback, Run, Story, Theme
 from app.domain.estimation import Estimate
 from app.domain.invest import InvestVerdict
 from app.domain.story import UserStory
 from app.graphs.stories_draft import StoryEvidence, StoryRequest
+from app.provenance import RunRow, drafting_run, select_runs
 
 GRAPH_NAME = "stories"
 Status = Literal["draft", "approved", "pushed", "rejected"]
@@ -122,6 +124,10 @@ class StoriesStore(Protocol):
     async def start_run(self, provider: str, model: str) -> int: ...
 
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None: ...
+
+    async def drafting_run(self, story_id: int) -> RunRow | None:
+        """The last run that drafted this story's current text (`provenance.drafting_run`); None: none."""
+        ...
 
 
 class SqlStoriesStore:
@@ -257,3 +263,9 @@ class SqlStoriesStore:
 
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
         await runs.finish_run(self._sessions, run_id, stats)
+
+    async def drafting_run(self, story_id: int) -> RunRow | None:
+        mine = await select_runs(
+            self._sessions, Run.graph == GRAPH_NAME, Run.stats["story_id"].as_integer() == story_id
+        )
+        return drafting_run(mine, story_id)

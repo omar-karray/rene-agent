@@ -45,6 +45,7 @@ from app.graphs.stories_store import (
     StoryRow,
     invest_passed,
 )
+from app.provenance import RunRow, drafting_run
 from app.seed.world import load_world
 from tests.test_calls import ENV
 from tests.test_stories_critic import critique
@@ -128,11 +129,26 @@ class MemoryStore:
         ]
 
     async def start_run(self, provider: str, model: str) -> int:
-        self.runs[len(self.runs) + 1] = {"graph": "stories"}
+        self.runs[len(self.runs) + 1] = {"graph": "stories", "provider": provider, "model": model}
         return len(self.runs)
 
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
         self.runs[run_id]["stats"] = stats
+
+    async def drafting_run(self, story_id: int) -> RunRow | None:
+        rows = [
+            RunRow(
+                id=run_id,
+                graph=row["graph"],
+                provider=row["provider"],
+                model=row["model"],
+                started_at=NOW,
+                finished_at=NOW if "stats" in row else None,
+                stats=row.get("stats", {}),
+            )
+            for run_id, row in self.runs.items()
+        ]
+        return drafting_run(rows, story_id)
 
 
 PROJECT = Project(id="p-cad", identifier="CAD", name="Cadenza")

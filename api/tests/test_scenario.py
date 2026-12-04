@@ -80,15 +80,21 @@ def test_ids_are_sequential_and_chronological_within_each_wave(scenario: Scenari
     assert keys == sorted(keys)
 
 
-def test_a_later_wave_never_renumbers_or_changes_an_earlier_slot(
-    world: World, scenario: Scenario, slots: list[Slot]
-) -> None:
-    first_wave = scenario.model_copy(update={"themes": [t for t in scenario.themes if t.wave == 1]})
-    alone = expand(world, first_wave)
+# Items already written and read, per wave: FB-0001…FB-0273 (wave 1, read by the owner in T2.2), then
+# FB-0274…FB-0316 (wave 2). A later wave must leave every one of them byte-identical.
+FROZEN_UP_TO_WAVE = {1: 273, 2: 316}
 
-    assert len(alone) == 273  # the dataset the owner read (T2.2): FB-0001…FB-0273
+
+@pytest.mark.parametrize(("wave", "count"), FROZEN_UP_TO_WAVE.items())
+def test_a_later_wave_never_renumbers_or_changes_an_earlier_slot(
+    world: World, scenario: Scenario, slots: list[Slot], wave: int, count: int
+) -> None:
+    earlier = scenario.model_copy(update={"themes": [t for t in scenario.themes if t.wave <= wave]})
+    alone = expand(world, earlier)
+
+    assert len(alone) == count
     assert slots[: len(alone)] == alone
-    assert all(scenario.theme(s.theme).wave == 2 for s in slots[len(alone) :])
+    assert all(scenario.theme(s.theme).wave > wave for s in slots[len(alone) :])
 
 
 def test_later_waves_leave_day_0_to_wave_1(scenario: Scenario, slots: list[Slot]) -> None:
@@ -108,10 +114,10 @@ def test_counts_per_theme_and_channel_match_the_spec(scenario: Scenario, slots: 
 def test_volume_targets(slots: list[Slot]) -> None:
     per_channel = Counter(s.channel for s in slots)
 
-    assert 300 <= len(slots) <= 330  # 273 in wave 1, 43 in wave 2
-    assert 100 <= per_channel["email"] <= 120
-    assert 85 <= per_channel["intake"] <= 105
-    assert 100 <= per_channel["comment"] + per_channel["inapp"] <= 120
+    assert 470 <= len(slots) <= 500  # 273 in wave 1, 43 in wave 2, 170 in wave 3
+    assert 150 <= per_channel["email"] <= 175
+    assert 145 <= per_channel["intake"] <= 170
+    assert 150 <= per_channel["comment"] + per_channel["inapp"] <= 180
 
 
 def test_live_inject_themes_are_not_in_the_frozen_data(scenario: Scenario, slots: list[Slot]) -> None:

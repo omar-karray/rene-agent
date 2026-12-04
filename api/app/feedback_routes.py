@@ -4,7 +4,10 @@
   what extraction read in it (kind, urgency, sentiment, key quote, language, the `suspicious_instruction`
   flag), the account it comes from (name, segment, plan, ARR = 12 x MRR, computed here), whether Cadenza
   staff relayed it (TT.3), its themes and its feature request, and where it came from (the channel's
-  reference and, once the shape is checked on the running instance, a link: `app/core/links.py`).
+  reference and, once the shape is checked on the running instance, a link: `app/core/links.py`). Also the
+  needs extraction wrote (`needs`, as the model worded them), whether it was analysed, and which `analyze`
+  run extracted it (`generated_by`, the « IA » chip): a row keeps only its `processed_at`, so the run is
+  found by time, `provenance.extraction_provenance`, and left unnamed when time cannot tell.
 - `GET /feedback?theme=&ids=`: light rows, newest first: a theme's members (« Voir les N retours ») or the
   ids an evidence list cites (at most 50). One filter at least: the list is always bounded by what the PO
   opened.
@@ -26,10 +29,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.catalog_routes import RequestKind, Rules, excerpt
 from app.core.links import source_url
 from app.core.settings import Settings, get_settings
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, Theme, feedback_theme
+from app.db.models import Account, Evidence, FeatureRequest, Feedback, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.scoring import SentimentClass, sentiment_class
 from app.domain.vocabulary import Channel, FeedbackKind, Segment
+from app.provenance import GeneratedBy, RunRow, extraction_provenance, select_runs
 
 router = APIRouter(tags=["feedback"])
 
@@ -70,6 +74,8 @@ class FeedbackRow(_Row):
     suspicious: bool
     internal_author: bool  # Cadenza staff relaying a customer (TT.3, ADR-040)
     account: AccountRow | None  # None: a sender of no known account (ADR-027)
+    needs: list[str] | None = None  # `feature_requests`, as extraction wrote them; None: not analysed
+    processed_at: datetime | None = None  # when extraction saved it (the demo clock); None: not analysed
 
 
 class ThemeLink(_Row):
@@ -96,6 +102,10 @@ class FeedbackReader(Protocol):
 
     async def channel_counts(self) -> dict[Channel, int]:
         """Every feedback stored, per channel (Insights' summary)."""
+        ...
+
+    async def analyze_runs(self) -> list[RunRow]:
+        """Every `analyze` run: what an extraction is placed among (a handful, one per analysis)."""
         ...
 
 
@@ -152,6 +162,9 @@ class FeedbackDetail(BaseModel):
     themes: list[ThemeLink]
     requests: list[RequestLink]
     source: SourceView
+    needs: list[str]  # the needs extraction read in it, as the model wrote them; [] when not analysed
+    analysed: bool  # extraction has read it
+    generated_by: GeneratedBy | None  # the run that extracted it; None: not analysed, or not knowable
 
 
 # ── Assembly (pure) ─────────────────────────────────────────────────────────────────────────────────
@@ -194,6 +207,7 @@ def detail_view(
     requests: Sequence[RequestLink],
     neutral_band: float,
     settings: Settings,
+    extracted_by: GeneratedBy | None = None,
 ) -> FeedbackDetail:
     truncated = len(row.text) > TEXT_CHARS
     return FeedbackDetail(
@@ -213,6 +227,9 @@ def detail_view(
         themes=sorted(themes, key=lambda t: t.id),
         requests=sorted(requests, key=lambda r: r.id),
         source=SourceView(ref=row.source_ref, url=source_url(row.channel, row.source_ref, settings)),
+        needs=list(row.needs or []),
+        analysed=row.processed_at is not None,
+        generated_by=extracted_by,
     )
 
 
@@ -239,6 +256,8 @@ def _feedback_query() -> Select[*tuple[Any, ...]]:
         Account.segment,
         Account.plan,
         Account.mrr,
+        Feedback.feature_requests,
+        Feedback.processed_at,
     ).outerjoin(Account, Account.id == Feedback.account_id)
 
 
@@ -257,7 +276,7 @@ class SqlFeedbackReader:
                 feedback_theme.c.theme_id == theme
             )
         async with self._sessions() as session:
-            rows: Sequence[Any] = (await session.execute(query)).all()  # 17 columns: past SQLAlchemy's typing
+            rows: Sequence[Any] = (await session.execute(query)).all()  # 19 columns: past SQLAlchemy's typing
             return [
                 FeedbackRow.model_validate(  # channel, kind and segment validated against the vocabulary
                     {
@@ -276,6 +295,8 @@ class SqlFeedbackReader:
                         "account": None
                         if account is None
                         else {"id": account, "name": name, "segment": segment, "plan": plan, "mrr": mrr},
+                        "needs": needs,
+                        "processed_at": processed_at,
                     }
                 )
                 for (
@@ -296,6 +317,8 @@ class SqlFeedbackReader:
                     segment,
                     plan,
                     mrr,
+                    needs,
+                    processed_at,
                 ) in rows
             ]
 
@@ -326,6 +349,9 @@ class SqlFeedbackReader:
             rows = (await session.execute(query)).tuples()
             return _CHANNEL_COUNTS.validate_python({str(c): n for c, n in rows})  # the column's StrEnum
 
+    async def analyze_runs(self) -> list[RunRow]:
+        return await select_runs(self._sessions, Run.graph == "analyze")
+
 
 def get_feedback_reader() -> FeedbackReader:
     return SqlFeedbackReader(get_sessionmaker())
@@ -353,10 +379,14 @@ async def list_feedback(
 async def get_feedback(
     feedback_id: int, reader: Reader, rules: Rules, settings: Annotated[Settings, Depends(get_settings)]
 ) -> FeedbackDetail:
-    """One feedback, whole, with its account, its themes, its request and its source."""
+    """One feedback, whole, with its account, its themes, its request, its source and its extraction."""
     rows = await reader.feedback(ids=[feedback_id])
     if not rows:
         raise HTTPException(status_code=404, detail=f"feedback {feedback_id} does not exist")
+    row = rows[0]
     themes = await reader.themes_of(feedback_id)
     requests = await reader.requests_of(feedback_id)
-    return detail_view(rows[0], themes, requests, rules.confidence.neutral_band, settings)
+    extracted_by = None
+    if row.processed_at is not None:
+        extracted_by = extraction_provenance(row.processed_at, await reader.analyze_runs(), settings.demo_now)
+    return detail_view(row, themes, requests, rules.confidence.neutral_band, settings, extracted_by)

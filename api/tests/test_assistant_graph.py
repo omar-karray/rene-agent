@@ -8,7 +8,7 @@ import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
@@ -20,8 +20,10 @@ from app.domain.vocabulary import Segment
 from app.graphs.assistant import (
     FALLBACK,
     MAX_ROUNDS,
+    PAGE_LABEL,
     Answer,
     AssistantContext,
+    Page,
     PageContext,
     Ref,
     TurnOutcome,
@@ -31,7 +33,7 @@ from app.graphs.assistant import (
 )
 from app.graphs.assistant_tools import StoryCard, ToolEnv
 from app.retrieval.feedback_search import SearchHit
-from tests.fakes import ScriptedToolModel, answer_json, tool_call
+from tests.fakes import ScriptedToolModel, answer_json, tool_call, with_usage
 from tests.test_assistant_tools import HITS, INJECTION, SIGNATURE, FakeData, FakeDrafts, card, hit
 
 ENV = {
@@ -125,7 +127,7 @@ def test_a_search_then_a_streamed_answer_with_its_events_in_order() -> None:
         "status:thinking",
         "status:answering",
     ]
-    assert kinds[-1] == "answer" and set(kinds[7:-1]) == {"token"}
+    assert kinds[-2:] == ["answer", "usage"] and set(kinds[7:-2]) == {"token"}
     assert chat.streamed_text() == "Deux clients bloqués : [#101](fb:101) et [#102](fb:102)."
     call = chat.events[2]
     assert (call["name"], call["args"]) == ("search_feedback", {"query": "export Gantt", "limit": 8})
@@ -263,6 +265,84 @@ def test_an_invented_figure_twice_gives_the_code_written_answer() -> None:
     assert answer["refs"][:2] == [{"type": "feedback", "id": 101}, {"type": "feedback", "id": 102}]
     assert chat.kinds().count("reset") == 2  # the check's, then the fallback's (tokens had been sent)
     assert chat.runs.runs[outcome.run_id]["stats"]["fallback"] is True
+
+
+# ── Token usage: what the provider reported, summed by code over the turn's model calls ─────────────
+
+
+def usage_events(chat: Chat) -> list[dict[str, Any]]:
+    return [e for e in chat.events if e["type"] == "usage"]
+
+
+def test_the_usage_sums_every_model_call_of_the_turn_including_a_refused_attempt() -> None:
+    chat = Chat(
+        with_usage(STOP, 900, 3),  # no tool yet: reminded once (a model call all the same)
+        with_usage(tool_call("search_feedback", query="Gantt"), 1000, 20),
+        with_usage(STOP, 1400, 2),
+        with_usage(answer_json("Voir [#999](fb:999).", [("feedback", 999)]), 1700, 30),  # refused
+        with_usage(answer_json("Voir [#101](fb:101).", [("feedback", 101)]), 1750, 25),
+    )
+    chat.ask("Quels retours sur le Gantt ?")
+
+    (usage,) = usage_events(chat)
+    assert usage == {
+        "type": "usage",
+        "input_tokens": 900 + 1000 + 1400 + 1700 + 1750,
+        "output_tokens": 3 + 20 + 2 + 30 + 25,
+        "calls": 5,
+        "context_tokens": 1750,  # the largest prompt of one call, not a sum
+        "context_window": None,  # no provider tells it cheaply
+    }
+    assert chat.kinds()[-2:] == ["answer", "usage"]  # the turn's last event
+    thread = asyncio.run(read_thread(chat.context(), THREAD))
+    assert thread is not None
+    stored = thread.entries[-1]["usage"]
+    assert stored == {k: v for k, v in usage.items() if k != "type"}  # kept for a reload
+
+
+def test_a_call_that_reports_no_usage_makes_the_tokens_unknown_not_smaller() -> None:
+    chat = Chat(
+        with_usage(tool_call("search_feedback", query="Gantt"), 1000, 20),
+        with_usage(STOP, 1400, 2),
+        answer_json("Voir [#101](fb:101)."),  # a server that ignores `include_usage`
+    )
+    chat.ask("Quels retours sur le Gantt ?")
+
+    (usage,) = usage_events(chat)
+    assert (usage["input_tokens"], usage["output_tokens"], usage["context_tokens"]) == (None, None, None)
+    assert usage["calls"] == 3
+
+
+def test_a_fallback_answer_has_no_usage() -> None:
+    chat = Chat(
+        with_usage(tool_call("search_feedback", query="Gantt"), 1000, 20),
+        with_usage(STOP, 1400, 2),
+        with_usage(answer_json("Il y a 57 retours sur le Gantt."), 1700, 30),
+        with_usage(answer_json("Environ 60 retours."), 1750, 25),
+    )
+    chat.ask("Quels retours sur le Gantt ?")
+
+    assert chat.answers()[0]["fallback"] is True
+    assert usage_events(chat) == []  # the answer is code's: no model answer to count
+    thread = asyncio.run(read_thread(chat.context(), THREAD))
+    assert thread is not None and thread.entries[-1]["usage"] is None
+
+
+def test_each_turn_counts_its_own_calls() -> None:
+    chat = Chat(
+        with_usage(tool_call("search_feedback", query="Gantt"), 1000, 20),
+        with_usage(STOP, 1400, 2),
+        with_usage(answer_json("Voir [#101](fb:101)."), 1700, 30),
+        with_usage(tool_call("get_bug_triage", severity="S1"), 2000, 15),
+        with_usage(STOP, 2400, 2),
+        with_usage(answer_json("Un bug S1."), 2600, 10),
+    )
+    chat.ask("Quels retours sur le Gantt ?")
+    chat.ask("Des bugs bloquants ?")
+
+    first, second = usage_events(chat)
+    assert (first["calls"], first["input_tokens"]) == (3, 4100)
+    assert (second["calls"], second["input_tokens"], second["output_tokens"]) == (3, 7000, 27)
 
 
 SEEN = {"feedback": [101, 102], "request": [12]}
@@ -522,6 +602,13 @@ def test_the_page_and_a_checked_selection_are_delimited_data_and_citable() -> No
     block = system[system.index("<contexte_ecran>") : system.index("</contexte_ecran>")]
     assert "page affichée : Priorisation" in block and "sélection à l'écran : demande 12" in block
     assert chat.answers()[0]["fallback"] is False  # request 12 is citable: the PO has it on screen
+
+
+def test_every_screen_is_named_to_the_model_including_flux() -> None:
+    assert set(get_args(Page)) == set(PAGE_LABEL)
+    chat = Chat(STOP, STOP, answer_json("Rien de neuf."))
+    chat.ask("Quoi de neuf ?", PageContext(page="flux"))
+    assert "page affichée : Flux" in chat.system_seen(0)
 
 
 def test_a_selection_that_does_not_exist_is_said_so_and_not_citable() -> None:

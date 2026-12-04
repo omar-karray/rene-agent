@@ -11,13 +11,17 @@
   field (name, e-mail) is ever returned.
 - `GET /features`: the feature requests, for the story editor's picker. A `bug` request is listed with its
   kind: the stories graph refuses it (422), the page marks it as not draftable.
+- `generated_by` (the « IA » chip, `app/provenance.py`): a theme's label, summary and problem are written
+  once, by `name_theme` in the run that created it (`first_run_id`; a later run only adds members and moves
+  the centroid, `last_run_id`); a request's title and description by `write_feature_request` in its
+  `first_run_id` (null when none was recorded). The runs of a page are read in one query.
 
 The reader returns rows; counting and quote selection are plain Python here (hard rule 1), so the offline
 tests fake the reader and still exercise them.
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from functools import lru_cache
 from typing import Annotated, Any, Literal, Protocol
@@ -34,9 +38,13 @@ from app.db.session import get_sessionmaker
 from app.domain.feature_requests import matched_ref
 from app.domain.scoring import ScoringRules, sentiment_class
 from app.domain.trends import trend, weekly
+from app.provenance import GeneratedBy, RunRow, generated_by, load_runs
 from app.seed.world import load_world
 
 router = APIRouter(tags=["catalog"])
+
+THEME_PROMPTS = ("name_theme",)  # label, summary, user problem
+REQUEST_PROMPTS = ("write_feature_request",)  # title, description
 
 MAX_QUOTES = 3
 EXCERPT_CHARS = 200  # a member with no key quote is quoted by the start of its text, cut on a word
@@ -61,6 +69,7 @@ class ThemeRow(_Row):
     label: str
     summary: str
     user_problem: str
+    first_run_id: int  # the run that named it: its text is never rewritten after
 
 
 class MemberRow(_Row):
@@ -87,6 +96,7 @@ class FeatureRow(_Row):
     theme_id: int | None
     evidence_count: int
     backlog_match: Mapping[str, Any] | None  # `feature_match.BacklogMatch` as stored
+    first_run_id: int | None  # the run that wrote it; None when none was recorded
 
 
 class CatalogReader(Protocol):
@@ -98,6 +108,10 @@ class CatalogReader(Protocol):
 
     async def features(self) -> list[FeatureRow]: ...
 
+    async def runs(self, ids: Collection[int | None]) -> dict[int, RunRow]:
+        """The runs of these ids, by id (one query): what `generated_by` names."""
+        ...
+
 
 # ── Views ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -108,6 +122,7 @@ class FeatureLink(BaseModel):
     kind: RequestKind
     status: RequestStatus
     matched_ref: str | None  # the Plane work item it matches, e.g. "CAD-7"; None: a new need
+    generated_by: GeneratedBy | None = None  # the run that wrote its title and description
 
 
 class Quote(BaseModel):
@@ -148,6 +163,7 @@ class ThemeView(BaseModel):
     feature_request: FeatureLink | None
     quotes: list[Quote]
     flagged: list[Quote]  # members flagged `suspicious_instruction`: counted in `size`, never scored (TT.2)
+    generated_by: GeneratedBy | None = None  # the run that named it (label, summary, user problem)
 
 
 class FeatureView(BaseModel):
@@ -159,6 +175,7 @@ class FeatureView(BaseModel):
     theme_id: int | None
     evidence_count: int
     matched_ref: str | None
+    generated_by: GeneratedBy | None = None  # the run that wrote its title and description
 
 
 # ── Assembly (pure) ─────────────────────────────────────────────────────────────────────────────────
@@ -200,7 +217,12 @@ def _flagged(members: Sequence[MemberRow]) -> list[Quote]:
     ]
 
 
-def feature_view(row: FeatureRow) -> FeatureView:
+def request_provenance(row: FeatureRow, runs: Mapping[int, RunRow]) -> GeneratedBy | None:
+    run = None if row.first_run_id is None else runs.get(row.first_run_id)
+    return generated_by(run, REQUEST_PROMPTS)
+
+
+def feature_view(row: FeatureRow, runs: Mapping[int, RunRow]) -> FeatureView:
     return FeatureView(
         id=row.id,
         title=row.title,
@@ -210,6 +232,7 @@ def feature_view(row: FeatureRow) -> FeatureView:
         theme_id=row.theme_id,
         evidence_count=row.evidence_count,
         matched_ref=matched_ref(row.backlog_match),
+        generated_by=request_provenance(row, runs),
     )
 
 
@@ -231,7 +254,11 @@ def build_themes(
     features: Sequence[FeatureRow],
     at: datetime,
     neutral_band: float,
+    runs: Mapping[int, RunRow] | None = None,
 ) -> list[ThemeView]:
+    """The theme cards. `runs` (by id) fill `generated_by`; None for the callers that only read the counts
+    (Insights, the home digest, the chat's tool), whose views then carry no provenance."""
+    known: Mapping[int, RunRow] = runs or {}
     by_theme: dict[int, list[MemberRow]] = defaultdict(list)
     for m in members:
         by_theme[m.theme_id].append(m)
@@ -265,11 +292,13 @@ def build_themes(
                     kind=request.kind,
                     status=request.status,
                     matched_ref=matched_ref(request.backlog_match),
+                    generated_by=request_provenance(request, known),
                 )
                 if request
                 else None,
                 quotes=_quotes(mine),
                 flagged=_flagged(distinct),
+                generated_by=generated_by(known.get(theme.first_run_id), THEME_PROMPTS),
             )
         )
     return sorted(views, key=lambda v: (-v.size, v.id))
@@ -285,9 +314,14 @@ class SqlCatalogReader:
     async def themes(self) -> list[ThemeRow]:
         async with self._sessions() as session:
             rows = await session.execute(
-                select(Theme.id, Theme.label, Theme.summary, Theme.user_problem).order_by(Theme.id)
+                select(Theme.id, Theme.label, Theme.summary, Theme.user_problem, Theme.first_run_id).order_by(
+                    Theme.id
+                )
             )
-            return [ThemeRow(id=i, label=lb, summary=s, user_problem=p) for i, lb, s, p in rows.tuples()]
+            return [
+                ThemeRow(id=i, label=lb, summary=s, user_problem=p, first_run_id=r)
+                for i, lb, s, p, r in rows.tuples()
+            ]
 
     async def members(self) -> list[MemberRow]:
         query = (
@@ -342,6 +376,7 @@ class SqlCatalogReader:
                 FeatureRequest.theme_id,
                 count,
                 FeatureRequest.backlog_match,
+                FeatureRequest.first_run_id,
             )
             .outerjoin(Evidence, Evidence.feature_request_id == FeatureRequest.id)
             .group_by(FeatureRequest.id)
@@ -360,10 +395,14 @@ class SqlCatalogReader:
                         "theme_id": t,
                         "evidence_count": n,
                         "backlog_match": m,
+                        "first_run_id": r,
                     }
                 )
-                for i, title, d, k, s, t, n, m in rows
+                for i, title, d, k, s, t, n, m, r in rows
             ]
+
+    async def runs(self, ids: Collection[int | None]) -> dict[int, RunRow]:
+        return await load_runs(self._sessions, ids)
 
 
 def get_catalog_reader() -> CatalogReader:
@@ -395,10 +434,14 @@ Rules = Annotated[ScoringRules, Depends(get_scoring_rules)]
 async def themes(reader: Reader, at: Now, rules: Rules) -> list[ThemeView]:
     """Every theme, largest first, with its counts, its trend, its feature request and up to three quotes."""
     band = rules.confidence.neutral_band
-    return build_themes(await reader.themes(), await reader.members(), await reader.features(), at, band)
+    rows, requests = await reader.themes(), await reader.features()
+    runs = await reader.runs({t.first_run_id for t in rows} | {f.first_run_id for f in requests})
+    return build_themes(rows, await reader.members(), requests, at, band, runs)
 
 
 @router.get("/features")
 async def features(reader: Reader) -> list[FeatureView]:
     """The feature requests, in id order; a `bug` one goes to triage, not to a story."""
-    return [feature_view(row) for row in await reader.features()]
+    rows = await reader.features()
+    runs = await reader.runs({f.first_run_id for f in rows})
+    return [feature_view(row, runs) for row in rows]

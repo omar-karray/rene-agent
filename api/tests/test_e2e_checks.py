@@ -48,7 +48,7 @@ def test_each_channel_leads_back_to_the_dataset_id() -> None:
 
 def test_the_labels_load_with_their_planted_signals() -> None:
     labels = load_labels(default_seed_dir())
-    assert len(labels) == 316
+    assert len(labels) == 486  # 273 (wave 1) + 43 (wave 2) + 170 (wave 3)
     assert {labels_theme for labels_theme in PLANTED_THEMES.values()} <= {
         lab.theme for lab in labels.values()
     }

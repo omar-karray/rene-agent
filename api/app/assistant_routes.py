@@ -21,7 +21,10 @@
 Events (`AssistantHub`): `user{index, text, at}` (the PO's message, first),
 `status{phase: queued|thinking|tool|answering|checking, tool?, step?}`, `tool_call{id, name, args}`,
 `tool_result{id, name, summary{count, ids}, ms, story_id?, error?}`, `token{text}`, `reset{reason}`,
-`answer{text, refs, provider, model, seconds, fallback, at}`, `error{detail, retryable}`,
+`answer{text, refs, provider, model, seconds, fallback, at}`,
+`usage{input_tokens, output_tokens, calls, context_tokens, context_window}` (right after a model's answer,
+never after a fallback: the turn's tokens summed by code over its model calls; null tokens when a call
+reported none, `context_window` null today; `assistant.py` says why), `error{detail, retryable}`,
 `done{reason: answered|stopped|failed}`.
 
 The hub is in memory, per API process, like the trace hub: the checkpoint is the record, the hub the live

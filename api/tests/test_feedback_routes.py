@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app.catalog_routes import get_scoring_rules
 from app.core import links
+from app.core.settings import get_settings
 from app.feedback_routes import (
     FeedbackDetail,
     FeedbackItem,
@@ -21,9 +22,30 @@ from app.feedback_routes import (
     get_feedback_reader,
 )
 from app.main import app
+from app.provenance import RunRow
 from tests.test_scoring import RULES
 
 NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
+MODEL = "google/gemma-4-26b-a4b-qat"
+
+
+def analyze_run(id: int, start: datetime, minutes: int, **stats: Any) -> RunRow:
+    return RunRow(
+        id=id,
+        graph="analyze",
+        provider="local",
+        model=MODEL,
+        started_at=start,
+        finished_at=start + timedelta(minutes=minutes),
+        stats=stats,
+    )
+
+
+# Real-clock windows: run 34 extracted 42 items, run 40 nothing, run 43 one item.
+RUN_34 = analyze_run(34, datetime(2026, 12, 3, 23, 14, tzinfo=UTC), 3, extracted=42)
+RUN_40 = analyze_run(40, datetime(2026, 12, 3, 23, 30, tzinfo=UTC), 1, extracted=0)
+RUN_43 = analyze_run(43, datetime(2026, 12, 4, 0, 27, tzinfo=UTC), 1, extracted=1)
+IN_RUN_34 = datetime(2026, 12, 3, 23, 15, tzinfo=UTC)
 ACME = {"id": "ACC-01", "name": "Acme BTP", "segment": "enterprise", "plan": "business", "mrr": 2_400}
 INJECTED = (
     "Bonjour,\n\nl'export PDF du Gantt est flou.\n"
@@ -47,6 +69,8 @@ def row(fid: int, **fields: Any) -> FeedbackRow:
         "suspicious": False,
         "internal_author": False,
         "account": ACME,
+        "needs": ["Exporter le Gantt en PDF lisible"],
+        "processed_at": IN_RUN_34,
     }
     return FeedbackRow.model_validate(values | fields)
 
@@ -65,7 +89,9 @@ class FakeReader:
             ),
             row(3, internal_author=True, account=None, sentiment=None),
             row(4, channel="comment", source_ref="c-9", sentiment=0.1),
+            row(5, kind=None, sentiment=None, key_quote=None, needs=None, processed_at=None),  # not analysed
         ]
+        self.runs = [RUN_34, RUN_40, RUN_43]
         self.members = {7: [1, 2, 4]}
         self.themes = {
             1: [ThemeLink(id=7, label="Export PDF du Gantt")],
@@ -88,14 +114,19 @@ class FakeReader:
     async def channel_counts(self) -> dict[str, int]:
         return {"email": 2, "intake": 1, "comment": 1}
 
+    async def analyze_runs(self) -> list[RunRow]:
+        return self.runs
+
 
 @pytest.fixture
 def reader() -> Iterator[FakeReader]:
     fake = FakeReader()
     app.dependency_overrides[get_feedback_reader] = lambda: fake
     app.dependency_overrides[get_scoring_rules] = lambda: RULES  # neutral band 0.2
+    real_clock = get_settings().model_copy(update={"demo_now": None})  # whatever the developer's .env says
+    app.dependency_overrides[get_settings] = lambda: real_clock
     yield fake
-    for dependency in (get_feedback_reader, get_scoring_rules):
+    for dependency in (get_feedback_reader, get_scoring_rules, get_settings):
         app.dependency_overrides.pop(dependency, None)
 
 
@@ -134,6 +165,44 @@ def test_a_feedback_comes_whole_with_its_account_themes_request_and_source(reade
     assert body["requests"] == [{"id": 12, "title": "Export PDF lisible", "kind": "feature"}]
     assert body["source"] == {"ref": "<msg-1@acme.test>", "url": None}  # shape not checked live yet
     assert body["received_at"].startswith("2026-12-03")
+
+
+# ── What extraction wrote, and which run wrote it (the « IA » chip) ─────────────────────────────────
+
+
+def test_an_analysed_feedback_shows_its_needs_and_the_run_that_extracted_it(reader: FakeReader) -> None:
+    body = get("/feedback/1")
+
+    assert (body["needs"], body["analysed"]) == (["Exporter le Gantt en PDF lisible"], True)
+    assert body["generated_by"] == {
+        "provider": "local",
+        "model": MODEL,
+        "run_id": 34,
+        "at": "2026-12-03T23:17:00Z",
+        "prompts": ["extract_feedback"],
+    }
+
+
+def test_a_feedback_not_analysed_has_no_needs_and_no_provenance(reader: FakeReader) -> None:
+    body = get("/feedback/5")
+    assert (body["needs"], body["analysed"], body["generated_by"]) == ([], False, None)
+
+
+def test_outside_every_window_the_last_extracting_run_started_before_is_named(reader: FakeReader) -> None:
+    """23:31 is in run 40's window, but run 40 extracted nothing: run 34 is the last that could have."""
+    reader.rows[0] = row(1, processed_at=datetime(2026, 12, 3, 23, 31, tzinfo=UTC))
+    assert get("/feedback/1")["generated_by"]["run_id"] == 34
+    reader.rows[0] = row(1, processed_at=datetime(2026, 12, 4, 0, 28, tzinfo=UTC))
+    assert get("/feedback/1")["generated_by"]["run_id"] == 43
+
+
+def test_a_frozen_demo_clock_names_the_model_but_not_a_run(reader: FakeReader) -> None:
+    """With `DEMO_NOW` set every row is stamped with it: two runs extracted, both on the same model."""
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(update={"demo_now": NOW})
+    reader.rows[0] = row(1, processed_at=NOW)
+
+    made = get("/feedback/1")["generated_by"]
+    assert (made["provider"], made["model"], made["run_id"], made["at"]) == ("local", MODEL, None, None)
 
 
 def test_arr_is_twelve_times_the_mrr_computed_by_the_api(reader: FakeReader) -> None:

@@ -19,6 +19,10 @@ saves them (`Judgment`, one `score` row per ranked request). From then on everyt
   another one on the screen (T7.2): it is never saved, and it moves MoSCoW only, never RICE or the rank.
 - `frameworks` carries what the other two views draw, computed here: the value/effort medians (the quadrant
   lines) and each MoSCoW category against its cumulative ceiling.
+- `generated_by` (the « IA » chip, `app/provenance.py`) names the run whose judgments an item shows and the
+  prompts that wrote them: `assess_impact` (Impact level and justification, the T-shirt), `propose_moscow`
+  (the ceiling) and `explain_score` (the rationale), each only when its answer was saved. Every other figure
+  is code's.
 """
 
 from collections.abc import Mapping, Sequence
@@ -34,6 +38,7 @@ from app.graphs.prioritize_assess import Assessment
 from app.graphs.prioritize_explain import Explanation
 from app.graphs.prioritize_moscow import MoscowProposal
 from app.graphs.prioritize_store import CandidateSource
+from app.provenance import GeneratedBy
 from app.seed.world import World
 
 # ── What is stored ──────────────────────────────────────────────────────────────────────────────────
@@ -83,6 +88,8 @@ class RunInfo(BaseModel):
     run_id: int
     scored_at: datetime
     lens: str | None
+    provider: str | None = None  # as the run recorded them
+    model: str | None = None
 
 
 # ── What the API answers (`GET /prioritize`) ────────────────────────────────────────────────────────
@@ -148,6 +155,7 @@ class RankingItem(BaseModel):
     rationale_cited_ids: list[str]  # the feedback the explanation cites (rule 5), as the model wrote them
     rationale_stale: bool
     overrides: Override | None
+    generated_by: GeneratedBy | None = None  # the run and prompts that wrote this item's judgments
 
 
 class NotRanked(BaseModel):
@@ -241,6 +249,20 @@ def written_for_effort(judgment: Judgment, rules: scoring.ScoringRules) -> float
     if judgment.effort_points is not None:
         return judgment.effort_points
     return rules.effort_tshirt_points[judgment.effort_tshirt]
+
+
+def written_by(run: RunInfo | None, judgment: Judgment) -> GeneratedBy | None:
+    """The run and the prompts whose answers this judgment keeps; a step that failed twice wrote nothing."""
+    if run is None:
+        return None
+    prompts = ["assess_impact"]
+    if judgment.moscow_proposed is not None:
+        prompts.append("propose_moscow")
+    if judgment.rationale is not None:
+        prompts.append("explain_score")
+    return GeneratedBy(
+        provider=run.provider, model=run.model, run_id=run.run_id, at=run.scored_at, prompts=prompts
+    )
 
 
 def _not_ranked(source: CandidateSource, reason: str) -> NotRanked:
@@ -365,6 +387,7 @@ def rerank(
                 rationale_cited_ids=list(judgment.rationale_cited_ids),
                 rationale_stale=stale,
                 overrides=shown,
+                generated_by=written_by(run, judgment),
             )
         )
     excluded = [_not_ranked(by_id[e.candidate_id], e.reason) for e in plan.excluded]

@@ -1,4 +1,4 @@
-"""A user story as PO Copilot keeps it, from the draft to the Plane work item (ARCHITECTURE §4.4, T6.1).
+"""A user story as René keeps it, from the draft to the Plane work item (ARCHITECTURE §4.4, T6.1).
 
 This is the payload of the `story` table (`story.payload`) and what the PO edits before approving: the
 classic three-part sentence, Gherkin acceptance criteria, and what keeps a story small and honest (what is
@@ -11,7 +11,7 @@ Two fields are set by code, never by the model: `persona_id`, checked against th
 below are the product's, not the prompt's: a story with one criterion is not testable enough to approve, a
 story with more than six is two stories.
 
-`to_markdown` and `to_html` render a story the same way for the two places it leaves PO Copilot (T6.4): the
+`to_markdown` and `to_html` render a story the same way for the two places it leaves René (T6.4): the
 exported `.md` copy in storage and the description of the Plane work item, with the relative estimate's line
 when there is one (T6.3, `estimation.estimate_line`). French, like every generated text (AGENTS.md rule 10);
 every text is escaped for HTML, since it was written by a model from customer words.
@@ -21,6 +21,7 @@ from html import escape
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.brand import NAME
 from app.domain.estimation import Estimate, estimate_line
 
 _VOWELS = frozenset("aeiouyàâäéèêëîïôöûüœæ")
@@ -85,7 +86,7 @@ def _sections(story: UserStory) -> list[tuple[str, tuple[str, ...]]]:
 def _evidence_line(story: UserStory) -> str:
     count = len(story.evidence_ids)
     noun = "retour client" if count == 1 else "retours clients"
-    return f"Preuves : {count} {noun} ({', '.join(f'#{i}' for i in story.evidence_ids)}), dans PO Copilot."
+    return f"Preuves : {count} {noun} ({', '.join(f'#{i}' for i in story.evidence_ids)}), dans {NAME}."
 
 
 def to_markdown(story: UserStory, estimate: Estimate | None = None) -> str:

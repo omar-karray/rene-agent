@@ -24,6 +24,11 @@ The chat assistant (T8.1, ADR-045) adds two calls, both behind the same gate and
   the OpenAI-shaped `response_format` (LangChain's own json_schema path binds the same one).
 Neither is recorded nor replayed: a conversation is not a fixed call, so the replay provider refuses both.
 
+Token usage (`Tokens`): what the provider reported in `usage_metadata`, per call, never estimated. A streamed
+call reports it in its last chunk: the OpenAI-compatible client asks for it (`stream_usage=True`, i.e.
+`stream_options.include_usage`, which LangChain leaves off for any non-OpenAI base URL); Mistral sends it
+unasked. A server that ignores the option reports nothing, and the call's tokens stay None.
+
 Spike S3 findings encoded here: thinking off for structured calls (`reasoning_effort="none"`: with
 thinking on, the JSON grammar made Gemma loop and leak its reasoning into fields), an output-token cap
 against degenerate loops, a 3 s connect timeout (an unreachable server fails fast instead of hanging
@@ -38,11 +43,11 @@ import json
 import os
 import sys
 import time
-from collections.abc import AsyncGenerator, AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal, TypeVar, cast, get_args
+from typing import Any, Literal, TypedDict, TypeVar, cast, get_args
 
 import httpx
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -138,6 +143,7 @@ def chat_model(config: ProviderConfig, *, temperature: float = 0.0) -> BaseChatM
             temperature=temperature,
             reasoning_effort="none",
             max_completion_tokens=MAX_OUTPUT_TOKENS,
+            stream_usage=True,  # a streamed answer reports its tokens too (off by default for our base URL)
             max_retries=0,
             timeout=(CONNECT_TIMEOUT_S, READ_TIMEOUT_S),  # (connect, read): the SDK's own httpx2 parses it
         )
@@ -154,9 +160,43 @@ def chat_model(config: ProviderConfig, *, temperature: float = 0.0) -> BaseChatM
     )
 
 
+class Tokens(TypedDict):
+    """What one model call spent, as its provider reported it: never estimated, never counted by us."""
+
+    input_tokens: int
+    output_tokens: int
+
+
+def tokens_of(message: object) -> Tokens | None:
+    """A message's (or a streamed chunk's) `usage_metadata`; None when the provider reported none."""
+    usage = getattr(message, "usage_metadata", None) or {}
+    spent_in, spent_out = usage.get("input_tokens"), usage.get("output_tokens")
+    if not (isinstance(spent_in, int) and isinstance(spent_out, int)):
+        return None
+    return {"input_tokens": spent_in, "output_tokens": spent_out}
+
+
+def total_tokens(parts: Iterable[Tokens | None]) -> Tokens | None:
+    """The sum of several calls' tokens. None when there is no call, or when one did not report its tokens:
+    a partial sum would understate what was spent."""
+    total: Tokens | None = None
+    for part in parts:
+        if part is None:
+            return None
+        if total is None:
+            total = part
+        else:
+            total = {
+                "input_tokens": total["input_tokens"] + part["input_tokens"],
+                "output_tokens": total["output_tokens"] + part["output_tokens"],
+            }
+    return total
+
+
 @dataclass(frozen=True)
 class Structured[V: BaseModel]:
-    """A validated answer plus the run metrics the evals and the UI report."""
+    """A validated answer plus the run metrics the evals and the UI report. Its tokens are the answering
+    attempt's: a refused first attempt reports its own (`Retry.tokens` when streamed)."""
 
     value: V
     provider: str
@@ -166,6 +206,12 @@ class Structured[V: BaseModel]:
     replayed: bool = False
     input_tokens: int | None = None
     output_tokens: int | None = None
+
+    @property
+    def tokens(self) -> Tokens | None:
+        if self.input_tokens is None or self.output_tokens is None:
+            return None
+        return {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens}
 
 
 @dataclass(frozen=True)
@@ -196,6 +242,7 @@ class ToolTurn:
     provider: str
     model: str
     seconds: float
+    tokens: Tokens | None = None
 
 
 @dataclass(frozen=True)
@@ -207,9 +254,11 @@ class Partial:
 
 @dataclass(frozen=True)
 class Retry:
-    """The attempt was refused (schema or check); the next one starts from an empty answer."""
+    """The attempt was refused (schema or check); the next one starts from an empty answer. `tokens`: what the
+    refused attempt spent."""
 
     error: str
+    tokens: Tokens | None = None
 
 
 @dataclass(frozen=True)
@@ -313,15 +362,15 @@ class LLMClient:
                     except ValueError as e:  # pydantic's ValidationError is a ValueError too
                         error = str(e)[:500]
                     else:
-                        usage = getattr(out.get("raw"), "usage_metadata", None) or {}
+                        tokens = tokens_of(out.get("raw"))
                         return Structured(
                             value=value,
                             provider=self.config.name,
                             model=self.config.model,
                             attempts=attempt,
                             seconds=time.monotonic() - t0,
-                            input_tokens=usage.get("input_tokens"),
-                            output_tokens=usage.get("output_tokens"),
+                            input_tokens=None if tokens is None else tokens["input_tokens"],
+                            output_tokens=None if tokens is None else tokens["output_tokens"],
                         )
                 else:
                     error = (
@@ -355,7 +404,11 @@ class LLMClient:
         if not isinstance(out, AIMessage):
             raise LLMOutputError(f"{self.config.name}: a tool turn answered {type(out).__name__}")
         return ToolTurn(
-            message=out, provider=self.config.name, model=self.config.model, seconds=time.monotonic() - t0
+            message=out,
+            provider=self.config.name,
+            model=self.config.model,
+            seconds=time.monotonic() - t0,
+            tokens=tokens_of(out),
         )
 
     async def stream_structured(
@@ -363,6 +416,7 @@ class LLMClient:
     ) -> AsyncGenerator[StreamEvent[T]]:
         """`structured`, streamed: `Partial` as the JSON grows, `Retry` when the first attempt is refused
         (its error fed back, as `structured` does), then `Final`; `LLMOutputError` after a refused retry.
+        An attempt's tokens are those of the chunks that report usage (the last one, in practice).
         Consumers close the iterator (`contextlib.aclosing`), so a stopped stream frees the gate at once."""
         history = [self._redact(m) for m in messages]
         bound = self.model.bind(response_format=response_format(schema))
@@ -372,8 +426,11 @@ class LLMClient:
             for attempt in (1, 2):
                 text = ""
                 last: dict[str, Any] | None = None
+                reported: list[Tokens] = []
                 try:
                     async for chunk in bound.astream(history):
+                        if (tokens := tokens_of(chunk)) is not None:
+                            reported.append(tokens)
                         if not (isinstance(chunk.content, str) and chunk.content):
                             continue
                         text += chunk.content
@@ -386,13 +443,14 @@ class LLMClient:
                             yield Partial(partial)
                 except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
                     raise self._unavailable(e) from e
+                spent = total_tokens(reported)
                 try:
                     parsed = schema.model_validate_json(text)
                     value = parsed if check is None else check(parsed)
                 except ValueError as e:  # pydantic's ValidationError is a ValueError too
                     error = str(e)[:500] or "empty output"
                     if attempt == 1:
-                        yield Retry(error)
+                        yield Retry(error, spent)
                     history = [*history, HumanMessage(RETRY_PROMPT.format(error=error))]
                     continue
                 yield Final(
@@ -402,6 +460,8 @@ class LLMClient:
                         model=self.config.model,
                         attempts=attempt,
                         seconds=time.monotonic() - t0,
+                        input_tokens=None if spent is None else spent["input_tokens"],
+                        output_tokens=None if spent is None else spent["output_tokens"],
                     )
                 )
                 return

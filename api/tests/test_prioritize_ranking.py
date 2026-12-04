@@ -42,6 +42,7 @@ class MemoryScores:
     runs: dict[int, dict[int, Judgment]] = field(default_factory=dict)
     saved_scores: dict[int, dict[int, FeatureScore]] = field(default_factory=dict)
     po_rows: list[tuple[int, Override]] = field(default_factory=list)
+    models: dict[int, tuple[str, str]] = field(default_factory=dict)  # run → (provider, model)
 
     async def save_run(
         self,
@@ -53,12 +54,15 @@ class MemoryScores:
     ) -> None:
         self.runs[run_id] = judgments
         self.saved_scores[run_id] = scores
+        self.models[run_id] = (provider, model)
 
     async def latest(self) -> tuple[RunInfo | None, dict[int, Judgment]]:
         if not self.runs:
             return None, {}
         run_id = max(self.runs)
-        return RunInfo(run_id=run_id, scored_at=NOW, lens=None), self.runs[run_id]
+        provider, model = self.models[run_id]
+        info = RunInfo(run_id=run_id, scored_at=NOW, lens=None, provider=provider, model=model)
+        return info, self.runs[run_id]
 
     async def overrides(self) -> dict[int, Override]:
         return dict(self.po_rows)  # the later row of a request wins, as the latest row does in SQL
@@ -278,3 +282,39 @@ async def test_a_judgment_saved_before_t6_3_was_written_for_the_t_shirt() -> Non
         rid: j.model_copy(update={"effort_points": None}) for rid, j in scores.runs[run_id].items()
     }
     assert not any(i.rationale_stale for i in (await ranking(scores)).items)
+
+
+# ── Provenance: what the model wrote in an item, and with which prompts ─────────────────────────────
+
+
+async def test_each_item_names_the_run_and_the_prompts_that_wrote_it() -> None:
+    report, scores = await judged(*SOURCES)
+    result = await ranking(scores)
+
+    made = result.items[0].generated_by
+    assert made is not None
+    assert made.model_dump() == {
+        "provider": "local",
+        "model": "gemma-test",
+        "run_id": report.run_id,
+        "at": NOW,
+        "prompts": ["assess_impact", "propose_moscow", "explain_score"],
+    }
+
+
+async def test_a_failed_proposal_or_rationale_is_not_credited_to_its_prompt() -> None:
+    """No proposal (the ceiling is then Must, ADR-031) and no rationale: only the assessment was written."""
+    _, scores = await judged(*SOURCES)
+    [run_id] = scores.runs
+    failed = {"moscow_proposed": None, "moscow_justification": None, "rationale": None}
+    scores.runs[run_id][1] = scores.runs[run_id][1].model_copy(update=failed)
+
+    gantt = next(i for i in (await ranking(scores)).items if i.feature_request_id == 1)
+    assert gantt.generated_by is not None and gantt.generated_by.prompts == ["assess_impact"]
+
+
+async def test_without_a_run_there_is_no_provenance() -> None:
+    _, scores = await judged(*SOURCES)
+    [run_id] = scores.runs
+    result = rerank(SOURCES, None, scores.runs[run_id], {}, WORLD, None)
+    assert {i.generated_by for i in result.items} == {None}

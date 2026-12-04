@@ -93,8 +93,13 @@ def test_allowed_emails_pass(text: str) -> None:
     assert rules(text) == []
 
 
-def test_email_rule_can_be_skipped_for_vendor_bundles() -> None:
-    assert rules("credits: jan@cloudcannon.com", check_email=False) == []
+def test_email_and_host_rules_are_skipped_for_vendor_bundles() -> None:
+    # Pagefind credits its translators by e-mail; minified Mermaid reads `e.local`, `n.internal`.
+    assert rules("credits: jan@cloudcannon.com", vendor=True) == []
+    assert rules("if(e.local)return n.internal;", vendor=True) == []
+    assert rules("if(e.local)return n.internal;") == ["private-host", "private-host"]
+    assert rules("const u='http://10.0.4.12:1234'", vendor=True) == ["private-ip"]
+    assert "secret" in rules("k='ghp_" + "a1B2" * 9 + "'", vendor=True)
     assert lint.is_vendor_bundle(Path("docs/site/dist/pagefind/pagefind-ui.js"))
     assert lint.is_vendor_bundle(Path("docs/site/dist/_astro/ui-core.js"))
     assert not lint.is_vendor_bundle(Path("docs/site/dist/index.html"))
@@ -171,3 +176,116 @@ def test_main_scans_a_tree_and_skips_binaries(tmp_path: Path, capsys: pytest.Cap
     assert lint.main([str(tmp_path)]) == 1
     assert "leak.html:1: private-ip: 10.1.2.3" in capsys.readouterr().out
     assert lint.main([str(tmp_path / "absent")]) == 2
+
+
+# --- Diagrams: Mermaid only, in the shared style (docs/site/README.md, "Diagrams") ---------------------
+
+CONTENT = Path("docs/site/src/content/docs/foundations/stack.md")
+MERMAID_OK = (
+    "Intro.\n\n```mermaid\nflowchart LR\n  accTitle: Two steps\n  accDescr: A request becomes a draft.\n"
+    "  a[Request] --> b[Draft]\n  class a src\n  class b step\n```\n"
+)
+
+
+def diagram_findings(text: str, source: Path = CONTENT) -> list[tuple[int, str]]:
+    return [(f.line, f.detail) for f in lint.scan_diagrams(text, str(source))]
+
+
+def test_diagram_rules_apply_to_content_sources_only() -> None:
+    assert lint.is_content_source(Path("docs/site/src/content/docs/index.mdx"))
+    assert lint.is_content_source(CONTENT)
+    assert not lint.is_content_source(Path("docs/site/dist/_astro/mermaid.core.js"))
+    assert not lint.is_content_source(Path("docs/site/src/styles/custom.css"))
+    assert not lint.is_content_source(Path("seed/docs/produit.md"))
+
+
+@pytest.mark.parametrize(
+    "art",
+    [
+        "   │\n   ▼\nTraefik",
+        "request ──▶ draft",
+        "┌────┐\n│ box │\n└────┘",
+        "agent ⇄ tools",
+        "⏸ the PO reviews",
+    ],
+)
+def test_text_art_in_a_code_block_fails(art: str) -> None:
+    ((line, detail),) = diagram_findings(f"# Page\n\n```\n{art}\n```\n")  # one finding per block
+    assert line == 4
+    assert "Mermaid" in detail and "README" in detail
+
+
+def test_text_art_rule_reads_every_fence_kind() -> None:
+    assert diagram_findings("```text\na ──▶ b\n```\n")
+    assert diagram_findings("~~~\na ──▶ b\n~~~\n")
+
+
+def test_arrows_in_prose_and_inline_code_pass() -> None:
+    assert diagram_findings("The graph is `prepare → agent ⇄ tools → answer`.\n") == []
+    assert diagram_findings("```bash\nmake setup   # creates .env → then make up\n```\n") == []
+
+
+def test_a_mermaid_diagram_in_the_shared_style_passes() -> None:
+    assert diagram_findings(MERMAID_OK) == []
+
+
+@pytest.mark.parametrize("missing", ["accTitle", "accDescr"])
+def test_mermaid_without_accessible_title_or_description_fails(missing: str) -> None:
+    text = "\n".join(line for line in MERMAID_OK.splitlines() if missing not in line) + "\n"
+    ((line, detail),) = diagram_findings(text)
+    assert line == 3 and missing in detail
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "%%{init: {'theme': 'forest'}}%%",
+        "  classDef hot fill:#f00",
+        "  style a fill:#f00",
+        "  linkStyle 0 stroke:#f00",
+        "  class a hot",
+    ],
+)
+def test_mermaid_cannot_restyle_itself(extra: str) -> None:
+    text = MERMAID_OK.replace("  a[Request]", f"{extra}\n  a[Request]")
+    findings = diagram_findings(text)
+    assert len(findings) == 1 and "README" in findings[0][1]
+
+
+def test_the_four_shared_classes_are_allowed() -> None:
+    text = MERMAID_OK.replace("  class b step", "  class b step\n  class a,b po\n  class b ext")
+    assert diagram_findings(text) == []
+
+
+@pytest.mark.parametrize(
+    "image",
+    ['<img src="/diagrams/pipeline.svg" alt="x" />', "![The flow](/diagrams/flow.png)"],
+)
+def test_image_diagrams_fail(image: str) -> None:
+    ((line, detail),) = diagram_findings(f"Text.\n\n{image}\n")
+    assert line == 3 and "Mermaid" in detail
+
+
+def test_main_fails_on_image_diagrams_and_text_art(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    content = tmp_path / "src" / "content" / "docs"
+    content.mkdir(parents=True)
+    page = content / "page.md"
+    page.write_text(MERMAID_OK, encoding="utf-8")
+    assert lint.main([str(tmp_path / "src")]) == 0
+    page.write_text("```\na ──▶ b\n```\n", encoding="utf-8")
+    assert lint.main([str(tmp_path / "src")]) == 1
+    assert "page.md:2: diagram:" in capsys.readouterr().out
+    page.write_text(MERMAID_OK, encoding="utf-8")
+    (tmp_path / "public" / "diagrams").mkdir(parents=True)
+    (tmp_path / "public" / "diagrams" / "flow.png").write_bytes(b"\x89PNG")
+    assert lint.main([str(tmp_path / "src"), str(tmp_path / "public")]) == 1
+    assert "flow.png:1: diagram:" in capsys.readouterr().out
+
+
+def test_box_drawing_in_a_built_bundle_is_not_a_diagram(tmp_path: Path) -> None:
+    bundle = tmp_path / "dist" / "_astro"
+    bundle.mkdir(parents=True)
+    (bundle / "mermaid.core.js").write_text('const s="```\\n──▶\\n```";', encoding="utf-8")
+    assert lint.main([str(tmp_path / "dist")]) == 0

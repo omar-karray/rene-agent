@@ -145,6 +145,13 @@ def tool_call(name: str, call_id: str = "", **args: Any) -> AIMessage:
     return AIMessage("", tool_calls=[{"name": name, "args": args, "id": call_id or f"call-{name}"}])
 
 
+def with_usage(message: AIMessage, input_tokens: int, output_tokens: int) -> AIMessage:
+    """A scripted call that reports its token usage, as a provider does in `usage_metadata`."""
+    total = input_tokens + output_tokens
+    usage = {"input_tokens": input_tokens, "output_tokens": output_tokens, "total_tokens": total}
+    return message.model_copy(update={"usage_metadata": usage})
+
+
 def answer_json(reponse: str, refs: Sequence[tuple[str, int]] = ()) -> AIMessage:
     """A scripted streamed answer: the JSON the json_schema call returns, `reponse` before `refs`."""
     body = {"reponse": reponse, "refs": [{"type": t, "id": i} for t, i in refs]}
@@ -158,7 +165,9 @@ class ScriptedToolModel(GenericFakeChatModel):
       `tool_choice`); `bind(response_format=...)` goes through LangChain and reaches `_astream` as a keyword.
     - Each call, invoked or streamed, takes the next item of `script`: an `AIMessage` (tool calls kept), or an
       exception, which is raised (a provider failure).
-    - Streaming yields the content in pieces of `piece` characters, like a server sending tokens.
+    - Streaming yields the content in pieces of `piece` characters, like a server sending tokens, then the
+      message's `usage_metadata`, if it has one, in a last empty chunk (where OpenAI-compatible servers put
+      it).
     - `seen` keeps every message list the model received, so a test can prove what never reached it.
     """
 
@@ -206,3 +215,7 @@ class ScriptedToolModel(GenericFakeChatModel):
         content = str(message.content)
         for start in range(0, len(content), self.piece):
             yield ChatGenerationChunk(message=AIMessageChunk(content=content[start : start + self.piece]))
+        if message.usage_metadata:  # an OpenAI-compatible server asked for `include_usage`: one last chunk
+            yield ChatGenerationChunk(
+                message=AIMessageChunk(content="", usage_metadata=message.usage_metadata)
+            )

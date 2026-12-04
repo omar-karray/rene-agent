@@ -1,6 +1,6 @@
 """Object storage (S2, ADR-023): one small async interface over two backends.
 
-What it is: where PO Copilot keeps *files*, as opposed to rows. One bucket, three prefixes:
+What it is: where René keeps *files*, as opposed to rows. One bucket, three prefixes:
   drops/    in-app feedback, JSON files dropped by the app and read by the ingest graph (4th channel)
   raw/      a copy of every ingested payload, kept as evidence (best-effort: never blocks ingestion)
   exports/  the Markdown copy of each user story the PO approved
