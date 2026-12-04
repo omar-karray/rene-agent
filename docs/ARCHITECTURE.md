@@ -169,6 +169,10 @@ name_themes → save_themes`; decisions taken there (ADR-032):
 - Trends (T4.3, ADR-041, `domain/trends.py`): computed when `GET /themes` is read, not by a graph node: the last 14
   days against the 14 before, ending at `DEMO_NOW`; `spike` when ≥ 8 recent and > +50 % (code). ISO weeks were
   measured and missed the planted Gantt spike.
+- Bug triage (TT.4, ADR-042, `domain/triage.py`): computed when `GET /triage` is read, like trends. A `bug` request's
+  severity from its bug reports, in accounts: bloquant (≥ 2 accounts at urgency 3) and large (≥ 5 accounts, or one
+  enterprise account), S1 both, S2 one, S3 neither (thresholds in `strategy.yaml` `triage:`). Dates and the last 14
+  days are shown beside the level, never folded into it.
 - `match_backlog` — built in T4.4 (ADR-037), after `save_themes`: `gather_requests` (code: one request per theme, one request per feedback at most (migration 0008), kind `bug` for a theme of bugs; residual needs grouped, a near-duplicate at ≥ 0.80 joins) → `match_backlog` (code shortlists the top 3 Plane work-item titles ≥ 0.60 by evidence centroid; the model judges "same need" or none; the check is stored in `feature_request.backlog_match`) → `write_requests` (a residual request matched to an item another request holds is folded into it; the model writes the title and description) → `save_requests` (one transaction, idempotent). Cosine alone was measured and rejected: the delivered PNG export sits closer to the Gantt PDF request (0.83) than BL-06 does to Slack duplicates (0.69).
 - Every insight keeps **evidence links** (feedback ids + quotes). The UI always shows "why".
 
@@ -259,6 +263,7 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 | GET  | `/feedback?channel&theme&kind&segment&q` | Explore |
 | GET  | `/themes` | Themes + counts + trend on the demo clock (last 14 days vs the 14 before, `spike`) + request + quotes |
 | GET  | `/features` | Feature requests with evidence |
+| GET  | `/triage` | Bug requests, most severe first: severity S1–S3, both criteria with their counts, accounts per segment, first/last report, last 14 days vs the 14 before, the report ids (TT.4, ADR-042) |
 | POST | `/prioritize/run?lens=` | Run the model's judgments in the background: 202 + `run_id`, 409 while a run or an analysis runs (T5.3) |
 | GET  | `/prioritize/run` | `{run_id, running}`: the last prioritize run of this API process and whether it still runs, so the Priorisation screen reloaded mid-run follows it again; after a 409, `running` false means an analysis is in the way |
 | GET  | `/prioritize?lens=` | The ranking now, re-ranked by code from the last run's judgments and the PO's overrides, no model call (T5.3) |
@@ -389,7 +394,7 @@ Optional, only if recall is weak: multilingual reranker (bge-reranker-v2-m3). Re
 |---|---|---|
 | Strategy lens ("Croissance enterprise" / "Rétention SMB") read from the BookStack OKRs; re-weights segments and Impact | Priorisation | Shows prioritization is a strategic choice |
 | Sprint proposal: given capacity, the recommended set, what is cut and why | New screen *Proposition de sprint* | A PO decides a sprint, not a table |
-| Bug triage path (severity S1–S4, affected accounts), separate from RICE | Insights + backlog | Classic product mistake avoided |
+| Bug triage path (severity S1–S3 from blocking and affected accounts, ADR-042), separate from RICE | Insights + Priorisation | Classic product mistake avoided |
 | "Depuis votre dernière visite": new themes, spikes, ranking moves | Home | The agent brings the news |
 | Close the loop: on approval, draft replies to every customer who asked | Stories → Mailpit | PM best practice |
 | Time saved counter ("≈ 1 h 50 de lecture évitée cette semaine") | Header | Business value made visible |

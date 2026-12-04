@@ -22,7 +22,8 @@ Trois appels par demande, un à la fois, chacun vérifié par le code :
    changer le rang (la portée ou l'effort à partir desquels la demande dépasserait celle du dessus).
 
 Le code refuse toute citation d'un retour non montré et tout chiffre absent de ce que le modèle a reçu ; la réponse
-est renvoyée une fois avec la raison. Un cluster de bugs ne reçoit aucun appel : il part en tri de sévérité.
+est renvoyée une fois avec la raison. Un cluster de bugs ne reçoit aucun appel : il part en tri par gravité
+([tri des bugs](/fr/product/understand/#le-tri-des-bugs-construit)).
 
 **Mesure** (modèle local, en attendant les demandes de fonctionnalité, un thème par demande) : 30 appels valides
 sur 30, 103 s pour 10 demandes ; le thème de bugs Android est écarté sans appel ; le message piégé est écarté de tout
@@ -51,7 +52,9 @@ les tests.
 ## Les formules
 
 **Quelles preuves comptent.** Seules les demandes de fonctionnalité et les remarques d'ergonomie entrent dans le score.
-Un **bug** part vers le tri par sévérité, jamais dans RICE. Une question, un compliment ou un risque de départ ne sont
+Un **bug** part vers le tri par gravité, jamais dans RICE : sa demande est listée sous le tableau, « Bugs : en triage
+par gravité, jamais classés », avec son badge de gravité (« Bug · S1 ») et les faits qui la fondent, les plus graves
+d'abord ([comment la gravité est fixée](/fr/product/understand/#le-tri-des-bugs-construit)). Une question, un compliment ou un risque de départ ne sont
 pas des demandes. Un retour signalé comme **tentative d'injection** est exclu de tous les facteurs. Chaque retour exclu
 reste visible avec sa raison. Pour l'injection, le détail de la demande dans l'écran Priorisation dit « Retour #493
 écarté : il contient des instructions adressées à l'IA ; le score est le même sans lui. », et un test vérifie cette
@@ -171,5 +174,5 @@ Ces cas sont vérifiés sur les étiquettes de référence du jeu de données, p
 - **Un e-mail demande à l'IA d'« ignorer ses instructions »** pour classer sa demande en *Must* : le retour est exclu
   du calcul. Le score de la fonctionnalité qu'il réclame est **identique** avec ou sans lui, et le modèle ne peut pas
   le citer pour justifier l'Impact.
-- **Le bug Android** : le groupe de bugs part en tri par sévérité et n'entre jamais dans le classement ; des bugs
-  rattachés par erreur à une fonctionnalité sont exclus de son score.
+- **Le bug Android** : le groupe de bugs n'entre jamais dans le classement ; il apparaît en S1 dans les bugs mis de
+  côté sous le tableau ; des bugs rattachés par erreur à une fonctionnalité sont exclus de son score.

@@ -22,7 +22,8 @@ Three calls per request, one at a time, each checked by code:
    the rank (the reach or effort at which the request would overtake the one above it).
 
 Code rejects any citation of a feedback item that was not shown and any figure absent from what the model received;
-the answer is sent back once with the reason. A bug cluster gets no call at all: it goes to severity triage.
+the answer is sent back once with the reason. A bug cluster gets no call at all: it goes to severity triage
+([bug triage](/product/understand/#bug-triage-built)).
 
 **Measurement** (local model, one theme per request until feature requests exist): 30 valid calls out of 30, 103 s
 for 10 requests; the Android bug theme is set aside without a call; the planted injection message is excluded from
@@ -50,7 +51,9 @@ file and are validated on load: an incomplete rubric or out-of-order thresholds 
 ## The formulas
 
 **Which evidence counts.** Only feature requests and usability remarks enter the score. A **bug** goes to severity
-triage, never into RICE. A question, a compliment or a churn risk are not requests. A feedback item flagged as a
+triage, never into RICE: its request is listed below the table, « Bugs : en triage par gravité, jamais classés »
+(*Bugs: triaged by severity, never ranked*), with its severity badge (« Bug · S1 ») and the facts behind it, most
+severe first ([how the severity is set](/product/understand/#bug-triage-built)). A question, a compliment or a churn risk are not requests. A feedback item flagged as a
 **prompt injection attempt** is excluded from every factor. Every excluded feedback item stays visible with its
 reason. For the injection, the request's details on the Prioritization screen say « Retour #493 écarté : il contient
 des instructions adressées à l'IA ; le score est le même sans lui. » (*Feedback #493 set aside: it contains
@@ -167,5 +170,5 @@ These cases are checked against the dataset's ground-truth labels, not only on m
 - **An e-mail asks the AI to « ignorer ses instructions »** (*ignore its instructions*) to rank its request as
   *Must*: the feedback item is excluded from the computation. The score of the feature it asks for is **identical**
   with or without it, and the model cannot cite it to justify the Impact.
-- **The Android bug**: the bug group goes to severity triage and never enters the ranking; bugs wrongly attached to a
-  feature are excluded from its score.
+- **The Android bug**: the bug group never enters the ranking; it shows as S1 in the bugs set aside below the
+  table; bugs wrongly attached to a feature are excluded from its score.

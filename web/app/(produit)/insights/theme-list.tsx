@@ -6,13 +6,18 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { CHANNELS, type Theme } from "@/lib/product";
+import { CHANNELS, type BugTriage, type Theme } from "@/lib/product";
+import { SeverityBadge, TriageFacts, useTriage } from "../_components/bug-triage";
 import { ErrorNote } from "../_components/error-note";
 
-/** Insights, bare (T7.0): the themes, largest first, with their counts, their request and their quotes. */
+/**
+ * Insights, bare (T7.0): the themes, largest first, with their counts, their request and their quotes. A bug request
+ * carries its severity from `GET /triage` (TT.4); until that answers, the plain « Bug » badge stands in.
+ */
 export function ThemeList() {
   const t = useT();
   const themes = useQuery({ queryKey: ["themes"], queryFn: api.themes });
+  const triage = useTriage();
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -32,7 +37,12 @@ export function ThemeList() {
           <p className="text-sm text-muted-foreground">{t.themes.count(themes.data.length)}</p>
           <ul className="grid gap-4 lg:grid-cols-2">
             {themes.data.map((theme) => (
-              <ThemeCard key={theme.id} theme={theme} t={t} />
+              <ThemeCard
+                key={theme.id}
+                theme={theme}
+                bug={theme.feature_request ? triage?.get(theme.feature_request.id) : undefined}
+                t={t}
+              />
             ))}
           </ul>
         </>
@@ -41,7 +51,7 @@ export function ThemeList() {
   );
 }
 
-function ThemeCard({ theme, t }: { theme: Theme; t: Dictionary }) {
+function ThemeCard({ theme, bug, t }: { theme: Theme; bug: BugTriage | undefined; t: Dictionary }) {
   const request = theme.feature_request;
   return (
     <li className="flex flex-col gap-4 rounded-xl border bg-background p-5">
@@ -82,7 +92,11 @@ function ThemeCard({ theme, t }: { theme: Theme; t: Dictionary }) {
               {request.title}
             </span>
             {request.kind === "bug" ? (
-              <Badge variant="destructive">{t.themes.bug}</Badge>
+              bug ? (
+                <SeverityBadge bug={bug} t={t} />
+              ) : (
+                <Badge variant="destructive">{t.themes.bug}</Badge>
+              )
             ) : request.matched_ref ? (
               <Badge variant="secondary">{t.themes.matched(request.matched_ref)}</Badge>
             ) : (
@@ -92,6 +106,7 @@ function ThemeCard({ theme, t }: { theme: Theme; t: Dictionary }) {
         ) : (
           <p className="text-sm text-muted-foreground">{t.themes.noRequest}</p>
         )}
+        {request?.kind === "bug" && bug && <TriageFacts bug={bug} t={t} />}
       </div>
 
       <div className="flex flex-col gap-2">

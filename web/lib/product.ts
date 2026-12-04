@@ -1,6 +1,7 @@
 /**
  * Types of the product read and write endpoints (T7.0), as copilot-api answers them:
- * `/themes`, `/features` (app/catalog_routes.py), `/prioritize` (T5.3), `/stories` (app/stories_routes.py).
+ * `/themes`, `/features` (app/catalog_routes.py), `/triage` (app/triage_routes.py, TT.4), `/prioritize` (T5.3),
+ * `/stories` (app/stories_routes.py).
  * The closed vocabularies are listed once here so the dictionaries (lib/i18n) can be typed against them.
  */
 
@@ -49,6 +50,32 @@ export type Feature = {
   theme_id: number | null;
   evidence_count: number;
   matched_ref: string | null;
+};
+
+// ── Bug triage (TT.4, signal #9, ADR-042) ───────────────────────────────────────────────────────────
+
+export const SEVERITIES = ["S1", "S2", "S3"] as const;
+export type Severity = (typeof SEVERITIES)[number];
+
+/**
+ * `GET /triage`: one bug request, most severe first. Computed by the API on the demo clock; both screens join it by
+ * `feature_request_id` and never compute a severity themselves.
+ */
+export type BugTriage = {
+  feature_request_id: number;
+  title: string;
+  theme_id: number | null;
+  severity: Severity;
+  /** Accounts with a report at urgency 3, against the PO's threshold (strategy.yaml `triage:`). */
+  blocking: { met: boolean; accounts: number; threshold: number };
+  /** Distinct reporting accounts against the threshold; one enterprise account is enough. */
+  large: { met: boolean; accounts: number; enterprise: number; threshold: number };
+  accounts: Partial<Record<Segment, number>>;
+  reports: number[]; // the bug reports the severity reads (rule 5)
+  suspicious_excluded: number[];
+  first_report: string | null;
+  last_report: string | null;
+  trend: { recent: number; previous: number };
 };
 
 // ── Ranking (T5.3) ──────────────────────────────────────────────────────────────────────────────────

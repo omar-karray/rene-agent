@@ -1,12 +1,13 @@
 ---
 title: Comprendre les retours
-description: "Bloc 1 (en construction) : collecter les retours des quatre canaux, puis les regrouper en thèmes, repérer les tendances, séparer bugs et demandes."
+description: "Bloc 1 (en construction) : collecter les retours des quatre canaux, puis les regrouper en thèmes, repérer les tendances, séparer bugs et demandes, et trier les bugs par gravité."
 ---
 
 :::note[En construction]
 La **collecte**, l'**extraction**, les **thèmes** (stables quand de nouveaux retours arrivent), les **thèmes en
-hausse** et les **demandes** sont construits et mesurés (sections suivantes). Le tri des bugs est encore prévu : la
-page sera réécrite au fur et à mesure avec ce qui existe réellement et les mesures obtenues.
+hausse**, les **demandes** et le **tri des bugs** sont construits et mesurés (sections suivantes). Reste à venir : le
+suivi de la durée pendant laquelle un bug reste ouvert. La page est réécrite au fur et à mesure avec ce qui existe
+réellement et les mesures obtenues.
 :::
 
 ## La collecte (construite)
@@ -179,7 +180,8 @@ ligne : « 23 retours ces 14 derniers jours, contre 9 les 14 jours d'avant ».
 - **Une demande par thème**, appuyée par tous ses retours, et chaque retour n'appuie qu'une seule demande : un retour
   déjà à l'origine d'une demande y reste, même quand un nouveau thème le regroupe plus tard ou qu'il rejoint un thème
   existant. Un thème fait surtout de bugs devient une demande de type
-  bug : elle part au tri, jamais dans le classement. Un besoin qui n'entre dans aucun thème (le courriel commercial
+  bug : elle n'entre jamais dans le classement et reçoit une gravité à la place ([tri des
+  bugs](#le-tri-des-bugs-construit)). Un besoin qui n'entre dans aucun thème (le courriel commercial
   sur Microsoft Teams) devient une demande à lui seul : une voix isolée n'est jamais perdue.
 - **Est-ce déjà dans le backlog ? Deux temps.** Le code retient les trois tickets Plane dont le titre est le plus
   proche de la demande (similarité ≥ 0,60) ; le modèle dit ensuite lequel répond au même besoin, ou aucun. Le code
@@ -193,6 +195,74 @@ ligne : « 23 retours ces 14 derniers jours, contre 9 les 14 jours d'avant ».
   attendaient un rattachement : dans le doute, le modèle répond « nouveau », car un mauvais rattachement cacherait
   un besoin au PO.
 
+## Le tri des bugs (construit)
+
+Une demande faite surtout de signalements de bugs n'est jamais classée par RICE : RICE pèse la valeur de quelque
+chose de nouveau, un bug est quelque chose de déjà vendu qui ne marche pas. La priorisation la met de côté, et le
+code lui donne une **gravité** à partir de ses signalements de bug, sans appel au modèle.
+
+- **Deux questions, chacune comptée en comptes.**
+  - **Bloquant** : au moins 2 comptes ont envoyé un signalement d'urgence 3, le haut de l'échelle de 1 à 3 de
+    l'extraction (quelque chose est cassé).
+  - **Large** : au moins 5 comptes le signalent, ou l'un d'eux est un compte enterprise.
+  - **S1** = les deux, **S2** = l'un des deux, **S3** = aucun.
+- **Des comptes, jamais des messages.** Un client qui écrit cinq fois sur le même bug reste un client : un compte
+  bruyant compte pour un. Une urgence moyenne a été écartée pour la même raison : un seul compte peut la faire bouger.
+- **Les seuils sont la politique du PO**, dans le fichier de stratégie (`strategy.yaml`, section `triage:`), à côté
+  des règles de score. Un seul compte enterprise suffit à rendre un bug large : cela suit l'objectif de croissance
+  enterprise et n'ajoute pas de troisième nombre.
+- **Ce qui compte.** Seuls les signalements de bug de la demande : une demande de fonctionnalité qui s'est retrouvée
+  dans une demande de type bug n'est pas lue. Un signalement repéré comme instructions adressées à une IA est écarté
+  et listé. Un signalement d'un auteur sans compte compte comme un signalement, pas comme un compte.
+- **L'ancienneté est un fait, pas un niveau.** L'écran montre le premier et le dernier signalement et le nombre de
+  signalements des 14 derniers jours, à côté de la gravité, sans jamais entrer dans son calcul. Un bug dont personne
+  n'a parlé récemment n'est pas moins cassé. Une première version avait un quatrième niveau, S4 pour « rien depuis
+  14 jours » ; il a été abandonné après relecture, car il faisait changer de niveau le bug des invitations à un jour
+  près de la date de démo.
+- **Calculé à la lecture.** `GET /triage` le calcule à l'horloge de démo : rien n'est enregistré, rien n'est
+  sauvegardé pour la démo, aucun modèle n'est appelé. Il renvoie les demandes de type bug, les plus graves d'abord,
+  puis les plus larges. Pour chacune : les deux critères avec leurs comptes et leurs seuils, les comptes par segment,
+  le premier et le dernier signalement, les 14 derniers jours contre les 14 d'avant, et les identifiants des
+  signalements lus (les preuves). Il ne renvoie aucun auteur et aucun texte. C'est la seule source d'une gravité :
+  les deux écrans le rejoignent par l'identifiant de la demande.
+
+### À l'écran
+
+- **Insights** : la carte d'un thème de bugs affiche le badge « Bug · S1 » à côté de sa demande, puis les faits :
+  « Bloquant et large · 5 comptes bloqués · 6 comptes touchés », « signalé du 12 nov. 2026 au 2 déc. 2026 ·
+  14 signalements ces 14 derniers jours », et un « Voir les 28 signalements lus » replié qui liste les identifiants
+  des retours. Le survol de la première ligne affiche la règle. Tant que le tri n'est pas chargé, le badge indique
+  « Bug : part en triage ».
+- **Priorisation** : sous le tableau, la liste « Bugs : en triage par gravité, jamais classés » affiche le même badge
+  et les mêmes faits, les plus graves d'abord.
+
+### Mesures
+
+À l'horloge de démo (4 décembre 2026, 9 h, heure de Paris), sur la pile en marche :
+
+| Bug | Gravité | Comptes bloqués | Comptes |
+|---|---|---|---|
+| Notifications push Android | S1 | 5 | 6 |
+| Webhooks | S2 | 3 | 3 |
+| Photos iPad | S3 | 0 | 3 |
+| E-mails d'invitation | S3 | 0 | 3 |
+
+- **Stable.** Les niveaux sont les mêmes un jour avant, un jour après, et après `make demo-reset`.
+- **Les étiquettes du jeu de données donnent les mêmes niveaux.** Les étiquettes comptent 6 comptes bloqués pour
+  Android, pas 5 : en direct, les signalements d'un compte ont été lus en urgence 2. C'est le penchant connu de
+  l'extraction vers 2, laissé tel quel volontairement ([décisions](/fr/decisions/)) ; le niveau ne change pas.
+- **Les marges, dites honnêtement.** « Large » tient à un compte pour Android : 6 comptes pour une limite à 5, et
+  aucun compte enterprise. « Bloquant » est confortable : 5 et 3 comptes pour une limite à 2.
+
+### Limites connues
+
+- **11 signalements de bug n'appartiennent à aucune demande et ne sont pas triés.** Parmi eux, les 6 signalements du
+  bug du serveur MCP, qui serait S2 d'après les étiquettes (il a un compte enterprise). Un retour resté hors des
+  thèmes ne devient une demande à lui seul que comme besoin de fonctionnalité ou d'ergonomie, pas comme bug.
+- **Le PO ne peut pas corriger une gravité.**
+- **La durée pendant laquelle un bug reste ouvert** n'est pas encore suivie : le résultat clé du semestre « Zéro
+  incident de notification mobile ouvert plus de 7 jours » viendra plus tard.
+
 ## Ce qui est prévu
 
 1. **Collecte** des quatre canaux : construite, voir plus haut.
@@ -202,7 +272,8 @@ ligne : « 23 retours ces 14 derniers jours, contre 9 les 14 jours d'avant ».
 4. **Tendances** calculées par le code : les 14 derniers jours contre les 14 d'avant, et un thème marqué **en
    hausse** au-delà de +50 % avec au moins 8 retours récents : construit, voir plus haut.
 5. **Rapprochement avec le backlog** : construit, voir plus haut.
-6. Les **bugs** partent vers un tri par sévérité, jamais dans le score RICE.
+6. Les **bugs** reçoivent une gravité (S1 à S3) à partir de leurs signalements, jamais un score RICE : construit,
+   voir plus haut.
 
 ## Comment on saura que ça marche
 

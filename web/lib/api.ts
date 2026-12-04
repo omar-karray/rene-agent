@@ -4,6 +4,7 @@
  */
 import { parseHealth, type HealthReport, type LlmHealth } from "./health";
 import type {
+  BugTriage,
   Feature,
   Ranking,
   RunStatus,
@@ -74,6 +75,8 @@ export const api = {
   themes: () => request<Theme[]>("/themes"),
   /** The feature requests (a `bug` one goes to triage, never to a story). */
   features: () => request<Feature[]>("/features"),
+  /** Every bug request with its severity (S1–S3) and the facts behind it, most severe first. */
+  triage: () => request<BugTriage[]>("/triage"),
 
   /** The current ranking under a lens (none: plain account count). */
   ranking: (lens: string | null) => request<Ranking>(`/prioritize${lensQuery(lens)}`),

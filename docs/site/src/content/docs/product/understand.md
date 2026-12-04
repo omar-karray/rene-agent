@@ -1,12 +1,12 @@
 ---
 title: Understand the feedback
-description: "Block 1 (under construction): collect feedback from the four channels, then group it into themes, spot trends, separate bugs from requests."
+description: "Block 1 (under construction): collect feedback from the four channels, then group it into themes, spot trends, separate bugs from requests and triage them by severity."
 ---
 
 :::note[Under construction]
-**Collection**, **extraction**, **themes** (kept stable as new feedback arrives), **rising themes** and **feature
-requests** are built and measured (sections below). Bug triage is still planned: this page will be rewritten as
-things are built, with what actually exists and the measurements obtained.
+**Collection**, **extraction**, **themes** (kept stable as new feedback arrives), **rising themes**, **feature
+requests** and **bug triage** are built and measured (sections below). Still to come: tracking how long a bug stays
+open. This page is rewritten as things are built, with what actually exists and the measurements obtained.
 :::
 
 ## Collection (built)
@@ -173,8 +173,8 @@ For each theme, code counts its feedback from the last 14 days and from the 14 d
 
 - **One request per theme**, backed by all its feedback, and each feedback item backs only one request: an item
   that already started a request stays there, even when a new theme takes it in later or it joins an existing
-  theme. A theme made mostly of bugs becomes a bug request: it goes
-  to triage, never into the ranking. A need that fits no theme (the sales e-mail about Microsoft Teams) becomes a
+  theme. A theme made mostly of bugs becomes a bug request: it never enters the ranking and gets a severity
+  instead ([bug triage](#bug-triage-built)). A need that fits no theme (the sales e-mail about Microsoft Teams) becomes a
   request of its own, so a single voice is never lost.
 - **Is it already in the backlog? Two steps.** Code keeps the three Plane work items whose titles are closest to the
   request (similarity ≥ 0.60); the model then says which one answers the same need, or none. Code refuses an answer
@@ -186,6 +186,73 @@ For each theme, code counts its feedback from the last 14 days and from the 14 d
   of one or two feedback items were kept new where the labels expected a link: when in doubt, the model says « new »,
   because a wrong link would hide a need from the PO.
 
+## Bug triage (built)
+
+A request made mostly of bug reports is never ranked by RICE: RICE weighs the value of something new, a bug is
+something already sold that does not work. Prioritization sets it aside, and code gives it a **severity** from its
+bug reports, with no model call.
+
+- **Two questions, each counted in accounts.**
+  - **Blocking** (« bloquant »): at least 2 accounts sent a report at urgency 3, the top of extraction's 1-to-3
+    scale (something is broken).
+  - **Wide** (« large »): at least 5 accounts report it, or one of them is an enterprise account.
+  - **S1** = both, **S2** = one of the two, **S3** = neither.
+- **Accounts, never messages.** A customer who writes five times about the same bug is one customer: one loud account
+  is one account. An average urgency was rejected for the same reason: one account can move it alone.
+- **The thresholds are the PO's policy**, in the strategy file (`strategy.yaml`, `triage:` section), next to the
+  scoring rules. One enterprise account is enough to make a bug wide: that follows the enterprise-growth objective
+  and adds no third number.
+- **What counts.** Only the request's bug reports: a feature request that ended up in a bug request is not read. A
+  report flagged as instructions addressed to an AI is set aside and listed. A report from an author with no account
+  counts as a report, not as an account.
+- **Recency is a fact, not a level.** The screen shows the first and last report and the number of reports in the
+  last 14 days, beside the severity, never folded into it. A bug nobody mentioned lately is not less broken. An
+  earlier draft had a fourth level, S4 for "nothing reported for 14 days"; it was dropped after review, because it
+  flipped the invitations bug within a day of the demo date.
+- **Computed when read.** `GET /triage` computes it at the demo clock: nothing is stored, nothing is baked for the
+  demo, no model is called. It returns the bug requests, most severe first, then the widest. For each: both criteria
+  with their counts and thresholds, the accounts per segment, the first and last report, the last 14 days against
+  the 14 before, and the ids of the reports read (the evidence). It returns no author and no text. It is the only
+  source of a severity: both screens join it by request id.
+
+### On screen
+
+- **Insights**: the card of a bug theme shows the badge « Bug · S1 » next to its request, then the facts:
+  « Bloquant et large · 5 comptes bloqués · 6 comptes touchés » (*Blocking and wide · 5 accounts blocked · 6 accounts
+  affected*), « signalé du 12 nov. 2026 au 2 déc. 2026 · 14 signalements ces 14 derniers jours » (*reported from
+  12 Nov 2026 to 2 Dec 2026 · 14 reports in the last 14 days*), and a collapsed « Voir les 28 signalements lus »
+  (*Show the 28 reports read*) that lists the feedback ids. Hovering the first line shows the rule. Until the triage
+  has loaded, the badge reads « Bug : part en triage » (*Bug: goes to triage*).
+- **Prioritization**: below the table, the list « Bugs : en triage par gravité, jamais classés » (*Bugs: triaged by
+  severity, never ranked*) shows the same badge and facts, most severe first.
+
+### Measurements
+
+At the demo clock (December 4, 2026, 09:00 Paris time), on the running stack:
+
+| Bug | Severity | Blocking accounts | Accounts |
+|---|---|---|---|
+| Android push notifications | S1 | 5 | 6 |
+| Webhooks | S2 | 3 | 3 |
+| iPad photos | S3 | 0 | 3 |
+| Invitation e-mails | S3 | 0 | 3 |
+
+- **Stable.** The levels are the same a day before, a day after, and after `make demo-reset`.
+- **The dataset's own labels give the same levels.** The labels count 6 blocking accounts for Android, not 5: live,
+  one account's reports were read at urgency 2. That is the extraction's known lean towards 2, left untuned on
+  purpose ([decisions](/decisions/)); the level does not change.
+- **Margins, stated honestly.** "Wide" rests on one account for Android: 6 accounts for a line at 5, and no
+  enterprise account. "Blocking" is comfortable: 5 and 3 accounts for a line at 2.
+
+### Known limits
+
+- **11 bug reports belong to no request and are not triaged.** Among them are the 6 reports of the MCP-server bug,
+  which would be S2 by the labels (it has one enterprise account). A feedback item left outside the themes becomes a
+  request of its own only as a feature or usability need, not as a bug.
+- **The PO cannot override a severity.**
+- **How long a bug stays open** is not tracked yet: the semester's key result « Zéro incident de notification mobile
+  ouvert plus de 7 jours » (*zero mobile notification incident open for more than 7 days*) comes later.
+
 ## What is planned
 
 1. **Collection** from the four channels: built, see above.
@@ -195,7 +262,7 @@ For each theme, code counts its feedback from the last 14 days and from the 14 d
 4. **Trends** computed by code: last 14 days against the 14 before, and a theme marked **rising** above +50% with
    at least 8 recent items: built, see above.
 5. **Matching against the backlog**: built, see above.
-6. **Bugs** go to severity triage, never into the RICE score.
+6. **Bugs** get a severity (S1 to S3) from their reports, never a RICE score: built, see above.
 
 ## How we will know it works
 

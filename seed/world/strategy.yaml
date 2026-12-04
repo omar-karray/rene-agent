@@ -83,6 +83,13 @@ scoring:
     should: 0.8                     # Must + Should <= 80 %
     could: 1.0                      # Must + Should + Could <= 100 %, le reste en Won't
 
+# Triage des bugs (TT.4) : un bug ne passe pas par RICE, il reçoit une sévérité. Comptée en comptes, jamais en
+# messages. S1 = bloquant et large, S2 = l'un des deux, S3 = aucun. L'ancienneté s'affiche, elle ne change pas
+# le niveau.
+triage:
+  blocking_accounts: 2              # bloquant : au moins 2 comptes signalent une urgence 3 (quelque chose est cassé)
+  large_accounts: 5                 # large : au moins 5 comptes touchés, ou un compte Enterprise
+
 principles:
   - Un bug qui casse un usage existant passe avant une nouvelle fonctionnalité.
   - Une demande portée par un seul client ne se priorise pas sans preuve d'un besoin plus large.

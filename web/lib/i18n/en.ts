@@ -1,4 +1,5 @@
 /** English product copy. Typed against the French dictionary: a missing or extra key fails `tsc`. */
+import type { Severity } from "../product";
 import type { Dictionary } from "./fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -83,6 +84,24 @@ export const en = {
     bug: "Bug: goes to triage",
     quotes: "What customers say",
     noQuotes: "No quote to show.",
+  },
+  triage: {
+    badge: (severity: Severity) => `Bug · ${severity}`,
+    levels: {
+      S1: "Blocking and wide",
+      S2: "Blocking or wide",
+      S3: "Neither blocking nor wide",
+    } satisfies Record<Severity, string>,
+    blocking: (n: number) => (n === 0 ? "no account blocked" : plural(n, "account blocked", "accounts blocked")),
+    accounts: (n: number, enterprise: number) =>
+      `${plural(n, "account affected", "accounts affected")}${enterprise > 0 ? `, ${plural(enterprise, "enterprise account", "enterprise accounts")} among them` : ""}`,
+    reported: (first: string, last: string) => (first === last ? `reported on ${first}` : `reported from ${first} to ${last}`),
+    recent: (n: number) => `${plural(n, "report", "reports")} in the last 14 days`,
+    rule: (blocking: number, large: number) =>
+      `Blocking: at least ${blocking} accounts at urgency 3 (something is broken). Wide: at least ${large} accounts, or one enterprise account. Age is shown, it never changes the severity.`,
+    evidence: (n: number) => `Show the ${plural(n, "report read", "reports read")}`,
+    suspicious: (ids: number[]) =>
+      `${ids.map((id) => `Feedback #${id}`).join(", ")} set aside: it contains instructions addressed to the AI.`,
   },
   ranking: {
     subtitle:

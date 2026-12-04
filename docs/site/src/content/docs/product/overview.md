@@ -39,16 +39,19 @@ Insights, Prioritization and User stories already work in a simple version, so t
 through. Charts, the « Pourquoi ? » drawer and the INVEST badges come later.
 
 - **Insights** lists the themes, largest first: the user problem, the number of feedback items, distinct accounts and
-  channels, the linked request (with its backlog ref when it matches an existing item, a « Bug : part en triage » badge
-  for a bug) and up to three quotes, the closest to the theme's centre first. A rising theme carries a « En hausse »
+  channels, the linked request (with its backlog ref when it matches an existing item) and up to three quotes, the closest to the theme's centre first. A rising theme carries a « En hausse »
   (*Rising*) badge with its count for the last 14 days against the 14 before. A feedback item flagged as an attempt to
   instruct the AI is never quoted: it is listed apart in a « Retour signalé » (*Flagged feedback*) block, whole
-  message behind « Voir le message » (*Show the message*). No author name or e-mail is shown.
+  message behind « Voir le message » (*Show the message*). A bug theme's request carries its severity, for example
+  « Bug · S1 », with the facts behind it: the two criteria and their account counts, the first and last report, the
+  reports of the last 14 days, and the ids of the reports read, collapsed ([bug triage](/product/understand/#bug-triage-built)).
+  No author name or e-mail is shown.
 - **Prioritization** shows the ranking table (Reach, Impact, Confidence, Effort, RICE, quadrant, MoSCoW with its
   reason, flags). Each row opens onto the model's explanation (greyed out when the ranking has moved since), the detail
   of each factor, and the PO's correction: Impact level, Effort in points and MoSCoW ceiling. A correction re-ranks at
-  once and is marked « PO »; it can be cleared. A strategy lens re-weights Reach. Bugs and requests that cannot be
-  ranked are listed below the table with the reason. *Relancer l'analyse des priorités* (*Re-run the priority
+  once and is marked « PO »; it can be cleared. A strategy lens re-weights Reach. Below the table, the bugs are listed
+  apart, « Bugs : en triage par gravité, jamais classés » (*Bugs: triaged by severity, never ranked*), most severe
+  first, with the same badge and facts; requests that cannot be ranked follow, with the reason. *Relancer l'analyse des priorités* (*Re-run the priority
   analysis*) shows the run live, step by step, and reloads the ranking when it ends; a page reloaded mid-run picks
   the run up again ([how to run it](/product/prioritize/#how-to-run-it)).
 - **User stories**: pick a request (bugs are listed but cannot be drafted), *Rédiger la story* (*Draft the story*, one
@@ -97,7 +100,7 @@ name follows the chosen language; the detail returned by the API stays in French
   [dataset](/foundations/dataset/).
 - **[Understand](/product/understand/)**: collection from the four channels, extraction by the model and grouping
   into themes (new feedback joins the existing themes, rising themes are flagged), then one request per need,
-  matched against the Plane backlog.
+  matched against the Plane backlog; bug requests get a severity (S1 to S3), computed when read (`GET /triage`).
 - **[Prioritize](/product/prioritize/)**: the RICE, value/effort and MoSCoW computation in code, and the model steps
   (Impact, MoSCoW proposal, explanation).
 - **[Formalize](/product/formalize/)**: the story draft, the PO's approval and the push to Plane, checked
@@ -106,5 +109,5 @@ name follows the chosen language; the detail returned by the API stays in French
   their simple version.
 
 Today these blocks are run through the API or from the command line. Still to come: the full working screens and
-Settings, bug triage, the INVEST critique and estimation, then a first complete end-to-end run, from collection to
+Settings, the INVEST critique and estimation, then a first complete end-to-end run, from collection to
 the work item in Plane, on the local model and on the cloud model.

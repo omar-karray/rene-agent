@@ -39,17 +39,21 @@ Insights, Priorisation et User stories fonctionnent déjà dans une version simp
 au clic. Les graphiques, le tiroir « Pourquoi ? » et les badges INVEST viendront ensuite.
 
 - **Insights** liste les thèmes, du plus large au plus petit : le problème utilisateur, le nombre de retours, de
-  comptes distincts et par canal, la demande liée (avec sa référence au backlog quand elle rejoint un ticket existant,
-  un badge « Bug : part en triage » pour un bug) et jusqu'à trois citations, les plus proches du centre du thème
+  comptes distincts et par canal, la demande liée (avec sa référence au backlog quand elle rejoint un ticket existant)
+  et jusqu'à trois citations, les plus proches du centre du thème
   d'abord. Un thème en hausse porte un badge « En hausse » avec son nombre de retours des 14 derniers jours contre
   les 14 d'avant. Un retour signalé comme tentative de donner des instructions à l'IA n'est jamais cité : il est
-  listé à part dans un bloc « Retour signalé », le message entier derrière « Voir le message ». Aucun nom ni e-mail
+  listé à part dans un bloc « Retour signalé », le message entier derrière « Voir le message ». La demande d'un thème de
+  bugs porte sa gravité, par exemple « Bug · S1 », avec les faits qui la fondent : les deux critères et leurs nombres
+  de comptes, le premier et le dernier signalement, les signalements des 14 derniers jours, et les identifiants des
+  signalements lus, repliés ([tri des bugs](/fr/product/understand/#le-tri-des-bugs-construit)). Aucun nom ni e-mail
   d'auteur n'est affiché.
 - **Priorisation** affiche le tableau classé (Reach, Impact, Confiance, Effort, RICE, quadrant, MoSCoW avec sa raison,
   signaux). Chaque ligne s'ouvre sur l'explication du modèle (grisée quand le classement a bougé depuis), le détail de
   chaque facteur et la correction du PO : niveau d'Impact, Effort en points et plafond MoSCoW. Une correction reclasse
-  aussitôt et porte la marque « PO » ; elle peut être effacée. Une lentille stratégique repondère Reach. Les bugs et
-  les demandes impossibles à classer sont listés sous le tableau, avec la raison. *Relancer l'analyse des priorités*
+  aussitôt et porte la marque « PO » ; elle peut être effacée. Une lentille stratégique repondère Reach. Sous le tableau, les
+  bugs sont listés à part, « Bugs : en triage par gravité, jamais classés », les plus graves d'abord, avec le même
+  badge et les mêmes faits ; suivent les demandes impossibles à classer, avec la raison. *Relancer l'analyse des priorités*
   montre le passage en direct, étape par étape, et recharge le classement à la fin ; une page rechargée en plein
   passage le retrouve ([comment la lancer](/fr/product/prioritize/#comment-la-lancer)).
 - **User stories** : choisir une demande (les bugs sont listés mais ne se rédigent pas), *Rédiger la story* (un appel
@@ -96,7 +100,8 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
   [jeu de données](/fr/foundations/dataset/).
 - **[Comprendre](/fr/product/understand/)** : la collecte des quatre canaux, l'extraction par le modèle et le
   regroupement en thèmes (les nouveaux retours rejoignent les thèmes existants, les thèmes en hausse sont signalés),
-  puis une demande par besoin, rapprochée du backlog Plane.
+  puis une demande par besoin, rapprochée du backlog Plane ; les demandes de type bug reçoivent une gravité (S1 à
+  S3), calculée à la lecture (`GET /triage`).
 - **[Arbitrer](/fr/product/prioritize/)** : le calcul RICE, valeur/effort et MoSCoW par le code, et les étapes du modèle
   (Impact, proposition MoSCoW, explication).
 - **[Formaliser](/fr/product/formalize/)** : le brouillon de la story, la validation par le PO et l'envoi dans Plane,
@@ -105,5 +110,5 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
   dans leur version simple.
 
 Ces blocs se lancent aujourd'hui par l'API ou en ligne de commande. Restent à venir les écrans de travail complets
-et les Réglages, le tri des bugs, la critique INVEST et l'estimation, puis un premier parcours complet de bout en
+et les Réglages, la critique INVEST et l'estimation, puis un premier parcours complet de bout en
 bout, de la collecte au work item dans Plane, sur le modèle local et sur le modèle cloud.

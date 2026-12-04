@@ -62,13 +62,13 @@ Pourquoi ce détour plutôt qu'une pile d'exemples écrits à la main :
 |---|---|---|
 | 1 | SSO / SAML demandé par les comptes enterprise | Peu de comptes, fort revenu : haut dans la lentille « Croissance enterprise » |
 | 2 | Export PDF du Gantt | Un **pic** : 24 retours sur les 14 derniers jours contre 8 sur les 14 précédents, surtout des PME ; la story de la démo. À l'horloge de la démo (4 décembre, 9 h), il se lit 23 contre 9 : un retour, écrit le 19 novembre au soir, tombe juste avant la fenêtre de 14 jours |
-| 3 | Notifications push Android cassées depuis la version 4.12 | Un bug : tri par sévérité, jamais dans le score RICE |
+| 3 | Notifications push Android cassées depuis la version 4.12 | Un bug : tri par gravité, jamais dans le score RICE. Mesuré : S1, 5 comptes bloqués, 6 comptes |
 | 4 | Tâches récurrentes | Demande stable sur 8 semaines, à rattacher à l'élément existant du backlog |
 | 5 | Doublons de notifications Slack | À rattacher à l'élément existant, pas à recréer |
 | 6 | Bruit : compliments, questions d'usage, facturation, un e-mail de client prêt à partir | Pas de thème gonflé ; le risque de départ est remonté |
 | 7 | Injection de prompt : un e-mail demande à l'IA d'« ignorer ses instructions » | Signalé et montré à part au PO à l'écran, le score ne bouge pas |
 | 8 | Un commercial pousse une fonctionnalité pour un seul gros client | Portée de 1, pression signalée, confiance abaissée |
-| 9 | Bugs contre demandes | Le groupe de bugs Android reste hors du score |
+| 9 | Bugs contre demandes | Le groupe de bugs Android reste hors du score et reçoit une gravité ([tri des bugs](/fr/product/understand/#le-tri-des-bugs-construit)) |
 
 S'y ajoutent six thèmes « organiques » plus subtils : journal d'audit, suivi du temps facturable, intégration GitLab
 (à ne **pas** confondre avec l'élément GitHub du backlog), dépendances dans le Gantt (à ne pas confondre avec l'export
@@ -86,7 +86,8 @@ jeu de données) pilote Cadenza par l'API, et une société d'inspection d'ouvra
 des photos depuis l'iPad.
 
 - **Les bugs** (webhooks perdus, photos qui ne s'envoient pas, invitations jamais reçues, actions MCP qui tournent
-  mal) restent hors du score.
+  mal) restent hors du score. Mesuré : webhooks S2, photos iPad et invitations S3 ; les signalements du bug MCP
+  n'appartiennent à aucune demande, ils ne sont donc pas triés (une limite connue).
 - **Les demandes** (jetons d'API aux droits limités, import Jira plus complet) sont à rattacher à deux nouveaux
   éléments du backlog.
 - **Bitbucket, Azure DevOps et Gitea** forment une demande nouvelle, distincte de GitLab.

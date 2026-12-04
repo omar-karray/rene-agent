@@ -39,7 +39,7 @@ demande ──▶ brouillon ──▶ ⏸ le PO relit ──┬── valide (te
 ```
 
 - **Pas de story pour un bug** : une demande faite surtout de bugs est refusée avant tout appel au modèle ; un bug
-  part au tri par sévérité.
+  part au tri par gravité ([tri des bugs](/fr/product/understand/#le-tri-des-bugs-construit)).
 - **Pause pour le PO** : le graphe s'arrête (`interrupt()` de LangGraph) et son état est enregistré dans Postgres.
   La pause survit à un redémarrage de l'API. Aucune écriture dans Plane sans la décision du PO.
 - **Le PO modifie les mots, pas les preuves** : il peut réécrire le titre, la phrase, les critères ; la liste des

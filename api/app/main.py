@@ -1,7 +1,7 @@
 """PO Copilot API entry point.
 
 Routers per concern (health, LLM, storage, system, console + graphs & runs, webhooks, ingest, analysis,
-stories),
+prioritize, stories, catalog, triage),
 plus an SSE probe that proves streaming passes through Traefik unbuffered (T0.2).
 """
 
@@ -29,6 +29,7 @@ from app.storage_routes import router as storage_router
 from app.stories_routes import close_stories_runtime
 from app.stories_routes import router as stories_router
 from app.system import router as system_router
+from app.triage_routes import router as triage_router
 from app.webhooks import router as webhooks_router
 
 
@@ -52,6 +53,7 @@ app.include_router(ingest_router)
 app.include_router(prioritize_router)
 app.include_router(stories_router)
 app.include_router(catalog_router)
+app.include_router(triage_router)
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}

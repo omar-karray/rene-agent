@@ -15,6 +15,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.scoring import ScoringRules
+from app.domain.triage import TriageRules
 from app.domain.vocabulary import Segment
 
 FIBONACCI_POINTS = {1, 2, 3, 5, 8, 13, 21}
@@ -142,6 +143,7 @@ class Strategy(_Model):
     lenses: list[Lens]
     delivery: Delivery
     scoring: ScoringRules  # validated by the domain model itself (scales complete and ordered)
+    triage: TriageRules  # bug severity thresholds (TT.4), positive by the domain model
     principles: list[str]
 
 

@@ -32,6 +32,21 @@ strategic lens and any correction. The PO corrects Impact, effort and the MoSCoW
 are counted from the feedback and change only with it. An explanation written for another ranking is flagged.
 *Rejected:* calling the model again on every change (slow, and the ranking would move by chance).
 
+**ADR-042 · Bug triage: three severities from two criteria counted in accounts; recency shown, never a level.**
+A bug request is never ranked by RICE; code gives it a severity from its bug reports, counted in accounts, never in
+messages. Blocking: at least 2 accounts sent a report at urgency 3, the top of extraction's scale. Wide: at least 5
+accounts report it, or one of them is an enterprise account. S1 = both, S2 = one, S3 = neither; the thresholds are the
+PO's policy in the strategy file. A report flagged as instructions to an AI is set aside and listed; a report with no
+account counts as a report, not an account. The first and last report and the last 14 days are shown beside the
+level, never folded into it: a bug nobody mentioned lately is not less broken. Computed when read (`GET /triage`), at
+the demo clock, with no model call and nothing stored; both screens read it. Measured at the demo date: Android push
+S1 (5 blocking accounts, 6 accounts), webhooks S2, iPad photos and invitations S3, the same a day either side, after
+`make demo-reset` and on the dataset's labels. *Rejected:* a severity given by the model (counting is code's), an
+average urgency (one loud account moves it), a fourth level for bugs quiet for 14 days (it flipped the invitations
+bug within a day of the demo date). *Trade-off:* "wide" rests on one account for Android; 11 bug reports belong to no
+request and are not triaged, among them the MCP-server bug's 6; the PO cannot override a severity. See
+[Understand](/product/understand/#bug-triage-built).
+
 **ADR-038 · One pause for the PO, and Plane's external id against duplicates.**
 The stories graph stops once, on the drafted story; the PO approves it (edited or not), rejects it or asks for
 another. The work item created in Plane carries an external id that belongs to the story: the agent looks it up
@@ -64,6 +79,14 @@ LlamaIndex.**
 timeout, health check, fallback to replay). The cloud requires a pseudonymization component, enforced by code.
 *Rejected:* one class per local tool (same API); LlamaIndex (a duplicate of LangChain/LangGraph for a few hundred
 documents).
+
+**ADR-030 · Extraction's urgency is deliberately not tuned further.**
+Every disagreement with the dataset's labels is one level off, never 1 against 3: the model leans to "2". Tuning the
+rubric further would fit the prompt to our own grid rather than improve the product, and the evaluation reports both
+exact agreement and agreement within one level. *Rejected for now:* recalibrating the rubric on the misses
+(overfitting). *Note, with ADR-042:* urgency now drives bug triage's "blocking" criterion, and the lean shows live:
+one account's Android reports peak at 2 where the labels say 3, so 5 blocking accounts instead of 6. The criterion
+needs only 2, so no level changes; urgency stays untuned and measured.
 
 ## The data
 

@@ -18,12 +18,14 @@ import {
   MOSCOW,
   type ImpactLevel,
   type Moscow,
+  type BugTriage,
   type NotRanked,
   type Ranking,
   type RankingItem,
   type ScorePatch,
 } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { SeverityBadge, TriageFacts, useTriage } from "../_components/bug-triage";
 import { ErrorNote } from "../_components/error-note";
 import { PrioritizeProgress, usePrioritizeRun } from "./prioritize-run";
 
@@ -121,6 +123,7 @@ function RankingBody({
   t: Dictionary;
 }) {
   const scoredAt = formatDateTime(ranking.scored_at, locale);
+  const triage = useTriage();
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
@@ -134,7 +137,7 @@ function RankingBody({
       ) : (
         <ItemsTable items={ranking.items} lens={lens} locale={locale} t={t} />
       )}
-      <NotRankedList title={t.ranking.excluded} items={ranking.excluded} t={t} />
+      <NotRankedList title={t.ranking.excluded} items={ranking.excluded} triage={triage} t={t} />
       <NotRankedList title={t.ranking.unscored} items={ranking.unscored} t={t} />
     </div>
   );
@@ -464,18 +467,42 @@ function OverrideForm({ item, lens, t }: { item: RankingItem; lens: string | nul
   );
 }
 
-function NotRankedList({ title, items, t }: { title: string; items: NotRanked[]; t: Dictionary }) {
+/**
+ * Requests left out of the ranking, with their reason. Bugs set aside for triage carry their severity from
+ * `GET /triage` (TT.4), joined by request id, and come in the triage's order: most severe first.
+ */
+function NotRankedList({
+  title,
+  items,
+  triage,
+  t,
+}: {
+  title: string;
+  items: NotRanked[];
+  triage?: Map<number, BugTriage>;
+  t: Dictionary;
+}) {
   if (items.length === 0) return null;
+  const order = triage ? [...triage.keys()] : [];
+  const position = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
+  const sorted = [...items].sort((a, b) => position(a.feature_request_id) - position(b.feature_request_id));
   return (
     <section className="flex flex-col gap-2 rounded-xl border bg-background p-4">
       <h2 className="text-sm font-medium">{title}</h2>
-      <ul className="flex flex-col gap-1 text-sm">
-        {items.map((r) => (
-          <li key={r.feature_request_id} className="flex flex-wrap gap-x-2">
-            <span lang="fr">{r.title}</span>
-            <span className="text-muted-foreground">· {t.ranking.reasons[r.reason] ?? r.reason}</span>
-          </li>
-        ))}
+      <ul className="flex flex-col gap-3 text-sm">
+        {sorted.map((r) => {
+          const bug = triage?.get(r.feature_request_id);
+          return (
+            <li key={r.feature_request_id} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {bug && <SeverityBadge bug={bug} t={t} />}
+                <span lang="fr">{r.title}</span>
+                {!bug && <span className="text-muted-foreground">· {t.ranking.reasons[r.reason] ?? r.reason}</span>}
+              </div>
+              {bug && <TriageFacts bug={bug} t={t} />}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

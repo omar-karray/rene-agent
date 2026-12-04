@@ -77,6 +77,14 @@ export function formatDateTime(iso: string | null, locale: Locale, timeZone?: st
   return date.toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "medium", timeZone });
 }
 
+/** ISO 8601 → "12 nov. 2026" (fr) or "12 Nov 2026" (en), browser time zone; null when unreadable. */
+export function formatDate(iso: string | null, locale: Locale): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString(INTL_LOCALE[locale], { dateStyle: "medium" });
+}
+
 /** 12.345 → "12,3" (fr) or "12.3" (en), at most `digits` decimals; whole numbers stay whole. */
 export function formatNumber(value: number, locale: Locale, digits = 1): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: digits }).format(value);

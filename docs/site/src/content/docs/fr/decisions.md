@@ -33,6 +33,23 @@ MoSCoW ; la portée et la confiance sont comptées à partir des retours et ne c
 écrite pour un autre classement est signalée. *Écarté :* rappeler le modèle à chaque changement (lent, et le
 classement bougerait au hasard).
 
+**ADR-042 · Tri des bugs : trois gravités à partir de deux critères comptés en comptes ; l'ancienneté montrée, jamais un niveau.**
+Une demande de type bug n'est jamais classée par RICE ; le code lui donne une gravité à partir de ses signalements de
+bug, comptés en comptes, jamais en messages. Bloquant : au moins 2 comptes ont envoyé un signalement d'urgence 3, le
+haut de l'échelle de l'extraction. Large : au moins 5 comptes le signalent, ou l'un d'eux est un compte enterprise.
+S1 = les deux, S2 = l'un, S3 = aucun ; les seuils sont la politique du PO, dans le fichier de stratégie. Un
+signalement repéré comme instructions à une IA est écarté et listé ; un signalement sans compte compte comme un
+signalement, pas comme un compte. Le premier et le dernier signalement et les 14 derniers jours sont montrés à côté du
+niveau, sans jamais entrer dans son calcul : un bug dont personne n'a parlé récemment n'est pas moins cassé. Calculé à
+la lecture (`GET /triage`), à l'horloge de démo, sans appel au modèle et sans rien enregistrer ; les deux écrans le
+lisent. Mesuré à la date de démo : push Android S1 (5 comptes bloqués, 6 comptes), webhooks S2, photos iPad et
+invitations S3, les mêmes un jour avant ou après, après `make demo-reset` et sur les étiquettes du jeu de données.
+*Écartés :* une gravité donnée par le modèle (compter revient au code), une urgence moyenne (un compte bruyant la fait
+bouger), un quatrième niveau pour les bugs silencieux depuis 14 jours (il faisait changer de niveau le bug des
+invitations à un jour près de la date de démo). *Compromis :* « large » tient à un compte pour Android ; 11
+signalements de bug n'appartiennent à aucune demande et ne sont pas triés, dont les 6 du bug du serveur MCP ; le PO ne
+peut pas corriger une gravité. Voir [Comprendre les retours](/fr/product/understand/#le-tri-des-bugs-construit).
+
 **ADR-038 · Une seule pause pour le PO, et l'identifiant externe de Plane contre les doublons.**
 Le graphe des stories s'arrête une fois, sur la story rédigée ; le PO la valide (modifiée ou non), la rejette ou en
 demande une autre. Le work item créé dans Plane porte un identifiant externe propre à la story : l'agent le cherche
@@ -65,6 +82,15 @@ rejeu, pas de LlamaIndex.**
 panne de serveur ordinaire (délai de 3 s, contrôle de santé, bascule vers le rejeu). Le cloud exige un composant de
 pseudonymisation, imposé par le code. *Écartés :* une classe par outil local (même API) ; LlamaIndex (doublon de
 LangChain/LangGraph pour quelques centaines de documents).
+
+**ADR-030 · L'urgence de l'extraction n'est volontairement pas réglée davantage.**
+Chaque désaccord avec les étiquettes du jeu de données est d'un niveau, jamais 1 contre 3 : le modèle penche vers
+« 2 ». Régler davantage la grille ajusterait le prompt à notre propre grille plutôt que d'améliorer le produit, et
+l'évaluation rapporte l'accord exact et l'accord à un niveau près. *Écarté pour l'instant :* recalibrer la grille sur
+les erreurs (surapprentissage). *Note, avec l'ADR-042 :* l'urgence fonde désormais le critère « bloquant » du tri des
+bugs, et le penchant se voit en direct : les signalements Android d'un compte plafonnent à 2 là où les étiquettes
+disent 3, d'où 5 comptes bloqués au lieu de 6. Le critère n'en demande que 2, donc aucun niveau ne change ; l'urgence
+reste non réglée, et mesurée.
 
 ## Les données
 

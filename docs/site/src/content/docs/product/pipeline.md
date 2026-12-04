@@ -21,7 +21,8 @@ The simplest way to explain PO Copilot is a wall of post-its.
   - **Effort**: the story points from the backlog, or the model's T-shirt size.
 
   Code computes `RICE = Reach × Impact × Confidence ÷ Effort` and the MoSCoW categories under the sprint capacity.
-  Bugs are kept out of the ranking: they go to severity triage.
+  Bugs are kept out of the ranking: they get a severity instead, computed by code when the screen is read
+  ([bug triage](/product/understand/#bug-triage-built)).
 - **Stories: write up the top pile.** It becomes a user story, which the PO approves before it goes to Plane.
 
 ## The steps

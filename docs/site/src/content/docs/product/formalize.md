@@ -40,7 +40,7 @@ request ──▶ draft ──▶ ⏸ the PO reviews ──┬── approves (a
 ```
 
 - **No story for a bug**: a request made mostly of bugs is refused before any model call; a bug goes to severity
-  triage.
+  triage ([bug triage](/product/understand/#bug-triage-built)).
 - **Pause for the PO**: the graph stops (LangGraph's `interrupt()`) and its state is saved in Postgres. The pause
   survives an API restart. No write to Plane without the PO's decision.
 - **The PO edits the words, not the evidence**: they can rewrite the title, the sentence, the criteria; the list of

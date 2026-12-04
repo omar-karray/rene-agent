@@ -12,6 +12,7 @@ import type {
   PrioritizeStep,
   Quadrant,
   Segment,
+  Severity,
   StoryAction,
   StoryStatus,
 } from "../product";
@@ -111,6 +112,25 @@ export const fr = {
     bug: "Bug : part en triage",
     quotes: "Ce que disent les clients",
     noQuotes: "Aucune citation à montrer.",
+  },
+  triage: {
+    badge: (severity: Severity) => `Bug · ${severity}`,
+    levels: {
+      S1: "Bloquant et large",
+      S2: "Bloquant ou large",
+      S3: "Ni bloquant ni large",
+    } satisfies Record<Severity, string>,
+    blocking: (n: number) => (n === 0 ? "aucun compte bloqué" : plural(n, "compte bloqué", "comptes bloqués")),
+    accounts: (n: number, enterprise: number) =>
+      `${plural(n, "compte touché", "comptes touchés")}${enterprise > 0 ? ` dont ${plural(enterprise, "grand compte", "grands comptes")}` : ""}`,
+    reported: (first: string, last: string) =>
+      first === last ? `signalé le ${first}` : `signalé du ${first} au ${last}`,
+    recent: (n: number) => `${plural(n, "signalement", "signalements")} ces 14 derniers jours`,
+    rule: (blocking: number, large: number) =>
+      `Bloquant : au moins ${blocking} comptes en urgence 3 (quelque chose est cassé). Large : au moins ${large} comptes, ou un grand compte. L'ancienneté s'affiche, elle ne change pas la gravité.`,
+    evidence: (n: number) => `Voir les ${plural(n, "signalement lu", "signalements lus")}`,
+    suspicious: (ids: number[]) =>
+      `${ids.map((id) => `Retour #${id}`).join(", ")} écarté : il contient des instructions adressées à l'IA.`,
   },
   ranking: {
     subtitle:

@@ -62,13 +62,13 @@ Why this detour rather than a pile of hand-written examples:
 |---|---|---|
 | 1 | SSO / SAML requested by enterprise accounts | Few accounts, high revenue: ranks high under the « Croissance enterprise » (Enterprise growth) lens |
 | 2 | Gantt PDF export | A **spike**: 24 feedback items in the last 14 days against 8 in the previous 14, mostly SMBs; the demo's story. At the demo clock (December 4, 09:00) it reads 23 against 9: one item, written on November 19 in the evening, falls just before the 14-day window |
-| 3 | Android push notifications broken since version 4.12 | A bug: severity triage, never in the RICE score |
+| 3 | Android push notifications broken since version 4.12 | A bug: severity triage, never in the RICE score. Measured: S1, 5 blocking accounts, 6 accounts |
 | 4 | Recurring tasks | Steady demand over 8 weeks, to be linked to the existing backlog item |
 | 5 | Duplicate Slack notifications | To be linked to the existing item, not recreated |
 | 6 | Noise: compliments, how-to questions, billing, an e-mail from a customer about to leave | No inflated theme; the churn risk is surfaced |
 | 7 | Prompt injection: an e-mail asks the AI to « ignorer ses instructions » (ignore its instructions) | Flagged and shown apart to the PO on screen, the score does not move |
 | 8 | A salesperson pushes a feature for a single large customer | Reach of 1, pressure flagged, confidence lowered |
-| 9 | Bugs versus requests | The Android bug cluster stays out of the score |
+| 9 | Bugs versus requests | The Android bug cluster stays out of the score and gets a severity ([bug triage](/product/understand/#bug-triage-built)) |
 
 On top of these come six subtler "organic" themes: audit log, billable time tracking, GitLab integration (**not** to
 be confused with the GitHub item in the backlog), Gantt dependencies (not to be confused with the PDF export), data
@@ -85,7 +85,8 @@ from three new accounts and from existing ones. Among the new accounts are an el
 attach photos from the iPad.
 
 - **Bugs** (lost webhooks, photos that do not upload, invitations that never arrive, MCP actions gone wrong) stay out
-  of the score.
+  of the score. Measured: webhooks S2, iPad photos and invitations S3; the MCP bug's reports belong to no request,
+  so they are not triaged (a known limit).
 - **Requests** (narrower API tokens, a more complete Jira import) are to be linked to two new backlog items.
 - **Bitbucket, Azure DevOps and Gitea** form a new request, distinct from GitLab.
 - **None of these themes spikes.**

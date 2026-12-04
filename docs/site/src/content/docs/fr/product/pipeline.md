@@ -21,7 +21,8 @@ La façon la plus simple d'expliquer PO Copilot, c'est un mur de post-its.
   - **Effort** : les points de story du backlog, ou la taille de T-shirt donnée par le modèle.
 
   Le code calcule `RICE = Reach × Impact × Confiance ÷ Effort` et les catégories MoSCoW sous la capacité du sprint.
-  Les bugs restent hors du classement : ils partent en tri par gravité.
+  Les bugs restent hors du classement : ils reçoivent une gravité à la place, calculée par le code à la lecture de
+  l'écran ([tri des bugs](/fr/product/understand/#le-tri-des-bugs-construit)).
 - **Stories : rédiger le tas du haut.** Il devient une user story, que le PO valide avant qu'elle parte dans Plane.
 
 ## Les étapes
