@@ -106,9 +106,57 @@ export type CallView = {
   input_tokens: number | null;
   output_tokens: number | null;
   seconds: number;
+  /** The prompt files the call used (TC.8): its node's instructions, then any sent as a message (the retry). */
+  prompts?: string[];
 };
-export type CallsPage = { total: number; calls: CallView[] };
-export type PromptView = { sha: string; text: string };
+export type CallsPage = { graph?: string | null; total: number; calls: CallView[] };
+/** The instructions of a call as rendered and sent, stored once per distinct text (TC.4). */
+export type SystemPromptView = { sha: string; text: string };
+
+/** One logged model call, with what the Runs tab needs to open it (TC.8). */
+export type CallRef = { call_id: number; run_id: number; graph: string; node: string; seq: number; at: string };
+/** A prompt file and where it is used (api/app/prompt_usage.py), with its calls from the call log. */
+export type PromptSummary = {
+  name: string;
+  version: string | null; // null: the retry, sent as is (no header)
+  history: string[];
+  scope: "graph" | "shared" | "eval";
+  graph: string | null;
+  nodes: string[];
+  sent_as: "instructions" | "message";
+  schema_name: string | null;
+  note: string;
+  matched_by: "node" | "message" | null; // null: outside the call log (the eval baseline)
+  calls: number | null;
+  last_call: CallRef | null;
+};
+export type SlotView = {
+  name: string;
+  part: "system" | "user";
+  untrusted: boolean; // in the user part: data, never instructions (rule 11)
+  customer: boolean; // customer text, or text written from it
+  source: string | null;
+  delimiter: string | null; // the tag it sits in, or "message" when it is the whole message
+};
+export type PromptDetail = PromptSummary & {
+  system: string | null;
+  user: string;
+  slots: SlotView[];
+  output_schema: Record<string, unknown> | null;
+  recent_calls: CallRef[];
+};
+
+/** Where the Runs tab opens a run (and one node's calls): `/console/runs?run=61&node=extract`. */
+export function runHref(run: number, node?: string): string {
+  const query = new URLSearchParams({ run: String(run) });
+  if (node) query.set("node", node);
+  return `/console/runs?${query}`;
+}
+
+/** Where the Prompts page opens a prompt: `/console/prompts?name=extract_feedback`. */
+export function promptHref(name: string): string {
+  return `/console/prompts?name=${encodeURIComponent(name)}`;
+}
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type PlaygroundDone = {
@@ -187,6 +235,31 @@ export type IngestReport = {
   seconds: number;
 };
 
+/** The seed's targets, in `make seed`'s order (api/app/seed/load.py `TARGETS`): the seed run's "nodes". */
+export const SEED_TARGETS = ["accounts", "storage", "mailpit", "plane"] as const;
+export type SeedTarget = (typeof SEED_TARGETS)[number];
+export type SeedTargetReport = {
+  target: SeedTarget;
+  counts: { what: string; created: number; kept: number }[];
+  created: number;
+  kept: number;
+  seconds: number;
+  error: string | null;
+};
+/** A seed run's report: the `done` event of its trace (`POST /console/seed/run`, api/app/console_seed.py). */
+export type SeedReport = {
+  run_id: number;
+  targets: SeedTargetReport[];
+  created: number;
+  kept: number;
+  failed: SeedTarget[];
+  seconds: number;
+};
+
+/** `GET /…/run`: the last run of that kind this API process started, and whether it still runs. */
+export type RunStatus = { run_id: number | null; running: boolean };
+type Started = { run_id: number };
+
 export const api = {
   overview: () => request<Overview>("/system/overview"),
   setProvider: (provider: string) =>
@@ -204,10 +277,17 @@ export const api = {
   data: () => request<DataView>("/console/data"),
   calls: (runId: number, node: string, offset: number, limit: number) =>
     request<CallsPage>(`/console/runs/${runId}/calls?node=${encodeURIComponent(node)}&offset=${offset}&limit=${limit}`),
-  prompt: (sha: string) => request<PromptView>(`/console/prompts/${sha}`),
-  startIngest: () => request<{ run_id: number }>("/ingest/run", { method: "POST" }),
-  startAnalysis: () => request<{ run_id: number }>("/analysis/run", { method: "POST" }),
-  startPrioritize: () => request<{ run_id: number }>("/prioritize/run", { method: "POST" }),
+  systemPrompt: (sha: string) => request<SystemPromptView>(`/console/system-prompts/${sha}`),
+  prompts: () => request<PromptSummary[]>("/console/prompts"),
+  prompt: (name: string) => request<PromptDetail>(`/console/prompts/${encodeURIComponent(name)}`),
+  startSeed: () => request<Started>("/console/seed/run", { method: "POST" }),
+  startIngest: () => request<Started>("/ingest/run", { method: "POST" }),
+  startAnalysis: () => request<Started>("/analysis/run", { method: "POST" }),
+  startPrioritize: () => request<Started>("/prioritize/run", { method: "POST" }),
+  seedStatus: () => request<RunStatus>("/console/seed/run"),
+  ingestStatus: () => request<RunStatus>("/ingest/run"),
+  analysisStatus: () => request<RunStatus>("/analysis/run"),
+  prioritizeStatus: () => request<RunStatus>("/prioritize/run"),
   review: (id: string, decision: Decision | null, note: string) =>
     request<{ review: Review | null; progress: Progress }>(`/console/dataset/${id}/review`, {
       method: "PUT",

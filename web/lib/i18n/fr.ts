@@ -877,6 +877,8 @@ export const fr = {
     send: "Envoyer",
     stop: "Arrêter la réponse",
     hint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
+    /** The same keys where the conversation cannot be reduced (the console's fixed panel). */
+    hintFixed: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter",
     replay: "Le rejeu sert des réponses enregistrées : il ne converse pas. Choisissez un modèle dans",
     replayLink: "Réglages",
     context: "Contexte",
@@ -908,6 +910,7 @@ export const fr = {
     float: "Fenêtre flottante",
     move: "Déplacer la fenêtre (flèches du clavier)",
     resize: "Redimensionner la fenêtre (flèches du clavier)",
+    pillMove: "Flèches du clavier pour déplacer la pastille",
     dockResize: "Largeur du panneau (flèches du clavier)",
     sending: "Envoi…",
     phases: {

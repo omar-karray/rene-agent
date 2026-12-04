@@ -408,3 +408,45 @@ html.pane-resizing * {
   cursor: col-resize !important;
   user-select: none !important;
 }
+
+/* René's floating window opening from its pill and shrinking back into it (chat-window.tsx sets the transform origin
+   at the pill; chat-context.tsx waits CLOSE_MS before showing the pill). No motion when the PO asked for less. */
+@keyframes chat-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes chat-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.chat-pop-in {
+  animation: chat-pop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.chat-pop-out {
+  animation: chat-pop-out 160ms ease-in forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-pop-in,
+  .chat-pop-out {
+    animation: none;
+  }
+}
+
+/* The console's assistant bench: an event row lights up as it arrives, then fades to the list's own background. */
+@keyframes event-arrive {
+  from {
+    background-color: color-mix(in oklab, var(--color-info) 22%, transparent);
+  }
+}
+.event-arrive {
+  animation: event-arrive 1.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-arrive {
+    animation: none;
+  }
+}

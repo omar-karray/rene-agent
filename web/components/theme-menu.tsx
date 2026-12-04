@@ -2,7 +2,7 @@
 
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { HEADER_CONTROL } from "@/components/header-control";
-import { useT } from "@/components/locale";
+import { useLocale } from "@/components/locale";
 import { setThemeChoice, useThemeChoice } from "@/components/theme";
 import {
   DropdownMenu,
@@ -12,14 +12,19 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { DICTIONARIES, type Locale } from "@/lib/i18n/locale";
 import { parseTheme, THEMES, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
 
-/** Clair · Sombre · Système: an icon trigger showing the current choice, a radio list with a check on it. */
-export function ThemeMenu({ className }: { className?: string }) {
-  const t = useT();
+/**
+ * Clair · Sombre · Système: an icon trigger showing the current choice, a radio list with a check on it. Worded in
+ * the product's locale, or in `locale` when given (the developer console is English only, ADR-025).
+ */
+export function ThemeMenu({ className, locale }: { className?: string; locale?: Locale }) {
+  const productLocale = useLocale();
+  const t = DICTIONARIES[locale ?? productLocale];
   const choice = useThemeChoice();
   const Current = ICON[choice];
   return (

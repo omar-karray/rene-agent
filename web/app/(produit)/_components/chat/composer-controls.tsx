@@ -20,10 +20,10 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatNumber, formatPercent, formatTokens, type Locale } from "@/lib/i18n/locale";
 
 /*
- * The quiet line under René's composer, as in Claude Code: on the left, the model that answers (violet: it is the one
- * that writes), a menu to switch it; on the right, the last answer's tokens as the provider reported them, with the
- * detail and the conversation's total on hover. Nothing on the right before a model's answer, nor after a fallback
- * (code wrote it), nor when the provider reported no usage: never an estimate.
+ * The controls in the bottom row of René's composer, as in Claude Code: on the left, the model that answers (violet:
+ * it is the one that writes), a menu to switch it; on the right, beside the send button, the last answer's tokens as
+ * the provider reported them, with the detail and the conversation's total on hover. No tokens before a model's
+ * answer, nor after a fallback (code wrote it), nor when the provider reported no usage: never an estimate.
  */
 
 const PROVIDERS: readonly ActiveLlm[] = ["local", "mistral", "replay"];
@@ -33,16 +33,17 @@ export function useLlmHealth() {
   return useQuery({ queryKey: ["health", "llm"], queryFn: api.llmHealth, refetchInterval: 30_000 });
 }
 
-export function ComposerBar({ entries }: { entries: readonly ChatEntry[] }) {
-  const locale = useLocale();
-  const t = DICTIONARIES[locale];
+/** The model chip and its menu; nothing until the health is known. */
+export function ModelControl() {
+  const t = DICTIONARIES[useLocale()];
   const llm = useLlmHealth();
-  return (
-    <div className="mt-1.5 flex h-6 min-w-0 items-center justify-between gap-2">
-      {llm.data ? <ModelMenu llm={llm.data} t={t} /> : <span />}
-      <TokenMeter entries={entries} locale={locale} t={t} />
-    </div>
-  );
+  return llm.data ? <ModelMenu llm={llm.data} t={t} /> : null;
+}
+
+/** The last answer's tokens; nothing when there are none to show. */
+export function TokenControl({ entries }: { entries: readonly ChatEntry[] }) {
+  const locale = useLocale();
+  return <TokenMeter entries={entries} locale={locale} t={DICTIONARIES[locale]} />;
 }
 
 /** Why a provider cannot chat, or null: replay holds fixed answers; a cloud one waits for pseudonymization (TT.1). */

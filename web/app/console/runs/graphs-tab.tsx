@@ -1,0 +1,110 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useState } from "react";
+import { useResolvedTheme } from "@/components/theme";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api, type GraphView, type PromptSummary, type RunView } from "../_lib/api";
+import { PromptLink } from "../_components/prompt-link";
+import { QueryError } from "../_components/status";
+import { highlights } from "./run-format";
+
+/** LangGraph's own Mermaid text, rendered in the browser (the library is loaded on this tab only). */
+function Diagram({ source }: { source: string }) {
+  const id = `graph-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const [svg, setSvg] = useState<string>();
+  const [error, setError] = useState<string>();
+  const theme = useResolvedTheme(); // Mermaid draws fixed colours: redraw in its dark theme when the page is dark
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const mermaid = (await import("mermaid")).default;
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme === "dark" ? "dark" : "neutral" });
+      try {
+        const rendered = await mermaid.render(id, source);
+        if (!cancelled) setSvg(rendered.svg);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, source, theme]);
+  if (error) return <pre className="overflow-x-auto text-xs text-bad">{error}</pre>;
+  if (!svg) return <Skeleton className="h-64" />;
+  // The SVG comes from mermaid with securityLevel "strict" (sanitised), from text our own API generates.
+  return <div className="flex justify-center overflow-x-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+/** Each node that calls the model, and the prompt(s) it sends (TC.8, `api/app/prompt_usage.py`). */
+function NodePrompts({ graph, prompts }: { graph: GraphView; prompts: PromptSummary[] }) {
+  const byNode = graph.nodes
+    .map((node) => ({ node, names: prompts.filter((p) => p.nodes.includes(node)).map((p) => p.name) }))
+    .filter((n) => n.names.length > 0);
+  if (byNode.length === 0) return null;
+  return (
+    <ul className="space-y-1 text-xs" aria-label="Prompts by node">
+      {byNode.map(({ node, names }) => (
+        <li key={node} className="flex flex-wrap items-center gap-1.5">
+          <span className="w-32 shrink-0 font-mono text-muted-foreground">{node}</span>
+          {names.map((name) => (
+            <PromptLink key={name} name={name} />
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GraphCard({ graph, last, prompts }: { graph: GraphView; last?: RunView; prompts: PromptSummary[] }) {
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <span className="font-mono">{graph.name}</span>
+          <Badge variant="secondary" className="text-[11px]">
+            {graph.nodes.length} nodes
+          </Badge>
+        </CardTitle>
+        <CardDescription>{graph.summary}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <Diagram source={graph.mermaid} />
+        <NodePrompts graph={graph} prompts={prompts} />
+        <p className="text-xs text-muted-foreground">
+          {last ? `Last run #${last.id}: ${highlights(last)}.` : "Never run yet."} Dashed arrows: decided at run time.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Each compiled graph as LangGraph describes it: the picture cannot drift from the code. */
+export function GraphsTab({ runs }: { runs: RunView[] | undefined }) {
+  const graphs = useQuery({ queryKey: ["graphs"], queryFn: api.graphs, staleTime: Infinity });
+  // Where each prompt is used, for a node's links to its prompts; left out quietly if the API cannot say.
+  const prompts = useQuery({ queryKey: ["prompts"], queryFn: api.prompts });
+  const lastRun = (graph: string) => runs?.find((r) => r.graph === graph);
+  return (
+    <section className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Drawn from the compiled graphs (<code className="font-mono">get_graph().draw_mermaid()</code>): the picture
+        cannot drift from the code.
+      </p>
+      {graphs.error && <QueryError error={graphs.error} />}
+      <div className="grid gap-3 lg:grid-cols-2">
+        {graphs.data
+          ? graphs.data.map((g) => <GraphCard
+                  key={g.name}
+                  graph={g}
+                  last={lastRun(g.name)}
+                  prompts={prompts.data?.filter((p) => p.graph === g.name) ?? []}
+                />)
+          : Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-80" />)}
+      </div>
+    </section>
+  );
+}

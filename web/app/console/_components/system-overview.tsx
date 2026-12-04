@@ -8,22 +8,60 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api, type Component, type Layer } from "../_lib/api";
-import { displayUrl } from "./published-sites";
+import { FoldBlock, useFolds } from "./fold";
+import { displayUrl, SITES } from "./published-sites";
 import { QueryError, StatusDot } from "./status";
 
-const LAYERS: { id: Layer; title: string; blurb: string }[] = [
-  { id: "edge", title: "Edge", blurb: "How requests get in, and what is published outside" },
-  { id: "apps", title: "Applications", blurb: "Our two services, plus scheduled flows later" },
-  { id: "data", title: "Data", blurb: "Relational + vector store, object storage" },
-  { id: "integrations", title: "Integrations", blurb: "The PO's real tools: inbox and backlog" },
-  { id: "ai", title: "AI", blurb: "Chat models (switchable at runtime), replay, in-process embeddings" },
+/**
+ * The page's foldable blocks, in reading order: the service groups by layer, the published sites apart from the edge.
+ * Folded, a block shows its counts by status on one line; the fold state is remembered per browser.
+ */
+type Block = { id: string; title: string; blurb: string; holds: (c: Component) => boolean };
+const inLayer = (layer: Layer) => (c: Component) => c.layer === layer && !SITES.includes(c.id);
+const BLOCKS: readonly Block[] = [
+  { id: "edge", title: "Edge", blurb: "How requests get in", holds: inLayer("edge") },
+  {
+    id: "sites",
+    title: "Published sites",
+    blurb: "What is published outside, on Cloudflare: the docs site and the Cadenza wiki",
+    holds: (c) => SITES.includes(c.id),
+  },
+  { id: "apps", title: "Applications", blurb: "Our two services, plus scheduled flows later", holds: inLayer("apps") },
+  { id: "data", title: "Data", blurb: "Relational + vector store, object storage", holds: inLayer("data") },
+  { id: "integrations", title: "Integrations", blurb: "The PO's real tools: inbox and backlog", holds: inLayer("integrations") },
+  {
+    id: "ai",
+    title: "AI",
+    blurb: "Chat models (switchable at runtime), replay, in-process embeddings",
+    holds: inLayer("ai"),
+  },
 ];
+const BLOCK_IDS = BLOCKS.map((b) => b.id);
+const FOLDS_KEY = "po-copilot.console.arch.v1";
+const STATUSES = ["ok", "degraded", "down", "planned"] as const;
 
 const PROVIDERS = [
   { id: "local", label: "Local (Mac mini)" },
   { id: "mistral", label: "Mistral" },
   { id: "replay", label: "Replay" },
 ] as const;
+
+/** « 4 components · ● 3 ok · ● 1 down »: a folded block's line. */
+function FoldedSummary({ cards }: { cards: Component[] }) {
+  return (
+    <>
+      {cards.length} {cards.length === 1 ? "component" : "components"}
+      {STATUSES.map((s) => {
+        const n = cards.filter((c) => c.status === s).length;
+        return n === 0 ? null : (
+          <span key={s} className="ml-1.5 inline-flex items-center gap-1 align-middle">
+            · <StatusDot status={s} className="size-2" /> {n} {s}
+          </span>
+        );
+      })}
+    </>
+  );
+}
 
 function ComponentCard({ c }: { c: Component }) {
   const planned = c.status === "planned";
@@ -99,6 +137,7 @@ function ProviderSwitch({ active }: { active: string }) {
 
 export function SystemOverview() {
   const query = useQuery({ queryKey: ["overview"], queryFn: api.overview, refetchInterval: 10_000 });
+  const folds = useFolds(FOLDS_KEY);
 
   if (query.error) return <QueryError error={query.error} />;
   if (!query.data) {
@@ -113,7 +152,7 @@ export function SystemOverview() {
 
   const { components, counts, active_llm } = query.data;
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Architecture</h1>
@@ -121,7 +160,7 @@ export function SystemOverview() {
             Browser → Traefik → copilot-web / copilot-api → Postgres · silo · Mailpit · Plane · LLM. Live, every 10 s.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1 text-sm">
-            {(["ok", "degraded", "down", "planned"] as const).map((s) => (
+            {STATUSES.map((s) => (
               <span key={s} className="inline-flex items-center gap-1.5">
                 <StatusDot status={s} /> {counts[s]} {s}
               </span>
@@ -135,23 +174,36 @@ export function SystemOverview() {
         <ProviderSwitch active={active_llm} />
       </div>
 
-      {LAYERS.map((layer) => {
-        const cards = components.filter((c) => c.layer === layer.id);
-        if (cards.length === 0) return null;
-        return (
-          <section key={layer.id} className="space-y-3">
-            <div className="flex items-baseline gap-3">
-              <h2 className="text-sm font-semibold tracking-wide uppercase">{layer.title}</h2>
-              <p className="text-xs text-muted-foreground">{layer.blurb}</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {cards.map((c) => (
-                <ComponentCard key={c.id} c={c} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <div className="space-y-3">
+        <div className="flex justify-end gap-1">
+          <Button size="xs" variant="ghost" onClick={() => folds.setAll(BLOCK_IDS, true)}>
+            Fold all
+          </Button>
+          <Button size="xs" variant="ghost" onClick={() => folds.setAll(BLOCK_IDS, false)}>
+            Open all
+          </Button>
+        </div>
+        {BLOCKS.map((block) => {
+          const cards = components.filter(block.holds);
+          if (cards.length === 0) return null;
+          return (
+            <FoldBlock
+              key={block.id}
+              title={block.title}
+              blurb={block.blurb}
+              summary={<FoldedSummary cards={cards} />}
+              folded={folds.isFolded(block.id)}
+              onToggle={() => folds.toggle(block.id)}
+            >
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {cards.map((c) => (
+                  <ComponentCard key={c.id} c={c} />
+                ))}
+              </div>
+            </FoldBlock>
+          );
+        })}
+      </div>
     </div>
   );
 }

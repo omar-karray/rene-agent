@@ -1,58 +1,89 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, type FormEvent } from "react";
+import { useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
 import { ArrowUp, Loader2, Square, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
-import { MAX_QUESTION_CHARS, type Live, type Page, type PageContext, type Ref } from "@/lib/assistant";
+import { MAX_QUESTION_CHARS, type Assistant, type Live, type Page, type PageContext, type Ref } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
+import { cn } from "@/lib/utils";
 import { AiBlock } from "../ai";
 import { useRefTitle } from "../catalog";
-import { useChat } from "./chat-context";
 import { Entry } from "./chat-entry";
-import { ComposerBar, useLlmHealth } from "./composer-bar";
+import { ModelControl, TokenControl, useLlmHealth } from "./composer-controls";
 import { AnswerMarkdown } from "./refs";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
+const HINT_ID = "chat-composer-hint"; // the keys, described to the textarea
+
+export type ChatThreadProps = {
+  /** The thread and its live stream (`useAssistant`), owned by the caller, which hooks its own `onEvent`. */
+  assistant: Assistant;
+  /** Sent with each question and shown above the composer; `null` sends none (no context line, the home starters). */
+  context: PageContext | null;
+  /** The draft is the caller's, so its « new conversation » can clear it. */
+  draft: string;
+  setDraft: (draft: string) => void;
+  /** Removes the selection from the context line (its ×); without it the selection cannot be removed here. */
+  onClearSelection?: () => void;
+  /** The last final answer, for screen readers: tokens are never announced one by one. */
+  announcement?: string;
+  /** The textarea, for the caller's focus moves (⌘K, « new conversation »). */
+  composerRef?: RefObject<HTMLTextAreaElement | null>;
+  /** Changes when the frame changes shape (docked, floating…): the thread scrolls back to its end if it was there. */
+  frameKey?: string;
+  /** A frame that cannot be reduced (the console's panel): the keys' line says Esc only stops. The frame owns Esc. */
+  fixed?: boolean;
+};
 
 /**
- * The thread and its composer (T7.5), inside René's window (chat-window.tsx), which keeps them mounted while it is
- * reduced to its pill, docked or floating: the scroll stays. The draft is the window's, so « nouvelle conversation »
- * can clear it.
+ * René's conversation (T7.5): the thread (questions, tool chips, the violet answers with their provenance chip and
+ * sources, story cards, the turn as it streams), the context line and the composer (the input frame with the model
+ * menu, the tokens and send or stop, the keys below). One component, two frames: René's window in the product
+ * (chat-window.tsx: pill, docked or floating; it keeps the thread mounted in every state, so the scroll stays) and
+ * the console's Assistant page (a fixed panel beside the event stream). It speaks the product locale in both
+ * (ADR-025, addendum).
  */
-export function ChatThread({ draft, setDraft }: { draft: string; setDraft: (draft: string) => void }) {
-  const chat = useChat();
+export function ChatThread({
+  assistant,
+  context,
+  draft,
+  setDraft,
+  onClearSelection,
+  announcement = "",
+  composerRef,
+  frameKey,
+  fixed = false,
+}: ChatThreadProps) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
   const log = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
-  const assistant = chat?.assistant;
-  const entries = assistant?.chat.entries ?? [];
-  const live = assistant?.chat.live ?? null;
-  const shown = chat?.layout.kind;
   const llm = useLlmHealth();
+
+  const entries = assistant.chat.entries;
+  const live = assistant.chat.live;
+  const running = assistant.running;
+  const page: Page = context?.page ?? "accueil";
+  const selection = context?.selection ?? null;
 
   // Keep to the bottom while the PO has not scrolled up to read.
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [assistant?.chat, shown]);
+  }, [assistant.chat, frameKey]);
 
-  if (!chat || !assistant) return null;
-  const { page, selection } = chat;
-  const running = assistant.running;
   // The live health first: the model menu below (or Réglages) may have switched the provider since the thread was read.
   const canChat = llm.data ? llm.data.active !== "replay" : assistant.canChat;
-  const context: PageContext = { page, selection };
 
   function send(text: string) {
     const question = text.trim();
     if (!question || running || canChat === false) return;
     stick.current = true;
-    void assistant?.send(question, context);
+    void assistant.send(question, context);
   }
 
   function submit(e: FormEvent) {
@@ -61,6 +92,7 @@ export function ChatThread({ draft, setDraft }: { draft: string; setDraft: (draf
     setDraft("");
   }
 
+  const keys = fixed ? t.chat.hintFixed : t.chat.hint;
   const starters = [
     ...(selection ? t.chat.starters.selection[selection.type](selection.id) : []),
     ...t.chat.starters.pages[page],
@@ -106,11 +138,11 @@ export function ChatThread({ draft, setDraft }: { draft: string; setDraft: (draf
         {live && <LiveTurn live={live} t={t} />}
       </div>
       <p className="sr-only" aria-live="polite">
-        {chat.announcement}
+        {announcement}
       </p>
 
       <form onSubmit={submit} className="border-t p-3">
-        <ContextLine page={page} selection={selection} onClear={() => chat.setSelection(null)} t={t} />
+        {context && <ContextLine page={page} selection={selection} onClear={onClearSelection} t={t} />}
         {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo. */}
         <div className="rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]">
           <Composer
@@ -122,10 +154,15 @@ export function ChatThread({ draft, setDraft }: { draft: string; setDraft: (draf
             }}
             disabled={canChat === false}
             busy={running}
+            composerRef={composerRef}
             t={t}
           />
-          <div className="flex items-center justify-between gap-2 px-2 pb-2">
-            <span className="truncate text-[11px] text-muted-foreground">{t.chat.hint}</span>
+          {/* One row inside the frame, as in Claude Code: the model on the left; the tokens, then send or stop. */}
+          <div className="flex items-center gap-2 px-2 pb-2">
+            <div className="flex min-w-0 flex-1 items-center">
+              <ModelControl />
+            </div>
+            <TokenControl entries={entries} />
             {running ? (
               <Button type="button" size="icon-sm" variant="outline" onClick={() => void assistant.stop()} aria-label={t.chat.stop} title={t.chat.stop}>
                 <Square className="fill-current" aria-hidden />
@@ -144,7 +181,10 @@ export function ChatThread({ draft, setDraft }: { draft: string; setDraft: (draf
             )}
           </div>
         </div>
-        <ComposerBar entries={entries} />
+        {/* The keys, below the frame: one quiet line, cut when narrow (whole in its title), only read out on a phone. */}
+        <p id={HINT_ID} title={keys} className="mt-1.5 truncate px-1 text-[11px] text-muted-foreground max-sm:sr-only">
+          {keys}
+        </p>
         {canChat === false && (
           <p className="mt-2 text-xs text-warn">
             {t.chat.replay}{" "}
@@ -165,6 +205,7 @@ function Composer({
   onSend,
   disabled,
   busy,
+  composerRef,
   t,
 }: {
   value: string;
@@ -172,19 +213,20 @@ function Composer({
   onSend: () => void;
   disabled: boolean;
   busy: boolean;
+  composerRef?: RefObject<HTMLTextAreaElement | null>;
   t: Dictionary;
 }) {
-  const composer = useChat()?.composer;
   // Grows with its text up to a cap, then scrolls (`field-sizing: content`; one scrolling line where unsupported).
   return (
     <textarea
-      ref={composer}
+      ref={composerRef}
       rows={1}
       value={value}
       maxLength={MAX_QUESTION_CHARS}
       disabled={disabled}
       placeholder={t.chat.placeholder}
       aria-label={t.chat.placeholder}
+      aria-describedby={HINT_ID}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -199,8 +241,8 @@ function Composer({
 
 /**
  * What René receives with the question, in words, on one line: « Contexte : Insights · Retour #397 ». The page is
- * informative; the selection (with its title from the catalogue) can be removed. The whole line is the tooltip
- * when it is cut.
+ * informative; the selection (with its title from the catalogue) can be removed when the caller allows it. The
+ * whole line is the tooltip when it is cut.
  */
 function ContextLine({
   page,
@@ -210,7 +252,7 @@ function ContextLine({
 }: {
   page: Page;
   selection: Ref | null;
-  onClear: () => void;
+  onClear?: () => void;
   t: Dictionary;
 }) {
   const title = useRefTitle(selection);
@@ -225,21 +267,23 @@ function ContextLine({
           <span aria-hidden className="shrink-0">
             ·
           </span>
-          <span className="inline-flex h-6 min-w-0 items-center rounded-md border bg-muted/40 pl-1.5 text-foreground">
+          <span className={cn("inline-flex h-6 min-w-0 items-center rounded-md border bg-muted/40 pl-1.5 text-foreground", !onClear && "pr-1.5")}>
             <span className="min-w-0 truncate" lang="fr">
               {item}
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="shrink-0 text-muted-foreground"
-              onClick={onClear}
-              aria-label={t.chat.contextClear(item)}
-              title={t.chat.contextClear(item)}
-            >
-              <X aria-hidden />
-            </Button>
+            {onClear && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="shrink-0 text-muted-foreground"
+                onClick={onClear}
+                aria-label={t.chat.contextClear(item)}
+                title={t.chat.contextClear(item)}
+              >
+                <X aria-hidden />
+              </Button>
+            )}
           </span>
         </>
       )}

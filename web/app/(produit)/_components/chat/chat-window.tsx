@@ -1,15 +1,36 @@
 "use client";
 
-import { useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { GripVertical, Maximize2, MessageSquarePlus, Minimize2, Minus, PanelLeft, PictureInPicture2, Sparkles } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
-import { useChat } from "./chat-context";
-import { ChatThread } from "./chat-panel";
-import { clampDock, clampPos, DOCK_MIN, resizeRect, type Edges, type Layout, type Rect } from "./geometry";
+import { useFeedbackSheet } from "../feedback-sheet";
+import { useChat, useViewport } from "./chat-context";
+import { ChatThread } from "./chat-thread";
+import {
+  clampDock,
+  clampPos,
+  DOCK_MIN,
+  PILL_FALLBACK,
+  pillPos,
+  resizeRect,
+  type Edges,
+  type Layout,
+  type Point,
+  type Rect,
+  type Size,
+} from "./geometry";
 
 const noSubscribe = () => () => {};
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
@@ -56,12 +77,13 @@ const HANDLES: { edges: Edges; className: string }[] = [
 ];
 
 /**
- * René as a window, in two states: the launcher pill (bottom left) and the open window, which the PO keeps docked on
- * the left (a full-height panel that pushes the page right, resizable from its right edge) or floating (moved by its
- * header anywhere on screen, resized from its edges and corners, « agrandir » for a large size); a bottom sheet on a
- * phone. Every move has a keyboard path (the move handle and the resize corner take the arrow keys). The thread
- * stays mounted in every state, so a turn keeps streaming and the scroll and draft stay. Esc stops a running answer
- * first, then reduces the window to its pill.
+ * René as a window, in two states: the launcher pill (bottom left until the PO drags it elsewhere) and the open
+ * window, which the PO keeps docked on the left (a full-height panel that pushes the page right, resizable from its
+ * right edge) or floating (moved by its header anywhere on screen, resized from its edges and corners, « agrandir »
+ * for a large size); a bottom sheet on a phone. Floating, the window grows out of the pill, placed from where the pill
+ * is (geometry.ts, `openFrom`), and shrinks back into it. Every move has a keyboard path (the pill, the move handle
+ * and the resize corner take the arrow keys). The thread stays mounted in every state, so a turn keeps streaming and
+ * the scroll and draft stay. Esc stops a running answer first, then reduces the window to its pill.
  */
 export function ChatWindow() {
   const chat = useChat();
@@ -69,9 +91,18 @@ export function ChatWindow() {
   const t = DICTIONARIES[locale];
   const [draft, setDraft] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [pillSize, setPillSize] = useState<Size>(PILL_FALLBACK); // measured by the pill, kept while the window shows
+  const sheetOpen = useFeedbackSheet()?.shown ?? false;
+  const view = useViewport();
   if (!chat) return null;
-  const { layout: where, assistant, prefs, setMode, setPrefs, root } = chat;
+  const { layout: where, assistant, prefs, setMode, setPrefs, root, closing, page, selection, setSelection } = chat;
   const shown = where.kind !== "launcher";
+
+  /** The pill's centre, in the window: where the window grows from when it opens and shrinks to when it closes. */
+  function pillOrigin(rect: Rect): string {
+    const pill = pillPos(prefs.pill, pillSize, view, sheetOpen);
+    return `${pill.x + pillSize.width / 2 - rect.x}px ${pill.y + pillSize.height / 2 - rect.y}px`;
+  }
 
   function onKeyDown(e: KeyboardEvent<HTMLElement>) {
     if (e.key !== "Escape") return;
@@ -160,17 +191,18 @@ export function ChatWindow() {
 
   return (
     <div ref={root} className="contents">
-      {where.kind === "launcher" && <Launcher t={t} />}
+      {where.kind === "launcher" && <Launcher t={t} size={pillSize} onSize={setPillSize} />}
       <section
         id="chat-window"
         aria-label={t.chat.title}
         hidden={!shown}
         onKeyDown={onKeyDown}
-        style={placement(where)}
+        style={{ ...placement(where), ...(where.kind === "window" ? { transformOrigin: pillOrigin(where) } : {}) }}
         className={cn(
           "fixed z-[60] flex-col overflow-hidden bg-background",
           shown ? "flex" : "hidden",
           where.kind === "bottom-sheet" && "inset-x-0 bottom-0 h-[85dvh] rounded-t-2xl border shadow-[0_-12px_40px_-12px_rgb(0_0_0/0.25)]",
+          where.kind === "window" && (closing ? "chat-pop-out pointer-events-none" : "chat-pop-in"),
           where.kind === "window" &&
             "rounded-2xl border shadow-[0_12px_40px_-12px_rgb(0_0_0/0.25),0_2px_6px_rgb(0_0_0/0.06)] dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.8),0_2px_6px_rgb(0_0_0/0.4)]",
           where.kind === "docked" && "bottom-0 left-0 border-r shadow-[4px_0_16px_-12px_rgb(0_0_0/0.2)]",
@@ -180,7 +212,16 @@ export function ChatWindow() {
         )}
       >
         <Header t={t} where={where} large={prefs.expanded} onNew={() => setDraft("")} onMove={startMove} onMoveKey={moveByKey} />
-        <ChatThread draft={draft} setDraft={setDraft} />
+        <ChatThread
+          assistant={assistant}
+          context={{ page, selection }}
+          draft={draft}
+          setDraft={setDraft}
+          onClearSelection={() => setSelection(null)}
+          announcement={chat.announcement}
+          composerRef={chat.composer}
+          frameKey={where.kind}
+        />
         {where.kind === "window" && (
           <>
             {HANDLES.map((h) => (
@@ -330,31 +371,90 @@ function useShortcut(): string | null {
   return useSyncExternalStore(noSubscribe, () => (isMac() ? "⌘K" : "Ctrl K"), () => null);
 }
 
+const DRAG_THRESHOLD = 4; // px a pointer travels before a press on the pill becomes a drag (a click opens it)
+
 /**
- * The reduced state: one pill, bottom left. Idle, it says « Demander à René » with its shortcut; while a turn
- * streams, « Réponse en cours… » with a pulsing violet dot; with an answer unread, « Nouvelle réponse » and a dot.
+ * The reduced state: one pill, bottom left until the PO drags it anywhere on screen (by the pill itself, or with the
+ * arrow keys once focused; kept on screen and left of an open feedback sheet). Idle, it says « Demander à René » with
+ * its shortcut; while a turn streams, « Réponse en cours… » with a pulsing violet dot; with an answer unread,
+ * « Nouvelle réponse » and a dot. A press that moves less than `DRAG_THRESHOLD` is a click: it opens the window.
  */
-function Launcher({ t }: { t: Dictionary }) {
+function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (size: Size) => void }) {
   const chat = useChat();
   const keys = useShortcut();
-  if (!chat) return null;
-  const { assistant, unread, setMode, launcher } = chat;
+  const sheetOpen = useFeedbackSheet()?.shown ?? false;
+  const view = useViewport();
+  const dragged = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const launcher = chat?.launcher;
+  useLayoutEffect(() => {
+    const el = launcher?.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => onSize({ width: el.offsetWidth, height: el.offsetHeight }));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [launcher, onSize]);
+  if (!chat || !launcher) return null;
+  const { assistant, unread, setMode, setPrefs, prefs } = chat;
   const running = assistant.running;
   const state = running ? t.chat.streaming : unread ? t.chat.unread : null;
   const label = running ? t.chat.launcherStreaming : unread ? t.chat.launcherUnread : t.chat.launcher;
+  // Never placed yet: the classes put it bottom left (as the server rendered it); placed, it is kept in view.
+  const at = prefs.pill ? pillPos(prefs.pill, size, view, sheetOpen) : null;
+  const moveTo = (to: Point, transient: boolean) =>
+    setPrefs({ pill: pillPos(to, size, view, sheetOpen) }, { transient });
+
+  function startDrag(e: PointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0) return;
+    const from = e.currentTarget.getBoundingClientRect();
+    dragged.current = false;
+    track(
+      e,
+      (dx, dy) => {
+        if (!dragged.current && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        dragged.current = true;
+        setDragging(true);
+        moveTo({ x: from.x + dx, y: from.y + dy }, true);
+      },
+      () => {
+        if (dragged.current) setPrefs({});
+        setDragging(false);
+      },
+    );
+  }
+
+  function moveByKey(e: KeyboardEvent<HTMLButtonElement>) {
+    const step = arrowStep(e);
+    if (!step) return;
+    e.preventDefault();
+    const from = e.currentTarget.getBoundingClientRect();
+    moveTo({ x: from.x + step[0], y: from.y + step[1] }, false);
+  }
+
   return (
     <button
       ref={launcher}
       type="button"
-      onClick={() => setMode("open")}
+      onPointerDown={startDrag}
+      onClick={() => {
+        if (dragged.current) dragged.current = false; // the end of a drag, not a click
+        else setMode("open");
+      }}
+      onKeyDown={moveByKey}
       aria-expanded={false}
       aria-controls="chat-window"
       aria-label={[t.chat.open, state].filter(Boolean).join(" · ")}
+      aria-describedby="chat-pill-hint"
       title={keys ? t.chat.shortcut(keys) : undefined}
+      style={at ? { left: at.x, top: at.y } : undefined}
       className={cn(
-        "fixed bottom-4 left-4 z-[60] inline-flex h-10 items-center gap-2 rounded-full border bg-background pr-3 pl-3.5 text-sm font-medium",
-        "shadow-[0_6px_20px_-8px_rgb(0_0_0/0.25)] transition-[box-shadow,transform] outline-none hover:-translate-y-px hover:shadow-[0_10px_24px_-8px_rgb(0_0_0/0.3)] dark:shadow-[0_8px_24px_-8px_rgb(0_0_0/0.8)]",
-        "focus-visible:ring-3 focus-visible:ring-ai/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+        "fixed z-[60] inline-flex h-10 touch-none items-center gap-2 rounded-full border bg-background pr-3 pl-3.5 text-sm font-medium select-none",
+        !at && "bottom-4 left-4",
+        "shadow-[0_6px_20px_-8px_rgb(0_0_0/0.25)] outline-none hover:shadow-[0_10px_24px_-8px_rgb(0_0_0/0.3)] dark:shadow-[0_8px_24px_-8px_rgb(0_0_0/0.8)]",
+        "focus-visible:ring-3 focus-visible:ring-ai/40",
+        dragging
+          ? "cursor-grabbing shadow-[0_14px_32px_-10px_rgb(0_0_0/0.35)]"
+          : "transition-[box-shadow,transform] hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0",
       )}
     >
       <Sparkles className="size-4 text-ai" aria-hidden />
@@ -364,6 +464,9 @@ function Launcher({ t }: { t: Dictionary }) {
       ) : (
         keys && <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">{keys}</kbd>
       )}
+      <span id="chat-pill-hint" className="sr-only">
+        {t.chat.pillMove}
+      </span>
     </button>
   );
 }

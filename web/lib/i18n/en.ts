@@ -783,6 +783,7 @@ export const en = {
     send: "Send",
     stop: "Stop the answer",
     hint: "Enter to send · Shift+Enter for a new line · Esc to stop or minimize",
+    hintFixed: "Enter to send · Shift+Enter for a new line · Esc to stop",
     replay: "Replay serves recorded answers: it cannot hold a conversation. Pick a model in",
     replayLink: "Settings",
     context: "Context",
@@ -813,6 +814,7 @@ export const en = {
     float: "Floating window",
     move: "Move the window (arrow keys)",
     resize: "Resize the window (arrow keys)",
+    pillMove: "Arrow keys move the pill",
     dockResize: "Panel width (arrow keys)",
     sending: "Sending…",
     phases: {

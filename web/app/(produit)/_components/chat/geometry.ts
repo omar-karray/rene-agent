@@ -3,7 +3,9 @@
  * pill (closed) and the window (open). Open, the window is either docked (a full-height panel on the left, below the
  * top bar, that pushes the page right) or floating (anywhere inside the viewport, moved by its header, resized from
  * its edges). Below 640 px it is a bottom sheet, never docked. The feedback sheet (right) never moves, shrinks or
- * hides it: the window sits above the sheet, the sheet above the page.
+ * hides the window: the window sits above the sheet, the sheet above the page. The pill is the PO's to place anywhere
+ * on screen, kept left of the sheet while it is open; a floating window opens from the pill (`openFrom`) and goes back
+ * into it, wherever the window was moved meanwhile.
  */
 
 export type ChatMode = "closed" | "open";
@@ -23,6 +25,8 @@ export type WindowPrefs = {
   expanded: boolean;
   largePos: Point | null;
   dockWidth: number;
+  /** Where the PO dragged the pill (its top-left; null: bottom left). The window does not move it. */
+  pill: Point | null;
 };
 
 export const MARGIN = 16; // the default distance from the viewport's edges
@@ -35,6 +39,8 @@ export const DOCK_DEFAULT = 400;
 export const DOCK_MIN = 360;
 export const DOCK_MAX_RATIO = 0.45;
 export const NARROW_MAX = 640; // below, an open window is a full-width bottom sheet (the `sm` breakpoint)
+export const SHEET_WIDTH = 576; // the feedback sheet's widest: `sm:max-w-xl`, 36rem (feedback-sheet.tsx)
+export const PILL_FALLBACK: Size = { width: 200, height: 40 }; // the pill's size until it is measured
 
 export const DEFAULT_PREFS: WindowPrefs = {
   mode: "closed",
@@ -44,6 +50,7 @@ export const DEFAULT_PREFS: WindowPrefs = {
   expanded: false,
   largePos: null,
   dockWidth: DOCK_DEFAULT,
+  pill: null,
 };
 
 export type Layout =
@@ -87,14 +94,60 @@ function defaultPos(size: Size, viewport: Viewport): Point {
   return { x: MARGIN, y: viewport.height - size.height - MARGIN };
 }
 
-/** The floating window's rectangle on this viewport, in its normal or its large size. */
-export function floatingRect(prefs: WindowPrefs, viewport: Viewport): Rect {
-  const wanted = prefs.expanded
+/** The floating window's size on this viewport, in its normal or its large size. */
+function floatingSize(prefs: WindowPrefs, expanded: boolean, viewport: Viewport): Size {
+  const wanted = expanded
     ? { width: EXPANDED_WIDTH, height: Math.round(viewport.height * EXPANDED_HEIGHT_RATIO) }
     : prefs.size;
-  const size = clampSize(wanted, viewport);
+  return clampSize(wanted, viewport);
+}
+
+/** The floating window's rectangle on this viewport, in its normal or its large size. */
+export function floatingRect(prefs: WindowPrefs, viewport: Viewport): Rect {
+  const size = floatingSize(prefs, prefs.expanded, viewport);
   const pos = (prefs.expanded ? prefs.largePos : prefs.pos) ?? defaultPos(size, viewport);
   return { ...clampPos(pos, size, viewport), ...size };
+}
+
+/**
+ * The pill's top-left on screen: where the PO put it (bottom left until then), wholly inside the viewport and, while
+ * the feedback sheet is open, left of it when there is room (on a narrow screen the sheet takes the whole width).
+ */
+export function pillPos(pill: Point | null, size: Size, viewport: Viewport, sheetOpen: boolean): Point {
+  const wanted = pill ?? { x: MARGIN, y: viewport.height - size.height - MARGIN };
+  const besideSheet = viewport.width - SHEET_WIDTH;
+  const room = sheetOpen && besideSheet >= size.width + 2 * EDGE ? besideSheet : viewport.width;
+  return clampPos(wanted, size, { width: room, height: viewport.height });
+}
+
+/**
+ * Where a window of this size opens from the pill. On each axis, the pill's place between the two edges (0 at the
+ * left or top, 1 at the right or bottom) picks the window's point that lands on the pill's same point: at the left
+ * edge the left edges meet, at the right edge the right edges meet, in between it is proportional. So the window
+ * grows from the pill toward the middle of the screen (pill bottom left → window's bottom left at the pill), then is
+ * kept on screen.
+ */
+export function openFrom(pill: Rect, size: Size, viewport: Viewport): Point {
+  const place = (start: number, length: number, room: number) =>
+    clamp((start - EDGE) / Math.max(1, room - length - 2 * EDGE), 0, 1);
+  const fx = place(pill.x, pill.width, viewport.width);
+  const fy = place(pill.y, pill.height, viewport.height);
+  const at = { x: pill.x + fx * (pill.width - size.width), y: pill.y + fy * (pill.height - size.height) };
+  const pos = clampPos(at, size, viewport);
+  return { x: Math.round(pos.x), y: Math.round(pos.y) };
+}
+
+/**
+ * The prefs of a floating window opening from the pill: its size kept (normal and large), both positions recomputed
+ * from where the pill is now. Moving the window afterwards changes them, never the pill.
+ */
+export function openedFrom(prefs: WindowPrefs, pill: Rect, viewport: Viewport): WindowPrefs {
+  return {
+    ...prefs,
+    mode: "open",
+    pos: openFrom(pill, floatingSize(prefs, false, viewport), viewport),
+    largePos: openFrom(pill, floatingSize(prefs, true, viewport), viewport),
+  };
 }
 
 /** `top`: the top bar's height, which the docked panel starts below. */
@@ -173,6 +226,7 @@ export function parsePrefs(raw: string | null, legacy: string | null = null): Wi
       expanded: value.expanded === true,
       largePos: readPoint(value.largePos),
       dockWidth: finite(value.dockWidth) ? value.dockWidth : DOCK_DEFAULT,
+      pill: readPoint(value.pill), // absent from a value stored before the pill could move: bottom left
     };
   }
   const old = parse(legacy);

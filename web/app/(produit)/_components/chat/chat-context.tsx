@@ -16,19 +16,34 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { useAssistant, type Assistant, type AssistantEvent, type Page, type Ref, type RefType } from "@/lib/assistant";
-import { DEFAULT_PREFS, layout, parsePrefs, type ChatMode, type Layout, type WindowPrefs } from "./geometry";
+import {
+  DEFAULT_PREFS,
+  layout,
+  NARROW_MAX,
+  openedFrom,
+  parsePrefs,
+  type ChatMode,
+  type Layout,
+  type Viewport,
+  type WindowPrefs,
+} from "./geometry";
 
 /*
  * The assistant's state (T7.5), held by the product layout: it outlives every page change, so a turn keeps
  * streaming while the PO moves around (window open or reduced to its pill, docked or floating), and the thread (its
  * id in localStorage) survives a reload. The window's mode, placement, size and position are the PO's, remembered
- * per browser (a versioned key; the first version's value is migrated once). The feedback sheet has no say in where
- * the window sits: they coexist, the window above the sheet.
+ * per browser (a versioned key; the first version's value is migrated once), and so is where the pill was dragged. A
+ * floating window opens from the pill, recomputed each time (geometry.ts, `openedFrom`), and shrinks back into it. The
+ * feedback sheet has no say in where the window sits: they coexist, the window above the sheet.
  */
 
 const THREAD_KEY = "po-copilot.chat-thread";
 const PREFS_KEY = "po-copilot.chat-window.v2";
 const LEGACY_PREFS_KEY = "po-copilot.chat-window"; // v1: open | minimised (a strip) | closed
+export const CLOSE_MS = 160; // the window shrinking into the pill: globals.css, `.chat-pop-out`
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const currentViewport = () => ({ width: window.innerWidth, height: window.innerHeight });
 
 type ChatApi = {
   assistant: Assistant;
@@ -36,6 +51,8 @@ type ChatApi = {
   /** Where the window sits now: launcher, floating window, docked panel or bottom sheet. */
   layout: Layout;
   setMode: (mode: ChatMode) => void;
+  /** The floating window is shrinking back into its pill (for `CLOSE_MS`), before the pill shows. */
+  closing: boolean;
   /**
    * Changes the PO's window prefs. `transient`: while a drag runs, the screen follows but nothing is stored; the
    * last call (without it) stores the result.
@@ -124,6 +141,13 @@ function subscribeViewport(listener: () => void) {
 }
 const viewportKey = () => `${window.innerWidth}x${window.innerHeight}`;
 
+/** The viewport, following resizes (the server assumes 1440 × 900). */
+export function useViewport(): Viewport {
+  const key = useSyncExternalStore(subscribeViewport, viewportKey, () => "1440x900");
+  const [width, height] = key.split("x").map(Number);
+  return useMemo(() => ({ width, height }), [width, height]);
+}
+
 /** The product top bar's height (layout.tsx, `data-product-header`): the docked panel starts below it. */
 const TOP_FALLBACK = 57;
 function useTopBarHeight(): number {
@@ -139,14 +163,14 @@ function useTopBarHeight(): number {
 }
 
 /** `[label](fb:12)` → "label": what a screen reader hears of an answer. */
-function spoken(text: string): string {
+export function spoken(text: string): string {
   return text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
 }
 
 export function ChatProvider({ children }: { children: ReactNode }) {
   // The server renders the launcher; the stored prefs take over once hydrated.
   const prefs = useSyncExternalStore(subscribePrefs, readPrefs, () => DEFAULT_PREFS);
-  const viewport = useSyncExternalStore(subscribeViewport, viewportKey, () => "1440x900");
+  const viewport = useViewport();
   const top = useTopBarHeight();
   const [unread, setUnread] = useState(false);
   const [selection, setSelection] = useState<Ref | null>(null);
@@ -156,8 +180,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const composer = useRef<HTMLTextAreaElement>(null);
   const page = pageOf(usePathname());
 
-  const [vw, vh] = viewport.split("x").map(Number);
-  const where = useMemo(() => layout(prefs, { width: vw, height: vh }, top), [prefs, vw, vh, top]);
+  const where = useMemo(() => layout(prefs, viewport, top), [prefs, viewport, top]);
 
   // A selection belongs to its page. Adjusted while rendering, not in an effect: no frame shows the old one.
   const [selectionPage, setSelectionPage] = useState(page);
@@ -175,11 +198,35 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // Focus follows the PO's own moves (not a reload): the composer when opened, the pill when reduced.
   const focusNext = useRef<ChatMode | null>(null);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<number | null>(null);
   const setMode = useCallback((mode: ChatMode) => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+      setClosing(false);
+    }
     focusNext.current = mode;
-    writePrefs({ ...readPrefs(), mode });
-    if (mode === "open") setUnread(false);
+    const current = readPrefs();
+    const floating = current.placement === "floating" && window.innerWidth >= NARROW_MAX;
+    if (mode === "open") {
+      // Floating, the window opens from where the pill is now (measured: its text sets its width).
+      const pill = launcher.current?.getBoundingClientRect();
+      const fromPill = floating && current.mode === "closed" && pill;
+      writePrefs(fromPill ? openedFrom(current, pill, currentViewport()) : { ...current, mode });
+      setUnread(false);
+    } else if (floating && current.mode === "open" && !reducedMotion()) {
+      setClosing(true); // the window shrinks into the pill, then the pill shows
+      closeTimer.current = window.setTimeout(() => {
+        closeTimer.current = null;
+        setClosing(false);
+        writePrefs({ ...readPrefs(), mode: "closed" });
+      }, CLOSE_MS);
+    } else {
+      writePrefs({ ...current, mode });
+    }
   }, []);
+  useEffect(() => () => window.clearTimeout(closeTimer.current ?? undefined), []);
   useEffect(() => {
     const wanted = focusNext.current;
     if (wanted === null || wanted !== prefs.mode) return;
@@ -217,6 +264,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       prefs,
       layout: where,
       setMode,
+      closing,
       setPrefs,
       yieldToPage,
       unread,
@@ -228,7 +276,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       launcher,
       composer,
     }),
-    [assistant, prefs, where, setMode, setPrefs, yieldToPage, unread, page, selection, announcement],
+    [assistant, prefs, where, setMode, closing, setPrefs, yieldToPage, unread, page, selection, announcement],
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }

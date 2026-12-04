@@ -54,6 +54,8 @@ type SheetApi = {
   /** One level down from the open view (« Revenir » goes back to it); a fresh sheet when none is open. */
   push: (view: SheetView) => void;
   openFeedback: (id: number) => void;
+  /** A sheet is open: René's pill keeps to its left. */
+  shown: boolean;
 };
 
 const SheetContext = createContext<SheetApi | null>(null);
@@ -69,8 +71,10 @@ export function useFeedbackSheet(): SheetApi | null {
 
 export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SheetState>(null);
+  const shown = state !== null;
   const api = useMemo<SheetApi>(
     () => ({
+      shown,
       open: (view) => setState({ view, parent: null }),
       push: (view) => setState((current) => ({ view, parent: current?.view ?? null })),
       // From a list or a panel: one level down, « Revenir » goes back. From the page: a fresh sheet.
@@ -80,13 +84,12 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
           parent: current && current.view.kind !== "feedback" ? current.view : null,
         })),
     }),
-    [],
+    [shown],
   );
   const back = useCallback(
     () => setState((current) => (current?.parent ? { view: current.parent, parent: null } : current)),
     [],
   );
-  const open = state !== null;
   const chat = useChat();
   const chatRoot = chat?.root;
   const inChat = (target: EventTarget | null) => isInside(chatRoot, target);
@@ -105,13 +108,13 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
   return (
     <SheetContext.Provider value={api}>
       {children}
-      {open && (
+      {shown && (
         <div
           aria-hidden
           className="fixed inset-0 z-50 bg-black/10 duration-100 dark:bg-black/50 animate-in fade-in-0 supports-backdrop-filter:backdrop-blur-xs"
         />
       )}
-      <Sheet open={open} onOpenChange={(next) => !next && setState(null)} modal={false}>
+      <Sheet open={shown} onOpenChange={(next) => !next && setState(null)} modal={false}>
         <SheetContent
           side="right"
           showCloseButton={false}

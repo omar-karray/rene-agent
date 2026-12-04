@@ -1,12 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { api, type CallView } from "../_lib/api";
+import { ModelChip } from "../_components/ai";
+import { PromptLink } from "../_components/prompt-link";
 import { QueryError } from "../_components/status";
 
 const PAGE = 20;
@@ -20,6 +23,7 @@ function pretty(text: string): string {
   }
 }
 
+/** A text as sent or as answered. `ai`: the model wrote it (René's violet accent); `error`: the call failed. */
 function Block({
   title,
   text,
@@ -27,17 +31,25 @@ function Block({
 }: {
   title: string;
   text: string;
-  tone?: "error";
+  tone?: "error" | "ai";
 }) {
   return (
     <div className="space-y-1">
-      <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+      <div
+        className={cn(
+          "flex items-center gap-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase",
+          tone === "ai" && "text-ai",
+        )}
+      >
+        {tone === "ai" && <Sparkles className="size-3" aria-hidden />}
         {title}
       </div>
       <pre
-        className={`max-h-80 overflow-auto rounded-md border bg-background p-2 text-[11px] leading-relaxed whitespace-pre-wrap ${
-          tone === "error" ? "border-bad-line text-bad" : ""
-        }`}
+        className={cn(
+          "scroll-thin max-h-80 overflow-auto rounded-md border bg-background p-2 text-[11px] leading-relaxed whitespace-pre-wrap",
+          tone === "error" && "border-bad-line text-bad",
+          tone === "ai" && "border-ai/25 border-l-2 border-l-ai/50",
+        )}
       >
         {text}
       </pre>
@@ -49,8 +61,8 @@ function Block({
 function SystemPrompt({ sha }: { sha: string }) {
   const [open, setOpen] = useState(false);
   const prompt = useQuery({
-    queryKey: ["prompt", sha],
-    queryFn: () => api.prompt(sha),
+    queryKey: ["system-prompt", sha],
+    queryFn: () => api.systemPrompt(sha),
     enabled: open,
   });
   return (
@@ -79,43 +91,59 @@ function SystemPrompt({ sha }: { sha: string }) {
   );
 }
 
+const RETRY_PROMPT = "retry_invalid_output";
+
+/**
+ * A retry carries the retry prompt, which the API names since TC.8 (the chat's calls carry several messages, so their
+ * count alone misread them); an API without `prompts` falls back to the old sign, a second message.
+ */
+function isRetry(call: CallView): boolean {
+  return call.prompts ? call.prompts.includes(RETRY_PROMPT) : call.messages.length > 1;
+}
+
 function CallRow({ call }: { call: CallView }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="rounded-md border bg-background">
-      <button
-        type="button"
-        className="flex w-full items-center gap-3 px-3 py-2 text-left text-xs hover:bg-muted/50"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-      >
-        {open ? (
-          <ChevronDown className="size-3.5" />
-        ) : (
-          <ChevronRight className="size-3.5" />
-        )}
-        <span className="font-mono tabular-nums">#{call.seq}</span>
-        <span className="tabular-nums">{call.seconds.toFixed(2)} s</span>
-        {call.input_tokens !== null && (
-          <span className="text-muted-foreground tabular-nums">
-            {call.input_tokens} → {call.output_tokens} tokens
+      <div className="flex items-center hover:bg-muted/50">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left text-xs"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+        >
+          {open ? (
+            <ChevronDown className="size-3.5" />
+          ) : (
+            <ChevronRight className="size-3.5" />
+          )}
+          <span className="font-mono tabular-nums">#{call.seq}</span>
+          <span className="tabular-nums">{call.seconds.toFixed(2)} s</span>
+          {call.input_tokens !== null && (
+            <span className="text-muted-foreground tabular-nums">
+              {call.input_tokens} → {call.output_tokens} tokens
+            </span>
+          )}
+          {call.error && (
+            <Badge variant="destructive" className="text-[10px]">
+              error
+            </Badge>
+          )}
+          {isRetry(call) && (
+            <Badge variant="secondary" className="text-[10px]">
+              retry
+            </Badge>
+          )}
+          {call.model && <ModelChip provider={null} model={call.model} className="ml-auto" />}
+        </button>
+        {call.prompts && call.prompts.length > 0 && (
+          <span className="flex shrink-0 items-center gap-1 pr-3" aria-label="Prompts this call used">
+            {call.prompts.map((name) => (
+              <PromptLink key={name} name={name} />
+            ))}
           </span>
         )}
-        {call.error && (
-          <Badge variant="destructive" className="text-[10px]">
-            error
-          </Badge>
-        )}
-        {/* our graphs send one user message per call: a second one is the retry prompt (LLMClient) */}
-        {call.messages.length > 1 && (
-          <Badge variant="secondary" className="text-[10px]">
-            retry
-          </Badge>
-        )}
-        <span className="ml-auto truncate text-muted-foreground">
-          {call.model}
-        </span>
-      </button>
+      </div>
       {open && (
         <div className="space-y-3 border-t px-3 py-3">
           {call.system_sha && <SystemPrompt sha={call.system_sha} />}
@@ -125,7 +153,7 @@ function CallRow({ call }: { call: CallView }) {
           {call.error ? (
             <Block title="error" text={call.error} tone="error" />
           ) : (
-            <Block title="answer" text={pretty(call.response ?? "")} />
+            <Block title="answer · written by the model" text={pretty(call.response ?? "")} tone="ai" />
           )}
         </div>
       )}

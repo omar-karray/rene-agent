@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { GraphsAndRuns } from "./graphs-runs";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Graphs & runs · Console" };
-
+/** The old « Graphs & runs » address (TC.3): the page is now Runs (TC.6), its graphs in the Graphs tab. */
 export default function GraphsPage() {
-  return <GraphsAndRuns />;
+  redirect("/console/runs?tab=graphs");
 }
