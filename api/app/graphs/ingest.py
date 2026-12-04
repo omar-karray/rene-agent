@@ -17,8 +17,10 @@
   written by the team (`ingest_normalize`), and duplicates.
 
 Dependencies come in the run's context (`IngestContext`), so tests run the same graph on in-memory fakes.
-`run_ingest` wraps a run in a `run` row: started, then finished with the stats (left unfinished if the run
-crashes). `python -m app.graphs.ingest` (`make ingest`) and `POST /ingest/run` both call it.
+`run_ingest` wraps a run in a `run` row: started, then finished with the stats, or with the error if the run
+crashes. `python -m app.graphs.ingest` (`make ingest`) and `POST /ingest/run` both call it; the API runs it in
+the background and publishes its live trace (`graphs/trace.py`) like analyze and prioritize, ending with the
+per-channel report in the `done` event.
 """
 
 import asyncio
@@ -34,6 +36,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Self, TypedDict, assert_never
 
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -57,6 +61,7 @@ from app.graphs.ingest_normalize import (
 )
 from app.graphs.ingest_store import IngestStore, SqlIngestStore
 from app.graphs.recorder import StepRecorder
+from app.graphs.trace import TraceHandler, TraceHub
 
 log = logging.getLogger(__name__)
 
@@ -337,12 +342,40 @@ def build_graph() -> StateGraph[IngestState, IngestContext, IngestState, IngestS
 GRAPH = build_graph().compile(name="ingest")
 
 
-async def run_ingest(context: IngestContext) -> IngestReport:
-    """One ingest run, recorded in the `run` table."""
+async def run_ingest(
+    context: IngestContext,
+    *,
+    trace: TraceHub | None = None,
+    on_started: Callable[[int], None] | None = None,
+) -> IngestReport:
+    """One ingest run, recorded in the `run` table.
+
+    `trace`: publish the run live (`/runs/{id}/trace`), names and numbers only, ending with the report;
+    `on_started`: told the run id once its row exists (the API answers `POST /ingest/run` with it at once).
+    """
     run_id = await context.store.start_run("ingest", context.clock())
-    started = time.perf_counter()
     recorder = StepRecorder()
-    state = await GRAPH.ainvoke({"stats": {}}, {"callbacks": [recorder]}, context=context)
+    callbacks: list[BaseCallbackHandler] = [recorder]
+    if trace is not None:
+        trace.open(run_id)
+        callbacks.append(TraceHandler(run_id, trace))
+        await trace.publish(run_id, {"type": "run", "run_id": run_id, "graph": "ingest"})
+    if on_started is not None:
+        on_started(run_id)
+    config: RunnableConfig = {"callbacks": callbacks}
+    started = time.perf_counter()
+
+    def steps() -> list[dict[str, object]]:
+        return [step.model_dump() for step in recorder.steps()]
+
+    try:
+        state = await GRAPH.ainvoke({"stats": {}}, config, context=context)
+    except Exception as e:
+        error = f"{type(e).__name__}: {e}"[:500]
+        if trace is not None:  # first: a follower is never left waiting, even if the database is what failed
+            await trace.publish(run_id, {"type": "error", "detail": error}, last=True)
+        await context.store.finish_run(run_id, context.clock(), {"error": error, "steps": steps()})
+        raise
     stats: Stats = state.get("stats", {})
     channels = {c: stats.get(c, ChannelStats()) for c in CHANNELS}
     report = IngestReport(
@@ -351,10 +384,10 @@ async def run_ingest(context: IngestContext) -> IngestReport:
         total=sum(channels.values(), ChannelStats()),
         seconds=round(time.perf_counter() - started, 2),
     )
-    run_stats = report.model_dump(mode="json", exclude={"run_id"}, exclude_none=True) | {
-        "steps": [step.model_dump() for step in recorder.steps()]
-    }
+    run_stats = report.model_dump(mode="json", exclude={"run_id"}, exclude_none=True) | {"steps": steps()}
     await context.store.finish_run(run_id, context.clock(), run_stats)
+    if trace is not None:
+        await trace.publish(run_id, {"type": "done", "report": report.model_dump(mode="json")}, last=True)
     return report
 
 

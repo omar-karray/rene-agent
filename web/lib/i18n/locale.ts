@@ -81,3 +81,10 @@ export function formatDateTime(iso: string | null, locale: Locale, timeZone?: st
 export function formatNumber(value: number, locale: Locale, digits = 1): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: digits }).format(value);
 }
+
+/** A run's duration: 0.4 → "400 ms"; 12.3 → "12,3 s" (fr) or "12.3 s" (en); 135 → "2 min 15 s". */
+export function formatDuration(seconds: number, locale: Locale): string {
+  if (seconds < 60) return formatLatency(seconds * 1000, locale);
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)} min ${String(whole % 60).padStart(2, "0")} s`;
+}

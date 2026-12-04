@@ -1,6 +1,6 @@
 ---
 title: Jeu de données Cadenza
-description: Une entreprise fictive complète et 273 retours clients générés à partir d'une spécification, avec des étiquettes vraies par construction.
+description: Une entreprise fictive complète et 316 retours clients générés à partir d'une spécification, en deux vagues, avec des étiquettes vraies par construction.
 ---
 
 Il n'existe pas de données fournies : nous constituons nous-mêmes les exemples. Le jeu de données est donc à la fois
@@ -10,19 +10,19 @@ tout est généré à partir de lui, les étiquettes sont vraies par constructio
 ## Cadenza, une entreprise fictive
 
 Cadenza SAS édite un SaaS de gestion de projet. Son backlog vit dans Plane, sa PO s'appelle Camille. Tout est fictif :
-les noms de sociétés inventés ont été vérifiés par recherche web, et cinq ont été changés (le nom de l'entreprise
-elle-même et quatre comptes) parce qu'une vraie entreprise les portait. Les adresses e-mail sont toutes en `.test`, un domaine réservé qui n'existe
+les noms de sociétés inventés ont été vérifiés par recherche web, et sept ont été changés (le nom de l'entreprise
+elle-même et six comptes) parce qu'une vraie entreprise les portait ou en était trop proche. Les adresses e-mail sont toutes en `.test`, un domaine réservé qui n'existe
 pas.
 
 | Élément du canon | Contenu |
 |---|---|
 | Entreprise | Équipe interne, offres et prix, seuils de segments, historique des versions, glossaire |
-| Produit | 13 modules, chacun « disponible », « partiel » ou « absent », avec ses limites connues |
+| Produit | 14 modules, chacun « disponible », « partiel » ou « absent », avec ses limites connues |
 | Personas | 6 personas clients : objectifs, frustrations, vocabulaire, canaux, ton |
 | Stratégie | Vision, OKR du premier semestre 2027, deux lentilles (« Croissance enterprise », « Rétention SMB »), capacité de sprint |
-| Comptes | 40 comptes clients (6 enterprise, 12 mid-market, 22 PME), de secteurs variés : fintech, studio de jeu vidéo, fabricant de synthétiseurs, doublage, secteur public… |
-| Backlog | 25 éléments existants, dont 5 **stories de référence** estimées à 2, 3, 5, 8 et 13 points avec leurs critères d'acceptation |
-| Wiki produit | 30 pages en français : vision, modules, PRD, notes de version, support |
+| Comptes | 43 comptes clients (6 enterprise, 14 mid-market, 23 PME), de secteurs variés : fintech, studio de jeu vidéo, fabricant de synthétiseurs, doublage, secteur public, électronique, inspection d'ouvrages d'art… |
+| Backlog | 27 éléments existants, dont 5 **stories de référence** estimées à 2, 3, 5, 8 et 13 points avec leurs critères d'acceptation |
+| Wiki produit | 31 pages en français : vision, modules, PRD, notes de version, support |
 
 Ce wiki se parcourt aussi comme un site à part, [**Cadenza · Wiki interne**](https://cadenza-wiki.ok-demo.workers.dev/),
 construit directement à partir des mêmes fichiers, derrière un contrôle d'accès, avec la mention « entreprise
@@ -40,11 +40,11 @@ canon (entreprise, produit, personas, stratégie, comptes, backlog)
 spécification du scénario : signaux plantés, thèmes organiques, bruit
    │  expansion par le code, déterministe (graine fixe)
    ▼
-273 « emplacements » : qui écrit, par quel canal, quel jour, sur quoi, avec quel ton
+316 « emplacements » : qui écrit, par quel canal, quel jour, sur quoi, avec quel ton
    │                                  └──▶ étiquettes de référence, dérivées 1 pour 1
    │  rédaction : le modèle n'écrit que le texte français, dans un format imposé
    ▼
-273 retours figés, puis relus un par un par un humain
+316 retours figés, puis relus un par un par un humain
 ```
 
 Pourquoi ce détour plutôt qu'une pile d'exemples écrits à la main :
@@ -75,13 +75,36 @@ S'y ajoutent six thèmes « organiques » plus subtils : journal d'audit, suivi 
 PDF), hébergement des données en Europe, champs personnalisés. Un dernier thème, le mode hors ligne sur mobile, est
 gardé hors des données figées : il est **injecté en direct** pendant la démo.
 
-| Canal | Retours |
-|---|---|
-| E-mails | 98 |
-| Tickets Intake | 79 |
-| Commentaires Plane | 45 |
-| Commentaires in-app | 51 |
-| **Total** | **273** |
+## La seconde vague
+
+Une seconde vague, ajoutée ensuite, couvre ce que Cadenza a livré dans les versions 4.10 à 4.12 : l'API publique avec
+ses jetons et ses webhooks, un serveur MCP par lequel les assistants IA des clients consultent et mettent à jour leurs
+projets, l'application iPad, l'import depuis Jira et Asana, les e-mails d'invitation, et les hébergeurs de code autres
+que GitHub. Elle ajoute sept thèmes et 43 retours, venus de trois nouveaux comptes et de comptes existants. Parmi les
+nouveaux comptes : un fabricant de cartes électroniques dont l'autorouteur par IA (un produit fictif, inventé pour le
+jeu de données) pilote Cadenza par l'API, et une société d'inspection d'ouvrages d'art dont les techniciens joignent
+des photos depuis l'iPad.
+
+- **Les bugs** (webhooks perdus, photos qui ne s'envoient pas, invitations jamais reçues, actions MCP qui tournent
+  mal) restent hors du score.
+- **Les demandes** (jetons d'API aux droits limités, import Jira plus complet) sont à rattacher à deux nouveaux
+  éléments du backlog.
+- **Bitbucket, Azure DevOps et Gitea** forment une demande nouvelle, distincte de GitLab.
+- **Aucun de ces thèmes ne fait de pic.**
+
+Les nouveaux retours prennent les identifiants suivants, après les 273 existants. Un script vérifie que ces 273
+premiers retours, leurs textes et leurs étiquettes restent identiques à l'octet près, si bien que les évaluations déjà
+faites gardent leur sens.
+
+## Volumes par canal
+
+| Canal | Vague 1 | Vague 2 | Total |
+|---|---|---|---|
+| E-mails | 98 | 13 | 111 |
+| Tickets Intake | 79 | 15 | 94 |
+| Commentaires Plane | 45 | 5 | 50 |
+| Commentaires in-app | 51 | 10 | 61 |
+| **Total** | **273** | **43** | **316** |
 
 Le code vérifie que **seul** l'export PDF du Gantt déclenche un pic : un pic accidentel ailleurs fausserait la démo.
 
@@ -92,7 +115,7 @@ automatiques passent sur tout le jeu : pas de fuite d'un thème vers un autre, a
 l'injection, aucune URL, aucun téléphone, aucune adresse e-mail dans les textes, aucun doublon, chaque texte dans sa
 fourchette de longueur.
 
-Trois modèles (local, Mistral Small, Mistral Medium) se sont trompés sur **les mêmes cinq retours**. Ce désaccord a été
+Sur la première vague, trois modèles (local, Mistral Small, Mistral Medium) se sont trompés sur **les mêmes cinq retours**. Ce désaccord a été
 traité comme un indice, pas comme une vérité : chaque cas a été tranché comme le ferait un PO attentif. Dans quatre
 cas, c'était le **texte** ou le fait de départ qui était ambigu (une exigence d'hébergement formulée comme une simple
 question, par exemple) : la consigne et les textes ont été corrigés. Dans le cinquième, l'étiquette a été gardée :
@@ -104,7 +127,9 @@ secteur, persona, élément commenté), et une passe de réparation déterminist
 emplacements. Aucune étiquette n'a changé.
 
 :::note[En cours]
-La relecture humaine de chacun des 273 textes est en cours. Son bilan (textes corrigés, rejetés) sera publié ici.
+La relecture humaine de chacun des 273 textes de la première vague est en cours. Son bilan (textes corrigés, rejetés)
+sera publié ici. Les 43 textes de la seconde vague ont été rédigés par des agents et relus par Claude ; la relecture
+humaine reste à faire.
 :::
 
 ## Le chargement dans les outils
@@ -114,9 +139,9 @@ La relecture humaine de chacun des 273 textes est en cours. Son bilan (textes co
 
 | Outil | Ce qui y est déposé |
 |---|---|
-| Plane, projet « Cadenza » (CAD) | Les 25 éléments du backlog (stories rédigées, critères d'acceptation, estimations), les 79 tickets Intake, les 45 commentaires sous l'élément qu'ils concernent |
-| Mailpit | Les 98 e-mails envoyés en SMTP à la boîte support, avec leur date d'origine |
-| Stockage | Les 51 commentaires in-app, un fichier JSON chacun, comme le widget les déposerait |
+| Plane, projet « Cadenza » (CAD) | Les 27 éléments du backlog (stories rédigées, critères d'acceptation, estimations), les 94 tickets Intake, les 50 commentaires sous l'élément qu'ils concernent |
+| Mailpit | Les 111 e-mails envoyés en SMTP à la boîte support, avec leur date d'origine |
+| Stockage | Les 61 commentaires in-app, un fichier JSON chacun, comme le widget les déposerait |
 
 - **Relancer ne crée rien** : chaque élément est reconnu par une référence stable (référence externe dans Plane,
   `Message-ID` pour un e-mail, nom de fichier pour un dépôt). Un second passage répond « 0 créé ».
@@ -128,4 +153,4 @@ La relecture humaine de chacun des 273 textes est en cours. Son bilan (textes co
   transfère un e-mail. Plane affiche la date du chargement ; l'ingestion relit cette ligne et garde la vraie date
   dans notre base.
 
-Mesuré sur la stack : le premier chargement prend une dizaine de secondes ; le second, une seconde, sans rien créer.
+Mesuré sur la stack avec les 273 premiers retours : le premier chargement prend une dizaine de secondes ; le second, une seconde, sans rien créer.

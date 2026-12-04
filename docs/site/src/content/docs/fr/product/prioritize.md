@@ -131,6 +131,33 @@ sur 40 quand le SSO, proposé en *Must* pour 13 points, ne tenait plus. En plaç
 - Une **lentille stratégique** repondère les segments : *Croissance enterprise* (grands comptes × 1,6, TPE / PME × 0,8)
   ou *Rétention SMB* (TPE / PME × 1,5, grands comptes × 0,8).
 
+## Comment la lancer
+
+- **Depuis l'écran** : Priorisation → « Relancer l'analyse des priorités ». Une carte suit le passage en direct,
+  dans les mots du PO : « Collecte des demandes ✓ → Évaluation de l'impact 12/24 → Proposition MoSCoW → Calcul du
+  classement → Explications 8/24 → Enregistrement », avec une barre de progression, le nombre d'appels au modèle et
+  le temps écoulé. Les trois étapes du modèle comptent les demandes : un appel au modèle chacune, deux quand une
+  réponse est refusée et redemandée, si bien qu'un compteur peut atteindre son total un instant avant le ✓ de
+  l'étape. À la fin du passage, le classement se recharge tout seul ; un passage en échec affiche son erreur et
+  laisse le classement précédent en place ; un passage arrêté parce que le modèle ne répond plus n'enregistre rien,
+  et le dit.
+- **Quitter ou recharger la page ne perd pas le passage.** Au chargement, l'écran demande à l'API si un passage de
+  priorisation est en cours (`GET /prioritize/run`) ; si oui, il le reprend et le suit jusqu'au bout, y compris un
+  passage lancé depuis la console développeur.
+- **Un passage refusé dit pourquoi.** Si une priorisation tourne déjà, l'écran le dit et suit ce passage ; si une
+  analyse des retours est en cours, il demande de relancer une fois l'analyse terminée.
+- **En ligne de commande** :
+  `docker compose exec copilot-api python -m app.graphs.prioritize --run`. `--dry-run` classe sans enregistrer,
+  `--list` liste les candidates sans appel au modèle, `--lens croissance_enterprise` ou `--lens retention_smb`
+  pondère les segments.
+- Un passage prend environ 140 s sur le modèle local pour 17 demandes.
+- Le bouton (via l'API) refuse de lancer un passage pendant qu'une autre priorisation ou une analyse tourne : les deux utilisent l'unique
+  modèle local, et une analyse change les demandes à juger. La ligne de commande ne vérifie pas : attendez la fin de
+  l'analyse.
+- Ensuite, les corrections du PO reclassent aussitôt, sans appel au modèle.
+
+La place de cette étape dans toute la chaîne : [le pipeline, étape par étape](/fr/product/pipeline/).
+
 ## Cas piégés, couverts par les tests
 
 Ces cas sont vérifiés sur les étiquettes de référence du jeu de données, pas seulement sur des exemples inventés :

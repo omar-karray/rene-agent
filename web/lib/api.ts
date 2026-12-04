@@ -6,6 +6,7 @@ import { parseHealth, type HealthReport, type LlmHealth } from "./health";
 import type {
   Feature,
   Ranking,
+  RunStatus,
   ScorePatch,
   StoryAction,
   StoryOutcome,
@@ -76,8 +77,10 @@ export const api = {
 
   /** The current ranking under a lens (none: plain account count). */
   ranking: (lens: string | null) => request<Ranking>(`/prioritize${lensQuery(lens)}`),
-  /** Starts a prioritize run (model calls): 202 with its id, 409 while one runs. */
+  /** Starts a prioritize run (model calls): 202 with its id, 409 while it or an analysis runs. */
   runPrioritize: () => request<{ run_id: number }>("/prioritize/run", { method: "POST" }),
+  /** The last prioritize run and whether it still runs: follow it at `/runs/{run_id}/trace`. */
+  prioritizeStatus: () => request<RunStatus>("/prioritize/run"),
   /** The PO's override of one request; answers the whole new ranking under the same lens. */
   overrideScore: (featureId: number, patch: ScorePatch, lens: string | null) =>
     request<Ranking>(`/features/${featureId}/score${lensQuery(lens)}`, jsonBody("PATCH", patch)),

@@ -25,34 +25,29 @@ import {
 } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "../_components/error-note";
+import { PrioritizeProgress, usePrioritizeRun } from "./prioritize-run";
 
 const NO_LENS = "none"; // Radix Select needs a non-empty value
 const MODEL = "model"; // "the model's value": no PO override for that field
-const POLL_MS = 10_000; // while a run started here has not produced its ranking yet
 const COLUMNS = 11; // the table's columns, for the detail row
 
-/** Priorisation, bare (T7.0): the ranking, a lens, a re-run, and the PO's overrides inline. */
+/**
+ * Priorisation, bare (T7.0): the ranking, a lens, a re-run followed live, and the PO's overrides inline. The re-run's
+ * trace says when it ends, so the ranking is reloaded then: no polling.
+ */
 export function RankingTable() {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
-  const queryClient = useQueryClient();
   const [lens, setLens] = useState<string | null>(null);
-  const [pendingRun, setPendingRun] = useState<number | null>(null);
 
-  const ranking = useQuery({
-    queryKey: ["ranking", lens],
-    queryFn: () => api.ranking(lens),
-    // A run goes on in the background for minutes: follow it until its judgments are the ones shown.
-    refetchInterval: (query) => (pendingRun !== null && (query.state.data?.run_id ?? 0) < pendingRun ? POLL_MS : false),
-  });
-  const run = useMutation({
-    mutationFn: api.runPrioritize,
-    onSuccess: ({ run_id }) => {
-      setPendingRun(run_id);
-      void queryClient.invalidateQueries({ queryKey: ["ranking"] });
-    },
-  });
-  const done = pendingRun !== null && (ranking.data?.run_id ?? 0) >= pendingRun;
+  const ranking = useQuery({ queryKey: ["ranking", lens], queryFn: () => api.ranking(lens) });
+  const run = usePrioritizeRun();
+  const conflictMessage =
+    run.conflict === "prioritize"
+      ? t.ranking.runConflictPrioritize
+      : run.conflict === "analysis"
+        ? t.ranking.runConflictAnalysis
+        : t.ranking.runConflict;
 
   return (
     <div className="flex flex-col gap-6">
@@ -79,7 +74,7 @@ export function RankingTable() {
           </Select>
         </label>
         <div className="flex flex-col gap-1">
-          <Button onClick={() => run.mutate()} disabled={run.isPending || (pendingRun !== null && !done)}>
+          <Button onClick={() => run.start.mutate()} disabled={run.start.isPending || run.running}>
             <Play />
             {t.ranking.run}
           </Button>
@@ -91,11 +86,16 @@ export function RankingTable() {
         <p className="pb-1.5 text-xs text-muted-foreground">{t.ranking.runHint}</p>
       </div>
 
-      {run.isError && <ErrorNote error={run.error} byStatus={{ 409: t.ranking.runConflict }} tone="warn" />}
-      {pendingRun !== null && !done && (
-        <p className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
-          {t.ranking.runStarted(pendingRun)}
-        </p>
+      {run.start.isError && <ErrorNote error={run.start.error} byStatus={{ 409: conflictMessage }} tone="warn" />}
+      {run.runId !== null && (
+        <PrioritizeProgress
+          runId={run.runId}
+          summary={run.summary}
+          elapsed={run.elapsed}
+          lost={run.lost}
+          locale={locale}
+          t={t}
+        />
       )}
 
       {ranking.isPending ? (

@@ -1,0 +1,77 @@
+---
+title: Demo state
+description: One command saves the state of the whole stack, one command brings it back in about 35 seconds.
+---
+
+A demo of PO Copilot goes through runs that change data: an analysis creates themes, a prioritization saves scores,
+an approved story lands in Plane. After a rehearsal, nothing is where the script expects it. Two commands solve this:
+
+```bash
+make demo-bake    # save the current state of the stack as the "golden" demo state
+make demo-reset   # bring it back, then print the time it took and a health summary
+```
+
+The plan sets the bar: a reset in **under 3 minutes**, because it runs one hour before the demo, and the demo script
+must run three times in a row from it without a manual fix.
+
+## What is saved
+
+| Part | How | Why this way |
+|---|---|---|
+| PO Copilot's database (feedback, themes, runs, scores, stories, the log of model calls, LangGraph's checkpoints) | `pg_dump`, restored by dropping and recreating the database, then `pg_restore` | A restore never merges: a table or a row created after the bake does not survive |
+| Plane's database (its own Postgres 15: projects, work items, intake, comments, the API key and the webhook PO Copilot uses) | Same | Plane runs its migrations at startup; restoring the same version's dump keeps them in step |
+| Mailpit's messages | Copy of its volume (one SQLite file) | Mailpit has no import; a file copy is exact and takes 0.2 s |
+| Storage: the `po-copilot` bucket, Plane's `uploads` bucket, and the `local` backend's folder | Copy of the silo volume and of the local folder | Copying silo's volume saves both buckets at once, so Plane's attachments always match its database |
+| The demo clock (`DEMO_NOW`) | Recorded in the bake | See below |
+
+Plane's cache (valkey) is not saved: a reset empties it and restarts the services that use it. Plane's task queue
+(rabbitmq) is emptied too, so a webhook queued after the bake cannot fire into the restored state.
+
+## How a reset works
+
+1. **Checks, before touching anything.** A bake exists and every file matches its checksum; the services run the same
+   images as at bake time (a Postgres or Plane upgrade would make the dumps incompatible); `DEMO_NOW` is the same; no
+   graph run is in progress. Any failure stops the reset with the fix to apply, and nothing has been stopped.
+2. **Stop the services that write the data**: the PO Copilot API, Plane's API and workers, Mailpit and silo. Both
+   Postgres servers stay up.
+3. **Replace** both databases, then the volumes; empty Plane's cache and queue.
+4. **Restart** and wait until every service reports healthy.
+5. **Compare** the counts of the bake with the live ones (feedback, themes, feature requests, runs, Plane work items,
+   messages, stored files), call the API, the web app, Plane and Mailpit, and read Plane and Mailpit through the
+   connectors with PO Copilot's own API key.
+
+A bake is written to a new folder and only replaces the previous one once it is complete, so a failed bake never
+destroys the last good one. The bake before it is kept as well. A bake refuses to start while a graph run is in
+progress, and refuses to finish if a count moved while it was saving.
+
+## The demo clock
+
+Time-relative logic ("the last two weeks", spikes) reads `DEMO_NOW` instead of the real clock. The bake records the
+value the API was running with. A reset refuses to restore under another clock, and gives the line to put back in the
+configuration. Without that, the restored data would be read with a different "now", and the planted spike would move.
+If `DEMO_NOW` is empty at bake time, the bake warns that the windows will drift with the real clock.
+
+## Measured
+
+On the development stack (MacBook Pro M1 Pro, Docker), 2026-12-04, with a bake of 4.7 MB:
+
+| Step | Time |
+|---|---|
+| `make demo-bake` | 9 s |
+| `make demo-reset`, four runs (the first three back to back) | 37 s, 31 s, 31 s, 37 s |
+| of which: restoring both databases and the volumes | about 3 s |
+| of which: restarting Plane's API and waiting for it to be healthy | about 25 s |
+
+Each reset was preceded by visible changes (a message in Mailpit, a comment on a Plane work item, a file in each
+storage backend) and every count came back to the bake's values.
+
+## Out of scope, and why
+
+- **Prefect**: not in the stack yet. Its database will be one more line in the list of saved databases when it lands.
+- **The embedding model**: a cache of about 1.2 GB, downloaded once. It is not demo state.
+- **Recorded model answers** (the demo's fallback provider): written by evaluation runs, never by the demo. A reset
+  must not erase recordings made after a bake.
+- **Settings switched at runtime** (active model provider, active storage backend): they live in the API's memory,
+  so the restart of a reset puts back the values from the configuration. That is the wanted behaviour.
+
+The bake folder is never committed: the dumps contain password hashes and Plane's API key.

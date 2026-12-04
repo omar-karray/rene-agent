@@ -246,12 +246,13 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/ingest/run` | Pull all channels |
-| POST | `/analysis/run` | Run `analyze` in the background: 202 with `run_id` at once, 409 while one runs (T4.5, `app/analysis_routes.py`) |
+| POST | `/ingest/run` | Pull all channels, in the background: 202 with `run_id` at once, 409 while an ingest runs; the per-channel report ends the run's trace (`done` event) and stays in `run.stats` (`app/ingest_routes.py`). `make ingest` runs the same graph synchronously |
+| POST | `/analysis/run` | Run `analyze` in the background: 202 with `run_id` at once, 409 while one runs or a prioritize run goes on (T4.5, `app/analysis_routes.py`; the runners shared by every run route are in `app/graph_runs.py`) |
 | GET  | `/feedback?channel&theme&kind&segment&q` | Explore |
 | GET  | `/themes?period=` | Themes + trend series + spike flags |
 | GET  | `/features` | Feature requests with evidence |
 | POST | `/prioritize/run?lens=` | Run the model's judgments in the background: 202 + `run_id`, 409 while a run or an analysis runs (T5.3) |
+| GET  | `/prioritize/run` | `{run_id, running}`: the last prioritize run of this API process and whether it still runs, so the Priorisation screen reloaded mid-run follows it again; after a 409, `running` false means an analysis is in the way |
 | GET  | `/prioritize?lens=` | The ranking now, re-ranked by code from the last run's judgments and the PO's overrides, no model call (T5.3) |
 | PATCH| `/features/{id}/score?lens=` | PO override of Impact level, Effort points, MoSCoW ceiling, note (`null` clears); answers with the new ranking (T5.3) |
 | POST | `/stories/draft` `{feature_id}` | Start `stories` graph → stops at interrupt |

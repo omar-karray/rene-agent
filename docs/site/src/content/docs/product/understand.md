@@ -52,7 +52,7 @@ The four reads run **in parallel**, followed by normalization, deduplication, in
 | Offline tests | the graph runs on the real dataset, with fake Plane, Mailpit and database: rerun, one source down, unreadable file, archive unavailable, cross-channel duplicate |
 
 ```
-make seed T=accounts   # the 40 customer accounts in our database (idempotent)
+make seed T=accounts   # the 43 customer accounts in our database (idempotent)
 make ingest            # the collection; same as POST /ingest/run and the console's "Run ingest" button
 ```
 

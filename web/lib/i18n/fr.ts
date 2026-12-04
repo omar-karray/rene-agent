@@ -9,11 +9,13 @@ import type {
   Lens,
   Moscow,
   MoscowReason,
+  PrioritizeStep,
   Quadrant,
   Segment,
   StoryAction,
   StoryStatus,
 } from "../product";
+import type { StepState } from "../run-trace";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -114,9 +116,39 @@ export const fr = {
     } satisfies Record<Lens, string>,
     run: "Relancer l'analyse des priorités",
     runHint: "Le modèle relit chaque demande : quelques minutes.",
-    runStarted: (id: number) =>
-      `Analyse des priorités lancée (run #${id}) : le classement se mettra à jour tout seul à la fin.`,
-    runConflict: "Une analyse des priorités est déjà en cours : attendez qu'elle se termine.",
+    runConflict: "Une analyse est déjà en cours (des priorités ou des retours) : attendez qu'elle se termine.",
+    runConflictPrioritize: "Une analyse des priorités était déjà en cours : voici où elle en est.",
+    runConflictAnalysis:
+      "L'analyse des retours clients est en cours : relancez l'analyse des priorités quand elle sera terminée.",
+    progress: {
+      title: (id: number) => `Analyse des priorités · run #${id}`,
+      steps: {
+        collect: "Collecte des demandes",
+        impact: "Évaluation de l'impact",
+        moscow: "Proposition MoSCoW",
+        ranking: "Calcul du classement",
+        explain: "Explications",
+        save: "Enregistrement",
+      } satisfies Record<PrioritizeStep, string>,
+      states: {
+        waiting: "en attente",
+        running: "en cours",
+        done: "terminé",
+        failed: "en échec",
+        skipped: "non exécuté",
+      } satisfies Record<StepState, string>,
+      calls: (n: number, failed: number) =>
+        `${plural(n, "appel au modèle", "appels au modèle")}${failed ? ` (dont ${failed} en échec)` : ""}`,
+      elapsed: (duration: string) => `Temps écoulé : ${duration}`,
+      error: "Erreur :",
+      running:
+        "Le modèle relit chaque demande, une à la fois. Vous pouvez quitter la page : l'analyse continue, et la page la retrouve à votre retour.",
+      done: "Terminé : le classement ci-dessous est celui de ce run.",
+      failed: "L'analyse des priorités a échoué : le classement ci-dessous est toujours celui d'avant.",
+      stopped:
+        "Le modèle ne répond plus : l'analyse s'est arrêtée avant la fin et n'a rien enregistré. Le classement ci-dessous est celui d'avant.",
+      lost: "Le suivi en direct de ce run n'est plus disponible. Rechargez le classement dans quelques minutes.",
+    },
     reload: "Recharger le classement",
     scoredAt: (run: number, date: string) => `Jugements du modèle : run #${run}, ${date}.`,
     capacity: (points: string) => `Capacité du sprint : ${points} points.`,

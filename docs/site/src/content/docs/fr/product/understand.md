@@ -53,7 +53,7 @@ l'archivage brut.
 | Tests hors ligne | le graphe tourne sur le vrai jeu de données, avec de faux Plane, Mailpit et base : relance, panne d'une source, fichier illisible, archive indisponible, doublon entre canaux |
 
 ```
-make seed T=accounts   # les 40 comptes clients dans notre base (idempotent)
+make seed T=accounts   # les 43 comptes clients dans notre base (idempotent)
 make ingest            # la collecte ; même chose que POST /ingest/run et le bouton « Run ingest » de la console
 ```
 

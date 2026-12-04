@@ -45,7 +45,7 @@ de Cadenza, généré par le code depuis le catalogue produit : les questions lu
 
 ```
 make eval PROVIDER=local              # 40 retours, toujours les mêmes, environ 1 min 30
-make eval PROVIDER=local LIMIT=all    # les 273
+make eval PROVIDER=local LIMIT=all    # tous les retours (316 depuis la seconde vague)
 make eval PROVIDER=mistral            # refusé tant que la pseudonymisation n'existe pas
 ```
 

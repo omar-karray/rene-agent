@@ -3,69 +3,31 @@
 - `POST /analysis/run` starts a run in the background and answers at once (202) with its id: a full run is
   minutes of model calls, longer than any HTTP request should wait. One analysis at a time per process
   (409 otherwise): the local model takes one request at a time anyway, and two runs would cluster the same
-  residual twice.
+  residual twice. Refused too (409) while a prioritize run goes on: both use the one local model, and an
+  analysis changes the requests being judged (the same rule as `/prioritize/run`, the other way round).
 - `GET /runs/{id}/trace` streams the run's events (server-sent events), from the first: a tab opened late
   catches up, then follows live, until `done` or `error`. Only runs started by this API process are live;
-  a run from `make analyze` has its `run` row and its call log, not a live trace (404 here).
+  a run from `make analyze` has its `run` row and its call log, not a live trace (404 here). It serves every
+  graph run started through `graph_runs` (ingest, analyze, prioritize).
 
 The provider is the router's active one (the Réglages switch, `llm_routes.get_llm_router`). The trace holds
 names and numbers only (`graphs/trace.py`).
 """
 
-import asyncio
 import json
-import logging
 from collections.abc import AsyncIterator, Callable
-from functools import lru_cache
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
 
 from app.core.settings import Settings, get_settings
+from app.graph_runs import GraphRunner, Started, get_analysis_runner, get_prioritize_runner, get_trace_hub
 from app.graphs.analyze import AnalyzeContext, analyze_context, run_analyze
 from app.graphs.trace import TraceHub
 from app.llm_routes import Router
 
-log = logging.getLogger(__name__)
 router = APIRouter(tags=["analysis"])
-
-
-@lru_cache
-def get_trace_hub() -> TraceHub:
-    return TraceHub()
-
-
-class AnalysisRunner:
-    """At most one analysis at a time; the task is kept so it is not garbage-collected mid-run."""
-
-    def __init__(self) -> None:
-        self.task: asyncio.Task[Any] | None = None
-
-    @property
-    def busy(self) -> bool:
-        return self.task is not None and not self.task.done()
-
-    async def start(self, context: AnalyzeContext, hub: TraceHub) -> int:
-        """Start a run and return its id once its `run` row exists."""
-        started: asyncio.Future[int] = asyncio.get_running_loop().create_future()
-
-        async def run() -> None:
-            try:
-                await run_analyze(context, trace=hub, on_started=started.set_result)
-            except Exception as e:  # already recorded in the run row and the trace; nothing awaits the task
-                log.exception("analyze run failed")
-                if not started.done():  # failed before the run row existed
-                    started.set_exception(e)
-
-        self.task = asyncio.create_task(run())
-        return await started
-
-
-@lru_cache
-def get_runner() -> AnalysisRunner:
-    return AnalysisRunner()
 
 
 def get_context_factory(
@@ -78,21 +40,23 @@ def get_context_factory(
 Hub = Annotated[TraceHub, Depends(get_trace_hub)]
 
 
-class Started(BaseModel):
-    run_id: int
-
-
 @router.post("/analysis/run", status_code=202)
 async def analysis_run(
     llm: Router,
     hub: Hub,
-    runner: Annotated[AnalysisRunner, Depends(get_runner)],
+    runner: Annotated[GraphRunner, Depends(get_analysis_runner)],
+    prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
     make_context: Annotated[Callable[..., AnalyzeContext], Depends(get_context_factory)],
 ) -> Started:
     """Starts `analyze` on the active provider; follow it at `GET /runs/{run_id}/trace`."""
     if runner.busy:
         raise HTTPException(status_code=409, detail="an analysis is already running")
-    return Started(run_id=await runner.start(make_context(llm), hub))
+    if prioritize.busy:
+        raise HTTPException(status_code=409, detail="a prioritize run is running: analyze once it is done")
+    context = make_context(llm)
+    return Started(
+        run_id=await runner.launch(lambda on_started: run_analyze(context, trace=hub, on_started=on_started))
+    )
 
 
 def _event(data: dict[str, Any]) -> str:

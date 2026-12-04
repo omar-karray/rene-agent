@@ -47,7 +47,9 @@ au clic. Les graphiques, les tendances, le tiroir « Pourquoi ? » et les badges
   signaux). Chaque ligne s'ouvre sur l'explication du modèle (grisée quand le classement a bougé depuis), le détail de
   chaque facteur et la correction du PO : niveau d'Impact, Effort en points et plafond MoSCoW. Une correction reclasse
   aussitôt et porte la marque « PO » ; elle peut être effacée. Une lentille stratégique repondère Reach. Les bugs et
-  les demandes impossibles à classer sont listés sous le tableau, avec la raison.
+  les demandes impossibles à classer sont listés sous le tableau, avec la raison. *Relancer l'analyse des priorités*
+  montre le passage en direct, étape par étape, et recharge le classement à la fin ; une page rechargée en plein
+  passage le retrouve ([comment la lancer](/fr/product/prioritize/#comment-la-lancer)).
 - **User stories** : choisir une demande (les bugs sont listés mais ne se rédigent pas), *Rédiger la story* (un appel
   au modèle, une dizaine de secondes), corriger les mots (titre, phrase en trois parties, 2 à 6 critères
   d'acceptation, hors périmètre, dépendances, questions ouvertes), puis *Valider et envoyer dans Plane*, *Régénérer* ou

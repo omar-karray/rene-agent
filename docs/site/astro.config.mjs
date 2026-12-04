@@ -32,6 +32,7 @@ export default defineConfig({
 					translations: { fr: 'Le produit' },
 					items: [
 						{ label: 'Overview', translations: { fr: 'Vue d’ensemble' }, slug: 'product/overview' },
+						{ label: 'The pipeline, step by step', translations: { fr: 'Le pipeline, étape par étape' }, slug: 'product/pipeline' },
 						{ label: 'Understand the feedback', translations: { fr: 'Comprendre les retours' }, slug: 'product/understand' },
 						{ label: 'Prioritize the requests', translations: { fr: 'Arbitrer les priorités' }, slug: 'product/prioritize' },
 						{ label: 'Formalize the stories', translations: { fr: 'Formaliser les stories' }, slug: 'product/formalize' },
@@ -48,6 +49,7 @@ export default defineConfig({
 						{ label: 'Data layer', translations: { fr: 'Couche de données' }, slug: 'foundations/data' },
 						{ label: 'Connectors', translations: { fr: 'Connecteurs' }, slug: 'foundations/connectors' },
 						{ label: 'The Cadenza dataset', translations: { fr: 'Jeu de données Cadenza' }, slug: 'foundations/dataset' },
+						{ label: 'Demo state', translations: { fr: 'État de démo' }, slug: 'foundations/demo-state' },
 						{ label: 'Spikes and measurements', translations: { fr: 'Spikes et mesures' }, slug: 'foundations/spikes' },
 						{ label: 'Evaluations', translations: { fr: 'Évaluations' }, slug: 'foundations/evaluations' },
 					],

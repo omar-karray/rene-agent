@@ -110,16 +110,6 @@ export type CallView = {
 export type CallsPage = { total: number; calls: CallView[] };
 export type PromptView = { sha: string; text: string };
 
-/** Live trace events of a run (TT.8, `GET /runs/{id}/trace`): names and numbers only. */
-export type TraceEvent =
-  | { type: "run"; at: number; run_id: number; graph: string; model: string }
-  | { type: "node_start"; at: number; node: string }
-  | { type: "node_end"; at: number; node: string; seconds: number; counts?: Record<string, number>; error?: string }
-  | { type: "llm_call"; at: number; node: string; seconds: number; ok: boolean }
-  | { type: "done"; at: number; report: Record<string, unknown> }
-  | { type: "error"; at: number; detail: string };
-export const TRACE_EVENTS = ["run", "node_start", "node_end", "llm_call", "done", "error"] as const;
-
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type PlaygroundDone = {
   provider: string;
@@ -188,7 +178,7 @@ export type ChannelStats = {
   archived: number;
   error: string | null;
 };
-/** What `POST /ingest/run` answers once the run is over (a few seconds, no model call). */
+/** An ingest run's report: the `done` event of its trace (`POST /ingest/run` answers 202 with the run id at once). */
 export type IngestReport = {
   run_id: number;
   channels: Record<IngestChannel, ChannelStats>;
@@ -214,8 +204,9 @@ export const api = {
   calls: (runId: number, node: string, offset: number, limit: number) =>
     request<CallsPage>(`/console/runs/${runId}/calls?node=${encodeURIComponent(node)}&offset=${offset}&limit=${limit}`),
   prompt: (sha: string) => request<PromptView>(`/console/prompts/${sha}`),
-  startIngest: () => request<IngestReport>("/ingest/run", { method: "POST" }),
+  startIngest: () => request<{ run_id: number }>("/ingest/run", { method: "POST" }),
   startAnalysis: () => request<{ run_id: number }>("/analysis/run", { method: "POST" }),
+  startPrioritize: () => request<{ run_id: number }>("/prioritize/run", { method: "POST" }),
   review: (id: string, decision: Decision | null, note: string) =>
     request<{ review: Review | null; progress: Progress }>(`/console/dataset/${id}/review`, {
       method: "PUT",

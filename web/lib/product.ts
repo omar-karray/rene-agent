@@ -106,6 +106,24 @@ export type Ranking = {
   unscored: NotRanked[];
 };
 
+/**
+ * The Priorisation screen's progress steps, in the PO's words (`ranking.progress.steps`), each with the `prioritize`
+ * graph nodes it covers (api/app/graphs/prioritize.py), in graph order. `score` turns the model's Impact judgments
+ * into RICE in code: for the PO it is the end of the impact assessment, so it shares that step.
+ */
+export const PRIORITIZE_STEPS = [
+  { id: "collect", nodes: ["collect_candidates", "select_evidence"] },
+  { id: "impact", nodes: ["llm_assess", "score"] },
+  { id: "moscow", nodes: ["propose_moscow"] },
+  { id: "ranking", nodes: ["moscow"] },
+  { id: "explain", nodes: ["explain"] },
+  { id: "save", nodes: ["save_scores"] },
+] as const;
+export type PrioritizeStep = (typeof PRIORITIZE_STEPS)[number]["id"];
+
+/** `GET /prioritize/run`: the last prioritize run of the API process, so a reloaded page can follow it again. */
+export type RunStatus = { run_id: number | null; running: boolean };
+
 /** `PATCH /features/{id}/score`: any subset; `null` clears the PO's value for that field. */
 export type ScorePatch = Partial<Overrides>;
 

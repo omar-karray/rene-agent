@@ -46,7 +46,9 @@ through. Charts, trends, the « Pourquoi ? » drawer and the INVEST badges come 
   reason, flags). Each row opens onto the model's explanation (greyed out when the ranking has moved since), the detail
   of each factor, and the PO's correction: Impact level, Effort in points and MoSCoW ceiling. A correction re-ranks at
   once and is marked « PO »; it can be cleared. A strategy lens re-weights Reach. Bugs and requests that cannot be
-  ranked are listed below the table with the reason.
+  ranked are listed below the table with the reason. *Relancer l'analyse des priorités* (*Re-run the priority
+  analysis*) shows the run live, step by step, and reloads the ranking when it ends; a page reloaded mid-run picks
+  the run up again ([how to run it](/product/prioritize/#how-to-run-it)).
 - **User stories**: pick a request (bugs are listed but cannot be drafted), *Rédiger la story* (*Draft the story*, one
   model call, about ten seconds), edit the words (title, the three-part sentence, 2 to 6 acceptance criteria, out of
   scope, dependencies, open questions), then *Valider et envoyer dans Plane*, *Régénérer* or *Rejeter*. The persona

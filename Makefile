@@ -201,11 +201,14 @@ eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=4
 	cd api && PYTHONPATH=. uv run python ../evals/run.py --provider $(PROVIDER) \
 	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(BATCH),--batch-size $(BATCH))
 
-demo-bake: ## Snapshot the current state as the golden demo state
-	$(call todo,T9.4)
+# The snapshot lives in infra/backups/demo/golden (git-ignored: dumps hold password hashes and the Plane token);
+# what it holds and why: scripts/demo_state.py. Reset refuses before touching anything if no bake exists, the
+# images or DEMO_NOW differ from the bake, or a graph run is in progress (FORCE=1 skips that last check only).
+demo-bake: ## Snapshot the running stack as the golden demo state (both databases, Mailpit, storage, DEMO_NOW)
+	@$(UV_SCRIPT) scripts/demo_state.py bake
 
-demo-reset: ## Restore the golden demo state
-	$(call todo,T9.4)
+demo-reset: ## Restore the golden demo state (< 3 min), then print the time and a health summary [FORCE=1]
+	@$(UV_SCRIPT) scripts/demo_state.py reset $(if $(FORCE),--force)
 
 ##@ Cleanup
 

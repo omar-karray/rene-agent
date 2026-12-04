@@ -127,6 +127,32 @@ the time SSO, proposed as *Must* for 13 points, no longer fit. By placing *Must*
   small businesses / SMBs × 0.8) or *Rétention SMB* (SMB retention: small businesses / SMBs × 1.5, enterprise
   accounts × 0.8).
 
+## How to run it
+
+- **From the screen**: Prioritization → « Relancer l'analyse des priorités » (*Re-run the priority analysis*). A
+  card follows the run live, in the PO's words: « Collecte des demandes ✓ → Évaluation de l'impact 12/24 →
+  Proposition MoSCoW → Calcul du classement → Explications 8/24 → Enregistrement » (*Collecting the requests →
+  Assessing the impact → Proposing MoSCoW → Computing the ranking → Explanations → Saving* in English), with a
+  progress bar, the number of model calls and the elapsed time. The three model steps count requests: one model
+  call each, two when an answer is refused and asked again, so a counter can reach its total a moment before the
+  step's ✓. When the run ends, the ranking reloads by itself; a failed run shows its error and leaves the previous
+  ranking in place; a run stopped because the model no longer answers saves nothing, and says so.
+- **Leaving or reloading the page does not lose the run.** On load, the screen asks the API whether a prioritize run
+  is going on (`GET /prioritize/run`); if so, it picks it up and follows it to the end, including a run started from
+  the developer console.
+- **A refused run says why.** If a prioritize run is already going, the screen says so and follows that run; if a
+  feedback analysis is running, it asks to re-run once the analysis has finished.
+- **From the command line**:
+  `docker compose exec copilot-api python -m app.graphs.prioritize --run`. `--dry-run` ranks without saving,
+  `--list` lists the candidates with no model call, `--lens croissance_enterprise` or `--lens retention_smb`
+  weights the segments.
+- A run takes about 140 s on the local model for 17 requests.
+- The button (through the API) refuses to start a run while another prioritize run or an analysis runs: both use the one local model, and an
+  analysis changes the requests being judged. The command line does not check: wait for the analysis to finish.
+- After that, the PO's corrections re-rank at once, with no model call.
+
+Where this step sits in the whole chain: [the pipeline, step by step](/product/pipeline/).
+
 ## Trap cases, covered by the tests
 
 These cases are checked against the dataset's ground-truth labels, not only on made-up examples:

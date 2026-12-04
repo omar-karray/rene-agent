@@ -43,7 +43,7 @@ per call was measured and then rejected (see [Understand the feedback](/product/
 
 ```
 make eval PROVIDER=local              # 40 feedback items, always the same ones, about 1 min 30 s
-make eval PROVIDER=local LIMIT=all    # all 273
+make eval PROVIDER=local LIMIT=all    # every item (316 since the second wave)
 make eval PROVIDER=mistral            # refused until pseudonymization exists
 ```
 
