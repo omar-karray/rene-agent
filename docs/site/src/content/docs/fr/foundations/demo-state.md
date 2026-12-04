@@ -40,12 +40,30 @@ se déclencher sur l'état restauré.
 3. **Remplacer** les deux bases, puis les volumes ; vider le cache et la file de Plane.
 4. **Redémarrer** et attendre que chaque service se déclare en bonne santé.
 5. **Comparer** les comptages de la sauvegarde avec ceux de la pile (retours, thèmes, demandes de fonctionnalités,
-   exécutions, éléments de travail Plane, messages, fichiers stockés), appeler l'API, l'application web, Plane et
+   exécutions, stories, points de reprise de LangGraph avec leurs écritures et leurs blobs, éléments de travail
+   Plane, messages, fichiers stockés), appeler l'API, l'application web, Plane et
    Mailpit, et lire Plane et Mailpit par les connecteurs avec la propre clé d'API de PO Copilot.
+
+Une sauvegarde porte un numéro de format, et une restauration refuse une sauvegarde d'un autre format. Le format 2
+compte aussi les écritures et les blobs des points de reprise de LangGraph, parce que l'état de référence contient
+désormais un graphe en pause (ci-dessous) : une story en attente du PO vit là, et une restauration qui la perdrait
+passerait avec les anciens comptages.
 
 Une sauvegarde s'écrit dans un nouveau dossier et ne remplace la précédente qu'une fois complète : une sauvegarde
 ratée ne détruit jamais la dernière bonne. La sauvegarde d'avant est conservée aussi. Une sauvegarde refuse de démarrer
 pendant une exécution de graphe, et refuse de se terminer si un comptage a bougé pendant qu'elle sauvegardait.
+
+## Une story en attente du PO
+
+L'état de référence contient une story en pause à la relecture du PO (l'`interrupt()` de LangGraph) : « Paramétrer
+la récurrence automatique des tâches », 8 points, INVEST passé après une révision. La démo peut l'ouvrir, lire sa
+critique et son estimation, et la valider dans Plane sans attendre une minute de rédaction. Pourquoi cette story : la
+première essayée, l'hébergement dans l'UE, a été jugée à raison non estimable par le critique (un engagement
+contractuel, pas du logiciel) ; elle faisait un mauvais exemple.
+
+La pause est enregistrée dans la base de PO Copilot : une sauvegarde la garde et une restauration la ramène. Prouvé
+sur la pile, le 2026-12-04 : `make demo-bake`, puis `make demo-reset` : la story attend toujours ; validée, elle est
+envoyée dans Plane ; un second `make demo-reset` : elle attend de nouveau.
 
 ## L'horloge de démo
 

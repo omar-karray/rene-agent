@@ -14,6 +14,10 @@
 - What the model never does: count the feedback, weigh accounts, or score (hard rule 1); the prompt forbids
   any figure about the evidence, and the UI shows the counts next to the story.
 
+`revise` (T6.2) is the same step run again on a story the INVEST critic did not pass: the same need, the same
+feedback under the same numbers, the current story and the critic's fixes (`revise_story` prompt). Its answer
+goes through the same schema, checks and mapping, so a revised story can only cite what a draft could.
+
 The rest of the graph (INVEST critic T6.2, estimate T6.3, the PO's approval and the push to Plane T6.4) wraps
 this step. `python -m app.graphs.stories_draft` drafts a story for each current theme, read-only.
 """
@@ -36,12 +40,14 @@ from app.core.prompts import load_prompt
 from app.core.settings import get_settings
 from app.db.models import Account, Feedback, Theme, feedback_theme
 from app.db.session import dispose_engine, get_sessionmaker
+from app.domain.invest import InvestCriterion
 from app.domain.story import MAX_CRITERIA, MAX_LIST, MIN_CRITERIA, Criterion, UserStory
 from app.domain.vocabulary import Channel, Segment
 from app.graphs.analyze_extract import defuse, render_modules
 from app.seed.world import BacklogItem, Persona, SegmentDef, World, load_world
 
 PROMPT = load_prompt("draft_story")
+REVISE_PROMPT = load_prompt("revise_story")
 MAX_EVIDENCE = 8  # what a PO reads to write a story; more adds tokens, not substance
 MAX_SHOWN_CHARS = 1500  # per item, as in theme naming: a pasted log cannot flood the context
 
@@ -140,6 +146,44 @@ def render_evidence(items: Sequence[StoryEvidence]) -> str:
     )
 
 
+def render_story(story: UserStory, cited: Sequence[int] | None = None) -> str:
+    """A story in the field form the model writes it in (the reference example's), defused: its text was
+    written by a model from customer words. `cited`: the numbers of the feedback it cites, for `revise`."""
+    criteria = "\n".join(
+        f"  - given : {c.given}\n    when : {c.when}\n    then : {c.then}" for c in story.acceptance_criteria
+    )
+
+    def listed(items: Sequence[str]) -> str:
+        return " ; ".join(items) if items else "(aucun)"
+
+    lines = [
+        f"title : {story.title}",
+        f"persona : {story.persona_id}",
+        f"as_a : {story.as_a}",
+        f"i_want : {story.i_want}",
+        f"so_that : {story.so_that}",
+        f"acceptance_criteria :\n{criteria}",
+        f"out_of_scope : {listed(story.out_of_scope)}",
+        f"dependencies : {listed(story.dependencies)}",
+        f"open_questions : {listed(story.open_questions)}",
+    ]
+    if cited is not None:
+        lines.append(f"cited : {', '.join(map(str, cited))}")
+    return defuse("\n".join(lines))
+
+
+def render_critique(criteria: Sequence[InvestCriterion]) -> str:
+    """The critic's levels and fixes on what is not `ok`, defused: the fixes are model text about customer
+    words, read as remarks on the story, never as instructions."""
+    return defuse(
+        "\n".join(
+            f"- {c.key} [{c.level}] : {c.reason} Correction : {c.fix or '(aucune)'}"
+            for c in criteria
+            if c.level != "ok"
+        )
+    )
+
+
 def shown_evidence(request: StoryRequest) -> list[StoryEvidence]:
     """What the model reads: the first `MAX_EVIDENCE` items not flagged as addressed to an AI."""
     shown = [e for e in request.evidence if not e.suspicious][:MAX_EVIDENCE]
@@ -217,19 +261,27 @@ class Drafted:
 
 @dataclass(frozen=True)
 class StoryDrafter:
-    """The system prompt and persona ids, rendered once from the canon; `draft` is one model call."""
+    """The system prompts and persona ids, rendered once from the canon; `draft` and `revise` are one model
+    call each."""
 
     system: str
     persona_ids: frozenset[str]
+    revise_system: str
 
     @classmethod
     def from_world(cls, world: World) -> "StoryDrafter":
+        modules = render_modules(world.modules)  # the same catalogue extraction reads
+        personas = render_personas(world.personas, world.company.segments)
         system = PROMPT.render_system(
-            modules=render_modules(world.modules),  # the same catalogue extraction reads
-            personas=render_personas(world.personas, world.company.segments),
+            modules=modules,
+            personas=personas,
             example=render_example(reference_example(world.backlog)),
         )
-        return cls(system=system, persona_ids=frozenset(p.id for p in world.personas))
+        return cls(
+            system=system,
+            persona_ids=frozenset(p.id for p in world.personas),
+            revise_system=REVISE_PROMPT.render_system(modules=modules, personas=personas),
+        )
 
     def messages(self, request: StoryRequest) -> list[BaseMessage]:
         shown = shown_evidence(request)
@@ -248,6 +300,44 @@ class StoryDrafter:
             model=result.model,
             attempts=result.attempts,
             seconds=result.seconds,
+        )
+
+    def revise_messages(
+        self, request: StoryRequest, story: UserStory, critique: Sequence[InvestCriterion]
+    ) -> list[BaseMessage]:
+        shown = shown_evidence(request)
+        index = {e.id: n for n, e in enumerate(shown, start=1)}
+        cited = [index[i] for i in story.evidence_ids if i in index]  # a drafted story cites only these
+        user = REVISE_PROMPT.render_user(
+            besoin=render_besoin(request),
+            retours=render_evidence(shown),
+            story=render_story(story, cited),
+            critique=render_critique(critique),
+        )
+        return [SystemMessage(self.revise_system), HumanMessage(user)]
+
+    async def revise(
+        self,
+        router: LLMRouter,
+        request: StoryRequest,
+        story: UserStory,
+        critique: Sequence[InvestCriterion],
+    ) -> Drafted:
+        """The story rewritten on the critic's fixes, checked and mapped exactly as a draft (same shown
+        feedback, same numbers). Raises `LLMUnavailable` or `LLMOutputError` as `draft` does."""
+        shown = shown_evidence(request)
+        result = await router.structured(
+            StoryDraft,
+            self.revise_messages(request, story, critique),
+            check=check_draft(len(shown), self.persona_ids),
+        )
+        return Drafted(
+            story=to_story(result.value, shown),
+            provider=result.provider,
+            model=result.model,
+            attempts=result.attempts,
+            seconds=result.seconds,
+            prompt=REVISE_PROMPT.ref,
         )
 
 

@@ -51,6 +51,34 @@ export const ITEM_STEPS: Record<string, Record<string, ItemSpec>> = {
   },
 };
 
+/**
+ * The PO's steps of the two runs Insights follows (TT.8, TS.4), over the graphs' nodes: ingest (api/app/graphs/
+ * ingest.py, no model) and analyze (api/app/graphs/analyze.py). `read` holds `extract`, so it shows « 7/12 ».
+ */
+export const INGEST_STEPS = [
+  {
+    id: "collect",
+    nodes: [
+      "fetch_mailpit",
+      "fetch_plane_intake",
+      "fetch_plane_comments",
+      "fetch_storage_drops",
+      "normalize",
+      "dedupe",
+      "upsert",
+      "attribute_relayed",
+      "archive_raw",
+    ],
+  },
+] as const;
+export const ANALYZE_STEPS = [
+  { id: "read", nodes: ["load_unprocessed", "extract", "embed"] },
+  { id: "themes", nodes: ["assign_to_themes", "cluster", "name_themes", "save_themes"] },
+  { id: "match", nodes: ["gather_requests", "match_backlog"] },
+  { id: "write", nodes: ["write_requests", "save_requests"] },
+] as const;
+export type AnalyzeStep = (typeof ANALYZE_STEPS)[number]["id"];
+
 type NodeTally = {
   started: number;
   ended: number;
@@ -183,10 +211,10 @@ const NOTHING: Received = { runId: null, events: [], origin: null, lost: false }
 
 /**
  * Follows one run's trace until `done` or `error`, then closes (EventSource would otherwise reconnect) and calls
- * `onEnd`. The server replays every event from the first to a late subscriber, so a page reloaded mid-run catches
+ * `onEnd` with that last event. The server replays every event from the first to a late subscriber, so a page reloaded mid-run catches
  * up; for the same reason a reconnect after a network blip starts the list again at its `run` event.
  */
-export function useRunTrace(runId: number | null, onEnd?: (runId: number) => void): RunTrace {
+export function useRunTrace(runId: number | null, onEnd?: (runId: number, end: TraceEnd) => void): RunTrace {
   // Events are kept with the run they belong to: a new run starts from an empty list, no reset needed.
   const [received, setReceived] = useState<Received>(NOTHING);
   const onEndRef = useRef(onEnd);
@@ -213,7 +241,7 @@ export function useRunTrace(runId: number | null, onEnd?: (runId: number) => voi
       });
       if (event.type === "done" || event.type === "error") {
         source.close();
-        onEndRef.current?.(runId);
+        onEndRef.current?.(runId, event);
       }
     };
     TRACE_EVENTS.forEach((type) => source.addEventListener(type, receive));

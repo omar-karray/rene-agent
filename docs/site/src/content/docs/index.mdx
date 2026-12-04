@@ -1,5 +1,5 @@
 ---
-title: The approach
+title: PO Copilot at a glance
 description: The problem, the approach and how PO Copilot is built, one choice at a time.
 hero:
   tagline: An AI agent that helps a SaaS Product Owner understand customer feedback, prioritize requests and write user stories, then pushes them to the backlog once the PO has approved them.
@@ -66,35 +66,14 @@ management SaaS, with 43 customer accounts and 316 feedback items written in Fre
 
 ## How the work is run
 
-The project is built by **a coding agent (Claude) supervised by a human** who sets the direction, makes the calls
-and reviews. The framework is deliberately simple and written down:
-
-1. **A plan** splits the work into phases and horizons (Core, Pro, Full): at each horizon, the demo is complete and
-   rehearsed. The plan was reviewed by a second, independent agent, which judged it underestimated by about 40%; it
-   was re-estimated with a 20% margin and cut lines.
-2. **An ordered task list**: risks first (*spikes* that prove by measurement that Plane, the storage and the local
-   model hold up), then a skeleton that runs through the whole flow, then depth.
-3. **A journal**: after each task, what was done, the command that proves it, what the human must check, the dead
-   ends and changes of course. Rule: never claim that something works without the command that showed it.
-4. **Recorded decisions**: every structural choice becomes an [architecture decision](/decisions/) with its
-   alternatives and trade-offs.
-
-A task is only done when the code, the tests and the lint are green, the block's page on this site is up to date,
-the journal is filled in and the result is visible in the running stack. An internal developer console exists to
-follow this work; it is not published.
+The project is built by AI coding agents directed by a human owner, from a reviewed plan, with a journal entry and a
+proving command for every task. [How AI was used and checked](/approach/ai/) says who does what and what each
+control caught.
 
 ## What the journal tells
 
-A few changes of course, each triggered by a measurement or a verified fact:
-
-| Finding | Change |
-|---|---|
-| Object storage was meant to be a cloud service (Cloudflare R2). Plane needs *presigned POST* uploads, which R2 does not offer, and cloud storage added a network dependency to the demo. | The same day: self-hosted S3 storage (silo), shared with Plane. Moving to R2 remains a simple setting. |
-| The fictional company's first name already existed in the same product category. | Renamed **Cadenza**; every invented name is checked with a web search; four account names were changed too. |
-| Plane's API ignores the creation dates sent to it (verified in Plane's source code). | Feedback dates live in our database, which is the source of truth. |
-| With its "thinking" mode on, the local model looped inside the JSON and leaked its reasoning into it. | Thinking turned off for structured calls: clean JSON in 8 s instead of three 120 s hangs. |
-| The small Mistral model ignored the schemas' maximum lengths and failed at estimation. | Cloud comparison model: `mistral-medium-2604`, 31 valid answers out of 31. Rule from then on: no length enforced in the schemas, it is asked for in the prompt. |
-| Setting up Plane by hand (admin account, API key) proved fragile. | Automated: `make setup` configures the whole stack without a single click, idempotently. |
+Every change of course was triggered by a measurement or a checked fact. [From problem to agent](/approach/path/)
+tells the path in phases, the measured iterations, the dead ends and what is still unproven.
 
 ## Where the project stands
 
@@ -104,9 +83,10 @@ A few changes of course, each triggered by a measurement or a verified fact:
 | [LLM layer](/foundations/llm/) | Built |
 | [Storage](/foundations/storage/) | Built |
 | [The Cadenza dataset](/foundations/dataset/) | Generated; human review of every text in progress |
-| [Spikes and measurements](/foundations/spikes/) | Done |
+| [Spikes and measurements](/foundations/spikes/) | Done; the free-agent baseline is measured on [Evaluations](/foundations/evaluations/#a-free-agent-measured-the-baseline) |
 | [Understand](/product/understand/) | Partly: collection, extraction, themes (stable as new feedback arrives), rising themes, feature requests, backlog matching and bug triage by severity built and measured; tracking how long a bug stays open coming |
 | [Prioritize](/product/prioritize/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; the full screen coming |
-| [Formalize](/product/formalize/) | Partly: draft, PO approval and push to Plane built and checked on the running stack; INVEST critique, estimation and the screen coming |
+| [Formalize](/product/formalize/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; the full review screen coming |
+| [Assistant](/product/assistant/) | Built: the chat panel on every screen, six tools, answers checked by code, live-proven on the local model |
 | [Trust and security](/product/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |
-| [Evaluations](/foundations/evaluations/) | Partly: extraction measured on the local model; cloud model and other measurements coming |
+| [Evaluations](/foundations/evaluations/) | Partly: extraction, the stories' critique and estimate, backlog matching and a free-agent baseline measured on the local model; cloud model coming |

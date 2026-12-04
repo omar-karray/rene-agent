@@ -30,7 +30,7 @@ The code, its comments and the internal development documentation are in English
 ## What is never published
 
 - The test assignment itself, which belongs to Thiga.
-- The internal documents meant for the coding agents, and the raw journal: [the approach](/) publishes a summary
+- The internal documents meant for the coding agents, and the raw journal: [From problem to agent](/approach/path/) publishes a summary
   of it.
 - Any secret, private network address, private machine name or real e-mail address.
 

@@ -2,11 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useLocale } from "@/components/locale";
-import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatDate } from "@/lib/i18n/locale";
 import type { BugTriage } from "@/lib/product";
+import { FeedbackRefs } from "./feedback-sheet";
+import { SIGNAL_TEXT, SignalBadge } from "./status";
 
 /**
  * Bug triage (TT.4, signal #9, ADR-042), shown where a bug request appears: the Insights theme card and the bugs
@@ -18,11 +19,12 @@ export function useTriage(): Map<number, BugTriage> | undefined {
   return triage.data && new Map(triage.data.map((b) => [b.feature_request_id, b]));
 }
 
+/** « Bug · S1 »: S1 solid red, S2 red outline, S3 neutral outline (status.tsx maps the colours). */
 export function SeverityBadge({ bug, t }: { bug: BugTriage; t: Dictionary }) {
   return (
-    <Badge variant="destructive" title={t.triage.levels[bug.severity]}>
+    <SignalBadge signal={bug.severity} title={t.triage.levels[bug.severity]}>
       {t.triage.badge(bug.severity)}
-    </Badge>
+    </SignalBadge>
   );
 }
 
@@ -50,12 +52,12 @@ export function TriageFacts({ bug, t }: { bug: BugTriage; t: Dictionary }) {
         </p>
       )}
       {bug.suspicious_excluded.length > 0 && (
-        <p className="text-amber-700">{t.triage.suspicious(bug.suspicious_excluded)}</p>
+        <p className={SIGNAL_TEXT.attention}>{t.triage.suspicious(bug.suspicious_excluded)}</p>
       )}
       {bug.reports.length > 0 && (
         <details>
           <summary className="cursor-pointer">{t.triage.evidence(bug.reports.length)}</summary>
-          <p className="mt-1">{bug.reports.map((id) => `#${id}`).join(", ")}</p>
+          <FeedbackRefs ids={bug.reports} className="mt-1" />
         </details>
       )}
     </div>

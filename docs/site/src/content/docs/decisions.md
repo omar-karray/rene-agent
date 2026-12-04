@@ -16,8 +16,12 @@ disproportionate). *Revisit if* the graphs stay linear, with no pause.
 **ADR-002 · Workflows rather than autonomous agents for the three core functions.**
 Predictable, testable and robust on small local models. Free-form tool calling is reserved for the conversation.
 *Rejected:* a single agent that does everything (unstable JSON, a demo that is hard to make reliable).
-*Trade-off:* less flexibility; a comparative measurement against a free-form agent is planned
-([spikes](/foundations/spikes/)).
+*Trade-off:* less flexibility. *Measured (2026-12-04, an anecdote, not a statistic: 3 runs on 10 fixed items):* one
+free agent with three read tools answered in 2 model calls and about 40 s, all 10 items valid, no invented id, the
+injection flagged and not obeyed, every run; but in every run 3 of its 5 RICE scores disagreed with its own factors,
+and its answer came wrapped in a Markdown fence rather than as data. The workflow does the same 10 items in 10 calls
+and 25 s, with the arithmetic in code. The failure observed is the one ADR-003 exists for
+([the baseline](/foundations/evaluations/#a-free-agent-measured-the-baseline)).
 
 **ADR-003 · The LLM reads, the code computes.**
 RICE, reach, confidence and trends are pure Python: reproducible, explainable, tested. The model only makes the
@@ -25,6 +29,38 @@ judgments (impact, wording), with a rubric and citations.
 
 **ADR-008 · Human approval before any write to the backlog.**
 The PO remains the decision-maker; the agent proposes and justifies.
+
+**ADR-031 · The scoring values, confirmed by the owner.**
+The values the scoring code reads from the strategy file. MoSCoW by cumulative share of the sprint's capacity (the
+DSDM rule): Must ≤ 60%, Must + Should ≤ 80%, all three ≤ 100%, the rest Won't. Effort in story points from a T-shirt
+size: XS 1, S 2, M 5, L 8, XL 13. Impact on the classic RICE scale 0.25 / 0.5 / 1 / 2 / 3, each level described
+against the semester's objectives. Confidence from three countable checks (at least 5 feedback items, at least 2
+channels, 70% agreement on polarity): all three → 100%, two → 80%, fewer → 50%. A MoSCoW proposal, the model's or the
+PO's, is a ceiling: code may lower it when the budget is spent, never raise it. *Rejected:* WSJF or value/effort
+alone (kept as a second view); a confidence given by the model (not countable, not explainable). *Revisit if* the
+real capacity rule differs, or a reviewer expects another framework.
+
+**ADR-034 · Prioritization's model steps: one item at a time, evidence chosen by code, figures checked.**
+The prioritize graph alternates code and model. Code picks the evidence; one call per request gives an Impact level
+from the strategy's rubric, with citations, and a T-shirt effort anchored on reference stories; code scores; one call
+per item proposes a MoSCoW category from code's facts, with no customer text; code applies the capacity rule; one call
+per item explains the score, including the thresholds, computed by code, that would make it overtake the item above.
+The model sees at most 8 evidence items, one per account in turn. On the single retry, code refuses a citation outside
+what was shown and any figure absent from the model's input. A flagged item is shown to no call, and a proposal can
+only lower a category: tested with a fake model that obeys injections. *Rejected:* one MoSCoW call for the whole set
+(the model would compare and sort, and one item's text would sway another's category); raw feedback ids as citations
+(easier to invent); an explanation computing its own "what would change" (arithmetic in a prompt). *Trade-off:*
+numbers written in words escape the check; the T-shirt effort is the most fragile factor. First live ranking: 30 of 30
+calls valid, 103 s.
+
+**ADR-035 · MoSCoW capacity: Musts first.**
+An owner decision on the first live ranking. Applied in RICE order, the capacity rule let three Coulds ranked above
+SSO take 33 of the 40 points, and SSO, proposed Must (13 points), ended Won't. DSDM commits the Musts first: code now
+places items by ceiling (proposed Musts, then Shoulds, then Coulds), in rank order within a ceiling, each in the
+highest category from its ceiling down that still fits; the decisions are still shown in rank order. *Rejected:* one
+pass per category (a smaller, lower-ranked Must took the budget and pushed a bigger, higher-ranked Must to Won't,
+caught by an existing test); keeping rank order (a nice-to-have never outranks a must-have for capacity). The scoring
+code stays at 100% line and branch coverage.
 
 **ADR-039 · The model judges once; code re-ranks; the PO corrects the model's inputs.**
 A prioritize run saves each judgment of the model; the ranking is then rebuilt by code, instantly, for any
@@ -47,13 +83,70 @@ bug within a day of the demo date). *Trade-off:* "wide" rests on one account for
 request and are not triaged, among them the MCP-server bug's 6; the PO cannot override a severity. See
 [Understand](/product/understand/#bug-triage-built).
 
+**ADR-047 · Strategy lenses explain, they do not distort; the news and the digest are written by code.**
+Owner decisions. A lens changes one thing, the Reach weight per segment, read from the strategy file with the
+objectives it serves; the Prioritization screen shows those weights and key results next to the ranking (`GET
+/strategy`), and the wiki's lens page states the same numbers. No lens touches Impact, Confidence or Effort, and no
+ranking is tuned to a story: under « Croissance enterprise » SSO goes from 7th to 6th, not higher, and the screen says
+why. Home's « Depuis votre dernière visite » (`GET /home/since`) and the weekly digest (`POST /digest/send`, through
+Mailpit, to a fictional `.test` address) are computed and written by code from the same news: counts, rising themes,
+S1/S2 bugs, the agent's last runs; no model call, no customer text in the mail, every value escaped. No time-saved
+figure: we cannot measure it. *Rejected:* a digest written by the model (nothing in it needs judgment, and code cannot
+invent a number). *Revisit if* the PO wants the digest on a schedule. See [Prioritize](/product/prioritize/) and the
+[product overview](/product/overview/).
+
 **ADR-038 · One pause for the PO, and Plane's external id against duplicates.**
 The stories graph stops once, on the drafted story; the PO approves it (edited or not), rejects it or asks for
 another. The work item created in Plane carries an external id that belongs to the story: the agent looks it up
 before creating, and Plane refuses a duplicate. A resume after a crash therefore finds the work item instead of
 creating a second one. The PO edits the words, never the list of evidence. *Rejected:* trusting only our own database
-(it cannot see a work item whose answer was lost). *Trade-off:* the INVEST critique and the estimation will slot in
-before the pause.
+(it cannot see a work item whose answer was lost). *Since then:* the INVEST critique and the estimate slot in before
+the pause, as planned (ADR-044); the pause itself is unchanged.
+
+**ADR-044 · An INVEST critic, one revise loop, and a relative estimate held to its comparisons.**
+Between the draft and the PO's review, the stories graph adds `invest_critic ⇄ revise` (two revisions at most, then
+the story goes to review as it is, its verdict shown) and `estimate`. The critic gives each INVEST letter `ok`,
+`fragile` or `ko` with a reason; code decides that a story passes (no `ko`) and where it goes. The estimate is
+relative: the model compares the story with every reference story of the canon (five delivered stories at 2, 3, 5,
+8 and 13 points, ordered by in-process similarity), gives per reference a reason then « plus petite », « comparable »
+or « plus grosse », then Fibonacci points. Code refuses, on the single retry, a missing, repeated or unknown
+reference, a figure the model did not read, and a relation that contradicts the points. The scale rounds: « plus
+grosse » needs at least the reference's points, « plus petite » at most, « comparable » one step either way. Above 13
+points code asks for 2 or 3 sub-stories. A step that fails after the retry stores why, and the story still reaches
+the PO. An approved story's points replace the T-shirt Effort in RICE. *Measured* (local): critic, 6 broken letters
+of 6 caught, one false `ko` in 5 good stories; estimate, leave-one-out, 15 of 15 answered, 9 exact, 12 within one
+step, stable over 3 rounds. *Why the rounding:* with a bare « plus grosse » the model sometimes described the
+reference, not the story; naming the subject fixed it, but a strict order left no value for a story between two
+neighbouring references (8 and 13), and a live draft was refused twice; a prompt rule for that case made the model
+worse (6 refusals in 15). *Rejected:* code computing the points from the relations (the bracket between neighbours is
+empty or ambiguous; the model's number is the judgment); absolute estimates in days (points mean something only
+against work the team has sized). *Revisit if* the leave-one-out falls below 10 of 15 within one step, or the PO
+overrides most estimates. See [Formalize](/product/formalize/).
+
+**ADR-045 · The chat assistant: a hand-written loop, native tools, a separate checked answer, turns followed over SSE.**
+Owner go on the chat plan, after an independent review (6 defects fixed). The graph is `prepare → agent ⇄ tools →
+answer`, written by hand rather than with LangGraph's prebuilt agent (deprecated; its successor needs a package we do
+not have). The agent calls tools natively; its own text is never shown; if its first try of a turn calls no tool,
+code reminds it once. The answer is a separate streamed structured call that code checks: every ref typed and
+returned by a tool, every figure (inside link labels too) in the tools' data, the question or the screen notes; one
+retry with the reason, then a code-written fallback, so no unverifiable number reaches the PO. Six tools, read-only
+but `draft_story`, which runs the stories graph and stops at its pause; there is no Plane tool. A draft starts only
+on the PO's explicit ask, for a request the PO named, selected, or saw before any customer text that turn, which
+closes the injection path. Each turn runs in the background, followed over SSE with a per-conversation sequence
+number: it survives a page change, a reload and a reconnect; Stop is idempotent; a second message while one runs
+gets 409. *Trade-off:* the live view is in memory (an API restart ends a running turn; the saved conversation
+survives), the search is cosine only, one conversation per browser, 10 to 20 s to the first token on the local
+model. *Rejected:* the prebuilt agent (above); free-text answers (nothing for code to check). *Revisit if* the
+fallback rate passes one answer in five, or a cloud provider is unlocked. See [The assistant](/product/assistant/).
+
+**ADR-033 · LangGraph Studio runs locally on the live graphs, without tracing.**
+A developer command starts LangGraph's development server inside the API container, with tracing and analytics off,
+reachable only from the machine itself. A Studio run uses the same compiled graphs as the command-line runs, bound to
+the live dependencies, with the step recorder and the model-call log attached, and writes its own run row. Studio's
+packages are installed into the running container on demand, not baked into the image. *Rejected:* a fork of the
+graphs for Studio (two code paths); the packages in the image (+151 MB); LangSmith cloud tracing (no raw personal
+data to a cloud service). *Trade-off:* a reinstall after each rebuild; the runtime model switch does not reach the
+Studio process.
 
 ## The language models
 
@@ -80,6 +173,25 @@ timeout, health check, fallback to replay). The cloud requires a pseudonymizatio
 *Rejected:* one class per local tool (same API); LlamaIndex (a duplicate of LangChain/LangGraph for a few hundred
 documents).
 
+**ADR-026 · The console playground: the one free-text model call.**
+An owner decision. The developer console has a playground to talk to the active model during the build. It is the
+only call without structured output, acceptable because a person reads the answer and no code parses it. It goes
+through the same LLM layer, the same one-request-at-a-time gate and the same pseudonymization path; replay and a
+locked cloud provider are refused before any token; conversations are bounded. The product screens never use it.
+Also decided: an early version of the chat assistant comes right after the first gate, with the tools that exist
+then, so the agent can be tried along the build. *Trade-off:* one exception to the structured-output rule, kept to a
+tool whose answer no code reads.
+
+**ADR-029 · The extraction prompt knows the product: the module catalog, rendered by code.**
+An owner decision. Version 3 of the extraction prompt carries "what Cadenza does today": one line per module of the
+product catalog, with its features, built by code and placed once in the system message (customer text never goes
+there). Known limits and missing modules are left out: the list answers "does this exist?", the backlog answers "what
+is missing?". Measured on the 273 items, same model, version 2 → 3: correct type 96.3% → 97.8%, questions read as
+requests 6 → 2, no new error, urgency exact 72.2% → 76.1%. *Cost:* median latency per call 2.0 s → 2.4 s, sentiment
+polarity 77.3% → 75.7%, and one item left unprocessed after its quote was refused twice. *Rejected:* a hand-written
+list in the prompt (two sources drift); retrieving the relevant product pages for each text (later). *Revisit if*
+the catalog grows past a few dozen lines. See [Evaluations](/foundations/evaluations/).
+
 **ADR-030 · Extraction's urgency is deliberately not tuned further.**
 Every disagreement with the dataset's labels is one level off, never 1 against 3: the model leans to "2". Tuning the
 rubric further would fit the prompt to our own grid rather than improve the product, and the evaluation reports both
@@ -100,6 +212,58 @@ See [the dataset](/foundations/dataset/).
 **ADR-014 · Targeted retrieval on Postgres.**
 Four specific uses (feedback search, backlog matching, strategic context, examples for estimation), each measured.
 *Rejected:* LlamaIndex, a dedicated vector database, GraphRAG (disproportionate).
+
+**ADR-027 · Ingestion links a feedback item to an account by the sender's e-mail domain.** *(Amended by ADR-040.)*
+An owner decision. An author belongs to the account whose domain is the domain of their address; the in-app widget's
+own account id wins when it is known. Only a domain held by an account matches: a free-mail sender or a Cadenza
+employee stays unmatched instead of being guessed (ADR-040 later links a team message that names exactly one
+account). A customer's new colleague is recognized with no contact list to maintain. *Rejected:* a contact list per
+account (one more list to keep in sync, it misses new colleagues); asking the model which customer wrote a text (a
+guess where code can decide). *Revisit if* two accounts share a domain, or a customer writes from a public mail
+domain.
+
+**ADR-028 · Deduplication at ingestion: same author, same words, the earliest kept.**
+An owner decision. A fingerprint of the sender's address and the normalized text (case and spaces; the subject left
+out). A second item with the same fingerprint, in the same run or already stored, across channels, is skipped; the
+earliest is kept. Reach counts feedback and accounts: a support agent forwarding a customer's e-mail into Plane must
+not count twice. The author is part of the fingerprint, so two customers posting the same "+1" both count.
+*Rejected:* deduplication by similarity (near-identical texts from different people are evidence, and similarity
+belongs to the grouping into themes); no deduplication (an inflated Reach). *Revisit if* real forwards change the
+words (quoted replies, signatures) and slip through.
+
+**ADR-032 · Themes: average-linkage clustering on text and need vectors, named by the model.**
+A feedback item's vector combines two in-process embeddings: its full text, and its need (the requests extraction
+found, else its key quote). Only requests, bugs and usability items are grouped. Average-linkage clustering on cosine
+distance (deterministic, order-independent) stops at 0.41; groups under 4 items stay in the remainder. The model only
+names a group, from up to 8 members closest to its center, never a flagged one, with no figure. Measured on the 273
+items, out of 11 themes: text alone 6, key quote 5, need alone 6, quote + need 8, text + quote 7, text + need 11.
+Live, on the local model: 11 themes, the 5 planted signals and the 6 organic themes, no noise in a theme.
+*Rejected:* HDBSCAN (a library and two density parameters for a few hundred items); Ward or complete linkage
+(measured, never better); k-means (needs the number of themes up front); letting the model group the items (not
+reproducible). *Trade-off:* the threshold is tuned on the dataset it is scored on.
+
+**ADR-037 · Feature requests: one per theme or remaining need; backlog matching by a code shortlist and a model judge.**
+A request is one per theme, backed by all its members (a bug when bugs are a strict majority, set aside for triage),
+or one per group of remaining items that name a need, so that a single voice, like the sales e-mail about Teams, is
+surfaced. Matching: code shortlists the 3 Plane work items closest to the request, above a cosine of 0.60 (none:
+new, no call); the model judges "same need: which one, or none", and code refuses an answer it did not offer. The
+model writes only the title and the description. Measured: cosine alone cannot separate the pairs that must match
+from those that must stay new (Gantt PDF against the already-delivered PNG export 0.829, above Slack duplicates
+against their own work item 0.691). Live: 17 requests, the 11 theme requests all right, precision 6/6, recall 6/10
+(the 4 misses are remaining requests of 1 or 2 items that the judge kept new). *Amended:* one feedback item backs at
+most one request, enforced by the database (found when an e-mail backed two requests and added a false +1 to Reach).
+*Rejected:* a similarity threshold alone (measured: none works); letting the model split each theme into requests (not
+deterministic). *Revisit if* the judge's precision falls below 0.8, or the backlog grows past a few hundred items. *Amended (matching
+version 2):* code now shows the judge the 5 closest work items above 0.60, plus up to 2 tickets the request's comments
+sit under, each with a hint counted by code (« n des m retours de cette demande sont des commentaires sous ce
+ticket »), a hint and never a match; the model gives every ticket shown one relation (same need, covers, partial,
+neighbour, different) with a reason; code decides: the single « same need », else the single « covers », a tie or
+none is a new request for the PO. *Measured* (local, our own approved stories left out of the scored backlog): the
+right ticket shown for 13 of 13 requests (10 of 13 with the top 3); per request precision 1.0 and recall 8 of 13 for
+both versions; per feedback item precision 0.99, recall 0.95; none of 12 off-label comments pulled; 18 calls and 66 s
+against 15 and 24 s. Kept for the guarantee that the right ticket is shown and for a reason per ticket the PO can
+read. *Revisit if* per-request precision drops below 0.8 or a hint pulls an off-label comment. See
+[Evaluations](/foundations/evaluations/#backlog-matching-version-1-against-version-2).
 
 **ADR-022 · Demo clock and stable themes.** *(Implemented by ADR-041.)*
 A frozen "now" date drives every time-relative computation; themes have a stable identity and new feedback joins the
@@ -134,6 +298,17 @@ technical.
 **ADR-011 · Prefect for automation.** *(Scope reduced: "Full" horizon.)*
 Prefect decides *when* (scheduling, retries), LangGraph decides *how* the agent reasons. Live injection during the
 demo goes through a simple API endpoint.
+
+**ADR-046 · The simulator stands in for the customers, never for the agent.**
+`POST /simulate/inject` writes only what customers would send: Plane Intake tickets and in-app comments, from
+hand-written texts, tagged as a simulation and dated minutes before the demo clock; a test on a recorded Plane
+refuses any other write. The agent's own writes to Plane still go only through an approved story's pause. The button
+and its dialog say « Simulation », the route can be switched off, a second click writes nothing, `make demo-reset`
+erases it, and a bake is never made after an injection. Insights chains injection, collection and analysis in one
+live panel. *Live:* 12 written (8 Intake, 4 in-app), collection +12, one new theme « Mode hors ligne et
+synchronisation automatique » rising at 12 against 0, the Android theme untouched, 14 model calls, 53 s.
+*Rejected:* writing straight into our database (it would skip collection, the part the demo shows). *Revisit if* a
+signal needs a channel the simulator does not write (e-mail). See [Understand](/product/understand/).
 
 **ADR-012 · BookStack as the product wiki.** *("Full" horizon.)*
 A solid REST API, a light install; it gives the agent the strategic context (OKRs, personas) to judge impact.
@@ -171,6 +346,20 @@ Pseudonymization toward the cloud, a guard against prompt injection, pressure de
 signals. Customer feedback is untrusted input and personal data. See
 [Trust and security](/product/trust/).
 
+**ADR-043 · The first gate is a local-only logic check while the cloud and replay providers are parked.**
+Owner decision. The project's rule asks for the evaluations on both the local and the cloud model at every phase
+exit; the owner has parked the cloud provider (its chat calls are refused until a plan is taken) and the replay
+provider. The first gate therefore proves the **logic** on the local model only: `make e2e STAGE=prepare|run|check|restore`
+restores the golden state, empties the pipeline tables and takes our pushed stories out of Plane, then runs the
+whole chain through the API (collection twice, analysis twice, prioritization, a story refused for a bug, a story
+drafted and approved into Plane), and judges it against the dataset's labels by dataset id, never by database id.
+Hard checks are the dataset's must-holds (every item traced once, the injection flagged and never read by a score,
+the 5 planted themes, the Gantt spike, Android a bug at least S2, exactly one new Plane item); a missed model judgment
+(Slack against its ticket, the Teams e-mail) reads "investigate", not a failure. The storyboard, the dry run and the
+backup video move after an interface pass. *Rejected:* waiting for the cloud provider (the owner's choice, and the
+logic gate needs no cloud call); a replay run (parked too). *Revisit when* the cloud provider returns: the gate then
+runs on both providers. See [the first gate](/approach/path/#the-first-gate-local-only-for-now).
+
 **ADR-017 · A deterministic demo.**
 A reference state restorable in one command, a frozen simulation, replay mode and a backup video: the demo must not
 depend on luck.
@@ -181,6 +370,15 @@ automated check blocks secrets, private addresses and real e-mail addresses. *Re
 outside Cloudflare). *Amendment:* a Worker serving static files rather than a Pages project (Cloudflare's current
 path for static sites), protected by Cloudflare Access from the start; the build fails if the check finds a problem.
 See [This site](/this-site/).
+
+**ADR-025 · Product screens in French by default, English with a switch; the developer console in English.**
+An owner decision. The product screens are in French by default, with an FR | EN switch in the header, remembered by
+the browser; no language in the URL and no translation framework: two typed dictionaries, the English one checked
+against the French, so a missing key fails the type check. The jury is French, but the work should be readable by an
+international reviewer. Generated content stays French (the customers write in French; prompts and evaluations are
+French). The developer console is English only: it is the owner's tool. *Rejected:* a translation library with `/en`
+routes (routing and middleware for two languages and a handful of screens). *Revisit if* a third language, or search
+indexing of the product pages, matters.
 
 **ADR-036 · A bilingual site, English is the reference.**
 The site exists in English and French, with a language picker; English is at the root and is the reference, French

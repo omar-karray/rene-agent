@@ -83,14 +83,16 @@ from app.graphs.analyze_extract import Extraction, FeedbackItem, extract_insight
 from app.graphs.analyze_store import AnalyzeStore, NewTheme, Point, Processed, SqlAnalyzeStore
 from app.graphs.analyze_themes import Naming, name_clusters
 from app.graphs.calls import CallLog, CallSink, SqlCallSink
-from app.graphs.feature_llm import render_known, render_need
 from app.graphs.feature_match import (
     Backlog,
     BacklogMatch,
     BacklogUnavailable,
-    Need,
+    DraftCheck,
     PlaneBacklog,
+    draft_checks,
     match_needs,
+    need_of,
+    need_of_known,
 )
 from app.graphs.feature_store import NewRequest, RequestSources, RequestStore, SqlRequestStore
 from app.graphs.feature_write import RequestText, write_requests
@@ -205,6 +207,7 @@ class AnalyzeReport(BaseModel):
     requests: list[int] = []  # ids of the feature requests created
     evidence_added: int = 0  # evidence rows added to requests saved before
     matched: int = 0  # requests (new, or saved unchecked) judged the same need as a work item
+    drafts: list[DraftCheck] = []  # each draft's backlog decision, before the fold (TR.2: the e2e scores it)
     match_failed: int = 0
     write_failed: int = 0
     backlog_error: str | None = None
@@ -355,8 +358,8 @@ async def match_backlog(state: AnalyzeState, runtime: Context) -> AnalyzeState:
     """The new drafts, and saved requests never checked, against the live backlog: shortlist, then judge."""
     ctx = runtime.context
     unchecked = [k for k in state["sources"].known if not k.checked and k.evidence]
-    needs = [Need(d.key, d.centroid, render_need(d)) for d in state["gathering"].drafts] + [
-        Need(_known_key(k.id), k.centroid, render_known(k)) for k in unchecked
+    needs = [need_of(d) for d in state["gathering"].drafts] + [
+        need_of_known(k, _known_key(k.id)) for k in unchecked
     ]
     if not needs:
         return {"matches": {}}
@@ -473,6 +476,7 @@ def report_of(run_id: int, provider: str, model: str, state: AnalyzeState, secon
         requests=state.get("request_ids", []),
         evidence_added=state.get("evidence_added", 0),
         matched=matched,
+        drafts=draft_checks(gathering.drafts, matches) if (gathering := state.get("gathering")) else [],
         match_failed=len(state.get("match_failed", {})),
         write_failed=len(state.get("write_failed", {})),
         backlog_error=state.get("backlog_error"),

@@ -9,11 +9,13 @@
   goes on) finds the run and follows its trace again, which replays from the first event. After a 409 it also
   tells the screen which run is in the way: `running` true is a prioritize run, false an analysis. The run
   table is not read for this: a run row left unfinished by a crashed process would look like a live run.
-- `GET /prioritize[?lens=]`: the ranking now, rebuilt by code from the last run's judgments, the requests'
-  current evidence and the PO's overrides (`graphs/prioritize_ranking.rerank`). No model call.
-- `PATCH /features/{id}/score[?lens=]`: the PO overrides Impact level, Effort points and/or the MoSCoW
-  ceiling, with an optional note (`null` clears a field). Stored as a `source = po` row; answers with the new
-  ranking, so the screen re-ranks without a second call.
+- `GET /prioritize[?lens=&capacity=]`: the ranking now, rebuilt by code from the last run's judgments, the
+  requests' current evidence and the PO's overrides (`graphs/prioritize_ranking.rerank`). No model call.
+  `capacity` (story points, T7.2) tries another sprint capacity: it moves MoSCoW, never RICE or the rank, and
+  is not saved.
+- `PATCH /features/{id}/score[?lens=&capacity=]`: the PO overrides Impact level, Effort points and/or the
+  MoSCoW ceiling, with an optional note (`null` clears a field). Stored as a `source = po` row; answers with
+  the new ranking under the same lens and capacity, so the screen re-ranks without a second call.
 """
 
 from collections.abc import Callable
@@ -72,27 +74,38 @@ def get_ranking_sources() -> RankingSources:
 Sources = Annotated[RankingSources, Depends(get_ranking_sources)]
 LENS_HELP = "a strategy lens id (strategy.yaml lenses); none: plain count"
 Lens = Annotated[str | None, Query(description=LENS_HELP)]
+CAPACITY_HELP = "story points to try instead of the sprint's (strategy.yaml); not saved"
+Capacity = Annotated[float | None, Query(ge=0, le=500, description=CAPACITY_HELP)]
 
 
-async def current_ranking(sources: RankingSources, lens: str | None) -> Ranking:
+async def current_ranking(
+    sources: RankingSources, lens: str | None, capacity: float | None = None
+) -> Ranking:
+    """The ranking now, rebuilt by code; `ValueError` on an unknown lens. Shared by the routes and the chat
+    assistant's tools (T8.1), each mapping the error its own way."""
     run, judgments = await sources.scores.latest()
+    return rerank(
+        await sources.requests.candidates(),
+        run,
+        judgments,
+        await sources.scores.overrides(),
+        sources.world,
+        lens,
+        capacity=capacity,
+    )
+
+
+async def _ranking_or_422(sources: RankingSources, lens: str | None, capacity: float | None) -> Ranking:
     try:
-        return rerank(
-            await sources.requests.candidates(),
-            run,
-            judgments,
-            await sources.scores.overrides(),
-            sources.world,
-            lens,
-        )
+        return await current_ranking(sources, lens, capacity)
     except ValueError as e:  # an unknown lens
         raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @router.get("/prioritize")
-async def get_prioritize(sources: Sources, lens: Lens = None) -> Ranking:
+async def get_prioritize(sources: Sources, lens: Lens = None, capacity: Capacity = None) -> Ranking:
     """The ranking now: the last run's judgments, the current evidence, the PO's overrides. No model call."""
-    return await current_ranking(sources, lens)
+    return await _ranking_or_422(sources, lens, capacity)
 
 
 # ── The PO's override ───────────────────────────────────────────────────────────────────────────────
@@ -111,7 +124,11 @@ class OverridePatch(BaseModel):
 
 @router.patch("/features/{feature_request_id}/score")
 async def override_score(
-    feature_request_id: int, patch: OverridePatch, sources: Sources, lens: Lens = None
+    feature_request_id: int,
+    patch: OverridePatch,
+    sources: Sources,
+    lens: Lens = None,
+    capacity: Capacity = None,
 ) -> Ranking:
     """Overrides the model's inputs for one request and answers with the re-ranked list."""
     kind = await sources.scores.request_kind(feature_request_id)
@@ -122,7 +139,7 @@ async def override_score(
     current = (await sources.scores.overrides()).get(feature_request_id, Override())
     changes = {name: getattr(patch, name) for name in patch.model_fields_set}  # validated by OverridePatch
     await sources.scores.save_override(feature_request_id, current.model_copy(update=changes))
-    return await current_ranking(sources, lens)
+    return await _ranking_or_422(sources, lens, capacity)
 
 
 # ── The model's run ─────────────────────────────────────────────────────────────────────────────────

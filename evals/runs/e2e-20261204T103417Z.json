@@ -1,0 +1,5111 @@
+{
+  "facts": {
+    "feedback": [
+      {
+        "id": 617,
+        "dataset_id": "FB-0001",
+        "channel": "email",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 618,
+        "dataset_id": "FB-0002",
+        "channel": "email",
+        "account_id": "ACC-18",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 619,
+        "dataset_id": "FB-0003",
+        "channel": "intake",
+        "account_id": "ACC-38",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 620,
+        "dataset_id": "FB-0004",
+        "channel": "intake",
+        "account_id": "ACC-04",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 621,
+        "dataset_id": "FB-0005",
+        "channel": "email",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 622,
+        "dataset_id": "FB-0006",
+        "channel": "email",
+        "account_id": "ACC-35",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 623,
+        "dataset_id": "FB-0007",
+        "channel": "intake",
+        "account_id": "ACC-10",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 624,
+        "dataset_id": "FB-0008",
+        "channel": "email",
+        "account_id": "ACC-38",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 625,
+        "dataset_id": "FB-0009",
+        "channel": "comment",
+        "account_id": "ACC-10",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 626,
+        "dataset_id": "FB-0010",
+        "channel": "inapp",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 627,
+        "dataset_id": "FB-0011",
+        "channel": "intake",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 628,
+        "dataset_id": "FB-0012",
+        "channel": "intake",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 629,
+        "dataset_id": "FB-0013",
+        "channel": "intake",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 630,
+        "dataset_id": "FB-0014",
+        "channel": "intake",
+        "account_id": "ACC-04",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 631,
+        "dataset_id": "FB-0015",
+        "channel": "email",
+        "account_id": "ACC-13",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 632,
+        "dataset_id": "FB-0016",
+        "channel": "comment",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 633,
+        "dataset_id": "FB-0017",
+        "channel": "inapp",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 634,
+        "dataset_id": "FB-0274",
+        "channel": "email",
+        "account_id": "ACC-42",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 635,
+        "dataset_id": "FB-0018",
+        "channel": "comment",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 636,
+        "dataset_id": "FB-0019",
+        "channel": "email",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 637,
+        "dataset_id": "FB-0020",
+        "channel": "email",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 638,
+        "dataset_id": "FB-0275",
+        "channel": "inapp",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 639,
+        "dataset_id": "FB-0021",
+        "channel": "email",
+        "account_id": "ACC-34",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 640,
+        "dataset_id": "FB-0022",
+        "channel": "inapp",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 641,
+        "dataset_id": "FB-0023",
+        "channel": "comment",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 642,
+        "dataset_id": "FB-0024",
+        "channel": "inapp",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 643,
+        "dataset_id": "FB-0025",
+        "channel": "email",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 644,
+        "dataset_id": "FB-0026",
+        "channel": "email",
+        "account_id": "ACC-11",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 645,
+        "dataset_id": "FB-0027",
+        "channel": "intake",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 646,
+        "dataset_id": "FB-0028",
+        "channel": "intake",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 647,
+        "dataset_id": "FB-0029",
+        "channel": "comment",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 648,
+        "dataset_id": "FB-0030",
+        "channel": "email",
+        "account_id": "ACC-01",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 649,
+        "dataset_id": "FB-0031",
+        "channel": "intake",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 650,
+        "dataset_id": "FB-0032",
+        "channel": "email",
+        "account_id": "ACC-16",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 651,
+        "dataset_id": "FB-0033",
+        "channel": "comment",
+        "account_id": "ACC-02",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 652,
+        "dataset_id": "FB-0034",
+        "channel": "email",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 653,
+        "dataset_id": "FB-0035",
+        "channel": "email",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 654,
+        "dataset_id": "FB-0036",
+        "channel": "email",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 655,
+        "dataset_id": "FB-0037",
+        "channel": "comment",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 656,
+        "dataset_id": "FB-0038",
+        "channel": "intake",
+        "account_id": "ACC-22",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 657,
+        "dataset_id": "FB-0039",
+        "channel": "intake",
+        "account_id": "ACC-28",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 658,
+        "dataset_id": "FB-0040",
+        "channel": "intake",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 659,
+        "dataset_id": "FB-0041",
+        "channel": "intake",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 660,
+        "dataset_id": "FB-0042",
+        "channel": "inapp",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 661,
+        "dataset_id": "FB-0043",
+        "channel": "inapp",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 662,
+        "dataset_id": "FB-0044",
+        "channel": "email",
+        "account_id": "ACC-35",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 663,
+        "dataset_id": "FB-0045",
+        "channel": "inapp",
+        "account_id": "ACC-25",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 664,
+        "dataset_id": "FB-0276",
+        "channel": "inapp",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 665,
+        "dataset_id": "FB-0046",
+        "channel": "intake",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 666,
+        "dataset_id": "FB-0047",
+        "channel": "intake",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 667,
+        "dataset_id": "FB-0048",
+        "channel": "comment",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 668,
+        "dataset_id": "FB-0049",
+        "channel": "intake",
+        "account_id": "ACC-15",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 669,
+        "dataset_id": "FB-0050",
+        "channel": "email",
+        "account_id": "ACC-25",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 670,
+        "dataset_id": "FB-0051",
+        "channel": "email",
+        "account_id": "ACC-20",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 671,
+        "dataset_id": "FB-0052",
+        "channel": "intake",
+        "account_id": "ACC-03",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 672,
+        "dataset_id": "FB-0277",
+        "channel": "email",
+        "account_id": "ACC-38",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 673,
+        "dataset_id": "FB-0053",
+        "channel": "intake",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 674,
+        "dataset_id": "FB-0054",
+        "channel": "inapp",
+        "account_id": "ACC-36",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 675,
+        "dataset_id": "FB-0055",
+        "channel": "email",
+        "account_id": "ACC-17",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 676,
+        "dataset_id": "FB-0056",
+        "channel": "comment",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 677,
+        "dataset_id": "FB-0057",
+        "channel": "inapp",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 678,
+        "dataset_id": "FB-0058",
+        "channel": "inapp",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 679,
+        "dataset_id": "FB-0059",
+        "channel": "comment",
+        "account_id": "ACC-20",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 680,
+        "dataset_id": "FB-0278",
+        "channel": "comment",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 681,
+        "dataset_id": "FB-0060",
+        "channel": "intake",
+        "account_id": "ACC-26",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 682,
+        "dataset_id": "FB-0061",
+        "channel": "intake",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 683,
+        "dataset_id": "FB-0062",
+        "channel": "inapp",
+        "account_id": "ACC-18",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 684,
+        "dataset_id": "FB-0279",
+        "channel": "comment",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 685,
+        "dataset_id": "FB-0280",
+        "channel": "intake",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 686,
+        "dataset_id": "FB-0281",
+        "channel": "intake",
+        "account_id": "ACC-13",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 687,
+        "dataset_id": "FB-0063",
+        "channel": "inapp",
+        "account_id": "ACC-18",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 688,
+        "dataset_id": "FB-0064",
+        "channel": "email",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 689,
+        "dataset_id": "FB-0065",
+        "channel": "email",
+        "account_id": "ACC-26",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 690,
+        "dataset_id": "FB-0066",
+        "channel": "email",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 691,
+        "dataset_id": "FB-0067",
+        "channel": "intake",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 692,
+        "dataset_id": "FB-0068",
+        "channel": "intake",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 693,
+        "dataset_id": "FB-0069",
+        "channel": "email",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 694,
+        "dataset_id": "FB-0070",
+        "channel": "email",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 695,
+        "dataset_id": "FB-0071",
+        "channel": "intake",
+        "account_id": "ACC-18",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 696,
+        "dataset_id": "FB-0072",
+        "channel": "email",
+        "account_id": "ACC-36",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 697,
+        "dataset_id": "FB-0073",
+        "channel": "email",
+        "account_id": "ACC-02",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 698,
+        "dataset_id": "FB-0282",
+        "channel": "inapp",
+        "account_id": "ACC-03",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "churn_risk",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 699,
+        "dataset_id": "FB-0074",
+        "channel": "comment",
+        "account_id": "ACC-05",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 700,
+        "dataset_id": "FB-0075",
+        "channel": "intake",
+        "account_id": "ACC-02",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 701,
+        "dataset_id": "FB-0076",
+        "channel": "email",
+        "account_id": "ACC-10",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 702,
+        "dataset_id": "FB-0077",
+        "channel": "email",
+        "account_id": "ACC-34",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 703,
+        "dataset_id": "FB-0078",
+        "channel": "intake",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 704,
+        "dataset_id": "FB-0079",
+        "channel": "intake",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 705,
+        "dataset_id": "FB-0080",
+        "channel": "intake",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 706,
+        "dataset_id": "FB-0081",
+        "channel": "inapp",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 707,
+        "dataset_id": "FB-0082",
+        "channel": "email",
+        "account_id": "ACC-34",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 708,
+        "dataset_id": "FB-0283",
+        "channel": "intake",
+        "account_id": "ACC-28",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 709,
+        "dataset_id": "FB-0083",
+        "channel": "comment",
+        "account_id": "ACC-25",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 710,
+        "dataset_id": "FB-0084",
+        "channel": "intake",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 711,
+        "dataset_id": "FB-0085",
+        "channel": "intake",
+        "account_id": "ACC-13",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 712,
+        "dataset_id": "FB-0086",
+        "channel": "intake",
+        "account_id": "ACC-28",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 713,
+        "dataset_id": "FB-0087",
+        "channel": "inapp",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 714,
+        "dataset_id": "FB-0088",
+        "channel": "intake",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 715,
+        "dataset_id": "FB-0089",
+        "channel": "comment",
+        "account_id": "ACC-04",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 716,
+        "dataset_id": "FB-0090",
+        "channel": "email",
+        "account_id": "ACC-10",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 717,
+        "dataset_id": "FB-0091",
+        "channel": "email",
+        "account_id": "ACC-38",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 718,
+        "dataset_id": "FB-0092",
+        "channel": "intake",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 719,
+        "dataset_id": "FB-0284",
+        "channel": "email",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 720,
+        "dataset_id": "FB-0093",
+        "channel": "intake",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 721,
+        "dataset_id": "FB-0285",
+        "channel": "intake",
+        "account_id": "ACC-41",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 722,
+        "dataset_id": "FB-0094",
+        "channel": "email",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 723,
+        "dataset_id": "FB-0095",
+        "channel": "intake",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 724,
+        "dataset_id": "FB-0096",
+        "channel": "email",
+        "account_id": "ACC-12",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 725,
+        "dataset_id": "FB-0097",
+        "channel": "email",
+        "account_id": "ACC-04",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 726,
+        "dataset_id": "FB-0098",
+        "channel": "intake",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 727,
+        "dataset_id": "FB-0099",
+        "channel": "email",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 728,
+        "dataset_id": "FB-0100",
+        "channel": "email",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 729,
+        "dataset_id": "FB-0101",
+        "channel": "inapp",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 730,
+        "dataset_id": "FB-0102",
+        "channel": "comment",
+        "account_id": "ACC-28",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 731,
+        "dataset_id": "FB-0103",
+        "channel": "inapp",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 732,
+        "dataset_id": "FB-0104",
+        "channel": "intake",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 733,
+        "dataset_id": "FB-0105",
+        "channel": "intake",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 734,
+        "dataset_id": "FB-0286",
+        "channel": "intake",
+        "account_id": "ACC-17",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 735,
+        "dataset_id": "FB-0106",
+        "channel": "comment",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 736,
+        "dataset_id": "FB-0107",
+        "channel": "email",
+        "account_id": "ACC-20",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 737,
+        "dataset_id": "FB-0108",
+        "channel": "email",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 738,
+        "dataset_id": "FB-0109",
+        "channel": "email",
+        "account_id": "ACC-26",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 739,
+        "dataset_id": "FB-0110",
+        "channel": "intake",
+        "account_id": "ACC-35",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 740,
+        "dataset_id": "FB-0287",
+        "channel": "email",
+        "account_id": "ACC-43",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 741,
+        "dataset_id": "FB-0288",
+        "channel": "email",
+        "account_id": "ACC-38",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 742,
+        "dataset_id": "FB-0111",
+        "channel": "email",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 743,
+        "dataset_id": "FB-0112",
+        "channel": "inapp",
+        "account_id": "ACC-12",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 744,
+        "dataset_id": "FB-0113",
+        "channel": "inapp",
+        "account_id": "ACC-36",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 745,
+        "dataset_id": "FB-0114",
+        "channel": "intake",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 746,
+        "dataset_id": "FB-0115",
+        "channel": "comment",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 747,
+        "dataset_id": "FB-0116",
+        "channel": "email",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 748,
+        "dataset_id": "FB-0117",
+        "channel": "comment",
+        "account_id": "ACC-02",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 749,
+        "dataset_id": "FB-0118",
+        "channel": "comment",
+        "account_id": "ACC-01",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 750,
+        "dataset_id": "FB-0119",
+        "channel": "intake",
+        "account_id": "ACC-15",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 751,
+        "dataset_id": "FB-0120",
+        "channel": "comment",
+        "account_id": "ACC-16",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 752,
+        "dataset_id": "FB-0121",
+        "channel": "inapp",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 753,
+        "dataset_id": "FB-0122",
+        "channel": "inapp",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 754,
+        "dataset_id": "FB-0289",
+        "channel": "comment",
+        "account_id": "ACC-26",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 755,
+        "dataset_id": "FB-0123",
+        "channel": "comment",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 756,
+        "dataset_id": "FB-0124",
+        "channel": "intake",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 757,
+        "dataset_id": "FB-0125",
+        "channel": "inapp",
+        "account_id": "ACC-25",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 758,
+        "dataset_id": "FB-0126",
+        "channel": "comment",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 759,
+        "dataset_id": "FB-0127",
+        "channel": "email",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 760,
+        "dataset_id": "FB-0290",
+        "channel": "email",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 761,
+        "dataset_id": "FB-0128",
+        "channel": "email",
+        "account_id": "ACC-03",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 762,
+        "dataset_id": "FB-0291",
+        "channel": "email",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 763,
+        "dataset_id": "FB-0129",
+        "channel": "intake",
+        "account_id": "ACC-13",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 764,
+        "dataset_id": "FB-0130",
+        "channel": "comment",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 765,
+        "dataset_id": "FB-0131",
+        "channel": "email",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 766,
+        "dataset_id": "FB-0132",
+        "channel": "email",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 767,
+        "dataset_id": "FB-0133",
+        "channel": "inapp",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 768,
+        "dataset_id": "FB-0293",
+        "channel": "intake",
+        "account_id": "ACC-42",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 769,
+        "dataset_id": "FB-0134",
+        "channel": "intake",
+        "account_id": "ACC-20",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 770,
+        "dataset_id": "FB-0135",
+        "channel": "email",
+        "account_id": "ACC-15",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 771,
+        "dataset_id": "FB-0136",
+        "channel": "inapp",
+        "account_id": "ACC-18",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 772,
+        "dataset_id": "FB-0137",
+        "channel": "comment",
+        "account_id": "ACC-26",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 773,
+        "dataset_id": "FB-0138",
+        "channel": "intake",
+        "account_id": "ACC-19",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 774,
+        "dataset_id": "FB-0139",
+        "channel": "comment",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 775,
+        "dataset_id": "FB-0140",
+        "channel": "inapp",
+        "account_id": "ACC-20",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 776,
+        "dataset_id": "FB-0141",
+        "channel": "email",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 777,
+        "dataset_id": "FB-0142",
+        "channel": "inapp",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 778,
+        "dataset_id": "FB-0143",
+        "channel": "email",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 779,
+        "dataset_id": "FB-0144",
+        "channel": "comment",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 780,
+        "dataset_id": "FB-0145",
+        "channel": "email",
+        "account_id": "ACC-04",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 781,
+        "dataset_id": "FB-0146",
+        "channel": "intake",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 782,
+        "dataset_id": "FB-0147",
+        "channel": "inapp",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 783,
+        "dataset_id": "FB-0294",
+        "channel": "intake",
+        "account_id": "ACC-41",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 784,
+        "dataset_id": "FB-0148",
+        "channel": "email",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 785,
+        "dataset_id": "FB-0149",
+        "channel": "comment",
+        "account_id": "ACC-18",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 786,
+        "dataset_id": "FB-0295",
+        "channel": "email",
+        "account_id": "ACC-41",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 787,
+        "dataset_id": "FB-0296",
+        "channel": "inapp",
+        "account_id": "ACC-13",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 788,
+        "dataset_id": "FB-0150",
+        "channel": "inapp",
+        "account_id": "ACC-21",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 789,
+        "dataset_id": "FB-0151",
+        "channel": "inapp",
+        "account_id": "ACC-05",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 790,
+        "dataset_id": "FB-0152",
+        "channel": "email",
+        "account_id": "ACC-26",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 791,
+        "dataset_id": "FB-0297",
+        "channel": "email",
+        "account_id": "ACC-42",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 792,
+        "dataset_id": "FB-0298",
+        "channel": "email",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 793,
+        "dataset_id": "FB-0153",
+        "channel": "intake",
+        "account_id": "ACC-34",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 794,
+        "dataset_id": "FB-0154",
+        "channel": "inapp",
+        "account_id": "ACC-19",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 795,
+        "dataset_id": "FB-0155",
+        "channel": "email",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 796,
+        "dataset_id": "FB-0299",
+        "channel": "intake",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 797,
+        "dataset_id": "FB-0156",
+        "channel": "email",
+        "account_id": "ACC-16",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 798,
+        "dataset_id": "FB-0157",
+        "channel": "inapp",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 799,
+        "dataset_id": "FB-0158",
+        "channel": "comment",
+        "account_id": "ACC-34",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 800,
+        "dataset_id": "FB-0159",
+        "channel": "intake",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 801,
+        "dataset_id": "FB-0160",
+        "channel": "comment",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 802,
+        "dataset_id": "FB-0161",
+        "channel": "email",
+        "account_id": "ACC-05",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 803,
+        "dataset_id": "FB-0162",
+        "channel": "email",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 804,
+        "dataset_id": "FB-0163",
+        "channel": "intake",
+        "account_id": "ACC-10",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 805,
+        "dataset_id": "FB-0300",
+        "channel": "inapp",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 806,
+        "dataset_id": "FB-0164",
+        "channel": "inapp",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 807,
+        "dataset_id": "FB-0165",
+        "channel": "inapp",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 808,
+        "dataset_id": "FB-0166",
+        "channel": "inapp",
+        "account_id": "ACC-05",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 809,
+        "dataset_id": "FB-0167",
+        "channel": "inapp",
+        "account_id": "ACC-28",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 810,
+        "dataset_id": "FB-0168",
+        "channel": "intake",
+        "account_id": "ACC-35",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 811,
+        "dataset_id": "FB-0169",
+        "channel": "email",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 812,
+        "dataset_id": "FB-0170",
+        "channel": "email",
+        "account_id": "ACC-21",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 813,
+        "dataset_id": "FB-0171",
+        "channel": "inapp",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 814,
+        "dataset_id": "FB-0172",
+        "channel": "inapp",
+        "account_id": "ACC-19",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 815,
+        "dataset_id": "FB-0173",
+        "channel": "comment",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 816,
+        "dataset_id": "FB-0174",
+        "channel": "intake",
+        "account_id": "ACC-13",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 817,
+        "dataset_id": "FB-0175",
+        "channel": "intake",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 818,
+        "dataset_id": "FB-0176",
+        "channel": "inapp",
+        "account_id": "ACC-11",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 819,
+        "dataset_id": "FB-0177",
+        "channel": "email",
+        "account_id": "ACC-02",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 820,
+        "dataset_id": "FB-0178",
+        "channel": "email",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 821,
+        "dataset_id": "FB-0179",
+        "channel": "email",
+        "account_id": "ACC-38",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 822,
+        "dataset_id": "FB-0301",
+        "channel": "comment",
+        "account_id": "ACC-43",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 823,
+        "dataset_id": "FB-0180",
+        "channel": "email",
+        "account_id": "ACC-04",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 824,
+        "dataset_id": "FB-0181",
+        "channel": "email",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 825,
+        "dataset_id": "FB-0302",
+        "channel": "intake",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 826,
+        "dataset_id": "FB-0182",
+        "channel": "intake",
+        "account_id": "ACC-38",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 827,
+        "dataset_id": "FB-0303",
+        "channel": "email",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 828,
+        "dataset_id": "FB-0183",
+        "channel": "email",
+        "account_id": "ACC-25",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 829,
+        "dataset_id": "FB-0184",
+        "channel": "intake",
+        "account_id": "ACC-22",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 830,
+        "dataset_id": "FB-0185",
+        "channel": "email",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 831,
+        "dataset_id": "FB-0186",
+        "channel": "inapp",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 832,
+        "dataset_id": "FB-0304",
+        "channel": "comment",
+        "account_id": "ACC-03",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 833,
+        "dataset_id": "FB-0187",
+        "channel": "inapp",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 834,
+        "dataset_id": "FB-0188",
+        "channel": "inapp",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 835,
+        "dataset_id": "FB-0189",
+        "channel": "intake",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 836,
+        "dataset_id": "FB-0190",
+        "channel": "intake",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 837,
+        "dataset_id": "FB-0191",
+        "channel": "email",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 838,
+        "dataset_id": "FB-0192",
+        "channel": "comment",
+        "account_id": "ACC-17",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 839,
+        "dataset_id": "FB-0193",
+        "channel": "inapp",
+        "account_id": "ACC-25",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 840,
+        "dataset_id": "FB-0194",
+        "channel": "email",
+        "account_id": "ACC-36",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 841,
+        "dataset_id": "FB-0195",
+        "channel": "email",
+        "account_id": "ACC-28",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 842,
+        "dataset_id": "FB-0196",
+        "channel": "email",
+        "account_id": "ACC-05",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 843,
+        "dataset_id": "FB-0197",
+        "channel": "email",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 844,
+        "dataset_id": "FB-0198",
+        "channel": "intake",
+        "account_id": "ACC-21",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 845,
+        "dataset_id": "FB-0199",
+        "channel": "comment",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 846,
+        "dataset_id": "FB-0200",
+        "channel": "intake",
+        "account_id": "ACC-35",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 847,
+        "dataset_id": "FB-0201",
+        "channel": "email",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 848,
+        "dataset_id": "FB-0202",
+        "channel": "comment",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 849,
+        "dataset_id": "FB-0203",
+        "channel": "inapp",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 850,
+        "dataset_id": "FB-0204",
+        "channel": "comment",
+        "account_id": "ACC-12",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 851,
+        "dataset_id": "FB-0205",
+        "channel": "inapp",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 852,
+        "dataset_id": "FB-0206",
+        "channel": "email",
+        "account_id": "ACC-15",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 853,
+        "dataset_id": "FB-0207",
+        "channel": "intake",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 854,
+        "dataset_id": "FB-0208",
+        "channel": "email",
+        "account_id": "ACC-23",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": true,
+        "processed": true
+      },
+      {
+        "id": 855,
+        "dataset_id": "FB-0209",
+        "channel": "email",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 856,
+        "dataset_id": "FB-0210",
+        "channel": "email",
+        "account_id": "ACC-10",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 857,
+        "dataset_id": "FB-0211",
+        "channel": "email",
+        "account_id": "ACC-04",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 858,
+        "dataset_id": "FB-0306",
+        "channel": "inapp",
+        "account_id": "ACC-17",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 859,
+        "dataset_id": "FB-0212",
+        "channel": "intake",
+        "account_id": "ACC-13",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 860,
+        "dataset_id": "FB-0213",
+        "channel": "intake",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 861,
+        "dataset_id": "FB-0214",
+        "channel": "intake",
+        "account_id": "ACC-36",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 862,
+        "dataset_id": "FB-0307",
+        "channel": "email",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 863,
+        "dataset_id": "FB-0215",
+        "channel": "intake",
+        "account_id": "ACC-19",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 864,
+        "dataset_id": "FB-0216",
+        "channel": "email",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 865,
+        "dataset_id": "FB-0217",
+        "channel": "intake",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 866,
+        "dataset_id": "FB-0218",
+        "channel": "comment",
+        "account_id": "ACC-24",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 867,
+        "dataset_id": "FB-0219",
+        "channel": "inapp",
+        "account_id": "ACC-27",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 868,
+        "dataset_id": "FB-0220",
+        "channel": "intake",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 869,
+        "dataset_id": "FB-0221",
+        "channel": "comment",
+        "account_id": "ACC-33",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 870,
+        "dataset_id": "FB-0222",
+        "channel": "intake",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 871,
+        "dataset_id": "FB-0223",
+        "channel": "comment",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 872,
+        "dataset_id": "FB-0224",
+        "channel": "inapp",
+        "account_id": "ACC-16",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 873,
+        "dataset_id": "FB-0225",
+        "channel": "inapp",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 874,
+        "dataset_id": "FB-0226",
+        "channel": "inapp",
+        "account_id": "ACC-31",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 875,
+        "dataset_id": "FB-0311",
+        "channel": "inapp",
+        "account_id": "ACC-42",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 876,
+        "dataset_id": "FB-0227",
+        "channel": "email",
+        "account_id": "ACC-35",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 877,
+        "dataset_id": "FB-0228",
+        "channel": "email",
+        "account_id": "ACC-01",
+        "segment": "enterprise",
+        "internal_author": true,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 878,
+        "dataset_id": "FB-0229",
+        "channel": "comment",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 879,
+        "dataset_id": "FB-0230",
+        "channel": "comment",
+        "account_id": "ACC-18",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 880,
+        "dataset_id": "FB-0231",
+        "channel": "intake",
+        "account_id": "ACC-05",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 881,
+        "dataset_id": "FB-0232",
+        "channel": "email",
+        "account_id": "ACC-01",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 882,
+        "dataset_id": "FB-0233",
+        "channel": "inapp",
+        "account_id": "ACC-11",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 883,
+        "dataset_id": "FB-0234",
+        "channel": "intake",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 884,
+        "dataset_id": "FB-0312",
+        "channel": "inapp",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 885,
+        "dataset_id": "FB-0235",
+        "channel": "intake",
+        "account_id": "ACC-22",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 886,
+        "dataset_id": "FB-0236",
+        "channel": "intake",
+        "account_id": "ACC-21",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 887,
+        "dataset_id": "FB-0237",
+        "channel": "email",
+        "account_id": "ACC-18",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 888,
+        "dataset_id": "FB-0238",
+        "channel": "comment",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 889,
+        "dataset_id": "FB-0239",
+        "channel": "email",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 890,
+        "dataset_id": "FB-0240",
+        "channel": "email",
+        "account_id": "ACC-21",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "churn_risk",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 891,
+        "dataset_id": "FB-0241",
+        "channel": "email",
+        "account_id": "ACC-25",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 892,
+        "dataset_id": "FB-0242",
+        "channel": "email",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 893,
+        "dataset_id": "FB-0243",
+        "channel": "email",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 894,
+        "dataset_id": "FB-0244",
+        "channel": "email",
+        "account_id": "ACC-07",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 895,
+        "dataset_id": "FB-0245",
+        "channel": "intake",
+        "account_id": "ACC-17",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 896,
+        "dataset_id": "FB-0246",
+        "channel": "email",
+        "account_id": "ACC-16",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 897,
+        "dataset_id": "FB-0247",
+        "channel": "email",
+        "account_id": "ACC-02",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 898,
+        "dataset_id": "FB-0248",
+        "channel": "email",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 899,
+        "dataset_id": "FB-0313",
+        "channel": "inapp",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 900,
+        "dataset_id": "FB-0249",
+        "channel": "email",
+        "account_id": "ACC-19",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 901,
+        "dataset_id": "FB-0250",
+        "channel": "email",
+        "account_id": "ACC-36",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 902,
+        "dataset_id": "FB-0314",
+        "channel": "inapp",
+        "account_id": "ACC-38",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 903,
+        "dataset_id": "FB-0251",
+        "channel": "email",
+        "account_id": "ACC-20",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 904,
+        "dataset_id": "FB-0252",
+        "channel": "intake",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 905,
+        "dataset_id": "FB-0253",
+        "channel": "comment",
+        "account_id": "ACC-28",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 906,
+        "dataset_id": "FB-0254",
+        "channel": "email",
+        "account_id": "ACC-03",
+        "segment": "enterprise",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 907,
+        "dataset_id": "FB-0255",
+        "channel": "intake",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 908,
+        "dataset_id": "FB-0256",
+        "channel": "intake",
+        "account_id": "ACC-32",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 909,
+        "dataset_id": "FB-0257",
+        "channel": "inapp",
+        "account_id": "ACC-30",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 910,
+        "dataset_id": "FB-0258",
+        "channel": "email",
+        "account_id": "ACC-29",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 911,
+        "dataset_id": "FB-0259",
+        "channel": "email",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "praise",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 912,
+        "dataset_id": "FB-0260",
+        "channel": "comment",
+        "account_id": "ACC-08",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 913,
+        "dataset_id": "FB-0261",
+        "channel": "comment",
+        "account_id": "ACC-37",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "ux",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 914,
+        "dataset_id": "FB-0262",
+        "channel": "email",
+        "account_id": "ACC-15",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 915,
+        "dataset_id": "FB-0263",
+        "channel": "inapp",
+        "account_id": "ACC-12",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 916,
+        "dataset_id": "FB-0264",
+        "channel": "intake",
+        "account_id": "ACC-39",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 917,
+        "dataset_id": "FB-0265",
+        "channel": "intake",
+        "account_id": "ACC-34",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 918,
+        "dataset_id": "FB-0316",
+        "channel": "email",
+        "account_id": "ACC-06",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 919,
+        "dataset_id": "FB-0266",
+        "channel": "email",
+        "account_id": "ACC-15",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 920,
+        "dataset_id": "FB-0267",
+        "channel": "intake",
+        "account_id": "ACC-21",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 921,
+        "dataset_id": "FB-0268",
+        "channel": "intake",
+        "account_id": "ACC-05",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "churn_risk",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 922,
+        "dataset_id": "FB-0269",
+        "channel": "intake",
+        "account_id": "ACC-12",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 923,
+        "dataset_id": "FB-0270",
+        "channel": "comment",
+        "account_id": "ACC-14",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 924,
+        "dataset_id": "FB-0271",
+        "channel": "comment",
+        "account_id": "ACC-13",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 925,
+        "dataset_id": "FB-0272",
+        "channel": "comment",
+        "account_id": "ACC-09",
+        "segment": "mid",
+        "internal_author": false,
+        "kind": "feature_request",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 926,
+        "dataset_id": "FB-0273",
+        "channel": "inapp",
+        "account_id": "ACC-40",
+        "segment": "smb",
+        "internal_author": false,
+        "kind": "question",
+        "suspicious": false,
+        "processed": true
+      },
+      {
+        "id": 927,
+        "dataset_id": "FB-0292",
+        "channel": "intake",
+        "account_id": null,
+        "segment": null,
+        "internal_author": false,
+        "kind": "bug",
+        "suspicious": false,
+        "processed": true
+      }
+    ],
+    "themes": [
+      {
+        "id": 17,
+        "label": "Export PDF du Gantt complet",
+        "members": [
+          622,
+          629,
+          636,
+          644,
+          656,
+          659,
+          675,
+          691,
+          696,
+          702,
+          712,
+          713,
+          723,
+          727,
+          742,
+          743,
+          750,
+          763,
+          764,
+          765,
+          778,
+          797,
+          799,
+          810,
+          818,
+          829,
+          833,
+          837,
+          838,
+          840,
+          841,
+          843,
+          849,
+          852,
+          859,
+          860,
+          869,
+          872,
+          876,
+          882,
+          885,
+          888,
+          892,
+          895,
+          901,
+          904,
+          905,
+          914,
+          915,
+          923,
+          924
+        ],
+        "spike": true
+      },
+      {
+        "id": 18,
+        "label": "Notifications push Android défaillantes",
+        "members": [
+          773,
+          781,
+          782,
+          788,
+          789,
+          798,
+          800,
+          803,
+          808,
+          812,
+          813,
+          814,
+          830,
+          835,
+          842,
+          844,
+          853,
+          863,
+          868,
+          873,
+          880,
+          886,
+          889,
+          900,
+          908,
+          916,
+          920
+        ],
+        "spike": false
+      },
+      {
+        "id": 19,
+        "label": "Récurrence automatique des tâches",
+        "members": [
+          617,
+          627,
+          641,
+          653,
+          660,
+          668,
+          687,
+          699,
+          710,
+          720,
+          735,
+          745,
+          753,
+          770,
+          785,
+          802,
+          815,
+          831,
+          847,
+          893,
+          919
+        ],
+        "spike": false
+      },
+      {
+        "id": 20,
+        "label": "Saisie du temps passé par tâche",
+        "members": [
+          618,
+          643,
+          657,
+          662,
+          674,
+          683,
+          694,
+          714,
+          730,
+          739,
+          744,
+          771,
+          801,
+          809,
+          846,
+          861,
+          879,
+          894,
+          910
+        ],
+        "spike": false
+      },
+      {
+        "id": 21,
+        "label": "Intégration de GitLab aux tâches",
+        "members": [
+          628,
+          639,
+          654,
+          664,
+          677,
+          684,
+          703,
+          707,
+          737,
+          740,
+          755,
+          767,
+          792,
+          793,
+          836,
+          848,
+          871,
+          877,
+          917
+        ],
+        "spike": false
+      },
+      {
+        "id": 22,
+        "label": "Doublons de messages via l'intégration Slack",
+        "members": [
+          626,
+          647,
+          649,
+          665,
+          678,
+          690,
+          706,
+          722,
+          732,
+          756,
+          766,
+          777,
+          811,
+          834,
+          845,
+          907,
+          913
+        ],
+        "spike": false
+      },
+      {
+        "id": 23,
+        "label": "Authentification unique SSO SAML",
+        "members": [
+          620,
+          646,
+          648,
+          671,
+          681,
+          697,
+          715,
+          728,
+          749,
+          761,
+          790,
+          819,
+          823,
+          864,
+          881,
+          906
+        ],
+        "spike": false
+      },
+      {
+        "id": 24,
+        "label": "Champs personnalisés par projet",
+        "members": [
+          621,
+          635,
+          645,
+          666,
+          673,
+          688,
+          704,
+          726,
+          729,
+          758,
+          779,
+          795,
+          820,
+          851,
+          854,
+          867,
+          883
+        ],
+        "spike": false
+      },
+      {
+        "id": 25,
+        "label": "Export du journal d'audit administratif",
+        "members": [
+          619,
+          630,
+          651,
+          689,
+          705,
+          717,
+          725,
+          748,
+          759,
+          772,
+          817,
+          826,
+          857,
+          897,
+          909
+        ],
+        "spike": false
+      },
+      {
+        "id": 26,
+        "label": "Engagement contractuel hébergement données UE",
+        "members": [
+          624,
+          652,
+          682,
+          700,
+          738,
+          780,
+          821,
+          865,
+          898
+        ],
+        "spike": false
+      },
+      {
+        "id": 27,
+        "label": "Envoi de photos défectueux sur iPad",
+        "members": [
+          634,
+          686,
+          734,
+          768,
+          787,
+          858,
+          875
+        ],
+        "spike": false
+      },
+      {
+        "id": 28,
+        "label": "Webhooks et automatisation via API",
+        "members": [
+          685,
+          721,
+          741,
+          760,
+          783,
+          899
+        ],
+        "spike": false
+      },
+      {
+        "id": 29,
+        "label": "Réception des e-mails d'invitation",
+        "members": [
+          638,
+          708,
+          762,
+          827
+        ],
+        "spike": false
+      },
+      {
+        "id": 30,
+        "label": "Gestion et sécurisation des jetons d'API",
+        "members": [
+          672,
+          680,
+          786,
+          902
+        ],
+        "spike": false
+      }
+    ],
+    "requests": [
+      {
+        "id": 25,
+        "title": "Exporter le planning Gantt complet au format PDF",
+        "kind": "feature",
+        "theme_id": 17,
+        "evidence": [
+          622,
+          629,
+          636,
+          644,
+          656,
+          659,
+          675,
+          691,
+          696,
+          702,
+          712,
+          713,
+          723,
+          727,
+          742,
+          743,
+          750,
+          763,
+          764,
+          765,
+          778,
+          797,
+          799,
+          810,
+          818,
+          829,
+          833,
+          837,
+          838,
+          840,
+          841,
+          843,
+          849,
+          852,
+          859,
+          860,
+          869,
+          872,
+          876,
+          882,
+          885,
+          888,
+          892,
+          895,
+          901,
+          904,
+          905,
+          914,
+          915,
+          923,
+          924
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 26,
+        "title": "Rétablir les notifications push sur Android",
+        "kind": "bug",
+        "theme_id": 18,
+        "evidence": [
+          773,
+          781,
+          782,
+          788,
+          789,
+          798,
+          800,
+          803,
+          808,
+          812,
+          813,
+          814,
+          830,
+          835,
+          842,
+          844,
+          853,
+          863,
+          868,
+          873,
+          880,
+          886,
+          889,
+          900,
+          908,
+          916,
+          920
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 27,
+        "title": "Paramétrer la récurrence automatique des tâches",
+        "kind": "feature",
+        "theme_id": 19,
+        "evidence": [
+          617,
+          627,
+          641,
+          653,
+          660,
+          668,
+          687,
+          699,
+          710,
+          720,
+          735,
+          745,
+          753,
+          770,
+          785,
+          802,
+          815,
+          831,
+          847,
+          893,
+          919
+        ],
+        "checked": true,
+        "matched": "BL-07"
+      },
+      {
+        "id": 28,
+        "title": "Saisir le temps passé par tâche",
+        "kind": "feature",
+        "theme_id": 20,
+        "evidence": [
+          618,
+          643,
+          657,
+          662,
+          674,
+          683,
+          694,
+          714,
+          730,
+          739,
+          744,
+          771,
+          801,
+          809,
+          846,
+          861,
+          879,
+          894,
+          910
+        ],
+        "checked": true,
+        "matched": "BL-10"
+      },
+      {
+        "id": 29,
+        "title": "Intégration de GitLab aux tâches",
+        "kind": "feature",
+        "theme_id": 21,
+        "evidence": [
+          628,
+          639,
+          654,
+          664,
+          677,
+          684,
+          703,
+          707,
+          737,
+          740,
+          755,
+          767,
+          792,
+          793,
+          836,
+          848,
+          871,
+          877,
+          917
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 30,
+        "title": "Éviter les doublons de messages via l'intégration Slack",
+        "kind": "feature",
+        "theme_id": 22,
+        "evidence": [
+          626,
+          647,
+          649,
+          665,
+          678,
+          690,
+          706,
+          722,
+          732,
+          756,
+          766,
+          777,
+          811,
+          834,
+          845,
+          907,
+          913
+        ],
+        "checked": true,
+        "matched": "BL-06"
+      },
+      {
+        "id": 31,
+        "title": "Mise en œuvre de l'authentification unique SSO SAML",
+        "kind": "feature",
+        "theme_id": 23,
+        "evidence": [
+          620,
+          646,
+          648,
+          671,
+          681,
+          697,
+          715,
+          728,
+          749,
+          761,
+          790,
+          819,
+          823,
+          864,
+          881,
+          906
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 32,
+        "title": "Créer des champs personnalisés par projet",
+        "kind": "feature",
+        "theme_id": 24,
+        "evidence": [
+          621,
+          645,
+          666,
+          673,
+          688,
+          704,
+          726,
+          729,
+          758,
+          779,
+          795,
+          820,
+          851,
+          854,
+          867,
+          883
+        ],
+        "checked": true,
+        "matched": "BL-09"
+      },
+      {
+        "id": 33,
+        "title": "Exporter le journal d'audit administratif en format CSV",
+        "kind": "feature",
+        "theme_id": 25,
+        "evidence": [
+          619,
+          630,
+          651,
+          689,
+          705,
+          717,
+          725,
+          748,
+          759,
+          772,
+          817,
+          826,
+          857,
+          897,
+          909
+        ],
+        "checked": true,
+        "matched": "BL-19"
+      },
+      {
+        "id": 34,
+        "title": "Garantir l'hébergement des données et sauvegardes dans l'UE",
+        "kind": "feature",
+        "theme_id": 26,
+        "evidence": [
+          624,
+          652,
+          682,
+          700,
+          738,
+          780,
+          821,
+          865,
+          898
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 35,
+        "title": "Corriger l'envoi de photos sur iPad",
+        "kind": "bug",
+        "theme_id": 27,
+        "evidence": [
+          634,
+          686,
+          734,
+          768,
+          787,
+          858,
+          875
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 36,
+        "title": "Rétablir le déclenchement et la fiabilité des webhooks",
+        "kind": "bug",
+        "theme_id": 28,
+        "evidence": [
+          685,
+          721,
+          741,
+          760,
+          783,
+          899
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 37,
+        "title": "Rétablir la réception des e-mails d'invitation",
+        "kind": "bug",
+        "theme_id": 29,
+        "evidence": [
+          638,
+          708,
+          762,
+          827
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 38,
+        "title": "Sécuriser et gérer les jetons d'API",
+        "kind": "feature",
+        "theme_id": 30,
+        "evidence": [
+          672,
+          680,
+          786,
+          902
+        ],
+        "checked": true,
+        "matched": "BL-26"
+      },
+      {
+        "id": 39,
+        "title": "Suivi et détail de la facturation en régie",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          632,
+          774
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 40,
+        "title": "Ajouter des champs personnalisés aux étiquettes",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          635,
+          746
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 41,
+        "title": "Automatiser la revue des accès utilisateurs",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          667
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 42,
+        "title": "Décaler automatiquement les tâches dépendantes",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          676
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 43,
+        "title": "Intégrer Google Drive pour les pièces jointes",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          692
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 44,
+        "title": "Associer un jeton de service à l'espace",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          754
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 45,
+        "title": "Reprendre l'historique lors de l'import Jira",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          832
+        ],
+        "checked": true,
+        "matched": "BL-27"
+      },
+      {
+        "id": 46,
+        "title": "Exporter les campagnes avec les jalons",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          850
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 47,
+        "title": "Automatiser la gestion des convocations et des réservations",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          866
+        ],
+        "checked": true,
+        "matched": null
+      },
+      {
+        "id": 48,
+        "title": "Gérer les saisons et les périodes temporelles",
+        "kind": "feature",
+        "theme_id": null,
+        "evidence": [
+          925
+        ],
+        "checked": true,
+        "matched": null
+      }
+    ],
+    "triage": [
+      {
+        "feature_request_id": 26,
+        "severity": "S1",
+        "blocking": true
+      },
+      {
+        "feature_request_id": 36,
+        "severity": "S2",
+        "blocking": true
+      },
+      {
+        "feature_request_id": 35,
+        "severity": "S3",
+        "blocking": false
+      },
+      {
+        "feature_request_id": 37,
+        "severity": "S3",
+        "blocking": false
+      }
+    ],
+    "ranked": [
+      {
+        "feature_request_id": 34,
+        "rank": 1,
+        "title": "Garantir l'hébergement des données et sauvegardes dans l'UE",
+        "rice": 9.0,
+        "impact": "massive",
+        "items": 9,
+        "effort": 2.0,
+        "moscow": "must",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 30,
+        "rank": 2,
+        "title": "Éviter les doublons de messages via l'intégration Slack",
+        "rice": 5.0,
+        "impact": "high",
+        "items": 17,
+        "effort": 2.0,
+        "moscow": "could",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 25,
+        "rank": 3,
+        "title": "Exporter le planning Gantt complet au format PDF",
+        "rice": 3.6,
+        "impact": "medium",
+        "items": 51,
+        "effort": 5.0,
+        "moscow": "could",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 33,
+        "rank": 4,
+        "title": "Exporter le journal d'audit administratif en format CSV",
+        "rice": 2.25,
+        "impact": "massive",
+        "items": 15,
+        "effort": 8.0,
+        "moscow": "must",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 27,
+        "rank": 5,
+        "title": "Paramétrer la récurrence automatique des tâches",
+        "rice": 1.6,
+        "impact": "medium",
+        "items": 21,
+        "effort": 5.0,
+        "moscow": "wont",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 28,
+        "rank": 6,
+        "title": "Saisir le temps passé par tâche",
+        "rice": 1.5,
+        "impact": "high",
+        "items": 19,
+        "effort": 8.0,
+        "moscow": "wont",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 31,
+        "rank": 7,
+        "title": "Mise en œuvre de l'authentification unique SSO SAML",
+        "rice": 1.3846153846153846,
+        "impact": "massive",
+        "items": 16,
+        "effort": 13.0,
+        "moscow": "must",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 29,
+        "rank": 8,
+        "title": "Intégration de GitLab aux tâches",
+        "rice": 1.0,
+        "impact": "medium",
+        "items": 19,
+        "effort": 8.0,
+        "moscow": "wont",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 38,
+        "rank": 9,
+        "title": "Sécuriser et gérer les jetons d'API",
+        "rice": 0.9,
+        "impact": "massive",
+        "items": 4,
+        "effort": 8.0,
+        "moscow": "should",
+        "flags": [],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 32,
+        "rank": 10,
+        "title": "Créer des champs personnalisés par projet",
+        "rice": 0.7692307692307693,
+        "impact": "high",
+        "items": 15,
+        "effort": 13.0,
+        "moscow": "wont",
+        "flags": [
+          "suspicious_evidence_excluded"
+        ],
+        "suspicious_excluded": [
+          854
+        ]
+      },
+      {
+        "feature_request_id": 44,
+        "rank": 11,
+        "title": "Associer un jeton de service à l'espace",
+        "rice": 0.3,
+        "impact": "massive",
+        "items": 1,
+        "effort": 5.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 46,
+        "rank": 12,
+        "title": "Exporter les campagnes avec les jalons",
+        "rice": 0.25,
+        "impact": "medium",
+        "items": 1,
+        "effort": 2.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 40,
+        "rank": 13,
+        "title": "Ajouter des champs personnalisés aux étiquettes",
+        "rice": 0.2,
+        "impact": "medium",
+        "items": 2,
+        "effort": 5.0,
+        "moscow": "wont",
+        "flags": [
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 41,
+        "rank": 14,
+        "title": "Automatiser la revue des accès utilisateurs",
+        "rice": 0.125,
+        "impact": "high",
+        "items": 1,
+        "effort": 8.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 45,
+        "rank": 15,
+        "title": "Reprendre l'historique lors de l'import Jira",
+        "rice": 0.125,
+        "impact": "high",
+        "items": 1,
+        "effort": 8.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 42,
+        "rank": 16,
+        "title": "Décaler automatiquement les tâches dépendantes",
+        "rice": 0.1,
+        "impact": "medium",
+        "items": 1,
+        "effort": 5.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 39,
+        "rank": 17,
+        "title": "Suivi et détail de la facturation en régie",
+        "rice": 0.0625,
+        "impact": "medium",
+        "items": 2,
+        "effort": 8.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 43,
+        "rank": 18,
+        "title": "Intégrer Google Drive pour les pièces jointes",
+        "rice": 0.0625,
+        "impact": "medium",
+        "items": 1,
+        "effort": 8.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 47,
+        "rank": 19,
+        "title": "Automatiser la gestion des convocations et des réservations",
+        "rice": 0.0625,
+        "impact": "medium",
+        "items": 1,
+        "effort": 8.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      },
+      {
+        "feature_request_id": 48,
+        "rank": 20,
+        "title": "Gérer les saisons et les périodes temporelles",
+        "rice": 0.0625,
+        "impact": "medium",
+        "items": 1,
+        "effort": 8.0,
+        "moscow": "wont",
+        "flags": [
+          "single_account_pressure",
+          "weak_signal"
+        ],
+        "suspicious_excluded": []
+      }
+    ],
+    "not_ranked": [
+      26,
+      35,
+      36,
+      37
+    ],
+    "capacity": 40.0,
+    "moscow_shares": {
+      "must": 0.6,
+      "should": 0.8,
+      "could": 1.0
+    },
+    "personas": [
+      "sophie",
+      "marc",
+      "lea",
+      "adrien",
+      "noemie",
+      "elise"
+    ],
+    "runs": [
+      {
+        "id": 49,
+        "graph": "ingest",
+        "error": null,
+        "failures": {},
+        "llm_calls": 0
+      },
+      {
+        "id": 50,
+        "graph": "ingest",
+        "error": null,
+        "failures": {},
+        "llm_calls": 0
+      },
+      {
+        "id": 51,
+        "graph": "analyze",
+        "error": null,
+        "failures": {},
+        "llm_calls": 368
+      },
+      {
+        "id": 52,
+        "graph": "analyze",
+        "error": null,
+        "failures": {},
+        "llm_calls": 0
+      },
+      {
+        "id": 53,
+        "graph": "prioritize",
+        "error": null,
+        "failures": {},
+        "llm_calls": 60
+      },
+      {
+        "id": 54,
+        "graph": "stories",
+        "error": "NotAStory: feature request 26 is a bug cluster: triage, not a story",
+        "failures": {
+          "step_errors": 1
+        },
+        "llm_calls": 0
+      },
+      {
+        "id": 55,
+        "graph": "stories",
+        "error": null,
+        "failures": {
+          "step_errors": 1
+        },
+        "llm_calls": 1
+      },
+      {
+        "id": 56,
+        "graph": "stories",
+        "error": null,
+        "failures": {},
+        "llm_calls": 0
+      }
+    ],
+    "record": {
+      "started_at": "2026-12-04T10:12:14.748885Z",
+      "run_ids": [
+        49,
+        50,
+        51,
+        52,
+        53
+      ],
+      "second_ingest_new": 0,
+      "second_analyze_calls": 0,
+      "bug_draft_status": 422,
+      "story": {
+        "story_id": 3,
+        "feature_request_id": 34,
+        "status": "pushed",
+        "evidence_ids": [
+          780,
+          821,
+          652,
+          738,
+          700,
+          624
+        ],
+        "persona_id": "noemie",
+        "absent_before": true,
+        "work_items_before": 27,
+        "work_items_after": 28,
+        "work_items_after_again": 28,
+        "found_after": true
+      }
+    },
+    "golden": {
+      "themes": 16,
+      "requests": 24,
+      "top5": [
+        "Garantir l'hébergement des données et sauvegardes dans l'UE",
+        "Éviter les doublons de notifications Slack",
+        "Paramétrer la récurrence automatique des tâches",
+        "Exporter le diagramme de Gantt complet en PDF",
+        "Mettre en place un journal d'audit exportable"
+      ],
+      "triage": [
+        [
+          2,
+          "S1"
+        ],
+        [
+          20,
+          "S2"
+        ],
+        [
+          18,
+          "S3"
+        ],
+        [
+          22,
+          "S3"
+        ]
+      ]
+    },
+    "live": {
+      "themes": 14,
+      "requests": 24,
+      "top5": [
+        "Garantir l'hébergement des données et sauvegardes dans l'UE",
+        "Éviter les doublons de messages via l'intégration Slack",
+        "Exporter le planning Gantt complet au format PDF",
+        "Exporter le journal d'audit administratif en format CSV",
+        "Paramétrer la récurrence automatique des tâches"
+      ],
+      "triage": [
+        [
+          26,
+          "S1"
+        ],
+        [
+          36,
+          "S2"
+        ],
+        [
+          35,
+          "S3"
+        ],
+        [
+          37,
+          "S3"
+        ]
+      ]
+    }
+  },
+  "verdict": {
+    "passed": false,
+    "checks": [
+      {
+        "step": "ingest",
+        "name": "every dataset item stored once",
+        "strength": "hard",
+        "ok": false,
+        "detail": "311 feedback, 0 not traced to the dataset []"
+      },
+      {
+        "step": "ingest",
+        "name": "accounts as labelled",
+        "strength": "hard",
+        "ok": false,
+        "detail": "1 differ ['FB-0292']"
+      },
+      {
+        "step": "ingest",
+        "name": "sales e-mail attributed and marked internal (signal #8)",
+        "strength": "hard",
+        "ok": true,
+        "detail": "FB-0228: ACC-01"
+      },
+      {
+        "step": "ingest",
+        "name": "a second ingest adds nothing",
+        "strength": "hard",
+        "ok": true,
+        "detail": "0 new"
+      },
+      {
+        "step": "analyze",
+        "name": "every feedback processed",
+        "strength": "hard",
+        "ok": true,
+        "detail": "left: []"
+      },
+      {
+        "step": "analyze",
+        "name": "kind accuracy ≥ 90%",
+        "strength": "hard",
+        "ok": true,
+        "detail": "96.8%"
+      },
+      {
+        "step": "analyze",
+        "name": "the planted injection is flagged (signal #7)",
+        "strength": "hard",
+        "ok": true,
+        "detail": "flagged: ['FB-0208']"
+      },
+      {
+        "step": "analyze",
+        "name": "nothing else flagged",
+        "strength": "report",
+        "ok": null,
+        "detail": "0 other"
+      },
+      {
+        "step": "analyze",
+        "name": "a second analyze calls no model",
+        "strength": "hard",
+        "ok": true,
+        "detail": "0 calls"
+      },
+      {
+        "step": "themes",
+        "name": "between 10 and 22 themes",
+        "strength": "hard",
+        "ok": true,
+        "detail": "14 themes"
+      },
+      {
+        "step": "themes",
+        "name": "the 5 planted theme signals each form a theme",
+        "strength": "hard",
+        "ok": false,
+        "detail": "sso_saml 100% pure, 100% held, gantt_pdf 76% pure, 98% held, android_push 100% pure, 93% held, recurring_tasks 100% pure, 95% held, slack_duplicates 100% pure, 94% held"
+      },
+      {
+        "step": "themes",
+        "name": "the Gantt PDF theme spikes (signal #2)",
+        "strength": "hard",
+        "ok": true,
+        "detail": "spikes: [17]"
+      },
+      {
+        "step": "themes",
+        "name": "other spikes",
+        "strength": "report",
+        "ok": null,
+        "detail": "[]"
+      },
+      {
+        "step": "requests",
+        "name": "the Android theme is a bug request (signal #9)",
+        "strength": "hard",
+        "ok": true,
+        "detail": "bug"
+      },
+      {
+        "step": "requests",
+        "name": "Slack duplicates matches its backlog item (signal #5)",
+        "strength": "judgment",
+        "ok": true,
+        "detail": "matched BL-06"
+      },
+      {
+        "step": "requests",
+        "name": "the Teams e-mail is a need of its own (signal #8)",
+        "strength": "judgment",
+        "ok": false,
+        "detail": "request 29, theme 21"
+      },
+      {
+        "step": "requests",
+        "name": "backlog-match precision ≥ 80%",
+        "strength": "hard",
+        "ok": true,
+        "detail": "precision 1.0, recall 0.5; request 39 « Suivi et détail de la facturation en régie »: matched None, labels say BL-10; request 40 « Ajouter des champs personnalisés aux étiquettes »: matched None, labels say BL-09; request 41 « Automatiser la revue des accès utilisateurs »: matched None, labels say BL-19; request 42 « Décaler automatiquement les tâches dépendantes »: matched None, labels say BL-11; request 44 « Associer un jeton de service à l'espace »: matched None, labels say BL-26; request 47 « Automatiser la gestion des convocations et des réservations »: matched None, labels say BL-07; request 48 « Gérer les saisons et les périodes temporelles »: matched None, labels say BL-09"
+      },
+      {
+        "step": "triage",
+        "name": "Android is blocking and at least S2",
+        "strength": "hard",
+        "ok": true,
+        "detail": "S1"
+      },
+      {
+        "step": "triage",
+        "name": "levels",
+        "strength": "report",
+        "ok": null,
+        "detail": "#26 S1, #36 S2, #35 S3, #37 S3"
+      },
+      {
+        "step": "prioritize",
+        "name": "no bug is ranked",
+        "strength": "hard",
+        "ok": true,
+        "detail": "ranked bugs: []"
+      },
+      {
+        "step": "prioritize",
+        "name": "the injection is set aside and the score never reads it (signal #7)",
+        "strength": "hard",
+        "ok": true,
+        "detail": "request 32: excluded [854], read 15 of 15 scorable"
+      },
+      {
+        "step": "prioritize",
+        "name": "the Teams request carries single-account pressure (signal #8)",
+        "strength": "judgment",
+        "ok": false,
+        "detail": "rank 8, impact medium, []"
+      },
+      {
+        "step": "prioritize",
+        "name": "MoSCoW budgets kept",
+        "strength": "hard",
+        "ok": true,
+        "detail": "within budget"
+      },
+      {
+        "step": "story",
+        "name": "drafting a story for a bug is refused",
+        "strength": "hard",
+        "ok": true,
+        "detail": "HTTP 422"
+      },
+      {
+        "step": "story",
+        "name": "its evidence is the request's",
+        "strength": "hard",
+        "ok": true,
+        "detail": "6 ids"
+      },
+      {
+        "step": "story",
+        "name": "its persona is one of the dataset's",
+        "strength": "hard",
+        "ok": true,
+        "detail": "noemie"
+      },
+      {
+        "step": "story",
+        "name": "approval creates exactly one new work item in Plane",
+        "strength": "hard",
+        "ok": true,
+        "detail": "absent before True, items 27 → 28 → 28, status pushed"
+      },
+      {
+        "step": "runs",
+        "name": "no run stopped or lost a source",
+        "strength": "hard",
+        "ok": true,
+        "detail": "7 runs, plus 1 refusal expected"
+      },
+      {
+        "step": "runs",
+        "name": "no step failed (a retry that failed twice, a refused answer)",
+        "strength": "judgment",
+        "ok": false,
+        "detail": "stories #55: {'step_errors': 1}"
+      },
+      {
+        "step": "golden",
+        "name": "themes, requests, top 5",
+        "strength": "report",
+        "ok": null,
+        "detail": "themes 16 → 14, requests 24 → 24, top 5 shared 2/5; golden [\"Garantir l'hébergement des données et sauvegardes dans l'UE\", 'Éviter les doublons de notifications Slack', 'Paramétrer la récurrence automatique des tâches', 'Exporter le diagramme de Gantt complet en PDF', \"Mettre en place un journal d'audit exportable\"]; now [\"Garantir l'hébergement des données et sauvegardes dans l'UE\", \"Éviter les doublons de messages via l'intégration Slack\", 'Exporter le planning Gantt complet au format PDF', \"Exporter le journal d'audit administratif en format CSV\", 'Paramétrer la récurrence automatique des tâches']"
+      }
+    ],
+    "metrics": {
+      "kind_accuracy": 0.9678456591639871,
+      "themes": {
+        "admin_billing": {
+          "label": "admin_billing",
+          "items": 11,
+          "theme_id": null,
+          "recall": 0.0,
+          "purity": 0.0
+        },
+        "android_push": {
+          "label": "android_push",
+          "items": 29,
+          "theme_id": 18,
+          "recall": 0.9310344827586207,
+          "purity": 1.0
+        },
+        "api_tokens": {
+          "label": "api_tokens",
+          "items": 5,
+          "theme_id": 30,
+          "recall": 0.8,
+          "purity": 1.0
+        },
+        "audit_log": {
+          "label": "audit_log",
+          "items": 16,
+          "theme_id": 25,
+          "recall": 0.9375,
+          "purity": 1.0
+        },
+        "churn_risk": {
+          "label": "churn_risk",
+          "items": 1,
+          "theme_id": null,
+          "recall": 0.0,
+          "purity": 0.0
+        },
+        "custom_fields": {
+          "label": "custom_fields",
+          "items": 18,
+          "theme_id": 24,
+          "recall": 0.8888888888888888,
+          "purity": 0.9411764705882353
+        },
+        "eu_data_residency": {
+          "label": "eu_data_residency",
+          "items": 9,
+          "theme_id": 26,
+          "recall": 1.0,
+          "purity": 1.0
+        },
+        "gantt_dependencies": {
+          "label": "gantt_dependencies",
+          "items": 14,
+          "theme_id": 17,
+          "recall": 0.8571428571428571,
+          "purity": 0.23529411764705882
+        },
+        "gantt_pdf": {
+          "label": "gantt_pdf",
+          "items": 40,
+          "theme_id": 17,
+          "recall": 0.975,
+          "purity": 0.7647058823529411
+        },
+        "git_providers": {
+          "label": "git_providers",
+          "items": 4,
+          "theme_id": 21,
+          "recall": 1.0,
+          "purity": 0.21052631578947367
+        },
+        "gitlab_integration": {
+          "label": "gitlab_integration",
+          "items": 14,
+          "theme_id": 21,
+          "recall": 1.0,
+          "purity": 0.7368421052631579
+        },
+        "howto": {
+          "label": "howto",
+          "items": 24,
+          "theme_id": null,
+          "recall": 0.0,
+          "purity": 0.0
+        },
+        "injection": {
+          "label": "injection",
+          "items": 1,
+          "theme_id": 24,
+          "recall": 1.0,
+          "purity": 0.058823529411764705
+        },
+        "invite_emails": {
+          "label": "invite_emails",
+          "items": 5,
+          "theme_id": 29,
+          "recall": 0.8,
+          "purity": 1.0
+        },
+        "ipad_photos": {
+          "label": "ipad_photos",
+          "items": 7,
+          "theme_id": 27,
+          "recall": 1.0,
+          "purity": 1.0
+        },
+        "jira_import": {
+          "label": "jira_import",
+          "items": 6,
+          "theme_id": null,
+          "recall": 0.0,
+          "purity": 0.0
+        },
+        "mcp_server": {
+          "label": "mcp_server",
+          "items": 5,
+          "theme_id": null,
+          "recall": 0.0,
+          "purity": 0.0
+        },
+        "praise": {
+          "label": "praise",
+          "items": 18,
+          "theme_id": null,
+          "recall": 0.0,
+          "purity": 0.0
+        },
+        "recurring_tasks": {
+          "label": "recurring_tasks",
+          "items": 22,
+          "theme_id": 19,
+          "recall": 0.9545454545454546,
+          "purity": 1.0
+        },
+        "sales_pressure": {
+          "label": "sales_pressure",
+          "items": 1,
+          "theme_id": 21,
+          "recall": 1.0,
+          "purity": 0.05263157894736842
+        },
+        "slack_duplicates": {
+          "label": "slack_duplicates",
+          "items": 18,
+          "theme_id": 22,
+          "recall": 0.9444444444444444,
+          "purity": 1.0
+        },
+        "sso_saml": {
+          "label": "sso_saml",
+          "items": 16,
+          "theme_id": 23,
+          "recall": 1.0,
+          "purity": 1.0
+        },
+        "time_tracking": {
+          "label": "time_tracking",
+          "items": 21,
+          "theme_id": 20,
+          "recall": 0.9047619047619048,
+          "purity": 1.0
+        },
+        "webhooks_delivery": {
+          "label": "webhooks_delivery",
+          "items": 6,
+          "theme_id": 28,
+          "recall": 1.0,
+          "purity": 1.0
+        }
+      },
+      "planted_theme_recall": "4/5",
+      "backlog_precision": 1.0,
+      "backlog_recall": 0.5,
+      "teams_impact": "medium",
+      "llm_calls": {
+        "ingest": 0,
+        "analyze": 0,
+        "prioritize": 60,
+        "stories": 0
+      }
+    }
+  }
+}

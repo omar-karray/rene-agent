@@ -84,8 +84,11 @@ mesurés pendant le spike, directement sur la machine, hors conteneur. Dans le c
 appel, la mesure faite ensuite donne 108 s pour les 273 retours et 0,4 à 0,6 s pour un retour isolé
 ([couche de données](/fr/foundations/data/)). Ce coût se paie une fois, à l'amorçage.
 
-## À venir : une référence « agent libre »
+## Mesuré depuis : une référence « agent libre »
 
-Une demi-journée pour mesurer ce que donne un agent autonome unique à qui l'on demande les trois tâches sur dix
-retours : validité du JSON, échecs. L'argument « des workflows plutôt qu'un agent autonome » sera alors mesuré, pas
-seulement affirmé.
+L'argument « des workflows plutôt qu'un agent autonome » est désormais mesuré, pas seulement affirmé : un agent ReAct
+avec trois outils de lecture, sur le même modèle local et les mêmes dix retours que notre workflow, trois passages.
+Il a fait mieux que prévu sur les identifiants et sur l'injection plantée ; son échec décisif est l'arithmétique : 3
+de ses 5 scores RICE contredisaient ses propres facteurs, à chaque passage. Trois passages font une anecdote, pas une
+statistique. Le tableau et la commande sont dans
+[Évaluations](/fr/foundations/evaluations/#un-agent-libre-mesuré--la-référence).

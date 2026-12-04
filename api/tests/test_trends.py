@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.domain.trends import MIN_RECENT, WINDOW, Trend, trend
+from app.domain.trends import MIN_RECENT, WEEK, WINDOW, Trend, trend, weekly
 
 NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
 
@@ -50,3 +50,33 @@ def test_an_item_dated_after_now_counts_as_recent() -> None:
 
 def test_no_items_no_trend() -> None:
     assert trend([], NOW) == Trend(recent=0, previous=0, spike=False)
+
+
+# ── Weekly counts: the sparkline (T7.1) ─────────────────────────────────────────────────────────────
+
+
+def test_weekly_counts_are_seven_day_buckets_ending_now_oldest_first() -> None:
+    assert WEEK * 2 == WINDOW  # one trend window is two weeks: the sparkline and the badge share their edges
+    dates = days_ago(0, 6.9, 7, 13.9, 14, 20, 49, 55.9, 56, 90)
+    # half-open, as `trend`: an item exactly 7 days old opens the last week, 14 days old the one before,
+    # 56 days old the oldest; 90 days old is outside the 8 weeks
+    assert weekly(dates, NOW) == (2, 1, 0, 0, 0, 1, 2, 3)
+    assert weekly(dates, NOW, weeks=2) == (2, 3)  # the last two weeks only
+
+
+def test_an_item_dated_after_now_goes_in_the_last_week() -> None:
+    assert weekly([NOW + timedelta(days=3)], NOW, weeks=3) == (0, 0, 1)
+
+
+@pytest.mark.parametrize("ages", [(1, 2, 8, 13, 15, 22, 27.5, 30, 3.5, -1), (), (0, 14, 28, 42, 56)])
+def test_the_sparkline_never_contradicts_the_badge(ages: tuple[float, ...]) -> None:
+    """The last two weeks are the trend's `recent`, the two before its `previous`."""
+    dates = days_ago(*ages)
+    weeks, rising = weekly(dates, NOW), trend(dates, NOW)
+    assert sum(weeks[-2:]) == rising.recent
+    assert sum(weeks[-4:-2]) == rising.previous
+
+
+def test_weekly_needs_at_least_one_week() -> None:
+    with pytest.raises(ValueError, match="at least one week"):
+        weekly([], NOW, weeks=0)

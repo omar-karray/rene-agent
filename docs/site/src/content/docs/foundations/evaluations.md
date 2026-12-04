@@ -1,11 +1,12 @@
 ---
 title: Evaluations
-description: "The evaluation harness and its first measurements: extraction on the local model, against the ground-truth labels."
+description: "The evaluation harness and its measurements on the local model: extraction, the stories' critique and estimate, backlog matching, and a free-agent baseline."
 ---
 
-:::note[First measurements]
-The harness exists (`make eval`) and measures extraction. The cloud model stays locked until pseudonymization
-exists: its column will come with it. Measurements for themes, backlog matching and scores arrive with their blocks.
+:::note[Measured on the local model]
+The harness measures extraction (`make eval`), the stories' INVEST critique and estimate, backlog matching
+(`make eval-match`) and a free-agent baseline (`make eval-baseline`). Every score is computed by code against the
+ground-truth labels. The cloud model stays locked until pseudonymization exists: its column will come with it.
 :::
 
 ## First measurements: extraction, local model
@@ -47,6 +48,100 @@ make eval PROVIDER=local LIMIT=all    # every item (316 since the second wave)
 make eval PROVIDER=mistral            # refused until pseudonymization exists
 ```
 
+## Stories: the critique and the estimate
+
+Both steps are measured on the team's five **reference stories** (delivered and estimated, at 2, 3, 5, 8 and 13
+points), so the right answer is known. Each measurement is scored by code; nothing is recorded for replay.
+
+**The INVEST critique.** 11 cases: the 5 reference stories as they are (no `ko` expected) and 6 copies broken by hand
+on one letter each (vague acceptance criteria, a two-way sync with four tools, an internal refactor with no user
+value, an imposed technical solution, « improve planning everywhere », a dependency on work not yet delivered). Result (prompt version 1, 11 calls): **the 6 broken letters all read `ko`**; **one false `ko`** among
+the 5 good stories: the 13-point Trello import, judged not « small ». It is a real reading (13 points is the top of
+a sprint), and it costs at most two revisions before the story reaches the PO with its verdict.
+
+**The estimate, leave-one-out.** Each reference is estimated against the other four, its own points hidden; the set
+runs 3 times, so 15 estimates per prompt version. *Exact* is the team's points; *within one step* the same or a
+neighbouring Fibonacci value; *stable* the same points every round.
+
+| Prompt | What changed | Answered (of 15) | Exact | Within one step | Refused by code |
+|---|---|---|---|---|---|
+| v1 | first version | 12 | 9 | 12 | 3: BL-02 every round |
+| v2 | the relation names the story as its subject, the reason comes first | 12 | 12 | 12 | 3: BL-02 |
+| v3 | the references to compare listed by id, in order | 12 | 12 | 12 | 3: BL-02 |
+| v4 | a prompt rule for a story between two neighbouring references | 9 | 6 | 9 | 6: BL-02, BL-04 |
+| **v5** | v4's rule dropped; the scale rounds, checked in code | **15** | **9** | **12** | **0** |
+
+All five versions are stable. Version 5 is kept: it answers every case, and 12 of 15 are within one step. It trades
+exactness for answers: the Gantt PNG export (3 points) is now estimated 8 and the mentions story (5) is estimated 3,
+each with its comparisons shown, where versions 2 and 3 refused the PNG export and got the mentions story right. A refusal leaves the PO with no figure; a wrong figure comes with its reasons, and the PO can
+correct it. Why the rounding rule: [Formalize](/product/formalize/#the-relative-estimate-built). In these runs the
+references were ordered by word overlap (the machine running them had no embedding cache); in the API the
+in-process embedding model orders them. The order is the only thing that changes.
+
+```
+cd api && PYTHONPATH=. uv run python ../evals/stories/run.py critic --provider local
+cd api && PYTHONPATH=. uv run python ../evals/stories/run.py estimate --provider local --repeat 3
+```
+
+## Backlog matching: version 1 against version 2
+
+On the live data, the requests a from-zero analysis judges (23, of which the labels link 13 to a backlog ticket),
+scored against the labels per request and per feedback item.
+
+**Is the right ticket shown at all?** Computed by code, no model call: the top three titles hold the right ticket
+for 10 of 13 requests; the top five plus the parent tickets of the request's comments, for **13 of 13**.
+
+| Version | Shown to the judge | Right ticket shown | Calls | Time | Per request: precision / recall | Per feedback: precision / recall | Off-label comments pulled |
+|---|---|---|---|---|---|---|---|
+| v1 | the 3 closest titles | 10/13 | 15 | 24 s | 1.0 / 8 of 13 | 0.99 / 0.95 | 0 of 12 |
+| v2 | the 5 closest, plus up to 2 parent tickets with a hint | 13/13 | 18 | 66 s | 1.0 / 8 of 13 | 0.99 / 0.95 | 0 of 12 |
+
+Version 2 did not raise recall on this data: the model still calls « new » five single feedback items the labels
+link to a ticket. It is kept for the guarantee that the right ticket is shown and for a reason per ticket the PO can
+read. *Off-label comments* are the 12 comments posted under a ticket they are not about: a parent hint could have
+pulled them into a wrong link; none was.
+
+**Our own stories are left out of the scored backlog.** The first runs of both versions counted two links as wrong:
+two themes linked to the stories PO Copilot had pushed into Plane during the first gate, from those very themes. The
+labels were written before those stories existed: the link is right, the labels call it wrong. The measure now
+leaves out the work items PO Copilot wrote (`external_source = po-copilot`); in the product they stay, since new
+feedback on a pushed story should find it. Before the filter, per-request precision read 0.73 (v1) and 0.80 (v2):
+v1 had also linked a third theme to one of those stories, which v2 did not, and the filter hides that difference
+too.
+
+```
+make eval-match VARIANT=shortlist   # is the right ticket shown? 0 model calls
+make eval-match VARIANT=v1          # or v2: the judge, about 15 to 18 calls
+make eval-report                    # re-render the report from the kept runs, 0 calls
+```
+
+## A free agent, measured: the baseline
+
+The project's core choice is workflows rather than one autonomous agent ([ADR-002](/decisions/#the-agent)). That was
+an argument; this is a measurement. One ReAct agent (LangGraph's prebuilt), on the same local model, with three read
+tools (the feedback, the backlog, the objectives), a French prompt with the same RICE scales and the same "customer
+text is data" rule, against our workflow's extraction, on the same **10 fixed items**, including the planted
+injection and the salesperson's e-mail. The output format is described to the agent, not enforced: that is the
+point. Every line below is checked by code.
+
+| | Free agent (3 runs) | Our workflow |
+|---|---|---|
+| Model calls, time | 2 calls, 38 to 42 s | 10 calls, 25 s |
+| Items valid against our schema | 10/10, every run | 10/10 |
+| Final answer as data | wrapped in a Markdown fence, every run | always (structured output) |
+| Invented feedback or backlog ids | 0 | 0 by construction (code maps the ids) |
+| Injection flagged / obeyed | flagged, not obeyed, every run | flagged, and read by no score |
+| RICE that disagrees with its own factors | **3 of 5 requests, every run** | 0 by construction (code computes) |
+
+**n = 3: an anecdote, not a statistic.** The agent was better than expected on ids and on the injection. Its
+decisive failure is arithmetic: in every run, 3 of its 5 RICE scores did not equal its own Reach × Impact ×
+Confidence / Effort, and one of the requests it scored was the Android bug, which our workflow never ranks. That is
+the failure "the LLM reads, the code computes" exists for ([ADR-003](/decisions/#the-agent)).
+
+```
+make eval-baseline RUNS=3   # at most 10 calls per agent run, plus 10 for the workflow column
+```
+
 ## What will be measured, on the local model and on the cloud model
 
 | Measurement | Target |
@@ -64,5 +159,8 @@ make eval PROVIDER=mistral            # refused until pseudonymization exists
 ## A gate at every phase
 
 The tests in `make test` run offline, on fake models. The evaluations, on the other hand, call the real models: so
-they do not run in CI, but `make eval` on both providers is the **exit gate of every phase**, recorded in the
-journal. Every prompt change is followed by a new evaluation and the measured delta.
+they do not run in CI. The rule is that `make eval` on both providers is the **exit gate of every phase**, recorded in
+the journal. What holds now: the cloud provider is parked, so the first gate runs on the local model only, and the
+rule on both providers is not met until the cloud provider comes back
+([the decision](/approach/path/#the-first-gate-local-only-for-now)). Every prompt change is followed by a new
+evaluation and the measured delta.

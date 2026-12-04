@@ -76,3 +76,7 @@ def test_shipped_prompts_load() -> None:
     for name in ("match_backlog", "write_feature_request"):  # T4.4
         prompt = load_prompt(name)
         assert prompt.version and "{besoin}" in prompt.user and "{" not in prompt.system
+    for name in ("invest_critic", "revise_story", "estimate_story"):  # T6.2, T6.3: the story is delimited
+        prompt = load_prompt(name)
+        assert prompt.version and "<story>\n{story}\n</story>" in prompt.user
+        assert "{story}" not in prompt.system  # model text from customer words: user part only (rule 11)

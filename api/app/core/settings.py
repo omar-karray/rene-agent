@@ -43,11 +43,20 @@ class Settings(BaseSettings):
     docs_site_url: str = "https://thiga-po-copilot.ok-demo.workers.dev"
     cadenza_wiki_url: str = "https://cadenza-wiki.ok-demo.workers.dev"
     web_url: str = "http://copilot-web:3000"
+    # what a browser opens (app/core/links.py): the URLs above are docker-internal
+    plane_public_url: str = "http://plane.localhost"
+    mailpit_public_url: str = "http://mail.localhost"
     # docs/ and seed/ of the repository: mounted at /repo in the container (console endpoints).
     repo_dir: Path = _REPO_DIR
     # demo clock (rule 13, ADR-022, app/core/clock.py): ISO-8601 with an offset; empty = the real clock
     demo_now: datetime | None = None
     demo_timezone: str = "Europe/Paris"  # the PO's and the dataset's local time
+    # the live-demo simulator (TS.4, app/simulate.py): `POST /simulate/inject` answers 403 when off
+    simulate_enabled: bool = True
+    # the weekly digest (T8.3, app/digest.py): a fictional .test address, never the support inbox
+    digest_to: str = "po@cadenza.test"
+    digest_from: str = "copilot@cadenza.test"
+    web_public_url: str = "http://copilot.localhost"  # the product as a browser opens it: the digest's links
 
     @field_validator("demo_now", mode="before")
     @classmethod

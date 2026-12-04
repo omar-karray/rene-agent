@@ -5,7 +5,8 @@ description: "Bloc 1 (en construction) : collecter les retours des quatre canaux
 
 :::note[En construction]
 La **collecte**, l'**extraction**, les **thèmes** (stables quand de nouveaux retours arrivent), les **thèmes en
-hausse**, les **demandes** et le **tri des bugs** sont construits et mesurés (sections suivantes). Reste à venir : le
+hausse**, les **demandes** et leur rapprochement avec le backlog, le **tri des bugs** et le **simulateur de signal**
+pour la démo en direct sont construits et mesurés (sections suivantes). Reste à venir : le
 suivi de la durée pendant laquelle un bug reste ouvert. La page est réécrite au fur et à mesure avec ce qui existe
 réellement et les mesures obtenues.
 :::
@@ -183,17 +184,30 @@ ligne : « 23 retours ces 14 derniers jours, contre 9 les 14 jours d'avant ».
   bug : elle n'entre jamais dans le classement et reçoit une gravité à la place ([tri des
   bugs](#le-tri-des-bugs-construit)). Un besoin qui n'entre dans aucun thème (le courriel commercial
   sur Microsoft Teams) devient une demande à lui seul : une voix isolée n'est jamais perdue.
-- **Est-ce déjà dans le backlog ? Deux temps.** Le code retient les trois tickets Plane dont le titre est le plus
-  proche de la demande (similarité ≥ 0,60) ; le modèle dit ensuite lequel répond au même besoin, ou aucun. Le code
-  refuse une réponse qui désigne un ticket qu'il n'a pas montré. La similarité seule ne suffit pas : l'export PNG
-  livré est plus proche de la demande d'export PDF du Gantt (0,83) que le ticket Slack ne l'est des doublons Slack
-  (0,69).
-- **Le PO voit pourquoi** : chaque demande garde la liste retenue, les similarités et la raison donnée par le modèle.
-- **Mesuré** sur le modèle local (17 demandes, 51 s) : les 11 thèmes reçoivent tous la bonne réponse, 6 rattachés au
-  bon ticket et 5 gardés nouveaux (export PDF du Gantt, SSO, GitLab, hébergement dans l'UE, Android), sans aucun
-  mauvais rattachement. Quatre petites demandes d'un ou deux retours sont restées nouvelles là où les étiquettes
-  attendaient un rattachement : dans le doute, le modèle répond « nouveau », car un mauvais rattachement cacherait
-  un besoin au PO.
+- **Est-ce déjà dans le backlog ? Le code montre, le modèle juge, le code tranche.**
+  - **Le code montre** les cinq tickets Plane dont le titre est le plus proche de la demande (similarité ≥ 0,60),
+    plus jusqu'à deux tickets sous lesquels sont postés les commentaires de la demande, chacun avec un indice compté
+    par le code : « 3 des 4 retours de cette demande sont des commentaires sous ce ticket ». Un indice, jamais un
+    rattachement.
+  - **Le modèle juge** chaque ticket montré, avec une raison et une relation : même besoin (`meme_besoin`), le
+    couvre (`couvre`), en partie (`partiel`), voisin (`voisin`), différent (`different`).
+  - **Le code tranche** : l'unique « même besoin », sinon l'unique « couvre » ; une égalité ou rien donne une
+    nouvelle demande, laissée au PO. Le code refuse un ticket qu'il n'a pas montré.
+- **Pourquoi cette construction.** La similarité seule ne suffit pas : l'export PNG livré est plus proche de la
+  demande d'export PDF du Gantt (0,83) que le ticket Slack ne l'est des doublons Slack (0,69). La première version
+  ne montrait que les trois titres les plus proches ; ses échecs étaient des réponses en commentaire d'une seule
+  voix, dont le sens est dans le ticket auquel elles répondent. Le ticket parent est désormais toujours montré.
+- **Le PO voit pourquoi** : chaque demande garde les tickets montrés, leurs similarités, la relation et la raison
+  de chacun.
+- **Mesuré** sur le modèle local, contre les étiquettes du jeu de données (détail sur
+  [Évaluations](/fr/foundations/evaluations/#le-rapprochement-avec-le-backlog--version-1-contre-version-2)) : le bon
+  ticket est parmi ceux montrés pour 13 demandes sur 13 (10 sur 13 avec les trois plus proches seuls) ; aucun mauvais
+  rattachement (précision 1,0), 8 rattachements trouvés sur 13, pour les deux versions ; compté par retour, précision
+  0,99 et rappel 0,95 ; aucun des 12 commentaires postés sous un autre ticket n'a entraîné de rattachement. La
+  nouvelle version coûte 18 appels et 66 s, contre 15 appels et 24 s. Elle est gardée parce que le bon ticket est
+  toujours montré et que chaque ticket reçoit une raison lisible par le PO. Les cinq retours isolés que le modèle
+  dit encore « nouveaux » sont le prochain levier : dans le doute, il répond « nouveau », car un mauvais
+  rattachement cacherait un besoin au PO.
 
 ## Le tri des bugs (construit)
 
@@ -262,6 +276,34 @@ code lui donne une **gravité** à partir de ses signalements de bug, sans appel
 - **Le PO ne peut pas corriger une gravité.**
 - **La durée pendant laquelle un bug reste ouvert** n'est pas encore suivie : le résultat clé du semestre « Zéro
   incident de notification mobile ouvert plus de 7 jours » viendra plus tard.
+
+## « Injecter un signal » : des clients qui écrivent en direct (construit)
+
+Une démo en direct a besoin de retours qui arrivent pendant que le jury regarde. L'écran Insights a un bouton
+« Injecter un signal » : un **simulateur joue des clients fictifs**, puis PO Copilot collecte et analyse ce qu'ils
+ont écrit, comme n'importe quel retour. Le simulateur remplace les clients, jamais l'agent.
+
+- **Ce qu'il écrit** : un signal rédigé à la main, des clients qui demandent un **mode hors ligne** sur mobile :
+  8 tickets dans la file Intake de Plane et 4 commentaires in-app, de 4 comptes, datés de quelques minutes avant
+  l'horloge de démo. Ils passent par les mêmes portes que les données de départ (la ligne de relais d'un ticket, le
+  fichier du widget dans le stockage), marqués comme simulation dans Plane.
+- **Ce qu'il n'écrit jamais** : ni projet, ni work item, ni commentaire, ni étiquette, ni e-mail, ni ligne en base ;
+  un test sur un Plane enregistré refuse toute autre écriture. Les écritures de l'agent dans Plane passent toujours
+  et seulement par une story que le PO valide.
+- **Dit clairement** : le bouton et sa boîte de dialogue portent un badge « Simulation », la boîte liste ce qui sera
+  écrit et par quels comptes, et la route peut être coupée (`SIMULATE_ENABLED=false`).
+- **Idempotent** : chaque retour a une clé fixe ; un second clic n'écrit rien (« déjà en place »). `make demo-reset`
+  efface tout ; on ne fait jamais de bake après une injection.
+- **Un seul panneau en direct** : le clic enchaîne l'écriture, la collecte et l'analyse, étape par étape, dans le
+  même panneau de suivi que la Priorisation ; une page rechargée en cours de route reprend le suivi
+  (`GET /ingest/run`, `GET /analysis/run`). Le nouveau thème est entouré, avec la mention « Nouveau thème ».
+
+**Mesuré** en direct, sur la pile : 12 retours écrits (8 Intake, 4 in-app) ; collecte de 12 nouveaux (316 → 328
+retours) ; analyse en 53 s avec 14 appels au modèle (12 extractions, 1 nom de thème, 1 rédaction de demande) ; **un
+nouveau thème**, « Mode hors ligne et synchronisation automatique », qui contient les 12 retours, en hausse à 12
+contre 0 ; le thème Android intact ; aucun ticket du backlog assez proche pour être jugé. Un second clic a écrit 0,
+et `make demo-reset` a ramené 316 retours et 16 thèmes. À surveiller, sans réglage : le modèle a lu 3 des 12 textes
+hors ligne comme des bugs ; les 12 forment tout de même un seul thème.
 
 ## Ce qui est prévu
 

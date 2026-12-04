@@ -1,13 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, FolderOpen, Plus, RotateCcw, Sparkles, X } from "lucide-react";
-import { useT } from "@/components/locale";
+import { useMutation } from "@tanstack/react-query";
+import { Check, Plus, RotateCcw, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -21,139 +19,20 @@ import {
   type StoryView,
   type UserStory,
 } from "@/lib/product";
-import { cn } from "@/lib/utils";
 import { ErrorNote } from "../_components/error-note";
+import { Num } from "../_components/text";
+import { StoryChecks } from "./story-checks";
+import { WorkingNote } from "./working-note";
 
 type ListField = "out_of_scope" | "dependencies" | "open_questions";
 const LIST_FIELDS: readonly ListField[] = ["out_of_scope", "dependencies", "open_questions"];
 
 /**
- * User stories, bare (T7.0): pick a request, draft (one model call), edit the words, then approve (the only path to
- * Plane), regenerate or reject. A story can be reopened by its number.
+ * The open story (T7.0, T7.3): the words the PO edits on the left, the agent's checks (INVEST, estimate, evidence)
+ * on the right, then the decision: approve (the only path to Plane), regenerate or reject. Persona and evidence are
+ * shown, never edited. Remount it (`key`) when the server answers a new version: the PO's working copy restarts.
  */
-export function StoryEditor() {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const [storyId, setStoryId] = useState<number | null>(null);
-  // Plane's readable ref and the export key come with the decision's answer only (`GET /stories/{id}` has neither).
-  const [outcome, setOutcome] = useState<StoryOutcome | null>(null);
-
-  const show = (answer: StoryOutcome) => {
-    queryClient.setQueryData<StoryView>(["story", answer.story_id], answer);
-    setOutcome(answer);
-    setStoryId(answer.story_id);
-  };
-  const story = useQuery({
-    queryKey: ["story", storyId],
-    queryFn: () => api.story(storyId as number),
-    enabled: storyId !== null,
-    retry: false,
-  });
-
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t.screens.stories.label}</h1>
-        <p className="max-w-4xl text-muted-foreground">{t.stories.subtitle}</p>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <DraftPanel t={t} onDrafted={show} />
-        <OpenPanel t={t} onOpen={(id) => setStoryId(id)} />
-      </div>
-      {storyId !== null &&
-        (story.isPending ? (
-          <p className="text-sm text-muted-foreground">{t.common.loading}</p>
-        ) : story.isError ? (
-          <ErrorNote error={story.error} byStatus={{ 404: t.stories.errors.notFound }} />
-        ) : (
-          <StoryForm
-            // A new answer from the server (a new draft, a decision) resets the PO's working copy.
-            key={`${story.data.story_id}:${story.data.status}:${JSON.stringify(story.data.story)}`}
-            view={story.data}
-            outcome={outcome?.story_id === story.data.story_id ? outcome : null}
-            onAnswer={show}
-            t={t}
-          />
-        ))}
-    </div>
-  );
-}
-
-function DraftPanel({ t, onDrafted }: { t: Dictionary; onDrafted: (answer: StoryOutcome) => void }) {
-  const s = t.stories;
-  const features = useQuery({ queryKey: ["features"], queryFn: api.features });
-  const [picked, setPicked] = useState<string>("");
-  const draft = useMutation({ mutationFn: api.draftStory, onSuccess: onDrafted });
-  const feature = features.data?.find((f) => String(f.id) === picked);
-
-  return (
-    <section className="flex flex-col gap-3 rounded-xl border bg-background p-4">
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="text-muted-foreground">{s.pick}</span>
-        <Select value={picked} onValueChange={setPicked} disabled={!features.data}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder={features.isPending ? t.common.loading : s.pickPlaceholder} />
-          </SelectTrigger>
-          <SelectContent>
-            {features.data?.map((f) => (
-              // The stories graph refuses a bug (422): listed, not draftable.
-              <SelectItem key={f.id} value={String(f.id)} disabled={f.kind === "bug"}>
-                <span lang="fr">{f.title}</span>
-                {f.kind === "bug" && <span className="text-muted-foreground"> ({s.bugOption})</span>}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </label>
-      {features.isError && <ErrorNote error={features.error} />}
-      {feature && (
-        <p className="text-sm text-muted-foreground">
-          <span lang="fr">{feature.description}</span> · {s.evidence(feature.evidence_count)}
-          {feature.matched_ref && ` · ${t.ranking.matched(feature.matched_ref)}`}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => feature && draft.mutate(feature.id)} disabled={!feature || draft.isPending}>
-          <Sparkles className={cn(draft.isPending && "animate-pulse")} />
-          {draft.isPending ? s.drafting : s.draft}
-        </Button>
-        <p className="text-xs text-muted-foreground">{s.draftHint}</p>
-      </div>
-      {draft.isError && (
-        <ErrorNote error={draft.error} byStatus={{ 404: s.errors.draftNotFound, 422: s.errors.draftBug }} />
-      )}
-    </section>
-  );
-}
-
-function OpenPanel({ t, onOpen }: { t: Dictionary; onOpen: (id: number) => void }) {
-  const [value, setValue] = useState("");
-  const id = Number(value);
-  const valid = Number.isInteger(id) && id > 0;
-  return (
-    <form
-      className="flex flex-col gap-3 rounded-xl border bg-background p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (valid) onOpen(id);
-      }}
-    >
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="text-muted-foreground">{t.stories.open}</span>
-        <Input inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.trim())} />
-      </label>
-      <div>
-        <Button type="submit" variant="outline" disabled={!valid}>
-          <FolderOpen />
-          {t.stories.openButton}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-/** The story as the PO edits it: the words only. Persona and evidence are shown, never edited. */
-function StoryForm({
+export function StoryEditor({
   view,
   outcome,
   onAnswer,
@@ -161,7 +40,7 @@ function StoryForm({
 }: {
   view: StoryView;
   outcome: StoryOutcome | null;
-  onAnswer: (answer: StoryOutcome) => void;
+  onAnswer: (answer: StoryOutcome, featureRequestId: number) => void;
   t: Dictionary;
 }) {
   const s = t.stories;
@@ -169,7 +48,7 @@ function StoryForm({
   const resume = useMutation({
     mutationFn: ({ action, story }: { action: StoryAction; story?: UserStory }) =>
       api.resumeStory(view.story_id, action, story),
-    onSuccess: onAnswer,
+    onSuccess: (answer) => onAnswer(answer, view.feature_request_id),
   });
   const editable = view.waiting && !resume.isPending;
   const cleaned = clean(edits);
@@ -185,150 +64,163 @@ function StoryForm({
     resume.mutate(action === "approve" && changed ? { action, story: cleaned } : { action });
 
   return (
-    <section className="flex flex-col gap-5 rounded-xl border bg-background p-5">
+    <section className="flex flex-col gap-4" aria-labelledby="open-story">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">{s.heading(view.story_id)}</h2>
+        <h2 id="open-story" className="text-lg font-semibold">
+          {s.heading(view.story_id)}
+        </h2>
         <Badge variant={view.status === "rejected" ? "destructive" : view.waiting ? "outline" : "secondary"}>
           {s.statuses[view.status]}
         </Badge>
+        <span className="text-sm text-muted-foreground">
+          {s.request} <Num>#{view.feature_request_id}</Num>
+        </span>
         {view.waiting && changed && <span className="text-xs text-amber-700">{s.edited}</span>}
       </div>
 
       <Outcome view={view} outcome={outcome} t={t} />
 
-      <Field label={s.fields.title}>
-        <Input value={edits.title} onChange={(e) => set("title", e.target.value)} disabled={!editable} lang="fr" />
-      </Field>
-      <div className="grid gap-3 md:grid-cols-3">
-        <Field label={s.fields.as_a}>
-          <Textarea value={edits.as_a} onChange={(e) => set("as_a", e.target.value)} disabled={!editable} lang="fr" />
-        </Field>
-        <Field label={s.fields.i_want}>
-          <Textarea
-            value={edits.i_want}
-            onChange={(e) => set("i_want", e.target.value)}
-            disabled={!editable}
-            lang="fr"
-          />
-        </Field>
-        <Field label={s.fields.so_that}>
-          <Textarea
-            value={edits.so_that}
-            onChange={(e) => set("so_that", e.target.value)}
-            disabled={!editable}
-            lang="fr"
-          />
-        </Field>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">
-          {s.fields.criteria}{" "}
-          <span className="text-xs font-normal text-muted-foreground">
-            {s.criteriaBounds(MIN_CRITERIA, MAX_CRITERIA)}
-          </span>
-        </h3>
-        <ol className="flex flex-col gap-3">
-          {edits.acceptance_criteria.map((c, i) => (
-            <li key={i} className="flex flex-col gap-2 rounded-lg border p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">{s.criterion(i + 1)}</span>
-                {editable && edits.acceptance_criteria.length > MIN_CRITERIA && (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={() =>
-                      set(
-                        "acceptance_criteria",
-                        edits.acceptance_criteria.filter((_, j) => j !== i),
-                      )
-                    }
-                  >
-                    <X />
-                    {s.remove}
-                  </Button>
-                )}
-              </div>
-              <div className="grid gap-2 md:grid-cols-3">
-                {(["given", "when", "then"] as const).map((part) => (
-                  <Field key={part} label={s.fields[part]}>
-                    <Textarea
-                      value={c[part]}
-                      onChange={(e) => setCriterion(i, part, e.target.value)}
-                      disabled={!editable}
-                      lang="fr"
-                    />
-                  </Field>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ol>
-        {editable && edits.acceptance_criteria.length < MAX_CRITERIA && (
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                set("acceptance_criteria", [...edits.acceptance_criteria, { given: "", when: "", then: "" }])
-              }
-            >
-              <Plus />
-              {s.addCriterion}
-            </Button>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="flex min-w-0 flex-col gap-5 rounded-xl border bg-background p-5">
+          <Field label={s.fields.title}>
+            <Input value={edits.title} onChange={(e) => set("title", e.target.value)} disabled={!editable} lang="fr" />
+          </Field>
+          <div className="grid gap-3 md:grid-cols-3">
+            <Field label={s.fields.as_a}>
+              <Textarea
+                value={edits.as_a}
+                onChange={(e) => set("as_a", e.target.value)}
+                disabled={!editable}
+                lang="fr"
+              />
+            </Field>
+            <Field label={s.fields.i_want}>
+              <Textarea
+                value={edits.i_want}
+                onChange={(e) => set("i_want", e.target.value)}
+                disabled={!editable}
+                lang="fr"
+              />
+            </Field>
+            <Field label={s.fields.so_that}>
+              <Textarea
+                value={edits.so_that}
+                onChange={(e) => set("so_that", e.target.value)}
+                disabled={!editable}
+                lang="fr"
+              />
+            </Field>
           </div>
-        )}
+
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">
+              {s.fields.criteria}{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {s.criteriaBounds(MIN_CRITERIA, MAX_CRITERIA)}
+              </span>
+            </h3>
+            <ol className="flex flex-col gap-3">
+              {edits.acceptance_criteria.map((c, i) => (
+                <li key={i} className="flex flex-col gap-2 rounded-lg border p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">{s.criterion(i + 1)}</span>
+                    {editable && edits.acceptance_criteria.length > MIN_CRITERIA && (
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        onClick={() =>
+                          set(
+                            "acceptance_criteria",
+                            edits.acceptance_criteria.filter((_, j) => j !== i),
+                          )
+                        }
+                      >
+                        <X />
+                        {s.remove}
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid gap-2 md:grid-cols-3">
+                    {(["given", "when", "then"] as const).map((part) => (
+                      <Field key={part} label={s.fields[part]}>
+                        <Textarea
+                          value={c[part]}
+                          onChange={(e) => setCriterion(i, part, e.target.value)}
+                          disabled={!editable}
+                          lang="fr"
+                        />
+                      </Field>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {editable && edits.acceptance_criteria.length < MAX_CRITERIA && (
+              <div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    set("acceptance_criteria", [...edits.acceptance_criteria, { given: "", when: "", then: "" }])
+                  }
+                >
+                  <Plus />
+                  {s.addCriterion}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {LIST_FIELDS.map((field) => (
+              <ListEditor
+                key={field}
+                label={s.fields[field]}
+                items={edits[field]}
+                onChange={(items) => set(field, items)}
+                editable={editable}
+                t={t}
+              />
+            ))}
+          </div>
+
+          <dl className="flex flex-col gap-1 rounded-lg bg-muted/40 p-3 text-sm">
+            <div className="flex gap-2">
+              <dt className="text-muted-foreground">{s.fields.persona}</dt>
+              <dd className="font-medium">{view.story.persona_id}</dd>
+            </div>
+            <p className="text-xs text-muted-foreground">{s.readOnly}</p>
+          </dl>
+
+          {resume.isError && (
+            <ErrorNote
+              error={resume.error}
+              byStatus={{ 404: s.errors.notFound, 409: s.errors.conflict, 422: s.errors.invalid }}
+            />
+          )}
+          {resume.isPending && resume.variables?.action === "regenerate" && <WorkingNote kind="regenerate" />}
+          {view.waiting && (
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => decide("approve")} disabled={resume.isPending}>
+                <Check />
+                {resume.isPending && resume.variables?.action === "approve" ? s.working.approve : s.actions.approve}
+              </Button>
+              <Button variant="outline" onClick={() => decide("regenerate")} disabled={resume.isPending}>
+                <RotateCcw />
+                {resume.isPending && resume.variables?.action === "regenerate"
+                  ? s.working.regenerate
+                  : s.actions.regenerate}
+              </Button>
+              <Button variant="destructive" onClick={() => decide("reject")} disabled={resume.isPending}>
+                <X />
+                {resume.isPending && resume.variables?.action === "reject" ? s.working.reject : s.actions.reject}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <StoryChecks view={view} edited={view.waiting && changed} t={t} />
       </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        {LIST_FIELDS.map((field) => (
-          <ListEditor
-            key={field}
-            label={s.fields[field]}
-            items={edits[field]}
-            onChange={(items) => set(field, items)}
-            editable={editable}
-            t={t}
-          />
-        ))}
-      </div>
-
-      <dl className="flex flex-col gap-1 rounded-lg bg-muted/40 p-3 text-sm">
-        <div className="flex gap-2">
-          <dt className="text-muted-foreground">{s.fields.persona}</dt>
-          <dd className="font-medium">{view.story.persona_id}</dd>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <dt className="text-muted-foreground">{s.fields.evidence}</dt>
-          <dd>{view.story.evidence_ids.map((id) => `#${id}`).join(", ")}</dd>
-        </div>
-        <p className="text-xs text-muted-foreground">{s.readOnly}</p>
-      </dl>
-
-      {resume.isError && (
-        <ErrorNote
-          error={resume.error}
-          byStatus={{ 404: s.errors.notFound, 409: s.errors.conflict, 422: s.errors.invalid }}
-        />
-      )}
-      {view.waiting && (
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => decide("approve")} disabled={resume.isPending}>
-            <Check />
-            {resume.isPending && resume.variables?.action === "approve" ? s.working.approve : s.actions.approve}
-          </Button>
-          <Button variant="outline" onClick={() => decide("regenerate")} disabled={resume.isPending}>
-            <RotateCcw />
-            {resume.isPending && resume.variables?.action === "regenerate"
-              ? s.working.regenerate
-              : s.actions.regenerate}
-          </Button>
-          <Button variant="destructive" onClick={() => decide("reject")} disabled={resume.isPending}>
-            <X />
-            {resume.isPending && resume.variables?.action === "reject" ? s.working.reject : s.actions.reject}
-          </Button>
-        </div>
-      )}
     </section>
   );
 }

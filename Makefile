@@ -16,7 +16,7 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
         plane-password \
         test lint lint-api lint-web docs docs-build docs-lint docs-deploy \
         cadenza cadenza-build cadenza-deploy \
-        seed ingest analyze studio e2e eval demo-bake demo-reset \
+        seed ingest analyze studio e2e eval eval-report eval-match eval-baseline demo-bake demo-reset \
         clean nuke
 
 define todo
@@ -126,9 +126,10 @@ lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (doc
 	@$(MAKE) --no-print-directory docs-lint
 	@$(MAKE) --no-print-directory cadenza-build
 
-lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + evals/run.py)
+lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + the eval runners)
 	cd api && uv run ruff check . ../scripts ../infra ../evals && uv run ruff format --check . ../scripts ../infra ../evals
-	cd api && uv run mypy && uv run mypy ../evals/run.py
+	cd api && uv run mypy && uv run mypy ../evals/run.py && uv run mypy ../evals/stories/run.py \
+	  && uv run mypy ../evals/match.py && uv run mypy ../evals/baseline/run.py
 
 lint-web: ## eslint + tsc (web)
 	cd web && pnpm lint && pnpm typecheck
@@ -193,13 +194,34 @@ studio: ## LangGraph Studio, local: open https://smith.langchain.com/studio/?bas
 	$(COMPOSE) exec -e LANGSMITH_TRACING=false -e LANGGRAPH_CLI_NO_ANALYTICS=1 copilot-api \
 		langgraph dev --config langgraph.json --host 0.0.0.0 --port 2024 --no-browser --no-reload
 
-e2e: ## Full pipeline against the running stack
-	$(call todo,T9.2)
+# G1 / T9.2: the whole chain from zero on the local model, stage by stage (scripts/e2e.py, api/app/e2e).
+e2e: ## Whole chain from zero, checked against the labels: make e2e STAGE=prepare|run|check|restore
+	@test -n "$(STAGE)" || { echo "usage: make e2e STAGE=prepare|run|check|restore"; exit 2; }
+	@$(UV_SCRIPT) scripts/e2e.py $(STAGE)
 
 eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]
 	@test -n "$(PROVIDER)" || { echo "usage: make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]"; exit 2; }
 	cd api && PYTHONPATH=. uv run python ../evals/run.py --provider $(PROVIDER) \
 	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(BATCH),--batch-size $(BATCH))
+
+eval-report: ## Re-render evals/report.md from the kept runs (extract, e2e, match, baseline): 0 model calls
+	@cd api && PYTHONPATH=. uv run python ../evals/run.py --report
+
+# TR.2 / TB.1: measured in copilot-api (database, Plane, model URL at hand); the JSON is kept on the host as
+# evals/runs/<name>-<time>.json (the container mounts evals read-only), then the report is re-rendered.
+define in_api_kept
+	@out=evals/runs/$(1)-$$(date -u +%Y%m%dT%H%M%SZ)$(2).json; \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api python $(3) > $$out.part \
+	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }
+	@$(MAKE) --no-print-directory eval-report
+endef
+
+eval-match: ## Backlog matching on the live data: make eval-match VARIANT=shortlist (0 calls)|v1|v2 (~24 calls)
+	@test -n "$(VARIANT)" || { echo "usage: make eval-match VARIANT=shortlist|v1|v2"; exit 2; }
+	$(call in_api_kept,match,-$(VARIANT),/repo/evals/match.py $(VARIANT))
+
+eval-baseline: ## Free-agent baseline (TB.1): make eval-baseline [RUNS=3] (≤ 10 calls per run, + 10)
+	$(call in_api_kept,baseline,,/repo/evals/baseline/run.py run --runs $(or $(RUNS),3))
 
 # The snapshot lives in infra/backups/demo/golden (git-ignored: dumps hold password hashes and the Plane token);
 # what it holds and why: scripts/demo_state.py. Reset refuses before touching anything if no bake exists, the

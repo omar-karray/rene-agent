@@ -36,11 +36,13 @@ from numpy.typing import NDArray
 
 Vectors = NDArray[np.float64]
 
-# Chosen in T4.2 on the dataset (journal, ADR-032): every one of the 11 themes is recovered whole (recall
-# >= 0.8) and pure (>= 0.8) for any threshold in [0.400, 0.425]; 0.41 sits in that plateau, away from both
-# edges (below it themes split in two, above it close themes merge: SSO with audit log). A minimum of 4 drops
-# a 3-item fragment of the Gantt export theme; the smallest real theme has 9 items, the live injection 12.
-DISTANCE_THRESHOLD = 0.41
+# Chosen in T4.2 on the 273 first items (journal, ADR-032): the 11 themes were recovered whole (recall >= 0.8)
+# and pure (>= 0.8) for any threshold in [0.400, 0.425], and 0.41 was taken. G1 (2026-12-04) clustered all 316
+# items from zero and found the plateau had moved: at 0.41 the Gantt PDF export and Gantt dependencies themes
+# merge (76 % pure, twice in a row); in [0.385, 0.405] all 11 labelled themes stay whole and the five planted
+# ones pure; below 0.38 Slack duplicates splits. 0.395 sits in the middle of that plateau. A minimum of 4
+# drops a 3-item fragment of the Gantt export theme; the smallest real theme has 9 items, the injection 12.
+DISTANCE_THRESHOLD = 0.395
 MIN_SIZE = 4
 REPRESENTATIVES = 8  # items shown to the naming model per theme (ARCHITECTURE §4.2: "~8 representative")
 

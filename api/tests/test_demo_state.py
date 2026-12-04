@@ -140,6 +140,18 @@ def test_env_value_reads_one_key() -> None:
     assert ds.env_value(text, "MISSING") is None
 
 
+def test_reset_puts_the_model_and_the_storage_back_to_the_env_defaults() -> None:
+    """Rule 13: a Réglages switch (replay, local storage) never survives a reset."""
+    assert ds.default_switches("LLM_PROVIDER=local\nSTORAGE_BACKEND=local\n") == [
+        ("/api/llm/active", {"provider": "local"}),
+        ("/api/storage/active", {"backend": "local"}),
+    ]
+    assert ds.default_switches("") == [  # the API's own defaults
+        ("/api/llm/active", {"provider": "local"}),
+        ("/api/storage/active", {"backend": "s3"}),
+    ]
+
+
 def test_only_young_unfinished_runs_block() -> None:
     runs = [
         {"id": 37, "graph": "prioritize", "age_s": 40},

@@ -87,6 +87,73 @@ def test_an_override_answers_with_the_new_ranking_and_a_null_clears_it(client: T
     assert client.get("/prioritize").json()["items"][1]["overrides"] is None
 
 
+# ── Capacity and the frameworks' figures (T7.2) ─────────────────────────────────────────────────────
+
+
+def rice_rows(body: dict[str, Any]) -> list[tuple[int, int, float]]:
+    return [(i["feature_request_id"], i["rank"], i["rice"]) for i in body["items"]]
+
+
+def test_a_capacity_moves_moscow_never_rice_or_the_rank_and_marks_explanations(client: TestClient) -> None:
+    run_and_wait(client)
+    sprint = client.get("/prioritize").json()
+    tried = client.get("/prioritize", params={"capacity": 0}).json()
+
+    assert (sprint["capacity"], sprint["default_capacity"]) == (
+        WORLD.strategy.delivery.sprint_capacity_points,
+    ) * 2
+    assert (tried["capacity"], tried["default_capacity"]) == (0, sprint["default_capacity"])
+    assert rice_rows(tried) == rice_rows(sprint)  # RICE and the rank do not read the capacity
+    assert {i["moscow"]["category"] for i in tried["items"]} == {"wont"}  # nothing fits in 0 points
+    assert {i["moscow"]["category"] for i in sprint["items"]} != {"wont"}
+    assert all(i["rationale_stale"] for i in tried["items"])  # written for the sprint's capacity (ADR-039)
+    assert not any(i["rationale_stale"] for i in sprint["items"])
+    assert [
+        (b["category"], b["committed_cumulative"], b["limit"]) for b in tried["frameworks"]["moscow"]
+    ] == [
+        ("must", 0, 0),
+        ("should", 0, 0),
+        ("could", 0, 0),
+    ]
+
+
+def test_the_frameworks_carry_the_quadrant_lines_and_the_cumulative_budget(client: TestClient) -> None:
+    run_and_wait(client)
+    body = client.get("/prioritize").json()
+    items, frameworks = body["items"], body["frameworks"]
+    capacity = body["capacity"]
+
+    lines = frameworks["value_effort"]
+    values = sorted(i["value"] for i in items)
+    efforts = sorted(i["effort"]["points"] for i in items)
+    assert (lines["value_median"], lines["effort_median"]) == (values[1], efforts[1])  # three ranked items
+    budget = frameworks["moscow"]
+    assert [b["limit"] for b in budget] == [capacity * 0.6, capacity * 0.8, capacity * 1.0]
+    for b in budget:
+        placed = [i["effort"]["points"] for i in items if i["moscow"]["category"] == b["category"]]
+        assert b["points"] == sum(placed)
+    assert budget[-1]["committed_cumulative"] == sum(b["points"] for b in budget)
+    assert all("rationale_cited_ids" in i for i in items)
+
+
+def test_before_any_run_there_are_no_quadrant_lines(client: TestClient) -> None:
+    assert client.get("/prioritize").json()["frameworks"]["value_effort"] is None
+
+
+def test_an_override_answers_under_the_same_capacity(client: TestClient) -> None:
+    run_and_wait(client)
+    moved = client.patch("/features/2/score", params={"capacity": 0}, json={"effort_points": 1})
+    assert moved.json()["capacity"] == 0
+    assert {i["moscow"]["category"] for i in moved.json()["items"]} == {"wont"}
+    assert client.get("/prioritize").json()["capacity"] == WORLD.strategy.delivery.sprint_capacity_points
+
+
+@pytest.mark.parametrize("capacity", [-1, 501, "beaucoup"])
+def test_a_capacity_out_of_bounds_is_a_422(client: TestClient, capacity: object) -> None:
+    assert client.get("/prioritize", params={"capacity": capacity}).status_code == 422
+    assert client.patch("/features/1/score", params={"capacity": capacity}, json={}).status_code == 422
+
+
 def test_overrides_are_refused_for_what_cannot_be_ranked(client: TestClient) -> None:
     assert client.patch("/features/99/score", json={"moscow": "must"}).status_code == 404
     bug = client.patch("/features/4/score", json={"moscow": "must"})

@@ -3,7 +3,8 @@ tests use a fake.
 
 Reads: the themes with their members, the analysed items in no theme that may name a need, and the saved
 requests with their evidence, each as a `domain.feature_requests.Voice` (extracted needs, verbatim quote,
-vector, flag). Writes, in one transaction: the new requests with their evidence rows, the evidence added to
+vector, flag, and for a Plane comment its id, which backlog matching looks up under the work items: TR.2's
+parent hint). Writes, in one transaction: the new requests with their evidence rows, the evidence added to
 saved requests, and the backlog checks of saved requests that had none.
 
 Idempotency comes from the data, as for themes (ADR-022): `theme_id` is unique on `feature_request`, an
@@ -20,6 +21,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import (
+    Channel,
     Evidence,
     FeatureRequest,
     FeatureStatus,
@@ -93,6 +95,8 @@ class SqlRequestStore:
                 Feedback.raw_text,
                 Feedback.embedding,
                 Feedback.suspicious_instruction,
+                Feedback.channel,
+                Feedback.source_ref,
             )
             .where(
                 Feedback.processed_at.is_not(None),
@@ -104,7 +108,7 @@ class SqlRequestStore:
         )
         async with self._sessions() as session:
             voices: dict[str, Voice] = {}
-            for fid, kind, needs, quote, text, vector, suspicious in (
+            for fid, kind, needs, quote, text, vector, suspicious, channel, source_ref in (
                 await session.execute(voices_query)
             ).tuples():
                 assert vector is not None and kind is not None  # the query keeps rows with both only
@@ -115,6 +119,7 @@ class SqlRequestStore:
                     quote=quote or text[:300],
                     vector=tuple(float(x) for x in vector),
                     suspicious=bool(suspicious),
+                    comment_ref=source_ref if channel == Channel.COMMENT else None,
                 )
             members: dict[int, list[Voice]] = defaultdict(list)
             for fid, theme_id in (await session.execute(select(feedback_theme))).tuples():

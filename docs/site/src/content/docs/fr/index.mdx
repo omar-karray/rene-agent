@@ -1,5 +1,5 @@
 ---
-title: La démarche
+title: PO Copilot en bref
 description: Le problème, l'approche et la façon dont PO Copilot est construit, choix par choix.
 hero:
   tagline: Un agent IA qui aide un Product Owner de SaaS à comprendre les retours clients, arbitrer les priorités et rédiger les user stories, puis les pousse dans le backlog après sa validation.
@@ -66,36 +66,15 @@ SaaS de gestion de projet, avec 43 comptes clients et 316 retours rédigés en f
 
 ## Comment le travail est mené
 
-Le projet est construit par **un agent de code (Claude) encadré par un humain** qui fixe la direction, tranche les
-décisions et relit. Le cadre est volontairement simple et écrit :
-
-1. **Un plan** découpe le travail en phases et en horizons (Core, Pro, Full) : à chaque horizon, la démo est complète
-   et répétée. Le plan a été relu par un second agent indépendant, qui l'a jugé sous-estimé d'environ 40 % ; il a été
-   réestimé avec une marge de 20 % et des lignes de coupe.
-2. **Une liste de tâches** ordonnée : les risques d'abord (des *spikes* qui prouvent par la mesure que Plane, le
-   stockage et le modèle local tiennent), puis un squelette qui traverse tout le parcours, puis la profondeur.
-3. **Un journal** : après chaque tâche, ce qui a été fait, la commande qui le prouve, ce que l'humain doit vérifier,
-   les impasses et changements de cap. Règle : on n'affirme jamais que quelque chose marche sans la commande qui l'a
-   montré.
-4. **Des décisions tracées** : chaque choix structurant devient une [décision d'architecture](/fr/decisions/) avec ses
-   alternatives et ses compromis.
-
-Une tâche n'est terminée que lorsque le code, les tests et le lint sont verts, que la page du bloc sur ce site est à
-jour, que le journal est rempli et que le résultat est visible dans la stack qui tourne. Une console de développement
-interne existe pour suivre ce travail ; elle n'est pas publiée.
+Le projet est construit par des agents IA de code dirigés par un humain, responsable du projet, à partir d'un plan
+relu, avec une entrée du journal et une commande de preuve pour chaque tâche. [L'IA au travail, et son
+contrôle](/fr/approach/ai/) dit qui fait quoi et ce que chaque contrôle a attrapé.
 
 ## Ce que le journal raconte
 
-Quelques changements de cap, chacun déclenché par une mesure ou un fait vérifié :
-
-| Constat | Changement |
-|---|---|
-| Le stockage objet devait être un service cloud (Cloudflare R2). Plane a besoin d'envois *presigned POST*, que R2 ne propose pas, et le stockage dans le cloud ajoutait une dépendance réseau à la démo. | Le même jour : stockage S3 auto-hébergé (silo), partagé avec Plane. Passer sur R2 reste un simple réglage. |
-| Le premier nom de l'entreprise fictive existait déjà dans la même catégorie de produit. | Renommée **Cadenza** ; chaque nom inventé est vérifié par une recherche web ; quatre noms de comptes ont aussi été changés. |
-| L'API de Plane ignore les dates de création qu'on lui envoie (vérifié dans le code source de Plane). | Les dates des retours vivent dans notre base, qui fait foi. |
-| Avec son mode « réflexion » actif, le modèle local bouclait dans le JSON et y laissait fuiter son raisonnement. | Réflexion désactivée pour les appels structurés : JSON propre en 8 s au lieu de trois blocages de 120 s. |
-| Le petit modèle Mistral ignorait les longueurs maximales des schémas et échouait à l'estimation. | Modèle cloud de comparaison : `mistral-medium-2604`, 31 réponses valides sur 31. Règle pour la suite : pas de longueur imposée dans les schémas, elle est demandée dans le prompt. |
-| La configuration manuelle de Plane (compte admin, clé d'API) s'est révélée fragile. | Automatisée : `make setup` configure toute la stack sans un clic, de manière idempotente. |
+Chaque changement de cap a été déclenché par une mesure ou un fait vérifié. [Du problème à
+l'agent](/fr/approach/path/) raconte le parcours par phases, les itérations mesurées, les impasses et ce qui n'est
+pas encore prouvé.
 
 ## Où en est le projet
 
@@ -105,9 +84,10 @@ Quelques changements de cap, chacun déclenché par une mesure ou un fait vérif
 | [Couche LLM](/fr/foundations/llm/) | Construite |
 | [Stockage](/fr/foundations/storage/) | Construit |
 | [Jeu de données Cadenza](/fr/foundations/dataset/) | Généré ; relecture humaine de chaque texte en cours |
-| [Spikes et mesures](/fr/foundations/spikes/) | Terminés |
+| [Spikes et mesures](/fr/foundations/spikes/) | Terminés ; la référence « agent libre » est mesurée dans [Évaluations](/fr/foundations/evaluations/#un-agent-libre-mesuré--la-référence) |
 | [Comprendre](/fr/product/understand/) | En partie : collecte, extraction, thèmes (stables quand de nouveaux retours arrivent), thèmes en hausse, demandes, rapprochement avec le backlog et tri des bugs par gravité construits et mesurés ; suivi de la durée d'ouverture d'un bug à venir |
 | [Arbitrer](/fr/product/prioritize/) | En partie : calcul RICE / MoSCoW, étapes du modèle, classement enregistré et corrections du PO construits et mesurés ; écran complet à venir |
-| [Formaliser](/fr/product/formalize/) | En partie : brouillon, validation du PO et envoi dans Plane construits et vérifiés sur la pile ; critique INVEST, estimation et écran à venir |
+| [Formaliser](/fr/product/formalize/) | En partie : brouillon, critique INVEST, estimation relative, validation du PO et envoi dans Plane construits et vérifiés sur la pile ; écran de relecture complet à venir |
+| [Assistant](/fr/product/assistant/) | Construit : le panneau de conversation sur chaque écran, six outils, des réponses vérifiées par le code, prouvé en réel sur le modèle local |
 | [Confiance et sécurité](/fr/product/trust/) | En partie : cloud verrouillé, textes clients traités comme des données, pression d'un compte unique détectée ; pseudonymisation à venir |
-| [Évaluations](/fr/foundations/evaluations/) | En partie : extraction mesurée sur le modèle local ; modèle cloud et autres mesures à venir |
+| [Évaluations](/fr/foundations/evaluations/) | En partie : extraction, critique et estimation des stories, rapprochement avec le backlog et référence « agent libre » mesurés sur le modèle local ; modèle cloud à venir |

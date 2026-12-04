@@ -5,7 +5,7 @@ description: "Block 2 (in progress): RICE, value/effort and MoSCoW computed by c
 
 :::note[In progress]
 The **computation** (T5.1), **the model steps** (T5.2: Impact, MoSCoW proposal, explanation), **the saved
-ranking and the PO's corrections** (T5.3) are built and measured. Still to come: the full prioritization screen.
+ranking and the PO's corrections** (T5.3) and the **strategy lens explainer** are built and measured. Still to come: the full prioritization screen.
 :::
 
 ## What the model does (built)
@@ -131,9 +131,29 @@ the time SSO, proposed as *Must* for 13 points, no longer fit. By placing *Must*
   moves an item, its explanation is marked as describing the previous ranking.
 - Measured: correcting the SSO effort to 3 points moved it from 7th to 2nd, and freed Must budget so that the
   Slack request went from Could to Should, as the capacity rule says.
-- A **strategic lens** reweights the segments: *Croissance enterprise* (Enterprise growth: enterprise accounts × 1.6,
-  small businesses / SMBs × 0.8) or *Rétention SMB* (SMB retention: small businesses / SMBs × 1.5, enterprise
-  accounts × 0.8).
+- A **strategic lens** reweights the segments in Reach, and only there: see below.
+
+## Strategy lenses: explain, don't distort (built)
+
+A lens answers "what if we bet on this segment?" without touching the model's judgment.
+
+- **It changes one thing: Reach.** Each account behind a request counts for its segment's weight instead of 1.
+  Impact, Confidence and Effort do not move: a need rises or falls only through the accounts that carry it.
+- **Two lenses, from the strategy file**, each with the objective it serves:
+
+  | Lens | SMB | Mid-market | Enterprise | Serves |
+  |---|---|---|---|---|
+  | « Croissance enterprise » (*Enterprise growth*) | × 0.8 | × 1.0 | × 1.6 | O1 « Conquérir les grands comptes » (*Win large accounts*) |
+  | « Rétention SMB » (*SMB retention*) | × 1.5 | × 1.0 | × 0.8 | O2 « Garder nos clients TPE / PME » (*Keep our small-business customers*) |
+
+- **On screen**: when a lens is picked, a panel « Ce que change la lentille « … » » (*What the lens changes*) states
+  the rule, the weights, the objectives and their key results, and links to the lens page of the Cadenza wiki, which
+  states the same numbers. `GET /strategy` serves them from the same file the ranking reads: no model call, nothing
+  stored, no lens hard-coded in the screen. Lens names and key results are the canon's, in French, in the English
+  interface too.
+- **No ranking is tuned to a story.** Computed by code, SSO goes from 7th to 6th under « Croissance enterprise »,
+  not higher, and to 10th under « Rétention SMB ». A first plan expected 5th and 8th; the screen shows what the code
+  computes, and why.
 
 ## How to run it
 

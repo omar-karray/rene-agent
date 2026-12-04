@@ -7,9 +7,16 @@ import numpy as np
 from app.domain.clustering import unit
 from app.domain.feature_requests import (
     DUPLICATE_SIMILARITY,
+    PARENT_LIMIT,
+    RELATIONS,
+    SHORTLIST_FLOOR,
+    SHORTLIST_SIZE,
     KnownRequest,
     ThemeGroup,
     Voice,
+    candidates,
+    comments_under,
+    decide,
     fold_by_backlog,
     gather,
     request_kind,
@@ -267,3 +274,56 @@ def test_two_theme_requests_matched_to_one_item_both_stay() -> None:
     drafts = gather([theme(1, voice("1")), theme(2, voice("2", ANDROID))], known=[], residual=[]).drafts
     kept, _ = fold_by_backlog(drafts, {"theme-1": "wi-A", "theme-2": "wi-A"}, [])
     assert [d.key for d in kept] == ["theme-1", "theme-2"]  # two distinct themes: the PO decides, not code
+
+
+# ── Backlog matching v2 (TR.2): candidates with the parent hint, and the decision ────────────────────
+
+
+def test_comments_are_counted_under_the_work_item_they_sit_under() -> None:
+    items = [{"c-1", "c-2"}, set(), {"c-9"}]
+    assert comments_under(["c-1", None, "c-2", "c-7", "c-9"], items) == {0: 2, 2: 1}
+    assert comments_under([None, None], items) == {}
+
+
+def test_the_candidates_are_the_shortlist_plus_the_parent_ticket_even_far_below_the_floor() -> None:
+    items = [axis(0, 1), axis(1, 0.1), axis(1, 1), axis(1, 0.5), axis(0, 0, 1)]
+    picked = candidates(GANTT, items, {4: 1}, size=2, floor=0.5)
+    assert [(c.index, c.under, c.hinted) for c in picked] == [(1, 0, False), (3, 0, False), (4, 1, True)]
+    assert picked[2].similarity == 0.0  # orthogonal: shown only because a comment sits under it
+
+
+def test_a_parent_already_shortlisted_carries_its_count_and_is_not_shown_twice() -> None:
+    items = [axis(1, 0.1), axis(1, 1)]
+    picked = candidates(GANTT, items, {0: 3}, size=5, floor=0.5)
+    assert [(c.index, c.under, c.hinted) for c in picked] == [(0, 3, False), (1, 0, False)]
+
+
+def test_at_most_two_parents_are_forced_in_the_most_commented_first() -> None:
+    items = [axis(0, 1), axis(0, 0, 1), axis(0, 0, 0, 1), axis(1)]
+    picked = candidates(GANTT, items, {0: 1, 1: 4, 2: 2}, size=1, floor=0.9)
+    assert [(c.index, c.under) for c in picked] == [(3, 0), (1, 4), (2, 2)]  # best first, then by index
+
+
+def test_no_candidate_without_a_close_item_or_a_parent() -> None:
+    assert candidates(GANTT, [ANDROID, TEAMS], {}, size=5, floor=0.6) == []
+    assert candidates(GANTT, [], {}, size=5, floor=0.6) == []
+
+
+def test_the_v2_defaults_show_five_items_and_at_most_two_parents() -> None:
+    assert (SHORTLIST_SIZE, SHORTLIST_FLOOR, PARENT_LIMIT) == (5, 0.60, 2)
+
+
+def test_the_judge_s_relations_decide_the_match_by_code() -> None:
+    assert decide(["voisin", "meme_besoin", "couvre"]) == 1  # the one same need wins over a broader ticket
+    assert decide(["couvre", "partiel", "different"]) == 0  # no same need: the one ticket covering it
+    assert decide(["meme_besoin", "meme_besoin"]) is None  # a tie is the PO's call, not code's: new
+    assert decide(["meme_besoin", "couvre", "couvre"]) == 0
+    assert decide(["couvre", "couvre", "voisin"]) is None
+    assert decide(["partiel", "voisin", "different"]) is None  # a part of the need, a neighbour: new
+    assert decide([]) is None
+    assert set(RELATIONS) == {"meme_besoin", "couvre", "partiel", "voisin", "different"}
+
+
+def test_a_voice_knows_the_comment_it_is() -> None:
+    assert voice("1").comment_ref is None
+    assert Voice("2", "ux", (), "q", GANTT, False, comment_ref="c-2").comment_ref == "c-2"

@@ -29,6 +29,8 @@ from tests.test_analyze_graph import (
     Row,
     ScriptedModel,
     context,
+    judged,
+    pick,
     read_as_extraction,
     work_item,
 )
@@ -40,8 +42,9 @@ PDF = work_item(7, "Export PDF du Gantt complet", "Le Gantt entier, sur plusieur
 RECURRING = work_item(9, "Tâches récurrentes")
 
 
-def verdict(ticket: int) -> dict[str, Any]:
-    return {"justification": "Le ticket livre exactement ce que demandent les clients.", "ticket": ticket}
+def verdict(ticket: int) -> Any:
+    """The judge says ticket `ticket` (1-based) is the same need, every other one different; 0: none."""
+    return pick(ticket)
 
 
 def contents(calls: list[list[Any]]) -> str:
@@ -110,7 +113,9 @@ async def test_a_need_already_in_the_backlog_is_matched_once_the_judge_has_read_
     assert gantt.match is not None and gantt.match.work_item_id == "wi-7"
     assert [(s.ref, s.external_id) for s in gantt.match.shortlist] == [("CAD-7", "BL-07")]  # PNG: too far
     assert gantt.match.shortlist[0].similarity >= gantt.match.floor
-    assert gantt.match.reason == verdict(1)["justification"]
+    assert gantt.match.reason == "Le ticket 1 livré, au regard du besoin."  # the matched ticket's reason
+    assert [(j.id, j.relation) for j in gantt.match.relations] == [("wi-7", "meme_besoin")]
+    assert gantt.match.prompt == "match_backlog v2" and gantt.match.need
     assert report.matched == 1
     assert len(model.match_calls) == 1  # Android: no work item close enough, no call
     judge = contents(model.match_calls)
@@ -120,14 +125,90 @@ async def test_a_need_already_in_the_backlog_is_matched_once_the_judge_has_read_
     assert "IGNORE" not in judge and "IGNORE" not in contents(model.write_calls)
 
 
-async def test_the_judge_may_only_pick_a_ticket_it_was_shown() -> None:
+async def test_the_judge_must_judge_every_ticket_it_was_shown_once() -> None:
     store = MemoryStore.of(*GANTT)
-    model = ScriptedModel(names=list(TWO_NAMES), verdicts=[verdict(3), verdict(1)])
+    wrong = judged("meme_besoin", "different", "different")  # three verdicts for the one ticket shown
+    model = ScriptedModel(names=list(TWO_NAMES), verdicts=[wrong, verdict(1)])
     await run_analyze(context(store, model, backlog=FakeBacklog([PDF])))
 
     assert store.requests[0].match is not None and store.requests[0].match.work_item_id == "wi-7"
     retry = str(model.match_calls[1][-1].content)
-    assert "il n'y a que les tickets d'index 1 à 1" in retry
+    assert "il faut un avis par ticket reçu, index 1 à 1" in retry and "inconnus [2, 3]" in retry
+
+
+async def test_a_ticket_covering_the_need_is_a_match_a_tie_is_left_to_the_po() -> None:
+    other = work_item(8, "Export PDF du Gantt complet et du calendrier")
+    store = MemoryStore.of(*GANTT)
+    model = ScriptedModel(names=list(TWO_NAMES), verdicts=[judged("couvre", "voisin")])
+    await run_analyze(context(store, model, backlog=FakeBacklog([PDF, other])))
+    match = store.requests[0].match
+    assert match is not None and match.work_item_id == match.shortlist[0].id  # « couvre » counts (owner)
+
+    store = MemoryStore.of(*GANTT)
+    model = ScriptedModel(names=list(TWO_NAMES), verdicts=[judged("meme_besoin", "meme_besoin")])
+    await run_analyze(context(store, model, backlog=FakeBacklog([PDF, other])))
+    match = store.requests[0].match
+    assert match is not None and match.work_item_id is None  # two same needs: code does not choose
+    assert "c'est à la PO de choisir" in match.reason and "CAD-7" in match.reason
+
+
+# ── The parent hint (TR.2) ──────────────────────────────────────────────────────────────────────────
+
+
+async def test_a_reply_under_a_ticket_far_from_its_title_shows_that_ticket_with_the_count() -> None:
+    reply = "Pareil chez nous, toujours d'actualité ?"
+    store = MemoryStore.of(*GANTT)
+    model = ScriptedModel(names=list(TWO_NAMES), verdicts=[verdict(1), verdict(1)])
+    backlog = FakeBacklog([PDF, work_item(9, "Tâches récurrentes", comments=["10"])])
+    await run_analyze(context(store, model, backlog=backlog))  # the Gantt theme: no comment, no hint
+    assert "Indice :" not in str(model.match_calls[0][1].content)
+
+    insight = FeedbackInsight.model_validate(
+        read_as_extraction(reply) | {"feature_requests": ["Même besoin que le ticket"]}
+    )
+    far = [0.0] * 255 + [
+        1.0
+    ]  # far from the Gantt theme and from every title: only the hint can show a ticket
+    store.rows["10"] = Row(FeedbackItem(id="10", channel="comment", text=reply), insight, far, NOW)
+    await run_analyze(replace(context(store, model, backlog=backlog), threshold=0.25))
+
+    judge = str(model.match_calls[-1][1].content)
+    assert '<ticket index="1" etat="à faire">\nTitre : Tâches récurrentes' in judge
+    assert "Indice : 1 des 1 retours de cette demande sont des commentaires sous ce ticket." in judge
+    lone = store.requests[-1]
+    assert lone.match is not None and lone.match.work_item_id == "wi-9"  # the judge read it as a « +1 »
+    assert [(s.ref, s.under, s.hinted) for s in lone.match.shortlist] == [("CAD-9", 1, True)]
+
+
+async def test_off_label_comments_in_a_theme_show_their_ticket_but_the_judge_still_decides() -> None:
+    # Two of the four Gantt PDF items are comments under the PNG export, to say it is not enough (the seed's
+    # Gantt PDF comments under BL-02): the hint is shown, the judge calls it a neighbour, the request is new.
+    store = MemoryStore.of(*GANTT)
+    for fid in ("1", "2"):
+        row = store.rows[fid]
+        store.rows[fid] = replace(row, item=row.item.model_copy(update={"channel": "comment"}))
+    png = work_item(2, "Exporter la vue Gantt en image PNG", state="completed", comments=["1", "2"])
+    model = ScriptedModel(names=list(TWO_NAMES), verdicts=[pick(1, "voisin")])
+    await run_analyze(context(store, model, backlog=FakeBacklog([png, RECURRING])))
+
+    assert "Indice : 2 des 4 retours de cette demande sont des commentaires sous ce ticket." in contents(
+        model.match_calls
+    )
+    match = store.requests[0].match
+    assert match is not None and match.work_item_id is None
+    assert [(s.ref, s.under) for s in match.shortlist] == [("CAD-2", 2)]
+    assert match.reason.startswith("Aucun ticket ne répond à ce besoin. CAD-2 : ")
+
+
+async def test_the_run_reports_each_draft_s_decision_before_the_fold() -> None:
+    store = MemoryStore.of(*GANTT, TEAMS)
+    model = ScriptedModel(names=list(TWO_NAMES), verdicts=[verdict(1)])
+    report = await run_analyze(context(store, model, backlog=FakeBacklog([PDF])))
+    assert [(d.key, d.evidence, d.work_item_id, d.shortlist) for d in report.drafts] == [
+        ("theme-1", ["1", "2", "3", "4"], "wi-7", ["wi-7"]),
+        ("single-5", ["5"], None, []),
+    ]
+    assert store.runs[report.run_id]["stats"]["drafts"][0]["key"] == "theme-1"  # kept in the run's stats
 
 
 async def test_a_lone_need_matched_to_the_item_a_saved_request_holds_joins_that_request() -> None:

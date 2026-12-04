@@ -1,0 +1,145 @@
+# Live-demo signal `offline_mobile` (TS.4, PLAN D7): the 12 hand-written texts `POST /simulate/inject` writes.
+#
+# Spec: `seed/scenario.yaml` › `offline_mobile` (8 Plane Intake tickets, 4 in-app comments, accounts ACC-05,
+# ACC-08, ACC-19, ACC-21, written the demo day, field workers blocked without network). Rules: seed/WRITING_GUIDE.md
+# (French, canon facts only, no numbers, dates or times). This theme exists nowhere in the frozen dataset: it
+# must appear in front of the jury.
+#
+# What code reads, per item:
+# - `id`: the stable key. Plane's `external_id` (source `cadenza-simulation`) for a ticket, the drop's key
+#   `drops/inapp/<id>.json` for an in-app comment: a second injection finds it and writes nothing.
+# - `minutes_before`: the item is dated that many minutes before the demo clock (DEMO_NOW), on the relay line
+#   of a ticket and in the drop's `submitted_at`. The file is in date order, oldest first, and an injection of
+#   `count` items takes the first `count`: the same items every time.
+# - `account`: the customer account (canon id); the author writes from that account's e-mail domain.
+# - `subject`: the ticket's title (intake only).
+#
+# All people are fictional, on `.test` domains: the accounts' canon contacts, plus Théo Marty (Volterre Solaire),
+# written for this signal.
+signal: offline_mobile
+label: Mode hors ligne de l'application mobile
+items:
+  - id: SIM-OFFLINE-01
+    channel: intake
+    account: ACC-05
+    author: { name: Léa Fontaine, email: lea.fontaine@varenne-logistique.test }
+    minutes_before: 178
+    subject: Appli inutilisable en zone blanche pendant les tournées
+    body: |-
+      Constaté : dès qu'un chauffeur passe en zone blanche sur une tournée en campagne, l'appli ne charge plus rien. Impossible d'ouvrir la tâche de livraison ou de la passer en terminé.
+
+      Besoin : pouvoir travailler sans réseau, et que tout se synchronise tout seul quand le réseau revient.
+
+      Aujourd'hui les chauffeurs notent sur papier et je ressaisis tout le soir.
+
+      Léa
+  - id: SIM-OFFLINE-02
+    channel: inapp
+    account: ACC-21
+    author: { name: Inès Barbier, email: ines.barbier@velocite-coursiers.test }
+    minutes_before: 161
+    body: dans les parkings en sous-sol l'appli tourne dans le vide, pas moyen de valider la livraison. il faudrait un mode hors ligne svp
+  - id: SIM-OFFLINE-03
+    channel: intake
+    account: ACC-08
+    author: { name: Julie Marchand, email: julie.marchand@oriel-habitat.test }
+    minutes_before: 149
+    subject: Besoin d'un mode hors ligne sur les chantiers
+    body: |-
+      Sur nos chantiers on travaille souvent en sous-sol ou dans des bâtiments sans réseau. L'appli exige une connexion : sans réseau, on ne peut ni consulter ni mettre à jour les tâches.
+
+      Ce qu'il nous faudrait : modifier une tâche hors ligne (statut, commentaire) et que la synchro se fasse au retour du réseau.
+
+      Les équipes finissent par tout mettre à jour depuis le bureau, après coup.
+  - id: SIM-OFFLINE-04
+    channel: intake
+    account: ACC-19
+    author: { name: Romain Castel, email: romain.castel@volterre-solaire.test }
+    minutes_before: 133
+    subject: Pas de réseau sur les toitures en campagne
+    body: |-
+      On pose des panneaux dans des villages où ça ne capte pas. L'appli demande une connexion en permanence, donc sur place on ne voit plus la fiche de l'intervention et on ne peut rien cocher.
+
+      Il nous faut un mode hors ligne : mettre à jour la tâche sans réseau, synchroniser une fois revenus dans le camion.
+
+      Romain, chef d'équipe pose
+  - id: SIM-OFFLINE-05
+    channel: inapp
+    account: ACC-08
+    author: { name: Julie Marchand, email: julie.marchand@oriel-habitat.test }
+    minutes_before: 118
+    body: encore bloquée au sous-sol sans réseau, impossible de passer la tâche en fait. vivement un mode hors ligne
+  - id: SIM-OFFLINE-06
+    channel: intake
+    account: ACC-21
+    author: { name: Damien Roux, email: damien.roux@velocite-coursiers.test }
+    minutes_before: 102
+    subject: Livraisons non validées faute de réseau
+    body: |-
+      Nos coursiers livrent dans des caves, des parkings souterrains, des immeubles où le téléphone ne capte pas. Sans connexion, l'appli ne permet plus de valider la course, alors ils la valident plus tard, ou l'oublient.
+
+      Attendu : pouvoir mettre à jour la tâche sans réseau et que l'appli synchronise au retour du réseau.
+
+      C'est prévu ?
+
+      Damien Roux, gérant
+  - id: SIM-OFFLINE-07
+    channel: intake
+    account: ACC-05
+    author: { name: Karim Haddad, email: karim.haddad@varenne-logistique.test }
+    minutes_before: 87
+    subject: Mode hors ligne pour l'application mobile
+    body: |-
+      Contexte : une bonne partie de nos tournées passe par des zones rurales sans couverture. L'application mobile exige une connexion pour fonctionner.
+
+      Besoin : un mode hors ligne, où le chauffeur met à jour ses tâches sans réseau, avec une synchronisation automatique quand le réseau revient.
+
+      Sans ça, le suivi des tournées dans Cadenza a toujours un temps de retard sur le terrain.
+
+      Karim Haddad, responsable des opérations
+  - id: SIM-OFFLINE-08
+    channel: inapp
+    account: ACC-19
+    author: { name: Théo Marty, email: theo.marty@volterre-solaire.test }
+    minutes_before: 71
+    body: zone blanche sur le chantier, l'appli refuse tout sans connexion. on peut pas bosser hors ligne ?
+  - id: SIM-OFFLINE-09
+    channel: intake
+    account: ACC-08
+    author: { name: Thierry Roussel, email: thierry.roussel@oriel-habitat.test }
+    minutes_before: 56
+    subject: Synchroniser les mises à jour faites sans réseau
+    body: |-
+      Nos conducteurs de travaux passent une partie de la journée dans des zones sans réseau : sous-sols, parkings, chantiers isolés. Dans ces moments l'application ne fonctionne plus.
+
+      Nous avons besoin qu'une tâche puisse être mise à jour hors connexion et synchronisée au retour du réseau, sans ressaisie.
+
+      Thierry Roussel, directeur technique
+  - id: SIM-OFFLINE-10
+    channel: intake
+    account: ACC-21
+    author: { name: Inès Barbier, email: ines.barbier@velocite-coursiers.test }
+    minutes_before: 40
+    subject: Appli bloquée sans connexion
+    body: |-
+      Dès qu'il n'y a plus de réseau, l'appli ne sert plus à rien : écran de chargement, aucune tâche. Les coursiers en sous-sol perdent du temps à remonter pour capter.
+
+      Ce qu'on voudrait : continuer à mettre à jour les tâches hors ligne, et que ça se synchronise quand le réseau revient.
+
+      Inès, dispatch
+  - id: SIM-OFFLINE-11
+    channel: inapp
+    account: ACC-05
+    author: { name: Léa Fontaine, email: lea.fontaine@varenne-logistique.test }
+    minutes_before: 23
+    body: tournée en campagne, zéro réseau, l'appli ne charge rien. un mode hors ligne avec synchro au retour du réseau ce serait top
+  - id: SIM-OFFLINE-12
+    channel: intake
+    account: ACC-19
+    author: { name: Romain Castel, email: romain.castel@volterre-solaire.test }
+    minutes_before: 9
+    subject: Toujours rien sans réseau sur les chantiers
+    body: |-
+      Encore une journée de pose en zone blanche où l'appli était inutilisable. Les gars cochent tout le soir, en rentrant, et des infos se perdent.
+
+      Un mode hors ligne avec synchro automatique au retour du réseau réglerait ça.

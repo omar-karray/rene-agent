@@ -1,0 +1,744 @@
+"""The `assistant` graph (T8.1, ARCHITECTURE §4.5, ADR-045): the PO's chat, a small custom tool loop.
+
+  START ─ prepare ─ agent ─┬─ tools ─ agent      (one tool per round, at most MAX_ROUNDS rounds)
+                           ├─ agent              (an invalid call: one retry, with the error as its answer)
+                           └─ answer ─ END       (no tool call, or the cap reached)
+
+Why custom rather than LangGraph's prebuilt agent: every model call goes through `LLMRouter` (the concurrency
+gate, redaction, hard rule 3), the answer is a separate structured call checked by code (rule 2), and the loop
+holds code checks the prebuilt one cannot (arguments, caps, the PO's story intent).
+
+- `prepare` (code): repairs a tool call left unanswered by a stopped or crashed turn, adds the PO's message,
+  checks the screen's selection against the database, and writes trusted notes: the page, the selection, and
+  where each story of the thread stands (« story 7 : envoyée dans Plane »). Per-turn counters start at zero.
+- `agent` (model, `LLMRouter.tool_turn`, native tool calling): one call per round. The six tools are bound,
+  never `tool_choice` (LM Studio ignores it, chat probe 2026-12-04). A tool call is validated with the tool's
+  Pydantic model; an unknown tool or invalid arguments get one retry per turn through an error tool message.
+  Only the first call of a message is kept. An answer with no tool call ends the loop: its text is discarded,
+  never shown (rule 2).
+- `tools` (code): runs the call, wraps its result in `<donnees_outil>` (rule 11), merges the ids it showed
+  into `seen` (keyed by type: feedback 12 is not request 12), logs a chip. A `ToolError` becomes the tool's
+  answer.
+- `answer` (model, `LLMRouter.stream_structured`): `Answer {reponse, refs}`, json_schema, streamed: tokens are
+  the growing `reponse`, monotonic prefixes only. `check_answer` (code) refuses a ref or a link target not in
+  `seen`, and a figure absent from what the model read (rule 1); one retry with the reason (a `reset` event),
+  then a code-written answer that lists what the tools returned.
+
+Two transcripts, both kept whole in the checkpoint (never trimmed): `messages`, what the model was told, and
+`entries`, what the PO saw (messages, chips, answers). The model's view is computed per call: the last
+`HISTORY_EXCHANGES` exchanges as question and answer, earlier tool results summarised to a line of ids, the
+current turn's tool calls and results in full.
+
+Events (`AssistantContext.emit`, sequenced by the API's hub): `user`, `status{phase, tool?, step?}`,
+`tool_call`, `tool_result`, `token`, `reset`, `answer`. Names and ids only, except the answer's own text.
+
+Each turn is a `run` row (graph `assistant`) with its steps and its model calls (TC.3, TC.4); the thread is
+checkpointed under `chat-<uuid>`.
+"""
+
+import asyncio
+import operator
+import re
+import time
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from contextlib import aclosing
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Annotated, Any, Literal, Protocol, TypedDict, cast
+from uuid import uuid4
+
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.messages import (
+    AIMessage,
+    AnyMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+from langgraph.runtime import Runtime
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.core.llm import Final, LLMOutputError, LLMRouter, Partial, Retry, Structured
+from app.core.prompts import load_prompt
+from app.graphs.assistant_tools import (
+    REF_TYPES,
+    TOOL_SPECS,
+    TOOLS,
+    Refs,
+    RefType,
+    StoryCard,
+    ToolEnv,
+    ToolError,
+    ToolResult,
+    asks_for_story,
+    figures,
+    render_result,
+    summary_line,
+)
+from app.graphs.calls import CallLog, CallSink
+from app.graphs.prioritize_llm import invented_numbers, numbers_in
+from app.graphs.recorder import StepRecorder
+
+SYSTEM = load_prompt("assistant_system")
+ANSWER = load_prompt("assistant_answer")
+NUDGE = load_prompt("assistant_nudge")
+
+MAX_ROUNDS = 4  # tool rounds per message; then the answer is written with what was found
+MAX_INVALID = 1  # invalid tool calls retried per message
+MAX_TOOL_TURNS = MAX_ROUNDS + MAX_INVALID + 1  # model calls in tool turns per message, whatever happens
+HISTORY_EXCHANGES = 6  # earlier exchanges the model sees, as question and answer
+ANSWER_CHARS = 1500
+MAX_REFS = 8
+MAX_QUESTION_CHARS = 2000
+NO_TOOL = "(aucun outil appelé pour cette question)"
+FALLBACK = "Je n'ai pas pu formuler une réponse vérifiée."
+
+Page = Literal["accueil", "insights", "priorisation", "stories", "reglages", "etat"]
+PAGE_LABEL: dict[str, str] = {
+    "accueil": "Accueil",
+    "insights": "Insights (thèmes et retours)",
+    "priorisation": "Priorisation (classement RICE, MoSCoW)",
+    "stories": "User stories",
+    "reglages": "Réglages",
+    "etat": "État du système",
+}
+TYPE_LABEL: dict[str, str] = {"feedback": "retour", "request": "demande", "theme": "thème", "story": "story"}
+STORY_STATUS: dict[str, str] = {
+    "draft": "brouillon",
+    "approved": "validée",
+    "pushed": "validée et envoyée dans Plane",
+    "rejected": "rejetée par la PO",
+}
+# `[label](fb:12)`: the only ids an answer may write, each one checked against `seen`.
+LINK = re.compile(r"\[([^\]\n]*)\]\((fb|request|theme|story):(\d+)\)")
+LINK_TYPE: dict[str, RefType] = {"fb": "feedback", "request": "request", "theme": "theme", "story": "story"}
+PREFIX: dict[str, str] = {t: p for p, t in LINK_TYPE.items()}
+ARTICLE: dict[str, str] = {"feedback": "un", "request": "une", "theme": "un", "story": "une"}
+TOOLS_USED = "\n\n[outils utilisés]\n"  # an earlier answer's tools, summarised to their ids
+LIST_MARKER = re.compile(r"^\s*\d+[.)]\s+", re.MULTILINE)
+
+
+# ── The answer, its check, the page context ─────────────────────────────────────────────────────────
+
+
+class Ref(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: RefType
+    id: int
+
+
+class Answer(BaseModel):
+    """What the PO reads. `reponse` comes first in the schema, so it streams first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reponse: str = Field(min_length=1, max_length=ANSWER_CHARS)
+    refs: list[Ref] = Field(max_length=MAX_REFS)
+
+
+class Selection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: RefType
+    id: int
+
+
+class PageContext(BaseModel):
+    """Where the PO is: rendered by code as data in `<contexte_ecran>`, never as an instruction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page: Page
+    selection: Selection | None = None
+
+
+def links(text: str) -> list[Ref]:
+    return [Ref(type=LINK_TYPE[scheme], id=int(i)) for _, scheme, i in LINK.findall(text)]
+
+
+def _invented(text: str, allowed: set[Decimal]) -> list[str]:
+    """The figures no data gave: in the text (list markers aside), then in each link's label, where only the
+    link's own id is exempt (« [#101](fb:101) »), never another figure (« [RICE 99,5](request:12) »)."""
+    found = invented_numbers(LIST_MARKER.sub("", LINK.sub(" ", text)), allowed)
+    for label, _, ident in LINK.findall(text):
+        found += [n for n in invented_numbers(label, allowed | {Decimal(ident)}) if n not in found]
+    return found
+
+
+def check_answer(answer: Answer, seen: Mapping[str, Sequence[int]], allowed: set[Decimal]) -> Answer:
+    """Code's check of an answer (French reasons, fed back for the one retry):
+    - every ref and every link target was shown by a tool, with its type;
+    - every figure, once the links and list markers are taken out, is among `allowed`.
+    Returns the answer with the link targets added to its refs (deduplicated, model's order first)."""
+    errors = []
+    cited = [*answer.refs, *links(answer.reponse)]
+    unknown = sorted({f"{r.type} {r.id}" for r in cited if r.id not in seen.get(r.type, ())})
+    if unknown:
+        errors.append(
+            f"références jamais rendues par les outils : {', '.join(unknown)} ; cite seulement les ids des "
+            "données, avec leur type"
+        )
+    # An id the tools did return, under another type: say which link to write (live, the bug triage's
+    # requests 2 and 20 were linked as feedback twice: « cite avec leur type » alone did not fix it).
+    for r in dict.fromkeys(r for r in cited if r.id not in seen.get(r.type, ())):
+        if right := next((t for t in seen if t != r.type and r.id in seen[t]), None):
+            errors.append(
+                f"{r.id} n'est pas {ARTICLE[r.type]} {TYPE_LABEL[r.type]} mais {ARTICLE[right]} "
+                f"{TYPE_LABEL[right]} : écris [..]({PREFIX[right]}:{r.id})"
+            )
+    invented = _invented(answer.reponse, allowed)
+    if invented:
+        errors.append(
+            f"chiffres absents des données : {', '.join(invented)} ; recopie les chiffres des outils, ne "
+            "calcule pas, et écris les ids seulement dans des liens"
+        )
+    if errors:
+        raise ValueError(" ; ".join(errors))
+    return answer.model_copy(update={"refs": list(dict.fromkeys(cited))})
+
+
+# ── State and context ───────────────────────────────────────────────────────────────────────────────
+
+
+def merge_seen(
+    left: Mapping[str, list[int]] | None, right: Mapping[str, list[int]] | None
+) -> dict[str, list[int]]:
+    """`seen` grows only: the ids shown by any tool in this thread, by type."""
+    out = {k: list(v) for k, v in (left or {}).items()}
+    for kind, ids in (right or {}).items():
+        known = out.setdefault(kind, [])
+        known.extend(i for i in ids if i not in known)
+    return out
+
+
+class AssistantState(TypedDict, total=False):
+    question: str  # a turn's input
+    context: dict[str, Any] | None  # a turn's input: PageContext as JSON
+    turn: int
+    messages: Annotated[list[AnyMessage], add_messages]  # what the model was told, whole
+    entries: Annotated[list[dict[str, Any]], operator.add]  # what the PO saw: messages, chips, answers
+    seen: Annotated[dict[str, list[int]], merge_seen]
+    notes: list[str]  # trusted notes of this turn: page, selection, stories
+    rounds: int
+    tool_turns: int
+    invalid: int
+    drafted: bool
+    draftable: list[int]  # the requests a story may be drafted for in this turn (`ToolEnv.draftable`)
+    customer_read: bool  # a tool of this turn returned customer words: its ids no longer join `draftable`
+    nudged: bool  # the turn's first tool turn called no tool: reminded once to (`assistant_nudge`)
+    pending: dict[str, Any] | None  # the validated tool call `tools` runs
+    next: Literal["tools", "agent", "answer"]
+
+
+Event = dict[str, Any]
+Emit = Callable[[Event], Awaitable[None]]
+
+
+async def _ignore(_: Event) -> None:
+    return None
+
+
+class RunLog(Protocol):
+    async def start_run(self, provider: str, model: str) -> int: ...
+
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None: ...
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass(frozen=True)
+class AssistantContext:
+    """Everything a turn talks to, injected: the real clients in the API, fakes in the tests."""
+
+    router: LLMRouter
+    tools: ToolEnv
+    checkpointer: BaseCheckpointSaver[Any]
+    runs: RunLog
+    demo_now: datetime  # what « nous sommes le … » says (rule 13)
+    calls: CallSink | None = None
+    emit: Emit = _ignore
+    clock: Callable[[], datetime] = _utc_now  # when a message was written, shown to the PO (real time)
+    run_id: int = 0
+
+
+Context = Runtime[AssistantContext]
+
+
+# ── What the model sees ─────────────────────────────────────────────────────────────────────────────
+
+
+def _exchanges(messages: Sequence[BaseMessage]) -> list[list[BaseMessage]]:
+    """The transcript cut at each PO message: one list per exchange, the PO's message first."""
+    out: list[list[BaseMessage]] = []
+    for m in messages:
+        if isinstance(m, HumanMessage) or not out:
+            out.append([])
+        out[-1].append(m)
+    return out
+
+
+def _answer_of(exchange: Sequence[BaseMessage]) -> str | None:
+    for m in reversed(exchange):
+        if isinstance(m, AIMessage) and not m.tool_calls and isinstance(m.content, str) and m.content:
+            return m.content
+    return None
+
+
+def _results(exchange: Sequence[BaseMessage]) -> list[ToolMessage]:
+    return [m for m in exchange if isinstance(m, ToolMessage)]
+
+
+def _summary(exchange: Sequence[BaseMessage]) -> str:
+    lines = []
+    for m in _results(exchange):
+        artifact = m.artifact if isinstance(m.artifact, dict) else {}
+        lines.append(summary_line(m.name or "outil", artifact.get("count", 0), artifact.get("refs", {})))
+    return "\n".join(lines)
+
+
+def _earlier(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
+    """The earlier exchanges in the window, as question and answer, each answer followed by a line per tool
+    result (its ids). A stopped exchange with no answer says so."""
+    out: list[BaseMessage] = []
+    for exchange in _exchanges(messages)[:-1][-(HISTORY_EXCHANGES - 1) :]:
+        question = exchange[0]
+        answer = _answer_of(exchange) or "(réponse interrompue)"
+        tools = _summary(exchange)
+        out.append(HumanMessage(str(question.content)))
+        out.append(AIMessage(f"{answer}{TOOLS_USED}{tools}" if tools else answer))
+    return out
+
+
+def _current(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
+    return _exchanges(messages)[-1] if messages else []
+
+
+def notes_text(notes: Sequence[str]) -> str:
+    return "\n".join(f"- {n}" for n in notes) if notes else "- (aucun)"
+
+
+def _day(at: datetime) -> str:
+    return at.date().isoformat()
+
+
+def tool_view(state: AssistantState, demo_now: datetime) -> list[BaseMessage]:
+    """The agent's view: instructions and screen notes, earlier exchanges, this turn in full."""
+    messages = state.get("messages", [])
+    system = SYSTEM.render_system(demo_now=_day(demo_now), contexte=notes_text(state.get("notes", [])))
+    reminded = state.get("nudged") and state.get("rounds", 0) == 0  # until a tool has run this turn
+    nudge = [HumanMessage(NUDGE.render_user())] if reminded else []
+    return [SystemMessage(system), *_earlier(messages), *_current(messages), *nudge]
+
+
+def _turn_data(messages: Sequence[BaseMessage]) -> list[ToolMessage]:
+    return _results(_current(messages))
+
+
+def answer_view(state: AssistantState, demo_now: datetime) -> list[BaseMessage]:
+    """The answer's view: earlier exchanges as question and answer, then this turn's question with every tool
+    result it got, delimited. No tool-call messages: this call binds no tool."""
+    messages = state.get("messages", [])
+    data = "\n\n".join(str(m.content) for m in _turn_data(messages)) or NO_TOOL
+    system = ANSWER.render_system(demo_now=_day(demo_now), contexte=notes_text(state.get("notes", [])))
+    user = ANSWER.render_user(question=state["question"], donnees=data)
+    return [SystemMessage(system), *_earlier(messages), HumanMessage(user)]
+
+
+def allowed_figures(state: AssistantState, demo_now: datetime) -> set[Decimal]:
+    """The numbers an answer may write: this turn's tool data (non-id fields), the earlier answers the model
+    sees, the question, the screen notes, the date."""
+    messages = state.get("messages", [])
+    allowed: set[Decimal] = set()
+    for result in _turn_data(messages):
+        artifact = result.artifact if isinstance(result.artifact, dict) else {}
+        allowed |= figures(artifact.get("data", {}))
+    for earlier in _earlier(messages):  # what was said, not the ids of the tools' summary lines
+        allowed |= numbers_in(str(earlier.content).split(TOOLS_USED)[0])
+    allowed |= numbers_in(state.get("question", ""))
+    allowed |= numbers_in(notes_text(state.get("notes", [])))
+    allowed |= numbers_in(_day(demo_now))
+    return allowed
+
+
+# ── Nodes ───────────────────────────────────────────────────────────────────────────────────────────
+
+
+def _dangling(messages: Sequence[BaseMessage]) -> list[ToolMessage]:
+    """Answers for the tool calls a stopped or crashed turn left without one (the provider refuses a call
+    without its answer)."""
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
+    if last_ai is None:
+        return []
+    return [
+        ToolMessage(
+            render_result(call["name"], {"erreur": "appel interrompu, sans résultat"}),
+            tool_call_id=call["id"] or "",
+            name=call["name"],
+            artifact={"data": {}, "refs": {}, "count": 0},
+        )
+        for call in last_ai.tool_calls
+        if call["id"] not in answered
+    ]
+
+
+def _story_note(card: StoryCard) -> str:
+    status = STORY_STATUS.get(card.status, card.status)
+    if card.waiting:
+        status = "brouillon en attente de la validation de la PO"
+    return f"story {card.story_id} (demande {card.feature_request_id}) : {status}"
+
+
+async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
+    ctx = runtime.context
+    question = state["question"]
+    turn = state.get("turn", 0) + 1
+    notes: list[str] = []
+    seen: Refs = {}
+    page = PageContext.model_validate(state["context"]) if state.get("context") else None
+    if page is not None:
+        notes.append(f"page affichée : {PAGE_LABEL[page.page]}")
+        if (sel := page.selection) is not None:
+            if await ctx.tools.data.exists(sel.type, sel.id):
+                notes.append(f"sélection à l'écran : {TYPE_LABEL[sel.type]} {sel.id} (type `{sel.type}`)")
+                seen[sel.type] = [sel.id]
+            else:
+                notes.append(f"sélection à l'écran introuvable : {TYPE_LABEL[sel.type]} {sel.id}")
+    for story_id in list(state.get("seen", {}).get("story", []))[-5:]:
+        if (card := await ctx.tools.drafts.card(story_id)) is not None:
+            notes.append(_story_note(card))
+    entry = {
+        "kind": "user",
+        "turn": turn,
+        "text": question,
+        "context": None if page is None else page.model_dump(mode="json"),
+        "at": ctx.clock().isoformat(timespec="seconds"),
+    }
+    await ctx.emit({"type": "user", "index": turn, "text": question, "at": entry["at"]})
+    # Named by the PO: a number of their own message, the request selected on screen, and the requests the
+    # thread showed before this turn.
+    draftable = [
+        *state.get("seen", {}).get("request", []),
+        *seen.get("request", []),
+        *(int(n) for n in numbers_in(question) if n == n.to_integral_value()),
+    ]
+    return {
+        "turn": turn,
+        "messages": [
+            *_dangling(state.get("messages", [])),
+            HumanMessage(SYSTEM.render_user(question=question)),
+        ],
+        "entries": [entry],
+        "seen": cast(dict[str, list[int]], seen),
+        "notes": notes,
+        "rounds": 0,
+        "tool_turns": 0,
+        "invalid": 0,
+        "drafted": False,
+        "draftable": list(dict.fromkeys(draftable)),
+        "customer_read": False,
+        "nudged": False,
+        "pending": None,
+    }
+
+
+async def _status(ctx: AssistantContext, phase: str, **more: Any) -> None:
+    if ctx.router.busy:  # another call holds the model: say so rather than look frozen
+        await ctx.emit({"type": "status", "phase": "queued"})
+    await ctx.emit({"type": "status", "phase": phase, **more})
+
+
+def _call_error(call: Mapping[str, Any]) -> str | None:
+    tool = TOOLS.get(call["name"])
+    if tool is None:
+        return f"outil inconnu : {call['name']!r} ; outils : {', '.join(TOOLS)}"
+    try:
+        tool.spec.args.model_validate(call["args"])
+    except ValidationError as e:
+        return f"arguments invalides pour {call['name']} : {e}"[:600]
+    return None
+
+
+async def agent(state: AssistantState, runtime: Context) -> AssistantState:
+    ctx = runtime.context
+    if state.get("rounds", 0) >= MAX_ROUNDS or state.get("tool_turns", 0) >= MAX_TOOL_TURNS:
+        return {"next": "answer"}
+    await _status(ctx, "thinking")
+    turn = await ctx.router.tool_turn(tool_view(state, ctx.demo_now), TOOL_SPECS)
+    tool_turns = state.get("tool_turns", 0) + 1
+    if not turn.message.tool_calls:  # its text is never shown (rule 2)
+        if state.get("rounds", 0) == 0 and not state.get("nudged"):
+            # No tool yet this turn: a small model sometimes answers from nowhere (live: « Y a-t-il des bugs
+            # bloquants ? »). Remind it once which tool answers what; a second « no tool » is taken as meant.
+            return {"tool_turns": tool_turns, "nudged": True, "next": "agent"}
+        return {"tool_turns": tool_turns, "next": "answer"}
+    first = turn.message.tool_calls[0]  # one tool per round: the others are dropped, never run
+    call: dict[str, Any] = {
+        "name": first["name"],
+        "args": first["args"],
+        "id": first.get("id") or f"call-{uuid4().hex[:12]}",
+    }
+    asked = AIMessage("", tool_calls=[call])  # the transcript keeps the call alone, without any text
+    error = _call_error(call)
+    if error is None:
+        return {"messages": [asked], "tool_turns": tool_turns, "pending": call, "next": "tools"}
+    refused = ToolMessage(
+        render_result(call["name"], {"erreur": error}),
+        tool_call_id=call["id"],
+        name=call["name"],
+        artifact={"data": {}, "refs": {}, "count": 0},
+    )
+    invalid = state.get("invalid", 0) + 1
+    return {
+        "messages": [asked, refused],
+        "tool_turns": tool_turns,
+        "invalid": invalid,
+        "next": "agent" if invalid <= MAX_INVALID else "answer",
+    }
+
+
+async def tools(state: AssistantState, runtime: Context) -> AssistantState:
+    ctx = runtime.context
+    call = state["pending"]
+    assert call is not None  # `agent` sends only a validated call here
+    tool = TOOLS[call["name"]]
+    args = tool.spec.args.model_validate(call["args"])
+    shown_args = args.model_dump(mode="json", exclude_none=True)
+    await ctx.emit({"type": "tool_call", "id": call["id"], "name": tool.name, "args": shown_args})
+    await ctx.emit({"type": "status", "phase": "tool", "tool": tool.name})
+
+    async def on_step(step: str) -> None:
+        await ctx.emit({"type": "status", "phase": "tool", "tool": tool.name, "step": step})
+
+    draftable = state.get("draftable", [])
+    env = ctx.tools.with_turn(
+        story_intent=asks_for_story(state["question"]),
+        draftable=draftable,
+        drafted=state.get("drafted", False),
+        on_step=on_step,
+    )
+    started = time.perf_counter()
+    error: str | None = None
+    try:
+        result = await tool.run(args, env)
+    except ToolError as e:
+        error = str(e)
+        result = ToolResult(data={"erreur": error})
+    ms = round((time.perf_counter() - started) * 1000)
+    customer_read = state.get("customer_read", False) or tool.customer_text
+    summary = {"count": result.count, "ids": result.refs}
+    chip: dict[str, Any] = {"id": call["id"], "name": tool.name, "summary": summary, "ms": ms}
+    if result.story_id is not None:
+        chip["story_id"] = result.story_id
+    if error is not None:
+        chip["error"] = error
+    await ctx.emit({"type": "tool_result", **chip})
+    answer = ToolMessage(
+        render_result(tool.name, result.data),
+        tool_call_id=call["id"],
+        name=tool.name,
+        artifact={"data": result.data, "refs": result.refs, "count": result.count},
+    )
+    return {
+        "messages": [answer],
+        "entries": [{"kind": "tool", "turn": state["turn"], "args": shown_args, **chip}],
+        "seen": cast(dict[str, list[int]], result.refs),
+        "rounds": state.get("rounds", 0) + 1,
+        "drafted": state.get("drafted", False) or result.story_id is not None,
+        "draftable": draftable if customer_read else [*draftable, *result.refs.get("request", [])],
+        "customer_read": customer_read or tool.customer_text,
+        "pending": None,
+    }
+
+
+def fallback(state: AssistantState) -> Answer:
+    """The code-written answer when the model's was refused twice: what the tools returned, by id."""
+    results = _turn_data(state.get("messages", []))
+    if not results:
+        return Answer(reponse=f"{FALLBACK} Pouvez-vous reformuler ou préciser la question ?", refs=[])
+    lines = [f"{FALLBACK} Voici ce que les outils ont rendu :", ""]
+    refs: list[Ref] = []
+    for m in results:
+        artifact = m.artifact if isinstance(m.artifact, dict) else {}
+        found: Mapping[str, Sequence[int]] = artifact.get("refs", {})
+        lines.append(f"- {summary_line(m.name or 'outil', artifact.get('count', 0), {})}")
+        for kind in REF_TYPES:
+            refs.extend(Ref(type=kind, id=i) for i in found.get(kind, ()))
+    return Answer(reponse="\n".join(lines), refs=list(dict.fromkeys(refs))[:MAX_REFS])
+
+
+async def answer(state: AssistantState, runtime: Context) -> AssistantState:
+    ctx = runtime.context
+    seen = state.get("seen", {})
+    allowed = allowed_figures(state, ctx.demo_now)
+    await _status(ctx, "answering")
+    sent = ""
+    result: Structured[Answer] | None = None
+    stream = ctx.router.stream_structured(
+        Answer, answer_view(state, ctx.demo_now), check=lambda a: check_answer(a, seen, allowed)
+    )
+    try:
+        async with aclosing(stream) as events:
+            async for event in events:
+                if isinstance(event, Partial):
+                    text = event.data.get("reponse")
+                    if isinstance(text, str) and len(text) > len(sent) and text.startswith(sent):
+                        await ctx.emit({"type": "token", "text": text[len(sent) :]})
+                        sent = text
+                elif isinstance(event, Retry):
+                    sent = ""
+                    await ctx.emit({"type": "reset", "reason": "check"})
+                    await ctx.emit({"type": "status", "phase": "checking"})
+                elif isinstance(event, Final):
+                    result = event.result
+    except LLMOutputError:
+        result = None
+    final = result.value if result is not None else fallback(state)
+    if result is None and sent:
+        await ctx.emit({"type": "reset", "reason": "fallback"})
+    shown = {
+        "text": final.reponse,
+        "refs": [r.model_dump() for r in final.refs],
+        "provider": None if result is None else result.provider,
+        "model": None if result is None else result.model,
+        "seconds": None if result is None else round(result.seconds, 2),
+        "fallback": result is None,
+    }
+    at = ctx.clock().isoformat(timespec="seconds")
+    await ctx.emit({"type": "answer", "at": at, **shown})
+    entry = {"kind": "answer", "turn": state["turn"], "at": at, **shown}
+    return {"messages": [AIMessage(final.reponse)], "entries": [entry]}
+
+
+def after_agent(state: AssistantState) -> str:
+    return state.get("next", "answer")
+
+
+def build_graph() -> StateGraph[AssistantState, AssistantContext, AssistantState, AssistantState]:
+    graph = StateGraph(AssistantState, context_schema=AssistantContext)
+    graph.add_node("prepare", prepare)
+    graph.add_node("agent", agent)
+    graph.add_node("tools", tools)
+    graph.add_node("answer", answer)
+    graph.add_edge(START, "prepare")
+    graph.add_edge("prepare", "agent")
+    graph.add_conditional_edges("agent", after_agent, ["tools", "agent", "answer"])
+    graph.add_edge("tools", "agent")
+    graph.add_edge("answer", END)
+    return graph
+
+
+GRAPH = build_graph().compile(name="assistant")  # drawn by the console; turns compile with the checkpointer
+
+
+# ── Running a turn, reading a thread ────────────────────────────────────────────────────────────────
+
+
+class TurnOutcome(BaseModel):
+    run_id: int
+    thread_id: str
+    turn: int
+    answer: dict[str, Any]
+
+
+class ThreadView(BaseModel):
+    thread_id: str
+    entries: list[dict[str, Any]]  # the PO's messages, the tool chips and the answers, in order
+
+
+def new_thread_id() -> str:
+    return f"chat-{uuid4().hex}"
+
+
+def _config(thread_id: str, callbacks: Sequence[BaseCallbackHandler] = ()) -> RunnableConfig:
+    return {"configurable": {"thread_id": thread_id}, "callbacks": list(callbacks)}
+
+
+_closing: set["asyncio.Future[None]"] = set()  # run rows being closed after a stop, kept from the GC
+
+
+async def run_turn(
+    context: AssistantContext,
+    thread_id: str,
+    question: str,
+    page: PageContext | None = None,
+    on_started: Callable[[int], None] | None = None,
+) -> TurnOutcome:
+    """One PO message, from the first tool to the answer, recorded as a `run` (graph `assistant`)."""
+    router = context.router
+    provider = router.active
+    model = router.configs[provider].model if provider != "replay" else "replay"
+    run_id = await context.runs.start_run(provider, model)
+    if on_started is not None:
+        on_started(run_id)
+    recorder = StepRecorder()
+    callbacks: list[BaseCallbackHandler] = [recorder]
+    if context.calls is not None:
+        callbacks.append(CallLog(run_id, context.calls))
+    ctx = replace(context, run_id=run_id)
+    graph = build_graph().compile(checkpointer=ctx.checkpointer, name="assistant")
+    graph_input: AssistantState = {
+        "question": question,
+        "context": None if page is None else page.model_dump(mode="json"),
+    }
+    started = time.perf_counter()
+
+    def stats(**more: Any) -> dict[str, Any]:
+        return {
+            "thread_id": thread_id,
+            "seconds": round(time.perf_counter() - started, 2),
+            "steps": [s.model_dump() for s in recorder.steps()],
+            **more,
+        }
+
+    try:
+        state = cast(
+            AssistantState, await graph.ainvoke(graph_input, _config(thread_id, callbacks), context=ctx)
+        )
+    except BaseException as e:  # a stop (CancelledError) is recorded like a failure, then goes on
+        stopped = not isinstance(e, Exception)
+        closing = asyncio.ensure_future(
+            context.runs.finish_run(
+                run_id, stats(stopped=True) if stopped else stats(error=f"{type(e).__name__}: {e}"[:500])
+            )
+        )
+        _closing.add(closing)
+        closing.add_done_callback(_closing.discard)
+        await asyncio.shield(closing)  # a second stop while the row is written does not leave it open
+        raise
+    entries = state.get("entries", [])
+    turn = state["turn"]
+    chips = [e for e in entries if e["kind"] == "tool" and e["turn"] == turn]
+    final = next(e for e in reversed(entries) if e["kind"] == "answer")
+    await context.runs.finish_run(
+        run_id,
+        stats(
+            turn=turn,
+            tools=[c["name"] for c in chips],
+            tool_errors=sum(1 for c in chips if "error" in c),
+            rounds=state.get("rounds", 0),
+            tool_turns=state.get("tool_turns", 0),
+            invalid_calls=state.get("invalid", 0),
+            fallback=final["fallback"],
+        ),
+    )
+    return TurnOutcome(run_id=run_id, thread_id=thread_id, turn=turn, answer=final)
+
+
+async def read_thread(context: AssistantContext, thread_id: str) -> ThreadView | None:
+    """The thread as the PO saw it, from its checkpoint; None when it has none (never used, or unknown)."""
+    graph = build_graph().compile(checkpointer=context.checkpointer, name="assistant")
+    snapshot = await graph.aget_state(_config(thread_id))
+    values = cast(AssistantState, snapshot.values or {})
+    if not values.get("entries"):
+        return None
+    return ThreadView(thread_id=thread_id, entries=values["entries"])

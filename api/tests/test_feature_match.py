@@ -4,16 +4,19 @@ import pytest
 
 from app.connectors.plane import NewWorkItem, PlaneError, Project, WorkItem
 from app.core.settings import Settings
-from app.domain.feature_requests import Draft, ThemeGroup
+from app.domain.feature_requests import Draft, ThemeGroup, Voice
 from app.graphs.feature_llm import needs_of, render_known, render_need
 from app.graphs.feature_match import (
     BacklogItem,
+    BacklogMatch,
     BacklogUnavailable,
-    BacklogVerdict,
+    MatchVerdict,
     PlaneBacklog,
+    TicketVerdict,
     html_text,
+    need_of,
     render_tickets,
-    valid_ticket,
+    valid_verdict,
 )
 from app.graphs.feature_write import RequestText, checked_text
 from tests.fakes import FakePlane
@@ -47,11 +50,15 @@ async def test_the_backlog_is_every_work_item_of_the_project_with_its_reference_
     await plane.create("Tâches récurrentes", "<p></p>", "BL-07")
     monkeypatch.setattr(PlaneBacklog, "_client", lambda self: plane)
 
+    recurring = (await plane.work_items("p"))[1]
+    reply = await plane.create_comment("p", recurring.id, "<p>Pareil chez nous.</p>")
+
     items = await PlaneBacklog(Settings(plane_project="CAD")).items()
     assert [(i.ref, i.external_id, i.title, i.description, i.state) for i in items] == [
         ("CAD-1", "BL-01", "Exporter en CSV", "Une ligne par tâche.", "backlog"),
         ("CAD-2", "BL-07", "Tâches récurrentes", "", "backlog"),
     ]
+    assert [i.comment_ids for i in items] == [(), (reply.id,)]  # what the parent hint looks comments up in
 
 
 async def test_an_unreadable_backlog_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -84,14 +91,74 @@ def test_tickets_are_delimited_with_their_state_and_defused() -> None:
     assert "x" * 600 in rendered and "x" * 601 not in rendered
 
 
-def test_the_judge_may_answer_none_or_a_ticket_it_was_shown() -> None:
-    check = valid_ticket(2)
-    assert check(BacklogVerdict(justification=" Le même besoin, exactement. ", ticket=2)).justification == (
-        "Le même besoin, exactement."
+def test_the_parent_hint_is_a_count_written_by_code_inside_its_ticket() -> None:
+    items = [
+        BacklogItem(id="a", ref="CAD-1", title="Tâches récurrentes"),
+        BacklogItem(id="b", ref="CAD-2", title="X"),
+    ]
+    rendered = render_tickets(items, hints=[2, 0], voices=3)
+    first, second = rendered.split("\n\n")
+    assert first.endswith(
+        "Titre : Tâches récurrentes\n"
+        "Indice : 2 des 3 retours de cette demande sont des commentaires sous ce ticket.\n</ticket>"
     )
-    assert check(BacklogVerdict(justification="Aucun ne convient ici.", ticket=0)).ticket == 0
-    with pytest.raises(ValueError, match="tickets d'index 1 à 2"):
-        check(BacklogVerdict(justification="Le troisième, sans doute.", ticket=3))
+    assert "Indice" not in second and "Indice" not in render_tickets(items)
+
+
+def verdict(*indices: int) -> MatchVerdict:
+    return MatchVerdict(
+        besoin=" Le Gantt complet en PDF. ",
+        candidats=[
+            TicketVerdict(index=i, justification=f" Le ticket {i} livré. ", relation="different")
+            for i in indices
+        ],
+    )
+
+
+def test_the_judge_must_judge_each_ticket_it_was_shown_exactly_once() -> None:
+    check = valid_verdict(3)
+    checked = check(verdict(3, 1, 2))
+    assert [c.index for c in checked.candidats] == [1, 2, 3]  # back in index order, for code to decide
+    assert (checked.besoin, checked.candidats[0].justification) == (
+        "Le Gantt complet en PDF.",
+        "Le ticket 1 livré.",
+    )
+    with pytest.raises(ValueError, match=r"index 1 à 3, chacun une fois : manquent \[3\]"):
+        check(verdict(1, 2))
+    with pytest.raises(ValueError, match=r"inconnus \[4\]"):
+        check(verdict(1, 2, 3, 4))
+    with pytest.raises(ValueError, match=r"manquent \[3\] ; en double \[2\]"):
+        check(verdict(1, 2, 2))
+
+
+def test_a_v1_check_still_loads() -> None:
+    v1 = {
+        "shortlist": [
+            {
+                "id": "wi-7",
+                "ref": "CAD-7",
+                "external_id": "BL-06",
+                "title": "Doublons Slack",
+                "similarity": 0.69,
+            }
+        ],
+        "floor": 0.6,
+        "work_item_id": "wi-7",
+        "reason": "Le ticket regroupe les notifications.",
+    }
+    match = BacklogMatch.model_validate(v1)
+    assert match.matched is not None and match.matched.ref == "CAD-7"
+    assert (match.relations, match.need, match.prompt, match.shortlist[0].under) == ([], None, None, 0)
+
+
+def test_a_need_counts_the_comments_it_shows_never_a_flagged_one() -> None:
+    members = (
+        voice("1"),
+        Voice("2", "feature_request", ("x",), "q", voice("1").vector, False, comment_ref="c-2"),
+        Voice("3", "feature_request", ("x",), "q", voice("1").vector, True, comment_ref="c-3"),
+    )
+    need = need_of(Draft("theme-1", "feature", ThemeGroup(1, "T", "S", "P", members), members))
+    assert (need.key, need.comment_refs, need.voices) == ("theme-1", (None, "c-2"), 2)
 
 
 # ── What the judge and the writer read about a need ─────────────────────────────────────────────────

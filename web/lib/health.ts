@@ -83,6 +83,8 @@ export type ProviderHealth = {
   model: string;
   latency_ms: number | null;
   detail: string;
+  /** Refused by the app whatever its health: the cloud provider until PII masking exists (TT.1). */
+  locked: boolean;
 };
 
 export type LlmHealth = {
@@ -90,6 +92,21 @@ export type LlmHealth = {
   providers: ProviderHealth[];
   replay: { recordings: number; recording: boolean };
 };
+
+// ── GET /api/health/storage (Storage.health() in api/app/core/storage.py) ───────────────────────────────────────────
+
+export type StorageBackend = "s3" | "local";
+
+export type BackendHealth = {
+  backend: StorageBackend;
+  status: "ok" | "unreachable" | "misconfigured";
+  /** Bucket and endpoint, or directory: never a credential. */
+  location: string;
+  latency_ms: number | null;
+  error: string | null;
+};
+
+export type StorageHealth = { active: StorageBackend; backends: BackendHealth[] };
 
 // ── Tones and labels ────────────────────────────────────────────────────────────────────────────────────────────────
 

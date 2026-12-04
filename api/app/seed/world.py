@@ -14,11 +14,12 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.estimation import FIBONACCI
 from app.domain.scoring import ScoringRules
 from app.domain.triage import TriageRules
 from app.domain.vocabulary import Segment
 
-FIBONACCI_POINTS = {1, 2, 3, 5, 8, 13, 21}
+FIBONACCI_POINTS = frozenset(FIBONACCI)  # one scale, estimation's (T6.3)
 EXPECTED_ACCOUNTS = 43
 EXPECTED_SEGMENT_SPLIT = {"enterprise": 6, "mid": 14, "smb": 23}
 EXPECTED_PERSONAS = 6

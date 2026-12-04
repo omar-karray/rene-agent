@@ -53,3 +53,27 @@ def test_a_date_without_a_time_zone_is_refused() -> None:
 def test_the_div_plane_wraps_work_item_descriptions_in_is_ignored() -> None:
     relayed = parse_relayed(f"<div>{relayed_html(LEA, WRITTEN.astimezone(UTC), 'Bonjour')}</div>")
     assert (relayed.sender, relayed.sent_at, relayed.text) == (LEA, WRITTEN, "Bonjour")
+
+
+# What Plane's web editor saves once someone opens a relayed ticket (found by the G1 e2e run: 6 intake tickets
+# of the golden state, FB-0292 among them): each paragraph tagged with a class and an id, breaks as `<br />`.
+EDITED = (
+    '<p class="editor-paragraph-block" data-id="261e8b9d">De : Léa Test &lt;lea@client-fictif.test&gt;'
+    " · 2026-11-02 09:30+01:00</p>"
+    '<p class="editor-paragraph-block" data-id="6d562a5c">Bonjour,<br class="hard-break" />le Gantt</p>'
+    '<p class="editor-paragraph-block" data-id="7726b00c">Merci</p>'
+)
+
+
+def test_a_ticket_reopened_in_plane_s_editor_keeps_its_sender_date_and_text() -> None:
+    relayed = parse_relayed(EDITED)
+    assert (relayed.sender, relayed.sent_at) == (LEA, WRITTEN)
+    assert relayed.text == "Bonjour,\nle Gantt\n\nMerci"
+
+
+def test_an_attribute_cannot_smuggle_a_sender_line() -> None:
+    """Only a paragraph's tag may carry attributes: the sender line itself must still be ours, first."""
+    relayed = parse_relayed(
+        '<p class="x">Bonjour</p><p class="x">De : Léa Test &lt;lea@client-fictif.test&gt;</p>'
+    )
+    assert relayed.sender is None

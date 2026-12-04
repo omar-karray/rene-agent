@@ -31,7 +31,7 @@ from app.graphs.analyze import AnalyzeContext, feedback_vectors, need_text, run_
 from app.graphs.analyze_extract import FeedbackItem
 from app.graphs.analyze_store import NewTheme, Point, Processed
 from app.graphs.analyze_themes import ThemeName
-from app.graphs.feature_match import BacklogItem, BacklogMatch, BacklogUnavailable, BacklogVerdict
+from app.graphs.feature_match import BacklogItem, BacklogMatch, BacklogUnavailable, MatchVerdict
 from app.graphs.feature_store import NewRequest, RequestSources
 from app.graphs.feature_write import RequestText
 from app.seed.world import Module
@@ -159,6 +159,7 @@ class MemoryStore:
             quote=row.insight.key_quote,
             vector=tuple(row.vector),
             suspicious=row.insight.suspicious_instruction,
+            comment_ref=f"c-{feedback_id}" if row.item.channel == "comment" else None,  # its Plane comment id
         )
 
     async def request_sources(self) -> RequestSources:
@@ -226,7 +227,10 @@ class FakeBacklog:
         return list(self.items_)
 
 
-def work_item(n: int, title: str, description: str = "", state: str = "backlog") -> BacklogItem:
+def work_item(
+    n: int, title: str, description: str = "", state: str = "backlog", comments: Sequence[str] = ()
+) -> BacklogItem:
+    """`comments`: feedback ids of the store whose Plane comment sits under this item (`c-<id>`)."""
     return BacklogItem(
         id=f"wi-{n}",
         ref=f"CAD-{n}",
@@ -234,6 +238,7 @@ def work_item(n: int, title: str, description: str = "", state: str = "backlog")
         title=title,
         description=description,
         state=state,
+        comment_ids=tuple(f"c-{c}" for c in comments),
     )
 
 
@@ -270,7 +275,32 @@ def written(brief: str) -> dict[str, str]:
     return {"title": title, "description": f"Les clients demandent : {title.lower()}."}
 
 
-NO_MATCH = {"justification": "Aucun ticket ne répond à ce besoin précis.", "ticket": 0}
+_TICKET = re.compile(r'<ticket index="(\d+)"')
+
+
+def judged(*relations: str, besoin: str = "Les clients veulent le Gantt complet en PDF.") -> dict[str, Any]:
+    """A v2 verdict: one relation per ticket, in index order."""
+    return {
+        "besoin": besoin,
+        "candidats": [
+            {"index": n, "justification": f"Le ticket {n} livré, au regard du besoin.", "relation": r}
+            for n, r in enumerate(relations, start=1)
+        ],
+    }
+
+
+def pick(ticket: int, relation: str = "meme_besoin") -> Any:
+    """A verdict built on the tickets actually shown: `ticket` (1-based) gets `relation`, the others
+    `different`; 0: none relates."""
+
+    def answer(user: str) -> dict[str, Any]:
+        shown = len(_TICKET.findall(user))
+        return judged(*(relation if n == ticket else "different" for n in range(1, shown + 1)))
+
+    return answer
+
+
+NO_MATCH = pick(0)
 
 
 class ScriptedModel:
@@ -301,9 +331,11 @@ class ScriptedModel:
             if schema is ThemeName:
                 self.naming_calls.append(list(messages))
                 out = self.names.pop(0)
-            elif schema is BacklogVerdict:
+            elif schema is MatchVerdict:
                 self.match_calls.append(list(messages))
                 out = self.verdicts.pop(0) if self.verdicts else NO_MATCH
+                if callable(out):  # built on the tickets shown (`pick`)
+                    out = out(str(messages[1].content))
             elif schema is RequestText:
                 self.write_calls.append(list(messages))
                 out = self.texts.pop(0) if self.texts else written(str(messages[1].content))

@@ -94,9 +94,9 @@ def test_groups_below_the_minimum_size_are_residual() -> None:
 
 
 def test_the_defaults_are_the_measured_settings() -> None:
-    assert (DISTANCE_THRESHOLD, MIN_SIZE) == (0.41, 4)  # change only with a new measurement (ADR-032)
+    assert (DISTANCE_THRESHOLD, MIN_SIZE) == (0.395, 4)  # change only with a new measurement (ADR-032)
     ids, vecs = dataset()
-    assert cluster(ids, vecs) == cluster(ids, vecs, threshold=0.41, min_size=4)
+    assert cluster(ids, vecs) == cluster(ids, vecs, threshold=0.395, min_size=4)
 
 
 def test_no_items_and_one_item() -> None:
@@ -146,7 +146,7 @@ def test_unit_centroid_and_similarity_helpers() -> None:
 
 # ── Joining existing themes (T4.3, ADR-041) ─────────────────────────────────────────────────────────
 # Vectors at an angle in the plane: a point at θ from a theme whose members sit at 0° is at cosine distance
-# 1 - cos θ, so the 0.41 threshold falls at ~53.8°.
+# 1 - cos θ, so the 0.395 threshold falls at ~52.8°.
 
 
 def at(*degrees: float) -> list[list[float]]:
@@ -162,7 +162,7 @@ def test_an_item_joins_the_theme_clustering_would_have_merged_it_into() -> None:
 
 
 def test_an_item_just_beyond_the_threshold_stays_residual() -> None:
-    assert assign(["x"], at(55), ANDROID_THEME).joins == {}  # distance 0.426 > 0.41
+    assert assign(["x"], at(55), ANDROID_THEME).joins == {}  # distance 0.426 > 0.395
 
 
 def test_the_closest_theme_wins_and_a_tie_goes_to_the_lower_theme_id() -> None:

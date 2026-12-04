@@ -43,8 +43,10 @@ BATCH_SIZE = 1
 
 # Every block tag a prompt wraps untrusted text in: feedback (every graph), the need a story or a feature
 # request is drafted from (T6.1, T4.4), the candidate and the computed facts of prioritize (T5.2), the backlog
-# work items a request is matched against (T4.4: Plane text, written by anyone with access).
-_DELIMITER = re.compile(r"<(/?)(retour_client|besoin|candidat|faits|ticket)", re.IGNORECASE)
+# work items a request is matched against (T4.4: Plane text, written by anyone with access), the drafted story
+# and the critic's fixes the stories graph reviews, revises and estimates (T6.2, T6.3: model text written from
+# customer words).
+_DELIMITER = re.compile(r"<(/?)(retour_client|besoin|candidat|faits|ticket|story|critique)", re.IGNORECASE)
 
 
 class FeedbackItem(BaseModel):

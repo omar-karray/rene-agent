@@ -36,13 +36,29 @@ Plane's cache (valkey) is not saved: a reset empties it and restarts the service
    Postgres servers stay up.
 3. **Replace** both databases, then the volumes; empty Plane's cache and queue.
 4. **Restart** and wait until every service reports healthy.
-5. **Compare** the counts of the bake with the live ones (feedback, themes, feature requests, runs, Plane work items,
-   messages, stored files), call the API, the web app, Plane and Mailpit, and read Plane and Mailpit through the
+5. **Compare** the counts of the bake with the live ones (feedback, themes, feature requests, runs, stories,
+   LangGraph's checkpoints with their writes and blobs, Plane work items, messages, stored files), call the API, the web app, Plane and Mailpit, and read Plane and Mailpit through the
    connectors with PO Copilot's own API key.
+
+A bake carries a format number, and a reset refuses a bake of another format. Format 2 also counts LangGraph's
+checkpoint writes and blobs, because the golden state now holds a paused graph (below): a story waiting for the PO
+lives there, and a reset that lost it would pass on the older counts.
 
 A bake is written to a new folder and only replaces the previous one once it is complete, so a failed bake never
 destroys the last good one. The bake before it is kept as well. A bake refuses to start while a graph run is in
 progress, and refuses to finish if a count moved while it was saving.
+
+## A story waiting for the PO
+
+The golden state holds one story paused at the PO's review (LangGraph's `interrupt()`): « Paramétrer la récurrence
+automatique des tâches » (*Set up automatic recurring tasks*), 8 points, INVEST passed after one revision. The demo
+can open it, read its critique and estimate, and approve it into Plane without waiting a minute for a draft. Why this
+story: the first one tried, EU hosting, was rightly judged not estimable by the critic (a contract commitment, not
+software), so it made a poor example.
+
+The pause is checkpointed in PO Copilot's database, so a bake saves it and a reset brings it back. Proven on the
+running stack, 2026-12-04: `make demo-bake`, then `make demo-reset`: the story is still waiting; approved, it is
+pushed to Plane; a second `make demo-reset`: it is waiting again.
 
 ## The demo clock
 

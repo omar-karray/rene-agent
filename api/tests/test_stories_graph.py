@@ -1,5 +1,6 @@
-"""The `stories` graph (T6.4): draft, pause for the PO, then push to Plane once, offline (fakes, in-memory
-checkpointer). Hard rule 4: no write to Plane without the PO's decision."""
+"""The `stories` graph (T6.2 to T6.4): draft, critique and revise (at most twice), estimate, pause for the
+PO, then push to Plane once, offline (fake chat model, `FakeEmbedder`, in-memory checkpointer). Hard rule 4:
+no write to Plane without the PO's decision."""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -11,27 +12,49 @@ import pytest
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
 
 from app.connectors.plane import NewWorkItem, PlaneConflict, Project, WorkItem
+from app.core.embeddings import FakeEmbedder
 from app.core.llm import LLMRouter
+from app.domain.estimation import Estimate
+from app.domain.invest import InvestVerdict
 from app.domain.story import UserStory
+from app.graphs import stories
 from app.graphs.stories import (
     GRAPH,
     NotAStory,
     NotWaiting,
     ReviewDecision,
     StoriesContext,
+    StoriesState,
     StoryNotFound,
+    build_graph,
+    list_stories,
     resume_story,
     start_story,
 )
+from app.graphs.stories_critic import StoryCritic
 from app.graphs.stories_draft import StoryDrafter
-from app.graphs.stories_store import FeatureForStory, Status, StoryRecord
+from app.graphs.stories_estimate import StoryEstimator
+from app.graphs.stories_store import (
+    FeatureForStory,
+    Status,
+    StepFailure,
+    StoryRecord,
+    StoryRow,
+    invest_passed,
+)
 from app.seed.world import load_world
 from tests.test_calls import ENV
+from tests.test_stories_critic import critique
 from tests.test_stories_draft import REQUEST, RecordingModel, answer
+from tests.test_stories_estimate import estimate_answer
 
-DRAFTER = StoryDrafter.from_world(load_world())
+WORLD = load_world()
+DRAFTER = StoryDrafter.from_world(WORLD)
+CRITIC = StoryCritic.from_world(WORLD)
+EMBEDDER = FakeEmbedder(dimension=256)
 NOW = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
 
 
@@ -52,6 +75,9 @@ class MemoryStore:
             "status": "draft",
             "story": story,
             "plane_issue_id": None,
+            "points": None,
+            "invest": None,
+            "estimate": None,
         }
         return story_id
 
@@ -62,14 +88,44 @@ class MemoryStore:
         story: UserStory | None = None,
         status: Status | None = None,
         plane_issue_id: str | None = None,
+        invest: InvestVerdict | StepFailure | None = None,
+        estimate: Estimate | StepFailure | None = None,
+        points: int | None = None,
+        clear_assessment: bool = False,
     ) -> None:
         row = self.stories[story_id]
-        changes = {"story": story, "status": status, "plane_issue_id": plane_issue_id}
+        if clear_assessment:
+            row |= {"invest": None, "estimate": None, "points": None}
+        changes = {
+            "story": story,
+            "status": status,
+            "plane_issue_id": plane_issue_id,
+            "invest": invest,
+            "estimate": estimate,
+            "points": points,
+        }
         row |= {k: v for k, v in changes.items() if v is not None}
 
     async def get_story(self, story_id: int) -> StoryRecord | None:
         row = self.stories.get(story_id)
         return None if row is None else StoryRecord(id=story_id, **row)
+
+    async def list_stories(self, status: Status | None = None) -> list[StoryRow]:
+        return [
+            StoryRow(
+                id=story_id,
+                feature_request_id=row["feature_request_id"],
+                thread_id=row["thread_id"],
+                title=row["story"].title,
+                status=row["status"],
+                points=row["points"],
+                invest_passed=invest_passed(
+                    row["invest"].model_dump() if isinstance(row["invest"], InvestVerdict) else None
+                ),
+            )
+            for story_id, row in sorted(self.stories.items(), reverse=True)
+            if status is None or row["status"] == status
+        ]
 
     async def start_run(self, provider: str, model: str) -> int:
         self.runs[len(self.runs) + 1] = {"graph": "stories"}
@@ -140,6 +196,7 @@ class World:
         self.plane = FakePlane(race=race)
         self.exports = MemoryExports()
         self.saver = InMemorySaver()
+        self.estimator = StoryEstimator.from_world(WORLD, lambda: EMBEDDER)
 
     def context(self) -> StoriesContext:
         """A fresh context, as after an API restart: only what is persisted carries over."""
@@ -152,6 +209,8 @@ class World:
             router=LLMRouter(ENV, models={"local": cast(BaseChatModel, self.model)}),
             store=self.store,
             drafter=DRAFTER,
+            critic=CRITIC,
+            estimator=self.estimator,
             plane=plane,
             exports=self.exports,
             checkpointer=self.saver,
@@ -165,8 +224,13 @@ def run(coroutine: Any) -> Any:
 APPROVE = ReviewDecision(action="approve")
 
 
+def passing(**draft_changes: Any) -> tuple[AIMessage, ...]:
+    """The model's answers for a draft whose first critique passes: draft, critique, estimate (3 calls)."""
+    return answer(**draft_changes), critique(), estimate_answer(5)
+
+
 def test_a_draft_waits_for_the_po_and_writes_nothing_to_plane() -> None:
-    world = World(answer())
+    world = World(*passing())
     outcome = run(start_story(world.context(), feature_request_id=7))
 
     assert (outcome.status, outcome.waiting, outcome.story_id) == ("draft", True, 1)
@@ -175,11 +239,17 @@ def test_a_draft_waits_for_the_po_and_writes_nothing_to_plane() -> None:
     assert world.plane.items == [] and world.exports.files == {}  # hard rule 4
     stats = world.store.runs[outcome.run_id]["stats"]
     assert (stats["waiting"], stats["status"]) == (True, "draft")
-    assert [s["node"] for s in stats["steps"]] == ["load_request", "draft", "review"]
+    assert [s["node"] for s in stats["steps"]] == [
+        "load_request",
+        "draft",
+        "invest_critic",
+        "estimate",
+        "review",
+    ]
 
 
 def test_approved_the_story_becomes_one_plane_work_item_and_an_export() -> None:
-    world = World(answer())
+    world = World(*passing())
     drafted = run(start_story(world.context(), 7))
     outcome = run(resume_story(world.context(), drafted.story_id, APPROVE))  # a new context: a restart
 
@@ -196,7 +266,7 @@ def test_approved_the_story_becomes_one_plane_work_item_and_an_export() -> None:
 
 
 def test_the_po_edits_words_not_the_evidence() -> None:
-    world = World(answer())
+    world = World(*passing())
     drafted = run(start_story(world.context(), 7))
     edited = drafted.story.model_copy(
         update={"title": "Exporter tout le Gantt en PDF A3", "evidence_ids": ("99",)}
@@ -211,7 +281,7 @@ def test_the_po_edits_words_not_the_evidence() -> None:
 
 
 def test_an_edit_with_an_unknown_persona_is_refused_and_the_story_still_waits() -> None:
-    world = World(answer())
+    world = World(*passing())
     drafted = run(start_story(world.context(), 7))
     edited = drafted.story.model_copy(update={"persona_id": "pdg"})
     with pytest.raises(ValueError, match="unknown persona"):
@@ -221,7 +291,7 @@ def test_an_edit_with_an_unknown_persona_is_refused_and_the_story_still_waits() 
 
 
 def test_rejected_nothing_leaves_po_copilot() -> None:
-    world = World(answer())
+    world = World(*passing())
     drafted = run(start_story(world.context(), 7))
     outcome = run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="reject")))
 
@@ -231,7 +301,7 @@ def test_rejected_nothing_leaves_po_copilot() -> None:
 
 
 def test_regenerate_drafts_again_in_the_same_story_and_waits_again() -> None:
-    world = World(answer(), answer(title="Exporter le planning Gantt en PDF"))
+    world = World(*passing(), *passing(title="Exporter le planning Gantt en PDF"))
     drafted = run(start_story(world.context(), 7))
     again = run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="regenerate")))
 
@@ -242,7 +312,7 @@ def test_regenerate_drafts_again_in_the_same_story_and_waits_again() -> None:
 
 
 def test_a_story_is_decided_once() -> None:
-    world = World(answer())
+    world = World(*passing())
     drafted = run(start_story(world.context(), 7))
     run(resume_story(world.context(), drafted.story_id, APPROVE))
 
@@ -254,7 +324,7 @@ def test_a_story_is_decided_once() -> None:
 
 
 def test_a_push_that_meets_its_own_work_item_does_not_create_a_second() -> None:
-    world = World(answer(), race=True)  # the lookup misses, the create hits Plane's 409
+    world = World(*passing(), race=True)  # the lookup misses, the create hits Plane's 409
     drafted = run(start_story(world.context(), 7))
     world.plane.items.append(
         world.plane._item(NewWorkItem(name="x", external_source="po-copilot", external_id="story-1"))
@@ -278,3 +348,281 @@ def test_the_review_branches_are_drawn() -> None:
     edges = {(e.source, e.target) for e in GRAPH.get_graph().edges}
     assert {("review", "approve"), ("review", "reject"), ("review", "draft")} <= edges
     assert ("draft", "push_to_plane") not in edges  # no path to Plane but through the review
+    assert ("draft", "review") not in edges  # no review without the critic and the estimate
+
+
+# ── INVEST critic, revise loop, estimate (T6.2, T6.3) ───────────────────────────────────────────────
+
+KO = {"level": "ko", "reason": "Un critère ne se vérifie pas.", "fix": None}  # refused: a ko needs a fix
+REVISED = "Exporter le Gantt complet en PDF A3"
+
+
+def node_runs(world: World, run_id: int) -> dict[str, int]:
+    """How many times each node ran, as the run's recorded steps say (the loop shows here)."""
+    return {step["node"]: step["runs"] for step in world.store.runs[run_id]["stats"]["steps"]}
+
+
+def assert_row_matches(world: World, story_id: int, state: dict[str, Any]) -> None:
+    """The story row holds what the thread holds: text, verdict (or its failure), estimate and points."""
+    row = world.store.stories[story_id]
+    assert row["story"].model_dump(mode="json") == state["story"]
+    verdict, estimate = row["invest"], row["estimate"]
+    if state.get("critique") is not None:
+        assert verdict.model_dump(mode="json") == state["critique"]
+    else:
+        assert verdict is None or (isinstance(verdict, StepFailure) and state.get("invest_failure"))
+    if state.get("estimate") is not None:
+        assert estimate.model_dump(mode="json") == state["estimate"]
+        assert row["points"] == state["estimate"]["points"]
+    else:
+        assert row["points"] is None
+        assert estimate is None or (isinstance(estimate, StepFailure) and state.get("estimate_failure"))
+
+
+def test_three_calls_when_the_first_critique_passes() -> None:
+    world = World(*passing())
+    outcome = run(start_story(world.context(), 7))
+
+    assert len(world.model.sent) == 3
+    assert outcome.invest is not None and outcome.estimate is not None
+    assert (outcome.invest.passed, outcome.invest.revisions, outcome.invest.max_revisions) == (True, 0, 2)
+    assert [c.key for c in outcome.invest.criteria] == [
+        "independent",
+        "negotiable",
+        "valuable",
+        "estimable",
+        "small",
+        "testable",
+    ]
+    assert (outcome.estimate.points, outcome.estimate.split_suggested) == (5, False)
+    assert len(outcome.estimate.comparisons) == 5  # one per reference shown
+    row = world.store.stories[1]
+    assert (row["invest"], row["estimate"], row["points"]) == (outcome.invest, outcome.estimate, 5)
+    stats = world.store.runs[outcome.run_id]["stats"]
+    assert (stats["revisions"], stats["invest_passed"], stats["points"]) == (0, True, 5)
+    assert stats["failures"] == {}
+
+
+def test_the_review_shows_the_po_the_verdict_and_the_estimate() -> None:
+    world = World(*passing())
+    outcome = run(start_story(world.context(), 7))
+    config: Any = {"configurable": {"thread_id": outcome.thread_id}}
+    snapshot = run(build_graph().compile(checkpointer=world.saver).aget_state(config))
+
+    [pause] = snapshot.interrupts
+    assert set(pause.value) == {"story_id", "story", "invest", "estimate"}
+    assert pause.value["invest"]["passed"] is True and pause.value["estimate"]["points"] == 5
+
+
+def test_five_calls_when_a_ko_is_revised_then_passes() -> None:
+    world = World(answer(), critique(testable="ko"), answer(title=REVISED), critique(), estimate_answer(5))
+    outcome = run(start_story(world.context(), 7))
+
+    assert len(world.model.sent) == 5
+    assert node_runs(world, outcome.run_id) == {
+        "load_request": 1,
+        "draft": 1,
+        "invest_critic": 2,
+        "revise": 1,
+        "estimate": 1,
+        "review": 1,
+    }
+    assert outcome.story.title == REVISED and world.store.stories[1]["story"].title == REVISED
+    assert outcome.invest is not None and (outcome.invest.passed, outcome.invest.revisions) == (True, 1)
+    revise_prompt = str(world.model.sent[2][-1].content)
+    assert "testable [ko]" in revise_prompt and "Correction : Corriger testable" in revise_prompt
+    estimate_prompt = str(world.model.sent[4][-1].content)
+    assert REVISED in estimate_prompt  # the revised text is what gets estimated
+
+
+def test_seven_calls_when_the_story_stays_ko_then_it_reaches_the_po_not_passed() -> None:
+    ko = critique(small="ko")
+    world = World(
+        *(answer(), ko, answer(title=REVISED), ko, answer(title="Exporter le Gantt en PDF"), ko),
+        estimate_answer(5),
+    )
+    outcome = run(start_story(world.context(), 7))
+
+    assert len(world.model.sent) == 7 and outcome.waiting
+    runs = node_runs(world, outcome.run_id)
+    assert (runs["invest_critic"], runs["revise"], runs["estimate"]) == (3, 2, 1)  # the loop is bounded
+    assert outcome.invest is not None and (outcome.invest.passed, outcome.invest.revisions) == (False, 2)
+    assert outcome.estimate is not None and outcome.estimate.points == 5
+    assert world.store.runs[outcome.run_id]["stats"]["revisions"] == 2
+
+
+def test_each_node_leaves_the_row_matching_the_state() -> None:
+    world = World(answer(), critique(testable="ko"), answer(title=REVISED), critique(), estimate_answer(5))
+    ctx = world.context()
+    graph = build_graph().compile(checkpointer=world.saver)
+    config: Any = {"configurable": {"thread_id": "story-t"}}
+
+    async def walk() -> int:
+        seen = 0
+        start: Any = {"feature_request_id": 7, "thread_id": "story-t"}
+        async for state in graph.astream(start, config, context=ctx, stream_mode="values"):
+            if "story_id" in state:
+                assert_row_matches(world, state["story_id"], state)
+                seen += 1
+        return seen
+
+    assert run(walk()) >= 5  # after draft, critic, revise, critic, estimate
+
+
+def test_a_critique_that_fails_never_orphans_the_story() -> None:
+    bad = critique(testable=KO)
+    world = World(answer(), bad, bad, estimate_answer(5))
+    outcome = run(start_story(world.context(), 7))
+
+    assert (outcome.status, outcome.waiting) == ("draft", True)
+    assert outcome.invest is None and outcome.invest_failure is not None
+    assert outcome.invest_failure.startswith("LLMOutputError") and "correction" in outcome.invest_failure
+    assert outcome.estimate is not None  # estimated anyway: there is no verdict to revise against
+    assert isinstance(world.store.stories[1]["invest"], StepFailure)
+    assert world.store.runs[outcome.run_id]["stats"]["failures"].keys() == {"invest_critic"}
+
+
+def test_a_revision_that_fails_keeps_the_text_and_goes_on_to_the_estimate() -> None:
+    refused = answer(persona="x"), answer(persona="y")
+    world = World(answer(), critique(small="ko"), *refused, estimate_answer(5))
+    outcome = run(start_story(world.context(), 7))
+
+    assert outcome.waiting and outcome.story.title == "Exporter le Gantt complet en PDF"  # the drafted text
+    assert outcome.invest is not None and outcome.invest.revise_failure is not None
+    assert (outcome.invest.passed, outcome.invest.revisions) == (False, 0)
+    assert node_runs(world, outcome.run_id)["invest_critic"] == 1  # no second critique of the same text
+    assert world.store.stories[1]["invest"] == outcome.invest
+
+
+def test_an_estimate_lost_on_the_last_call_still_reaches_the_po() -> None:
+    world = World(answer(), critique())  # no answer left: the provider is gone at the estimate
+    outcome = run(start_story(world.context(), 7))
+
+    assert (outcome.status, outcome.waiting) == ("draft", True)
+    assert outcome.estimate is None and (outcome.estimate_failure or "").startswith("LLMUnavailable")
+    row = world.store.stories[1]
+    assert isinstance(row["estimate"], StepFailure) and row["points"] is None
+    approved = run(resume_story(world.context(), outcome.story_id, APPROVE))
+    assert approved.status == "pushed" and "Estimation" not in world.plane.created[0].description_html
+
+
+def test_a_resume_makes_no_model_call() -> None:
+    world = World(*passing())
+    drafted = run(start_story(world.context(), 7))
+    run(resume_story(world.context(), drafted.story_id, APPROVE))
+    assert len(world.model.sent) == 3
+
+
+def test_regenerate_starts_the_loop_again_and_clears_the_previous_assessment() -> None:
+    bad = critique(testable=KO)
+    world = World(
+        answer(),
+        critique(testable="ko"),
+        answer(title=REVISED),
+        critique(),
+        estimate_answer(5),  # first draft: one revision, 5 points
+        answer(title="Exporter le planning Gantt en PDF"),
+        bad,
+        bad,  # the new text's critique fails
+        # and the provider is gone at its estimate
+    )
+    drafted = run(start_story(world.context(), 7))
+    assert drafted.invest is not None and drafted.invest.revisions == 1
+    again = run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="regenerate")))
+
+    assert again.waiting and again.story.title == "Exporter le planning Gantt en PDF"
+    assert again.invest is None and again.estimate is None  # nothing carried over from the old text
+    row = world.store.stories[1]
+    assert row["points"] is None and isinstance(row["invest"], StepFailure)
+    assert world.store.runs[again.run_id]["stats"]["revisions"] == 0
+
+
+def test_edits_make_the_verdict_and_the_estimate_stale() -> None:
+    world = World(*passing())
+    drafted = run(start_story(world.context(), 7))
+    edited = drafted.story.model_copy(update={"title": "Exporter tout le Gantt en PDF A3"})
+    outcome = run(
+        resume_story(world.context(), drafted.story_id, ReviewDecision(action="approve", story=edited))
+    )
+
+    assert outcome.invest is not None and outcome.invest.stale
+    assert outcome.estimate is not None and outcome.estimate.stale
+    row = world.store.stories[1]
+    assert row["invest"].stale and row["estimate"].stale and row["points"] == 5
+    assert "Estimée avant les modifications de la PO." in world.plane.created[0].description_html
+
+
+def test_approving_the_text_as_reviewed_keeps_them_current() -> None:
+    world = World(*passing())
+    drafted = run(start_story(world.context(), 7))
+    same = ReviewDecision(action="approve", story=drafted.story)
+    outcome = run(resume_story(world.context(), drafted.story_id, same))
+    assert outcome.invest is not None and not outcome.invest.stale
+    assert outcome.estimate is not None and not outcome.estimate.stale
+
+
+def test_the_plane_description_and_the_export_carry_the_estimate() -> None:
+    world = World(*passing())
+    drafted = run(start_story(world.context(), 7))
+    run(resume_story(world.context(), drafted.story_id, APPROVE))
+
+    line = (
+        "Estimation : 5 points, relative aux stories de référence (comparable à BL-03 ; plus grosse que "
+        "BL-01, BL-02 ; plus petite que BL-04, BL-05)."
+    )
+    assert f"<p>{line}</p>" in world.plane.created[0].description_html
+    assert line in world.exports.files["exports/stories/story-1.md"].decode()
+
+
+def test_a_thread_paused_before_t6_still_resumes_to_plane() -> None:
+    """A thread checkpointed by the T6.4 graph (draft → review, no critique or estimate keys) resumes in this
+    graph: `review` exists in both, and every node after it reads the new keys with `.get()`."""
+    world = World(answer())
+
+    async def old_draft(state: StoriesState, runtime: Any) -> StoriesState:
+        drafted = await DRAFTER.draft(runtime.context.router, REQUEST)
+        story_id = await world.store.create_story(7, state["thread_id"], drafted.story)
+        return {"story_id": story_id, "story": drafted.story.model_dump(mode="json"), "status": "draft"}
+
+    old = StateGraph(StoriesState, context_schema=StoriesContext)
+    old.add_node("load_request", stories.load_request)
+    old.add_node("draft", old_draft)
+    old.add_node("review", stories.review)
+    old.add_edge(START, "load_request")
+    old.add_edge("load_request", "draft")
+    old.add_edge("draft", "review")
+    old.add_edge("review", END)
+    start: Any = {"feature_request_id": 7, "thread_id": "story-old"}
+    config: Any = {"configurable": {"thread_id": "story-old"}}
+    run(old.compile(checkpointer=world.saver).ainvoke(start, config, context=world.context()))
+
+    outcome = run(resume_story(world.context(), 1, APPROVE))
+    assert (outcome.status, outcome.plane_ref) == ("pushed", "CAD-31")
+    assert outcome.invest is None and outcome.estimate is None
+    assert "Estimation" not in world.plane.created[0].description_html
+
+
+def test_the_critic_loop_is_drawn() -> None:
+    edges = {(e.source, e.target) for e in GRAPH.get_graph().edges}
+    assert {
+        ("draft", "invest_critic"),
+        ("invest_critic", "revise"),
+        ("invest_critic", "estimate"),
+        ("revise", "invest_critic"),
+        ("revise", "estimate"),
+        ("estimate", "review"),
+    } <= edges
+
+
+def test_the_story_list_is_newest_first_and_says_which_wait() -> None:
+    world = World(*passing(), *passing(title="Exporter le planning Gantt en PDF"))
+    first = run(start_story(world.context(), 7))
+    run(start_story(world.context(), 8))
+    run(resume_story(world.context(), first.story_id, ReviewDecision(action="reject")))
+
+    rows = run(list_stories(world.context()))
+    assert [(r.story_id, r.status, r.waiting, r.points, r.invest_passed) for r in rows] == [
+        (2, "draft", True, 5, True),
+        (1, "rejected", False, 5, True),
+    ]
+    assert [r.story_id for r in run(list_stories(world.context(), "draft"))] == [2]

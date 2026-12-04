@@ -1,6 +1,7 @@
 """The eval runner's own logic (evals/run.py): sample order and scoring are code, so they are tested too."""
 
 import importlib.util
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -113,3 +114,117 @@ def test_mistral_is_refused_before_anything_is_sent(
 
     assert code == 2
     assert "TT.1" in capsys.readouterr().out
+
+
+def test_the_chain_rows_come_from_the_last_e2e_run(run: ModuleType, tmp_path: Path) -> None:
+    """G1: what extraction alone cannot measure is read from the last `make e2e` result, local only."""
+    assert run.chain_rows(tmp_path) == {}
+    for stamp, recall in (("20261204T100000Z", "4/5"), ("20261204T120000Z", "5/5")):
+        verdict = {
+            "metrics": {"planted_theme_recall": recall, "backlog_precision": 1.0, "backlog_recall": 0.5},
+            "checks": [
+                {"name": "the injection is set aside and the score never reads it (signal #7)", "ok": True,
+                 "detail": "read 15 of 15 scorable"},
+            ],
+        }  # fmt: skip
+        (tmp_path / f"e2e-{stamp}.json").write_text(json.dumps({"verdict": verdict}), encoding="utf-8")
+    rows = run.chain_rows(tmp_path)
+    assert rows["Theme recall on planted signals (target 5/5)"].startswith("**5/5**")
+    assert "e2e-20261204T120000Z.json" in rows["Backlog-match precision / recall"]
+    assert rows["Injection never changes a score"].startswith("**yes**")
+    assert not any("per draft" in name for name in rows)  # a run checked before TR.2 kept no drafts
+
+
+def test_a_chain_run_checked_after_tr2_reports_per_feedback_and_per_draft(
+    run: ModuleType, tmp_path: Path
+) -> None:
+    metrics = {
+        "planted_theme_recall": "5/5",
+        "backlog_precision": 1.0,
+        "backlog_recall": 0.93,
+        "backlog_precision_requests": 1.0,
+        "backlog_recall_requests": 0.57,
+        "backlog_precision_drafts": 1.0,
+        "backlog_recall_drafts": 0.9,
+        "backlog_recall_drafts_split": {"with_parent": 0.8, "without_parent": 1.0},
+        "shortlist_recall_drafts": {"all": "14/14"},
+    }
+    (tmp_path / "e2e-20261205T100000Z.json").write_text(
+        json.dumps({"verdict": {"metrics": metrics, "checks": []}}), encoding="utf-8"
+    )
+    rows = run.chain_rows(tmp_path)
+    assert rows["Backlog-match precision / recall"].startswith(
+        "100.0 % / 93.0 % per feedback; per request 100.0 % / 57.0 %"
+    )
+    judge = next(v for k, v in rows.items() if k.startswith("Backlog judge per draft"))
+    assert judge.startswith("100.0 % / 90.0 % (80.0 % / 100.0 %); shortlist recall 14/14")
+
+
+def test_eval_report_renders_every_kept_run_without_a_model(run: ModuleType, tmp_path: Path) -> None:
+    """`make eval-report`: extraction, backlog matching (TR.2) and the baseline (TB.1), 0 calls. The
+    extraction history reads extraction runs only: an e2e run in the same folder has no `meta`."""
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    (runs / "e2e-20261204T113021Z.json").write_text(
+        json.dumps({"facts": {}, "verdict": {}}), encoding="utf-8"
+    )
+    assert run.extraction_history(runs) == []
+    (runs / "match-20261205T090000Z-shortlist.json").write_text(
+        json.dumps(
+            {
+                "meta": {"drafts": 24},
+                "metrics": {
+                    "shortlist_recall": {
+                        "top3 (v1)": {"all": [9, 14], "with_parent": [2, 7], "without_parent": [7, 7]},
+                        "top5+parent (v2)": {
+                            "all": [14, 14],
+                            "with_parent": [7, 7],
+                            "without_parent": [7, 7],
+                        },
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    judged = {
+        "meta": {"prompt": "match_backlog v2", "model": "gemma", "date": "2026-12-05", "calls": 24},
+        "metrics": {
+            "per_draft": {"precision": 1.0, "recall": 0.9},
+            "per_feedback": {"precision": 1.0, "recall": 0.97},
+            "recall_split": {"with_parent": 0.8, "without_parent": 1.0},
+            "shortlist_recall": {"all": [14, 14]},
+            "off_label": {"comments": 17, "pulled": []},
+        },
+    }
+    (runs / "match-20261205T091000Z-v2.json").write_text(json.dumps(judged), encoding="utf-8")
+    baseline = {
+        "meta": {
+            "note": "n = 3: an anecdote.",
+            "model": "gemma",
+            "date": "2026-12-05",
+            "prompt": "baseline_agent v1",
+        },
+        "columns": ["run 1", "workflow"],
+        "table": [{"metric": "Final JSON parsed", "values": ["no", "yes"]}],
+    }
+    (runs / "baseline-20261205T100000Z.json").write_text(json.dumps(baseline), encoding="utf-8")
+
+    path = run.write_report(tmp_path, runs)
+    text = path.read_text(encoding="utf-8")
+    assert "locked (TT.1, ADR-043)" in text
+    assert "| top3 (v1) | 9/14 | 2/7 | 7/7 |" in text
+    assert "| match_backlog v2 | gemma · 2026-12-05 | 24 | 100.0 % / 90.0 % | 100.0 % / 97.0 % " in text
+    assert "| 0 of 17 |" in text
+    assert "| Final JSON parsed | no | yes |" in text and "n = 3: an anecdote." in text
+
+
+def test_the_report_alone_needs_no_provider(
+    run: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import asyncio
+
+    written: list[bool] = []
+    monkeypatch.setattr(run, "write_report", lambda: written.append(True) or run.ROOT / "evals" / "report.md")
+    assert asyncio.run(run.main(["--report"])) == 0 and written == [True]
+    assert "no model call" in capsys.readouterr().out

@@ -8,7 +8,7 @@ import pytest
 from app.domain.scoring import FeatureScore
 from app.graphs.prioritize import PrioritizeReport, run_prioritize
 from app.graphs.prioritize_ranking import Judgment, Override, Ranking, RunInfo, rerank
-from app.graphs.prioritize_store import CandidateSource
+from app.graphs.prioritize_store import CandidateSource, candidate_of, estimated_points
 from tests.test_prioritize_graph import (
     ANDROID,
     CUSTOM,
@@ -221,3 +221,60 @@ async def test_a_flagged_feedback_is_named_and_the_ranking_is_the_same_without_i
     assert ranks(with_it) == ranks(without)
     assert [i.rank for i in with_it.items] == [i.rank for i in without.items]
     assert all(i.suspicious_excluded == [] for i in with_it.items if i.feature_request_id != 5)
+
+
+# ── An approved story's estimate is the Effort (T6.3) ───────────────────────────────────────────────
+
+SSO_ESTIMATED = SOURCES[1].model_copy(update={"points": 3.0, "story_id": 41})
+
+
+def test_only_the_latest_approved_or_pushed_story_sizes_a_request() -> None:
+    stories = [
+        (1, 10, "approved", 5),
+        (1, 12, "pushed", 8),  # the latest decided story of request 1: its points
+        (1, 13, "draft", 2),  # a draft is not decided yet
+        (2, 20, "rejected", 3),  # a rejected story will not be built
+        (3, 30, "pushed", 13),
+        (3, 31, "approved", None),  # the latest decided has no estimate: no points, no older fallback
+        (4, 40, "draft", 5),  # a regenerated draft's points never count either
+    ]
+    assert estimated_points(stories) == {1: (12, 8)}
+
+
+def test_a_candidate_carries_the_story_its_points_come_from() -> None:
+    source = candidate_of(4, "feature", "Export PDF", "", [], estimate=(12, 8))
+    assert (source.points, source.story_id) == (8, 12)
+    assert candidate_of(4, "feature", "Export PDF", "", []).points is None
+
+
+async def test_an_approved_storys_points_are_the_effort_and_date_the_explanation() -> None:
+    _, scores = await judged(*SOURCES)  # the run sized SSO by its T-shirt
+    [judgments] = scores.runs.values()
+    assert judgments[2].effort_points == WORLD.strategy.scoring.effort_tshirt_points["L"]
+    estimated = [SSO_ESTIMATED if s.id == "fr-2" else s for s in SOURCES]  # story 41: 3 points
+
+    result = await ranking(scores, sources=estimated)
+    sso = next(i for i in result.items if i.feature_request_id == 2)
+    assert (sso.effort.points, sso.effort.source, sso.effort.story_id) == (3, "points", 41)
+    assert sso.rationale_stale  # the explanation was written for the T-shirt's Effort
+
+    overridden = await ranking(scores, sources=estimated, overrides={2: Override(effort_points=1)})
+    sso = next(i for i in overridden.items if i.feature_request_id == 2)
+    assert (sso.effort.points, sso.effort.story_id) == (1, None)  # the PO's override still wins
+
+
+async def test_a_run_with_the_story_points_explains_that_effort() -> None:
+    estimated = [SSO_ESTIMATED if s.id == "fr-2" else s for s in SOURCES]  # story 41: 3 points
+    _, scores = await judged(*estimated)
+    [judgments] = scores.runs.values()
+    assert judgments[2].effort_points == 3
+    assert not any(i.rationale_stale for i in (await ranking(scores, sources=estimated)).items)
+
+
+async def test_a_judgment_saved_before_t6_3_was_written_for_the_t_shirt() -> None:
+    _, scores = await judged(*SOURCES)
+    [run_id] = scores.runs
+    scores.runs[run_id] = {
+        rid: j.model_copy(update={"effort_points": None}) for rid, j in scores.runs[run_id].items()
+    }
+    assert not any(i.rationale_stale for i in (await ranking(scores)).items)

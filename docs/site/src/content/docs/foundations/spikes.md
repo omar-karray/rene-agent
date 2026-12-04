@@ -83,8 +83,10 @@ during the spike, directly on the machine, outside any container. In the API con
 later measurement gives 108 s for the 273 feedback items and 0.4 to 0.6 s for a single item
 ([data layer](/foundations/data/)). This cost is paid once, at seeding.
 
-## Coming next: a "free agent" baseline
+## Measured since: a "free agent" baseline
 
-Half a day to measure what a single autonomous agent produces when asked to do all three tasks on ten feedback
-items: JSON validity, failures. The "workflows rather than an autonomous agent" argument will then be measured, not
-just asserted.
+The "workflows rather than an autonomous agent" argument is now measured, not just asserted: one ReAct agent with
+three read tools, on the same local model and the same ten feedback items as our workflow, three runs. It was better
+than expected on ids and on the planted injection; its decisive failure was arithmetic, with 3 of its 5 RICE scores
+disagreeing with its own factors in every run. Three runs are an anecdote, not a statistic. The table and the command
+are on [Evaluations](/foundations/evaluations/#a-free-agent-measured-the-baseline).

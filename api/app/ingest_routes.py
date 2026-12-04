@@ -21,7 +21,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.settings import Settings, get_settings
-from app.graph_runs import GraphRunner, OnStarted, Started, get_ingest_runner, get_trace_hub
+from app.graph_runs import GraphRunner, OnStarted, RunStatus, Started, get_ingest_runner, get_trace_hub
 from app.graphs.ingest import IngestContext, ingest_context, run_ingest
 from app.graphs.trace import TraceHub
 from app.storage_routes import StorageDep
@@ -54,3 +54,9 @@ async def ingest_run(
             return await run_ingest(context, trace=hub, on_started=on_started)
 
     return Started(run_id=await runner.launch(run))
+
+
+@router.get("/ingest/run")
+async def ingest_status(runner: Annotated[GraphRunner, Depends(get_ingest_runner)]) -> RunStatus:
+    """The last ingest this API process started and whether it still runs (like `GET /prioritize/run`)."""
+    return runner.status()

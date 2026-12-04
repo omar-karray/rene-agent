@@ -82,7 +82,9 @@ def reader() -> Iterator[FakeReader]:
 
 def test_graphs_are_described_by_langgraph_itself() -> None:
     views = {g["name"]: g for g in TestClient(app).get("/console/graphs").json()}
-    assert list(views) == ["ingest", "analyze", "prioritize", "stories"]
+    assert list(views) == ["ingest", "analyze", "prioritize", "stories", "assistant"]
+    chat = {(e["source"], e["target"], e["conditional"]) for e in views["assistant"]["edges"]}
+    assert {("agent", "tools", True), ("agent", "agent", True), ("tools", "agent", False)} <= chat
     edges = {(e["source"], e["target"]) for e in views["prioritize"]["edges"]}
     assert {("llm_assess", "__end__"), ("propose_moscow", "__end__")} <= edges  # the provider-lost exits
     ingest = views["ingest"]

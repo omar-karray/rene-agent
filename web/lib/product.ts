@@ -1,6 +1,7 @@
 /**
  * Types of the product read and write endpoints (T7.0), as copilot-api answers them:
- * `/themes`, `/features` (app/catalog_routes.py), `/triage` (app/triage_routes.py, TT.4), `/prioritize` (T5.3),
+ * `/themes`, `/features` (app/catalog_routes.py), `/triage` (app/triage_routes.py, TT.4), `/feedback`
+ * (app/feedback_routes.py) and `/insights/summary` (app/insights_routes.py, T7.1), `/prioritize` (T5.3),
  * `/stories` (app/stories_routes.py).
  * The closed vocabularies are listed once here so the dictionaries (lib/i18n) can be typed against them.
  */
@@ -33,8 +34,13 @@ export type Theme = {
   size: number;
   accounts: number;
   channels: Partial<Record<Channel, number>>;
-  /** The last 14 days against the 14 before, on the demo clock (T4.3, ADR-041); computed by the API. */
-  trend: { recent: number; previous: number; spike: boolean };
+  /**
+   * The last 14 days against the 14 before, on the demo clock (T4.3, ADR-041), and the last 8 weeks oldest first
+   * (T7.1): the last two weeks sum to `recent`. All computed by the API.
+   */
+  trend: { recent: number; previous: number; spike: boolean; weeks: number[] };
+  /** Members per side of the scoring's neutral band; the four counts sum to `size`. */
+  sentiment: Record<SentimentSide | "unknown", number>;
   feature_request: FeatureLink | null;
   quotes: Quote[];
   /** Members flagged as instructions to an AI (TT.2, signal #7): whole text, counted in `size`, never scored. */
@@ -50,6 +56,65 @@ export type Feature = {
   theme_id: number | null;
   evidence_count: number;
   matched_ref: string | null;
+};
+
+// ── One feedback and lists of them (T7.1, app/feedback_routes.py): the side sheet ──────────────────
+
+export const FEEDBACK_KINDS = ["bug", "feature_request", "ux", "question", "praise", "churn_risk"] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+export type SentimentSide = "negative" | "neutral" | "positive";
+
+/** The customer company: never a person. `arr` is 12 × MRR, computed by the API. */
+export type AccountView = { id: string; name: string; segment: Segment; plan: string; arr: number };
+export type SentimentView = { value: number; side: SentimentSide };
+
+/** `GET /feedback?theme=&ids=`: a light row, newest first. */
+export type FeedbackItem = {
+  id: number;
+  channel: Channel;
+  received_at: string;
+  quote: string;
+  kind: FeedbackKind | null;
+  urgency: number | null;
+  sentiment: SentimentView | null;
+  suspicious_instruction: boolean;
+  internal_author: boolean;
+  account: AccountView | null;
+};
+
+/** `GET /feedback/{id}`: the whole feedback, its facts and where it came from. No author, ever. */
+export type FeedbackDetail = Omit<FeedbackItem, "quote"> & {
+  text: string;
+  truncated: boolean;
+  key_quote: string | null;
+  language: string | null;
+  themes: { id: number; label: string }[];
+  requests: { id: number; title: string; kind: RequestKind }[];
+  source: { ref: string; url: string | null };
+};
+
+/** `GET /insights/summary`: the top of Insights, and « À regarder » in the API's order. */
+export type WatchItem = {
+  kind: "spike" | "bug";
+  label: string;
+  theme_id: number | null;
+  feature_request_id: number | null;
+  severity: Severity | null;
+  recent: number;
+  previous: number;
+};
+
+export type InsightsSummary = {
+  feedback_total: number;
+  by_channel: Partial<Record<Channel, number>>;
+  themed: number;
+  themes: number;
+  spikes: number;
+  bugs: number;
+  bugs_by_severity: Record<Severity, number>;
+  blocking_bugs: number;
+  watch: WatchItem[];
+  as_of: string;
 };
 
 // ── Bug triage (TT.4, signal #9, ADR-042) ───────────────────────────────────────────────────────────
@@ -86,10 +151,6 @@ export const MOSCOW = ["must", "should", "could", "wont"] as const;
 export type Moscow = (typeof MOSCOW)[number];
 export type Quadrant = "quick_win" | "big_bet" | "fill_in" | "time_sink";
 export type MoscowReason = "within_budget" | "demoted_over_budget" | "over_capacity" | "proposed_wont";
-/** The strategy lenses of the canon (`seed/world/strategy.yaml`, `lenses`); their names are in the dictionaries. */
-export const LENSES = ["croissance_enterprise", "retention_smb"] as const;
-export type Lens = (typeof LENSES)[number];
-
 export type Overrides = {
   impact_level: ImpactLevel | null;
   effort_points: number | null;
@@ -123,17 +184,28 @@ export type RankingItem = {
   relayed_by_staff: string[]; // feedback ids written by Cadenza staff for the account (TT.3, ADR-040)
   suspicious_excluded: string[]; // feedback ids set aside as instructions to an AI (TT.2, signal #7)
   rationale: string | null;
+  rationale_cited_ids: string[]; // the feedback the explanation cites
   rationale_stale: boolean;
   overrides: Overrides | null;
 };
 
 export type NotRanked = { feature_request_id: number; title: string; reason: string };
 
+/** One committed category against its cumulative ceiling (Must ≤ 60 %, Must + Should ≤ 80 %, all ≤ 100 %). */
+export type MoscowBudget = { category: Moscow; points: number; committed_cumulative: number; limit: number };
+
 export type Ranking = {
   run_id: number | null;
   scored_at: string | null;
   lens: string | null;
+  /** The capacity this ranking was computed with; `default_capacity` is the sprint's (strategy.yaml). */
   capacity: number;
+  default_capacity: number;
+  /** What the MoSCoW and value/effort views draw, computed by the API. */
+  frameworks: {
+    value_effort: { value_median: number; effort_median: number } | null;
+    moscow: MoscowBudget[];
+  };
   items: RankingItem[];
   excluded: NotRanked[];
   unscored: NotRanked[];
@@ -182,24 +254,107 @@ export type UserStory = {
   evidence_ids: string[];
 };
 
-export type StoryStatus = "draft" | "approved" | "pushed" | "rejected";
+export const STORY_STATUSES = ["draft", "approved", "pushed", "rejected"] as const;
+export type StoryStatus = (typeof STORY_STATUSES)[number];
 
-/** `GET /stories/{id}`. */
+/** INVEST, as the critic judged it (api/app/domain/invest.py, T6.2): always the six criteria, in this order. */
+export const INVEST_KEYS = ["independent", "negotiable", "valuable", "estimable", "small", "testable"] as const;
+export type InvestKey = (typeof INVEST_KEYS)[number];
+export type InvestLevel = "ok" | "fragile" | "ko";
+export type InvestCriterion = { key: InvestKey; level: InvestLevel; reason: string; fix: string | null };
+
+/**
+ * `passed`: no criterion is `ko` (code's rule). `revisions`: how many times the agent revised the story before this
+ * verdict. `stale`: the PO edited the story after it was critiqued. `revise_failure`: the last revision failed.
+ */
+export type InvestVerdict = {
+  passed: boolean;
+  revisions: number;
+  max_revisions: number;
+  stale: boolean;
+  prompt: string;
+  criteria: InvestCriterion[];
+  revise_failure: string | null;
+};
+
+/** Relative estimation (api/app/domain/estimation.py, T6.3): against the team's reference stories. */
+export const RELATIONS = ["plus_petite", "comparable", "plus_grosse"] as const;
+export type Relation = (typeof RELATIONS)[number];
+export const COST_AREAS = ["interface", "serveur", "donnees", "integration", "inconnues"] as const;
+export type CostArea = (typeof COST_AREAS)[number];
+
+export type ReferenceShown = { reference_id: string; title: string; points: number; similarity: number };
+export type Comparison = { reference_id: string; title: string; points: number; relation: Relation; why: string };
+export type Driver = { area: CostArea; why: string };
+
+/** `split`: sub-story titles, only when `split_suggested` (points above `split_threshold`, code's rule). */
+export type Estimate = {
+  points: number;
+  scale: number[];
+  rationale: string;
+  stale: boolean;
+  prompt: string;
+  references_shown: ReferenceShown[];
+  comparisons: Comparison[];
+  drivers: Driver[];
+  split_suggested: boolean;
+  split_threshold: number;
+  split: string[];
+};
+
+/** `GET /stories?status=`: a light row, newest first. `invest_passed` null: no verdict. */
+export type StoryListItem = {
+  story_id: number;
+  feature_request_id: number;
+  title: string;
+  status: StoryStatus;
+  waiting: boolean;
+  points: number | null;
+  invest_passed: boolean | null;
+};
+
+/**
+ * `GET /stories/{id}`. `invest` / `estimate` null with a `…_failure`: the step failed and the story reached the PO
+ * without it; null with no failure: a story drafted before the step existed.
+ */
 export type StoryView = {
   story_id: number;
   feature_request_id: number;
   status: StoryStatus;
   waiting: boolean;
   story: UserStory;
+  invest: InvestVerdict | null;
+  invest_failure: string | null;
+  estimate: Estimate | null;
+  estimate_failure: string | null;
   plane_issue_id: string | null;
 };
 
-/** `POST /stories/draft` and `/stories/{id}/resume`. */
-export type StoryOutcome = StoryView & {
+/**
+ * `POST /stories/draft` and `/stories/{id}/resume`: the view without the request id (the caller knows it), with the
+ * run, and Plane's readable ref and the export key after an approval (`GET /stories/{id}` has neither).
+ */
+export type StoryOutcome = Omit<StoryView, "feature_request_id"> & {
   run_id: number;
   thread_id: string;
   plane_ref: string | null;
   export_key: string | null;
 };
+
+/** The view an outcome stands for, once the request id it was drafted for is known. */
+export function outcomeView(outcome: StoryOutcome, featureRequestId: number): StoryView {
+  return {
+    story_id: outcome.story_id,
+    feature_request_id: featureRequestId,
+    status: outcome.status,
+    waiting: outcome.waiting,
+    story: outcome.story,
+    invest: outcome.invest ?? null,
+    invest_failure: outcome.invest_failure ?? null,
+    estimate: outcome.estimate ?? null,
+    estimate_failure: outcome.estimate_failure ?? null,
+    plane_issue_id: outcome.plane_issue_id,
+  };
+}
 
 export type StoryAction = "approve" | "reject" | "regenerate";

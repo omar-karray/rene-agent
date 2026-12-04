@@ -1,4 +1,4 @@
-"""`/stories` (T6.4): draft, read, and the PO's decision over HTTP, on the graph's offline fakes."""
+"""`/stories` (T6.2 to T6.4): draft, list, read and decide over HTTP, on the graph's offline fakes."""
 
 from collections.abc import Iterator
 from typing import Any
@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 from app.graphs.stories_store import FeatureForStory, FeatureNotFound
 from app.main import app
 from app.stories_routes import get_stories_context
+from tests.test_stories_critic import critique
 from tests.test_stories_draft import answer
-from tests.test_stories_graph import MemoryStore, World
+from tests.test_stories_graph import MemoryStore, World, passing
 
 
 class Missing(MemoryStore):
@@ -20,7 +21,7 @@ class Missing(MemoryStore):
 
 @pytest.fixture
 def world() -> World:
-    return World(answer(), answer(title="Exporter le planning Gantt en PDF"))
+    return World(*passing(), *passing(title="Exporter le planning Gantt en PDF"))
 
 
 @pytest.fixture
@@ -113,3 +114,103 @@ def test_a_bug_cluster_is_a_422(client: TestClient, world: World) -> None:
     world.store = MemoryStore(bugs=True)
     response = client.post("/stories/draft", json={"feature_request_id": 2})
     assert response.status_code == 422 and "triage" in response.json()["detail"]
+
+
+# ── The INVEST verdict and the estimate (T6.2, T6.3): the fields the stories screen reads ────────────
+
+
+def test_a_draft_carries_the_verdict_and_the_estimate(client: TestClient) -> None:
+    body = draft(client)
+
+    invest = body["invest"]
+    assert set(invest) == {
+        "passed",
+        "revisions",
+        "max_revisions",
+        "stale",
+        "prompt",
+        "criteria",
+        "revise_failure",
+    }
+    assert (invest["passed"], invest["revisions"], invest["max_revisions"], invest["stale"]) == (
+        True,
+        0,
+        2,
+        False,
+    )
+    assert [c["key"] for c in invest["criteria"]] == [
+        "independent",
+        "negotiable",
+        "valuable",
+        "estimable",
+        "small",
+        "testable",
+    ]
+    assert set(invest["criteria"][0]) == {"key", "level", "reason", "fix"}
+
+    estimate = body["estimate"]
+    assert set(estimate) == {
+        "points",
+        "scale",
+        "rationale",
+        "stale",
+        "prompt",
+        "references_shown",
+        "comparisons",
+        "drivers",
+        "split_suggested",
+        "split_threshold",
+        "split",
+    }
+    assert (estimate["points"], estimate["scale"], estimate["split_threshold"]) == (
+        5,
+        [1, 2, 3, 5, 8, 13, 21],
+        13,
+    )
+    assert set(estimate["references_shown"][0]) == {"reference_id", "title", "points", "similarity"}
+    assert set(estimate["comparisons"][0]) == {"reference_id", "title", "points", "relation", "why"}
+    assert set(estimate["drivers"][0]) == {"area", "why"}
+    assert (body["invest_failure"], body["estimate_failure"]) == (None, None)
+
+    stored = client.get("/stories/1").json()
+    assert (stored["invest"], stored["estimate"]) == (invest, estimate)
+
+
+def test_a_failed_step_shows_why_and_the_story_still_waits(client: TestClient, world: World) -> None:
+    bad = critique(testable={"level": "ko", "reason": "Un critère ne se vérifie pas.", "fix": None})
+    world.model.messages = iter([answer(), bad, bad])  # then no answer left for the estimate
+    body = draft(client)
+
+    assert body["waiting"] is True
+    assert body["invest"] is None and body["invest_failure"].startswith("LLMOutputError")
+    assert body["estimate"] is None and body["estimate_failure"].startswith("LLMUnavailable")
+    stored = client.get("/stories/1").json()
+    assert (stored["invest"], stored["estimate"]) == (None, None)
+    assert (stored["invest_failure"], stored["estimate_failure"]) == (
+        body["invest_failure"],
+        body["estimate_failure"],
+    )
+
+
+def test_the_story_list_newest_first_with_a_status_filter(client: TestClient) -> None:
+    draft(client)
+    draft(client)
+    client.post("/stories/1/resume", json={"action": "approve"})
+
+    rows = client.get("/stories").json()
+    assert [(r["story_id"], r["status"], r["waiting"]) for r in rows] == [
+        (2, "draft", True),
+        (1, "pushed", False),
+    ]
+    assert set(rows[0]) == {
+        "story_id",
+        "feature_request_id",
+        "title",
+        "status",
+        "waiting",
+        "points",
+        "invest_passed",
+    }
+    assert (rows[0]["points"], rows[0]["invest_passed"]) == (5, True)
+    assert [r["story_id"] for r in client.get("/stories", params={"status": "pushed"}).json()] == [1]
+    assert client.get("/stories", params={"status": "done"}).status_code == 422

@@ -14,6 +14,9 @@ integers (`2 * recent > 3 * previous`). Why these windows and this minimum, meas
   log, time tracking); with 8, Gantt is the only spike from Dec 2 to Dec 6, and before Dec 2 the Android bug
   spikes too, which is true (it started with version 4.12).
 
+`weekly` cuts the same edges into 7-day buckets for the theme card's sparkline (T7.1), so the bars of the last
+two weeks always add up to the badge's `recent`.
+
 Computed when themes are read, never stored: the values follow the clock and the data, so they are never
 stale and there is nothing to bake.
 """
@@ -24,6 +27,8 @@ from datetime import datetime, timedelta
 
 WINDOW = timedelta(days=14)
 MIN_RECENT = 8
+WEEK = WINDOW / 2  # the sparkline's bucket: two weeks make one trend window
+SPARKLINE_WEEKS = 8  # four trend windows: the spike and the two months before it
 
 
 @dataclass(frozen=True)
@@ -42,3 +47,21 @@ def trend(dates: Iterable[datetime], now: datetime) -> Trend:
         elif date >= now - 2 * WINDOW:
             previous += 1
     return Trend(recent=recent, previous=previous, spike=recent >= MIN_RECENT and 2 * recent > 3 * previous)
+
+
+def weekly(dates: Iterable[datetime], now: datetime, weeks: int = SPARKLINE_WEEKS) -> tuple[int, ...]:
+    """Items per week over the last `weeks` weeks, oldest first: the theme card's sparkline (T7.1).
+
+    Same edges as `trend`: half-open 7-day buckets ending at `now`, an item dated after now in the last one.
+    So the last two weeks always sum to `trend().recent` and the two before to `previous`: the sparkline
+    never contradicts the « En hausse » badge. Items older than the first week are not counted."""
+    if weeks < 1:
+        raise ValueError(f"weekly counts need at least one week, got {weeks}")
+    counts = [0] * weeks
+    start = now - weeks * WEEK
+    for date in dates:
+        if date < start:
+            continue
+        index = min((date - start) // WEEK, weeks - 1)  # after now: the last week
+        counts[index] += 1
+    return tuple(counts)

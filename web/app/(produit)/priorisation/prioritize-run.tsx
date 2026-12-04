@@ -2,13 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { RunProgress, type RunProgressText } from "@/components/run-progress";
 import { ApiError, api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { formatDuration, type Locale } from "@/lib/i18n/locale";
+import type { Locale } from "@/lib/i18n/locale";
 import { PRIORITIZE_STEPS, type PrioritizeStep } from "@/lib/product";
 import { summarize, useRunTrace, type RunSummary } from "@/lib/run-trace";
-import { cn } from "@/lib/utils";
+import { progressText, RunPanel, type RunOutcome } from "../_components/run-panel";
 
 /** Why a re-run was refused (409), told apart by `GET /prioritize/run`: its own run is going on, or an analysis. */
 export type Conflict = "prioritize" | "analysis" | null;
@@ -56,7 +55,7 @@ function stoppedReason(summary: RunSummary): string | null {
   return typeof stopped === "string" ? stopped : null;
 }
 
-/** The run's progress in the PO's words, then how it ended. */
+/** The run's progress in the PO's words, then how it ended (the shared run panel, TT.8). */
 export function PrioritizeProgress({
   runId,
   summary,
@@ -73,16 +72,8 @@ export function PrioritizeProgress({
   t: Dictionary;
 }) {
   const p = t.ranking.progress;
-  const text: RunProgressText = {
-    step: (id) => p.steps[id as PrioritizeStep] ?? id,
-    states: p.states,
-    calls: p.calls,
-    elapsed: (seconds) => p.elapsed(formatDuration(seconds, locale)),
-    duration: (seconds) => formatDuration(seconds, locale),
-    error: p.error,
-  };
   const stopped = stoppedReason(summary);
-  const outcome =
+  const outcome: RunOutcome =
     summary.end?.type === "error"
       ? { tone: "bad", text: p.failed }
       : stopped
@@ -94,25 +85,13 @@ export function PrioritizeProgress({
             : { tone: "info", text: p.running };
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border bg-background p-4" aria-live="polite">
-      <h2 className="text-sm font-medium">{p.title(runId)}</h2>
-      <RunProgress summary={summary} elapsed={elapsed} text={text} />
-      <div
-        className={cn(
-          "rounded-md border px-3 py-2 text-sm",
-          outcome.tone === "info" && "border-sky-200 bg-sky-50 text-sky-900",
-          outcome.tone === "good" && "border-emerald-200 bg-emerald-50 text-emerald-900",
-          outcome.tone === "warn" && "border-amber-200 bg-amber-50 text-amber-900",
-          outcome.tone === "bad" && "border-red-200 bg-red-50 text-red-900",
-        )}
-      >
-        <p>{outcome.text}</p>
-        {outcome.detail && (
-          <p className="mt-0.5 text-xs opacity-75" lang="en">
-            {t.common.technicalDetail} {outcome.detail}
-          </p>
-        )}
-      </div>
-    </section>
+    <RunPanel
+      title={p.title(runId)}
+      summary={summary}
+      elapsed={elapsed}
+      text={progressText(p, (id) => p.steps[id as PrioritizeStep] ?? id, locale)}
+      outcome={outcome}
+      technicalDetail={t.common.technicalDetail}
+    />
   );
 }

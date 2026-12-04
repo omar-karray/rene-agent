@@ -1,8 +1,9 @@
 """Read endpoints for the product screens (T4.5, with T7.0): the themes and the feature requests.
 
 - `GET /themes`: every theme, largest first, with its counts (distinct feedback, distinct accounts, feedback
-  per channel), its trend on the demo clock (the last 14 days against the 14 before, `spike` when it rises
-  sharply: `domain/trends.py`, T4.3, ADR-041), its feature request and up to three quotes, the members
+  per channel, sentiment sides), its trend on the demo clock (the last 14 days against the 14 before, `spike`
+  when it rises sharply: `domain/trends.py`, T4.3, ADR-041) and its last 8 weeks for the sparkline (T7.1),
+  its feature request and up to three quotes, the members
   closest to the theme's centroid first (as `graphs/stories_store.py` orders evidence). A member flagged
   `suspicious_instruction` (signal #7, TT.2) is never quoted: it is listed apart in `flagged` with its whole
   text, line breaks kept, because its key quote is the harmless part and the PO must see what was said to the
@@ -18,6 +19,7 @@ tests fake the reader and still exercise them.
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import datetime
+from functools import lru_cache
 from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import APIRouter, Depends
@@ -26,10 +28,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.clock import now
+from app.core.settings import get_settings
 from app.db.models import Account, Evidence, FeatureRequest, Feedback, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.feature_requests import matched_ref
-from app.domain.trends import trend
+from app.domain.scoring import ScoringRules, sentiment_class
+from app.domain.trends import trend, weekly
+from app.seed.world import load_world
 
 router = APIRouter(tags=["catalog"])
 
@@ -70,6 +75,7 @@ class MemberRow(_Row):
     text: str
     suspicious: bool
     received_at: datetime  # when the customer wrote it: the trend counts it
+    sentiment: float | None = None  # -1..1 from extraction; None until the feedback is analysed
 
 
 class FeatureRow(_Row):
@@ -115,6 +121,18 @@ class TrendView(BaseModel):
     recent: int  # feedback of the last 14 days (demo clock)
     previous: int  # feedback of the 14 days before
     spike: bool
+    weeks: list[int]  # feedback per week, the last 8 weeks, oldest first: the last two sum to `recent`
+
+
+class SentimentView(BaseModel):
+    """The members on each side of the neutral band (`ScoringRules.confidence.neutral_band`, the band
+    Confidence reads). A flagged member counts here like any member: its sentiment is the customer's, read
+    once by extraction; it is only kept out of scoring. The four counts sum to the theme's `size`."""
+
+    negative: int
+    neutral: int
+    positive: int
+    unknown: int  # not analysed yet
 
 
 class ThemeView(BaseModel):
@@ -126,6 +144,7 @@ class ThemeView(BaseModel):
     accounts: int  # distinct accounts among them
     channels: dict[str, int]  # feedback per channel
     trend: TrendView
+    sentiment: SentimentView
     feature_request: FeatureLink | None
     quotes: list[Quote]
     flagged: list[Quote]  # members flagged `suspicious_instruction`: counted in `size`, never scored (TT.2)
@@ -194,8 +213,24 @@ def feature_view(row: FeatureRow) -> FeatureView:
     )
 
 
+def sentiment_view(members: Sequence[MemberRow], neutral_band: float) -> SentimentView:
+    sides = Counter(
+        "unknown" if m.sentiment is None else sentiment_class(m.sentiment, neutral_band) for m in members
+    )
+    return SentimentView(
+        negative=sides["negative"],
+        neutral=sides["neutral"],
+        positive=sides["positive"],
+        unknown=sides["unknown"],
+    )
+
+
 def build_themes(
-    themes: Sequence[ThemeRow], members: Sequence[MemberRow], features: Sequence[FeatureRow], at: datetime
+    themes: Sequence[ThemeRow],
+    members: Sequence[MemberRow],
+    features: Sequence[FeatureRow],
+    at: datetime,
+    neutral_band: float,
 ) -> list[ThemeView]:
     by_theme: dict[int, list[MemberRow]] = defaultdict(list)
     for m in members:
@@ -204,9 +239,10 @@ def build_themes(
     views = []
     for theme in themes:
         mine = by_theme[theme.id]
-        distinct = {m.feedback_id: m for m in mine}.values()  # a feedback counts once per theme
+        distinct = list({m.feedback_id: m for m in mine}.values())  # a feedback counts once per theme
         request = request_of.get(theme.id)
-        rising = trend((m.received_at for m in distinct), at)
+        dates = [m.received_at for m in distinct]
+        rising = trend(dates, at)
         views.append(
             ThemeView(
                 id=theme.id,
@@ -216,7 +252,13 @@ def build_themes(
                 size=len(distinct),
                 accounts=len({m.account_id for m in distinct if m.account_id is not None}),
                 channels=dict(Counter(m.channel for m in distinct).most_common()),
-                trend=TrendView(recent=rising.recent, previous=rising.previous, spike=rising.spike),
+                trend=TrendView(
+                    recent=rising.recent,
+                    previous=rising.previous,
+                    spike=rising.spike,
+                    weeks=list(weekly(dates, at)),
+                ),
+                sentiment=sentiment_view(distinct, neutral_band),
                 feature_request=FeatureLink(
                     id=request.id,
                     title=request.title,
@@ -227,7 +269,7 @@ def build_themes(
                 if request
                 else None,
                 quotes=_quotes(mine),
-                flagged=_flagged(list(distinct)),
+                flagged=_flagged(distinct),
             )
         )
     return sorted(views, key=lambda v: (-v.size, v.id))
@@ -259,6 +301,7 @@ class SqlCatalogReader:
                 Feedback.raw_text,
                 Feedback.suspicious_instruction,
                 Feedback.received_at,
+                Feedback.sentiment,
             )
             .join(Feedback, Feedback.id == feedback_theme.c.feedback_id)
             .join(Theme, Theme.id == feedback_theme.c.theme_id)
@@ -281,9 +324,10 @@ class SqlCatalogReader:
                         "text": text,
                         "suspicious": bool(flag),
                         "received_at": at,
+                        "sentiment": sentiment,
                     }
                 )
-                for t, i, c, a, s, q, text, flag, at in rows
+                for t, i, c, a, s, q, text, flag, at, sentiment in rows
             ]
 
     async def features(self) -> list[FeatureRow]:
@@ -337,10 +381,21 @@ def get_now() -> datetime:
 Now = Annotated[datetime, Depends(get_now)]
 
 
+@lru_cache
+def get_scoring_rules() -> ScoringRules:
+    """The PO's scoring rules, from `seed/world/strategy.yaml` (read once): the sentiment's neutral band.
+    Tests override it."""
+    return load_world(get_settings().repo_dir / "seed" / "world").strategy.scoring
+
+
+Rules = Annotated[ScoringRules, Depends(get_scoring_rules)]
+
+
 @router.get("/themes")
-async def themes(reader: Reader, at: Now) -> list[ThemeView]:
+async def themes(reader: Reader, at: Now, rules: Rules) -> list[ThemeView]:
     """Every theme, largest first, with its counts, its trend, its feature request and up to three quotes."""
-    return build_themes(await reader.themes(), await reader.members(), await reader.features(), at)
+    band = rules.confidence.neutral_band
+    return build_themes(await reader.themes(), await reader.members(), await reader.features(), at, band)
 
 
 @router.get("/features")

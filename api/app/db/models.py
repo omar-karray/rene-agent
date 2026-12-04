@@ -353,8 +353,9 @@ class Story(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     feature_request_id: Mapped[int] = mapped_column(ForeignKey("feature_request.id"), index=True)
     payload: Mapped[dict[str, Any]]  # the `UserStory` schema, as validated
-    points: Mapped[int | None]
-    invest: Mapped[dict[str, Any] | None]  # the INVEST critic's verdict
+    points: Mapped[int | None]  # the relative estimate's points (T6.3): Effort once approved
+    invest: Mapped[dict[str, Any] | None]  # the INVEST critic's last verdict, or why there is none (T6.2)
+    estimate: Mapped[dict[str, Any] | None]  # the relative estimate, or why there is none (T6.3, 0009)
     status: Mapped[StoryStatus] = mapped_column(
         choice(StoryStatus, "status"), server_default=StoryStatus.DRAFT.value
     )

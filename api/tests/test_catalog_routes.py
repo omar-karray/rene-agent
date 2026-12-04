@@ -14,9 +14,11 @@ from app.catalog_routes import (
     excerpt,
     get_catalog_reader,
     get_now,
+    get_scoring_rules,
 )
 from app.domain.feature_requests import matched_ref
 from app.main import app
+from tests.test_scoring import RULES
 
 GANTT = ThemeRow(id=1, label="Export PDF du Gantt", summary="Résumé.", user_problem="Envoyer le planning.")
 ANDROID = ThemeRow(id=2, label="Push Android", summary="Résumé.", user_problem="Être prévenu.")
@@ -96,9 +98,10 @@ def reader() -> Iterator[FakeReader]:
     fake = FakeReader()
     app.dependency_overrides[get_catalog_reader] = lambda: fake
     app.dependency_overrides[get_now] = lambda: NOW
+    app.dependency_overrides[get_scoring_rules] = lambda: RULES  # neutral band 0.2
     yield fake
-    app.dependency_overrides.pop(get_catalog_reader, None)
-    app.dependency_overrides.pop(get_now, None)
+    for dependency in (get_catalog_reader, get_now, get_scoring_rules):
+        app.dependency_overrides.pop(dependency, None)
 
 
 def themes() -> list[dict[str, Any]]:
@@ -212,9 +215,31 @@ def test_a_theme_rising_on_the_demo_clock_spikes_and_the_others_do_not(reader: F
         member(2, 30 + n, received_at=NOW - timedelta(days=1 + n % 13)) for n in range(8)
     ]  # Android: 8 in the last 14 days, its 2 others a month ago
     by_id = {t["id"]: t["trend"] for t in themes()}
-    assert by_id[2] == {"recent": 8, "previous": 0, "spike": True}
-    assert by_id[1] == {"recent": 0, "previous": 0, "spike": False}  # its members are 30 days old
-    assert by_id[3] == {"recent": 0, "previous": 0, "spike": False}
+    assert by_id[2] == {"recent": 8, "previous": 0, "spike": True, "weeks": [0, 0, 0, 2, 0, 0, 1, 7]}
+    assert by_id[1] == {  # its members are 30 days old: the fifth week back from now
+        "recent": 0,
+        "previous": 0,
+        "spike": False,
+        "weeks": [0, 0, 0, 5, 0, 0, 0, 0],
+    }
+    assert by_id[3] == {"recent": 0, "previous": 0, "spike": False, "weeks": [0] * 8}
+    for trend in by_id.values():  # the sparkline never contradicts the badge
+        assert sum(trend["weeks"][-2:]) == trend["recent"]
+        assert sum(trend["weeks"][-4:-2]) == trend["previous"]
+
+
+def test_sentiment_counts_every_member_once_on_the_scoring_band(reader: FakeReader) -> None:
+    """T7.1: |s| <= 0.2 is neutral (strategy.yaml, as Confidence reads it); a flagged member counts too, a
+    member not analysed yet is `unknown`, and the four counts sum to the theme's size."""
+    sentiments = {10: -0.9, 11: -0.21, 12: 0.2, 13: None, 14: 0.5}
+    reader.member_rows = [
+        m.model_copy(update={"sentiment": sentiments.get(m.feedback_id)}) for m in reader.member_rows
+    ]
+    reader.member_rows.append(reader.member_rows[0])  # listed twice, counted once
+    gantt = themes()[0]
+
+    assert gantt["sentiment"] == {"negative": 2, "neutral": 1, "positive": 1, "unknown": 1}
+    assert sum(gantt["sentiment"].values()) == gantt["size"]
 
 
 def test_matched_ref_falls_back_to_the_item_id() -> None:

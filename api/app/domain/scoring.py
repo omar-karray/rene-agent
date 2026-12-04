@@ -63,6 +63,7 @@ Quadrant = Literal["quick_win", "big_bet", "fill_in", "time_sink"]
 Flag = Literal["single_account_pressure", "suspicious_evidence_excluded", "weak_signal", "no_evidence"]
 EvidenceExclusion = Literal["suspicious_instruction", "bug", "not_a_request"]
 MoscowReason = Literal["within_budget", "demoted_over_budget", "over_capacity", "proposed_wont"]
+SentimentClass = Literal["negative", "neutral", "positive"]
 
 IMPACT_LEVELS: tuple[ImpactLevel, ...] = get_args(ImpactLevel)  # ascending
 TSHIRTS: tuple[TShirt, ...] = get_args(TShirt)  # ascending
@@ -282,6 +283,22 @@ class Prioritization(_Frozen):
     excluded: tuple[ExcludedCandidate, ...]
 
 
+class Medians(_Frozen):
+    """The quadrant lines of the value/effort chart."""
+
+    value: float
+    effort: float
+
+
+class MoscowBudget(_Frozen):
+    """One committed category against its cumulative ceiling (Must ≤ 60 %, Must + Should ≤ 80 %, …)."""
+
+    category: MoSCoW
+    points: float  # the effort placed in this category
+    committed_cumulative: float  # this category and the ones above it
+    limit: float  # its cumulative ceiling: share x capacity
+
+
 # ── Factors ─────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -349,6 +366,15 @@ def sentiment_agreement(sentiments: Sequence[float], neutral_band: float) -> flo
     not_positive = sum(1 for s in sentiments if s <= neutral_band)
     not_negative = sum(1 for s in sentiments if s >= -neutral_band)
     return max(not_positive, not_negative) / len(sentiments)
+
+
+def sentiment_class(sentiment: float, neutral_band: float) -> SentimentClass:
+    """The side of one sentiment, with the band `sentiment_agreement` uses: |s| <= band is neutral."""
+    if sentiment < -neutral_band:
+        return "negative"
+    if sentiment > neutral_band:
+        return "positive"
+    return "neutral"
 
 
 def single_account_pressure(evidence: Iterable[Evidence]) -> bool:
@@ -449,17 +475,54 @@ def rank(scores: Iterable[FeatureScore]) -> tuple[FeatureScore, ...]:
     return tuple(sorted(scores, key=lambda s: (-round(s.rice, RANK_DIGITS), s.effort.points, s.candidate_id)))
 
 
+def medians(scores: Iterable[FeatureScore]) -> Medians | None:
+    """The quadrant lines: the medians of Value and Effort over the scored set; None when it is empty."""
+    items = tuple(scores)
+    if not items:
+        return None
+    return Medians(value=median(s.value for s in items), effort=median(s.effort.points for s in items))
+
+
 def quadrants(scores: Iterable[FeatureScore]) -> dict[str, Quadrant]:
     """Value/effort quadrant of each item against the medians of the set (≥ median = high)."""
     items = tuple(scores)
-    if not items:
+    lines = medians(items)
+    if lines is None:
         return {}
-    value_median = median(s.value for s in items)
-    effort_median = median(s.effort.points for s in items)
     return {
-        s.candidate_id: _QUADRANTS[(s.value >= value_median - EPS, s.effort.points >= effort_median - EPS)]
+        s.candidate_id: _QUADRANTS[(s.value >= lines.value - EPS, s.effort.points >= lines.effort - EPS)]
         for s in items
     }
+
+
+def _budget(capacity: float, rules: MoscowRules) -> dict[MoSCoW, float]:
+    """The cumulative ceilings: Must, Must + Should, Must + Should + Could, as shares of the capacity."""
+    return {"must": capacity * rules.must, "should": capacity * rules.should, "could": capacity * rules.could}
+
+
+def moscow_budget(
+    decisions: Iterable[MoscowDecision], capacity: float, rules: MoscowRules
+) -> tuple[MoscowBudget, ...]:
+    """What each committed category holds against its cumulative ceiling, Must first (the MoSCoW tab's bars).
+    The ceiling is cumulative, as the capacity rule applies it: Should's is Must + Should's."""
+    limits = _budget(capacity, rules)
+    points: dict[MoSCoW, float] = dict.fromkeys(COMMITTED, 0.0)
+    for d in decisions:
+        if d.category != "wont":
+            points[d.category] += d.effort
+    out: list[MoscowBudget] = []
+    cumulative = 0.0
+    for category in COMMITTED:
+        cumulative += points[category]
+        out.append(
+            MoscowBudget(
+                category=category,
+                points=points[category],
+                committed_cumulative=cumulative,
+                limit=limits[category],
+            )
+        )
+    return tuple(out)
 
 
 def _fits(
@@ -494,11 +557,7 @@ def moscow(
     down that still fits. Proposals are ceilings, never promotions. Decisions come back in rank order."""
     if capacity < 0:
         raise ValueError(f"capacity must be >= 0 story points, got {capacity}")
-    budget: dict[MoSCoW, float] = {
-        "must": capacity * rules.must,
-        "should": capacity * rules.should,
-        "could": capacity * rules.could,
-    }
+    budget = _budget(capacity, rules)
     spent: dict[MoSCoW, float] = {"must": 0.0, "should": 0.0, "could": 0.0}
     ceiling = {s.candidate_id: (proposals or {}).get(s.candidate_id, "must") for s in ranked}
     placed: dict[str, tuple[MoSCoW, float]] = {}  # candidate id → (category, committed after placing it)

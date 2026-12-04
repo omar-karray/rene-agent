@@ -22,6 +22,7 @@ from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
+from langgraph.errors import GraphBubbleUp
 from pydantic import BaseModel
 
 
@@ -84,7 +85,9 @@ class StepRecorder(BaseCallbackHandler):
         self._close(run_id, error=False)
 
     def on_chain_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
-        self._close(run_id, error=True)
+        # LangGraph pauses a run by raising (interrupt() raises GraphInterrupt, a GraphBubbleUp): the node
+        # waits for the PO, it did not fail.
+        self._close(run_id, error=not isinstance(error, GraphBubbleUp))
 
     def on_chat_model_start(
         self,

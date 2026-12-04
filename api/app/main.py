@@ -1,7 +1,7 @@
 """PO Copilot API entry point.
 
 Routers per concern (health, LLM, storage, system, console + graphs & runs, webhooks, ingest, analysis,
-prioritize, stories, catalog, triage),
+prioritize, stories, catalog, triage, feedback, insights, assistant),
 plus an SSE probe that proves streaming passes through Traefik unbuffered (T0.2).
 """
 
@@ -17,17 +17,23 @@ from fastapi.responses import StreamingResponse
 
 from app import __version__
 from app.analysis_routes import router as analysis_router
+from app.assistant_routes import router as assistant_router
 from app.catalog_routes import router as catalog_router
 from app.console import router as console_router
 from app.console_graphs import router as console_graphs_router
 from app.db.session import dispose_engine
+from app.feedback_routes import router as feedback_router
 from app.health import router as health_router
+from app.home_routes import router as home_router
 from app.ingest_routes import router as ingest_router
+from app.insights_routes import router as insights_router
 from app.llm_routes import router as llm_router
 from app.prioritize_routes import router as prioritize_router
+from app.simulate_routes import router as simulate_router
 from app.storage_routes import router as storage_router
 from app.stories_routes import close_stories_runtime
 from app.stories_routes import router as stories_router
+from app.strategy_routes import router as strategy_router
 from app.system import router as system_router
 from app.triage_routes import router as triage_router
 from app.webhooks import router as webhooks_router
@@ -50,10 +56,16 @@ app.include_router(analysis_router)
 app.include_router(console_router)
 app.include_router(console_graphs_router)
 app.include_router(ingest_router)
+app.include_router(simulate_router)
 app.include_router(prioritize_router)
 app.include_router(stories_router)
 app.include_router(catalog_router)
 app.include_router(triage_router)
+app.include_router(feedback_router)
+app.include_router(insights_router)
+app.include_router(assistant_router)
+app.include_router(home_router)
+app.include_router(strategy_router)
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}

@@ -4,7 +4,10 @@
   problem, and its evidence, the members closest to the theme's centroid first (no theme: in id order), each
   with its channel, its account's segment and its `suspicious_instruction` flag (the draft never shows those).
   It also says whether the request is mostly bugs: a bug goes to severity triage, never into a story.
-- `story` rows: created by the draft with the graph's `thread_id`, updated by the PO's decision and the push.
+- `story` rows: created by the draft with the graph's `thread_id`; each later node saves its own result on the
+  row (the INVEST verdict, the revised text, the estimate and its points, the PO's decision, the push), so the
+  row always matches the thread. `invest` and `estimate` hold the result or a `StepFailure` (why there is
+  none): a failed critique or estimate never orphans the story, it reaches the PO without that aid.
 - `run` rows: each invocation of the graph (the draft, each resume) is a run, with its steps and calls.
 """
 
@@ -17,6 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import runs
 from app.db.models import Account, Evidence, FeatureRequest, Feedback, Story, Theme
+from app.domain.estimation import Estimate
+from app.domain.invest import InvestVerdict
 from app.domain.story import UserStory
 from app.graphs.stories_draft import StoryEvidence, StoryRequest
 
@@ -38,6 +43,15 @@ class FeatureForStory(BaseModel):
     bugs: bool
 
 
+class StepFailure(BaseModel):
+    """Why a story has no INVEST verdict or no estimate: the step's model answer failed after the retry, or
+    the provider was lost. Stored in place of the result, shown to the PO."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    failure: str
+
+
 class StoryRecord(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -47,6 +61,30 @@ class StoryRecord(BaseModel):
     status: Status
     story: UserStory
     plane_issue_id: str | None = None
+    points: int | None = None
+    invest: InvestVerdict | StepFailure | None = None  # None: drafted before T6.2, or being drafted again
+    estimate: Estimate | StepFailure | None = None  # None: drafted before T6.3, or being drafted again
+
+
+class StoryRow(BaseModel):
+    """A story in the list (`GET /stories`): enough to pick one, not the story itself."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    feature_request_id: int
+    thread_id: str
+    title: str
+    status: Status
+    points: int | None
+    invest_passed: bool | None  # None: no verdict (failed, or drafted before T6.2)
+
+
+def invest_passed(invest: dict[str, Any] | None) -> bool | None:
+    """The verdict's `passed` from the stored column; None when there is no verdict (failed, or none yet)."""
+    if invest is None or "passed" not in invest:
+        return None
+    return bool(invest["passed"])
 
 
 def mostly_bugs(kinds: list[str | None]) -> bool:
@@ -66,9 +104,20 @@ class StoriesStore(Protocol):
         story: UserStory | None = None,
         status: Status | None = None,
         plane_issue_id: str | None = None,
-    ) -> None: ...
+        invest: InvestVerdict | StepFailure | None = None,
+        estimate: Estimate | StepFailure | None = None,
+        points: int | None = None,
+        clear_assessment: bool = False,
+    ) -> None:
+        """None leaves a field as it is. `clear_assessment` sets `invest`, `estimate` and `points` to NULL
+        (a new draft is not the story they were about); values given in the same call are then saved."""
+        ...
 
     async def get_story(self, story_id: int) -> StoryRecord | None: ...
+
+    async def list_stories(self, status: Status | None = None) -> list[StoryRow]:
+        """Stories with a thread, newest first, optionally of one status."""
+        ...
 
     async def start_run(self, provider: str, model: str) -> int: ...
 
@@ -141,8 +190,20 @@ class SqlStoriesStore:
         story: UserStory | None = None,
         status: Status | None = None,
         plane_issue_id: str | None = None,
+        invest: InvestVerdict | StepFailure | None = None,
+        estimate: Estimate | StepFailure | None = None,
+        points: int | None = None,
+        clear_assessment: bool = False,
     ) -> None:
         values: dict[str, Any] = {}
+        if clear_assessment:
+            values |= {"invest": None, "estimate": None, "points": None}
+        if invest is not None:
+            values["invest"] = invest.model_dump(mode="json")
+        if estimate is not None:
+            values["estimate"] = estimate.model_dump(mode="json")
+        if points is not None:
+            values["points"] = points
         if story is not None:
             values["payload"] = story.model_dump(mode="json")
         if status is not None:
@@ -158,14 +219,38 @@ class SqlStoriesStore:
             row = await session.get(Story, story_id)
             if row is None or row.thread_id is None:
                 return None
-            return StoryRecord(
+            return StoryRecord.model_validate(  # the JSONB columns validated back into their models
+                {
+                    "id": row.id,
+                    "feature_request_id": row.feature_request_id,
+                    "thread_id": row.thread_id,
+                    "status": row.status.value,
+                    "story": row.payload,
+                    "plane_issue_id": row.plane_issue_id,
+                    "points": row.points,
+                    "invest": row.invest,
+                    "estimate": row.estimate,
+                }
+            )
+
+    async def list_stories(self, status: Status | None = None) -> list[StoryRow]:
+        query = select(Story).where(Story.thread_id.is_not(None)).order_by(Story.id.desc())
+        if status is not None:
+            query = query.where(Story.status == status)
+        async with self._sessions() as session:
+            rows = (await session.execute(query)).scalars().all()
+        return [
+            StoryRow(
                 id=row.id,
                 feature_request_id=row.feature_request_id,
-                thread_id=row.thread_id,
+                thread_id=row.thread_id or "",
+                title=str(row.payload.get("title", "")),
                 status=row.status.value,
-                story=UserStory.model_validate(row.payload),
-                plane_issue_id=row.plane_issue_id,
+                points=row.points,
+                invest_passed=invest_passed(row.invest),
             )
+            for row in rows
+        ]
 
     async def start_run(self, provider: str, model: str) -> int:
         return await runs.start_run(self._sessions, GRAPH_NAME, provider, model)

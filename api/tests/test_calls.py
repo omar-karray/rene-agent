@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import Runnable, RunnableLambda
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
@@ -123,3 +123,19 @@ def test_messages_split_into_system_text_and_the_rest() -> None:
         {"role": "human", "content": '[{"type": "text", "text": "x"}]'},
         {"role": "ai", "content": "y"},
     ]
+
+
+def test_tool_calls_and_tool_answers_are_readable_in_the_log() -> None:
+    """The assistant's turns are tool calls with no text: the log shows the calls and what the tools said."""
+    _, rest = split_messages(
+        [
+            HumanMessage("Quels retours ?"),
+            AIMessage("", tool_calls=[{"name": "search_feedback", "args": {"query": "Gantt"}, "id": "c1"}]),
+            ToolMessage('<donnees_outil nom="search_feedback">{}</donnees_outil>', tool_call_id="c1"),
+        ]
+    )
+    assert rest[1] == {
+        "role": "ai",
+        "content": '[tool_calls] [{"name": "search_feedback", "args": {"query": "Gantt"}, "id": "c1"}]',
+    }
+    assert rest[2] == {"role": "tool", "content": '<donnees_outil nom="search_feedback">{}</donnees_outil>'}

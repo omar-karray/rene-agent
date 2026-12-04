@@ -14,6 +14,16 @@ caller's optional `check` (code validation against its inputs) shares that retry
 to structured output is `stream`: free text for the developer console's playground (TC.2), read by a person,
 parsed by no code.
 
+The chat assistant (T8.1, ADR-045) adds two calls, both behind the same gate and redaction:
+- `tool_turn`: the model picks one of the assistant's tools (native tool calling, `bind_tools`). Its text, if
+  any, is never shown: only the tool call is used, and the caller validates its arguments with Pydantic.
+  LM Studio ignores `tool_choice="required"` (chat probe, 2026-12-04), so none is sent.
+- `stream_structured`: the assistant's answer, a json_schema call like `structured`, streamed: it yields the
+  answer parsed so far (`Partial`) as the JSON arrives, `Retry` when an attempt is refused (schema or the
+  caller's `check`: one retry with the error fed back, as `structured`), then `Final`. Both providers take
+  the OpenAI-shaped `response_format` (LangChain's own json_schema path binds the same one).
+Neither is recorded nor replayed: a conversation is not a fixed call, so the replay provider refuses both.
+
 Spike S3 findings encoded here: thinking off for structured calls (`reasoning_effort="none"`: with
 thinking on, the JSON grammar made Gemma loop and leak its reasoning into fields), an output-token cap
 against degenerate loops, a 3 s connect timeout (an unreachable server fails fast instead of hanging
@@ -28,7 +38,7 @@ import json
 import os
 import sys
 import time
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,7 +46,8 @@ from typing import Any, Literal, TypeVar, cast, get_args
 
 import httpx
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.utils.json import parse_partial_json
 from pydantic import BaseModel, Field, SecretStr
 
 ProviderName = Literal["local", "mistral", "replay"]
@@ -157,6 +168,77 @@ class Structured[V: BaseModel]:
     output_tokens: int | None = None
 
 
+@dataclass(frozen=True)
+class ToolSpec:
+    """A tool the model may call: its name, what it is for (read by the model) and its arguments' model."""
+
+    name: str
+    description: str
+    args: type[BaseModel]
+
+    def schema(self) -> dict[str, Any]:
+        """The OpenAI tool format, which both providers' `bind_tools` accept."""
+        return {
+            "type": "function",
+            "function": {
+                "name": self.name,
+                "description": self.description,
+                "parameters": self.args.model_json_schema(),
+            },
+        }
+
+
+@dataclass(frozen=True)
+class ToolTurn:
+    """What the model answered to a tool turn: a message that may hold tool calls, plus its metrics."""
+
+    message: AIMessage
+    provider: str
+    model: str
+    seconds: float
+
+
+@dataclass(frozen=True)
+class Partial:
+    """The streamed answer parsed so far (partial JSON): fields appear and grow as the model writes."""
+
+    data: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Retry:
+    """The attempt was refused (schema or check); the next one starts from an empty answer."""
+
+    error: str
+
+
+@dataclass(frozen=True)
+class Final[V: BaseModel]:
+    result: Structured[V]
+
+
+type StreamEvent[V: BaseModel] = Partial | Retry | Final[V]
+
+
+def response_format(schema: type[BaseModel]) -> dict[str, Any]:
+    """The json_schema response format, strict, as spike S3 and the chat probe used it on LM Studio."""
+    return {
+        "type": "json_schema",
+        "json_schema": {"name": schema.__name__, "strict": True, "schema": schema.model_json_schema()},
+    }
+
+
+def _redact_values(value: Any, redactor: Redactor) -> Any:
+    """Every string inside tool-call arguments, redacted; the structure kept."""
+    if isinstance(value, str):
+        return redactor(value)
+    if isinstance(value, dict):
+        return {k: _redact_values(v, redactor) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact_values(v, redactor) for v in value]
+    return value
+
+
 def needs_redactor(config: ProviderConfig, redactor: Redactor | None) -> bool:
     """Hard rule 12, in one place: a cloud provider gets no client without a PII redactor (TT.1)."""
     return config.cloud and redactor is None
@@ -183,10 +265,30 @@ class LLMClient:
             self._model = chat_model(self.config)
         return self._model
 
+    @property
+    def busy(self) -> bool:
+        """Every slot of the gate is taken: a call now would wait (the chat says it is queued)."""
+        return self._gate.locked()
+
     def _redact(self, message: BaseMessage) -> BaseMessage:
-        if self._redactor is None or not isinstance(message.content, str):
+        """String content and tool-call arguments go through the redactor (hard rule 12). The provider's raw
+        copy of the tool calls (`additional_kwargs`) is dropped, so only the redacted one can be sent."""
+        if self._redactor is None:
             return message
-        return message.model_copy(update={"content": self._redactor(message.content)})
+        update: dict[str, Any] = {}
+        if isinstance(message.content, str):
+            update["content"] = self._redactor(message.content)
+        if isinstance(message, AIMessage) and message.tool_calls:
+            update["tool_calls"] = [
+                {**call, "args": _redact_values(call["args"], self._redactor)} for call in message.tool_calls
+            ]
+            update["additional_kwargs"] = {
+                k: v for k, v in message.additional_kwargs.items() if k != "tool_calls"
+            }
+        return message.model_copy(update=update) if update else message
+
+    def _unavailable(self, e: Exception) -> LLMUnavailable:
+        return LLMUnavailable(f"{self.config.name}: {type(e).__name__}: {str(e)[:300]}")
 
     async def structured(
         self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None
@@ -239,6 +341,71 @@ class LLMClient:
                         yield chunk.content
             except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
                 raise LLMUnavailable(f"{self.config.name}: {type(e).__name__}: {str(e)[:300]}") from e
+
+    async def tool_turn(self, messages: Sequence[BaseMessage], tools: Sequence[ToolSpec]) -> ToolTurn:
+        """One model turn with the tools bound: the answer may hold tool calls (validated by the caller)."""
+        history = [self._redact(m) for m in messages]
+        bound = self.model.bind_tools([t.schema() for t in tools])
+        t0 = time.monotonic()
+        async with self._gate:
+            try:
+                out = await bound.ainvoke(history)
+            except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
+                raise self._unavailable(e) from e
+        if not isinstance(out, AIMessage):
+            raise LLMOutputError(f"{self.config.name}: a tool turn answered {type(out).__name__}")
+        return ToolTurn(
+            message=out, provider=self.config.name, model=self.config.model, seconds=time.monotonic() - t0
+        )
+
+    async def stream_structured(
+        self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None
+    ) -> AsyncGenerator[StreamEvent[T]]:
+        """`structured`, streamed: `Partial` as the JSON grows, `Retry` when the first attempt is refused
+        (its error fed back, as `structured` does), then `Final`; `LLMOutputError` after a refused retry.
+        Consumers close the iterator (`contextlib.aclosing`), so a stopped stream frees the gate at once."""
+        history = [self._redact(m) for m in messages]
+        bound = self.model.bind(response_format=response_format(schema))
+        error = ""
+        t0 = time.monotonic()
+        async with self._gate:
+            for attempt in (1, 2):
+                text = ""
+                last: dict[str, Any] | None = None
+                try:
+                    async for chunk in bound.astream(history):
+                        if not (isinstance(chunk.content, str) and chunk.content):
+                            continue
+                        text += chunk.content
+                        try:
+                            partial = parse_partial_json(text)
+                        except ValueError:  # not an object yet (leading whitespace, a cut escape)
+                            continue
+                        if isinstance(partial, dict) and partial != last:
+                            last = partial
+                            yield Partial(partial)
+                except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
+                    raise self._unavailable(e) from e
+                try:
+                    parsed = schema.model_validate_json(text)
+                    value = parsed if check is None else check(parsed)
+                except ValueError as e:  # pydantic's ValidationError is a ValueError too
+                    error = str(e)[:500] or "empty output"
+                    if attempt == 1:
+                        yield Retry(error)
+                    history = [*history, HumanMessage(RETRY_PROMPT.format(error=error))]
+                    continue
+                yield Final(
+                    Structured(
+                        value=value,
+                        provider=self.config.name,
+                        model=self.config.model,
+                        attempts=attempt,
+                        seconds=time.monotonic() - t0,
+                    )
+                )
+                return
+        raise LLMOutputError(f"{self.config.name}: invalid structured output after one retry: {error}")
 
 
 class ReplayStore:
@@ -390,13 +557,39 @@ class LLMRouter:
             raise LLMUnavailable("replay holds recorded structured answers only: switch to a model to chat")
         return self.client(self.active).stream(messages)
 
+    def _conversing(self) -> LLMClient:
+        """The active client for the assistant's calls: replay holds fixed structured answers, not turns."""
+        if self.active == "replay":
+            raise LLMUnavailable("replay holds recorded structured answers only: switch to a model to chat")
+        return self.client(self.active)
+
+    @property
+    def busy(self) -> bool:
+        """The active provider's gate is full: a call now would wait for another one to end."""
+        return self.active != "replay" and self.client(self.active).busy
+
+    async def tool_turn(self, messages: Sequence[BaseMessage], tools: Sequence[ToolSpec]) -> ToolTurn:
+        """A tool turn on the active provider (the chat assistant). Replay refuses it."""
+        return await self._conversing().tool_turn(messages, tools)
+
+    def stream_structured(
+        self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None
+    ) -> AsyncGenerator[StreamEvent[T]]:
+        """A streamed structured call on the active provider (the chat's answer). Replay refuses it before
+        any token."""
+        return self._conversing().stream_structured(schema, messages, check=check)
+
     async def health(self) -> dict[str, Any]:
         checks = await asyncio.gather(
             *(check_health(c, transport=self._transport) for c in self.configs.values())
         )
         return {
             "active": self.active,
-            "providers": [asdict(h) for h in checks],
+            # `locked`: a cloud provider refused until PII redaction exists (TT.1), whatever its health
+            "providers": [
+                {**asdict(h), "locked": self.locked(name)}
+                for name, h in zip(self.configs, checks, strict=True)
+            ],
             "replay": {"recordings": self.replay.count(), "recording": self.record},
         }
 

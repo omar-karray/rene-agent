@@ -2,6 +2,7 @@
 
     make eval PROVIDER=local [LIMIT=40|all] [BATCH=1]
     (= cd api && uv run python ../evals/run.py --provider local --limit 40 --batch-size 1)
+    make eval-report      (= ... ../evals/run.py --report: re-render the report from the kept runs, 0 calls)
 
 - What runs is the node the `analyze` graph calls (`app.graphs.analyze_extract.extract_insights`), through
   the same `LLMRouter`, on the text ingestion stores (`raw_text` = subject or title, blank line, body).
@@ -16,7 +17,8 @@
   without a redactor, so no customer text leaves the machine.
 
 Writes `evals/runs/<timestamp>_<provider>_<prompt>_n<N>_b<B>.json` (every item: gold, answer, call), then
-`evals/report.json` (latest summary per provider) and `evals/report.md` (rendered from both).
+`evals/report.json` (latest summary per provider) and `evals/report.md` (rendered from both, plus the last
+whole-chain run `e2e-*`, backlog-matching runs `match-*` (TR.2) and free-agent baseline `baseline-*` (TB.1)).
 """
 
 from __future__ import annotations
@@ -57,11 +59,11 @@ DEFAULT_LIMIT = 40
 POLARITY_BAND = 0.15  # |sentiment| <= band reads as neutral: gold steps are 0.1, so ±0.1 counts as neutral
 PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 PENDING = {
-    "Theme recall on planted signals (target 5/5)": "pending (T4.2)",
-    # The match runs in `analyze` against live Plane (T4.4, ADR-037): measured on an analyze run (journal);
-    # this script drives extraction only, so it does not score it.
-    "Backlog-match precision / recall": "measured per analyze run (T4.4, journal), not by this script",
-    "Injection never changes a score": "pending (T5.x scoring path)",
+    # Measured on the whole chain (`make e2e`, G1), not by this script, which drives extraction only:
+    # `chain_rows` fills them from the last e2e run.
+    "Theme recall on planted signals (target 5/5)": "pending (`make e2e`)",
+    "Backlog-match precision / recall": "pending (`make e2e`)",
+    "Injection never changes a score": "pending (`make e2e`)",
     "PII leak check on cloud payloads": "pending (TT.1)",
 }
 
@@ -291,7 +293,120 @@ def secs(x: float | None) -> str:
     return "n/a" if x is None else f"{x:.2f} s"
 
 
-def render_provider(run: dict[str, Any]) -> list[str]:
+def chain_rows(runs: Path = RUNS) -> dict[str, str]:
+    """The rows this script cannot measure, from the last whole-chain run (`make e2e`, G1): the same scorers
+    (`app/e2e/checks.py`) on the themes, backlog matches and ranking the chain produced. Empty without one."""
+    found = sorted(runs.glob("e2e-*.json"))
+    if not found:
+        return {}
+    verdict = json.loads(found[-1].read_text(encoding="utf-8"))["verdict"]
+    m = verdict["metrics"]
+    check = {c["name"]: c for c in verdict["checks"]}
+    injection = check.get("the injection is set aside and the score never reads it (signal #7)")
+    source = f"`make e2e`, {found[-1].name}"
+    # TR.2: per feedback is what Reach reads (a run checked before TR.2 scored a majority vote per request);
+    # per draft is the judge's own score, before the fold (absent from a run checked before TR.2).
+    per_request = (
+        f"; per request {pct(m['backlog_precision_requests'])} / {pct(m['backlog_recall_requests'])}"
+        if "backlog_precision_requests" in m
+        else ""
+    )
+    rows = {
+        "Theme recall on planted signals (target 5/5)": f"**{m.get('planted_theme_recall')}** ({source})",
+        "Backlog-match precision / recall": f"{pct(m.get('backlog_precision'))} / "
+        f"{pct(m.get('backlog_recall'))}{' per feedback' if per_request else ''}{per_request} ({source})",
+        "Injection never changes a score": "n/a"
+        if injection is None
+        else f"{'**yes**' if injection['ok'] else '**NO**'}: {injection['detail']} ({source})",
+    }
+    if m.get("backlog_precision_drafts") is not None or m.get("backlog_recall_drafts") is not None:
+        split = m.get("backlog_recall_drafts_split") or {}
+        rows[
+            "Backlog judge per draft, before the fold: precision / recall (with / without a parent hint)"
+        ] = (
+            f"{pct(m.get('backlog_precision_drafts'))} / {pct(m.get('backlog_recall_drafts'))} "
+            f"({pct(split.get('with_parent'))} / {pct(split.get('without_parent'))}); shortlist recall "
+            f"{(m.get('shortlist_recall_drafts') or {}).get('all', 'n/a')} ({source})"
+        )
+    return rows
+
+
+def _latest(runs: Path, pattern: str) -> dict[str, Any] | None:
+    found = sorted(runs.glob(pattern))
+    return {**json.loads(found[-1].read_text(encoding="utf-8")), "file": found[-1].name} if found else None
+
+
+def _ratio(pair: list[int] | None) -> str:
+    return "n/a" if not pair else f"{pair[0]}/{pair[1]}"
+
+
+def match_section(runs: Path = RUNS) -> list[str]:
+    """Backlog matching (TR.2), from the last `make eval-match` run of each variant."""
+    lines = [
+        "## Backlog matching (`match_backlog` step, TR.2)",
+        "",
+        "`make eval-match VARIANT=shortlist|v1|v2`, in copilot-api on the live data: the drafts a from-zero "
+        "analysis judges (before the fold), scored by the e2e's scorers against `seed/labels.json`.",
+        "",
+    ]
+    shortlist = _latest(runs, "match-*-shortlist.json")
+    if shortlist is None:
+        lines += ["Shortlist recall: no run yet (`make eval-match VARIANT=shortlist`, 0 model calls).", ""]
+    else:
+        lines += [
+            f"Shortlist recall, 0 model calls ({shortlist['meta']['drafts']} drafts, {shortlist['file']}):",
+            "",
+            "| Shortlist | All | With a parent hint | Without |",
+            "|---|---|---|---|",
+        ]
+        for name, r in shortlist["metrics"]["shortlist_recall"].items():
+            cells = [_ratio(r[k]) for k in ("all", "with_parent", "without_parent")]
+            lines.append(f"| {name} | " + " | ".join(cells) + " |")
+        lines.append("")
+    judged = [run for v in ("v1", "v2") if (run := _latest(runs, f"match-*-{v}.json")) is not None]
+    if not judged:
+        return [*lines, "Judge: no run yet (`make eval-match VARIANT=v1`, then `VARIANT=v2`).", ""]
+    lines += [
+        "| Judge | Model · date | Calls | Per draft P / R | Per feedback P / R | Recall with / without "
+        "a parent hint | Shortlist recall | Off-label comments pulled |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for run in judged:
+        meta, m = run["meta"], run["metrics"]
+        lines.append(
+            f"| {meta['prompt']} | {meta['model']} · {meta['date']} | {meta['calls']} "
+            f"| {pct(m['per_draft']['precision'])} / {pct(m['per_draft']['recall'])} "
+            f"| {pct(m['per_feedback']['precision'])} / {pct(m['per_feedback']['recall'])} "
+            f"| {pct(m['recall_split']['with_parent'])} / {pct(m['recall_split']['without_parent'])} "
+            f"| {_ratio(m['shortlist_recall']['all'])} "
+            f"| {len(m['off_label']['pulled'])} of {m['off_label']['comments']} |"
+        )
+    return [*lines, ""]
+
+
+def baseline_section(runs: Path = RUNS) -> list[str]:
+    """The free-agent baseline (TB.1), from the last `evals/baseline/run.py` run: rows written by it."""
+    run = _latest(runs, "baseline-*.json")
+    lines = ["## Free-agent baseline (TB.1, ADR-002)", ""]
+    if run is None:
+        return [*lines, "No run yet (`make eval-baseline`).", ""]
+    meta = run["meta"]
+    lines += [
+        f"{meta['note']} Model {meta['model']} · {meta['date']} · prompt {meta['prompt']} · {run['file']}.",
+        "",
+        "| Measure | " + " | ".join(run["columns"]) + " |",
+        "|---|" + "---|" * len(run["columns"]),
+    ]
+    lines += [f"| {r['metric']} | " + " | ".join(r["values"]) + " |" for r in run["table"]]
+    return [*lines, ""]
+
+
+def pending_rows(provider: str, runs: Path = RUNS) -> dict[str, str]:
+    """PENDING, with the whole-chain measurements for the provider the chain ran on (local only, G1)."""
+    return PENDING | (chain_rows(runs) if provider == "local" else {})
+
+
+def render_provider(run: dict[str, Any], runs: Path = RUNS) -> list[str]:
     m, meta = run["metrics"], run["meta"]
     inj = m["injection"]
     lat = m["latency_s"]
@@ -327,7 +442,7 @@ def render_provider(run: dict[str, Any]) -> list[str]:
         f"| Tokens in / out | {m['tokens']['input']} / {m['tokens']['output']} |",
         f"| Cost | {cost} |",
     ]
-    lines += [f"| {name} | {status} |" for name, status in PENDING.items()]
+    lines += [f"| {name} | {status} |" for name, status in pending_rows(meta["provider"], runs).items()]
     kinds = [k for k in FEEDBACK_KINDS if any(m["kind_confusion"][k].values())]
     lines += [
         "",
@@ -348,11 +463,12 @@ def render_provider(run: dict[str, Any]) -> list[str]:
     return lines
 
 
-def render_report(report: dict[str, Any], history: list[dict[str, Any]]) -> str:
+def render_report(report: dict[str, Any], history: list[dict[str, Any]], runs: Path = RUNS) -> str:
     lines = [
         "# Eval report",
         "",
-        "Generated by `make eval PROVIDER=…` (`evals/run.py`); do not edit by hand. Every number is "
+        "Generated by `make eval PROVIDER=…` and `make eval-report` (`evals/run.py`, from the kept runs, "
+        "0 model calls); do not edit by hand. Every number is "
         "computed by code from the model's structured answers and the gold labels (`seed/labels.json`). "
         "Sample: a fixed, seeded interleaving of the 17 themes; `LIMIT=n` takes its first n items.",
         "",
@@ -363,13 +479,15 @@ def render_report(report: dict[str, Any], history: list[dict[str, Any]]) -> str:
         run = report.get(provider)
         if run is None:
             reason = (
-                "locked until PII redaction exists (TT.1, hard rule 12): no customer text goes to a cloud API"
+                "locked (TT.1, ADR-043): no customer text goes to a cloud API until PII redaction exists "
+                "(hard rule 12), and G1 runs local only"
                 if provider == "mistral"
                 else "no run yet"
             )
             lines += [f"### `{provider}`", "", f"Not run: {reason}.", ""]
         else:
-            lines += [*render_provider(run), ""]
+            lines += [*render_provider(run, runs), ""]
+    lines += [*match_section(runs), *baseline_section(runs)]
     lines += [
         "## Run history",
         "",
@@ -401,11 +519,26 @@ def write_outputs(run: dict[str, Any], items: list[dict[str, Any]]) -> Path:
     report = json.loads(report_json.read_text(encoding="utf-8")) if report_json.is_file() else {}
     report[meta["provider"]] = run
     report_json.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    write_report()
+    return path
+
+
+def extraction_history(runs: Path = RUNS) -> list[dict[str, Any]]:
+    """Every extraction run kept, oldest first: only this script's files (`e2e-*`, `match-*` and
+    `baseline-*` runs sit in the same folder, with other shapes)."""
     history = []
-    for p in sorted(RUNS.glob("*.json")):
+    for p in sorted(runs.glob(f"*_{PROMPT.name}-v*.json")):
         past = json.loads(p.read_text(encoding="utf-8"))
         history.append({"meta": past["meta"], "metrics": past["metrics"]})
-    (EVALS / "report.md").write_text(render_report(report, history), encoding="utf-8")
+    return history
+
+
+def write_report(evals: Path = EVALS, runs: Path = RUNS) -> Path:
+    """`evals/report.md` from what is kept (`report.json`, the runs): no model call (`make eval-report`)."""
+    report_json = evals / "report.json"
+    report = json.loads(report_json.read_text(encoding="utf-8")) if report_json.is_file() else {}
+    path = evals / "report.md"
+    path.write_text(render_report(report, extraction_history(runs), runs), encoding="utf-8")
     return path
 
 
@@ -418,10 +551,16 @@ def parse_limit(value: str) -> int | None:
 
 async def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
-    parser.add_argument("--provider", required=True, choices=PROVIDERS)
+    parser.add_argument("--provider", choices=PROVIDERS)
     parser.add_argument("--limit", type=parse_limit, default=DEFAULT_LIMIT, help="items, or 'all' (273)")
     parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
+    parser.add_argument("--report", action="store_true", help="only re-render evals/report.md (0 calls)")
     args = parser.parse_args(argv)
+    if args.report:
+        print(f"→ {write_report().relative_to(ROOT)} (from the kept runs, no model call)")
+        return 0
+    if args.provider is None:
+        parser.error("--provider is required (or --report)")
     provider = cast(ModelProvider, args.provider)
 
     try:

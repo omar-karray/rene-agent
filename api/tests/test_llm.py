@@ -1,6 +1,8 @@
 """LLM provider layer (app/core/llm.py): offline, on scripted fake models (hard rules 2, 3, 7, 12)."""
 
 import asyncio
+import contextlib
+import itertools
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -10,23 +12,28 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel
 
 from app.core.llm import (
     CloudRedactionRequired,
+    Final,
     LLMClient,
     LLMOutputError,
     LLMRouter,
     LLMUnavailable,
+    Partial,
     ProviderConfig,
     ReplayStore,
+    Retry,
+    ToolSpec,
     chat_model,
     check_health,
 )
 from app.llm_routes import get_llm_router
 from app.main import app
+from tests.fakes import ScriptedToolModel, tool_call
 
 pytestmark = pytest.mark.anyio
 
@@ -331,6 +338,9 @@ def test_endpoints_report_health_and_switch_provider(tmp_path: Path) -> None:
         "local": "ok",
         "mistral": "misconfigured",
     }
+    # the cloud provider is refused until PII redaction (TT.1): health says so, so Réglages never shows it
+    # as usable even when its API answers
+    assert {p["provider"]: p["locked"] for p in health["providers"]} == {"local": False, "mistral": True}
     assert switched.json() == {"active": "replay"}
     assert cloud.status_code == 409
     assert unknown.status_code == 422
@@ -340,3 +350,170 @@ def test_mistral_model_is_built_with_the_same_guards() -> None:
     model: Any = chat_model(ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"}))
 
     assert (model.model, model.max_retries, model.max_tokens) == ("mistral-medium-2604", 0, 2000)
+
+
+# ── the assistant's calls: tool turns and streamed structured answers (T8.1) ─────
+
+
+class Search(BaseModel):
+    query: str
+
+
+class Reply(BaseModel):
+    reponse: str
+    refs: list[int]
+
+
+SEARCH = ToolSpec("search_feedback", "Cherche des retours.", Search)
+
+
+def tool_client(
+    script: list[Any], *, cloud: bool = False, concurrency: int = 1
+) -> tuple[LLMClient, ScriptedToolModel]:
+    model = ScriptedToolModel(script=script)
+    if cloud:
+        config = ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"})
+        redactor: Callable[[str], str] | None = lambda s: s.replace("Jeanne", "<PERSON_1>")  # noqa: E731
+    else:
+        env = {**LOCAL_ENV, "LLM_LOCAL_CONCURRENCY": str(concurrency)}
+        config, redactor = ProviderConfig.from_env("local", env), None
+    return LLMClient(config, model, redactor=redactor), model
+
+
+async def collect(stream: Any) -> list[Any]:
+    return [event async for event in stream]
+
+
+async def test_a_tool_turn_binds_the_tools_and_returns_the_call() -> None:
+    client, model = tool_client([tool_call("search_feedback", query="Gantt")])
+
+    turn = await client.tool_turn(MESSAGES, [SEARCH])
+
+    assert turn.message.tool_calls[0]["name"] == "search_feedback"
+    assert turn.message.tool_calls[0]["args"] == {"query": "Gantt"}
+    assert (turn.provider, turn.model) == ("local", LOCAL_ENV["LMSTUDIO_MODEL"])
+    bound = model.tools[0][0]["function"]
+    assert bound["name"] == "search_feedback"
+    assert bound["parameters"]["properties"]["query"]["type"] == "string"
+    assert model.tool_kwargs == [{}]  # no tool_choice: LM Studio ignores "required" (chat probe)
+
+
+async def test_a_tool_turn_maps_a_provider_failure_to_unavailable() -> None:
+    client, _ = tool_client([httpx.ConnectError("refused")])
+
+    with pytest.raises(LLMUnavailable, match="ConnectError"):
+        await client.tool_turn(MESSAGES, [SEARCH])
+
+
+async def test_tool_turns_and_streams_wait_at_the_same_gate() -> None:
+    class Slow(ScriptedToolModel):
+        active: int = 0
+        peak: int = 0
+
+        async def _agenerate(self, *args: Any, **kwargs: Any) -> Any:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            await asyncio.sleep(0.02)
+            self.active -= 1
+            return self._generate(*args, **kwargs)
+
+    model = Slow(script=[tool_call("search_feedback", query="a"), tool_call("search_feedback", query="b")])
+    client = LLMClient(ProviderConfig.from_env("local", LOCAL_ENV), model)
+
+    first = asyncio.create_task(client.tool_turn(MESSAGES, [SEARCH]))
+    await asyncio.sleep(0.005)
+    assert client.busy  # a second call would wait: the chat says it is queued
+    await asyncio.gather(first, client.tool_turn(MESSAGES, [SEARCH]))
+
+    assert model.peak == 1
+    assert not client.busy
+
+
+async def test_a_cloud_tool_turn_redacts_contents_and_tool_call_arguments() -> None:
+    client, model = tool_client([tool_call("search_feedback", query="ok")], cloud=True)
+    history = [
+        *MESSAGES,
+        AIMessage("", tool_calls=[{"name": "search_feedback", "args": {"query": "Jeanne"}, "id": "c1"}]),
+        ToolMessage("<donnees_outil>Jeanne écrit…</donnees_outil>", tool_call_id="c1"),
+    ]
+
+    await client.tool_turn(history, [SEARCH])
+
+    sent = model.seen[0]
+    assert "Jeanne" not in repr(sent)
+    assert sent[2].tool_calls[0]["args"] == {"query": "<PERSON_1>"}  # type: ignore[attr-defined]
+    assert "<PERSON_1>" in str(sent[3].content)
+
+
+async def test_replay_refuses_the_assistant_calls_before_any_model() -> None:
+    router = LLMRouter({**LOCAL_ENV, "LLM_PROVIDER": "replay"})
+
+    with pytest.raises(LLMUnavailable, match="replay"):
+        await router.tool_turn(MESSAGES, [SEARCH])
+    with pytest.raises(LLMUnavailable, match="replay"):
+        router.stream_structured(Reply, MESSAGES)
+    assert not router.busy
+
+
+async def test_a_streamed_answer_grows_then_ends_validated() -> None:
+    client, model = tool_client([AIMessage('{"reponse": "Trois retours sur le Gantt.", "refs": [12, 14]}')])
+
+    events = await collect(client.stream_structured(Reply, MESSAGES))
+
+    partials = [e.data.get("reponse") for e in events if isinstance(e, Partial)]
+    assert len(partials) > 3  # it streamed in pieces
+    texts = [p for p in partials if p]
+    assert all(b.startswith(a) for a, b in itertools.pairwise(texts))  # each one extends the last
+    final = events[-1]
+    assert isinstance(final, Final)
+    assert final.result.value == Reply(reponse="Trois retours sur le Gantt.", refs=[12, 14])
+    assert final.result.attempts == 1
+    assert model.streamed[0]["response_format"]["json_schema"]["name"] == "Reply"
+    assert model.streamed[0]["response_format"]["json_schema"]["strict"] is True
+
+
+async def test_a_refused_streamed_answer_is_retried_once_with_the_reason() -> None:
+    client, model = tool_client(
+        [
+            AIMessage('{"reponse": "Il y a 99 retours.", "refs": [1]}'),
+            AIMessage('{"reponse": "Ok.", "refs": []}'),
+        ]
+    )
+
+    def check(value: Reply) -> Reply:
+        if "99" in value.reponse:
+            raise ValueError("chiffre absent des outils : 99")
+        return value
+
+    events = await collect(client.stream_structured(Reply, MESSAGES, check=check))
+
+    retries = [e for e in events if isinstance(e, Retry)]
+    assert [r.error for r in retries] == ["chiffre absent des outils : 99"]
+    final = events[-1]
+    assert isinstance(final, Final) and final.result.attempts == 2
+    assert "chiffre absent des outils : 99" in str(model.seen[1][-1].content)  # the reason fed back
+
+
+async def test_two_refused_streamed_answers_raise_output_error() -> None:
+    client, _ = tool_client([AIMessage("pas du JSON"), AIMessage('{"reponse": 3}')])
+
+    with pytest.raises(LLMOutputError):
+        await collect(client.stream_structured(Reply, MESSAGES))
+
+
+async def test_a_streamed_answer_maps_a_provider_failure_to_unavailable() -> None:
+    client, _ = tool_client([httpx.ReadTimeout("slow")])
+
+    with pytest.raises(LLMUnavailable, match="ReadTimeout"):
+        await collect(client.stream_structured(Reply, MESSAGES))
+
+
+async def test_a_closed_stream_frees_the_gate_at_once() -> None:
+    client, _ = tool_client([AIMessage('{"reponse": "' + "mot " * 50 + '", "refs": []}')])
+
+    async with contextlib.aclosing(client.stream_structured(Reply, MESSAGES)) as stream:
+        async for _ in stream:
+            assert client.busy
+            break
+
+    assert not client.busy

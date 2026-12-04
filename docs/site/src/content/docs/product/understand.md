@@ -5,7 +5,8 @@ description: "Block 1 (under construction): collect feedback from the four chann
 
 :::note[Under construction]
 **Collection**, **extraction**, **themes** (kept stable as new feedback arrives), **rising themes**, **feature
-requests** and **bug triage** are built and measured (sections below). Still to come: tracking how long a bug stays
+requests** with backlog matching, **bug triage** and the **signal simulator** for the live demo are built and
+measured (sections below). Still to come: tracking how long a bug stays
 open. This page is rewritten as things are built, with what actually exists and the measurements obtained.
 :::
 
@@ -176,15 +177,29 @@ For each theme, code counts its feedback from the last 14 days and from the 14 d
   theme. A theme made mostly of bugs becomes a bug request: it never enters the ranking and gets a severity
   instead ([bug triage](#bug-triage-built)). A need that fits no theme (the sales e-mail about Microsoft Teams) becomes a
   request of its own, so a single voice is never lost.
-- **Is it already in the backlog? Two steps.** Code keeps the three Plane work items whose titles are closest to the
-  request (similarity ≥ 0.60); the model then says which one answers the same need, or none. Code refuses an answer
-  that points to an item it did not show. Similarity alone is not enough: the delivered PNG export is closer to the
-  Gantt PDF request (0.83) than the Slack ticket is to the Slack duplicates (0.69).
-- **The PO sees why**: each request keeps the shortlist, the similarities and the model's reason.
-- **Measured** on the local model (17 requests, 51 s): the 11 themes all get the right answer, 6 linked to the right
-  work item and 5 kept new (Gantt PDF, SSO, GitLab, EU hosting, Android), with no wrong link. Four small requests
-  of one or two feedback items were kept new where the labels expected a link: when in doubt, the model says « new »,
-  because a wrong link would hide a need from the PO.
+- **Is it already in the backlog? Code shows, the model judges, code decides.**
+  - **Code shows** the five Plane work items whose titles are closest to the request (similarity ≥ 0.60), plus up
+    to two tickets the request's comments are posted under, each with a hint counted by code: « 3 des 4 retours de
+    cette demande sont des commentaires sous ce ticket » (*3 of this request's 4 feedback items are comments under
+    this ticket*). A hint, never a match.
+  - **The model judges** every ticket shown, with a reason and one relation: same need (`meme_besoin`), covers it
+    (`couvre`), partly (`partiel`), a neighbour (`voisin`), different (`different`).
+  - **Code decides**: the single « same need », otherwise the single « covers »; a tie or nothing means a new
+    request, left to the PO. Code refuses a ticket it did not show.
+- **Why it is built this way.** Similarity alone is not enough: the delivered PNG export is closer to the Gantt PDF
+  request (0.83) than the Slack ticket is to the Slack duplicates (0.69). The first version showed only the top
+  three titles; its misses were one-voice comment replies, whose meaning lives in the ticket they answer. The parent
+  ticket is now always shown.
+- **The PO sees why**: each request keeps the tickets shown, their similarities, the relation and the reason for
+  each.
+- **Measured** on the local model, against the dataset's labels (details on
+  [Evaluations](/foundations/evaluations/#backlog-matching-version-1-against-version-2)): the right ticket is among
+  those shown for 13 requests of 13 (10 of 13 with the top three alone); no wrong link (precision 1.0), 8 of 13
+  links found, for both versions; counted per feedback item, precision 0.99 and recall 0.95; none of 12 comments
+  under the wrong ticket pulled into a link. The new version costs 18 calls and 66 s, against 15 calls and 24 s.
+  It is kept because the right ticket is always shown and every ticket gets a reason the PO can read. The five
+  single feedback items the model still calls « new » are the next lever: when in doubt, it says « new », because
+  a wrong link would hide a need from the PO.
 
 ## Bug triage (built)
 
@@ -252,6 +267,33 @@ At the demo clock (December 4, 2026, 09:00 Paris time), on the running stack:
 - **The PO cannot override a severity.**
 - **How long a bug stays open** is not tracked yet: the semester's key result « Zéro incident de notification mobile
   ouvert plus de 7 jours » (*zero mobile notification incident open for more than 7 days*) comes later.
+
+## « Injecter un signal »: customers writing live (built)
+
+A live demo needs feedback arriving while the jury watches. The Insights screen has an « Injecter un signal »
+(*Inject a signal*) button: a **simulator plays fictional customers**, then PO Copilot collects and analyses what they
+wrote, like any other feedback. The simulator stands in for the customers, never for the agent.
+
+- **What it writes**: one hand-written signal, customers asking for an **offline mode** on mobile: 8 tickets in
+  Plane's Intake queue and 4 in-app comments, from 4 accounts, dated a few minutes before the demo clock. They go
+  through the same doors as the seeded data (the relay line on a ticket, the widget's file in storage), tagged as a
+  simulation in Plane.
+- **What it never writes**: no project, work item, comment, label, e-mail or database row; a test on a recorded
+  Plane refuses any other write. The agent's own writes to Plane still go only through a story the PO approves.
+- **Said plainly**: the button and its dialog carry a « Simulation » badge, the dialog lists what will be written
+  and by which accounts, and the route can be switched off (`SIMULATE_ENABLED=false`).
+- **Idempotent**: every item has a fixed key; a second click writes nothing (« déjà en place », *already there*).
+  `make demo-reset` takes all of it back; a bake is never made after an injection.
+- **One live panel**: the click chains writing, collection and analysis, step by step, in the same run panel as
+  Prioritization; a page reloaded mid-run picks the run up again (`GET /ingest/run`, `GET /analysis/run`). The new
+  theme is outlined « Nouveau thème » (*New theme*).
+
+**Measured** live, on the running stack: 12 written (8 Intake, 4 in-app); collection 12 new (316 → 328 feedback
+items); analysis in 53 s with 14 model calls (12 extractions, 1 theme name, 1 request write-up); **one new theme**,
+« Mode hors ligne et synchronisation automatique » (*Offline mode and automatic sync*), holding all 12 items and
+rising at 12 against 0; the Android theme untouched; no backlog ticket close enough to judge. A second click wrote
+0, and `make demo-reset` brought back 316 feedback items and 16 themes. To watch, not tuned: the model read 3 of the
+12 offline texts as bugs; all 12 still formed one theme.
 
 ## What is planned
 

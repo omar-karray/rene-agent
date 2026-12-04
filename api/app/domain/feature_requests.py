@@ -17,16 +17,17 @@ What a feature request is (ADR-037):
   `evidence.feedback_id` unique constraint, migration 0008); a theme's new members are added to its request.
   A re-run with nothing new gathers nothing.
 
-Backlog matching starts here too: `shortlist` keeps the work items closest to a request's evidence, above a
-floor; the judge (`graphs/feature_match.py`) only ever chooses among them.
+Backlog matching starts and ends here too (TR.2): `candidates` keeps the work items closest to a request's
+evidence, above a floor, plus the ones its comments sit under (the parent hint, counted by `comments_under`);
+the judge (`graphs/feature_match.py`) says how each relates to the need; `decide` names the match.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Literal
+from typing import Literal, get_args
 
 import numpy as np
 
@@ -50,10 +51,23 @@ DUPLICATE_SIMILARITY = 0.80
 # Backlog shortlist (measured, journal T4.4): on every theme of the dataset the expected work item is the
 # closest one by evidence centroid vs work-item title (the lowest at cosine 0.69, Slack duplicates vs BL-06);
 # but so are wrong ones (Gantt PDF vs the done PNG export at 0.83, GitLab vs GitHub at 0.78): no threshold
-# separates them, hence a judge. Three items leave the judge a real choice; below 0.60 nothing is shown and
-# the request is new without a call (the Android bug at 0.53, EU hosting at 0.52).
-SHORTLIST_SIZE = 3
+# separates them, hence a judge. Below 0.60 nothing is shown and the request is new without a call (the
+# Android bug at 0.53, EU hosting at 0.52).
+# v2 (TR.2): five items, not three. G1's misses were thread replies (« Pareil chez nous ») whose one or two
+# items sit far from any title; a wider shortlist costs no call (one per request either way), only reading.
+SHORTLIST_SIZE = 5
 SHORTLIST_FLOOR = 0.60
+# The parent hint (TR.2, owner decision): a comment sits under a work item, so that item is shown to the judge
+# whatever its similarity, with the count of the request's items that are comments under it. A hint, never a
+# match: 17 seed comments sit under a ticket that is NOT their need (the Gantt PDF ones under the PNG export).
+# Two parents at most: a request's comments sit under one ticket, rarely two; past that it is noise.
+PARENT_LIMIT = 2
+
+# What the judge says of each ticket it was shown (`prompts/match_backlog.md` v2); code decides from it.
+Relation = Literal["meme_besoin", "couvre", "partiel", "voisin", "different"]
+RELATIONS: tuple[Relation, ...] = get_args(Relation)
+# Relations that make a match, in precedence order (owner decision: a ticket that covers the need counts).
+MATCHING: tuple[Relation, ...] = ("meme_besoin", "couvre")
 
 
 @dataclass(frozen=True)
@@ -66,6 +80,9 @@ class Voice:
     quote: str  # the extraction's verbatim key quote: what the evidence row shows the PO
     vector: Vector
     suspicious: bool
+    comment_ref: str | None = (
+        None  # a Plane comment: its id (`source_ref`), to find the work item it is under
+    )
 
 
 @dataclass(frozen=True)
@@ -215,11 +232,68 @@ def shortlist(
 ) -> list[tuple[int, float]]:
     """The `size` items most similar to `center` with a cosine of at least `floor`, as (index, similarity),
     best first (ties: lower index)."""
+    scores = _similarities(center, items)
+    ranked = sorted(enumerate(scores), key=lambda pair: (-pair[1], pair[0]))
+    return [(i, s) for i, s in ranked[:size] if s >= floor]
+
+
+def _similarities(center: Vector, items: Sequence[Vector]) -> list[float]:
+    """Cosine of each item to `center`, rounded as stored and shown."""
     if not items:
         return []
     scores = similarity(np.asarray(items, dtype=np.float64), np.asarray(center, dtype=np.float64))
-    ranked = sorted(enumerate(scores.tolist()), key=lambda pair: (-pair[1], pair[0]))
-    return [(i, round(s, 4)) for i, s in ranked[:size] if s >= floor]
+    return [round(s, 4) for s in scores.tolist()]
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A work item shown to the judge, by its index in the backlog."""
+
+    index: int
+    similarity: float
+    under: int = 0  # the request's items that are comments under this work item: the parent hint (0: none)
+    hinted: bool = False  # shown only for the hint (below the floor, or past the shortlist's size)
+
+
+def comments_under(comment_refs: Iterable[str | None], items: Sequence[Collection[str]]) -> dict[int, int]:
+    """Per work item (index), how many of these comments sit under it; items with none are left out.
+    `items[i]` holds the comment ids under work item i (`BacklogItem.comment_ids`)."""
+    refs = [r for r in comment_refs if r is not None]
+    counts = {i: sum(1 for r in refs if r in comments) for i, comments in enumerate(items)}
+    return {i: n for i, n in counts.items() if n}
+
+
+def candidates(
+    center: Vector,
+    items: Sequence[Vector],
+    under: Mapping[int, int],
+    *,
+    size: int = SHORTLIST_SIZE,
+    floor: float = SHORTLIST_FLOOR,
+    parent_limit: int = PARENT_LIMIT,
+) -> list[Candidate]:
+    """What the judge reads: the `shortlist`, plus the `parent_limit` work items the most of the request's
+    comments sit under (`under`, from `comments_under`), whatever their similarity. Best first (ties: index).
+    Empty: nothing is close and no comment sits under a work item, so the request is new without a call."""
+    scores = _similarities(center, items)
+    picked = {i for i, _ in shortlist(center, items, size=size, floor=floor)}
+    parents = sorted(under, key=lambda i: (-under[i], i))[:parent_limit]
+    shown = picked | set(parents)
+    return [
+        Candidate(i, scores[i], under.get(i, 0), hinted=i not in picked)
+        for i in sorted(shown, key=lambda i: (-scores[i], i))
+    ]
+
+
+def decide(relations: Sequence[Relation]) -> int | None:
+    """The judged candidate that is the match (its position), by code from the judge's relations: the only
+    `meme_besoin`, else the only `couvre`. Two of the deciding kind, or none: None, a new need (a tie is the
+    PO's call: a wrong match would hide a new need, a missed one only leaves a duplicate she can link)."""
+    for relation in MATCHING:
+        hits = [n for n, r in enumerate(relations) if r == relation]
+        if hits:
+            return hits[0] if len(hits) == 1 else None
+    return None
 
 
 def fold_by_backlog(

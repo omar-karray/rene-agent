@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import Feedback, LlmCall, LlmSystemPrompt, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
-from app.graphs import analyze, ingest, prioritize, stories
+from app.graphs import analyze, assistant, ingest, prioritize, stories
 
 router = APIRouter(prefix="/console", tags=["console"])
 
@@ -48,6 +48,10 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     "stories": (
         stories.GRAPH,
         "Draft a user story, pause for the PO's review, and push it to Plane only once approved.",
+    ),
+    "assistant": (
+        assistant.GRAPH,
+        "The PO's chat: pick one read tool per round (at most 4), then a streamed answer checked by code.",
     ),
 }
 MAX_RUNS = 200

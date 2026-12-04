@@ -55,7 +55,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 DEMO_DIR = Path(os.environ.get("DEMO_DIR", ROOT / "infra" / "backups" / "demo"))
 ENV_FILE = ROOT / ".env"
-FORMAT = 1  # bump when the content of a bake changes; reset refuses a bake of another format
+# Bump when the content of a bake changes: reset refuses a bake of another format. 2: the checkpoint writes
+# and blobs are counted too, since the golden state holds a story paused at the PO's review (T6.2/T6.3).
+FORMAT = 2
 BUDGET_S = 180  # exit criterion E2: reset in under 3 minutes
 STALE_RUN_S = 3600  # an unfinished run older than this is a crashed one, not one in progress
 START_TIMEOUT_S = 240
@@ -101,7 +103,18 @@ VERSIONED = ("postgres", "plane-db", "plane-api", "silo", "mailpit")
 # Started again after a reset, dependencies first (compose orders them and waits for health)
 RESTARTED = ("silo", "mailpit", "plane-api", "plane-worker", "plane-beat", "copilot-api")
 
-COPILOT_TABLES = ("feedback", "theme", "feature_request", "run", "score", "story", "checkpoints", "llm_call")
+COPILOT_TABLES = (
+    "feedback",
+    "theme",
+    "feature_request",
+    "run",
+    "score",
+    "story",
+    "checkpoints",
+    "checkpoint_writes",  # a paused run (a story waiting at `interrupt()`) lives here too
+    "checkpoint_blobs",
+    "llm_call",
+)
 COPILOT_COUNTS_SQL = "select json_build_object({})".format(
     ", ".join(f"'copilot.{t}', (select count(*) from {t})" for t in COPILOT_TABLES)
 )
@@ -222,6 +235,15 @@ def env_value(text: str, key: str) -> str | None:
     return None
 
 
+def default_switches(env_text: str) -> list[tuple[str, dict[str, str]]]:
+    """The API's runtime switches (Réglages) as the stack starts: the model and the storage backend of .env.
+    They are process state, so a restarted API already has them; reset puts them back explicitly anyway,
+    through the API's own PUT routes, so a reset never leaves the demo on replay or on local storage."""
+    provider = env_value(env_text, "LLM_PROVIDER") or "local"
+    backend = env_value(env_text, "STORAGE_BACKEND") or "s3"
+    return [("/api/llm/active", {"provider": provider}), ("/api/storage/active", {"backend": backend})]
+
+
 def blocking_runs(open_runs: list[dict[str, object]], stale_after_s: int = STALE_RUN_S) -> list[str]:
     """Unfinished graph runs young enough to be in progress (an older one crashed and never finished)."""
     return [
@@ -306,9 +328,19 @@ def psql_json(service: str, sql: str, database: str = "$POSTGRES_DB") -> Any:
     return json.loads(compose("exec", "-T", service, "sh", "-c", cmd, text=sql))
 
 
-def http(host: str, path: str, patience_s: float = 15) -> tuple[int, bytes]:
-    """GET through Traefik; retried for a few seconds (Traefik re-registers a restarted container)."""
-    req = urllib.request.Request(f"http://127.0.0.1{path}", headers={"Host": host})
+def http(
+    host: str, path: str, patience_s: float = 15, *, put: dict[str, str] | None = None
+) -> tuple[int, bytes]:
+    """GET (or PUT `put` as JSON) through Traefik; retried for a few seconds (Traefik re-registers a
+    restarted container)."""
+    headers = {"Host": host}
+    data = None
+    if put is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(put).encode()
+    req = urllib.request.Request(
+        f"http://127.0.0.1{path}", data=data, headers=headers, method="PUT" if put is not None else "GET"
+    )
     deadline = time.monotonic() + patience_s
     while True:
         try:
@@ -517,6 +549,11 @@ def reset(force: bool) -> int:
         up(RESTARTED)
     with step("restart plane-live (it caches in valkey)"):
         compose("restart", "plane-live")
+    with step("put the model and the storage back to their defaults (Réglages)"):
+        for path, body in default_switches(ENV_FILE.read_text() if ENV_FILE.exists() else ""):
+            status, answer = http("copilot.localhost", path, put=body)
+            if status != 200:
+                raise Failed(f"PUT {path} {body}: HTTP {status} {answer[:200]!r}")
     elapsed = time.monotonic() - start
     return summary(manifest, elapsed)
 

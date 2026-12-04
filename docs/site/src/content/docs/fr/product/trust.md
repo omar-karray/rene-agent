@@ -37,8 +37,10 @@ garde-fous existe déjà dans le code ; le reste est prévu.
   RICE, mêmes rangs. Sur l'application en marche, la demande « Créer des champs personnalisés par projet » est
   restée 9e, RICE 1,25, avant et après ce changement d'écran, et son thème compte toujours 17 retours. Aucun appel
   au modèle.
-- **Pour les yeux du PO seulement.** Le message est montré au PO, jamais transmis à un modèle. Un futur assistant ou
-  outil MCP ne devra jamais le relayer à un modèle non plus.
+- **Pour les yeux du PO seulement.** Le message est montré au PO, jamais transmis à un modèle.
+  L'[assistant](/fr/product/assistant/) garde le signalement mais pas le texte : sur la pile, il a nommé #493 comme
+  signalé, et son texte n'était dans aucun appel au modèle. Un futur outil MCP ne devra jamais le relayer à un
+  modèle non plus.
 - **Pression d'un compte unique** : une demande portée par un seul compte, ou seulement par un collaborateur interne
   (un commercial), est signalée par le code, et sa confiance est plafonnée à faible. La portée reste le vrai nombre
   de comptes ([Arbitrer](/fr/product/prioritize/)). La collecte rattache le message d'un commercial au seul compte

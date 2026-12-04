@@ -12,6 +12,6 @@ export const SCREENS: readonly Screen[] = [
   { id: "insights", href: "/insights", ready: true },
   { id: "priorisation", href: "/priorisation", ready: true },
   { id: "stories", href: "/stories", ready: true },
-  { id: "reglages", href: "/reglages", ready: false },
+  { id: "reglages", href: "/reglages", ready: true },
   { id: "etat", href: "/etat", ready: true },
 ];

@@ -1,8 +1,17 @@
-"""In-memory stand-ins for the Plane client, shared by the seed and ingest tests (offline)."""
+"""In-memory stand-ins shared by the tests (offline): the Plane client, and a scripted chat model that calls
+tools and streams structured answers (the chat assistant, T8.1)."""
 
 import itertools
+import json
+from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 from typing import Any
+
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
+from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+from pydantic import Field
 
 from app.connectors.plane import (
     Comment,
@@ -126,3 +135,74 @@ class FakePlane(PlaneClient):
             )
         )
         return self.comment_list[-1]
+
+
+# ── A chat model for the assistant (T8.1) ──────────────────────────────────────────────────────────
+
+
+def tool_call(name: str, call_id: str = "", **args: Any) -> AIMessage:
+    """A scripted tool turn: the model calls `name` with `args`."""
+    return AIMessage("", tool_calls=[{"name": name, "args": args, "id": call_id or f"call-{name}"}])
+
+
+def answer_json(reponse: str, refs: Sequence[tuple[str, int]] = ()) -> AIMessage:
+    """A scripted streamed answer: the JSON the json_schema call returns, `reponse` before `refs`."""
+    body = {"reponse": reponse, "refs": [{"type": t, "id": i} for t, i in refs]}
+    return AIMessage(json.dumps(body, ensure_ascii=False))
+
+
+class ScriptedToolModel(GenericFakeChatModel):
+    """Stands in for the provider's chat model in the assistant's tests.
+
+    - `bind_tools` returns the model itself and records the tools bound (and any keyword, e.g. a
+      `tool_choice`); `bind(response_format=...)` goes through LangChain and reaches `_astream` as a keyword.
+    - Each call, invoked or streamed, takes the next item of `script`: an `AIMessage` (tool calls kept), or an
+      exception, which is raised (a provider failure).
+    - Streaming yields the content in pieces of `piece` characters, like a server sending tokens.
+    - `seen` keeps every message list the model received, so a test can prove what never reached it.
+    """
+
+    messages: Any = Field(default_factory=lambda: iter(()))
+    script: list[Any] = Field(default_factory=list)
+    seen: list[list[BaseMessage]] = Field(default_factory=list)
+    tools: list[list[dict[str, Any]]] = Field(default_factory=list)
+    tool_kwargs: list[dict[str, Any]] = Field(default_factory=list)  # keywords given to bind_tools
+    streamed: list[dict[str, Any]] = Field(default_factory=list)  # keywords of each streamed call
+    piece: int = 6
+
+    def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> "ScriptedToolModel":  # type: ignore[override]
+        self.tools.append([dict(t) for t in tools])
+        self.tool_kwargs.append(kwargs)
+        return self
+
+    def _next(self, messages: list[BaseMessage]) -> AIMessage:
+        self.seen.append(list(messages))
+        if not self.script:
+            raise AssertionError("the scripted model has no answer left")
+        out = self.script.pop(0)
+        if isinstance(out, BaseException):
+            raise out
+        assert isinstance(out, AIMessage)
+        return out
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        return ChatResult(generations=[ChatGeneration(message=self._next(messages))])
+
+    async def _astream(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[ChatGenerationChunk]:
+        self.streamed.append(kwargs)
+        message = self._next(messages)
+        content = str(message.content)
+        for start in range(0, len(content), self.piece):
+            yield ChatGenerationChunk(message=AIMessageChunk(content=content[start : start + self.piece]))

@@ -12,13 +12,16 @@ below are the product's, not the prompt's: a story with one criterion is not tes
 story with more than six is two stories.
 
 `to_markdown` and `to_html` render a story the same way for the two places it leaves PO Copilot (T6.4): the
-exported `.md` copy in storage and the description of the Plane work item. French, like every generated text
-(AGENTS.md rule 10); every text is escaped for HTML, since it was written by a model from customer words.
+exported `.md` copy in storage and the description of the Plane work item, with the relative estimate's line
+when there is one (T6.3, `estimation.estimate_line`). French, like every generated text (AGENTS.md rule 10);
+every text is escaped for HTML, since it was written by a model from customer words.
 """
 
 from html import escape
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.estimation import Estimate, estimate_line
 
 _VOWELS = frozenset("aeiouyàâäéèêëîïôöûüœæ")
 
@@ -85,20 +88,24 @@ def _evidence_line(story: UserStory) -> str:
     return f"Preuves : {count} {noun} ({', '.join(f'#{i}' for i in story.evidence_ids)}), dans PO Copilot."
 
 
-def to_markdown(story: UserStory) -> str:
+def to_markdown(story: UserStory, estimate: Estimate | None = None) -> str:
     lines = [f"# {story.title}", "", story.sentence(), ""]
     for heading, items in _sections(story):
         if items:
             lines += [f"## {heading}", "", *(f"- {item}" for item in items), ""]
+    if estimate is not None:
+        lines += [estimate_line(estimate), ""]
     lines += [f"_{_evidence_line(story)}_", ""]
     return "\n".join(lines)
 
 
-def to_html(story: UserStory) -> str:
+def to_html(story: UserStory, estimate: Estimate | None = None) -> str:
     parts = [f"<p>{escape(story.sentence())}</p>"]
     for heading, items in _sections(story):
         if items:
             parts.append(f"<h3>{escape(heading)}</h3>")
             parts.append("<ul>" + "".join(f"<li>{escape(item)}</li>" for item in items) + "</ul>")
+    if estimate is not None:  # model text (sub-story titles): escaped like the rest
+        parts.append(f"<p>{escape(estimate_line(estimate))}</p>")
     parts.append(f"<p><em>{escape(_evidence_line(story))}</em></p>")
     return "".join(parts)

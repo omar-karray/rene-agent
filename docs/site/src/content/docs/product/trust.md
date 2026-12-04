@@ -37,8 +37,9 @@ code; the rest is planned.
   same RICE, same ranks. On the running application, the request « Créer des champs personnalisés par projet »
   (*Create custom fields per project*) stayed 9th, RICE 1.25, before and after this screen change, and its theme
   still counts 17 feedback items. No model call is involved.
-- **For the PO's eyes only.** The message is shown to the PO, never passed to a model. A future assistant or MCP
-  tool must never relay it to a model either.
+- **For the PO's eyes only.** The message is shown to the PO, never passed to a model. The
+  [assistant](/product/assistant/) keeps the flag but not the text: live, it named #493 as flagged, and its text was
+  in no model call. A future MCP tool must never relay it to a model either.
 - **Single-account pressure**: a request carried by a single account, or only by internal staff (a salesperson), is
   flagged by code, and its confidence is capped at low. The reach stays the real number of accounts
   ([Prioritize](/product/prioritize/)). Collection attaches a salesperson's message to the one account it names

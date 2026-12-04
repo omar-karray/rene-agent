@@ -77,6 +77,14 @@ export function formatDateTime(iso: string | null, locale: Locale, timeZone?: st
   return date.toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "medium", timeZone });
 }
 
+/** ISO 8601 → "14:03", browser time zone; null when unreadable. A chat message's time (its date in the title). */
+export function formatTime(iso: string | null, locale: Locale): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleTimeString(INTL_LOCALE[locale], { hour: "2-digit", minute: "2-digit" });
+}
+
 /** ISO 8601 → "12 nov. 2026" (fr) or "12 Nov 2026" (en), browser time zone; null when unreadable. */
 export function formatDate(iso: string | null, locale: Locale): string | null {
   if (!iso) return null;
@@ -88,6 +96,15 @@ export function formatDate(iso: string | null, locale: Locale): string | null {
 /** 12.345 → "12,3" (fr) or "12.3" (en), at most `digits` decimals; whole numbers stay whole. */
 export function formatNumber(value: number, locale: Locale, digits = 1): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: digits }).format(value);
+}
+
+/** Whole euros, as the API computed them: 28800 → "28 800 €" (fr) or "€28,800" (en). */
+export function formatEuros(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }).format(value);
 }
 
 /** A run's duration: 0.4 → "400 ms"; 12.3 → "12,3 s" (fr) or "12.3 s" (en); 135 → "2 min 15 s". */

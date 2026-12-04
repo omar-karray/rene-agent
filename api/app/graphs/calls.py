@@ -65,10 +65,23 @@ def sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def message_text(message: BaseMessage) -> str:
+    """A message as the log shows it: its content, then the tool calls it makes (the chat assistant's turns
+    are tool calls with no text), as JSON. A tool's answer (`tool` role) is its content."""
+    text = _text(message.content)
+    calls = getattr(message, "tool_calls", None)
+    if not calls:
+        return text
+    made = json.dumps(
+        [{"name": c["name"], "args": c["args"], "id": c.get("id")} for c in calls], ensure_ascii=False
+    )
+    return f"{text}\n[tool_calls] {made}" if text else f"[tool_calls] {made}"
+
+
 def split_messages(messages: Sequence[BaseMessage]) -> tuple[str | None, list[dict[str, str]]]:
     """The system text (joined if several) and the other messages as `{role, content}`."""
     system = [_text(m.content) for m in messages if m.type == "system"]
-    rest = [{"role": m.type, "content": _text(m.content)} for m in messages if m.type != "system"]
+    rest = [{"role": m.type, "content": message_text(m)} for m in messages if m.type != "system"]
     return ("\n\n".join(system) if system else None), rest
 
 
@@ -120,7 +133,7 @@ class CallLog(AsyncCallbackHandler):
         usage = getattr(message, "usage_metadata", None) or {}
         await self._close(
             run_id,
-            response=_text(message.content)
+            response=message_text(message)
             if message is not None
             else (generation.text if generation else ""),
             error=None,

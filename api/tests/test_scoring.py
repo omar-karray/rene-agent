@@ -22,7 +22,9 @@ from app.domain.scoring import (
     confidence,
     effort,
     impact,
+    medians,
     moscow,
+    moscow_budget,
     partition_evidence,
     prioritize,
     quadrants,
@@ -31,6 +33,7 @@ from app.domain.scoring import (
     rice,
     score_feature,
     sentiment_agreement,
+    sentiment_class,
     single_account_pressure,
 )
 from app.seed.world import load_world
@@ -262,6 +265,15 @@ def test_sentiment_agreement(sentiments: tuple[float, ...], agreement: float) ->
     assert sentiment_agreement(sentiments, 0.2) == pytest.approx(agreement)
 
 
+@pytest.mark.parametrize(
+    ("sentiment", "expected"),
+    [(-0.21, "negative"), (-0.2, "neutral"), (0.0, "neutral"), (0.2, "neutral"), (0.21, "positive")],
+)
+def test_sentiment_class_uses_the_same_inclusive_neutral_band(sentiment: float, expected: str) -> None:
+    """Insights' sentiment counts (T7.1) and Confidence's agreement read one band: |s| <= band is neutral."""
+    assert sentiment_class(sentiment, 0.2) == expected
+
+
 def test_confidence_is_high_when_volume_channels_and_agreement_all_pass() -> None:
     c = confidence(strong_evidence("FB"), RULES, pressure=False)
 
@@ -458,6 +470,18 @@ def test_quadrants_split_on_the_medians_inclusive_high() -> None:
     assert quadrants([only]) == {"QW": "big_bet"}  # alone, it sits on both medians: high value, high effort
 
 
+def test_medians_are_the_quadrant_lines() -> None:
+    scores = [
+        score_feature(feature("A", strong_evidence("A", accounts=6), points=1), RULES),  # value 6
+        score_feature(feature("B", strong_evidence("B", accounts=2), points=13), RULES),  # value 1.6
+        score_feature(feature("C", strong_evidence("C", accounts=1), points=5), RULES),  # value 0.5
+    ]
+    lines = medians(scores)
+    assert lines is not None
+    assert (lines.value, lines.effort) == (pytest.approx(1.6), 5)
+    assert medians([]) is None
+
+
 # ── MoSCoW capacity rule (D9) ───────────────────────────────────────────────────────────────────────
 
 
@@ -485,6 +509,33 @@ def test_moscow_fills_must_up_to_60_percent_then_should_could_wont() -> None:
         ("I7", "wont", "over_capacity"),  # nothing left
     ]
     assert [d.committed_after for d in decisions] == [13, 21, 24, 29, 32, 40, 40]
+
+
+def test_moscow_budget_shows_each_category_against_its_cumulative_limit() -> None:
+    """The bars of the MoSCoW tab (T7.2): Must <= 60 %, Must + Should <= 80 %, all <= 100 % of capacity."""
+    decisions = moscow(_ranked(13, 8, 3, 5, 3, 8, 5), capacity=40, rules=RULES.moscow)
+
+    budget = moscow_budget(decisions, capacity=40, rules=RULES.moscow)
+
+    assert [(b.category, b.points, b.committed_cumulative, b.limit) for b in budget] == [
+        ("must", 24, 24, 24),
+        ("should", 8, 32, 32),
+        ("could", 8, 40, 40),
+    ]
+
+
+def test_moscow_budget_follows_the_capacity() -> None:
+    decisions = moscow(_ranked(13, 8, 3), capacity=20, rules=RULES.moscow)  # Must <= 12, M+S <= 16, all <= 20
+
+    budget = moscow_budget(decisions, capacity=20, rules=RULES.moscow)
+
+    # 13 > 12 falls to Should (13 <= 16); 8 fits nowhere (21 > 20); 3 still fits as Must (16 <= 16)
+    assert [d.category for d in decisions] == ["should", "wont", "must"]
+    assert [(b.points, b.committed_cumulative, b.limit) for b in budget] == [
+        (3, 3, 12),
+        (13, 16, 16),
+        (0, 16, 20),
+    ]
 
 
 def test_moscow_first_fit_lets_a_smaller_item_take_the_remaining_must_budget() -> None:

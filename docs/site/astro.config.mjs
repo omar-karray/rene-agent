@@ -26,7 +26,15 @@ export default defineConfig({
 			// `slug` entries are localized by Starlight (en at the root, fr under /fr/); `translations` gives the
 			// French label.
 			sidebar: [
-				{ label: 'The approach', translations: { fr: 'La démarche' }, slug: 'index' },
+				{
+					label: 'The approach',
+					translations: { fr: 'La démarche' },
+					items: [
+						{ label: 'Home', translations: { fr: 'Accueil' }, slug: 'index' },
+						{ label: 'From problem to agent', translations: { fr: 'Du problème à l’agent' }, slug: 'approach/path' },
+						{ label: 'How AI was used and checked', translations: { fr: 'L’IA au travail, et son contrôle' }, slug: 'approach/ai' },
+					],
+				},
 				{
 					label: 'The product',
 					translations: { fr: 'Le produit' },
@@ -36,6 +44,7 @@ export default defineConfig({
 						{ label: 'Understand the feedback', translations: { fr: 'Comprendre les retours' }, slug: 'product/understand' },
 						{ label: 'Prioritize the requests', translations: { fr: 'Arbitrer les priorités' }, slug: 'product/prioritize' },
 						{ label: 'Formalize the stories', translations: { fr: 'Formaliser les stories' }, slug: 'product/formalize' },
+						{ label: 'The assistant', translations: { fr: 'L’assistant' }, slug: 'product/assistant' },
 						{ label: 'Trust and security', translations: { fr: 'Confiance et sécurité' }, slug: 'product/trust' },
 					],
 				},

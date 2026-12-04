@@ -87,3 +87,8 @@ def test_a_feedback_backs_one_request_at_most(offline_sql: str) -> None:
     """0008: an item backing two requests keeps the oldest, then the index makes the rule the database's."""
     assert "DELETE FROM evidence e USING evidence first" in offline_sql
     assert "CREATE UNIQUE INDEX ix_evidence_feedback_id ON evidence (feedback_id)" in offline_sql
+
+
+def test_a_story_keeps_its_estimate(offline_sql: str) -> None:
+    """0009 (T6.3): the relative estimate, next to the INVEST verdict and the points."""
+    assert "ALTER TABLE story ADD COLUMN estimate JSONB" in offline_sql

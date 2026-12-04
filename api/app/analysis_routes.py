@@ -5,6 +5,8 @@
   (409 otherwise): the local model takes one request at a time anyway, and two runs would cluster the same
   residual twice. Refused too (409) while a prioritize run goes on: both use the one local model, and an
   analysis changes the requests being judged (the same rule as `/prioritize/run`, the other way round).
+- `GET /analysis/run` names the last analysis run and whether it still runs (`RunStatus`), like
+  `GET /prioritize/run`: Insights shows its run panel for a run it did not start.
 - `GET /runs/{id}/trace` streams the run's events (server-sent events), from the first: a tab opened late
   catches up, then follows live, until `done` or `error`. Only runs started by this API process are live;
   a run from `make analyze` has its `run` row and its call log, not a live trace (404 here). It serves every
@@ -22,7 +24,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.core.settings import Settings, get_settings
-from app.graph_runs import GraphRunner, Started, get_analysis_runner, get_prioritize_runner, get_trace_hub
+from app.graph_runs import (
+    GraphRunner,
+    RunStatus,
+    Started,
+    get_analysis_runner,
+    get_prioritize_runner,
+    get_trace_hub,
+)
 from app.graphs.analyze import AnalyzeContext, analyze_context, run_analyze
 from app.graphs.trace import TraceHub
 from app.llm_routes import Router
@@ -57,6 +66,13 @@ async def analysis_run(
     return Started(
         run_id=await runner.launch(lambda on_started: run_analyze(context, trace=hub, on_started=on_started))
     )
+
+
+@router.get("/analysis/run")
+async def analysis_status(runner: Annotated[GraphRunner, Depends(get_analysis_runner)]) -> RunStatus:
+    """The last analysis this API process started and whether it still runs: a screen opened mid-run
+    (Insights, after an injection or a run from the console) follows it again at `/runs/{run_id}/trace`."""
+    return runner.status()
 
 
 def _event(data: dict[str, Any]) -> str:

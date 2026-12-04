@@ -5,7 +5,8 @@ description: "Bloc 2 (en cours) : RICE, valeur/effort et MoSCoW calculés par le
 
 :::note[En cours]
 Le **calcul** (T5.1), **les étapes du modèle** (T5.2 : Impact, proposition MoSCoW, explication), **le classement
-enregistré et les corrections du PO** (T5.3) sont construits et mesurés. Reste à venir l'écran de priorisation complet.
+enregistré et les corrections du PO** (T5.3) et l'**explication des lentilles stratégiques** sont construits et
+mesurés. Reste à venir l'écran de priorisation complet.
 :::
 
 ## Ce que fait le modèle (construit)
@@ -135,8 +136,30 @@ sur 40 quand le SSO, proposé en *Must* pour 13 points, ne tenait plus. En plaç
   précédent.
 - Mesuré : corriger l'effort du SSO à 3 points l'a fait passer de la 7e à la 2e place, et a libéré du budget Must,
   si bien que la demande Slack est passée de Could à Should, comme le veut la règle de capacité.
-- Une **lentille stratégique** repondère les segments : *Croissance enterprise* (grands comptes × 1,6, TPE / PME × 0,8)
-  ou *Rétention SMB* (TPE / PME × 1,5, grands comptes × 0,8).
+- Une **lentille stratégique** repondère les segments dans la portée, et seulement là : voir ci-dessous.
+
+## Les lentilles stratégiques : expliquer, pas déformer (construit)
+
+Une lentille répond à « et si on misait sur ce segment ? » sans toucher au jugement du modèle.
+
+- **Elle change une seule chose : la portée (Reach).** Chaque compte derrière une demande compte pour le poids de
+  son segment au lieu de 1. Impact, Confidence et Effort ne bougent pas : un besoin monte ou descend seulement par
+  les comptes qui le portent.
+- **Deux lentilles, tirées du fichier de stratégie**, chacune avec l'objectif qu'elle sert :
+
+  | Lentille | TPE / PME | ETI | Grands comptes | Sert |
+  |---|---|---|---|---|
+  | « Croissance enterprise » | × 0,8 | × 1,0 | × 1,6 | O1 « Conquérir les grands comptes » |
+  | « Rétention SMB » | × 1,5 | × 1,0 | × 0,8 | O2 « Garder nos clients TPE / PME » |
+
+- **À l'écran** : quand une lentille est choisie, un panneau « Ce que change la lentille « … » » énonce la règle, les
+  poids, les objectifs et leurs résultats clés, et renvoie à la page des lentilles du wiki Cadenza, qui donne les
+  mêmes chiffres. `GET /strategy` les sert depuis le même fichier que celui que lit le classement : aucun appel au
+  modèle, rien d'enregistré, aucune lentille écrite en dur dans l'écran. Les noms des lentilles et les résultats
+  clés sont ceux du canon, en français, y compris dans l'interface anglaise.
+- **Aucun classement n'est ajusté pour une histoire.** Calculé par le code, le SSO passe de la 7e à la 6e place
+  sous « Croissance enterprise », pas plus haut, et à la 10e sous « Rétention SMB ». Un premier plan attendait la
+  5e et la 8e ; l'écran montre ce que calcule le code, et pourquoi.
 
 ## Comment la lancer
 

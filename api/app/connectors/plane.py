@@ -226,6 +226,16 @@ class PlaneClient:
         )
         return WorkItem.model_validate(body)
 
+    async def delete_work_item(self, project_id: str, item_id: str) -> bool:
+        """Delete one work item (Plane answers 204); False when it does not exist. Only the e2e run uses it,
+        to take back the stories a previous run pushed (G1): nothing in the product deletes from the
+        backlog."""
+        try:
+            await self._call("DELETE", f"/projects/{project_id}/work-items/{item_id}/")
+        except PlaneNotFound:
+            return False
+        return True
+
     async def set_external_ref(
         self, project_id: str, item_id: str, external_source: str, external_id: str
     ) -> WorkItem:
@@ -309,6 +319,10 @@ class PlaneClient:
             params = {"per_page": PAGE_SIZE, "cursor": page["next_cursor"]}
 
     async def _json(self, method: str, path: str, **kwargs: Any) -> Any:
+        return (await self._call(method, path, **kwargs)).json()
+
+    async def _call(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        """The response of a call that succeeded; Plane's errors as typed exceptions."""
         response = await self._send(method, path, **kwargs)
         if response.status_code == 404:
             raise PlaneNotFound(f"{method} {path}: not found", 404)
@@ -320,7 +334,7 @@ class PlaneClient:
             raise PlaneError(f"{method} {path}: HTTP {response.status_code}: {reason}", response.status_code)
         if response.is_error:
             raise PlaneError(f"{method} {path}: HTTP {response.status_code}", response.status_code)
-        return response.json()
+        return response
 
     async def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         """The response, after waiting out up to `RATE_LIMIT_ATTEMPTS - 1` rate limits (seeding bursts)."""

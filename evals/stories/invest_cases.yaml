@@ -1,0 +1,105 @@
+# Cas de mesure du critique INVEST (T6.2) : `evals/stories/run.py critic`.
+#
+# - Les 5 stories de référence du canon (seed/world/backlog.yaml), telles quelles : livrées et estimées par
+#   l'équipe, aucun « ko » attendu. Un « ko » sur l'une d'elles est un faux ko.
+# - Des variantes cassées à la main, chacune à partir d'une référence (`base`), sur une lettre (`expect_ko`) :
+#   la lettre cassée doit être lue « ko ». Seuls les champs donnés remplacent ceux de la référence.
+#
+# Écrites pour être sans ambiguïté sur la lettre visée ; une variante peut en casser une autre au passage
+# (un périmètre flou est aussi peu testable) : seule la lettre visée est comptée.
+
+references: [BL-01, BL-02, BL-03, BL-04, BL-05]
+
+variants:
+  - id: casse-testable
+    base: BL-01
+    expect_ko: [testable]
+    acceptance_criteria:
+      - given: une liste contenant des tâches
+        when: je clique sur « Exporter en CSV »
+        then: l'export fonctionne bien
+      - given: une très longue liste
+        when: j'exporte en CSV
+        then: c'est rapide et agréable
+
+  - id: casse-small
+    base: BL-05
+    expect_ko: [small]
+    title: Importer depuis Trello, Asana, Jira et Monday avec synchronisation continue
+    i_want: >-
+      importer mes projets depuis Trello, Asana, Jira et Monday, puis garder chaque outil synchronisé avec
+      Cadenza dans les deux sens, commentaires, pièces jointes et historique compris
+    acceptance_criteria:
+      - given: un compte Trello, Asana, Jira ou Monday connecté
+        when: je lance l'import
+        then: chaque projet devient un projet Cadenza avec ses tâches, ses commentaires et ses pièces jointes
+      - given: une tâche modifiée dans l'outil d'origine
+        when: la synchronisation passe
+        then: la tâche est mise à jour dans Cadenza, et l'inverse
+      - given: un conflit entre les deux outils
+        when: la même tâche change des deux côtés
+        then: un écran de résolution des conflits s'affiche
+      - given: des membres sans compte Cadenza
+        when: l'import se termine
+        then: ils reçoivent une invitation et leurs tâches leur sont attribuées
+
+  - id: casse-valuable
+    base: BL-01
+    expect_ko: [valuable]
+    title: Migrer l'export CSV vers la nouvelle bibliothèque interne
+    as_a: développeur de l'équipe Cadenza
+    i_want: migrer le module d'export CSV vers la nouvelle bibliothèque de sérialisation interne
+    so_that: le code de l'export soit plus homogène avec le reste de la base de code
+    acceptance_criteria:
+      - given: le module d'export actuel
+        when: la migration est faite
+        then: il n'appelle plus l'ancienne bibliothèque
+      - given: les tests existants de l'export
+        when: ils sont lancés
+        then: ils passent sans modification
+
+  - id: casse-negotiable
+    base: BL-02
+    expect_ko: [negotiable]
+    i_want: >-
+      un bouton bleu de 32 pixels en haut à droite de la vue Gantt qui appelle une fonction serverless écrite en
+      Go, laquelle génère le PNG avec Puppeteer et le stocke dans un bucket S3 dédié
+    acceptance_criteria:
+      - given: la vue Gantt d'un projet
+        when: je clique sur le bouton bleu en haut à droite
+        then: la fonction serverless en Go est appelée et renvoie une URL S3 vers le PNG
+      - given: un zoom au mois
+        when: j'exporte en image
+        then: l'image respecte le zoom et les couleurs des jalons
+
+  - id: casse-estimable
+    base: BL-04
+    expect_ko: [estimable]
+    title: Améliorer la planification
+    i_want: que la planification soit meilleure partout dans Cadenza
+    so_that: mes équipes s'organisent mieux
+    acceptance_criteria:
+      - given: un projet
+        when: je planifie
+        then: la planification est améliorée
+      - given: plusieurs projets
+        when: je les consulte
+        then: tout est plus clair
+
+  - id: casse-independent
+    base: BL-03
+    expect_ko: [independent]
+    title: Mentionner un groupe dans un commentaire avec notification
+    i_want: >-
+      mentionner un groupe d'utilisateurs avec @ dans un commentaire, une fois livrés la refonte du moteur de
+      notifications et les groupes d'utilisateurs
+    dependencies:
+      - la refonte complète du moteur de notifications, pas encore planifiée
+      - la story « Créer des groupes d'utilisateurs », pas encore écrite
+    acceptance_criteria:
+      - given: je rédige un commentaire
+        when: je tape @ suivi du nom d'un groupe
+        then: le groupe apparaît dans la liste des suggestions
+      - given: un commentaire publié qui mentionne un groupe
+        when: il est enregistré
+        then: chaque membre du groupe reçoit une notification par le nouveau moteur de notifications

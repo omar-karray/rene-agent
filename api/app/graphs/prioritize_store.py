@@ -14,6 +14,11 @@ it is listed as `unattributed` and left out of scoring. A staff message that nam
 e-mail about Teams, signal #8) was linked to it by ingest (TT.3, ADR-040) and scores with `internal_author`:
 one account, or only staff, carrying a request is single-account pressure, which caps Confidence.
 
+An approved story's estimate is the request's Effort (T6.3, ADR-043): `estimated_points` takes, per request,
+the latest story the PO approved or pushed (highest id), never a draft or a rejected one, and its points
+become `CandidateSource.points`, which scoring prefers to the model's T-shirt size. A PO override of Effort
+still wins over both (ADR-039).
+
 Nothing here writes product data: the only writes are the run log (`run` row, `graph = "prioritize"`), so a
 dry run shows in the developer console with its steps and model calls. Persisting scores is T5.3.
 """
@@ -27,11 +32,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import runs
-from app.db.models import Account, Evidence, FeatureRequest, Feedback
+from app.db.models import Account, Evidence, FeatureRequest, Feedback, Story, StoryStatus
 from app.domain import scoring
 from app.domain.feature_requests import matched_ref
 
 GRAPH_NAME = "prioritize"
+# The story statuses whose estimate sizes a request: decided by the PO, to be built.
+DECIDED = frozenset({StoryStatus.APPROVED.value, StoryStatus.PUSHED.value})
 
 
 class CandidateSource(BaseModel):
@@ -47,6 +54,7 @@ class CandidateSource(BaseModel):
     texts: Mapping[str, str] = {}  # feedback id → the customer's text
     quotes: Mapping[str, str] = {}  # feedback id → its verbatim key quote (extraction), when it has one
     points: float | None = None  # story points of an estimated story (T6.3); None: the model sizes it
+    story_id: int | None = None  # the approved story the points come from
     unattributed: tuple[str, ...] = ()  # evidence with no account: shown to the PO, not scored
     backlog: str | None = None  # the reference of the work item it matched (« CAD-7 »), None: new
 
@@ -88,6 +96,17 @@ class EvidenceRow(BaseModel):
     internal: bool = False  # written by Cadenza staff relaying the account (TT.3)
 
 
+def estimated_points(
+    stories: Sequence[tuple[int, int, str, int | None]],
+) -> dict[int, tuple[int, int]]:
+    """`(request id, story id, status, points)` rows → per request, the latest approved or pushed story (the
+    highest id) and its points, when it has some. A draft is not decided yet and a rejected story will not be
+    built: neither sizes the request."""
+    decided = sorted((s for s in stories if s[2] in DECIDED), key=lambda s: s[1])  # by story id
+    latest = {rid: (sid, points) for rid, sid, _, points in decided}  # the highest id is written last
+    return {rid: (sid, points) for rid, (sid, points) in latest.items() if points is not None}
+
+
 def candidate_of(
     request_id: int,
     kind: Literal["feature", "bug"],
@@ -95,6 +114,7 @@ def candidate_of(
     description: str,
     rows: Sequence[EvidenceRow],
     backlog: str | None = None,
+    estimate: tuple[int, int] | None = None,
 ) -> CandidateSource:
     """A saved request as prioritize reads it: evidence of an account scores, the rest is listed."""
     attributed = [r for r in rows if r.account_id is not None and r.segment is not None]
@@ -123,6 +143,8 @@ def candidate_of(
         quotes={r.feedback_id: r.quote for r in rows},
         unattributed=tuple(r.feedback_id for r in rows if r.account_id is None or r.segment is None),
         backlog=backlog,
+        points=None if estimate is None else estimate[1],
+        story_id=None if estimate is None else estimate[0],
     )
 
 
@@ -159,6 +181,7 @@ class SqlFeatureRequests:
             FeatureRequest.description,
             FeatureRequest.backlog_match,
         ).order_by(FeatureRequest.id)
+        stories_query = select(Story.feature_request_id, Story.id, Story.status, Story.points)
         async with self._sessions() as session:
             by_request: dict[int, list[EvidenceRow]] = defaultdict(list)
             for row in (await session.execute(rows_query)).tuples():
@@ -190,9 +213,21 @@ class SqlFeatureRequests:
                     )
                 )
             requests = (await session.execute(requests_query)).tuples().all()
+            estimates = estimated_points(
+                [
+                    (rid, sid, str(status), points)
+                    for rid, sid, status, points in await session.execute(stories_query)
+                ]
+            )
         return [
             candidate_of(
-                i, "bug" if kind == "bug" else "feature", title, description, by_request[i], matched_ref(m)
+                i,
+                "bug" if kind == "bug" else "feature",
+                title,
+                description,
+                by_request[i],
+                matched_ref(m),
+                estimates.get(i),
             )
             for i, kind, title, description, m in requests
             if by_request[i]

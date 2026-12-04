@@ -12,8 +12,13 @@ saves them (`Judgment`, one `score` row per ranked request). From then on everyt
 - The PO overrides the model's inputs, never code's counts (ADR-039): Impact level, Effort in story points,
   and the MoSCoW ceiling, which the capacity rule still applies to, as it does to the model's proposal. Reach
   and Confidence change only with the evidence.
-- The explanation was written for the run's ranking. When the rank, the category, the lens or an override
-  makes it describe another ranking, it is marked `rationale_stale` instead of being silently kept.
+- The explanation was written for the run's ranking. When the rank, the category, the lens, the capacity,
+  an override or the Effort (an approved story's estimate arriving after the run, T6.3) makes it describe
+  another ranking, it is marked `rationale_stale` instead of being silently kept.
+- The capacity is the sprint's (`strategy.yaml`, `delivery.sprint_capacity_points`) unless the PO tries
+  another one on the screen (T7.2): it is never saved, and it moves MoSCoW only, never RICE or the rank.
+- `frameworks` carries what the other two views draw, computed here: the value/effort medians (the quadrant
+  lines) and each MoSCoW category against its cumulative ceiling.
 """
 
 from collections.abc import Mapping, Sequence
@@ -50,6 +55,8 @@ class Judgment(BaseModel):
     rationale_cited_ids: tuple[str, ...] = ()
     rank: int  # at run time: what the explanation describes
     category: MoSCoW
+    # The Effort at run time (T6.3); None in runs saved before, whose Effort was the T-shirt's points.
+    effort_points: float | None = None
 
 
 class Override(BaseModel):
@@ -110,6 +117,7 @@ class EffortView(BaseModel):
     points: float
     source: Literal["points", "tshirt"]
     tshirt: TShirt | None
+    story_id: int | None = None  # the approved story whose estimate is the Effort (T6.3); None: not from one
 
 
 class MoscowView(BaseModel):
@@ -137,6 +145,7 @@ class RankingItem(BaseModel):
         str
     ]  # feedback ids scoring set aside as instructions to an AI (TT.2, signal #7)
     rationale: str | None
+    rationale_cited_ids: list[str]  # the feedback the explanation cites (rule 5), as the model wrote them
     rationale_stale: bool
     overrides: Override | None
 
@@ -147,11 +156,30 @@ class NotRanked(BaseModel):
     reason: str  # bug_triage | no_scorable_evidence | not_assessed
 
 
+class ValueEffortView(BaseModel):
+    value_median: float
+    effort_median: float
+
+
+class MoscowBudgetView(BaseModel):
+    category: MoSCoW
+    points: float  # effort placed in this category
+    committed_cumulative: float  # this category and the ones above it
+    limit: float  # its cumulative ceiling: Must <= 60 %, Must + Should <= 80 %, all <= 100 % of capacity
+
+
+class FrameworksView(BaseModel):
+    value_effort: ValueEffortView | None  # None when nothing is ranked
+    moscow: list[MoscowBudgetView]  # Must, Should, Could
+
+
 class Ranking(BaseModel):
     run_id: int | None
     scored_at: datetime | None
     lens: str | None
     capacity: float
+    default_capacity: float  # the sprint's, from strategy.yaml: `capacity` differs when the PO tries another
+    frameworks: FrameworksView
     items: list[RankingItem]
     excluded: list[NotRanked]  # bugs: severity triage, never ranked (signal #9)
     unscored: list[NotRanked]
@@ -202,8 +230,17 @@ def judgments_of(
             rationale_cited_ids=() if explanation is None else explanation.cited_feedback_ids,
             rank=item.rank,
             category=item.moscow.category,
+            effort_points=item.score.effort.points,
         )
     return judgments
+
+
+def written_for_effort(judgment: Judgment, rules: scoring.ScoringRules) -> float:
+    """The Effort the explanation was written with: saved with the judgment since T6.3; before, it was always
+    the T-shirt size's points (no story was estimated yet)."""
+    if judgment.effort_points is not None:
+        return judgment.effort_points
+    return rules.effort_tshirt_points[judgment.effort_tshirt]
 
 
 def _not_ranked(source: CandidateSource, reason: str) -> NotRanked:
@@ -217,11 +254,16 @@ def rerank(
     overrides: Mapping[int, Override],
     world: World,
     lens: str | None,
+    *,
+    capacity: float | None = None,
 ) -> Ranking:
-    """The ranking now: current evidence, the run's judgments, the PO's overrides, code's rules. No model."""
+    """The ranking now: current evidence, the run's judgments, the PO's overrides, code's rules. No model.
+    `capacity` (story points) replaces the sprint's for this answer only."""
     rules = world.strategy.scoring
     weights = lens_weights(world, lens)
-    capacity = float(world.strategy.delivery.sprint_capacity_points)
+    default_capacity = float(world.strategy.delivery.sprint_capacity_points)
+    if capacity is None:
+        capacity = default_capacity
     candidates: list[scoring.Candidate] = []
     proposals: dict[str, MoSCoW] = {}
     unscored: list[NotRanked] = []
@@ -266,9 +308,11 @@ def rerank(
         stale = (
             run is None
             or run.lens != lens
+            or capacity != default_capacity
             or (shown is not None and not shown.empty)
             or ranked.rank != judgment.rank
             or ranked.moscow.category != judgment.category
+            or score.effort.points != written_for_effort(judgment, rules)
         )
         items.append(
             RankingItem(
@@ -299,7 +343,10 @@ def rerank(
                     pressure_cap=score.confidence.pressure_cap,
                 ),
                 effort=EffortView(
-                    points=score.effort.points, source=score.effort.source, tshirt=score.effort.tshirt
+                    points=score.effort.points,
+                    source=score.effort.source,
+                    tshirt=score.effort.tshirt,
+                    story_id=source.story_id if (shown is None or shown.effort_points is None) else None,
                 ),
                 value=score.value,
                 rice=score.rice,
@@ -315,16 +362,26 @@ def rerank(
                     x.feedback_id for x in score.excluded if x.reason == "suspicious_instruction"
                 ],
                 rationale=judgment.rationale,
+                rationale_cited_ids=list(judgment.rationale_cited_ids),
                 rationale_stale=stale,
                 overrides=shown,
             )
         )
     excluded = [_not_ranked(by_id[e.candidate_id], e.reason) for e in plan.excluded]
+    lines = scoring.medians(i.score for i in plan.items)
+    budget = scoring.moscow_budget((i.moscow for i in plan.items), capacity, rules.moscow)
     return Ranking(
         run_id=None if run is None else run.run_id,
         scored_at=None if run is None else run.scored_at,
         lens=lens,
         capacity=capacity,
+        default_capacity=default_capacity,
+        frameworks=FrameworksView(
+            value_effort=None
+            if lines is None
+            else ValueEffortView(value_median=lines.value, effort_median=lines.effort),
+            moscow=[MoscowBudgetView.model_validate(b.model_dump()) for b in budget],
+        ),
         items=items,
         excluded=excluded,
         unscored=unscored,

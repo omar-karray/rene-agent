@@ -29,7 +29,7 @@ traduction ; chaque tâche met à jour les deux. Le code, ses commentaires et la
 ## Ce qui n'est jamais publié
 
 - L'énoncé du test, qui appartient à Thiga.
-- Les documents internes destinés aux agents de code et le journal brut : la [démarche](/fr/) en publie un résumé.
+- Les documents internes destinés aux agents de code et le journal brut : [Du problème à l'agent](/fr/approach/path/) en publie un résumé.
 - Tout secret, adresse réseau privée, nom de machine privé ou vraie adresse e-mail.
 
 ## Le contrôle avant publication

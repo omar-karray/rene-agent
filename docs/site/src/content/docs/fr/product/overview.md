@@ -21,14 +21,17 @@ boîtes de réception.
 
 ## Les écrans prévus
 
-Les textes de l'interface sont en français par défaut, avec une version anglaise. Cinq écrans : les quatre ci-dessous
-et l'[état du système](#létat-du-système), déjà construit ; plus un panneau qui montre le travail de l'agent en direct.
+Les textes de l'interface sont en français par défaut, avec une version anglaise. Six écrans : les cinq ci-dessous
+et l'[état du système](#létat-du-système), déjà construit ; plus l'assistant, un panneau sur chaque écran, et un
+panneau qui montre le travail de l'agent en direct.
 
 | Écran | Ce que le PO y fait |
 |---|---|
+| **Accueil** | Voir ce qui a changé depuis la dernière visite, et l'envoyer comme digest hebdomadaire ([plus bas](#laccueil--ce-qui-a-changé-depuis-votre-dernière-visite)). |
 | **Insights** | Voir les thèmes : volume, tendance, pic, sentiment, citations ; cliquer pour lire les retours d'origine. |
 | **Priorisation** | Un tableau classé (RICE, MoSCoW ou valeur/effort), chaque facteur modifiable, un tiroir « Pourquoi ? » avec la justification et les preuves. |
 | **User stories** | Relire la story proposée, la corriger, puis *Valider et envoyer dans Plane*, *Régénérer* ou *Rejeter*. |
+| **Assistant** (un panneau sur chaque écran) | Poser des questions en français sur les retours, le classement, les bugs ou une story ; chaque chiffre vérifié par le code ; rédiger une story sur demande, jamais l'envoyer ([l'assistant](/fr/product/assistant/)). |
 | **Réglages** | Basculer entre le modèle local, le modèle cloud et le rejeu, sans redémarrage ; voir l'état de chaque service. |
 
 L'en-tête affiche toujours **quel modèle a répondu**, avec le temps et le coût de chaque exécution.
@@ -56,11 +59,40 @@ au clic. Les graphiques, le tiroir « Pourquoi ? » et les badges INVEST viendro
   badge et les mêmes faits ; suivent les demandes impossibles à classer, avec la raison. *Relancer l'analyse des priorités*
   montre le passage en direct, étape par étape, et recharge le classement à la fin ; une page rechargée en plein
   passage le retrouve ([comment la lancer](/fr/product/prioritize/#comment-la-lancer)).
-- **User stories** : choisir une demande (les bugs sont listés mais ne se rédigent pas), *Rédiger la story* (un appel
-  au modèle, une dizaine de secondes), corriger les mots (titre, phrase en trois parties, 2 à 6 critères
+- **User stories** : choisir une demande (les bugs sont listés mais ne se rédigent pas), *Rédiger la story* (le brouillon,
+  sa critique INVEST et son estimation : 3 à 7 appels au modèle, environ une minute sur le modèle local), corriger les mots (titre, phrase en trois parties, 2 à 6 critères
   d'acceptation, hors périmètre, dépendances, questions ouvertes), puis *Valider et envoyer dans Plane*, *Régénérer* ou
   *Rejeter*. La persona et les preuves sont affichées mais ne se modifient pas. Après validation, la page affiche la
   référence Plane (par exemple CAD-185). Une story se rouvre par son numéro.
+
+## L'accueil : ce qui a changé depuis votre dernière visite
+
+La première chose que Camille lit le lundi n'est pas un tableau de totaux, mais ce qui est **nouveau**. L'accueil
+s'ouvre sur « Depuis votre dernière visite », la semaine qui précède l'horloge de démo (la dernière visite est fixe,
+il n'y a pas de table des visites) :
+
+- les **nouveaux retours**, par canal et par compte, les comptes les plus actifs d'abord, chaque nombre à un clic
+  des retours qui le composent ; ceux signalés comme instructions adressées à une IA sont comptés à part ;
+- les **nouveaux thèmes** et les **thèmes en hausse**, avec leurs chiffres sur deux quinzaines ;
+- les **bugs S1 et S2**, avec leur premier signalement et les signalements depuis la visite ;
+- **où en est l'agent** : les derniers passages d'analyse et de priorisation, et les stories par statut.
+
+Mesuré sur l'état de référence, sans appel au modèle : du 27 nov. au 4 déc., 46 nouveaux retours (e-mail 19, Intake
+13, commentaires 7, in-app 7) de 31 comptes, aucun signalé, aucun nouveau thème, un thème en hausse (l'export PDF du
+Gantt, 23 contre 9), le bug Android en S1 (6 comptes, premier signalement le 12 nov.) et le bug des webhooks en S2
+(3 comptes, 24 oct.).
+
+**Le digest hebdomadaire.** « Envoyer le digest » envoie les mêmes nouvelles en e-mail, en français, via Mailpit, à
+une adresse fictive en `.test`, jamais à la boîte du support : il n'est donc jamais relu comme un retour. Objet, par
+exemple : « PO Copilot · depuis le 27 nov. 2026 : 46 retours, 0 nouveau thème, 2 bugs S1/S2 ».
+
+- **Écrit par le code, pas par le modèle** : des nombres, des titres et des liens, issus du même calcul que
+  l'accueil (`GET /home/since`, `POST /digest/send`), si bien que l'e-mail ne contredit jamais l'écran. Rien n'y
+  demande de jugement, et le code ne peut pas inventer un chiffre.
+- **Aucun texte client** : un retour signalé apparaît comme un nombre, jamais par ses mots ; ni auteur, ni e-mail
+  de client ; chaque valeur est échappée.
+- **Pas de chiffre de « temps gagné » ni de classement qui bouge sur l'accueil** : nous ne savons pas mesurer le
+  temps gagné, donc nous n'en affichons pas.
 
 ## Le cadre de l'application
 
@@ -104,11 +136,13 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
   S3), calculée à la lecture (`GET /triage`).
 - **[Arbitrer](/fr/product/prioritize/)** : le calcul RICE, valeur/effort et MoSCoW par le code, et les étapes du modèle
   (Impact, proposition MoSCoW, explication).
-- **[Formaliser](/fr/product/formalize/)** : le brouillon de la story, la validation par le PO et l'envoi dans Plane,
-  vérifiés sur la pile (un seul work item créé dans Plane).
+- **[Formaliser](/fr/product/formalize/)** : le brouillon de la story, sa critique INVEST et ses révisions, son
+  estimation relative, la validation par le PO et l'envoi dans Plane, vérifiés sur la pile (un seul work item créé
+  dans Plane).
 - **L'interface** : le cadre de l'application, le badge du modèle, l'état du système et les trois premiers écrans
   dans leur version simple.
 
-Ces blocs se lancent aujourd'hui par l'API ou en ligne de commande. Restent à venir les écrans de travail complets
-et les Réglages, la critique INVEST et l'estimation, puis un premier parcours complet de bout en
-bout, de la collecte au work item dans Plane, sur le modèle local et sur le modèle cloud.
+Ces blocs se lancent aujourd'hui depuis les écrans, par l'API ou en ligne de commande. Un premier parcours complet
+de bout en bout, de la collecte au work item dans Plane, est passé sur le modèle local
+([la première porte](/fr/approach/path/#la-première-porte--en-local-seulement-pour-linstant)). Restent à venir les
+écrans de travail complets et les Réglages, puis le même parcours sur le modèle cloud.
