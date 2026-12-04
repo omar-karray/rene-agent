@@ -3,7 +3,7 @@ title: Storage
 description: Self-hosted S3 storage, a local alternative, hot switching, and writes that never break the agent.
 ---
 
-PO Copilot archives raw feedback, reads in-app comments dropped as files, and will export approved stories. It needs
+René archives raw feedback, reads in-app comments dropped as files, and will export approved stories. It needs
 object storage.
 
 ## The choice: self-hosted S3, shared with Plane

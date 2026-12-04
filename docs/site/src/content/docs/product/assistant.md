@@ -1,33 +1,70 @@
 ---
 title: The assistant
-description: "A chat panel on every screen: six tools over the product's own data, an answer checked by code, a story drafted only on the PO's ask and never pushed."
+description: "A chat window on every screen, docked or floating: six tools over the product's own data, an answer checked by code, a story drafted only on the PO's ask and never pushed."
 ---
 
 :::note[Built and proven live]
-The assistant panel, its six tools and the checked answer are built, reviewed and run on the local model through the
+The assistant window, its six tools and the checked answer are built, reviewed and run on the local model through the
 running stack (measurements below). It answers in French, like the rest of the generated content.
 :::
+
+In the interface, the assistant is René himself: the window carries his name, and both of its prompts open with
+« Tu es René, le copilote des Product Owners de Cadenza » (*you are René, the Product Owners' copilot at Cadenza*).
 
 The three blocks are workflows: each step is fixed, and the model fills in judgments
 ([why](/decisions/#the-agent)). A PO also has questions nobody wrote a screen for: "what do customers say about the
 Gantt?", "what is rising?", "why is this one first?". The assistant answers them from the same data the screens show,
 with every figure checked by code. It can draft a story; it can never send one to Plane.
 
-## The panel
+## The window
 
-- **Docked, on every screen.** The panel sits on the right, 400 px wide. It pushes the page aside when the window is
-  at least 1520 px wide (the screens need 1120 px beside it), and opens over the page otherwise. It starts closed;
-  the header's « Assistant » button, or ⌘K / Ctrl+K, opens and closes it. A dot on the button says an answer is
-  streaming or unread.
+- **A pill, then a window.** On every screen, a pill at the bottom left reads « Demander à René » (*Ask René*);
+  a click, or ⌘K / Ctrl+K, opens the window, and one « Réduire » (*Minimize*) button brings it back to the pill.
+  There are only these two states. While an answer streams, the pill says « Réponse en cours… » (*Answer in
+  progress…*) with a violet dot; a finished answer the PO has not seen leaves a dot on it.
+- **Docked or floating, the PO's choice.** Docked, the window is a full-height panel on the left, below the top
+  bar, that pushes the page to the right; its edge is dragged to resize it (360 px at least, 45 % of the screen at
+  most). Floating, it can be dragged anywhere on the screen by its header, resized from its edges, enlarged with
+  « Agrandir » (*Enlarge*), and moved or resized with the arrow keys too. On a phone it is a bottom sheet. Placement,
+  size and position are remembered per browser.
+- **It never hides what the PO opened.** The right-side sheet (a feedback item, a theme, a request) opens beside
+  the window, never instead of it: opening a feedback item never closes or shrinks the chat.
 - **It persists.** The product layout holds it, so an answer keeps streaming while the PO moves between screens, and
   the conversation survives a reload (one conversation per browser, « Nouvelle conversation » starts another).
-- **It knows the page.** The panel sends the current screen and the PO's selection (a theme, a request); code checks
-  them against the database and gives them to the model as data, never as instructions.
+- **It knows the page, and says so in words.** The window sends the current screen and what the PO has open (a
+  feedback item, a theme, a request, a story); code checks them against the database and gives them to the model as
+  data, never as instructions. A context line shows it plainly, for example « Contexte : Priorisation · Demande #1
+  — … » (*Context: Prioritization · Request #1 — …*), and the PO can stop sending the selection with one click. The
+  pages it knows include [Flux](/product/flux/).
 - **What a turn looks like.** The PO's message; a chip per tool called (« Recherche dans les retours », *Searching
-  the feedback*), expandable to its parameters and the ids it found; the answer, streamed, then checked; a
-  « Sources » row. The answer is Markdown with raw HTML ignored; its links lead only to checked ids: a feedback item
-  or a theme opens in the side sheet, a request opens its « Pourquoi ? », a story the editor.
-- **Stopping.** Send turns into Stop while an answer runs. Esc stops a running answer first, then closes the panel.
+  the feedback*), expandable to its parameters and the ids it found; the answer, streamed, then checked, in the
+  violet of what the model wrote, with its chip « IA · gemma-4 · run #n » ([AI provenance](/product/trust/#what-the-model-wrote-shown-in-violet));
+  a « Sources » row. The answer is Markdown with raw HTML ignored; its links lead only to checked ids.
+- **Stopping.** Send turns into Stop while an answer runs. Esc stops a running answer first, then minimizes the
+  window.
+- **Under the input: the model and the tokens.** One quiet line, as in a code assistant. On the left, the model
+  that answers, in violet (« gemma-4 · Local »); its menu lists every provider with its full model id and switches
+  the active one, exactly as Settings does, for all of René and not only the chat. A provider that cannot chat is
+  shown disabled with its reason: the cloud model stays locked until feedback is pseudonymized, replay holds no
+  conversations. On the right, what the last answer cost (« 5,2 k jetons », *5.2k tokens*), with input, output, the
+  number of model calls and the conversation's total on hover. These are the provider's own counts, summed by code
+  over every call of the turn (tool steps, a refused attempt, the answer), never estimated: if one call reports
+  nothing, no figure is shown rather than a low one, and a fallback answer (written by code) shows none.
+
+### Where a reference leads
+
+A feedback item, a theme or a request cited in an answer opens in the right-side sheet, beside the window, without
+leaving the page; a story opens the editor.
+
+- **A request reads as a request.** Feedback 12 is not request 12, so a request is never shown as a bare number: it
+  carries a small « DEMANDE » (*request*) tag, its number and its title (read from the requests, not from the
+  answer's words).
+- **The request view.** Opened from a reference, or from a feedback item's « Où il a mené » (*Where it led*), the
+  sheet shows what a request is in one line, then its rank and its RICE marked « calculé » (*computed*), its Impact
+  with its AI chip, or « fixé par la PO » (*set by the PO*) once she overrode it, the model's explanation of the
+  rank, its theme and its evidence (both open in the same sheet, « Revenir », *Back*, returns), its backlog match,
+  and a « Voir dans Priorisation » (*See in Prioritization*) link. A bug request says it is triaged apart, never
+  ranked.
 
 ## Six tools, one that writes
 
@@ -51,11 +88,29 @@ e-mail is ever selected.
 
 ## Why a hand-written loop
 
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: The chat assistant's loop
+  accDescr: prepare leads to agent. The agent calls one tool per round, 4 rounds at most, and each tool result goes back to the agent. An invalid call gets one retry, with the error. With no tool call, or once the cap is reached, the agent hands over to answer, then the turn ends.
+  prepare[prepare]
+  agent[agent]
+  tools[tools]
+  answer[answer]
+  done([End])
+  prepare --> agent
+  agent -- one tool per round,<br/>4 rounds at most --> tools
+  tools --> agent
+  agent -- an invalid call:<br/>one retry, with the error --> agent
+  agent -- no tool call,<br/>or the cap reached --> answer
+  answer --> done
+  class prepare,agent,tools,answer step
+  class done src
 ```
-prepare ─▶ agent ─┬─▶ tools ─▶ agent     one tool per round, 4 rounds at most
-                  ├─▶ agent             an invalid call: one retry, with the error
-                  └─▶ answer ─▶ end     no tool call, or the cap reached
-```
+
+<figcaption>The loop written by hand: the agent only picks tools, a separate step writes the answer.</figcaption>
+</figure>
 
 The free-agent baseline showed what a single agent does with its own answer: right ids, wrong arithmetic, a reply
 wrapped in a Markdown fence ([Evaluations](/foundations/evaluations/#a-free-agent-measured-the-baseline)). So the
@@ -68,8 +123,8 @@ chat splits the work in two.
   and the local server ignores the setting that would force one. When the first try of a turn calls no tool, code
   reminds it once which tool answers which question; a second miss goes on to the answer.
 - **A separate answer, checked by code.** The answer is its own structured call (the text, then the ids it cites),
-  streamed to the panel as it is written. Code then checks it; on a failure it asks once more with the reason (the
-  panel clears the streamed text), then writes a fallback answer itself, listing what the tools returned. No
+  streamed to the window as it is written. Code then checks it; on a failure it asks once more with the reason (the
+  window clears the streamed text), then writes a fallback answer itself, listing what the tools returned. No
   unchecked number reaches the PO.
 - **Every call goes through the project's LLM layer**: the same provider switch, the same one-call-at-a-time gate
   to the local model, the same redaction path as the rest of the product. LangGraph's prebuilt agent is deprecated,
@@ -90,7 +145,7 @@ chat splits the work in two.
 ## Drafting a story from the chat
 
 `draft_story` runs the [stories graph](/product/formalize/): draft, INVEST critique, revisions, estimate, then the
-pause for the PO. The steps stream into the panel, and the drafted story shows whole in a card: « Ouvrir dans
+pause for the PO. The steps stream into the window, and the drafted story shows whole in a card: « Ouvrir dans
 l'éditeur » (*Open in the editor*) first, then « Valider tel quel » (*Approve as is*) and « Rejeter » (*Reject*),
 which call the same endpoint as the User stories screen.
 
@@ -108,11 +163,11 @@ runs on its own, so stopping the chat does not cancel it: the story still goes t
 
 ## Following a turn
 
-A message starts a turn in the background (202 at once); the panel follows it over server-sent events. Each event
-(the PO's message, a status, a tool call and its result, a token, a reset, the answer, an error, the end) carries a
+A message starts a turn in the background (202 at once); the window follows it over server-sent events. Each event
+(the PO's message, a status, a tool call and its result, a token, a reset, the answer, the turn's token usage, an error, the end) carries a
 **sequence number per conversation**. A reconnecting client asks for what came after the last number it saw and
 gets it, then the live events: the turn survives a page change, a reload and a dropped connection. Stop is
-idempotent. A second message while one runs gets 409, and the panel attaches to the running turn instead. Replay
+idempotent. A second message while one runs gets 409, and the window attaches to the running turn instead. Replay
 mode refuses to chat: it holds recorded answers, not conversations.
 
 ```

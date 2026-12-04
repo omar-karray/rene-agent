@@ -1,6 +1,6 @@
 ---
 title: Confiance et sécurité
-description: Pseudonymisation avant le cloud, textes clients traités comme des données, détection des pressions.
+description: Ce que le modèle a écrit montré en violet, pseudonymisation avant le cloud, textes clients traités comme des données, détection des pressions.
 ---
 
 Les retours clients sont à la fois des **données personnelles** et des **entrées non fiables**. Une partie des
@@ -47,6 +47,39 @@ garde-fous existe déjà dans le code ; le reste est prévu.
   qu'il nomme ([Comprendre](/fr/product/understand/)) ; le modèle le lit comme relayé, pas comme la parole du client,
   et juge le besoin, pas l'insistance. Le tableau de priorisation montre le signal et « Relayé par l'équipe
   commerciale ».
+
+## Ce que le modèle a écrit, en violet
+
+La règle n° 1, « le LLM lit et rédige, le code calcule », est aussi une promesse faite à qui lit les écrans : d'un
+coup d'œil, le PO distingue un jugement d'un calcul, et voit quel modèle a porté le jugement.
+
+- **Le violet, c'est le modèle.** Tout ce que le modèle a écrit ou jugé porte un même accent violet : le nom et le
+  résumé d'un thème, le titre d'une demande, l'explication d'un rang, un niveau d'Impact, un brouillon de story, les
+  réponses de René, et la lecture d'un retour par l'extraction. À côté, une puce « IA · gemma-4 · run #n » ouvre qui
+  l'a écrit : le fournisseur, l'identifiant complet du modèle, les fichiers de prompt, l'exécution et sa date, et la
+  règle en une ligne (le modèle lit et rédige ; les nombres, les rangs, les scores et les dates sont calculés par le
+  code).
+- **Les nombres du code restent neutres.** Comptes, Reach, RICE, rangs et dates gardent la couleur ordinaire du
+  texte. Là où le contraste apprend quelque chose, une petite étiquette « calculé » le dit. Un facteur que le PO a
+  corrigé porte « fixé par la PO ».
+- **Le texte client n'est jamais violet**, même quand le modèle a choisi la citation à montrer : ce sont les mots du
+  client, montrés comme des données.
+- **Une réponse de secours appartient au code.** Quand la réponse de René échoue à la vérification et que le code
+  écrit la réponse de secours à partir des résultats des outils, celle-ci n'a ni violet ni puce.
+
+**Lu dans ce qui est enregistré, jamais deviné.** L'API renvoie un objet `generated_by` (fournisseur, modèle,
+numéro d'exécution, date, prompts) sur `GET /themes`, `/features`, `/prioritize`, `/stories/{id}` et
+`/feedback/{id}`. Il est lu dans les exécutions que les graphes ont enregistrées (`app/provenance.py`) : une ligne
+sans exécution n'en reçoit pas, et la puce dit alors « IA » seul, jamais un modèle deviné. Un prompt n'est nommé avec
+sa version que là où cette version a été enregistrée avec le résultat (le verdict INVEST, l'estimation) ; ailleurs,
+par son seul nom de fichier, car le fichier d'aujourd'hui peut être plus récent que celui qui a écrit le texte.
+
+**Une limite, dite simplement.** Une ligne de retour ne garde pas de numéro d'exécution, seulement l'heure à laquelle
+elle a été traitée. Sur l'horloge réelle, c'est l'analyse dont la fenêtre de temps contient ce moment qui est nommée.
+Avec l'horloge de démo figée, chaque ligne porte le même instant, et le temps ne départage plus les exécutions :
+l'exécution n'est nommée que si une seule analyse a jamais extrait quelque chose ; sinon la puce ne nomme que le
+fournisseur et le modèle (quand toutes les exécutions candidates les partagent) et dit « Exécution exacte non
+identifiable : l'horloge de démo est figée ».
 
 ## À venir
 

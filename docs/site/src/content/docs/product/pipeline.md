@@ -5,7 +5,7 @@ description: The whole chain in order, from customer messages to a story in Plan
 
 ## The post-it picture
 
-The simplest way to explain PO Copilot is a wall of post-its.
+The simplest way to explain René is a wall of post-its.
 
 - **Ingest: collect the post-its.** Each customer message is one post-it: an e-mail, an Intake ticket, a comment on a
   backlog item, an in-app comment. They all end up on the same wall, once each.

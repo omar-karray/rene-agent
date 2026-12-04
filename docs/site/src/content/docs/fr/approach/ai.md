@@ -3,7 +3,7 @@ title: L'IA au travail, et son contrôle
 description: Qui fait quoi entre le responsable du projet et les agents IA, la boucle d'une tâche, les contrôles et ce que chacun a attrapé, et là où l'IA s'est trompée.
 ---
 
-PO Copilot est construit par des agents IA de code dirigés par un humain, le responsable du projet. Cette page dit
+René est construit par des agents IA de code dirigés par un humain, le responsable du projet. Cette page dit
 qui fait quoi, comment une tâche se déroule, quels contrôles existent et ce que chacun a attrapé. Chaque fait vient
 du journal du projet.
 

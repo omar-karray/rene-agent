@@ -87,13 +87,35 @@ chiffres par version du prompt sont sur [Évaluations](/fr/foundations/evaluatio
 
 ## La validation et l'envoi dans Plane (construit)
 
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: D'une demande à Plane, en passant par le PO
+  accDescr: Une demande devient un brouillon. Une critique INVEST le relit ; une révision revient à la critique, 2 au plus. La story est ensuite estimée et le graphe se met en pause pour le PO. Le PO la valide, modifiée ou non, et elle devient un work item dans Plane, puis un export Markdown ; ou la rejette, et rien ne sort de René ; ou la régénère, ce qui donne un nouveau brouillon et une nouvelle pause.
+  request[Demande]
+  draft[Brouillon]
+  critique[Critique INVEST]
+  revise[Révision<br/>2 au plus]
+  estimate[Estimation]
+  review[Le PO relit<br/>le graphe en pause]
+  plane[Work item dans Plane]
+  export[Export .md]
+  rejected[Rien ne sort de René]
+  request --> draft --> critique
+  critique --> revise --> critique
+  critique --> estimate --> review
+  review -- valide, modifiée ou non --> plane --> export
+  review -- rejette --> rejected
+  review -- régénère :<br/>un nouveau brouillon, nouvelle pause --> draft
+  class request,export,rejected src
+  class draft,critique,revise,estimate step
+  class review po
+  class plane ext
 ```
-demande ─▶ brouillon ─▶ critique INVEST ─▶ estimation ─▶ ⏸ le PO relit ───┬─ valide (modifié ou non) ─▶ Plane ─▶ export .md
-                ▲          │      ▲                                       ├─ rejette : rien ne sort de PO Copilot
-                │          ▼      │                                       │
-                │        révise ──┘ (2 au plus)                           │
-                └─────────────────────────────────────────────────────────┘ régénère : un nouveau brouillon, nouvelle pause
-```
+
+<figcaption>Rien n'est écrit dans Plane tant que le PO n'a pas repris le graphe en pause.</figcaption>
+</figure>
 
 - **Pas de story pour un bug** : une demande faite surtout de bugs est refusée avant tout appel au modèle ; un bug
   part au tri par gravité ([tri des bugs](/fr/product/understand/#le-tri-des-bugs-construit)).

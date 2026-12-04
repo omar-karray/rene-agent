@@ -4,30 +4,38 @@ description: Une seule stack docker compose, un seul point d'entrée HTTP, une c
 ---
 
 Toute la démonstration tourne sur un ordinateur portable, dans **une seule stack docker compose, sans profils** :
-le produit (PO Copilot) et l'entreprise simulée (Plane, Mailpit, stockage) démarrent ensemble. Le modèle de langage
+le produit (René) et l'entreprise simulée (Plane, Mailpit, stockage) démarrent ensemble. Le modèle de langage
 local tourne à côté, sur un Mac mini dédié du réseau local.
 
 ## Vue d'ensemble
 
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: La stack en un coup d'œil
+  accDescr: Le navigateur atteint chaque service par Traefik, seul point d'entrée HTTP, aux adresses http://*.localhost. Derrière lui : copilot-web (Next.js), copilot-api (FastAPI et LangGraph), Plane (backlog et Intake), Mailpit (e-mails) et la console silo (stockage S3). copilot-api utilise Postgres avec pgvector, le stockage S3 silo partagé avec Plane, le modèle local sur le Mac mini (un serveur compatible OpenAI) et l'API Mistral dans le cloud, derrière une pseudonymisation.
+  browser[Navigateur<br/>http://*.localhost]
+  traefik[Traefik<br/>seul point<br/>d'entrée HTTP]
+  web[copilot-web<br/>Next.js]
+  api[copilot-api<br/>FastAPI<br/>+ LangGraph]
+  plane[Plane<br/>backlog, Intake]
+  mailpit[Mailpit<br/>e-mails]
+  console[Console silo<br/>stockage S3]
+  postgres[Postgres<br/>+ pgvector]
+  silo[silo S3<br/>partagé avec Plane]
+  local[Modèle local<br/>Mac mini, serveur<br/>compatible OpenAI]
+  mistral[API Mistral<br/>cloud, derrière<br/>pseudonymisation]
+  browser --> traefik
+  traefik --> web & api & plane & mailpit & console
+  api --> postgres & silo & local & mistral
+  class browser,traefik,postgres,silo,console src
+  class web,api step
+  class plane,mailpit,local,mistral ext
 ```
-                       navigateur
-                           │  http://*.localhost
-                           ▼
-                 ┌───────────────────┐
-                 │      Traefik      │  seul point d'entrée HTTP
-                 └─────────┬─────────┘
-       ┌──────────────┬────┴─────────┬───────────────┬────────────────┐
-       ▼              ▼              ▼               ▼                ▼
-  copilot-web    copilot-api      Plane          Mailpit        console silo
-   (Next.js)    (FastAPI +      (backlog,      (e-mails)       (stockage S3)
-                 LangGraph)      Intake)
-                     │
-     ┌───────────────┼──────────────────┬───────────────────┐
-     ▼               ▼                  ▼                   ▼
-  Postgres       silo (S3)        modèle local         API Mistral
- + pgvector    partagé avec      (Mac mini, serveur     (cloud, derrière
-               Plane             compatible OpenAI)     pseudonymisation)
-```
+
+<figcaption>Une stack compose derrière un seul point d'entrée ; seul copilot-api parle aux données et aux modèles.</figcaption>
+</figure>
 
 ## Les services
 
@@ -39,7 +47,7 @@ local tourne à côté, sur un Mac mini dédié du réseau local.
 | **copilot-web** | Next.js, TypeScript, Tailwind, shadcn/ui | L'interface du PO, en français |
 | **Plane** v1.5.1 | L'outil de gestion de projet de Cadenza : backlog, file *Intake*, commentaires, webhooks | Un vrai outil open source avec une API : les stories atterrissent dans un vrai backlog. Il garde sa propre base Postgres 15 pour que ses migrations ne touchent jamais la nôtre |
 | **Mailpit** | Le canal e-mail : serveur SMTP de test avec une API de lecture | Un vrai protocole, aucun compte externe |
-| **silo** | Stockage compatible S3, partagé par Plane et PO Copilot | Voir [Stockage](/fr/foundations/storage/) |
+| **silo** | Stockage compatible S3, partagé par Plane et René | Voir [Stockage](/fr/foundations/storage/) |
 
 Chaque image est épinglée à une version précise et chaque service a un contrôle de santé.
 
@@ -47,7 +55,7 @@ Chaque image est épinglée à une version précise et chaque service a un contr
 
 | Adresse | Service |
 |---|---|
-| `http://copilot.localhost` | PO Copilot (interface ; `/api/*` mène à l'API) |
+| `http://copilot.localhost` | René (interface ; `/api/*` mène à l'API) |
 | `http://plane.localhost` | Plane |
 | `http://mail.localhost` | Mailpit |
 | `http://storage.localhost` | Console du stockage |

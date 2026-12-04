@@ -20,11 +20,10 @@ traduction ; chaque tâche met à jour les deux. Le code, ses commentaires et la
   chemin. Les extraits réels du produit cités sur une page (extraits de prompts, sorties du modèle, citations de
   clients, libellés de l'interface française) restent en français dans la version anglaise, avec une courte glose :
   le contenu généré par le produit est en français par conception.
-- **Schémas** : un schéma SVG dessiné à la main pour le parcours principal, et des schémas en texte dans des blocs de
-  code ailleurs. Mermaid a été écarté : les extensions disponibles le dessinent soit dans le navigateur (une
-  bibliothèque JavaScript lourde à charger sur chaque page), soit à la construction avec un navigateur sans interface
-  (une dépendance lourde pour la plateforme de build). Pour une poignée de schémas qui changent peu, le texte et le
-  SVG suffisent et restent lisibles dans le dépôt.
+- **Schémas** : écrits en Mermaid à côté du texte qu'ils illustrent, et dessinés dans le navigateur dans le style du
+  site (une même palette pour les entrées, les étapes du code, les décisions du PO et les systèmes extérieurs, en
+  mode clair comme sombre). La bibliothèque de dessin ne se charge que sur les pages qui ont un schéma, et la
+  construction n'a besoin d'aucun navigateur sans interface.
 
 ## Ce qui n'est jamais publié
 

@@ -8,7 +8,7 @@ avait un critère de réussite et un plan B nommé à l'avance.
 
 ## Plane : son API fait-elle tout ce dont l'agent a besoin ?
 
-Un script appelle chaque opération dont PO Copilot aura besoin, à travers Traefik, et vérifie le résultat.
+Un script appelle chaque opération dont René aura besoin, à travers Traefik, et vérifie le résultat.
 
 | Vérification | Résultat |
 |---|---|

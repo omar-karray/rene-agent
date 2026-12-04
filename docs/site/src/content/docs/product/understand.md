@@ -5,8 +5,8 @@ description: "Block 1 (under construction): collect feedback from the four chann
 
 :::note[Under construction]
 **Collection**, **extraction**, **themes** (kept stable as new feedback arrives), **rising themes**, **feature
-requests** with backlog matching, **bug triage** and the **signal simulator** for the live demo are built and
-measured (sections below). Still to come: tracking how long a bug stays
+requests** with backlog matching, **bug triage**, the **feedback sheet** (what René read, where it led) and
+the **signal simulator** for the live demo are built and measured (sections below). Still to come: tracking how long a bug stays
 open. This page is rewritten as things are built, with what actually exists and the measurements obtained.
 :::
 
@@ -268,10 +268,34 @@ At the demo clock (December 4, 2026, 09:00 Paris time), on the running stack:
 - **How long a bug stays open** is not tracked yet: the semester's key result « Zéro incident de notification mobile
   ouvert plus de 7 jours » (*zero mobile notification incident open for more than 7 days*) comes later.
 
+## One feedback item, opened: what René read, where it led (built)
+
+Wherever a feedback id is cited (« #212 » on Insights, in the evidence of a score, in René's answers), a click opens
+it in the right-side sheet, without leaving the screen. The sheet reads top to bottom, from the customer's words to
+what René made of them:
+
+- **The message**, whole, with its channel and date: the customer's words, shown as data, never in violet. A
+  message relayed by the Cadenza team says so.
+- **« Lecture de l'IA »** (*The AI's reading*): what extraction read in it, in the [violet of the
+  model](/product/trust/#what-the-model-wrote-shown-in-violet), with the chip naming the model and, when it can be
+  told, the run. Kind, urgency (1 to 3), sentiment, language, the needs it read, and the key quote it chose (shown
+  as the customer's words, neutral). A message flagged as instructions addressed to an AI shows the flag and why,
+  and no key quote. A message not yet analysed says so: « Pas encore lu par l'IA » (*Not read by the AI yet*).
+- **« Où il a mené »** (*Where it led*): the theme it belongs to (named by the model; a click lists the theme's
+  feedback) and the request it backs, with that request's rank and RICE (computed by code, marked « calculé ») and
+  its Impact (the model's judgment with its chip, or « fixé par la PO » once the PO overrode it). « Pourquoi ce
+  rang ? » (*Why this rank?*) leads to its explanation on Prioritization; the request's title opens the request
+  view one level down in the same sheet ([what it shows](/product/assistant/#where-a-reference-leads)). A bug
+  request says it is triaged apart, never ranked.
+- **The account** (name, segment, plan, revenue: a company, never a person's details) and **the source** reference.
+
+The sheet is evidence made visible (hard rule 5): from any number on a screen, the PO reaches the customer's own
+words in two clicks, and from those words, the decision they fed.
+
 ## « Injecter un signal »: customers writing live (built)
 
 A live demo needs feedback arriving while the jury watches. The Insights screen has an « Injecter un signal »
-(*Inject a signal*) button: a **simulator plays fictional customers**, then PO Copilot collects and analyses what they
+(*Inject a signal*) button: a **simulator plays fictional customers**, then René collects and analyses what they
 wrote, like any other feedback. The simulator stands in for the customers, never for the agent.
 
 - **What it writes**: one hand-written signal, customers asking for an **offline mode** on mobile: 8 tickets in

@@ -354,7 +354,7 @@ Des adresses lisibles en `*.localhost`, pas de jonglage de ports, interface et A
 configuration.)*
 Un S3 géré, sans conteneur. *Compromis à l'époque :* les retours bruts dans un compartiment cloud.
 
-**ADR-023 · S3 auto-hébergé avec silo, partagé par Plane et PO Copilot.**
+**ADR-023 · S3 auto-hébergé avec silo, partagé par Plane et René.**
 Pas de dépendance réseau pour le stockage pendant la démo, pas d'identifiants cloud, les envois de fichiers de Plane
 fonctionnent, et « les données clients restent dans votre infrastructure » redevient vrai. Passer sur R2 est une
 adresse et des clés. *À revoir si* la démo doit tourner sans la stack, ou si un stockage géré est souhaité.
@@ -369,7 +369,7 @@ plafonne la confiance d'une demande appuyée par un seul compte ou par l'équipe
 quel client parle un message (le code peut trancher sur une liste fermée). *Compromis :* un nom court ou une
 abréviation ne rattache rien. Voir [Confiance et sécurité](/fr/product/trust/).
 
-**ADR-015 · Un serveur MCP qui expose PO Copilot.** *(Horizon « Full ».)*
+**ADR-015 · Un serveur MCP qui expose René.** *(Horizon « Full ».)*
 Il réutilise la même couche de services, rend l'agent utilisable depuis n'importe quel client MCP et garde la
 validation humaine (il ne fait que proposer). *Écarté :* un serveur MCP par outil interne.
 
@@ -421,3 +421,11 @@ référence, le français en est la traduction, sous `/fr/` (décidé le même j
 puisqu'il s'agit d'une documentation technique). Les extraits réels du produit (prompts, sorties du modèle, citations de clients)
 restent en français dans la version anglaise, avec une courte glose. *Écarté :* une traduction automatique à la
 construction (du texte non relu sur un site public). *Compromis :* chaque changement s'écrit deux fois.
+
+**ADR-048 · Le produit s'appelle René.**
+Le sujet demande un « copilote PO » ; pour la démo, le produit reçoit un nom : René, le copilote des Product Owners
+de Cadenza. Le nom apparaît partout où une personne le lit (l'interface, l'assistant, les titres de page, ce site, le
+texte écrit dans Plane et le récapitulatif hebdomadaire) et n'est écrit qu'une fois par base de code : le changer
+tient en une ligne. Les identifiants techniques gardent l'ancien nom (noms des services, adresses locales, le bucket
+de stockage, la clé qui marque une story dans Plane) : personne ne les lit, et renommer la clé Plane permettrait
+d'envoyer une seconde fois une story déjà envoyée. *Écarté :* un logo ou une mascotte (l'interface reste sobre).

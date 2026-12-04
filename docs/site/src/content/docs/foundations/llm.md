@@ -24,20 +24,29 @@ asks for an object of a given type and receives that object, validated, along wi
 
 ## Every call is structured
 
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: Every model call is structured
+  accDescr: A Pydantic schema and the messages go to the model in json_schema mode. A valid object gives the result and its metrics. An invalid object gets a single retry, with the validation error sent back to the model; valid, it gives the result and its metrics; invalid again, an explicit error.
+  schema[Pydantic schema<br/>+ messages]
+  model[Model call<br/>in json_schema mode]
+  retry[A single retry<br/>the validation error is sent back to the model]
+  result[Result + metrics]
+  error[Explicit error]
+  schema --> model
+  model -- valid object --> result
+  model -- invalid object --> retry
+  retry -- valid --> result
+  retry -- invalid --> error
+  class schema,result,error src
+  class model,retry step
 ```
-Pydantic schema + messages
-        │
-        ▼
-model call in "json_schema" mode
-        │
-        ├── valid object ──────────────────────────────▶ result + metrics
-        │
-        └── invalid object ──▶ a single retry,
-                               the validation error is sent back to the model
-                                        │
-                                        ├── valid ──▶ result + metrics
-                                        └── invalid ─▶ explicit error
-```
+
+<figcaption>One schema, one call, at most one retry that shows the model its own error.</figcaption>
+</figure>
+
 
 - Never any parsing of free text: the model answers within a schema, the code validates.
 - A **transport failure** (server unreachable) is not silently retried: it surfaces immediately, so that the

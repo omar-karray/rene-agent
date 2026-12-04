@@ -84,13 +84,35 @@ in code. The figures per prompt version are on [Evaluations](/foundations/evalua
 
 ## Approval and sending to Plane (built)
 
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: From a request to Plane, through the PO
+  accDescr: A request becomes a draft. An INVEST critique reviews it; a revision goes back to the critique, 2 at most. The story is then estimated and the graph pauses for the PO. The PO approves it, edited or not, and it becomes a work item in Plane, then a Markdown export; or rejects it, and nothing leaves René; or regenerates it, which makes a new draft and a new pause.
+  request[Request]
+  draft[Draft]
+  critique[INVEST critique]
+  revise[Revise<br/>2 at most]
+  estimate[Estimate]
+  review[The PO reviews<br/>the graph pauses]
+  plane[Work item in Plane]
+  export[.md export]
+  rejected[Nothing leaves René]
+  request --> draft --> critique
+  critique --> revise --> critique
+  critique --> estimate --> review
+  review -- approves, edited or not --> plane --> export
+  review -- rejects --> rejected
+  review -- regenerates:<br/>a new draft, a new pause --> draft
+  class request,export,rejected src
+  class draft,critique,revise,estimate step
+  class review po
+  class plane ext
 ```
-request ─▶ draft ─▶ INVEST critique ─▶ estimate ─▶ ⏸ the PO reviews ──┬─ approves (edited or not) ─▶ Plane ─▶ .md export
-             ▲          │     ▲                                       ├─ rejects: nothing leaves PO Copilot
-             │          ▼     │                                       │
-             │       revise ──┘ (2 at most)                           │
-             └────────────────────────────────────────────────────────┘ regenerates: a new draft, a new pause
-```
+
+<figcaption>Nothing is written to Plane until the PO resumes the paused graph.</figcaption>
+</figure>
 
 - **No story for a bug**: a request made mostly of bugs is refused before any model call; a bug goes to severity
   triage ([bug triage](/product/understand/#bug-triage-built)).

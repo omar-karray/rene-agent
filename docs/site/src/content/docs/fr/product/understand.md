@@ -5,8 +5,8 @@ description: "Bloc 1 (en construction) : collecter les retours des quatre canaux
 
 :::note[En construction]
 La **collecte**, l'**extraction**, les **thèmes** (stables quand de nouveaux retours arrivent), les **thèmes en
-hausse**, les **demandes** et leur rapprochement avec le backlog, le **tri des bugs** et le **simulateur de signal**
-pour la démo en direct sont construits et mesurés (sections suivantes). Reste à venir : le
+hausse**, les **demandes** et leur rapprochement avec le backlog, le **tri des bugs**, le **panneau d'un retour** (ce que René a lu, où il a mené) et le
+**simulateur de signal** pour la démo en direct sont construits et mesurés (sections suivantes). Reste à venir : le
 suivi de la durée pendant laquelle un bug reste ouvert. La page est réécrite au fur et à mesure avec ce qui existe
 réellement et les mesures obtenues.
 :::
@@ -277,10 +277,36 @@ code lui donne une **gravité** à partir de ses signalements de bug, sans appel
 - **La durée pendant laquelle un bug reste ouvert** n'est pas encore suivie : le résultat clé du semestre « Zéro
   incident de notification mobile ouvert plus de 7 jours » viendra plus tard.
 
+## Un retour, ouvert : ce que René a lu, où il a mené (construit)
+
+Partout où un identifiant de retour est cité (« #212 » sur Insights, dans les preuves d'un score, dans les réponses
+de René), un clic l'ouvre dans le panneau latéral de droite, sans quitter l'écran. Le panneau se lit de haut en bas,
+des mots du client à ce que René en a fait :
+
+- **Le message**, en entier, avec son canal et sa date : les mots du client, montrés comme des données, jamais en
+  violet. Un message relayé par l'équipe Cadenza le dit.
+- **« Lecture de l'IA »** : ce que l'extraction y a lu, dans le [violet du
+  modèle](/fr/product/trust/#ce-que-le-modèle-a-écrit-en-violet), avec la puce qui nomme le modèle et, quand on peut
+  le savoir, l'exécution. Type, urgence (1 à 3), sentiment, langue, les besoins lus, et la citation clé choisie
+  (montrée comme les mots du client, en neutre). Un message signalé comme contenant des instructions adressées à une
+  IA montre le signalement et sa raison, et aucune citation clé. Un message pas encore analysé le dit : « Pas encore
+  lu par l'IA ».
+- **« Où il a mené »** : le thème auquel il appartient (nommé par le modèle ; un clic liste les retours du thème) et
+  la demande qu'il appuie, avec le rang et le RICE de cette demande (calculés par le code, marqués « calculé ») et
+  son Impact (le jugement du modèle avec sa puce, ou « fixé par la PO » une fois corrigé). « Pourquoi ce rang ? »
+  mène à son explication dans Priorisation ; le titre de la demande ouvre la vue de la demande un niveau plus bas,
+  dans le même panneau ([ce qu'elle montre](/fr/product/assistant/#où-mène-une-référence)). Une demande de type bug
+  dit qu'elle est triée à part, jamais classée.
+- **Le compte** (nom, segment, offre, chiffre d'affaires : une entreprise, jamais les coordonnées d'une personne) et
+  **la référence de la source**.
+
+Le panneau rend les preuves visibles (règle n° 5) : depuis n'importe quel chiffre d'un écran, le PO atteint les mots
+du client en deux clics, et depuis ces mots, la décision qu'ils ont nourrie.
+
 ## « Injecter un signal » : des clients qui écrivent en direct (construit)
 
 Une démo en direct a besoin de retours qui arrivent pendant que le jury regarde. L'écran Insights a un bouton
-« Injecter un signal » : un **simulateur joue des clients fictifs**, puis PO Copilot collecte et analyse ce qu'ils
+« Injecter un signal » : un **simulateur joue des clients fictifs**, puis René collecte et analyse ce qu'ils
 ont écrit, comme n'importe quel retour. Le simulateur remplace les clients, jamais l'agent.
 
 - **Ce qu'il écrit** : un signal rédigé à la main, des clients qui demandent un **mode hors ligne** sur mobile :

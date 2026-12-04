@@ -1,11 +1,12 @@
 ---
 title: Évaluations
-description: "Le banc d'évaluation et ses mesures sur le modèle local : l'extraction, la critique et l'estimation des stories, le rapprochement avec le backlog, et une référence « agent libre »."
+description: "Le banc d'évaluation et ses mesures sur le modèle local : l'extraction, la critique et l'estimation des stories, le rapprochement avec le backlog, une référence « agent libre », et la première analyse de la troisième vague du jeu de données."
 ---
 
 :::note[Mesuré sur le modèle local]
 Le banc mesure l'extraction (`make eval`), la critique INVEST et l'estimation des stories, le rapprochement avec le
-backlog (`make eval-match`) et une référence « agent libre » (`make eval-baseline`). Chaque score est calculé par le
+backlog (`make eval-match`) et une référence « agent libre » (`make eval-baseline`) ; la première analyse de la troisième vague du jeu de
+données est elle aussi lue contre les étiquettes. Chaque score est calculé par le
 code contre les étiquettes de référence. Le modèle cloud reste verrouillé tant que la pseudonymisation n'existe
 pas : sa colonne viendra avec elle.
 :::
@@ -46,7 +47,7 @@ de Cadenza, généré par le code depuis le catalogue produit : les questions lu
 
 ```
 make eval PROVIDER=local              # 40 retours, toujours les mêmes, environ 1 min 30
-make eval PROVIDER=local LIMIT=all    # tous les retours (316 depuis la seconde vague)
+make eval PROVIDER=local LIMIT=all    # tous les retours (486 depuis la troisième vague)
 make eval PROVIDER=mistral            # refusé tant que la pseudonymisation n'existe pas
 ```
 
@@ -111,9 +112,9 @@ ticket dont ils ne parlent pas : un indice de parent aurait pu les entraîner da
 l'a été.
 
 **Nos propres stories sont exclues du backlog noté.** Les premiers passages des deux versions comptaient deux
-rattachements comme faux : deux thèmes rattachés aux stories que PO Copilot avait envoyées dans Plane lors de la
+rattachements comme faux : deux thèmes rattachés aux stories que René avait envoyées dans Plane lors de la
 première porte, à partir de ces mêmes thèmes. Les étiquettes ont été écrites avant ces stories : le rattachement est
-juste, les étiquettes le disent faux. La mesure laisse désormais de côté les work items écrits par PO Copilot
+juste, les étiquettes le disent faux. La mesure laisse désormais de côté les work items écrits par René
 (`external_source = po-copilot`) ; dans le produit, ils restent, car un nouveau retour sur une story déjà envoyée
 doit la retrouver. Avant ce filtre, la précision par demande valait 0,73 (v1) et 0,80 (v2) : v1 avait aussi
 rattaché un troisième thème à l'une de ces stories, ce que v2 n'a pas fait, et le filtre masque aussi cette
@@ -152,6 +153,44 @@ workflow ne classe jamais. C'est l'échec pour lequel existe la règle « le LLM
 ```
 make eval-baseline RUNS=3   # au plus 10 appels par passage de l'agent, plus 10 pour la colonne workflow
 ```
+
+## Vague 3 : la première analyse, mesurée
+
+La troisième vague du jeu de données ([ce qu'elle contient](/fr/foundations/dataset/#la-troisième-vague)) a été
+écrite pour tester des jugements que les deux premières ne testaient pas : des sujets proches qui doivent rester à
+part, des bugs à côté de demandes sur la même fonctionnalité, des commentaires sous le mauvais ticket. Sa première
+analyse complète a été lancée par le propriétaire du projet sur le modèle local, sur les 486 retours, et lue contre
+les étiquettes.
+
+| Mesure | Résultat |
+|---|---|
+| Retours placés dans un thème | 398 sur 486 |
+| Thèmes | 32, là où les étiquettes en prévoient environ 45 |
+| Thèmes en hausse | 1 : le jeu de données plante exactement un pic |
+| Bugs au triage | 11 : S1 5, S2 4, S3 2 |
+
+**Tenus à part, comme le demandent les étiquettes.**
+
+- La **demande de quota** et le **bug de facturation de l'API** : une demande et un bug sur la même option, en deux
+  thèmes.
+- **Discord** et les **doublons Slack**.
+- **Plusieurs nouveaux bugs S1** trouvés et triés : les mises à jour MCP qui écrasent des champs, la recherche, les
+  données de l'API, la fuite du portail client.
+
+**Manqués.**
+
+- **Les exports PDF et Markdown ont fusionné dans le thème de l'export PDF du Gantt**, passé de 40 à 53 retours. Le
+  piège planté pour cela a fonctionné sur René.
+- **Les six thèmes Spart AI ont fusionné en un seul thème, étiqueté comme une fonctionnalité** (30 retours). Son bug
+  S1, les mauvaises réponses de l'assistant, n'est donc pas au triage.
+- **Le bug Discord « silencieux » et la double exécution des automatisations ont été absorbés dans des thèmes de
+  fonctionnalité** : ils ne sont pas au triage non plus.
+
+**Ce que cela dit, et la suite.** Les manqués suivent un même motif : des bugs et des demandes sur un même sujet se
+sont retrouvés dans un seul thème, et un bug pris dans le thème d'une demande sort du triage. L'étape suivante,
+**pas encore faite** : des bugs et des demandes sur un même sujet ne doivent pas partager un thème ; puis régler à
+nouveau et remesurer sur les mêmes 486 retours, contre ces chiffres. C'est à cela que sert l'évaluation : les pièges
+ont été plantés pour qu'une fusion erronée apparaisse ici comme un chiffre, avant d'apparaître dans une démo.
 
 ## Ce qui sera mesuré, sur le modèle local et sur le modèle cloud
 

@@ -1,6 +1,6 @@
 ---
 title: Trust and security
-description: Pseudonymization before the cloud, customer text treated as data, pressure detection.
+description: What the model wrote shown in violet, pseudonymization before the cloud, customer text treated as data, pressure detection.
 ---
 
 Customer feedback is both **personal data** and **untrusted input**. Some of the safeguards already exist in the
@@ -45,6 +45,37 @@ code; the rest is planned.
   ([Prioritize](/product/prioritize/)). Collection attaches a salesperson's message to the one account it names
   ([Understand](/product/understand/)); the model reads it as relayed, not as the customer's words, and judges the
   need, not the insistence. The prioritization table shows the flag and « Relayé par l'équipe commerciale ».
+
+## What the model wrote, shown in violet
+
+Hard rule 1, « the LLM reads and writes, code computes », is also a promise to whoever reads the screens: at a
+glance, the PO can tell a judgment from a calculation, and see which model made the judgment.
+
+- **Violet means the model.** Everything the model wrote or judged carries one violet accent: a theme's name and
+  summary, a request's title, the explanation of a rank, an Impact level, a story draft, René's answers, and
+  extraction's reading of a feedback item. Beside it, a chip « IA · gemma-4 · run #n » (*AI · model family · run*)
+  opens who wrote it: the provider, the full model id, the prompt files, the run and its date, and the rule in one
+  line (the model reads and writes; numbers, ranks, scores and dates are computed by code).
+- **Code's numbers stay neutral.** Counts, Reach, RICE, ranks and dates keep the ordinary text colour. Where the
+  contrast teaches something, a small « calculé » (*computed*) tag says so. A factor the PO overrode reads « fixé par
+  la PO » (*set by the PO*).
+- **Customer text is never violet**, even when the model chose which quote to show: it is the customer's words,
+  shown as data.
+- **A fallback is code's.** When René's answer fails the check and code writes the fallback from the tools' results,
+  that answer carries no violet and no chip.
+
+**Read from what is stored, never guessed.** The API returns a `generated_by` object (provider, model, run id, date,
+prompts) on `GET /themes`, `/features`, `/prioritize`, `/stories/{id}` and `/feedback/{id}`. It is read from the
+runs the graphs recorded (`app/provenance.py`): a row with no run gets none, and the chip then says « IA » alone,
+never a guessed model. A prompt is named with its version only where that version was stored with the result (the
+INVEST verdict, the estimate); elsewhere by its file name alone, since today's file may be newer than the one that
+wrote the text.
+
+**One limit, said plainly.** A feedback row keeps no run id, only the time it was processed. On the real clock, the
+analysis run whose time window holds that moment is named. With the demo clock frozen, every row carries the same
+instant, so time cannot tell runs apart: the run is named only if a single analysis ever extracted anything;
+otherwise the chip names the provider and model alone (when every candidate run shares them) and says « Exécution
+exacte non identifiable : l'horloge de démo est figée » (*exact run not identifiable: the demo clock is frozen*).
 
 ## Coming next
 

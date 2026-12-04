@@ -1,12 +1,15 @@
 ---
 title: L'assistant
-description: "Un panneau de conversation sur chaque écran : six outils sur les données du produit, une réponse vérifiée par le code, une story rédigée seulement à la demande du PO et jamais envoyée."
+description: "Une fenêtre de conversation sur chaque écran, ancrée ou flottante : six outils sur les données du produit, une réponse vérifiée par le code, une story rédigée seulement à la demande du PO et jamais envoyée."
 ---
 
 :::note[Construit et prouvé en réel]
-Le panneau de l'assistant, ses six outils et la réponse vérifiée sont construits, relus et exécutés sur le modèle
+La fenêtre de l'assistant, ses six outils et la réponse vérifiée sont construits, relus et exécutés sur le modèle
 local à travers la pile (mesures plus bas). Il répond en français, comme le reste du contenu généré.
 :::
+
+Dans l'interface, l'assistant, c'est René lui-même : la fenêtre porte son nom, et ses deux prompts commencent par
+« Tu es René, le copilote des Product Owners de Cadenza ».
 
 Les trois blocs sont des workflows : chaque étape est fixe, et le modèle y apporte des jugements
 ([pourquoi](/fr/decisions/#lagent)). Mais un PO a aussi des questions pour lesquelles personne n'a écrit d'écran :
@@ -14,24 +17,57 @@ Les trois blocs sont des workflows : chaque étape est fixe, et le modèle y app
 L'assistant y répond à partir des mêmes données que les écrans, chaque chiffre vérifié par le code. Il peut rédiger
 une story ; il ne peut jamais en envoyer une dans Plane.
 
-## Le panneau
+## La fenêtre
 
-- **Ancré, sur chaque écran.** Le panneau se place à droite, 400 px de large. Il pousse la page quand la fenêtre fait
-  au moins 1520 px (les écrans ont besoin de 1120 px à côté), et s'ouvre par-dessus la page sinon. Il démarre fermé ;
-  le bouton « Assistant » de l'en-tête, ou ⌘K / Ctrl+K, l'ouvre et le ferme. Un point sur le bouton signale une
-  réponse en cours ou non lue.
-- **Il persiste.** Le cadre du produit le porte : une réponse continue de s'afficher pendant que le PO change
+- **Une pastille, puis une fenêtre.** Sur chaque écran, une pastille en bas à gauche dit « Demander à René » ; un
+  clic, ou ⌘K / Ctrl+K, ouvre la fenêtre, et un seul bouton « Réduire » la ramène à la pastille. Il n'y a que ces
+  deux états. Pendant qu'une réponse s'écrit, la pastille affiche « Réponse en cours… » avec un point violet ; une
+  réponse terminée que le PO n'a pas vue y laisse un point.
+- **Ancrée ou flottante, au choix du PO.** Ancrée, la fenêtre est un panneau pleine hauteur à gauche, sous la barre
+  du haut, qui pousse la page vers la droite ; on tire son bord pour la redimensionner (360 px au moins, 45 % de
+  l'écran au plus). Flottante, elle se déplace partout à l'écran par son en-tête, se redimensionne par ses bords,
+  s'agrandit avec « Agrandir », et se déplace ou se redimensionne aussi aux flèches du clavier. Sur un téléphone,
+  c'est un panneau qui monte du bas. Placement, taille et position sont mémorisés par navigateur.
+- **Elle ne cache jamais ce que le PO a ouvert.** Le panneau latéral de droite (un retour, un thème, une demande)
+  s'ouvre à côté de la fenêtre, jamais à sa place : ouvrir un retour ne ferme ni ne réduit jamais la conversation.
+- **Elle persiste.** Le cadre du produit la porte : une réponse continue de s'afficher pendant que le PO change
   d'écran, et la conversation survit à un rechargement (une conversation par navigateur, « Nouvelle conversation »
   en ouvre une autre).
-- **Il connaît la page.** Le panneau envoie l'écran courant et la sélection du PO (un thème, une demande) ; le code
-  les vérifie dans la base et les donne au modèle comme des données, jamais comme des instructions.
+- **Elle connaît la page, et le dit en mots.** La fenêtre envoie l'écran courant et ce que le PO a ouvert (un
+  retour, un thème, une demande, une story) ; le code les vérifie dans la base et les donne au modèle comme des
+  données, jamais comme des instructions. Une ligne de contexte le montre en clair, par exemple « Contexte :
+  Priorisation · Demande #1 — … », et le PO peut cesser d'envoyer la sélection d'un clic. Parmi les pages qu'elle
+  connaît, il y a [Flux](/fr/product/flux/).
 - **À quoi ressemble un tour.** Le message du PO ; une pastille par outil appelé (« Recherche dans les retours »),
   dépliable sur ses paramètres et les identifiants trouvés ; la réponse, affichée au fil de l'écriture, puis
-  vérifiée ; une ligne « Sources ». La réponse est en Markdown, le HTML brut ignoré ; ses liens ne mènent qu'à des
-  identifiants vérifiés : un retour ou un thème s'ouvre dans le panneau latéral, une demande ouvre son
-  « Pourquoi ? », une story l'éditeur.
+  vérifiée, dans le violet de ce que le modèle a écrit, avec sa puce « IA · gemma-4 · run #n »
+  ([provenance IA](/fr/product/trust/#ce-que-le-modèle-a-écrit-en-violet)) ; une ligne « Sources ». La réponse est
+  en Markdown, le HTML brut ignoré ; ses liens ne mènent qu'à des identifiants vérifiés.
 - **Arrêter.** Le bouton d'envoi devient Arrêter pendant une réponse. Échap arrête d'abord une réponse en cours,
-  puis ferme le panneau.
+  puis réduit la fenêtre.
+- **Sous la saisie : le modèle et les jetons.** Une ligne discrète, comme dans un assistant de code. À gauche, le
+  modèle qui répond, en violet (« gemma-4 · Local ») ; son menu liste chaque fournisseur avec l'identifiant complet de
+  son modèle et change le fournisseur actif, exactement comme les Réglages, pour tout René et pas seulement la
+  conversation. Un fournisseur qui ne peut pas converser est grisé, avec sa raison : le modèle cloud reste verrouillé
+  tant que les retours ne sont pas pseudonymisés, le rejeu ne contient pas de conversations. À droite, ce qu'a coûté
+  la dernière réponse (« 5,2 k jetons »), avec au survol l'entrée, la sortie, le nombre d'appels au modèle et le total
+  de la conversation. Ce sont les comptes du fournisseur lui-même, additionnés par le code sur tous les appels du tour
+  (étapes d'outils, tentative refusée, réponse), jamais estimés : si un appel ne rapporte rien, aucun chiffre n'est
+  affiché plutôt qu'un chiffre trop bas, et une réponse de secours (écrite par le code) n'en affiche pas.
+
+### Où mène une référence
+
+Un retour, un thème ou une demande cités dans une réponse s'ouvrent dans le panneau latéral de droite, à côté de la
+fenêtre, sans quitter la page ; une story ouvre l'éditeur.
+
+- **Une demande se lit comme une demande.** Le retour 12 n'est pas la demande 12 : une demande n'apparaît donc
+  jamais comme un simple numéro. Elle porte une petite étiquette « DEMANDE », son numéro et son titre (lu dans les
+  demandes, pas dans les mots de la réponse).
+- **La vue d'une demande.** Ouverte depuis une référence, ou depuis « Où il a mené » d'un retour, elle dit en une
+  ligne ce qu'est une demande, puis donne son rang et son RICE marqués « calculé », son Impact avec sa puce IA, ou
+  « fixé par la PO » une fois qu'elle l'a corrigé, l'explication du rang par le modèle, son thème et ses preuves
+  (tous deux s'ouvrent dans le même panneau, « Revenir » ramène), son rapprochement avec le backlog, et un lien
+  « Voir dans Priorisation ». Une demande de type bug dit qu'elle est triée à part, jamais classée.
 
 ## Six outils, un seul qui écrit
 
@@ -56,11 +92,29 @@ PO ([Formaliser](/fr/product/formalize/)).
 
 ## Pourquoi une boucle écrite à la main
 
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: La boucle de l'assistant
+  accDescr: prepare mène à agent. L'agent appelle un outil par tour, 4 tours au plus, et chaque résultat d'outil revient à l'agent. Un appel invalide a droit à un nouvel essai, avec l'erreur. Sans appel d'outil, ou une fois la limite atteinte, l'agent passe la main à answer, puis le tour se termine.
+  prepare[prepare]
+  agent[agent]
+  tools[tools]
+  answer[answer]
+  done([Fin])
+  prepare --> agent
+  agent -- un outil par tour,<br/>4 tours au plus --> tools
+  tools --> agent
+  agent -- un appel invalide :<br/>un nouvel essai, avec l'erreur --> agent
+  agent -- aucun appel d'outil,<br/>ou la limite atteinte --> answer
+  answer --> done
+  class prepare,agent,tools,answer step
+  class done src
 ```
-prepare ─▶ agent ─┬─▶ tools ─▶ agent     un outil par tour, 4 tours au plus
-                  ├─▶ agent             un appel invalide : un nouvel essai, avec l'erreur
-                  └─▶ answer ─▶ fin     aucun appel d'outil, ou la limite atteinte
-```
+
+<figcaption>La boucle écrite à la main : l'agent ne fait que choisir les outils, une étape séparée écrit la réponse.</figcaption>
+</figure>
 
 La référence « agent libre » a montré ce qu'un agent unique fait de sa propre réponse : des identifiants justes, une
 arithmétique fausse, une réponse enveloppée dans un bloc Markdown
@@ -75,8 +129,8 @@ travail en deux.
   aucun outil, le code lui rappelle une fois quel outil répond à quelle question ; un second oubli passe à la
   réponse.
 - **Une réponse séparée, vérifiée par le code.** La réponse est un appel structuré à part (le texte, puis les
-  identifiants qu'il cite), affiché dans le panneau au fil de l'écriture. Le code la vérifie ensuite ; en cas
-  d'échec, il redemande une fois avec la raison (le panneau efface le texte affiché), puis écrit lui-même une
+  identifiants qu'il cite), affiché dans la fenêtre au fil de l'écriture. Le code la vérifie ensuite ; en cas
+  d'échec, il redemande une fois avec la raison (la fenêtre efface le texte affiché), puis écrit lui-même une
   réponse de secours qui liste ce que les outils ont rendu. Aucun chiffre non vérifié n'arrive au PO.
 - **Chaque appel passe par la couche LLM du projet** : le même choix de fournisseur, la même file d'un appel à la
   fois vers le modèle local, le même chemin de pseudonymisation que le reste du produit. L'agent tout fait de
@@ -98,7 +152,7 @@ travail en deux.
 ## Rédiger une story depuis la conversation
 
 `draft_story` lance le [graphe des stories](/fr/product/formalize/) : brouillon, critique INVEST, révisions,
-estimation, puis la pause pour le PO. Les étapes s'affichent dans le panneau, et la story rédigée apparaît en entier
+estimation, puis la pause pour le PO. Les étapes s'affichent dans la fenêtre, et la story rédigée apparaît en entier
 dans une carte : « Ouvrir dans l'éditeur » d'abord, puis « Valider tel quel » et « Rejeter », qui appellent le même
 point d'entrée que l'écran User stories.
 
@@ -117,12 +171,12 @@ chez le PO.
 
 ## Suivre un tour
 
-Un message lance un tour en arrière-plan (202 tout de suite) ; le panneau le suit par des événements envoyés par le
+Un message lance un tour en arrière-plan (202 tout de suite) ; la fenêtre le suit par des événements envoyés par le
 serveur (SSE). Chaque événement (le message du PO, un statut, un appel d'outil et son résultat, un fragment de texte,
-une remise à zéro, la réponse, une erreur, la fin) porte un **numéro de séquence par conversation**. Un client qui se
+une remise à zéro, la réponse, les jetons du tour, une erreur, la fin) porte un **numéro de séquence par conversation**. Un client qui se
 reconnecte demande ce qui a suivi le dernier numéro vu et le reçoit, puis les événements en direct : le tour survit à
 un changement de page, à un rechargement et à une connexion coupée. Arrêter peut se répéter sans effet de plus. Un
-second message pendant un tour reçoit 409, et le panneau se rattache au tour en cours. Le mode rejeu refuse de
+second message pendant un tour reçoit 409, et la fenêtre se rattache au tour en cours. Le mode rejeu refuse de
 converser : il contient des réponses enregistrées, pas des conversations.
 
 ```

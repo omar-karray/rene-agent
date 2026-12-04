@@ -3,7 +3,7 @@ title: How AI was used and checked
 description: Who does what between the owner and the AI agents, the task loop, the controls and what each caught, and where the AI was wrong.
 ---
 
-PO Copilot is built by AI coding agents directed by a human, the project's owner. This page says who does what, how
+René is built by AI coding agents directed by a human, the project's owner. This page says who does what, how
 a task runs, which controls exist and what each one caught. Every fact comes from the project journal.
 
 *Checked against the journal up to 2026-12-04.*

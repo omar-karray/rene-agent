@@ -5,7 +5,7 @@ description: Toute la chaîne dans l'ordre, des messages clients à une story da
 
 ## L'image des post-its
 
-La façon la plus simple d'expliquer PO Copilot, c'est un mur de post-its.
+La façon la plus simple d'expliquer René, c'est un mur de post-its.
 
 - **Ingest : ramasser les post-its.** Chaque message client est un post-it : un e-mail, un ticket Intake, un
   commentaire sur un élément du backlog, un commentaire in-app. Ils finissent tous sur le même mur, une fois chacun.

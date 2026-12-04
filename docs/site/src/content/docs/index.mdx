@@ -1,6 +1,6 @@
 ---
-title: PO Copilot at a glance
-description: The problem, the approach and how PO Copilot is built, one choice at a time.
+title: René at a glance
+description: The problem, the approach and how René is built, one choice at a time.
 hero:
   tagline: An AI agent that helps a SaaS Product Owner understand customer feedback, prioritize requests and write user stories, then pushes them to the backlog once the PO has approved them.
   actions:
@@ -12,8 +12,10 @@ hero:
       variant: minimal
 ---
 
-PO Copilot is built for Thiga's "AI Product Builder" technical test. This site is its documentation: it explains
-**what is built, why, and how the work is run**. Every block has its own page; blocks not built yet say so.
+**René** is an AI assistant for Product Owners: here, the Product Owners' copilot at Cadenza, a fictional SaaS
+company. It was designed and built by **Omar Karray** for Thiga's **"AI Product Builder" technical test**. Source code:
+[GitHub](https://github.com/omar-karray/thiga-po-copilot). This site is its documentation: it explains **what is built, why, and how the work is run**. Every block
+has its own page; blocks not built yet say so.
 
 ## The problem
 
@@ -38,9 +40,39 @@ Our starting assumptions, to be validated with a real PO:
 Three verbs, three blocks, a human at the end of the chain.
 
 <figure class="diagram">
-  <img src="/diagrams/pipeline.svg" alt="Three channels feed Understand (Comprendre), then Prioritize (Arbitrer), then Formalize (Formaliser); the PO approves before anything is written to Plane. Diagram labels are in French." />
-  <figcaption>The path of a customer feedback item, from the channels to the backlog (diagram in French).</figcaption>
+
+```mermaid
+flowchart TD
+  accTitle: The path of a customer feedback item
+  accDescr: Three channels feed the three blocks: e-mails from Mailpit, tickets from Plane Intake, comments from Plane and the app. Understand finds themes, trends and cited evidence; Prioritize ranks with RICE and MoSCoW, computed by the code; Formalize writes user stories with Gherkin criteria. The PO edits, approves or rejects; only then is a work item created in the Plane backlog, linked to its evidence.
+  subgraph channels [Channels]
+    mail[E-mails<br/>Mailpit]
+    tickets[Tickets<br/>Plane Intake]
+    comments[Comments<br/>Plane and in-app]
+  end
+  subgraph blocks [The three blocks]
+    direction LR
+    understand[Understand<br/>themes, trends, cited evidence]
+    prioritize[Prioritize<br/>RICE, MoSCoW, computed by the code]
+    formalize[Formalize<br/>user stories, Gherkin criteria]
+    understand --> prioritize --> formalize
+  end
+  subgraph human [Nothing in Plane without the PO]
+    direction LR
+    po[The PO reviews<br/>edits, approves or rejects]
+    plane[Plane backlog<br/>work item created, linked to its evidence]
+    po --> plane
+  end
+  channels --> blocks --> human
+  class mail,tickets,comments src
+  class understand,prioritize,formalize step
+  class po po
+  class plane ext
+```
+
+<figcaption>The path of a customer feedback item, from the channels to the backlog. The LLM reads and writes (structured output, citations), the code computes (scores, dates), nothing reaches Plane without the PO.</figcaption>
 </figure>
+
 
 - **Understand**: group the feedback into themes, spot trends and spikes, separate bugs from requests.
 - **Prioritize**: rank the requests with RICE or MoSCoW, showing where every factor comes from.
@@ -48,7 +80,7 @@ Three verbs, three blocks, a human at the end of the chain.
   [Plane](https://plane.so) (the project management tool that plays the backlog) **once the PO has approved them**.
 
 To make the demo concrete, the customer company is fictional but complete: **Cadenza**, which sells a project
-management SaaS, with 43 customer accounts and 316 feedback items written in French
+management SaaS, with 43 customer accounts and 486 feedback items written in French
 ([the dataset](/foundations/dataset/)).
 
 ## The principles behind every choice
@@ -87,6 +119,7 @@ tells the path in phases, the measured iterations, the dead ends and what is sti
 | [Understand](/product/understand/) | Partly: collection, extraction, themes (stable as new feedback arrives), rising themes, feature requests, backlog matching and bug triage by severity built and measured; tracking how long a bug stays open coming |
 | [Prioritize](/product/prioritize/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; the full screen coming |
 | [Formalize](/product/formalize/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; the full review screen coming |
-| [Assistant](/product/assistant/) | Built: the chat panel on every screen, six tools, answers checked by code, live-proven on the local model |
+| [The Flux page](/product/flux/) | Built: every feedback item beside the Plane backlog, the links between them shown; the Plane link format to confirm by one click |
+| [Assistant](/product/assistant/) | Built: the chat window on every screen, docked or floating, six tools, answers checked by code, live-proven on the local model |
 | [Trust and security](/product/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |
 | [Evaluations](/foundations/evaluations/) | Partly: extraction, the stories' critique and estimate, backlog matching and a free-agent baseline measured on the local model; cloud model coming |

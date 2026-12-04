@@ -1,15 +1,45 @@
 ---
 title: Product overview
-description: What the Product Owner sees and does in PO Copilot, from the inbox to the backlog.
+description: What the Product Owner sees and does in René, from the inbox to the backlog.
 ---
 
-PO Copilot is built for **Camille**, Cadenza's fictional PO. On Monday morning, she opens PO Copilot instead of three
+René is built for **Camille**, Cadenza's fictional PO. On Monday morning, she opens René instead of three
 inboxes.
 
 <figure class="diagram">
-  <img src="/diagrams/pipeline.svg" alt="Three channels feed Understand, then Prioritize, then Formalize; the PO approves before anything is written to Plane." />
-  <figcaption>The journey of a customer feedback item.</figcaption>
+
+```mermaid
+flowchart TD
+  accTitle: The path of a customer feedback item
+  accDescr: Three channels feed the three blocks: e-mails from Mailpit, tickets from Plane Intake, comments from Plane and the app. Understand finds themes, trends and cited evidence; Prioritize ranks with RICE and MoSCoW, computed by the code; Formalize writes user stories with Gherkin criteria. The PO edits, approves or rejects; only then is a work item created in the Plane backlog, linked to its evidence.
+  subgraph channels [Channels]
+    mail[E-mails<br/>Mailpit]
+    tickets[Tickets<br/>Plane Intake]
+    comments[Comments<br/>Plane and in-app]
+  end
+  subgraph blocks [The three blocks]
+    direction LR
+    understand[Understand<br/>themes, trends, cited evidence]
+    prioritize[Prioritize<br/>RICE, MoSCoW, computed by the code]
+    formalize[Formalize<br/>user stories, Gherkin criteria]
+    understand --> prioritize --> formalize
+  end
+  subgraph human [Nothing in Plane without the PO]
+    direction LR
+    po[The PO reviews<br/>edits, approves or rejects]
+    plane[Plane backlog<br/>work item created, linked to its evidence]
+    po --> plane
+  end
+  channels --> blocks --> human
+  class mail,tickets,comments src
+  class understand,prioritize,formalize step
+  class po po
+  class plane ext
+```
+
+<figcaption>The journey of a customer feedback item. The LLM reads and writes (structured output, citations), the code computes (scores, dates), nothing reaches Plane without the PO.</figcaption>
 </figure>
+
 
 ## The channels
 
@@ -21,8 +51,8 @@ inboxes.
 
 ## The planned screens
 
-The interface text is in French by default, with an English version. Six screens: the five below and the
-[system status](#system-status), already built; plus the assistant, a panel on every screen, and a panel that shows
+The interface text is in French by default, with an English version. Seven screens: the six below and the
+[system status](#system-status), already built; plus the assistant, a window on every screen, and a panel that shows
 the agent's work live.
 
 | Screen | What the PO does there |
@@ -31,10 +61,19 @@ the agent's work live.
 | **Insights** | See the themes: volume, trend, spike, sentiment, quotes; click through to read the original feedback. |
 | **Prioritization** | A ranked table (RICE, MoSCoW or value/effort), every factor editable, a « Pourquoi ? » (*Why?* in the English UI) drawer with the rationale and the evidence. |
 | **User stories** | Review the proposed story, edit it, then *Valider et envoyer dans Plane* (*approve and send to Plane*), *Régénérer* (*regenerate*) or *Rejeter* (*reject*). |
-| **Assistant** (a panel on every screen) | Ask in plain French about the feedback, the ranking, the bugs or a story; every figure checked by code; draft a story on request, never push one ([the assistant](/product/assistant/)). |
+| **Flux** | Every feedback item on the left, the Plane backlog on the right: pick one side to see what it leads to, or what is behind it ([Flux](/product/flux/)). |
+| **Assistant** (a window on every screen) | Ask in plain French about the feedback, the ranking, the bugs or a story; every figure checked by code; draft a story on request, never push one ([the assistant](/product/assistant/)). |
 | **Settings** | Switch between the local model, the cloud model and replay, without a restart; see the state of every service. |
 
 The header always shows **which model answered**, with the time and cost of each run.
+
+### How to read the screens
+
+One colour tells the PO who did what. **Violet is the model**: a theme's name, a request's title, an explanation, an
+Impact level, a story draft, René's answers and the AI's reading of a feedback item carry a violet accent and a chip
+« IA · gemma-4 · run #n » that opens the provider, the model, the prompts, the run and its date. **Neutral is code**:
+counts, Reach, RICE, ranks and dates, sometimes tagged « calculé » (*computed*). **Customer text is never violet**:
+it is data. Why, and what the API returns behind the chip: [Trust and security](/product/trust/#what-the-model-wrote-shown-in-violet).
 
 ### The first three screens (simple version)
 
@@ -81,7 +120,7 @@ against 9), the Android bug S1 (6 accounts, first reported 12 Nov) and the webho
 
 **The weekly digest.** « Envoyer le digest » (*Send the digest*) sends the same news as a French e-mail, through
 Mailpit, to a fictional `.test` address, never the support inbox, so it is never read back as feedback. Subject, for
-example: « PO Copilot · depuis le 27 nov. 2026 : 46 retours, 0 nouveau thème, 2 bugs S1/S2 ».
+example: « René · depuis le 27 nov. 2026 : 46 retours, 0 nouveau thème, 2 bugs S1/S2 ».
 
 - **Written by code, not by the model**: counts, titles and links, from the same computation as Home (`GET
   /home/since`, `POST /digest/send`), so the mail never disagrees with the screen. Nothing in it needs judgment, and
@@ -94,9 +133,12 @@ example: « PO Copilot · depuis le 27 nov. 2026 : 46 retours, 0 nouveau thème,
 
 Every screen is displayed in the same shell, **in French by default, or in English**:
 
-- **the header** carries the product name, the navigation, the **model badge** and a **FR | EN** switch. The language
-  choice is remembered in the browser from one visit to the next. It only affects the interface: content generated
-  from customer feedback (themes, stories, rationales) stays in French, like the feedback itself;
+- **the header** carries the product name, the navigation, the **model badge**, a **language menu** (Français,
+  English) and a **theme menu** (light, dark, or the system's, the default). Both choices are remembered in the
+  browser from one visit to the next, and the page opens in the right theme with no flash. The language only affects
+  the interface: content generated from customer feedback (themes, stories, rationales) stays in French, like the
+  feedback itself. In both themes the screen stays black, white and grey; the one colour of its own is the violet of
+  what the model wrote ([provenance](/product/trust/#what-the-model-wrote-shown-in-violet));
 - **the model badge** says which model is answering, for example
   « Modèle : Local · gemma-4-26b-a4b-qat » (*Model: …* in English). The badge refreshes itself every 30 seconds. It
   turns red if the active model does not respond (« injoignable », « mal configuré », « modèle absent »: unreachable,
@@ -135,8 +177,9 @@ name follows the chosen language; the detail returned by the API stays in French
   (Impact, MoSCoW proposal, explanation).
 - **[Formalize](/product/formalize/)**: the story draft, its INVEST critique and revisions, its relative estimate,
   the PO's approval and the push to Plane, checked on the running stack (exactly one work item created in Plane).
-- **The interface**: the application shell, the model badge, the system status and the first three screens in
-  their simple version.
+- **The interface**: the application shell, the model badge, the system status, the first three screens in
+  their simple version, the [Flux](/product/flux/) page (every feedback item beside the Plane backlog) and the
+  [assistant](/product/assistant/) window.
 
 Today these blocks are run from the screens, the API or the command line. A first complete end-to-end run, from
 collection to the work item in Plane, passed on the local model ([the first gate](/approach/path/#the-first-gate-local-only-for-now)).

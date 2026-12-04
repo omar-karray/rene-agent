@@ -3,7 +3,7 @@ title: État de démo
 description: Une commande sauvegarde l'état de toute la pile, une commande le restaure en 35 secondes environ.
 ---
 
-Une démo de PO Copilot passe par des exécutions qui modifient les données : une analyse crée des thèmes, une
+Une démo de René passe par des exécutions qui modifient les données : une analyse crée des thèmes, une
 priorisation enregistre des scores, une story validée arrive dans Plane. Après une répétition, plus rien n'est là où le
 script l'attend. Deux commandes règlent le problème :
 
@@ -19,8 +19,8 @@ le script de démo doit pouvoir s'enchaîner trois fois de suite à partir d'ell
 
 | Partie | Comment | Pourquoi ainsi |
 |---|---|---|
-| La base de PO Copilot (retours, thèmes, exécutions, scores, stories, journal des appels au modèle, checkpoints de LangGraph) | `pg_dump`, restauré en supprimant puis recréant la base, puis `pg_restore` | Une restauration ne fusionne jamais : une table ou une ligne créée après la sauvegarde ne survit pas |
-| La base de Plane (son propre Postgres 15 : projets, éléments de travail, intake, commentaires, la clé d'API et le webhook qu'utilise PO Copilot) | Idem | Plane joue ses migrations au démarrage ; restaurer la sauvegarde de la même version les garde alignées |
+| La base de René (retours, thèmes, exécutions, scores, stories, journal des appels au modèle, checkpoints de LangGraph) | `pg_dump`, restauré en supprimant puis recréant la base, puis `pg_restore` | Une restauration ne fusionne jamais : une table ou une ligne créée après la sauvegarde ne survit pas |
+| La base de Plane (son propre Postgres 15 : projets, éléments de travail, intake, commentaires, la clé d'API et le webhook qu'utilise René) | Idem | Plane joue ses migrations au démarrage ; restaurer la sauvegarde de la même version les garde alignées |
 | Les messages de Mailpit | Copie de son volume (un fichier SQLite) | Mailpit n'a pas d'import ; une copie de fichier est exacte et prend 0,2 s |
 | Le stockage : le compartiment `po-copilot`, le compartiment `uploads` de Plane, et le dossier du stockage `local` | Copie du volume de silo et du dossier local | Copier le volume de silo sauvegarde les deux compartiments d'un coup : les pièces jointes de Plane correspondent toujours à sa base |
 | L'horloge de démo (`DEMO_NOW`) | Enregistrée avec la sauvegarde | Voir plus bas |
@@ -35,14 +35,14 @@ se déclencher sur l'état restauré.
    son empreinte ; les services tournent avec les mêmes images qu'au moment de la sauvegarde (une mise à jour de
    Postgres ou de Plane rendrait les sauvegardes incompatibles) ; `DEMO_NOW` est identique ; aucune exécution de graphe
    n'est en cours. Le moindre échec arrête la restauration avec la correction à appliquer, et rien n'a été arrêté.
-2. **Arrêter les services qui écrivent les données** : l'API de PO Copilot, l'API et les workers de Plane, Mailpit et
+2. **Arrêter les services qui écrivent les données** : l'API de René, l'API et les workers de Plane, Mailpit et
    silo. Les deux serveurs Postgres restent en marche.
 3. **Remplacer** les deux bases, puis les volumes ; vider le cache et la file de Plane.
 4. **Redémarrer** et attendre que chaque service se déclare en bonne santé.
 5. **Comparer** les comptages de la sauvegarde avec ceux de la pile (retours, thèmes, demandes de fonctionnalités,
    exécutions, stories, points de reprise de LangGraph avec leurs écritures et leurs blobs, éléments de travail
    Plane, messages, fichiers stockés), appeler l'API, l'application web, Plane et
-   Mailpit, et lire Plane et Mailpit par les connecteurs avec la propre clé d'API de PO Copilot.
+   Mailpit, et lire Plane et Mailpit par les connecteurs avec la propre clé d'API de René.
 
 Une sauvegarde porte un numéro de format, et une restauration refuse une sauvegarde d'un autre format. Le format 2
 compte aussi les écritures et les blobs des points de reprise de LangGraph, parce que l'état de référence contient
@@ -61,7 +61,7 @@ critique et son estimation, et la valider dans Plane sans attendre une minute de
 première essayée, l'hébergement dans l'UE, a été jugée à raison non estimable par le critique (un engagement
 contractuel, pas du logiciel) ; elle faisait un mauvais exemple.
 
-La pause est enregistrée dans la base de PO Copilot : une sauvegarde la garde et une restauration la ramène. Prouvé
+La pause est enregistrée dans la base de René : une sauvegarde la garde et une restauration la ramène. Prouvé
 sur la pile, le 2026-12-04 : `make demo-bake`, puis `make demo-reset` : la story attend toujours ; validée, elle est
 envoyée dans Plane ; un second `make demo-reset` : elle attend de nouveau.
 

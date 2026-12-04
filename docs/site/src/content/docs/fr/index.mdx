@@ -1,6 +1,6 @@
 ---
-title: PO Copilot en bref
-description: Le problème, l'approche et la façon dont PO Copilot est construit, choix par choix.
+title: René en bref
+description: Le problème, l'approche et la façon dont René est construit, choix par choix.
 hero:
   tagline: Un agent IA qui aide un Product Owner de SaaS à comprendre les retours clients, arbitrer les priorités et rédiger les user stories, puis les pousse dans le backlog après sa validation.
   actions:
@@ -12,9 +12,10 @@ hero:
       variant: minimal
 ---
 
-PO Copilot est réalisé dans le cadre du test technique « AI Product Builder » de Thiga. Ce site en est la
-documentation : il raconte **ce qui est construit, pourquoi, et comment le travail est mené**. Chaque bloc a sa page ;
-les blocs pas encore construits le disent.
+**René** est un assistant IA pour les Product Owners : ici, le copilote des Product Owners de Cadenza, un éditeur
+SaaS fictif. Il a été conçu et réalisé par **Omar Karray** dans le cadre du **test technique « AI Product Builder » de
+Thiga**. Code source : [GitHub](https://github.com/omar-karray/thiga-po-copilot). Ce site en est la documentation : il raconte **ce qui est construit, pourquoi, et
+comment le travail est mené**. Chaque bloc a sa page ; les blocs pas encore construits le disent.
 
 ## Le problème
 
@@ -38,9 +39,39 @@ Nos hypothèses de départ, à valider auprès d'un vrai PO :
 Trois verbes, trois blocs, un humain au bout de la chaîne.
 
 <figure class="diagram">
-  <img src="/diagrams/pipeline.svg" alt="Trois canaux alimentent Comprendre, puis Arbitrer, puis Formaliser ; le PO valide avant toute écriture dans Plane." />
-  <figcaption>Le parcours d'un retour client, des canaux jusqu'au backlog.</figcaption>
+
+```mermaid
+flowchart TD
+  accTitle: Le parcours d'un retour client
+  accDescr: Trois canaux alimentent les trois blocs : les e-mails de Mailpit, les tickets de Plane Intake, les commentaires de Plane et de l'application. Comprendre trouve les thèmes, les tendances et les preuves citées ; Arbitrer classe avec RICE et MoSCoW, calculés par le code ; Formaliser rédige les user stories et leurs critères Gherkin. Le PO modifie, approuve ou rejette ; alors seulement un work item est créé dans le backlog Plane, lié à ses preuves.
+  subgraph channels [Canaux]
+    mail[E-mails<br/>Mailpit]
+    tickets[Tickets<br/>Plane Intake]
+    comments[Commentaires<br/>Plane et in-app]
+  end
+  subgraph blocks [Les trois blocs]
+    direction LR
+    understand[Comprendre<br/>thèmes, tendances, preuves citées]
+    prioritize[Arbitrer<br/>RICE, MoSCoW, calculés par le code]
+    formalize[Formaliser<br/>user stories, critères Gherkin]
+    understand --> prioritize --> formalize
+  end
+  subgraph human [Rien dans Plane sans le PO]
+    direction LR
+    po[Le PO valide<br/>modifie, approuve ou rejette]
+    plane[Backlog Plane<br/>work item créé, lié à ses preuves]
+    po --> plane
+  end
+  channels --> blocks --> human
+  class mail,tickets,comments src
+  class understand,prioritize,formalize step
+  class po po
+  class plane ext
+```
+
+<figcaption>Le parcours d'un retour client, des canaux jusqu'au backlog. Le LLM lit et écrit (sortie structurée, citations), le code calcule (scores, dates), rien n'arrive dans Plane sans le PO.</figcaption>
 </figure>
+
 
 - **Comprendre** : regrouper les retours en thèmes, repérer les tendances et les pics, séparer les bugs des demandes.
 - **Arbitrer** : classer les demandes avec RICE ou MoSCoW, en montrant d'où vient chaque facteur.
@@ -48,7 +79,7 @@ Trois verbes, trois blocs, un humain au bout de la chaîne.
   [Plane](https://plane.so) (l'outil de gestion de projet qui joue le backlog) **après validation du PO**.
 
 Pour que la démonstration soit concrète, l'entreprise cliente est fictive mais complète : **Cadenza**, éditeur d'un
-SaaS de gestion de projet, avec 43 comptes clients et 316 retours rédigés en français
+SaaS de gestion de projet, avec 43 comptes clients et 486 retours rédigés en français
 ([le jeu de données](/fr/foundations/dataset/)).
 
 ## Les principes qui guident chaque choix
@@ -88,6 +119,7 @@ pas encore prouvé.
 | [Comprendre](/fr/product/understand/) | En partie : collecte, extraction, thèmes (stables quand de nouveaux retours arrivent), thèmes en hausse, demandes, rapprochement avec le backlog et tri des bugs par gravité construits et mesurés ; suivi de la durée d'ouverture d'un bug à venir |
 | [Arbitrer](/fr/product/prioritize/) | En partie : calcul RICE / MoSCoW, étapes du modèle, classement enregistré et corrections du PO construits et mesurés ; écran complet à venir |
 | [Formaliser](/fr/product/formalize/) | En partie : brouillon, critique INVEST, estimation relative, validation du PO et envoi dans Plane construits et vérifiés sur la pile ; écran de relecture complet à venir |
-| [Assistant](/fr/product/assistant/) | Construit : le panneau de conversation sur chaque écran, six outils, des réponses vérifiées par le code, prouvé en réel sur le modèle local |
+| [La page Flux](/fr/product/flux/) | Construite : tous les retours à côté du backlog Plane, les liens entre eux montrés ; le format du lien vers Plane à confirmer d'un clic |
+| [Assistant](/fr/product/assistant/) | Construit : la fenêtre de conversation sur chaque écran, ancrée ou flottante, six outils, des réponses vérifiées par le code, prouvé en réel sur le modèle local |
 | [Confiance et sécurité](/fr/product/trust/) | En partie : cloud verrouillé, textes clients traités comme des données, pression d'un compte unique détectée ; pseudonymisation à venir |
 | [Évaluations](/fr/foundations/evaluations/) | En partie : extraction, critique et estimation des stories, rapprochement avec le backlog et référence « agent libre » mesurés sur le modèle local ; modèle cloud à venir |

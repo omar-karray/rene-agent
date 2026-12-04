@@ -21,11 +21,9 @@ The code, its comments and the internal development documentation are in English
   Real artifacts of the product quoted on a page (prompt excerpts, model outputs, customer quotes, labels of the
   French interface) stay in French in the English version, with a short gloss: the content the product generates is
   in French by design.
-- **Diagrams**: a hand-drawn SVG diagram for the main flow (its labels are in French), and text diagrams in code
-  blocks elsewhere. Mermaid was ruled out: the available plugins render it either in the browser (a heavy JavaScript
-  library to load on every page) or at build time with a headless browser (a heavy dependency for the build
-  platform). For a handful of diagrams that rarely change, text and SVG are enough and stay readable in the
-  repository.
+- **Diagrams**: written in Mermaid next to the text they illustrate, and drawn in the browser in the site's own
+  style (one palette for inputs, code steps, the PO's decisions and outside systems, in light and dark mode). The
+  drawing library loads only on the pages that have a diagram, and the build needs no headless browser.
 
 ## What is never published
 

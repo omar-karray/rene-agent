@@ -322,7 +322,7 @@ Readable `*.localhost` addresses, no port juggling, UI and API on the same origi
 option.)*
 A managed S3, no container. *Trade-off at the time:* the raw feedback in a cloud bucket.
 
-**ADR-023 · Self-hosted S3 with silo, shared by Plane and PO Copilot.**
+**ADR-023 · Self-hosted S3 with silo, shared by Plane and René.**
 No network dependency for storage during the demo, no cloud credentials, Plane's file uploads work, and "customer
 data stays in your infrastructure" is true again. Switching to R2 is an address and keys. *Revisit if* the demo must
 run without the stack, or if managed storage is wanted.
@@ -337,7 +337,7 @@ backed only by one account or only by the team. *Rejected:* asking the model whi
 can decide from a closed list). *Trade-off:* a short name or an abbreviation links nothing. See
 [Trust and security](/product/trust/).
 
-**ADR-015 · An MCP server that exposes PO Copilot.** *("Full" horizon.)*
+**ADR-015 · An MCP server that exposes René.** *("Full" horizon.)*
 It reuses the same service layer, makes the agent usable from any MCP client and keeps human approval (it only
 proposes). *Rejected:* one MCP server per internal tool.
 
@@ -386,3 +386,11 @@ is its translation under `/fr/` (decided the same day: French first, then switch
 technical documentation). Real product artifacts (prompts, model outputs, customer quotes) stay in French in the English
 version, with a short gloss. *Rejected:* machine translation at build time (unreviewed text on a public site).
 *Trade-off:* every change is written twice.
+
+**ADR-048 · The product is named René.**
+The brief asks for a "PO copilot"; for the demo, the product gets a name: René, the Product Owners' copilot at
+Cadenza. The name appears wherever a person reads it (the interface, the assistant, page titles, this site, the text
+written into Plane and the weekly digest) and is written once per codebase, so changing it is a one-line change.
+Technical identifiers keep the old name (service names, local addresses, the storage bucket, the key that marks a
+story in Plane): nobody reads them, and renaming the Plane key would let a story already sent be sent a second time.
+*Rejected:* a logo or a mascot (the interface stays sober).

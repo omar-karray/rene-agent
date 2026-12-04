@@ -3,7 +3,7 @@ title: Du problème à l'agent
 description: Le chemin de quatre hypothèses à un agent qui fonctionne, les itérations mesurées, les impasses et ce qui n'est pas encore prouvé.
 ---
 
-Comment PO Copilot est passé d'un énoncé de problème à une chaîne qui fonctionne, raconté à partir du journal du
+Comment René est passé d'un énoncé de problème à une chaîne qui fonctionne, raconté à partir du journal du
 projet. Chaque chiffre de cette page vient d'une entrée du journal, d'une décision tracée ou du rapport d'évaluation.
 
 *Vérifié contre le journal jusqu'au 2026-12-04 · dernière entrée : la décision sur le design des écrans.*
@@ -13,7 +13,7 @@ projet. Chaque chiffre de cette page vient d'une entrée du journal, d'une déci
 1. Nous sommes partis de quatre hypothèses sur la douleur d'un PO ; aucune n'est encore vérifiée auprès d'un vrai PO.
 2. Un plan écrit, par phases, a été relu par un second modèle, qui a jugé l'estimation trop basse d'environ 40 % ; il a été réestimé.
 3. Les risques d'abord dans le plan : quatre spikes ont mesuré Plane, le stockage, le modèle local et la chaîne de la documentation.
-4. Puis une chaîne mince, du retour client à une story validée dans Plane, puis la profondeur et la confiance, sur un jeu fictif de 316 retours.
+4. Puis une chaîne mince, du retour client à une story validée dans Plane, puis la profondeur et la confiance, sur un jeu fictif de 316 retours, puis 486.
 5. Chaque changement de cap ci-dessous vient d'une mesure ou d'un fait vérifié ; la dernière section liste ce qui n'est pas encore prouvé.
 
 ## Le point de départ
@@ -37,7 +37,7 @@ Notre lecture de la façon dont elles ont orienté la conception (une lecture, p
 | Conception | 26 nov. | Stack, architecture, premières décisions | Relu contre les trois blocs fonctionnels et les critères de notation | Design |
 | Le plan, puis la relecture | 3 déc. | Plan v1, relu par un agent indépendant sur un autre modèle : « approuvé avec changements » ; v2 avec une marge de 20 %, des lignes de coupe à 3, 5 et 8 semaines, un script de démo par horizon | Le verdict de la relecture et la réestimation | Planning ; en-tête de PLAN.md |
 | Les spikes de risque | 3 déc. | Plane : 9 vérifications sur 11 passent, les 2 échecs portent sur l'antidatage. Modèle local : 31 réponses structurées valides sur 31, une story complète en 17,3 s, sous le seuil de 90 s : feu vert pour des stories locales en direct. Stockage : un aller-retour en 0,02 s. Site de documentation : la construction échoue sur une adresse privée plantée | Un script par spike, rejoué par commande | S1, S2, S3, S4 |
-| Le jeu de données comme du code | 3–4 déc. | Une entreprise fictive écrite comme un canon ; 273 emplacements de retours générés à partir de lui, rédigés par des agents, étiquettes dérivées par le code ; le canon validé par le responsable du projet ; une seconde vague porte le total à 316 | Reproductible à l'octet près ; contrôles d'intégrité dans les tests | T2.0, T2.1, vague 2 |
+| Le jeu de données comme du code | 3–4 déc. | Une entreprise fictive écrite comme un canon ; 273 emplacements de retours générés à partir de lui, rédigés par des agents, étiquettes dérivées par le code ; le canon validé par le responsable du projet ; une seconde vague porte le total à 316, une troisième (4 déc.) à 486 | Reproductible à l'octet près ; contrôles d'intégrité dans les tests | T2.0, T2.1, vague 2 |
 | Le squelette qui marche | 3 déc. | Collecte de 273 retours depuis quatre sources en 2,28 s ; prompt d'extraction v1 → v3 ; 11 thèmes ; un premier classement ; une story envoyée dans Plane seulement après la validation du PO, une seconde validation refusée | Des passages réels sur la pile, chacun avec sa commande | T3.2, T4.1, T4.2, T5.2, T6.4 |
 | Profondeur et confiance | 4 déc. | L'état de démo restauré en 31 à 37 s ; les messages relayés par l'équipe commerciale rattachés et plafonnés ; les nouveaux retours qui rejoignent les thèmes existants et un signal de thème en hausse ; l'injection rendue visible au PO ; les bugs triés en trois niveaux de gravité | Des tests, puis une vérification réelle par tâche | T9.4, TT.3, T4.3, TT.2, TT.4 |
 | La suite | En cours | La première porte de bout en bout, sur le modèle local seulement (ci-dessous) ; puis une passe sur l'interface ; puis le storyboard, une répétition et une vidéo de secours | Pas encore de résultat | Décisions du 4 déc. |

@@ -3,7 +3,7 @@ title: Demo state
 description: One command saves the state of the whole stack, one command brings it back in about 35 seconds.
 ---
 
-A demo of PO Copilot goes through runs that change data: an analysis creates themes, a prioritization saves scores,
+A demo of René goes through runs that change data: an analysis creates themes, a prioritization saves scores,
 an approved story lands in Plane. After a rehearsal, nothing is where the script expects it. Two commands solve this:
 
 ```bash
@@ -18,8 +18,8 @@ must run three times in a row from it without a manual fix.
 
 | Part | How | Why this way |
 |---|---|---|
-| PO Copilot's database (feedback, themes, runs, scores, stories, the log of model calls, LangGraph's checkpoints) | `pg_dump`, restored by dropping and recreating the database, then `pg_restore` | A restore never merges: a table or a row created after the bake does not survive |
-| Plane's database (its own Postgres 15: projects, work items, intake, comments, the API key and the webhook PO Copilot uses) | Same | Plane runs its migrations at startup; restoring the same version's dump keeps them in step |
+| René's database (feedback, themes, runs, scores, stories, the log of model calls, LangGraph's checkpoints) | `pg_dump`, restored by dropping and recreating the database, then `pg_restore` | A restore never merges: a table or a row created after the bake does not survive |
+| Plane's database (its own Postgres 15: projects, work items, intake, comments, the API key and the webhook René uses) | Same | Plane runs its migrations at startup; restoring the same version's dump keeps them in step |
 | Mailpit's messages | Copy of its volume (one SQLite file) | Mailpit has no import; a file copy is exact and takes 0.2 s |
 | Storage: the `po-copilot` bucket, Plane's `uploads` bucket, and the `local` backend's folder | Copy of the silo volume and of the local folder | Copying silo's volume saves both buckets at once, so Plane's attachments always match its database |
 | The demo clock (`DEMO_NOW`) | Recorded in the bake | See below |
@@ -32,13 +32,13 @@ Plane's cache (valkey) is not saved: a reset empties it and restarts the service
 1. **Checks, before touching anything.** A bake exists and every file matches its checksum; the services run the same
    images as at bake time (a Postgres or Plane upgrade would make the dumps incompatible); `DEMO_NOW` is the same; no
    graph run is in progress. Any failure stops the reset with the fix to apply, and nothing has been stopped.
-2. **Stop the services that write the data**: the PO Copilot API, Plane's API and workers, Mailpit and silo. Both
+2. **Stop the services that write the data**: the René API, Plane's API and workers, Mailpit and silo. Both
    Postgres servers stay up.
 3. **Replace** both databases, then the volumes; empty Plane's cache and queue.
 4. **Restart** and wait until every service reports healthy.
 5. **Compare** the counts of the bake with the live ones (feedback, themes, feature requests, runs, stories,
    LangGraph's checkpoints with their writes and blobs, Plane work items, messages, stored files), call the API, the web app, Plane and Mailpit, and read Plane and Mailpit through the
-   connectors with PO Copilot's own API key.
+   connectors with René's own API key.
 
 A bake carries a format number, and a reset refuses a bake of another format. Format 2 also counts LangGraph's
 checkpoint writes and blobs, because the golden state now holds a paused graph (below): a story waiting for the PO
@@ -56,7 +56,7 @@ can open it, read its critique and estimate, and approve it into Plane without w
 story: the first one tried, EU hosting, was rightly judged not estimable by the critic (a contract commitment, not
 software), so it made a poor example.
 
-The pause is checkpointed in PO Copilot's database, so a bake saves it and a reset brings it back. Proven on the
+The pause is checkpointed in René's database, so a bake saves it and a reset brings it back. Proven on the
 running stack, 2026-12-04: `make demo-bake`, then `make demo-reset`: the story is still waiting; approved, it is
 pushed to Plane; a second `make demo-reset`: it is waiting again.
 

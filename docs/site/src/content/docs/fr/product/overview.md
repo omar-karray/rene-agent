@@ -1,15 +1,45 @@
 ---
 title: Vue d'ensemble du produit
-description: Ce que le Product Owner voit et fait dans PO Copilot, de la boîte de réception au backlog.
+description: Ce que le Product Owner voit et fait dans René, de la boîte de réception au backlog.
 ---
 
-PO Copilot s'adresse à **Camille**, PO fictive de Cadenza. Le lundi matin, elle ouvre PO Copilot plutôt que trois
+René s'adresse à **Camille**, PO fictive de Cadenza. Le lundi matin, elle ouvre René plutôt que trois
 boîtes de réception.
 
 <figure class="diagram">
-  <img src="/diagrams/pipeline.svg" alt="Trois canaux alimentent Comprendre, puis Arbitrer, puis Formaliser ; le PO valide avant toute écriture dans Plane." />
-  <figcaption>Le parcours d'un retour client.</figcaption>
+
+```mermaid
+flowchart TD
+  accTitle: Le parcours d'un retour client
+  accDescr: Trois canaux alimentent les trois blocs : les e-mails de Mailpit, les tickets de Plane Intake, les commentaires de Plane et de l'application. Comprendre trouve les thèmes, les tendances et les preuves citées ; Arbitrer classe avec RICE et MoSCoW, calculés par le code ; Formaliser rédige les user stories et leurs critères Gherkin. Le PO modifie, approuve ou rejette ; alors seulement un work item est créé dans le backlog Plane, lié à ses preuves.
+  subgraph channels [Canaux]
+    mail[E-mails<br/>Mailpit]
+    tickets[Tickets<br/>Plane Intake]
+    comments[Commentaires<br/>Plane et in-app]
+  end
+  subgraph blocks [Les trois blocs]
+    direction LR
+    understand[Comprendre<br/>thèmes, tendances, preuves citées]
+    prioritize[Arbitrer<br/>RICE, MoSCoW, calculés par le code]
+    formalize[Formaliser<br/>user stories, critères Gherkin]
+    understand --> prioritize --> formalize
+  end
+  subgraph human [Rien dans Plane sans le PO]
+    direction LR
+    po[Le PO valide<br/>modifie, approuve ou rejette]
+    plane[Backlog Plane<br/>work item créé, lié à ses preuves]
+    po --> plane
+  end
+  channels --> blocks --> human
+  class mail,tickets,comments src
+  class understand,prioritize,formalize step
+  class po po
+  class plane ext
+```
+
+<figcaption>Le parcours d'un retour client. Le LLM lit et écrit (sortie structurée, citations), le code calcule (scores, dates), rien n'arrive dans Plane sans le PO.</figcaption>
 </figure>
+
 
 ## Les canaux
 
@@ -21,8 +51,8 @@ boîtes de réception.
 
 ## Les écrans prévus
 
-Les textes de l'interface sont en français par défaut, avec une version anglaise. Six écrans : les cinq ci-dessous
-et l'[état du système](#létat-du-système), déjà construit ; plus l'assistant, un panneau sur chaque écran, et un
+Les textes de l'interface sont en français par défaut, avec une version anglaise. Sept écrans : les six ci-dessous
+et l'[état du système](#létat-du-système), déjà construit ; plus l'assistant, une fenêtre sur chaque écran, et un
 panneau qui montre le travail de l'agent en direct.
 
 | Écran | Ce que le PO y fait |
@@ -31,10 +61,20 @@ panneau qui montre le travail de l'agent en direct.
 | **Insights** | Voir les thèmes : volume, tendance, pic, sentiment, citations ; cliquer pour lire les retours d'origine. |
 | **Priorisation** | Un tableau classé (RICE, MoSCoW ou valeur/effort), chaque facteur modifiable, un tiroir « Pourquoi ? » avec la justification et les preuves. |
 | **User stories** | Relire la story proposée, la corriger, puis *Valider et envoyer dans Plane*, *Régénérer* ou *Rejeter*. |
-| **Assistant** (un panneau sur chaque écran) | Poser des questions en français sur les retours, le classement, les bugs ou une story ; chaque chiffre vérifié par le code ; rédiger une story sur demande, jamais l'envoyer ([l'assistant](/fr/product/assistant/)). |
+| **Flux** | Tous les retours à gauche, le backlog Plane à droite : choisir un côté pour voir où il mène, ou ce qu'il y a derrière ([Flux](/fr/product/flux/)). |
+| **Assistant** (une fenêtre sur chaque écran) | Poser des questions en français sur les retours, le classement, les bugs ou une story ; chaque chiffre vérifié par le code ; rédiger une story sur demande, jamais l'envoyer ([l'assistant](/fr/product/assistant/)). |
 | **Réglages** | Basculer entre le modèle local, le modèle cloud et le rejeu, sans redémarrage ; voir l'état de chaque service. |
 
 L'en-tête affiche toujours **quel modèle a répondu**, avec le temps et le coût de chaque exécution.
+
+### Comment lire les écrans
+
+Une couleur dit au PO qui a fait quoi. **Le violet, c'est le modèle** : le nom d'un thème, le titre d'une demande,
+une explication, un niveau d'Impact, un brouillon de story, les réponses de René et la lecture d'un retour par l'IA
+portent un accent violet et une puce « IA · gemma-4 · run #n » qui ouvre le fournisseur, le modèle, les prompts,
+l'exécution et sa date. **Le neutre, c'est le code** : comptes, Reach, RICE, rangs et dates, parfois marqués
+« calculé ». **Le texte client n'est jamais violet** : ce sont des données. Pourquoi, et ce que l'API renvoie
+derrière la puce : [Confiance et sécurité](/fr/product/trust/#ce-que-le-modèle-a-écrit-en-violet).
 
 ### Les trois premiers écrans (version simple)
 
@@ -84,7 +124,7 @@ Gantt, 23 contre 9), le bug Android en S1 (6 comptes, premier signalement le 12 
 
 **Le digest hebdomadaire.** « Envoyer le digest » envoie les mêmes nouvelles en e-mail, en français, via Mailpit, à
 une adresse fictive en `.test`, jamais à la boîte du support : il n'est donc jamais relu comme un retour. Objet, par
-exemple : « PO Copilot · depuis le 27 nov. 2026 : 46 retours, 0 nouveau thème, 2 bugs S1/S2 ».
+exemple : « René · depuis le 27 nov. 2026 : 46 retours, 0 nouveau thème, 2 bugs S1/S2 ».
 
 - **Écrit par le code, pas par le modèle** : des nombres, des titres et des liens, issus du même calcul que
   l'accueil (`GET /home/since`, `POST /digest/send`), si bien que l'e-mail ne contredit jamais l'écran. Rien n'y
@@ -98,9 +138,12 @@ exemple : « PO Copilot · depuis le 27 nov. 2026 : 46 retours, 0 nouveau thème
 
 Chaque écran s'affiche dans le même cadre, **en français par défaut, ou en anglais** :
 
-- **l'en-tête** porte le nom du produit, la navigation, le **badge du modèle** et un sélecteur **FR | EN**. Le choix
-  de langue est mémorisé dans le navigateur d'une visite à l'autre. Il ne concerne que l'interface : le contenu produit
-  à partir des retours clients (thèmes, stories, justifications) reste en français, comme les retours eux-mêmes ;
+- **l'en-tête** porte le nom du produit, la navigation, le **badge du modèle**, un **menu de langue** (Français,
+  English) et un **menu de thème** (clair, sombre, ou celui du système, par défaut). Les deux choix sont mémorisés
+  dans le navigateur d'une visite à l'autre, et la page s'ouvre dans le bon thème, sans éclair. La langue ne concerne
+  que l'interface : le contenu produit à partir des retours clients (thèmes, stories, justifications) reste en
+  français, comme les retours eux-mêmes. Dans les deux thèmes, l'écran reste noir, blanc et gris ; sa seule couleur
+  propre est le violet de ce que le modèle a écrit ([provenance](/fr/product/trust/#ce-que-le-modèle-a-écrit-en-violet)) ;
 - **le badge du modèle** dit quel modèle répond, par exemple
   « Modèle : Local · gemma-4-26b-a4b-qat ». Le badge se met à jour tout seul toutes les 30 secondes. Il passe au rouge
   si le modèle actif ne répond pas (« injoignable », « mal configuré », « modèle absent »), au violet en mode
@@ -139,8 +182,9 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
 - **[Formaliser](/fr/product/formalize/)** : le brouillon de la story, sa critique INVEST et ses révisions, son
   estimation relative, la validation par le PO et l'envoi dans Plane, vérifiés sur la pile (un seul work item créé
   dans Plane).
-- **L'interface** : le cadre de l'application, le badge du modèle, l'état du système et les trois premiers écrans
-  dans leur version simple.
+- **L'interface** : le cadre de l'application, le badge du modèle, l'état du système, les trois premiers écrans
+  dans leur version simple, la page [Flux](/fr/product/flux/) (tous les retours à côté du backlog Plane) et la
+  fenêtre de l'[assistant](/fr/product/assistant/).
 
 Ces blocs se lancent aujourd'hui depuis les écrans, par l'API ou en ligne de commande. Un premier parcours complet
 de bout en bout, de la collecte au work item dans Plane, est passé sur le modèle local

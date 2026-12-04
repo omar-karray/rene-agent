@@ -3,7 +3,7 @@ title: From problem to agent
 description: The path from four hypotheses to a working agent, the measured iterations, the dead ends and what is still unproven.
 ---
 
-How PO Copilot got from a problem statement to a working chain, told from the project journal. Every figure on this
+How René got from a problem statement to a working chain, told from the project journal. Every figure on this
 page comes from a journal entry, a recorded decision or the evaluation report.
 
 *Checked against the journal up to 2026-12-04 · last entry: the screen-design decision.*
@@ -13,7 +13,7 @@ page comes from a journal entry, a recorded decision or the evaluation report.
 1. We started from four hypotheses about a PO's pain; none is checked with a real PO yet.
 2. A written plan in phases was reviewed by a second model, which judged the estimate about 40 % low; it was re-estimated.
 3. Risks came first in the plan: four spikes measured Plane, storage, the local model and the docs pipeline.
-4. Then a thin chain from feedback to an approved story in Plane, then depth and trust, on a fictional dataset of 316 items.
+4. Then a thin chain from feedback to an approved story in Plane, then depth and trust, on a fictional dataset of 316 items, then 486.
 5. Every change of course below came from a measurement or a checked fact; the last section lists what is still unproven.
 
 ## Starting point
@@ -37,7 +37,7 @@ Our reading of how they shaped the design (a reading, not a record):
 | Design | Nov. 26 | Stack, architecture, first decisions | Re-read against the three functional blocks and the grading criteria | Design |
 | Plan, then review | Dec. 3 | Plan v1, reviewed by an independent agent on another model: "approve with changes"; v2 with a 20 % buffer, cut lines at 3, 5 and 8 weeks, one demo script per horizon | The review's verdict and the re-estimate | Planning; PLAN.md header |
 | Risk spikes | Dec. 3 | Plane: 9 of 11 checks pass, the 2 failures are backdating. Local model: 31 of 31 valid structured answers, a full story in 17.3 s, under the 90 s threshold, so live local stories are a go. Storage: a round trip in 0.02 s. Docs site: the build fails on a planted private address | One script per spike, rerun by command | S1, S2, S3, S4 |
-| Dataset as code | Dec. 3–4 | A fictional company written as a canon; 273 feedback slots generated from it, written up by agents, labels derived by code; the owner signed off the canon; a second wave brought the total to 316 | Reproducible byte for byte; integrity checks in the tests | T2.0, T2.1, wave 2 |
+| Dataset as code | Dec. 3–4 | A fictional company written as a canon; 273 feedback slots generated from it, written up by agents, labels derived by code; the owner signed off the canon; a second wave brought the total to 316, a third (Dec. 4) to 486 | Reproducible byte for byte; integrity checks in the tests | T2.0, T2.1, wave 2 |
 | Walking skeleton | Dec. 3 | Ingestion of 273 items from four sources in 2.28 s; extraction prompt v1 → v3; 11 themes; a first ranking; a story pushed to Plane only after the PO's approval, a second approval refused | Live runs on the stack, each with its command | T3.2, T4.1, T4.2, T5.2, T6.4 |
 | Depth and trust | Dec. 4 | The demo state restored in 31–37 s; messages relayed by the sales team attributed and capped; new feedback joining existing themes and a rising-theme signal; the injection made visible to the PO; bugs triaged into three severity levels | Tests, then a live check per task | T9.4, TT.3, T4.3, TT.2, TT.4 |
 | Next | In progress | The first end-to-end gate, on the local model only (below); then an interface pass; then the storyboard, a dry run and a backup video | No results yet | Decisions of Dec. 4 |

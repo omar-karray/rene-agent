@@ -3,31 +3,39 @@ title: Stack and infrastructure
 description: A single docker compose stack, a single HTTP entry point, one command to install everything.
 ---
 
-The whole demo runs on a laptop, in **a single docker compose stack, with no profiles**: the product (PO Copilot)
+The whole demo runs on a laptop, in **a single docker compose stack, with no profiles**: the product (René)
 and the simulated company (Plane, Mailpit, storage) start together. The local language model runs alongside, on a
 dedicated Mac mini on the local network.
 
 ## Overview
 
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: The stack at a glance
+  accDescr: The browser reaches every service through Traefik, the single HTTP entry point, at http://*.localhost addresses. Behind it: copilot-web (Next.js), copilot-api (FastAPI and LangGraph), Plane (backlog and Intake), Mailpit (e-mail) and the silo console (S3 storage). copilot-api uses Postgres with pgvector, the silo S3 storage shared with Plane, the local model on the Mac mini (an OpenAI-compatible server) and the Mistral API in the cloud, behind pseudonymization.
+  browser[Browser<br/>http://*.localhost]
+  traefik[Traefik<br/>single HTTP<br/>entry point]
+  web[copilot-web<br/>Next.js]
+  api[copilot-api<br/>FastAPI<br/>+ LangGraph]
+  plane[Plane<br/>backlog, Intake]
+  mailpit[Mailpit<br/>e-mail]
+  console[silo console<br/>S3 storage]
+  postgres[Postgres<br/>+ pgvector]
+  silo[silo S3<br/>shared with Plane]
+  local[Local model<br/>Mac mini, OpenAI-<br/>compatible server]
+  mistral[Mistral API<br/>cloud, behind<br/>pseudonymization]
+  browser --> traefik
+  traefik --> web & api & plane & mailpit & console
+  api --> postgres & silo & local & mistral
+  class browser,traefik,postgres,silo,console src
+  class web,api step
+  class plane,mailpit,local,mistral ext
 ```
-                       browser
-                           │  http://*.localhost
-                           ▼
-                 ┌───────────────────┐
-                 │      Traefik      │  single HTTP entry point
-                 └─────────┬─────────┘
-       ┌──────────────┬────┴─────────┬───────────────┬────────────────┐
-       ▼              ▼              ▼               ▼                ▼
-  copilot-web    copilot-api      Plane          Mailpit        silo console
-   (Next.js)    (FastAPI +      (backlog,      (e-mail)        (S3 storage)
-                 LangGraph)      Intake)
-                     │
-     ┌───────────────┼──────────────────┬───────────────────┐
-     ▼               ▼                  ▼                   ▼
-  Postgres       silo (S3)        local model          Mistral API
- + pgvector    shared with       (Mac mini, OpenAI-     (cloud, behind
-               Plane             compatible server)     pseudonymization)
-```
+
+<figcaption>One compose stack behind one entry point; only copilot-api talks to the data and the models.</figcaption>
+</figure>
 
 ## The services
 
@@ -39,7 +47,7 @@ dedicated Mac mini on the local network.
 | **copilot-web** | Next.js, TypeScript, Tailwind, shadcn/ui | The PO's interface, in French |
 | **Plane** v1.5.1 | Cadenza's project management tool: backlog, *Intake* queue, comments, webhooks | A real open-source tool with an API: stories land in a real backlog. It keeps its own Postgres 15 database so that its migrations never touch ours |
 | **Mailpit** | The e-mail channel: a test SMTP server with a read API | A real protocol, no external account |
-| **silo** | S3-compatible storage, shared by Plane and PO Copilot | See [Storage](/foundations/storage/) |
+| **silo** | S3-compatible storage, shared by Plane and René | See [Storage](/foundations/storage/) |
 
 Every image is pinned to a precise version and every service has a health check.
 
@@ -47,7 +55,7 @@ Every image is pinned to a precise version and every service has a health check.
 
 | Address | Service |
 |---|---|
-| `http://copilot.localhost` | PO Copilot (interface; `/api/*` leads to the API) |
+| `http://copilot.localhost` | René (interface; `/api/*` leads to the API) |
 | `http://plane.localhost` | Plane |
 | `http://mail.localhost` | Mailpit |
 | `http://storage.localhost` | Storage console |

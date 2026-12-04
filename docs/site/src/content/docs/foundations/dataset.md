@@ -1,6 +1,6 @@
 ---
 title: The Cadenza dataset
-description: A complete fictional company and 316 customer feedback items generated from a specification, in two waves, with labels that are true by construction.
+description: A complete fictional company and 486 customer feedback items generated from a specification, in three waves, with labels that are true by construction.
 ---
 
 No data is provided: we build the examples ourselves. The dataset is therefore at once the demo's setting, the
@@ -17,16 +17,20 @@ domain that does not exist.
 | Canon element | Content |
 |---|---|
 | Company | Internal team, plans and pricing, segment thresholds, release history, glossary |
-| Product | 14 modules, each "available", "partial" or "missing", with its known limits |
+| Product | 17 modules, each "available", "partial" or "missing", with its known limits |
 | Personas | 6 customer personas: goals, frustrations, vocabulary, channels, tone |
 | Strategy | Vision, OKRs for the first half of 2027, two lenses (« Croissance enterprise », Enterprise growth; « Rétention SMB », SMB retention), sprint capacity |
 | Accounts | 43 customer accounts (6 enterprise, 14 mid-market, 23 SMB) across varied sectors: fintech, video game studio, synthesizer maker, dubbing, public sector, electronics, bridge inspection… |
-| Backlog | 27 existing items, including 5 **reference stories** estimated at 2, 3, 5, 8 and 13 points with their acceptance criteria |
-| Product wiki | 31 pages in French: vision, modules, PRDs, release notes, support |
+| Backlog | 35 existing items, including 5 **reference stories** estimated at 2, 3, 5, 8 and 13 points with their acceptance criteria |
+| Product wiki | 36 pages in French: vision, modules, PRDs, release notes, support |
 
-The wiki can also be browsed as a separate site, [**Cadenza · Wiki interne**](https://cadenza-wiki.ok-demo.workers.dev/)
-(Cadenza's internal wiki), built directly from the same files, behind access control, with the banner « entreprise
-fictive » (fictional company) at the top of every page.
+Cadenza also has a public site, as a real software company would. At its root, a one-page
+[**product front page**](https://cadenza-wiki.ok-demo.workers.dev/) in French (black, cyan, IBM Plex, product shots
+drawn in SVG from the canon, so its figures never contradict it), with the fiction notice in its footer. Under
+`/wiki/`, [**Cadenza · Wiki interne**](https://cadenza-wiki.ok-demo.workers.dev/wiki/) (Cadenza's internal wiki),
+built directly from the same files as the agent reads, with the banner « entreprise fictive » (fictional company)
+at the top of every page; its page addresses did not change when it moved under `/wiki/`. Both are public: the
+company is fictional, and says so.
 
 What can be computed is never stored: an account's segment and its monthly revenue are **derived by code** from the
 number of seats and the plan. SSO, requested by a few high-revenue enterprise accounts, versus the Gantt PDF export,
@@ -34,18 +38,30 @@ requested by many SMBs: that is a real trade-off.
 
 ## From the canon to the feedback
 
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: From the canon to the feedback
+  accDescr: The canon (company, product, personas, strategy, accounts, backlog) and a scenario specification (planted signals, organic themes, noise) are expanded by code, deterministically with a fixed seed, into 486 slots that say who writes, through which channel, on which day, about what and in what tone. Ground-truth labels are derived from the slots one to one. The model only writes the French text, in an imposed format, giving 486 frozen feedback items, then reviewed one by one by a human.
+  canon[Canon<br/>company, product, personas,<br/>strategy, accounts, backlog]
+  spec[Scenario specification<br/>planted signals, organic themes, noise]
+  slots[486 slots<br/>who writes, through which channel, on which day,<br/>about what, in what tone]
+  labels[Ground-truth labels]
+  items[486 frozen feedback items]
+  review[Reviewed one by one<br/>by a human]
+  canon --> spec
+  spec -- expanded by code, deterministic, fixed seed --> slots
+  slots -- derived 1 to 1 --> labels
+  slots -- the model only writes<br/>the French text,<br/>in an imposed format --> items
+  items --> review
+  class canon,spec,items src
+  class slots,labels step
+  class review po
 ```
-canon (company, product, personas, strategy, accounts, backlog)
-   │
-scenario specification: planted signals, organic themes, noise
-   │  expanded by code, deterministic (fixed seed)
-   ▼
-316 "slots": who writes, through which channel, on which day, about what, in what tone
-   │                                  └──▶ ground-truth labels, derived 1 to 1
-   │  writing: the model only writes the French text, in an imposed format
-   ▼
-316 frozen feedback items, then reviewed one by one by a human
-```
+
+<figcaption>Code decides who says what and when; the model only writes the words.</figcaption>
+</figure>
 
 Why this detour rather than a pile of hand-written examples:
 
@@ -94,15 +110,59 @@ attach photos from the iPad.
 The new feedback items get the next ids, after the existing 273. A script checks that those first 273 items, their
 texts and their labels are byte-identical, so evaluations already run keep their meaning.
 
+## The third wave
+
+A third wave covers what Cadenza shipped last, and what its customers say about it: **170 feedback items**
+(FB-0317 to FB-0486) in **29 planned themes** across eight subjects, for a total of **486**. No account was added.
+
+| Subject | Themes | Items | What customers write about |
+|---|---|---|---|
+| Spart AI Assistant (beta) | 6 | 35 | Cadenza's own AI assistant (fictional), in beta for the Business and Enterprise plans: answers that cite tasks that do not exist, slowness, answers in English to French questions; Team accounts asking for the beta, switching it on per project, breaking a task into sub-tasks |
+| MCP server | 4 | 25 | An update that erases the fields it was not sent, a connection that fails when two-factor authentication is mandatory; more read tools, action tools (comment, mention, search) |
+| Public API | 4 | 30 | List filters, a pagination cursor that returns duplicates and gaps, a higher quota; the « Option API étendue » (*extended API option*) billed on days under quota |
+| Search | 4 | 20 | An index hours behind, accents and capitals, filters, search inside attachments |
+| PDF and Markdown exports | 3 | 15 | A broken Markdown export, a cut PDF export of one task, one PDF for a whole project |
+| Discord | 4 | 25 | Notifications that fall silent, broken rendering, one thread per task, creating a task from Discord |
+| Automations (4.13) | 2 | 10 | An automation that runs twice, triggers on a due date |
+| Client portal (4.13) | 2 | 10 | Private tasks and internal comments shown to the client; client validation and comments |
+
+- **The wiki first.** Three new modules (Spart AI, automations, the client portal), the API quota per plan and the
+  « option API étendue » with its invoice lines, what search indexes, the two exports, Discord, release 4.13 and
+  backlog items BL-28 to BL-35 were written into the canon and the wiki before any slot or text. Pages state the
+  documented behaviour and never announce a bug, so a report that contradicts the wiki (« one run per event, no
+  loops » for automations) reads as a bug.
+- **No figures where the agent's prompts can see them.** The module lines of the canon are written into the
+  agent's prompts, and every figure in a prompt becomes one the model is allowed to write. A first draft put the
+  quotas and prices there, and the test that rejects an invented figure failed; they now live only in the wiki and
+  the company file.
+- **Every subject has an S1 bug** by the labels, next to requests to match (BL-22, BL-30 to BL-35) and new needs.
+- **Deliberate traps**, each testing one judgment:
+  - the **project PDF export** (a new request) and the task PDF bug are the closest themes to the **Gantt PDF
+    export** by their words: they must stay apart (another object, and the texts never mention the Gantt);
+  - the **quota request** (more requests per day in the plan) against the **API billing bug** (an invoice that
+    breaks the documented rule): a request and a bug about the same option;
+  - **Discord against the Slack duplicates**: no Slack and no duplicates in the Discord texts;
+  - **comments under the wrong ticket**: a request for MCP action tools posted under the read-tools item, and a
+    request to create tasks from Discord posted under the threads item: neither must be matched to the ticket it
+    sits under.
+- **The Gantt spike stays the only one.** No third-wave theme has more than 3 items in the last 14 days, and no
+  union of sister themes spikes (checked by script). The Gantt PDF export is still 24 against 8; even a wrong merge
+  with an export theme would leave it a spike (26 against 11), only with muddier evidence.
+- **The first 316 items did not move.** A script compares every earlier item's slot, labels and text with copies
+  taken before the wave: 0 changed, 170 added.
+
+What René made of this wave on its first analysis, including the traps it fell into, is measured on
+[Evaluations](/foundations/evaluations/#wave-3-the-first-analysis-measured).
+
 ## Volumes by channel
 
-| Channel | Wave 1 | Wave 2 | Total |
-|---|---|---|---|
-| E-mails | 98 | 13 | 111 |
-| Intake tickets | 79 | 15 | 94 |
-| Plane comments | 45 | 5 | 50 |
-| In-app comments | 51 | 10 | 61 |
-| **Total** | **273** | **43** | **316** |
+| Channel | Wave 1 | Wave 2 | Wave 3 | Total |
+|---|---|---|---|---|
+| E-mails | 98 | 13 | 53 | 164 |
+| Intake tickets | 79 | 15 | 63 | 157 |
+| Plane comments | 45 | 5 | 17 | 67 |
+| In-app comments | 51 | 10 | 37 | 98 |
+| **Total** | **273** | **43** | **170** | **486** |
 
 The code checks that **only** the Gantt PDF export triggers a spike: an accidental spike elsewhere would skew the
 demo.
@@ -124,7 +184,8 @@ commented item), and a deterministic repair pass adjusts them without reshufflin
 
 :::note[In progress]
 The human review of each of the 273 first-wave texts is in progress. Its outcome (texts corrected, rejected) will be
-published here. The 43 second-wave texts were written by agents and read by Claude; the human review is pending.
+published here. The 43 second-wave and 170 third-wave texts were written by agents and read by Claude; their human review is
+pending.
 :::
 
 ## Loading into the tools
@@ -134,9 +195,9 @@ ground-truth label (theme, signal, expected outcome), which stays reserved for t
 
 | Tool | What is loaded |
 |---|---|
-| Plane, "Cadenza" project (CAD) | The 27 backlog items (written stories, acceptance criteria, estimates), the 94 Intake tickets, the 50 comments under the item they concern |
-| Mailpit | The 111 e-mails sent over SMTP to the support inbox, with their original date |
-| Storage | The 61 in-app comments, one JSON file each, as the widget would drop them |
+| Plane, "Cadenza" project (CAD) | The 35 backlog items (written stories, acceptance criteria, estimates), the 157 Intake tickets, the 67 comments under the item they concern |
+| Mailpit | The 164 e-mails sent over SMTP to the support inbox, with their original date |
+| Storage | The 98 in-app comments, one JSON file each, as the widget would drop them |
 
 - **Re-running creates nothing**: each item is recognized by a stable reference (external reference in Plane,
   `Message-ID` for an e-mail, file name for a drop). A second run reports "0 created".

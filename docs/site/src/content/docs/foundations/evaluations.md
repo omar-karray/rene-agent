@@ -1,11 +1,12 @@
 ---
 title: Evaluations
-description: "The evaluation harness and its measurements on the local model: extraction, the stories' critique and estimate, backlog matching, and a free-agent baseline."
+description: "The evaluation harness and its measurements on the local model: extraction, the stories' critique and estimate, backlog matching, a free-agent baseline, and the first analysis of the dataset's third wave."
 ---
 
 :::note[Measured on the local model]
 The harness measures extraction (`make eval`), the stories' INVEST critique and estimate, backlog matching
-(`make eval-match`) and a free-agent baseline (`make eval-baseline`). Every score is computed by code against the
+(`make eval-match`) and a free-agent baseline (`make eval-baseline`); the first analysis of the dataset's third
+wave is read against the labels too. Every score is computed by code against the
 ground-truth labels. The cloud model stays locked until pseudonymization exists: its column will come with it.
 :::
 
@@ -44,7 +45,7 @@ per call was measured and then rejected (see [Understand the feedback](/product/
 
 ```
 make eval PROVIDER=local              # 40 feedback items, always the same ones, about 1 min 30 s
-make eval PROVIDER=local LIMIT=all    # every item (316 since the second wave)
+make eval PROVIDER=local LIMIT=all    # every item (486 since the third wave)
 make eval PROVIDER=mistral            # refused until pseudonymization exists
 ```
 
@@ -102,9 +103,9 @@ read. *Off-label comments* are the 12 comments posted under a ticket they are no
 pulled them into a wrong link; none was.
 
 **Our own stories are left out of the scored backlog.** The first runs of both versions counted two links as wrong:
-two themes linked to the stories PO Copilot had pushed into Plane during the first gate, from those very themes. The
+two themes linked to the stories René had pushed into Plane during the first gate, from those very themes. The
 labels were written before those stories existed: the link is right, the labels call it wrong. The measure now
-leaves out the work items PO Copilot wrote (`external_source = po-copilot`); in the product they stay, since new
+leaves out the work items René wrote (`external_source = po-copilot`); in the product they stay, since new
 feedback on a pushed story should find it. Before the filter, per-request precision read 0.73 (v1) and 0.80 (v2):
 v1 had also linked a third theme to one of those stories, which v2 did not, and the filter hides that difference
 too.
@@ -141,6 +142,42 @@ the failure "the LLM reads, the code computes" exists for ([ADR-003](/decisions/
 ```
 make eval-baseline RUNS=3   # at most 10 calls per agent run, plus 10 for the workflow column
 ```
+
+## Wave 3: the first analysis, measured
+
+The dataset's third wave ([what it holds](/foundations/dataset/#the-third-wave)) was written to test judgments the
+first two did not: close subjects that must stay apart, bugs next to requests about the same feature, comments under
+the wrong ticket. Its first full analysis was run by the owner on the local model, over all 486 feedback items, and
+read against the labels.
+
+| Measurement | Result |
+|---|---|
+| Feedback items placed in a theme | 398 of 486 |
+| Themes | 32, where the labels plan about 45 |
+| Rising themes | 1: the dataset plants exactly one spike |
+| Bugs in triage | 11: S1 5, S2 4, S3 2 |
+
+**Kept apart, as the labels ask.**
+
+- The **quota request** and the **API billing bug**: a request and a bug about the same option, in two themes.
+- **Discord** and the **Slack duplicates**.
+- **Several new S1 bugs** found and triaged: MCP updates that overwrite fields, search, the API's data, the client
+  portal's leak.
+
+**Missed.**
+
+- **The PDF and Markdown exports merged into the Gantt PDF theme**, which grew from 40 to 53 items. The trap planted
+  for exactly this worked on René.
+- **The six Spart AI themes merged into one theme, labelled as a feature** (30 items). Its S1 bug, the assistant's
+  wrong answers, is therefore not in triage.
+- **The Discord « silent » bug and the automation double run were absorbed into feature themes**: they are not in
+  triage either.
+
+**What it says, and what comes next.** The misses share one pattern: bugs and feature requests about the same
+subject ended up in one theme, and a bug inside a request's theme leaves the triage. The next step, **not done
+yet**, is that bugs and feature requests on the same subject must not share a theme; then retune and measure again
+on the same 486 items, against these figures. That is what the evaluation is for: the traps were planted so that a
+wrong merge shows up here as a number, before it shows up in a demo.
 
 ## What will be measured, on the local model and on the cloud model
 

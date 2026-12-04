@@ -8,7 +8,7 @@ success criterion and a fallback plan named in advance.
 
 ## Plane: does its API do everything the agent needs?
 
-A script calls every operation PO Copilot will need, through Traefik, and checks the result.
+A script calls every operation René will need, through Traefik, and checks the result.
 
 | Check | Result |
 |---|---|

@@ -3,7 +3,7 @@ title: Stockage
 description: Un stockage S3 auto-hébergé, une alternative locale, une bascule à chaud et des écritures qui ne cassent jamais l'agent.
 ---
 
-PO Copilot archive les retours bruts, lit les commentaires in-app déposés sous forme de fichiers et exportera les
+René archive les retours bruts, lit les commentaires in-app déposés sous forme de fichiers et exportera les
 stories validées. Il lui faut un stockage d'objets.
 
 ## Le choix : S3 auto-hébergé, partagé avec Plane

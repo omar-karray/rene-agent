@@ -1,6 +1,6 @@
 ---
 title: Jeu de données Cadenza
-description: Une entreprise fictive complète et 316 retours clients générés à partir d'une spécification, en deux vagues, avec des étiquettes vraies par construction.
+description: Une entreprise fictive complète et 486 retours clients générés à partir d'une spécification, en trois vagues, avec des étiquettes vraies par construction.
 ---
 
 Il n'existe pas de données fournies : nous constituons nous-mêmes les exemples. Le jeu de données est donc à la fois
@@ -17,16 +17,20 @@ pas.
 | Élément du canon | Contenu |
 |---|---|
 | Entreprise | Équipe interne, offres et prix, seuils de segments, historique des versions, glossaire |
-| Produit | 14 modules, chacun « disponible », « partiel » ou « absent », avec ses limites connues |
+| Produit | 17 modules, chacun « disponible », « partiel » ou « absent », avec ses limites connues |
 | Personas | 6 personas clients : objectifs, frustrations, vocabulaire, canaux, ton |
 | Stratégie | Vision, OKR du premier semestre 2027, deux lentilles (« Croissance enterprise », « Rétention SMB »), capacité de sprint |
 | Comptes | 43 comptes clients (6 enterprise, 14 mid-market, 23 PME), de secteurs variés : fintech, studio de jeu vidéo, fabricant de synthétiseurs, doublage, secteur public, électronique, inspection d'ouvrages d'art… |
-| Backlog | 27 éléments existants, dont 5 **stories de référence** estimées à 2, 3, 5, 8 et 13 points avec leurs critères d'acceptation |
-| Wiki produit | 31 pages en français : vision, modules, PRD, notes de version, support |
+| Backlog | 35 éléments existants, dont 5 **stories de référence** estimées à 2, 3, 5, 8 et 13 points avec leurs critères d'acceptation |
+| Wiki produit | 36 pages en français : vision, modules, PRD, notes de version, support |
 
-Ce wiki se parcourt aussi comme un site à part, [**Cadenza · Wiki interne**](https://cadenza-wiki.ok-demo.workers.dev/),
-construit directement à partir des mêmes fichiers, derrière un contrôle d'accès, avec la mention « entreprise
-fictive » en tête de chaque page.
+Cadenza a aussi un site public, comme un vrai éditeur de logiciel. À sa racine, une
+[**page produit**](https://cadenza-wiki.ok-demo.workers.dev/) d'une seule page, en français (noir, cyan, IBM Plex,
+captures du produit dessinées en SVG à partir du canon, pour que ses chiffres ne le contredisent jamais), avec la
+mention de fiction en pied de page. Sous `/wiki/`, [**Cadenza · Wiki interne**](https://cadenza-wiki.ok-demo.workers.dev/wiki/),
+construit directement à partir des mêmes fichiers que ceux que lit l'agent, avec la mention « entreprise fictive »
+en tête de chaque page ; les adresses de ses pages n'ont pas changé quand il est passé sous `/wiki/`. Les deux sont
+publics : l'entreprise est fictive, et le dit.
 
 Ce qui se calcule n'est jamais stocké : le segment d'un compte et son revenu mensuel sont **dérivés par le code** à
 partir du nombre de sièges et de l'offre. Le SSO, demandé par quelques comptes enterprise à fort revenu, face à
@@ -34,18 +38,30 @@ l'export PDF du Gantt, demandé par de nombreuses PME : c'est un vrai arbitrage.
 
 ## Du canon aux retours
 
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: Du canon aux retours
+  accDescr: Le canon (entreprise, produit, personas, stratégie, comptes, backlog) et une spécification du scénario (signaux plantés, thèmes organiques, bruit) sont développés par le code, de façon déterministe avec une graine fixe, en 486 emplacements qui disent qui écrit, par quel canal, quel jour, sur quoi et avec quel ton. Les étiquettes de référence en sont dérivées une pour une. Le modèle n'écrit que le texte français, dans un format imposé, ce qui donne 486 retours figés, puis relus un par un par un humain.
+  canon[Canon<br/>entreprise, produit,<br/>personas, stratégie,<br/>comptes, backlog]
+  spec[Spécification du scénario<br/>signaux plantés, thèmes organiques, bruit]
+  slots[486 « emplacements »<br/>qui écrit, par quel canal,<br/>quel jour, sur quoi,<br/>avec quel ton]
+  labels[Étiquettes de référence]
+  items[486 retours figés]
+  review[Relus un par un<br/>par un humain]
+  canon --> spec
+  spec -- expansion par le code,<br/>déterministe, graine fixe --> slots
+  slots -- dérivées 1 pour 1 --> labels
+  slots -- le modèle n'écrit que<br/>le texte français,<br/>dans un format imposé --> items
+  items --> review
+  class canon,spec,items src
+  class slots,labels step
+  class review po
 ```
-canon (entreprise, produit, personas, stratégie, comptes, backlog)
-   │
-spécification du scénario : signaux plantés, thèmes organiques, bruit
-   │  expansion par le code, déterministe (graine fixe)
-   ▼
-316 « emplacements » : qui écrit, par quel canal, quel jour, sur quoi, avec quel ton
-   │                                  └──▶ étiquettes de référence, dérivées 1 pour 1
-   │  rédaction : le modèle n'écrit que le texte français, dans un format imposé
-   ▼
-316 retours figés, puis relus un par un par un humain
-```
+
+<figcaption>Le code décide qui dit quoi et quand ; le modèle n'écrit que les mots.</figcaption>
+</figure>
 
 Pourquoi ce détour plutôt qu'une pile d'exemples écrits à la main :
 
@@ -97,15 +113,63 @@ Les nouveaux retours prennent les identifiants suivants, après les 273 existant
 premiers retours, leurs textes et leurs étiquettes restent identiques à l'octet près, si bien que les évaluations déjà
 faites gardent leur sens.
 
+## La troisième vague
+
+Une troisième vague couvre ce que Cadenza a livré en dernier, et ce qu'en disent ses clients : **170 retours**
+(FB-0317 à FB-0486) en **29 thèmes prévus**, sur huit sujets, pour un total de **486**. Aucun compte n'a été ajouté.
+
+| Sujet | Thèmes | Retours | Ce qu'écrivent les clients |
+|---|---|---|---|
+| Assistant Spart AI (bêta) | 6 | 35 | L'assistant IA de Cadenza (fictif), en bêta pour les offres Business et Enterprise : des réponses qui citent des tâches inexistantes, de la lenteur, des réponses en anglais à des questions en français ; des comptes Team qui demandent la bêta, l'activation par projet, le découpage d'une tâche en sous-tâches |
+| Serveur MCP | 4 | 25 | Une mise à jour qui efface les champs qu'on ne lui a pas envoyés, une connexion qui échoue quand la double authentification est obligatoire ; plus d'outils de lecture, des outils d'action (commenter, mentionner, chercher) |
+| API publique | 4 | 30 | Des filtres sur les listes, un curseur de pagination qui renvoie des doublons et des trous, un quota plus élevé ; l'« Option API étendue » facturée des jours sous le quota |
+| Recherche | 4 | 20 | Un index en retard de plusieurs heures, les accents et les majuscules, des filtres, la recherche dans les pièces jointes |
+| Exports PDF et Markdown | 3 | 15 | Un export Markdown cassé, un export PDF d'une tâche coupé, un seul PDF pour tout un projet |
+| Discord | 4 | 25 | Des notifications qui se taisent, un rendu cassé, un fil par tâche, créer une tâche depuis Discord |
+| Automatisations (4.13) | 2 | 10 | Une automatisation qui s'exécute deux fois, des déclencheurs sur une échéance |
+| Portail client (4.13) | 2 | 10 | Des tâches privées et des commentaires internes montrés au client ; la validation et les commentaires du client |
+
+- **Le wiki d'abord.** Trois nouveaux modules (Spart AI, les automatisations, le portail client), le quota d'API par
+  offre et l'« option API étendue » avec ses lignes de facture, ce que la recherche indexe, les deux exports,
+  Discord, la version 4.13 et les éléments de backlog BL-28 à BL-35 ont été écrits dans le canon et le wiki avant
+  tout emplacement ou texte. Les pages décrivent le comportement documenté et n'annoncent jamais un bug : un
+  signalement qui contredit le wiki (« une exécution par événement, pas de boucle » pour les automatisations) se lit
+  donc comme un bug.
+- **Aucun chiffre là où les prompts de l'agent peuvent le voir.** Les lignes de modules du canon sont écrites dans
+  les prompts de l'agent, et tout chiffre présent dans un prompt devient un chiffre que le modèle a le droit
+  d'écrire. Un premier jet y mettait les quotas et les prix, et le test qui refuse un chiffre inventé a échoué ; ils
+  ne vivent plus que dans le wiki et le fichier de l'entreprise.
+- **Chaque sujet a un bug S1** selon les étiquettes, à côté de demandes à rapprocher (BL-22, BL-30 à BL-35) et de
+  besoins nouveaux.
+- **Des pièges délibérés**, chacun testant un jugement :
+  - l'**export PDF d'un projet** (une demande nouvelle) et le bug du PDF d'une tâche sont, par leurs mots, les thèmes
+    les plus proches de l'**export PDF du Gantt** : ils doivent rester à part (un autre objet, et les textes ne
+    parlent jamais du Gantt) ;
+  - la **demande de quota** (plus de requêtes par jour dans l'offre) face au **bug de facturation de l'API** (une
+    facture qui enfreint la règle documentée) : une demande et un bug sur la même option ;
+  - **Discord face aux doublons Slack** : ni Slack ni doublon dans les textes Discord ;
+  - **des commentaires sous le mauvais ticket** : une demande d'outils d'action MCP postée sous l'élément des outils
+    de lecture, et une demande de création de tâches depuis Discord postée sous l'élément des fils : aucune ne doit
+    être rapprochée du ticket sous lequel elle se trouve.
+- **Le pic du Gantt reste le seul.** Aucun thème de la troisième vague n'a plus de 3 retours sur les 14 derniers
+  jours, et aucune union de thèmes voisins ne fait de pic (vérifié par script). L'export PDF du Gantt reste à 24
+  contre 8 ; même une fusion erronée avec un thème d'export le laisserait en pic (26 contre 11), avec des preuves
+  seulement plus troubles.
+- **Les 316 premiers retours n'ont pas bougé.** Un script compare l'emplacement, les étiquettes et le texte de
+  chaque retour antérieur avec des copies prises avant la vague : 0 changé, 170 ajoutés.
+
+Ce que René a fait de cette vague à sa première analyse, pièges compris, est mesuré sur
+[Évaluations](/fr/foundations/evaluations/#vague-3--la-première-analyse-mesurée).
+
 ## Volumes par canal
 
-| Canal | Vague 1 | Vague 2 | Total |
-|---|---|---|---|
-| E-mails | 98 | 13 | 111 |
-| Tickets Intake | 79 | 15 | 94 |
-| Commentaires Plane | 45 | 5 | 50 |
-| Commentaires in-app | 51 | 10 | 61 |
-| **Total** | **273** | **43** | **316** |
+| Canal | Vague 1 | Vague 2 | Vague 3 | Total |
+|---|---|---|---|---|
+| E-mails | 98 | 13 | 53 | 164 |
+| Tickets Intake | 79 | 15 | 63 | 157 |
+| Commentaires Plane | 45 | 5 | 17 | 67 |
+| Commentaires in-app | 51 | 10 | 37 | 98 |
+| **Total** | **273** | **43** | **170** | **486** |
 
 Le code vérifie que **seul** l'export PDF du Gantt déclenche un pic : un pic accidentel ailleurs fausserait la démo.
 
@@ -129,8 +193,8 @@ emplacements. Aucune étiquette n'a changé.
 
 :::note[En cours]
 La relecture humaine de chacun des 273 textes de la première vague est en cours. Son bilan (textes corrigés, rejetés)
-sera publié ici. Les 43 textes de la seconde vague ont été rédigés par des agents et relus par Claude ; la relecture
-humaine reste à faire.
+sera publié ici. Les 43 textes de la seconde vague et les 170 de la troisième ont été rédigés par des agents et relus
+par Claude ; leur relecture humaine reste à faire.
 :::
 
 ## Le chargement dans les outils
@@ -140,9 +204,9 @@ humaine reste à faire.
 
 | Outil | Ce qui y est déposé |
 |---|---|
-| Plane, projet « Cadenza » (CAD) | Les 27 éléments du backlog (stories rédigées, critères d'acceptation, estimations), les 94 tickets Intake, les 50 commentaires sous l'élément qu'ils concernent |
-| Mailpit | Les 111 e-mails envoyés en SMTP à la boîte support, avec leur date d'origine |
-| Stockage | Les 61 commentaires in-app, un fichier JSON chacun, comme le widget les déposerait |
+| Plane, projet « Cadenza » (CAD) | Les 35 éléments du backlog (stories rédigées, critères d'acceptation, estimations), les 157 tickets Intake, les 67 commentaires sous l'élément qu'ils concernent |
+| Mailpit | Les 164 e-mails envoyés en SMTP à la boîte support, avec leur date d'origine |
+| Stockage | Les 98 commentaires in-app, un fichier JSON chacun, comme le widget les déposerait |
 
 - **Relancer ne crée rien** : chaque élément est reconnu par une référence stable (référence externe dans Plane,
   `Message-ID` pour un e-mail, nom de fichier pour un dépôt). Un second passage répond « 0 créé ».

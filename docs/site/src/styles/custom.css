@@ -13,17 +13,77 @@
 	display: block;
 	overflow-x: auto;
 }
-.sl-markdown-content figure.diagram {
-	margin: 1.5rem 0;
+
+/* Diagrams (README.md, "Diagrams"): Mermaid, one shared style. astro.config.mjs maps the node classes, edges and
+   labels to these properties (Mermaid `themeCSS`); only the values change between dark (Starlight's default, :root)
+   and light, so a theme switch restyles the SVG without re-rendering it. */
+:root {
+	--dg-panel: hsl(224, 12%, 12%);
+	--dg-line: #94a3b8;
+	--dg-muted: #cbd5e1;
+	--dg-hairline: #475569;
+	--dg-src-fill: #1e2430;
+	--dg-src-stroke: #64748b;
+	--dg-src-text: #e2e8f0;
+	--dg-step-fill: #1e1b4b;
+	--dg-step-stroke: #818cf8;
+	--dg-step-text: #e0e7ff;
+	--dg-po-fill: #2b2112;
+	--dg-po-stroke: #f59e0b;
+	--dg-po-text: #fef3c7;
+	--dg-ext-fill: #0f2a22;
+	--dg-ext-stroke: #34d399;
+	--dg-ext-text: #d1fae5;
 }
-.sl-markdown-content figure.diagram img {
-	width: 100%;
+:root[data-theme='light'] {
+	--dg-panel: #fbfbfd;
+	--dg-line: #64748b;
+	--dg-muted: #475569;
+	--dg-hairline: #cbd5e1;
+	--dg-src-fill: #f1f5f9;
+	--dg-src-stroke: #94a3b8;
+	--dg-src-text: #0f172a;
+	--dg-step-fill: #eef2ff;
+	--dg-step-stroke: #6366f1;
+	--dg-step-text: #1e1b4b;
+	--dg-po-fill: #fffbeb;
+	--dg-po-stroke: #d97706;
+	--dg-po-text: #451a03;
+	--dg-ext-fill: #ecfdf5;
+	--dg-ext-stroke: #059669;
+	--dg-ext-text: #022c22;
+}
+.sl-markdown-content figure.diagram {
+	margin: 1.75rem 0;
+}
+/* The frame: centred, at most the content column; scaled down to fit on a wide screen, natural size and a
+   horizontal scroll on a narrow one (tiny text is worse than a scroll). */
+.sl-markdown-content figure.diagram pre.mermaid {
+	display: flex;
+	justify-content: safe center;
+	align-items: center;
+	margin: 0;
+	padding: 1.25rem 1rem;
+	overflow-x: auto;
+	background: var(--dg-panel);
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.75rem;
+	font-family: inherit;
+	white-space: normal;
+}
+.sl-markdown-content figure.diagram pre.mermaid svg {
+	max-width: 100%;
 	height: auto;
-	border-radius: 0.5rem;
+}
+@media (max-width: 50rem) {
+	.sl-markdown-content figure.diagram pre.mermaid svg {
+		max-width: none;
+		flex-shrink: 0;
+	}
 }
 .sl-markdown-content figure.diagram figcaption {
 	font-size: var(--sl-text-sm);
 	color: var(--sl-color-gray-3);
 	text-align: center;
-	margin-top: 0.5rem;
+	margin-top: 0.625rem;
 }

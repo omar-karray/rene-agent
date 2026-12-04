@@ -24,20 +24,28 @@ un objet d'un type donné et reçoit cet objet, validé, avec les mesures de l'a
 
 ## Chaque appel est structuré
 
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: Chaque appel au modèle est structuré
+  accDescr: Un schéma Pydantic et les messages partent au modèle en mode json_schema. Un objet valide donne le résultat et ses mesures. Un objet invalide a droit à une seule nouvelle tentative, l'erreur de validation étant renvoyée au modèle ; valide, elle donne le résultat et ses mesures ; de nouveau invalide, une erreur explicite.
+  schema[Schéma Pydantic<br/>+ messages]
+  model[Appel au modèle<br/>en mode « json_schema »]
+  retry[Une seule nouvelle tentative<br/>l'erreur de validation est renvoyée au modèle]
+  result[Résultat + mesures]
+  error[Erreur explicite]
+  schema --> model
+  model -- objet valide --> result
+  model -- objet invalide --> retry
+  retry -- valide --> result
+  retry -- invalide --> error
+  class schema,result,error src
+  class model,retry step
 ```
-schéma Pydantic + messages
-        │
-        ▼
-appel au modèle en mode « json_schema »
-        │
-        ├── objet valide ──────────────────────────────▶ résultat + mesures
-        │
-        └── objet invalide ──▶ une seule nouvelle tentative,
-                               l'erreur de validation est renvoyée au modèle
-                                        │
-                                        ├── valide ──▶ résultat + mesures
-                                        └── invalide ─▶ erreur explicite
-```
+
+<figcaption>Un schéma, un appel, au plus une nouvelle tentative qui montre au modèle sa propre erreur.</figcaption>
+</figure>
 
 - Jamais d'analyse de texte libre : le modèle répond dans un schéma, le code valide.
 - Une **panne de transport** (serveur injoignable) n'est pas retentée en silence : elle remonte immédiatement, pour
