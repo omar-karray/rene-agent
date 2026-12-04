@@ -31,7 +31,7 @@ The simplest way to explain PO Copilot is a wall of post-its.
 | 0 | Stack | `make up`, then `make migrate` | none | Starts every service and brings the database schema up to date. On a new machine, `make setup` does both, plus the embedding model download and the Plane configuration | no |
 | 1 | Seed | `make seed` (`make seed T=plane` for one target) | none | Writes the fictional Cadenza data into the channels: the customer accounts, the e-mails in Mailpit, the Intake tickets and comments in Plane, the in-app comments in storage, and the backlog in Plane | no |
 | 2 | Ingest | `make ingest` | Developer console → *Graphs & runs* → *Run ingest* (same as `POST /ingest/run`, which runs it in the background) | Reads the four channels into the `feedback` table: removes duplicates, links each message to its customer account, archives the raw message | no |
-| 3 | Analyze | `make analyze` | Developer console → *Graphs & runs* → *Run analyze* | One model call per feedback item not read yet; embeddings computed in-process; clustering by code; the model names the new themes; feature requests written and matched to the backlog | yes |
+| 3 | Analyze | `make analyze` | Developer console → *Graphs & runs* → *Run analyze* | One model call per feedback item not read yet; embeddings computed in-process; new feedback joins the existing themes, then the rest is clustered, by code; the model names the new themes; feature requests written and matched to the backlog | yes |
 | 4 | Prioritize | `docker compose exec copilot-api python -m app.graphs.prioritize --run` | Prioritization screen → « Relancer l'analyse des priorités » (*Re-run the priority analysis*), or the console's *Run prioritize* | The model judges each request once; code computes everything else and saves the run | yes |
 | 5 | Adjust | none | Prioritization screen: change Impact, Effort or MoSCoW, with a note | Code re-ranks at once. An explanation that no longer matches the ranking is marked as out of date | no |
 | 6 | Story | none | User stories screen → pick a request → « Rédiger la story » (*Draft the story*) | The model drafts the story; the PO edits the words if needed | yes |
@@ -88,8 +88,8 @@ There is no `make` target for this step: the command above, or the button.
 - The PO is the one who writes to the backlog. Step 7 happens only when the PO approves: the story graph pauses (a
   LangGraph `interrupt()`) and waits for that decision. See [Trust and security](/product/trust/).
 
-:::note[Coming]
-`make demo-reset` (task T9.4) will restore a known state of the whole stack in one command.
+:::note[Demo state]
+`make demo-reset` restores a known state of the whole stack in one command: see [Demo state](/foundations/demo-state/).
 :::
 
 ## Each step in detail

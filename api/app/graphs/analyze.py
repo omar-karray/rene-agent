@@ -3,11 +3,11 @@ requests matched to the backlog.
 
                                  ┌──────── more to read ────────┐
                                  ▼                              │
-    START ─ load_unprocessed ─ extract ─ embed ─────────────────┴─ cluster ─ name_themes ─ save_themes ─┐
-                                                 └─ END   (the provider stopped: nothing to name with)  │
-    ┌────────────────────────────────────────────────────────────────────────────────────────────────────┘
-    └─ gather_requests ─ match_backlog ─ write_requests ─ save_requests ─ END
-                                     └─ END   (the provider stopped)
+    START ─ load_unprocessed ─ extract ─ embed ─────────────────┴─ assign_to_themes ─ cluster ─ name_themes ─┐
+                                                 └─ END   (the provider stopped: nothing to name with)       │
+    ┌────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+    └─ save_themes ─ gather_requests ─ match_backlog ─ write_requests ─ save_requests ─ END
+                 └─ END (naming stopped)           └─ END   (the provider stopped)
 
 - `extract` is T4.1's node (`analyze_extract`) on the next `CHUNK_SIZE` unread items; `embed` writes their
   insights back to the `feedback` rows with their vectors, then the loop takes the next chunk. An item is read
@@ -15,10 +15,14 @@ requests matched to the backlog.
   stays unprocessed and the next run retries it.
 - `embed` is in-process (hard rule 12): a feedback's vector combines its text and its need, see
   `feedback_vectors` for what and why.
+- `assign_to_themes` is code only (T4.3, ADR-022, ADR-041, `clustering.assign`): a residual item, or a group
+  of new items as a whole, joins the existing theme clustering would have merged it into (average distance to
+  its members within the threshold), so themes keep their identity as feedback arrives. The theme's label is
+  never rewritten; its stored centroid is recomputed.
 - `cluster` is code only (`domain/clustering.py`): it groups the **residual**, i.e. processed feedback of the
   clustered kinds that no theme holds yet. On the first run that is everything; on a re-run with nothing new
-  it is only what was too small to be a theme, which forms the same small groups again: no new theme, so the
-  graph is idempotent. Assigning new items to existing themes first is T4.3 (ADR-022).
+  it is only what was too small to be a theme and too far from every theme, which forms the same small groups
+  again: no new theme, so the graph is idempotent.
 - `name_themes` asks the model for a label, a summary and the user problem per cluster (`analyze_themes`),
   `save_themes` writes each named theme and its member links in one transaction (evidence, hard rule 5).
 
@@ -33,7 +37,8 @@ Feature requests (T4.4, ADR-037), after the themes:
 - `save_requests` writes requests, evidence (with the extraction's verbatim quote) and backlog checks in one
   transaction (`feature_store`). A re-run with nothing new gathers nothing and calls no model.
 
-Trends and the `/analysis/run` endpoint come in T4.3 and T4.5. Dependencies come in the run's context
+Trends are computed when themes are read (`domain/trends.py`, `GET /themes`), not here: they follow the
+demo clock. Dependencies come in the run's context
 (`AnalyzeContext`), as in ingest: tests run the same graph on fakes, offline.
 `python -m app.graphs.analyze` (`make analyze`) calls `run_analyze`.
 """
@@ -66,6 +71,7 @@ from app.domain.clustering import (
     MIN_SIZE,
     REPRESENTATIVES,
     Clustering,
+    assign,
     centroid,
     cluster,
     representatives,
@@ -142,6 +148,7 @@ class AnalyzeState(TypedDict, total=False):
     extract_failed: Annotated[int, operator.add]
     kinds: Annotated[dict[str, int], add_counts]
     stopped: str | None  # the provider became unreachable
+    joined: dict[int, list[str]]  # assign_to_themes: theme id → the feedback that joined it
     points: list[Point]  # cluster: the residual it grouped
     clustering: Clustering  # cluster
     naming: Naming  # name_themes
@@ -189,6 +196,7 @@ class AnalyzeReport(BaseModel):
     pending: int  # rows not yet analysed when the run started
     extracted: int
     extract_failed: int
+    joined: dict[int, int] = {}  # theme id → feedback that joined that existing theme this run
     clustered: int  # residual items grouped this run
     clusters: int  # groups of at least `min_size`
     residual: int  # items left in no group
@@ -252,7 +260,23 @@ def after_embed(state: AnalyzeState) -> str:
     (naming would fail too)."""
     if state.get("stopped"):
         return END
-    return "extract" if state.get("cursor", 0) < len(state.get("pending", [])) else "cluster"
+    return "extract" if state.get("cursor", 0) < len(state.get("pending", [])) else "assign_to_themes"
+
+
+async def assign_to_themes(state: AnalyzeState, runtime: Context) -> AnalyzeState:
+    """The residual first joins the existing themes clustering would have merged it into (code only)."""
+    ctx = runtime.context
+    points = await ctx.store.residual(ctx.theme_kinds)
+    themes = await ctx.store.theme_members()
+    assignment = assign(
+        [p.item.id for p in points],
+        [p.vector for p in points],
+        themes,
+        threshold=ctx.threshold,
+        min_size=ctx.min_size,
+    )
+    await ctx.store.join_themes(assignment.joins, assignment.centroids, ctx.run_id)
+    return {"joined": {t: list(ids) for t, ids in assignment.joins.items()}}
 
 
 async def cluster_residual(state: AnalyzeState, runtime: Context) -> AnalyzeState:
@@ -398,6 +422,7 @@ def build_graph() -> StateGraph[AnalyzeState, AnalyzeContext, AnalyzeState, Anal
     graph.add_node("load_unprocessed", load_unprocessed)
     graph.add_node("extract", extract)
     graph.add_node("embed", embed)
+    graph.add_node("assign_to_themes", assign_to_themes)
     graph.add_node("cluster", cluster_residual)
     graph.add_node("name_themes", name_themes)
     graph.add_node("save_themes", save_themes)
@@ -409,7 +434,8 @@ def build_graph() -> StateGraph[AnalyzeState, AnalyzeContext, AnalyzeState, Anal
     graph.add_edge("load_unprocessed", "extract")
     graph.add_edge("extract", "embed")
     # The possible targets, listed: LangGraph draws the graph (console, docs) from them, not from the code.
-    graph.add_conditional_edges("embed", after_embed, ["extract", "cluster", END])
+    graph.add_conditional_edges("embed", after_embed, ["extract", "assign_to_themes", END])
+    graph.add_edge("assign_to_themes", "cluster")
     graph.add_edge("cluster", "name_themes")
     graph.add_edge("name_themes", "save_themes")
     graph.add_conditional_edges("save_themes", after_save_themes, ["gather_requests", END])
@@ -438,6 +464,7 @@ def report_of(run_id: int, provider: str, model: str, state: AnalyzeState, secon
         pending=len(state.get("pending", [])),
         extracted=state.get("extracted", 0),
         extract_failed=state.get("extract_failed", 0),
+        joined={t: len(ids) for t, ids in state.get("joined", {}).items()},
         clustered=len(state.get("points", [])),
         clusters=len(clustering.clusters) if clustering else 0,
         residual=len(clustering.residual) if clustering else 0,

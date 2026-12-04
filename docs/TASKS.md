@@ -52,7 +52,7 @@ Every phase exit: eval gate on both providers (D10), `make demo-bake`, journal e
 - [ ] **TH.1** `C` (human) 30-min conversation with a real PO: validate pains and the time figures.
 
 ## P3 — Depth of the three blocks + trust
-- [ ] **T4.3** `C` Incremental clustering + trends & spike detection on `DEMO_NOW` (pure code, unit-tested, ADR-022).
+- [x] **T4.3** `C` (owner go, 2026-12-04, after review; `clustering.assign` + `assign_to_themes` node, `domain/trends.py`, `GET /themes` `trend`, « En hausse » badge, ADR-041) Incremental clustering + trends & spike detection on `DEMO_NOW` (pure code, unit-tested, ADR-022).
 - [x] **T4.4** `C` (`domain/feature_requests.py` + `graphs/feature_*.py`, prompts `match_backlog` / `write_feature_request` v1, migration 0005, ADR-037; analyze `gather_requests → match_backlog → write_requests → save_requests`; prioritize on real requests; live run 25: 17 requests in 51 s, the 11 theme requests all right, precision 6/6, recall 6/10 (4 small residual requests kept new); open: Teams (signal #8) unscored until TT.3 attributes the account) Feature-request extraction + backlog matching (planted signal #5).
 - [ ] **TR.2** `P` Backlog matching v2: top-5 vector shortlist + structured LLM judge; precision/recall in evals.
 - [ ] **TT.4** `C` Bug triage path (severity, affected accounts), excluded from RICE (signal #9).

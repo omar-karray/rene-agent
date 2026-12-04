@@ -31,8 +31,10 @@ Trois garanties sont portées **par le schéma**, pas seulement par le code :
 - **Des vocabulaires fermés** (type de retour, statut, cadre de priorisation) vérifiés par des contraintes
   nommées. Ajouter une valeur plus tard est une migration simple.
 
-**Thèmes stables.** Un thème est sa ligne : quand de nouveaux retours arrivent, ils rejoignent le thème dont le
-centroïde est le plus proche, et seul le reste est regroupé à nouveau. Les thèmes ne changent donc pas de nom ni
+**Thèmes stables.** Un thème est sa ligne : quand de nouveaux retours arrivent, un retour rejoint un thème s'il est,
+en moyenne, assez proche de ses membres (le seuil du regroupement lui-même), et seul le reste est regroupé à nouveau
+([détail](/fr/product/understand/#les-nouveaux-retours-rejoignent-les-thèmes-existants-construit)). Le libellé d'un
+thème ne change jamais ; son centroïde est recalculé. Les thèmes ne changent donc pas de nom ni
 d'ordre entre la préparation de la démo et la démo.
 
 ## Les embeddings, calculés sur place

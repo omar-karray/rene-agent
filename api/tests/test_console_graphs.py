@@ -95,8 +95,12 @@ def test_the_analyze_loop_and_its_exits_are_drawn() -> None:
     analyze = next(g for g in TestClient(app).get("/console/graphs").json() if g["name"] == "analyze")
     edges = {(e["source"], e["target"], e["conditional"]) for e in analyze["edges"]}
     # the routing after `embed` lists its targets, so the diagram shows the loop and both exits
-    assert {("embed", "extract", True), ("embed", "cluster", True), ("embed", "__end__", True)} <= edges
-    assert ("cluster", "name_themes", False) in edges
+    assert {
+        ("embed", "extract", True),
+        ("embed", "assign_to_themes", True),
+        ("embed", "__end__", True),
+    } <= edges
+    assert {("assign_to_themes", "cluster", False), ("cluster", "name_themes", False)} <= edges
 
 
 def test_runs_pass_the_limit_and_bound_it(reader: FakeReader) -> None:

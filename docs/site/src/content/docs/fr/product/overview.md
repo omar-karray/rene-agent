@@ -36,13 +36,14 @@ L'en-tête affiche toujours **quel modèle a répondu**, avec le temps et le co�
 ### Les trois premiers écrans (version simple)
 
 Insights, Priorisation et User stories fonctionnent déjà dans une version simple, pour que tout le parcours se fasse
-au clic. Les graphiques, les tendances, le tiroir « Pourquoi ? » et les badges INVEST viendront ensuite.
+au clic. Les graphiques, le tiroir « Pourquoi ? » et les badges INVEST viendront ensuite.
 
 - **Insights** liste les thèmes, du plus large au plus petit : le problème utilisateur, le nombre de retours, de
   comptes distincts et par canal, la demande liée (avec sa référence au backlog quand elle rejoint un ticket existant,
   un badge « Bug : part en triage » pour un bug) et jusqu'à trois citations, les plus proches du centre du thème
-  d'abord. Un retour signalé comme tentative de donner des instructions à l'IA n'est jamais cité, et aucun nom ni
-  e-mail d'auteur n'est affiché.
+  d'abord. Un thème en hausse porte un badge « En hausse » avec son nombre de retours des 14 derniers jours contre
+  les 14 d'avant. Un retour signalé comme tentative de donner des instructions à l'IA n'est jamais cité, et aucun nom
+  ni e-mail d'auteur n'est affiché.
 - **Priorisation** affiche le tableau classé (Reach, Impact, Confiance, Effort, RICE, quadrant, MoSCoW avec sa raison,
   signaux). Chaque ligne s'ouvre sur l'explication du modèle (grisée quand le classement a bougé depuis), le détail de
   chaque facteur et la correction du PO : niveau d'Impact, Effort en points et plafond MoSCoW. Une correction reclasse
@@ -93,7 +94,8 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
   [stockage](/fr/foundations/storage/), la [couche de données](/fr/foundations/data/) et le
   [jeu de données](/fr/foundations/dataset/).
 - **[Comprendre](/fr/product/understand/)** : la collecte des quatre canaux, l'extraction par le modèle et le
-  regroupement en thèmes, puis une demande par besoin, rapprochée du backlog Plane.
+  regroupement en thèmes (les nouveaux retours rejoignent les thèmes existants, les thèmes en hausse sont signalés),
+  puis une demande par besoin, rapprochée du backlog Plane.
 - **[Arbitrer](/fr/product/prioritize/)** : le calcul RICE, valeur/effort et MoSCoW par le code, et les étapes du modèle
   (Impact, proposition MoSCoW, explication).
 - **[Formaliser](/fr/product/formalize/)** : le brouillon de la story, la validation par le PO et l'envoi dans Plane,
@@ -101,6 +103,6 @@ chaque service suit la langue choisie ; le détail renvoyé par l'API reste en f
 - **L'interface** : le cadre de l'application, le badge du modèle, l'état du système et les trois premiers écrans
   dans leur version simple.
 
-Ces blocs se lancent aujourd'hui par l'API ou en ligne de commande. Restent à venir les écrans de travail complets et les Réglages, les tendances et les pics,
-le rapprochement avec le backlog, la critique INVEST et l'estimation, puis un premier parcours complet de bout en
+Ces blocs se lancent aujourd'hui par l'API ou en ligne de commande. Restent à venir les écrans de travail complets
+et les Réglages, le tri des bugs, la critique INVEST et l'estimation, puis un premier parcours complet de bout en
 bout, de la collecte au work item dans Plane, sur le modèle local et sur le modèle cloud.

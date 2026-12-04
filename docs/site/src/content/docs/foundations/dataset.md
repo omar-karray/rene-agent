@@ -61,7 +61,7 @@ Why this detour rather than a pile of hand-written examples:
 | # | Signal | What the agent must do |
 |---|---|---|
 | 1 | SSO / SAML requested by enterprise accounts | Few accounts, high revenue: ranks high under the « Croissance enterprise » (Enterprise growth) lens |
-| 2 | Gantt PDF export | A **spike**: 24 feedback items in the last 14 days against 8 in the previous 14, mostly SMBs; the demo's story |
+| 2 | Gantt PDF export | A **spike**: 24 feedback items in the last 14 days against 8 in the previous 14, mostly SMBs; the demo's story. At the demo clock (December 4, 09:00) it reads 23 against 9: one item, written on November 19 in the evening, falls just before the 14-day window |
 | 3 | Android push notifications broken since version 4.12 | A bug: severity triage, never in the RICE score |
 | 4 | Recurring tasks | Steady demand over 8 weeks, to be linked to the existing backlog item |
 | 5 | Duplicate Slack notifications | To be linked to the existing item, not recreated |

@@ -31,7 +31,7 @@ La façon la plus simple d'expliquer PO Copilot, c'est un mur de post-its.
 | 0 | Stack | `make up`, puis `make migrate` | aucun | Démarre tous les services et met le schéma de la base à jour. Sur une nouvelle machine, `make setup` fait les deux, plus le téléchargement du modèle d'embeddings et la configuration de Plane | non |
 | 1 | Seed | `make seed` (`make seed T=plane` pour une seule cible) | aucun | Écrit les données fictives de Cadenza dans les canaux : les comptes clients, les e-mails dans Mailpit, les tickets Intake et les commentaires dans Plane, les commentaires in-app dans le stockage, et le backlog dans Plane | non |
 | 2 | Ingest | `make ingest` | Console développeur → *Graphs & runs* → *Run ingest* (même chose que `POST /ingest/run`, qui la lance en arrière-plan) | Lit les quatre canaux dans la table `feedback` : écarte les doublons, rattache chaque message à son compte client, archive le message brut | non |
-| 3 | Analyze | `make analyze` | Console développeur → *Graphs & runs* → *Run analyze* | Un appel au modèle par retour pas encore lu ; embeddings calculés en local, dans le processus ; regroupement par le code ; le modèle nomme les nouveaux thèmes ; demandes de fonctionnalité rédigées et rapprochées du backlog | oui |
+| 3 | Analyze | `make analyze` | Console développeur → *Graphs & runs* → *Run analyze* | Un appel au modèle par retour pas encore lu ; embeddings calculés en local, dans le processus ; les nouveaux retours rejoignent les thèmes existants, puis le reste est regroupé, par le code ; le modèle nomme les nouveaux thèmes ; demandes de fonctionnalité rédigées et rapprochées du backlog | oui |
 | 4 | Prioritize | `docker compose exec copilot-api python -m app.graphs.prioritize --run` | Écran Priorisation → « Relancer l'analyse des priorités », ou *Run prioritize* dans la console | Le modèle juge chaque demande une fois ; le code calcule tout le reste et enregistre le passage | oui |
 | 5 | Ajuster | aucune | Écran Priorisation : modifier l'Impact, l'Effort ou le MoSCoW, avec une note | Le code reclasse aussitôt. Une explication qui ne correspond plus au classement est signalée comme dépassée | non |
 | 6 | Story | aucune | Écran User stories → choisir une demande → « Rédiger la story » | Le modèle rédige la story ; le PO corrige les mots si besoin | oui |
@@ -94,8 +94,8 @@ Il n'y a pas de cible `make` pour cette étape : la commande ci-dessus, ou le bo
 - C'est le PO qui écrit dans le backlog. L'étape 7 n'a lieu que sur sa validation : le graphe des stories se met en
   pause (un `interrupt()` LangGraph) et attend cette décision. Voir [Confiance et sécurité](/fr/product/trust/).
 
-:::note[À venir]
-`make demo-reset` (tâche T9.4) remettra toute la stack dans un état connu en une seule commande.
+:::note[État de démo]
+`make demo-reset` remet toute la stack dans un état connu en une seule commande : voir [État de démo](/fr/foundations/demo-state/).
 :::
 
 ## Chaque étape en détail

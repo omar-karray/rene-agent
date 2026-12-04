@@ -1,9 +1,10 @@
 """Read endpoints for the product screens (T4.5, with T7.0): the themes and the feature requests.
 
 - `GET /themes`: every theme, largest first, with its counts (distinct feedback, distinct accounts, feedback
-  per channel), its feature request and up to three quotes, the members closest to the theme's centroid first
-  (as `graphs/stories_store.py` orders evidence). A member flagged `suspicious_instruction` is never quoted;
-  no author name or e-mail is ever returned.
+  per channel), its trend on the demo clock (the last 14 days against the 14 before, `spike` when it rises
+  sharply: `domain/trends.py`, T4.3, ADR-041), its feature request and up to three quotes, the members
+  closest to the theme's centroid first (as `graphs/stories_store.py` orders evidence). A member flagged
+  `suspicious_instruction` is never quoted; no author name or e-mail is ever returned.
 - `GET /features`: the feature requests, for the story editor's picker. A `bug` request is listed with its
   kind: the stories graph refuses it (422), the page marks it as not draftable.
 
@@ -13,6 +14,7 @@ tests fake the reader and still exercise them.
 
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import APIRouter, Depends
@@ -20,9 +22,11 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.clock import now
 from app.db.models import Account, Evidence, FeatureRequest, Feedback, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.feature_requests import matched_ref
+from app.domain.trends import trend
 
 router = APIRouter(tags=["catalog"])
 
@@ -60,6 +64,7 @@ class MemberRow(_Row):
     key_quote: str | None
     text: str
     suspicious: bool
+    received_at: datetime  # when the customer wrote it: the trend counts it
 
 
 class FeatureRow(_Row):
@@ -101,6 +106,12 @@ class Quote(BaseModel):
     segment: Segment | None
 
 
+class TrendView(BaseModel):
+    recent: int  # feedback of the last 14 days (demo clock)
+    previous: int  # feedback of the 14 days before
+    spike: bool
+
+
 class ThemeView(BaseModel):
     id: int
     label: str
@@ -109,6 +120,7 @@ class ThemeView(BaseModel):
     size: int  # distinct feedback
     accounts: int  # distinct accounts among them
     channels: dict[str, int]  # feedback per channel
+    trend: TrendView
     feature_request: FeatureLink | None
     quotes: list[Quote]
 
@@ -163,7 +175,7 @@ def feature_view(row: FeatureRow) -> FeatureView:
 
 
 def build_themes(
-    themes: Sequence[ThemeRow], members: Sequence[MemberRow], features: Sequence[FeatureRow]
+    themes: Sequence[ThemeRow], members: Sequence[MemberRow], features: Sequence[FeatureRow], at: datetime
 ) -> list[ThemeView]:
     by_theme: dict[int, list[MemberRow]] = defaultdict(list)
     for m in members:
@@ -174,6 +186,7 @@ def build_themes(
         mine = by_theme[theme.id]
         distinct = {m.feedback_id: m for m in mine}.values()  # a feedback counts once per theme
         request = request_of.get(theme.id)
+        rising = trend((m.received_at for m in distinct), at)
         views.append(
             ThemeView(
                 id=theme.id,
@@ -183,6 +196,7 @@ def build_themes(
                 size=len(distinct),
                 accounts=len({m.account_id for m in distinct if m.account_id is not None}),
                 channels=dict(Counter(m.channel for m in distinct).most_common()),
+                trend=TrendView(recent=rising.recent, previous=rising.previous, spike=rising.spike),
                 feature_request=FeatureLink(
                     id=request.id,
                     title=request.title,
@@ -223,6 +237,7 @@ class SqlCatalogReader:
                 Feedback.key_quote,
                 Feedback.raw_text,
                 Feedback.suspicious_instruction,
+                Feedback.received_at,
             )
             .join(Feedback, Feedback.id == feedback_theme.c.feedback_id)
             .join(Theme, Theme.id == feedback_theme.c.theme_id)
@@ -244,9 +259,10 @@ class SqlCatalogReader:
                         "key_quote": q,
                         "text": text,
                         "suspicious": bool(flag),
+                        "received_at": at,
                     }
                 )
-                for t, i, c, a, s, q, text, flag in rows
+                for t, i, c, a, s, q, text, flag, at in rows
             ]
 
     async def features(self) -> list[FeatureRow]:
@@ -292,10 +308,18 @@ def get_catalog_reader() -> CatalogReader:
 Reader = Annotated[CatalogReader, Depends(get_catalog_reader)]
 
 
+def get_now() -> datetime:
+    """The demo clock (`DEMO_NOW`, rule 13): what "the last 14 days" ends at. Tests pin it."""
+    return now()
+
+
+Now = Annotated[datetime, Depends(get_now)]
+
+
 @router.get("/themes")
-async def themes(reader: Reader) -> list[ThemeView]:
-    """Every theme, largest first, with its counts, its feature request and up to three quotes."""
-    return build_themes(await reader.themes(), await reader.members(), await reader.features())
+async def themes(reader: Reader, at: Now) -> list[ThemeView]:
+    """Every theme, largest first, with its counts, its trend, its feature request and up to three quotes."""
+    return build_themes(await reader.themes(), await reader.members(), await reader.features(), at)
 
 
 @router.get("/features")

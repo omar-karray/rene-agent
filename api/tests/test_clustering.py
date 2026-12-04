@@ -1,5 +1,7 @@
-"""Theme clustering (T4.2): deterministic average-linkage on cosine distance, pure code (hard rule 1)."""
+"""Theme clustering (T4.2) and joining existing themes (T4.3): deterministic average linkage on cosine
+distance, pure code (hard rule 1)."""
 
+import math
 import random
 
 import numpy as np
@@ -9,7 +11,9 @@ from app.core.embeddings import FakeEmbedder
 from app.domain.clustering import (
     DISTANCE_THRESHOLD,
     MIN_SIZE,
+    Assignment,
     Clustering,
+    assign,
     centroid,
     cluster,
     representatives,
@@ -138,3 +142,75 @@ def test_unit_centroid_and_similarity_helpers() -> None:
     assert unit(rows).tolist() == [[0.6, 0.8], [0.0, 0.0]]  # a zero row stays zero, no division error
     assert centroid(np.array([[1.0, 0.0], [0.0, 1.0]])) == pytest.approx([2**-0.5, 2**-0.5])
     assert similarity(np.array([[2.0, 0.0], [0.0, 3.0]]), np.array([1.0, 0.0])) == pytest.approx([1.0, 0.0])
+
+
+# ── Joining existing themes (T4.3, ADR-041) ─────────────────────────────────────────────────────────
+# Vectors at an angle in the plane: a point at θ from a theme whose members sit at 0° is at cosine distance
+# 1 - cos θ, so the 0.41 threshold falls at ~53.8°.
+
+
+def at(*degrees: float) -> list[list[float]]:
+    return [[math.cos(math.radians(d)), math.sin(math.radians(d))] for d in degrees]
+
+
+ANDROID_THEME = {1: at(0, 0, 0, 0)}
+
+
+def test_an_item_joins_the_theme_clustering_would_have_merged_it_into() -> None:
+    result = assign(["near", "far"], at(50, 120), ANDROID_THEME)  # distances 0.357 and 1.5
+    assert result.joins == {1: ("near",)}
+
+
+def test_an_item_just_beyond_the_threshold_stays_residual() -> None:
+    assert assign(["x"], at(55), ANDROID_THEME).joins == {}  # distance 0.426 > 0.41
+
+
+def test_the_closest_theme_wins_and_a_tie_goes_to_the_lower_theme_id() -> None:
+    themes = {7: [[1.0, 0.0]], 3: [[0.0, 1.0]]}
+    assert assign(["x"], at(30), themes).joins == {7: ("x",)}
+    assert assign(["y"], [[1.0, 1.0]], themes).joins == {3: ("y",)}  # exactly equidistant: 3 before 7
+
+
+def test_joining_repeats_until_nothing_joins_so_a_rerun_joins_nothing() -> None:
+    """60° is too far from the theme alone; once the 50° item joined, the theme reaches it."""
+    themes = {1: at(0)}
+    first = assign(["a", "b"], at(50, 60), themes, min_size=4)
+    assert (first.joins, first.passes) == ({1: ("a", "b")}, 2)
+
+    grown = {1: at(0, 50, 60)}
+    assert assign(["c"], at(170), grown).joins == {}  # the next run: what is left stays left
+    assert first.centroids[1] == pytest.approx(centroid(np.array(grown[1])).tolist())
+
+
+def test_a_tight_new_group_is_judged_as_a_whole_and_stays_together() -> None:
+    """The live injection (offline mode, ~12 items): item by item, its closest members would be absorbed by
+    a nearby theme; as a group it is too far, so none joins and `cluster` makes it a new theme."""
+    offline = at(45, 55, 60, 65)  # 45° alone would join (0.293); the group's mean distance is 0.449
+    result = assign(["o1", "o2", "o3", "o4"], offline, ANDROID_THEME, min_size=4)
+    assert result.joins == {}
+
+
+def test_a_new_group_close_to_a_theme_joins_it_whole() -> None:
+    result = assign(["n1", "n2", "n3", "n4"], at(20, 25, 30, 35), ANDROID_THEME, min_size=4)
+    assert result.joins == {1: ("n1", "n2", "n3", "n4")}
+
+
+def test_joining_does_not_depend_on_the_input_order() -> None:
+    ids = ["a", "b", "c", "d", "e"]
+    vecs = at(10, 50, 60, 100, 170)
+    themes = {1: at(0, 5), 2: at(90, 95)}
+    reference = assign(ids, vecs, themes, min_size=4)
+    order = list(range(len(ids)))
+    for seed in range(5):
+        random.Random(seed).shuffle(order)
+        assert assign([ids[k] for k in order], [vecs[k] for k in order], themes, min_size=4) == reference
+
+
+def test_nothing_joins_without_themes_or_items() -> None:
+    assert assign(["x"], at(0), {}) == Assignment(joins={}, centroids={}, passes=0)
+    assert assign([], [], ANDROID_THEME) == Assignment(joins={}, centroids={}, passes=0)
+
+
+def test_joining_refuses_what_clustering_refuses() -> None:
+    with pytest.raises(ValueError, match="duplicate ids"):
+        assign(["a", "a"], at(0, 0), ANDROID_THEME)

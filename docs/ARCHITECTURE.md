@@ -142,10 +142,10 @@ never become customer feedback (Mailpit auto-tags Plane's sender, see `docs/PLAN
 
 ### 4.2 `analyze` — **COMPRENDRE**
 ```
-load_unprocessed → extract (per item, batched) → embed → cluster → name_themes → trends → extract_feature_requests → match_backlog → persist
+load_unprocessed → extract (per item, batched) → embed → assign_to_themes → cluster → name_themes → save_themes → gather_requests → match_backlog → write_requests → save_requests
 ```
 - `extract` → `FeedbackInsight { kind: bug|feature_request|ux|question|praise|churn_risk, sentiment(-1..1), urgency(1..3), feature_requests[], key_quote, language }`
-- `cluster`: HDBSCAN (or agglomerative + cosine threshold) on embeddings. **Deterministic** and **incremental** (ADR-022): new items join existing theme centroids, only the residual is re-clustered, so themes keep a stable identity.
+- `cluster`: agglomerative (average linkage) on cosine distance (ADR-032). **Deterministic** and **incremental** (ADR-022, ADR-041): `assign_to_themes` first adds new items to the existing theme clustering would have merged them into, only what is left is clustered, so themes keep a stable identity.
 - `name_themes`: LLM gets ~8 representative items per cluster → `Theme { label, summary, user_problem }`
 
 Built in T4.2 (`app/graphs/analyze.py`, `make analyze`), first slice `load_unprocessed → extract → embed → cluster →
@@ -159,11 +159,16 @@ name_themes → save_themes`; decisions taken there (ADR-032):
 - `cluster` (`app/domain/clustering.py`, numpy only): average-linkage agglomerative on cosine distance, threshold
   0.41, groups under 4 items stay in the residual. Order-independent, no randomness. It clusters the **residual**
   (processed, clustered kinds, in no theme): the whole set on the first run; on a re-run with nothing new, the same
-  small groups again, so no new theme (idempotent). Joining new items to existing centroids first is T4.3.
+  small groups again, so no new theme (idempotent).
+- `assign_to_themes` (T4.3, ADR-041, `clustering.assign`), before `cluster`: an item, or a group of at least 4 new
+  items as a whole, joins the theme whose members are within 0.41 on average; passes repeat until nothing joins.
+  The label is kept, the centroid recomputed. Measured: 4 joins, 4 correct, 0 wrong on the live data.
 - `name_themes` (`app/prompts/name_theme.md`): up to 8 members closest to the centroid, never one flagged
   `suspicious_instruction`; no figure in the answer (counts are code's); a label that reads like another theme's is
   refused on the single retry. A group whose naming fails is not saved and is retried by the next run.
-- `trends`: counts per theme per ISO week + delta vs previous period → flag `spike` if > +50% and n ≥ 5 (code). "Now" is `DEMO_NOW` when set.
+- Trends (T4.3, ADR-041, `domain/trends.py`): computed when `GET /themes` is read, not by a graph node: the last 14
+  days against the 14 before, ending at `DEMO_NOW`; `spike` when ≥ 8 recent and > +50 % (code). ISO weeks were
+  measured and missed the planted Gantt spike.
 - `match_backlog` — built in T4.4 (ADR-037), after `save_themes`: `gather_requests` (code: one request per theme, one request per feedback at most (migration 0008), kind `bug` for a theme of bugs; residual needs grouped, a near-duplicate at ≥ 0.80 joins) → `match_backlog` (code shortlists the top 3 Plane work-item titles ≥ 0.60 by evidence centroid; the model judges "same need" or none; the check is stored in `feature_request.backlog_match`) → `write_requests` (a residual request matched to an item another request holds is folded into it; the model writes the title and description) → `save_requests` (one transaction, idempotent). Cosine alone was measured and rejected: the delivered PNG export sits closer to the Gantt PDF request (0.83) than BL-06 does to Slack duplicates (0.69).
 - Every insight keeps **evidence links** (feedback ids + quotes). The UI always shows "why".
 
@@ -252,7 +257,7 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 | POST | `/ingest/run` | Pull all channels, in the background: 202 with `run_id` at once, 409 while an ingest runs; the per-channel report ends the run's trace (`done` event) and stays in `run.stats` (`app/ingest_routes.py`). `make ingest` runs the same graph synchronously |
 | POST | `/analysis/run` | Run `analyze` in the background: 202 with `run_id` at once, 409 while one runs or a prioritize run goes on (T4.5, `app/analysis_routes.py`; the runners shared by every run route are in `app/graph_runs.py`) |
 | GET  | `/feedback?channel&theme&kind&segment&q` | Explore |
-| GET  | `/themes?period=` | Themes + trend series + spike flags |
+| GET  | `/themes` | Themes + counts + trend on the demo clock (last 14 days vs the 14 before, `spike`) + request + quotes |
 | GET  | `/features` | Feature requests with evidence |
 | POST | `/prioritize/run?lens=` | Run the model's judgments in the background: 202 + `run_id`, 409 while a run or an analysis runs (T5.3) |
 | GET  | `/prioritize/run` | `{run_id, running}`: the last prioritize run of this API process and whether it still runs, so the Priorisation screen reloaded mid-run follows it again; after a 409, `running` false means an analysis is in the way |

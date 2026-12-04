@@ -1,12 +1,12 @@
 """What the `analyze` graph reads and writes in Postgres (T4.2), behind a protocol: graph tests use a fake.
 
 Idempotency comes from the data itself: only rows with `processed_at IS NULL` are extracted, only processed
-rows in no theme are clustered (the residual, ADR-022), and a theme and its links are written in one
-transaction.
-A re-run with nothing new therefore extracts nothing and creates no theme.
+rows in no theme are joined to a theme or clustered (the residual, ADR-022), and a theme and its links, or
+the links an existing theme gains with its new centroid, are written in one transaction.
+A re-run with nothing new therefore extracts nothing, joins nothing and creates no theme.
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
@@ -62,6 +62,16 @@ class AnalyzeStore(Protocol):
         ...
 
     async def theme_labels(self) -> list[str]: ...
+
+    async def theme_members(self) -> dict[int, list[Vector]]:
+        """Each theme's members' vectors (theme id → vectors, by feedback id): what joining compares with."""
+        ...
+
+    async def join_themes(
+        self, joins: Mapping[int, Sequence[str]], centroids: Mapping[int, Sequence[float]], run_id: int
+    ) -> None:
+        """Link the joining feedback to their themes; store each new centroid and the run it grew in."""
+        ...
 
     async def save_themes(self, themes: Sequence[NewTheme], run_id: int) -> list[int]:
         """Each theme with its member links; returns the new theme ids, in order."""
@@ -149,6 +159,35 @@ class SqlAnalyzeStore:
     async def theme_labels(self) -> list[str]:
         async with self._sessions() as session:
             return list(await session.scalars(select(Theme.label).order_by(Theme.id)))
+
+    async def theme_members(self) -> dict[int, list[Vector]]:
+        query = (
+            select(feedback_theme.c.theme_id, Feedback.embedding)
+            .join(Feedback, Feedback.id == feedback_theme.c.feedback_id)
+            .where(Feedback.embedding.is_not(None))
+            .order_by(feedback_theme.c.theme_id, Feedback.id)
+        )
+        members: dict[int, list[Vector]] = {}
+        async with self._sessions() as session:
+            for theme_id, vector in (await session.execute(query)).tuples():
+                assert vector is not None  # the query keeps rows with a vector only
+                members.setdefault(theme_id, []).append([float(x) for x in vector])
+        return members
+
+    async def join_themes(
+        self, joins: Mapping[int, Sequence[str]], centroids: Mapping[int, Sequence[float]], run_id: int
+    ) -> None:
+        if not joins:
+            return
+        links = [{"feedback_id": int(f), "theme_id": t} for t, ids in joins.items() for f in ids]
+        async with self._sessions() as session, session.begin():
+            await session.execute(insert(feedback_theme), links)
+            for theme_id in joins:
+                await session.execute(
+                    update(Theme)
+                    .where(Theme.id == theme_id)
+                    .values(centroid=list(centroids[theme_id]), last_run_id=run_id)
+                )
 
     async def save_themes(self, themes: Sequence[NewTheme], run_id: int) -> list[int]:
         ids: list[int] = []

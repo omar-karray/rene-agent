@@ -4,8 +4,9 @@ description: "Bloc 1 (en construction) : collecter les retours des quatre canaux
 ---
 
 :::note[En construction]
-La **collecte**, l'**extraction** et les **thèmes** sont construits et mesurés (sections suivantes). Le reste du bloc est
-encore prévu : la page sera réécrite au fur et à mesure avec ce qui existe réellement et les mesures obtenues.
+La **collecte**, l'**extraction**, les **thèmes** (stables quand de nouveaux retours arrivent), les **thèmes en
+hausse** et les **demandes** sont construits et mesurés (sections suivantes). Le tri des bugs est encore prévu : la
+page sera réécrite au fur et à mesure avec ce qui existe réellement et les mesures obtenues.
 :::
 
 ## La collecte (construite)
@@ -115,10 +116,67 @@ Le code regroupe les retours, le modèle ne fait que les nommer.
   un seul thème, aucun retour hors sujet dedans. Relancer l'analyse sans nouveau retour ne crée aucun thème.
 - **Limite connue.** Le seuil a été choisi sur le jeu de données qui sert aussi à le mesurer.
 
+## Les nouveaux retours rejoignent les thèmes existants (construit)
+
+Sans cette étape, chaque analyse regrouperait tout à nouveau depuis zéro : des retours injectés en pleine démo
+pourraient renommer et réordonner les thèmes que le PO vient de regarder. Avant le regroupement, une étape **sans
+modèle** vérifie donc si un nouveau retour appartient à un thème qui existe déjà.
+
+- **La règle est celle du regroupement.** Un nouveau retour rejoint un thème quand il est, en moyenne, aussi proche
+  des retours du thème que le regroupement l'exige (la même limite de distance, 0,41). Pas de second seuil à régler
+  ni à expliquer : un retour rejoint un thème exactement quand le regroupement l'y aurait mis.
+- **Les nouveaux retours sont d'abord regroupés entre eux.** Un groupe d'au moins 4 nouveaux retours (un thème en
+  devenir) est jugé d'un bloc : il rejoint un thème tout entier, ou reste entier et devient un nouveau thème. Un lot
+  d'une douzaine de messages liés injectés en direct (la démo en prévoit un sur un mode hors ligne) peut donc former
+  son propre thème, au lieu d'être réparti un par un dans les thèmes voisins. Les groupes plus petits et les retours
+  isolés sont jugés un par un.
+- **On recommence jusqu'à ce que plus rien ne bouge.** Chaque passe décide par rapport aux thèmes tels qu'ils étaient
+  à son début, puis applique ses décisions ; les passes se répètent jusqu'à ce que plus rien ne rejoigne un thème. Le
+  résultat ne dépend pas de l'ordre des retours.
+- **Ce qui ne change pas.** Un thème garde son nom (le modèle n'est pas rappelé) ; seul son centre est recalculé.
+  Une relance sans rien de nouveau ne rattache rien et ne change rien.
+- **Ce qui reste** passe au regroupement décrit plus haut, et peut former de nouveaux thèmes.
+- **Un retour, une demande.** Un retour qui rejoint un thème mais appuyait déjà une demande reste avec cette
+  demande. Un thème peut donc compter un retour de plus que les preuves de sa demande.
+- **Limite connue.** Deux besoins de la deuxième vague du jeu de données (un import depuis Jira, un serveur MCP)
+  n'ont jamais formé de thème : leurs retours sont trop différents les uns des autres pour la limite de 0,41. C'est
+  une limite du regroupement, pas de cette étape. Ce sont aussi leurs retours qui ont été le plus près de rejoindre
+  un thème qui n'est pas le leur ; aucun ne l'a fait.
+
+## Les thèmes en hausse (construit)
+
+Pour chaque thème, le code compte ses retours des 14 derniers jours et des 14 jours d'avant, sur l'horloge de démo
+(voir [État de démo](/fr/foundations/demo-state/)). Un thème est **en hausse** quand il a au moins 8 retours récents
+et plus de 50 % de plus que la quinzaine précédente. L'écran Insights affiche alors un badge « En hausse » et une
+ligne : « 23 retours ces 14 derniers jours, contre 9 les 14 jours d'avant ».
+
+- **Calculé quand on lit les thèmes**, jamais enregistré : les chiffres suivent l'horloge et les données, ils ne sont
+  donc jamais périmés et il n'y a rien de plus à sauvegarder pour la démo.
+- **Un retour daté après l'horloge de démo compte comme récent.** L'horloge est figée : un message injecté en direct
+  est daté plus tard qu'elle.
+- **Pourquoi deux quinzaines, pas des semaines.** Mesuré sur le jeu de données : semaine par semaine, le pic planté
+  sur l'export PDF du Gantt est invisible (11 contre 12 sur les deux dernières semaines) ; sur deux quinzaines, il
+  ressort (23 contre 9).
+- **Pourquoi un minimum de 8.** Avec 5, de petits thèmes (SSO, champs personnalisés, journal d'audit, suivi du
+  temps) passent en hausse à 5 contre 3 un jour avant ou après la date de démo : du bruit. Avec 8, l'export PDF du
+  Gantt est le seul thème en hausse pour chaque date de démo du 2 au 6 décembre. Avant le 2 décembre, le bug Android
+  monte aussi, et c'est vrai : il est apparu avec la version 4.12.
+
+### Mesures
+
+| Vérification | Résultat |
+|---|---|
+| Rattachement, sur les données réelles (316 retours, 16 thèmes, 25 retours hors thème), contre les étiquettes du jeu de données | 4 retours rattachés, tous les 4 au bon thème (export PDF du Gantt, webhooks, champs personnalisés, suivi du temps), 0 erreur ; en une passe, 0,17 s, 0 appel au modèle |
+| Seconde exécution, rien de nouveau | 0 rattaché |
+| Marge | Faible, et dite comme telle : le retour le plus proche resté dehors a une similarité de 0,586 avec son thème le plus proche, pour une limite à 0,59 (soit 1 − 0,41) |
+| Thèmes en hausse à l'horloge de démo (4 décembre 2026, 9 h) | Export PDF du Gantt, 23 contre 9 : le seul |
+| Chaque date de démo du 2 au 6 décembre | L'export PDF du Gantt est le seul thème en hausse |
+
 ## Les demandes et le backlog (construit)
 
 - **Une demande par thème**, appuyée par tous ses retours, et chaque retour n'appuie qu'une seule demande : un retour
-  déjà à l'origine d'une demande y reste, même quand un nouveau thème le regroupe plus tard. Un thème fait surtout de bugs devient une demande de type
+  déjà à l'origine d'une demande y reste, même quand un nouveau thème le regroupe plus tard ou qu'il rejoint un thème
+  existant. Un thème fait surtout de bugs devient une demande de type
   bug : elle part au tri, jamais dans le classement. Un besoin qui n'entre dans aucun thème (le courriel commercial
   sur Microsoft Teams) devient une demande à lui seul : une voix isolée n'est jamais perdue.
 - **Est-ce déjà dans le backlog ? Deux temps.** Le code retient les trois tickets Plane dont le titre est le plus
@@ -137,17 +195,12 @@ Le code regroupe les retours, le modèle ne fait que les nommer.
 
 1. **Collecte** des quatre canaux : construite, voir plus haut.
 2. **Extraction** par le modèle, en sortie structurée : construite, voir plus haut.
-3. **Embeddings** calculés sur notre machine et **regroupement en thèmes** déterministe, nommés par le modèle :
-   construits, voir plus haut.
-4. **Tendances** calculées par le code : nombre de retours par thème et par semaine, et un **pic** signalé quand la
-   hausse dépasse +50 % avec au moins cinq retours.
+3. **Embeddings** calculés sur notre machine et **regroupement en thèmes** déterministe, nommés par le modèle, les
+   nouveaux retours rejoignant les thèmes existants : construits, voir plus haut.
+4. **Tendances** calculées par le code : les 14 derniers jours contre les 14 d'avant, et un thème marqué **en
+   hausse** au-delà de +50 % avec au moins 8 retours récents : construit, voir plus haut.
 5. **Rapprochement avec le backlog** : construit, voir plus haut.
 6. Les **bugs** partent vers un tri par sévérité, jamais dans le score RICE.
-
-## Thèmes stables
-
-Un nouveau retour est rattaché aux thèmes existants ; seuls les retours restants sont regroupés à nouveau. Sans cela,
-injecter un retour en pleine démo renommerait et réordonnerait tous les thèmes.
 
 ## Comment on saura que ça marche
 

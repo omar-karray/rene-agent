@@ -49,7 +49,9 @@ progress, and refuses to finish if a count moved while it was saving.
 Time-relative logic ("the last two weeks", spikes) reads `DEMO_NOW` instead of the real clock. The bake records the
 value the API was running with. A reset refuses to restore under another clock, and gives the line to put back in the
 configuration. Without that, the restored data would be read with a different "now", and the planted spike would move.
-If `DEMO_NOW` is empty at bake time, the bake warns that the windows will drift with the real clock.
+If `DEMO_NOW` is empty at bake time, the bake warns that the windows will drift with the real clock. The frozen clock
+is what keeps the spike stable: measured on the dataset, the Gantt PDF export is the only
+[rising theme](/product/understand/#rising-themes-built) for any demo date from December 2 to 6.
 
 The times of the runs themselves are not demo time: when a run started and how long it took are a log of what
 really happened, so the database stamps them with the real clock. The console shows true durations, the

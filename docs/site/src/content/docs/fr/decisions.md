@@ -79,10 +79,22 @@ Voir [le jeu de données](/fr/foundations/dataset/).
 Quatre usages précis (recherche dans les retours, rapprochement avec le backlog, contexte stratégique, exemples pour
 l'estimation), chacun mesuré. *Écartés :* LlamaIndex, une base vectorielle dédiée, GraphRAG (disproportionnés).
 
-**ADR-022 · Horloge de démo et thèmes stables.**
+**ADR-022 · Horloge de démo et thèmes stables.** *(Mise en œuvre par l'ADR-041.)*
 Une date « maintenant » figée pilote tous les calculs relatifs au temps ; les thèmes ont une identité stable et les
 nouveaux retours rejoignent les thèmes existants. Sans cela, une injection en direct rebat les thèmes et le
 classement, et le pic planté s'estompe entre la préparation et le jour de la démo.
+
+**ADR-041 · Un nouveau retour rejoint un thème par la règle même du regroupement ; tendances calculées à la lecture.**
+Avant que le reste soit regroupé, un nouveau retour rejoint un thème existant quand il est, en moyenne, à moins de la
+distance du regroupement lui-même (0,41) des membres du thème. Les nouveaux retours sont d'abord regroupés entre
+eux : un groupe d'au moins 4 rejoint un thème en entier ou devient un nouveau thème en entier. Le nom d'un thème ne
+change jamais. Les tendances comparent les 14 derniers jours aux 14 d'avant, sur l'horloge de démo, calculées à la
+lecture des thèmes et jamais enregistrées ; un thème est en hausse avec au moins 8 retours récents et plus de
++50 %. Mesuré sur les données réelles : 4 retours rattachés, tous les 4 au bon thème, 0 erreur, aucun appel au
+modèle ; l'export PDF du Gantt est le seul thème en hausse pour chaque date de démo du 2 au 6 décembre. *Écartés :*
+un second seuil de similarité (un nombre de plus à expliquer), des fenêtres d'une semaine (elles manquent le pic
+planté), un minimum de 5 (de petits thèmes montent par hasard), des tendances enregistrées par le graphe (périmées dès
+que l'horloge ou les données bougent). Voir [Comprendre les retours](/fr/product/understand/).
 
 ## L'environnement simulé
 
@@ -121,6 +133,14 @@ fonctionnent, et « les données clients restent dans votre infrastructure » re
 adresse et des clés. *À revoir si* la démo doit tourner sans la stack, ou si un stockage géré est souhaité.
 
 ## La confiance et la démo
+
+**ADR-040 · Un message de l'équipe Cadenza qui nomme un seul compte client lui est rattaché, marqué comme relayé.**
+Un commercial écrit depuis le domaine de Cadenza, qui n'est celui d'aucun compte. Le code cherche dans le texte le nom
+complet des comptes, dans la liste fermée : s'il en trouve exactement un, le message lui est rattaché ; aucun ou
+plusieurs, il reste non rattaché, jamais deviné. Chaque message de l'équipe est marqué comme tel, et cette marque
+plafonne la confiance d'une demande appuyée par un seul compte ou par l'équipe seule. *Écarté :* demander au modèle de
+quel client parle un message (le code peut trancher sur une liste fermée). *Compromis :* un nom court ou une
+abréviation ne rattache rien. Voir [Confiance et sécurité](/fr/product/trust/).
 
 **ADR-015 · Un serveur MCP qui expose PO Copilot.** *(Horizon « Full ».)*
 Il réutilise la même couche de services, rend l'agent utilisable depuis n'importe quel client MCP et garde la

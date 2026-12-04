@@ -68,6 +68,9 @@ export const en = {
     empty: "No themes yet: the feedback has not been analysed.",
     size: (n: number) => plural(n, "feedback item", "feedback items"),
     accounts: (n: number) => plural(n, "account", "accounts"),
+    rising: "Rising",
+    risingDetail: (recent: number, previous: number) =>
+      `${plural(recent, "feedback item", "feedback items")} in the last 14 days, against ${previous} in the 14 days before`,
     userProblem: "User problem",
     request: "Request",
     noRequest: "No linked request yet.",

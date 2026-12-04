@@ -61,7 +61,7 @@ Pourquoi ce détour plutôt qu'une pile d'exemples écrits à la main :
 | # | Signal | Ce que l'agent doit faire |
 |---|---|---|
 | 1 | SSO / SAML demandé par les comptes enterprise | Peu de comptes, fort revenu : haut dans la lentille « Croissance enterprise » |
-| 2 | Export PDF du Gantt | Un **pic** : 24 retours sur les 14 derniers jours contre 8 sur les 14 précédents, surtout des PME ; la story de la démo |
+| 2 | Export PDF du Gantt | Un **pic** : 24 retours sur les 14 derniers jours contre 8 sur les 14 précédents, surtout des PME ; la story de la démo. À l'horloge de la démo (4 décembre, 9 h), il se lit 23 contre 9 : un retour, écrit le 19 novembre au soir, tombe juste avant la fenêtre de 14 jours |
 | 3 | Notifications push Android cassées depuis la version 4.12 | Un bug : tri par sévérité, jamais dans le score RICE |
 | 4 | Tâches récurrentes | Demande stable sur 8 semaines, à rattacher à l'élément existant du backlog |
 | 5 | Doublons de notifications Slack | À rattacher à l'élément existant, pas à recréer |

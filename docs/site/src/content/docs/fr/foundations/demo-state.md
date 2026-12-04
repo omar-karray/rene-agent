@@ -53,7 +53,9 @@ La logique relative au temps (« les deux dernières semaines », les pics) lit 
 La sauvegarde enregistre la valeur avec laquelle tournait l'API. Une restauration refuse de restaurer sous une autre
 horloge, et donne la ligne à remettre dans la configuration. Sans cela, les données restaurées seraient lues avec un
 autre « maintenant », et le pic planté se déplacerait. Si `DEMO_NOW` est vide au moment de la sauvegarde, celle-ci
-prévient que les fenêtres de temps glisseront avec l'horloge réelle.
+prévient que les fenêtres de temps glisseront avec l'horloge réelle. C'est l'horloge figée qui garde le pic stable :
+mesuré sur le jeu de données, l'export PDF du Gantt est le seul [thème en hausse](/fr/product/understand/#les-thèmes-en-hausse-construit)
+pour toute date de démo du 2 au 6 décembre.
 
 Les heures des exécutions elles-mêmes ne sont pas du temps de démo : le début d'une exécution et sa durée sont un
 journal de ce qui s'est réellement passé, donc la base les horodate avec l'horloge réelle. La console affiche les

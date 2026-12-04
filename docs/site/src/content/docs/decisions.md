@@ -78,10 +78,21 @@ See [the dataset](/foundations/dataset/).
 Four specific uses (feedback search, backlog matching, strategic context, examples for estimation), each measured.
 *Rejected:* LlamaIndex, a dedicated vector database, GraphRAG (disproportionate).
 
-**ADR-022 · Demo clock and stable themes.**
+**ADR-022 · Demo clock and stable themes.** *(Implemented by ADR-041.)*
 A frozen "now" date drives every time-relative computation; themes have a stable identity and new feedback joins the
 existing themes. Without this, a live injection reshuffles the themes and the ranking, and the planted spike fades
 between preparation and demo day.
+
+**ADR-041 · New feedback joins a theme by the grouping's own rule; trends computed on read.**
+Before the remainder is grouped, a new item joins an existing theme when it is, on average, within the grouping's
+own distance (0.41) of the theme's members. New items are grouped first: a group of 4 or more joins a theme whole or
+becomes a new theme whole. A theme's name never changes. Trends compare the last 14 days with the 14 before, on the
+demo clock, computed when the themes are read and never stored; a theme is rising with at least 8 recent items and
+more than +50%. Measured on the live data: 4 items joined, all 4 to the right theme, 0 wrong, no model call; the
+Gantt PDF export is the only rising theme for every demo date from December 2 to 6. *Rejected:* a second similarity
+threshold (one more number to explain), weekly windows (they miss the planted spike), a minimum of 5 (small themes
+spike by chance), trends stored by the graph (stale as soon as the clock or the data move). See
+[Understand](/product/understand/).
 
 ## The simulated environment
 
@@ -119,6 +130,14 @@ data stays in your infrastructure" is true again. Switching to R2 is an address 
 run without the stack, or if managed storage is wanted.
 
 ## Trust and the demo
+
+**ADR-040 · A message from the Cadenza team that names one customer account is attached to it, marked as relayed.**
+A salesperson writes from Cadenza's own domain, which matches no account. Code looks in the text for the full names
+of the accounts, from the closed list: exactly one named, the message is attached to it; none or several, it stays
+unattached, never guessed. Every team message is marked as such, and that mark caps the confidence of a request
+backed only by one account or only by the team. *Rejected:* asking the model which customer a message is about (code
+can decide from a closed list). *Trade-off:* a short name or an abbreviation links nothing. See
+[Trust and security](/product/trust/).
 
 **ADR-015 · An MCP server that exposes PO Copilot.** *("Full" horizon.)*
 It reuses the same service layer, makes the agent usable from any MCP client and keeps human approval (it only

@@ -96,6 +96,9 @@ export const fr = {
     empty: "Aucun thème pour l'instant : les retours n'ont pas encore été analysés.",
     size: (n: number) => plural(n, "retour", "retours"),
     accounts: (n: number) => plural(n, "compte", "comptes"),
+    rising: "En hausse",
+    risingDetail: (recent: number, previous: number) =>
+      `${plural(recent, "retour", "retours")} ces 14 derniers jours, contre ${previous} les 14 jours d'avant`,
     userProblem: "Problème utilisateur",
     request: "Demande",
     noRequest: "Aucune demande liée pour l'instant.",

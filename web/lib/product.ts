@@ -32,6 +32,8 @@ export type Theme = {
   size: number;
   accounts: number;
   channels: Partial<Record<Channel, number>>;
+  /** The last 14 days against the 14 before, on the demo clock (T4.3, ADR-041); computed by the API. */
+  trend: { recent: number; previous: number; spike: boolean };
   feature_request: FeatureLink | null;
   quotes: Quote[];
 };

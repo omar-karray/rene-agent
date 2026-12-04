@@ -1,4 +1,5 @@
-"""The `analyze` graph (T4.2, T4.4): extract → embed → cluster → name → save, then feature requests, offline.
+"""The `analyze` graph (T4.2, T4.3, T4.4): extract → embed → join existing themes → cluster → name → save,
+then feature requests, offline.
 
 The chat model is scripted (extraction answers are derived from each block's text, theme names are queued,
 backlog verdicts and request texts queued or defaulted), the embedder is `FakeEmbedder` (word hashing), the
@@ -10,7 +11,7 @@ have their own tests (`test_feature_graph.py`); this file keeps them quiet with 
 import json
 import re
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -115,6 +116,21 @@ class MemoryStore:
 
     async def theme_labels(self) -> list[str]:
         return [t.label for t in self.themes]
+
+    async def theme_members(self) -> dict[int, list[list[float]]]:
+        return {
+            n: [cast(list[float], self.rows[m].vector) for m in sorted(t.member_ids)]
+            for n, t in enumerate(self.themes, start=1)
+        }
+
+    async def join_themes(
+        self, joins: Mapping[int, Sequence[str]], centroids: Mapping[int, Sequence[float]], run_id: int
+    ) -> None:
+        for theme_id, ids in joins.items():
+            theme = self.themes[theme_id - 1]
+            members = tuple(sorted([*theme.member_ids, *ids], key=int))
+            self.themes[theme_id - 1] = replace(theme, member_ids=members, centroid=centroids[theme_id])
+            self.links.update(dict.fromkeys(ids, theme_id))
 
     async def save_themes(self, themes: Sequence[NewTheme], run_id: int) -> list[int]:
         ids = []
@@ -368,6 +384,7 @@ async def test_a_first_run_extracts_everything_and_names_one_theme_per_group() -
         "load_unprocessed",
         "extract",
         "embed",
+        "assign_to_themes",
         "cluster",
         "name_themes",
         "save_themes",
@@ -401,6 +418,25 @@ async def test_new_feedback_forms_a_theme_from_the_residual_without_touching_exi
     assert report.themes == [2]
     assert store.themes[0].member_ids == ("1", "2", "3", "4")  # the first theme is untouched
     assert store.themes[1].member_ids == ("10", "11", "12", "13")
+
+
+async def test_new_feedback_close_to_a_theme_joins_it_and_its_request_without_a_model_call() -> None:
+    """T4.3: the later Gantt e-mail is not left in the residual (it was, before: #609 in the live data)."""
+    store = MemoryStore.of(*GANTT, *ANDROID)
+    model = ScriptedModel(names=TWO_NAMES)
+    await run_analyze(context(store, model))
+    store.rows["20"] = Row(FeedbackItem(id="20", channel="inapp", text=GANTT[1]))
+    calls = (len(model.naming_calls), len(model.write_calls))
+
+    report = await run_analyze(context(store, model))
+    assert report.joined == {1: 1} and report.themes == []
+    assert store.themes[0].label == "Export PDF du Gantt complet"  # the name is never rewritten
+    assert store.themes[0].member_ids == ("1", "2", "3", "4", "20")
+    assert store.requests[0].evidence[-1] == "20"  # the theme's request gains the evidence
+    assert (len(model.naming_calls), len(model.write_calls)) == calls
+
+    again = await run_analyze(context(store, model))
+    assert (again.joined, again.themes, again.evidence_added) == ({}, [], 0)  # nothing new: nothing moves
 
 
 async def test_a_flagged_item_stays_in_its_theme_but_is_never_shown_to_the_naming_model() -> None:

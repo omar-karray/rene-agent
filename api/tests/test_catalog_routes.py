@@ -1,6 +1,7 @@
 """`GET /themes` and `GET /features` (T4.5, T7.0): counts, quotes and the request link, on a fake reader."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -12,6 +13,7 @@ from app.catalog_routes import (
     ThemeRow,
     excerpt,
     get_catalog_reader,
+    get_now,
 )
 from app.domain.feature_requests import matched_ref
 from app.main import app
@@ -19,6 +21,7 @@ from app.main import app
 GANTT = ThemeRow(id=1, label="Export PDF du Gantt", summary="Résumé.", user_problem="Envoyer le planning.")
 ANDROID = ThemeRow(id=2, label="Push Android", summary="Résumé.", user_problem="Être prévenu.")
 EMPTY = ThemeRow(id=3, label="Thème vide", summary="Résumé.", user_problem="Rien.")
+NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
 
 CAD_7 = {
     "shortlist": [
@@ -41,6 +44,7 @@ def member(theme: int, feedback: int, **fields: Any) -> MemberRow:
         "key_quote": f"citation {feedback}",
         "text": f"texte {feedback}",
         "suspicious": False,
+        "received_at": NOW - timedelta(days=30),
     }
     return MemberRow.model_validate(values | fields)
 
@@ -91,8 +95,10 @@ class FakeReader:
 def reader() -> Iterator[FakeReader]:
     fake = FakeReader()
     app.dependency_overrides[get_catalog_reader] = lambda: fake
+    app.dependency_overrides[get_now] = lambda: NOW
     yield fake
     app.dependency_overrides.pop(get_catalog_reader, None)
+    app.dependency_overrides.pop(get_now, None)
 
 
 def themes() -> list[dict[str, Any]]:
@@ -172,6 +178,17 @@ def test_features_list_every_request_with_its_kind(reader: FakeReader) -> None:
         "evidence_count": 1,
         "matched_ref": None,
     }
+
+
+def test_a_theme_rising_on_the_demo_clock_spikes_and_the_others_do_not(reader: FakeReader) -> None:
+    """T4.3: the trend is computed on read, at the demo clock the route is given."""
+    reader.member_rows += [
+        member(2, 30 + n, received_at=NOW - timedelta(days=1 + n % 13)) for n in range(8)
+    ]  # Android: 8 in the last 14 days, its 2 others a month ago
+    by_id = {t["id"]: t["trend"] for t in themes()}
+    assert by_id[2] == {"recent": 8, "previous": 0, "spike": True}
+    assert by_id[1] == {"recent": 0, "previous": 0, "spike": False}  # its members are 30 days old
+    assert by_id[3] == {"recent": 0, "previous": 0, "spike": False}
 
 
 def test_matched_ref_falls_back_to_the_item_id() -> None:

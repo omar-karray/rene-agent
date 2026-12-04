@@ -146,7 +146,9 @@ async def test_a_lone_need_matched_to_the_item_a_saved_request_holds_joins_that_
     item = FeedbackItem(id="30", channel="email", text="Gantt PDF pour la direction")
     store.rows["30"] = Row(item, insight, lone.tolist(), NOW)
 
-    report = await run_analyze(context(store, model, backlog=backlog))
+    # At the fake embedder's loose 0.8 the item would join the Gantt theme (T4.3) before any backlog check;
+    # tighter, it stays in the residual: the case under test, a lone need folded through its work item.
+    report = await run_analyze(replace(context(store, model, backlog=backlog), threshold=0.25))
     assert len(model.match_calls) == 2  # judged the same item as the saved request
     assert (report.requests, report.evidence_added) == ([], 1)
     assert store.requests[0].evidence == ["1", "2", "3", "4", "30"]

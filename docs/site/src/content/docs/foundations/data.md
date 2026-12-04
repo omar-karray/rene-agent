@@ -30,8 +30,10 @@ Three guarantees are enforced **by the schema**, not only by the code:
 - **Closed vocabularies** (feedback type, status, prioritization framework) checked by named constraints. Adding a
   value later is a simple migration.
 
-**Stable themes.** A theme is its row: when new feedback arrives, it joins the theme with the closest centroid, and
-only the remainder is clustered again. Themes therefore keep their names and their order between demo preparation
+**Stable themes.** A theme is its row: when new feedback arrives, it joins a theme when it is, on average, close
+enough to the theme's members (the grouping's own threshold), and only the remainder is clustered again
+([details](/product/understand/#new-feedback-joins-the-existing-themes-built)). A theme's label never changes; its
+centroid is recomputed. Themes therefore keep their names and their order between demo preparation
 and the demo itself.
 
 ## Embeddings, computed in place

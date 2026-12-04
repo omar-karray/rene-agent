@@ -46,10 +46,16 @@ function ThemeCard({ theme, t }: { theme: Theme; t: Dictionary }) {
   return (
     <li className="flex flex-col gap-4 rounded-xl border bg-background p-5">
       <div className="flex flex-col gap-2">
-        {/* Generated content: French in both locales. */}
-        <h2 className="text-lg font-semibold" lang="fr">
-          {theme.label}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Generated content: French in both locales. */}
+          <h2 className="text-lg font-semibold" lang="fr">
+            {theme.label}
+          </h2>
+          {theme.trend.spike && <Badge className="bg-amber-600 text-white">{t.themes.rising}</Badge>}
+        </div>
+        {theme.trend.spike && (
+          <p className="text-xs text-amber-700">{t.themes.risingDetail(theme.trend.recent, theme.trend.previous)}</p>
+        )}
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{t.themes.size(theme.size)}</span>
           <span>{t.themes.accounts(theme.accounts)}</span>

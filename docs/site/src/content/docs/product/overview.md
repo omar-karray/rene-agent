@@ -36,11 +36,12 @@ The header always shows **which model answered**, with the time and cost of each
 ### The first three screens (simple version)
 
 Insights, Prioritization and User stories already work in a simple version, so the whole journey can be clicked
-through. Charts, trends, the « Pourquoi ? » drawer and the INVEST badges come later.
+through. Charts, the « Pourquoi ? » drawer and the INVEST badges come later.
 
 - **Insights** lists the themes, largest first: the user problem, the number of feedback items, distinct accounts and
   channels, the linked request (with its backlog ref when it matches an existing item, a « Bug : part en triage » badge
-  for a bug) and up to three quotes, the closest to the theme's centre first. A feedback item flagged as an attempt to
+  for a bug) and up to three quotes, the closest to the theme's centre first. A rising theme carries a « En hausse »
+  (*Rising*) badge with its count for the last 14 days against the 14 before. A feedback item flagged as an attempt to
   instruct the AI is never quoted, and no author name or e-mail is shown.
 - **Prioritization** shows the ranking table (Reach, Impact, Confidence, Effort, RICE, quadrant, MoSCoW with its
   reason, flags). Each row opens onto the model's explanation (greyed out when the ranking has moved since), the detail
@@ -94,7 +95,8 @@ name follows the chosen language; the detail returned by the API stays in French
   [storage](/foundations/storage/), the [data layer](/foundations/data/) and the
   [dataset](/foundations/dataset/).
 - **[Understand](/product/understand/)**: collection from the four channels, extraction by the model and grouping
-  into themes, then one request per need, matched against the Plane backlog.
+  into themes (new feedback joins the existing themes, rising themes are flagged), then one request per need,
+  matched against the Plane backlog.
 - **[Prioritize](/product/prioritize/)**: the RICE, value/effort and MoSCoW computation in code, and the model steps
   (Impact, MoSCoW proposal, explanation).
 - **[Formalize](/product/formalize/)**: the story draft, the PO's approval and the push to Plane, checked
@@ -102,6 +104,6 @@ name follows the chosen language; the detail returned by the API stays in French
 - **The interface**: the application shell, the model badge, the system status and the first three screens in
   their simple version.
 
-Today these blocks are run through the API or from the command line. Still to come: the full working screens and Settings, trends
-and spikes, backlog matching, the INVEST critique and estimation, then a first complete end-to-end run, from
-collection to the work item in Plane, on the local model and on the cloud model.
+Today these blocks are run through the API or from the command line. Still to come: the full working screens and
+Settings, bug triage, the INVEST critique and estimation, then a first complete end-to-end run, from collection to
+the work item in Plane, on the local model and on the cloud model.

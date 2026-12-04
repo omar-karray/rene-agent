@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     @classmethod
     def _demo_now_offset(cls, value: datetime | None) -> datetime | None:
         if value is not None and value.tzinfo is None:
-            raise ValueError("DEMO_NOW needs an offset, e.g. 2026-12-10T18:00:00+01:00")
+            raise ValueError("DEMO_NOW needs an offset, e.g. 2026-12-04T09:00:00+01:00")
         return value
 
 

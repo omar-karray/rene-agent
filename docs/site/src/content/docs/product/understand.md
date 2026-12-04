@@ -4,8 +4,9 @@ description: "Block 1 (under construction): collect feedback from the four chann
 ---
 
 :::note[Under construction]
-**Collection**, **extraction** and **themes** are built and measured (sections below). The rest of the block is still
-planned: this page will be rewritten as things are built, with what actually exists and the measurements obtained.
+**Collection**, **extraction**, **themes** (kept stable as new feedback arrives), **rising themes** and **feature
+requests** are built and measured (sections below). Bug triage is still planned: this page will be rewritten as
+things are built, with what actually exists and the measurements obtained.
 :::
 
 ## Collection (built)
@@ -112,10 +113,65 @@ Code groups the feedback; the model only names the groups.
   single theme, no off-topic feedback inside. Rerunning the analysis with no new feedback creates no theme.
 - **Known limitation.** The threshold was chosen on the same dataset that is used to measure it.
 
+## New feedback joins the existing themes (built)
+
+Without this step, each analysis would group everything again from scratch: feedback injected in the middle of the
+demo could rename and reorder the themes the PO has just looked at. So before grouping, a step **with no model**
+checks whether new feedback belongs to a theme that already exists.
+
+- **The rule is the grouping's own.** A new item joins a theme when it is, on average, as close to the theme's
+  feedback as the grouping requires (the same 0.41 distance line). There is no second threshold to tune or explain:
+  an item joins a theme exactly when the grouping would have put it there.
+- **New feedback is grouped first.** A group of 4 or more new items (a theme in the making) is judged as a whole: it
+  joins one theme together, or stays together and becomes a new theme. A batch of a dozen related messages injected
+  live (the demo plans one about an offline mode) can therefore form its own theme, instead of being spread one by
+  one over nearby themes. Smaller groups and single items are judged one by one.
+- **Repeat until nothing moves.** Each pass decides against the themes as they were when it started, then applies
+  its decisions; passes repeat until nothing more joins. The result does not depend on the order of the feedback.
+- **What does not change.** A theme keeps its name (the model is not called again); only its centre is
+  recomputed. A rerun with nothing new joins nothing and changes nothing.
+- **What is left** goes on to the grouping described above, and may form new themes.
+- **One feedback item, one request.** An item that joins a theme but already backed a request stays with that
+  request. A theme can therefore count one more feedback item than its request's evidence.
+- **Known limitation.** Two needs from the dataset's second wave (an import from Jira, an MCP server) never formed a
+  theme: their feedback items differ too much from each other for the 0.41 line. That is a limit of the grouping,
+  not of this step. Their items are also the ones that came closest to joining a theme that is not theirs; none
+  did.
+
+## Rising themes (built)
+
+For each theme, code counts its feedback from the last 14 days and from the 14 days before, on the demo clock (see
+[Demo state](/foundations/demo-state/)). A theme is **rising** when it has at least 8 recent items and more than
+50% more than the fortnight before. The Insights screen then shows a « En hausse » (*Rising*) badge and one line:
+« 23 retours ces 14 derniers jours, contre 9 les 14 jours d'avant » (*23 feedback items in the last 14 days, against
+9 in the 14 days before*).
+
+- **Computed when the themes are read**, never stored: the figures follow the clock and the data, so they are never
+  out of date and there is nothing extra to save for the demo.
+- **Feedback dated after the demo clock counts as recent.** The clock is frozen, so a message injected live is dated
+  later than it.
+- **Why two fortnights, not weeks.** Measured on the dataset: week by week, the planted Gantt PDF spike is
+  invisible (11 against 12 over the last two weeks); over two fortnights it stands out (23 against 9).
+- **Why a minimum of 8.** With 5, small themes (SSO, custom fields, audit log, time tracking) rise at 5 against 3
+  a day either side of the demo date: noise. With 8, the Gantt PDF export is the only rising theme for every demo
+  date from December 2 to 6. Before December 2, the Android bug rises too, which is true: it started with version
+  4.12.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| Joining, on the live data (316 feedback items, 16 themes, 25 items in no theme), against the dataset's labels | 4 items joined, all 4 to the right theme (Gantt PDF export, webhooks, custom fields, time tracking), 0 wrong; done in one pass, 0.17 s, 0 model calls |
+| Second run, nothing new | 0 joined |
+| Margin | Thin, and stated as such: the closest item left out has a similarity of 0.586 to its nearest theme, for a line at 0.59 (that is, 1 − 0.41) |
+| Rising themes at the demo clock (December 4, 2026, 09:00) | Gantt PDF export, 23 against 9: the only one |
+| Every demo date from December 2 to 6 | The Gantt PDF export is the only rising theme |
+
 ## Feature requests and the backlog (built)
 
 - **One request per theme**, backed by all its feedback, and each feedback item backs only one request: an item
-  that already started a request stays there, even when a new theme takes it in later. A theme made mostly of bugs becomes a bug request: it goes
+  that already started a request stays there, even when a new theme takes it in later or it joins an existing
+  theme. A theme made mostly of bugs becomes a bug request: it goes
   to triage, never into the ranking. A need that fits no theme (the sales e-mail about Microsoft Teams) becomes a
   request of its own, so a single voice is never lost.
 - **Is it already in the backlog? Two steps.** Code keeps the three Plane work items whose titles are closest to the
@@ -132,17 +188,12 @@ Code groups the feedback; the model only names the groups.
 
 1. **Collection** from the four channels: built, see above.
 2. **Extraction** by the model, as structured output: built, see above.
-3. **Embeddings** computed on our machine and deterministic **clustering into themes**, named by the model: built,
-   see above.
-4. **Trends** computed by code: number of feedback items per theme and per week, and a **spike** flagged when the
-   increase exceeds +50% with at least five feedback items.
+3. **Embeddings** computed on our machine and deterministic **clustering into themes**, named by the model, with
+   new feedback joining the existing themes: built, see above.
+4. **Trends** computed by code: last 14 days against the 14 before, and a theme marked **rising** above +50% with
+   at least 8 recent items: built, see above.
 5. **Matching against the backlog**: built, see above.
 6. **Bugs** go to severity triage, never into the RICE score.
-
-## Stable themes
-
-A new feedback item is attached to the existing themes; only the remaining items are clustered again. Without this,
-injecting a feedback item in the middle of the demo would rename and reorder every theme.
 
 ## How we will know it works
 
