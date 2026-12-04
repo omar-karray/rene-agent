@@ -15,6 +15,7 @@ from app.console_graphs import (
     ThemeView,
     get_console_reader,
 )
+from app.core.llm import RETRY_PROMPT
 from app.main import app
 
 STARTED = datetime(2026, 12, 3, 18, 0, tzinfo=UTC)
@@ -53,7 +54,7 @@ class FakeReader:
 
     async def calls(self, run_id: int, node: str | None, offset: int, limit: int) -> CallsPage:
         self.call_queries.append((run_id, node, offset, limit))
-        call = CallView(
+        first = CallView(
             id=1,
             seq=1,
             node="extract",
@@ -66,7 +67,14 @@ class FakeReader:
             output_tokens=2,
             seconds=2.1,
         )
-        return CallsPage(total=1, calls=[call])
+        retry = first.model_copy(
+            update={
+                "id": 2,
+                "seq": 2,
+                "messages": [*first.messages, {"role": "human", "content": RETRY_PROMPT.format(error="bad")}],
+            }
+        )
+        return CallsPage(graph="analyze", total=2, calls=[first, retry])
 
     async def prompt(self, sha: str) -> PromptView | None:
         return PromptView(sha=sha, text="Tu aides la PO.") if sha == "abc" else None
@@ -123,11 +131,20 @@ def test_calls_of_a_run_are_paged_and_filtered_by_node(reader: FakeReader) -> No
     client = TestClient(app)
     body = client.get("/console/runs/10/calls?node=extract&offset=20&limit=20").json()
     assert reader.call_queries == [(10, "extract", 20, 20)]
-    assert body["total"] == 1 and body["calls"][0]["response"] == '{"ok": true}'
+    assert body["total"] == 2 and body["calls"][0]["response"] == '{"ok": true}'
     assert client.get("/console/runs/10/calls?limit=101").status_code == 422
 
 
-def test_a_prompt_is_served_by_its_hash_and_an_unknown_one_is_404(reader: FakeReader) -> None:
+def test_each_call_names_the_prompt_files_it_used(reader: FakeReader) -> None:
+    body = TestClient(app).get("/console/runs/10/calls?node=extract").json()
+    assert body["graph"] == "analyze"
+    assert [c["prompts"] for c in body["calls"]] == [
+        ["extract_feedback"],
+        ["extract_feedback", "retry_invalid_output"],  # a retry sends the node's prompt, then the retry's
+    ]
+
+
+def test_a_system_prompt_is_served_by_its_hash_and_an_unknown_one_is_404(reader: FakeReader) -> None:
     client = TestClient(app)
-    assert client.get("/console/prompts/abc").json() == {"sha": "abc", "text": "Tu aides la PO."}
-    assert client.get("/console/prompts/nope").status_code == 404
+    assert client.get("/console/system-prompts/abc").json() == {"sha": "abc", "text": "Tu aides la PO."}
+    assert client.get("/console/system-prompts/nope").status_code == 404

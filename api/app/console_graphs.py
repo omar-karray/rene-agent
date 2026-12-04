@@ -7,8 +7,9 @@ Read-only. Three views, for the owner to follow the pipeline while it is being b
   and model calls per node, recorded by `graphs/recorder.py`);
 - `/console/data`: what the pipeline has produced so far: feedback per channel and kind, how much is read
   and embedded, the themes with their sizes;
-- `/console/runs/{id}/calls` and `/console/prompts/{sha}`: the LLM call log (TC.4), every model call of a
-  run as the provider received it and as it answered, and the instructions text once per version.
+- `/console/runs/{id}/calls` and `/console/system-prompts/{sha}`: the LLM call log (TC.4), every model call of
+  a run as the provider received it and as it answered, with the prompt files it used (TC.8,
+  `app/prompt_usage.py`), and the instructions text once per rendering.
 
 Counts are computed by Postgres (hard rule 1). The call log is the one view that holds customer text (the
 prompts as sent): it is read from our own database, by the owner, on a console that only listens on
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.db.models import Feedback, LlmCall, LlmSystemPrompt, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.graphs import analyze, assistant, ingest, prioritize, stories
+from app.prompt_usage import prompts_of_call
 
 router = APIRouter(prefix="/console", tags=["console"])
 
@@ -130,16 +132,18 @@ class CallView(BaseModel):
     seq: int
     node: str
     model: str | None
-    system_sha: str | None  # the instructions: `/console/prompts/{sha}`
+    system_sha: str | None  # the instructions as rendered: `/console/system-prompts/{sha}`
     messages: list[dict[str, str]]
     response: str | None
     error: str | None
     input_tokens: int | None
     output_tokens: int | None
     seconds: float
+    prompts: list[str] = []  # the prompt files it used (`prompt_usage.prompts_of_call`), set by the route
 
 
 class CallsPage(BaseModel):
+    graph: str | None = None  # the run's graph; None: no such run
     total: int  # calls matching the filter
     calls: list[CallView]  # in call order
 
@@ -219,12 +223,13 @@ class SqlConsoleReader:
     async def calls(self, run_id: int, node: str | None, offset: int, limit: int) -> CallsPage:
         where = [LlmCall.run_id == run_id] + ([LlmCall.node == node] if node else [])
         async with self._sessions() as session:
+            graph = await session.scalar(select(Run.graph).where(Run.id == run_id))
             total = await session.scalar(select(func.count()).select_from(LlmCall).where(*where))
             rows = await session.scalars(
                 select(LlmCall).where(*where).order_by(LlmCall.seq).offset(offset).limit(limit)
             )
             calls = [CallView.model_validate(r, from_attributes=True) for r in rows]
-        return CallsPage(total=total or 0, calls=calls)
+        return CallsPage(graph=graph, total=total or 0, calls=calls)
 
     async def prompt(self, sha: str) -> PromptView | None:
         async with self._sessions() as session:
@@ -257,11 +262,14 @@ async def calls(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_CALLS)] = 20,
 ) -> CallsPage:
-    return await reader.calls(run_id, node, offset, limit)
+    page = await reader.calls(run_id, node, offset, limit)
+    for call in page.calls:
+        call.prompts = prompts_of_call(page.graph, call.node, call.messages)
+    return page
 
 
-@router.get("/prompts/{sha}")
-async def prompt(sha: str, reader: Reader) -> PromptView:
+@router.get("/system-prompts/{sha}")
+async def system_prompt(sha: str, reader: Reader) -> PromptView:
     if (found := await reader.prompt(sha)) is None:
         raise HTTPException(status_code=404, detail="unknown prompt")
     return found

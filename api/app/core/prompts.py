@@ -25,6 +25,8 @@ _VERSION = re.compile(r"\A<!--\s*version:\s*(?P<version>[\w.-]+)\s*-->")
 _SECTION = re.compile(r"^<!--\s*(system|user)\s*-->\s*$", re.MULTILINE)
 _COMMENT = re.compile(r"<!--.*?-->\n?", re.DOTALL)
 _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
+_NOTE = re.compile(r"<!--(.*?)-->", re.DOTALL)
+_NOTE_ENTRY = re.compile(r"\n\s*(?=v\d+\b)")  # a note may hold several entries, each on a line `vN …`
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,7 @@ class Prompt:
     version: str
     system: str
     user: str
+    history: tuple[str, ...] = ()  # the notes after the header, one per `vN …` entry, as text; never sent
 
     @property
     def ref(self) -> str:
@@ -57,6 +60,11 @@ class Prompt:
         return _PLACEHOLDER.sub(lambda m: values[m.group(1)], template)
 
 
+def placeholders(template: str) -> list[str]:
+    """The slots of a template, in order of first appearance (the console shows them; code fills them)."""
+    return list(dict.fromkeys(_PLACEHOLDER.findall(template)))
+
+
 def load_prompt(name: str, directory: Path = PROMPTS_DIR) -> Prompt:
     text = (directory / f"{name}.md").read_text(encoding="utf-8")
     header = _VERSION.match(text)
@@ -66,4 +74,6 @@ def load_prompt(name: str, directory: Path = PROMPTS_DIR) -> Prompt:
     if parts[1::2] != ["system", "user"]:
         raise ValueError(f"prompt {name}: needs a '<!-- system -->' then a '<!-- user -->' section")
     system, user = (_COMMENT.sub("", body).strip() for body in parts[2::2])
-    return Prompt(name=name, version=header["version"], system=system, user=user)
+    notes = _NOTE.findall(parts[0][header.end() :])
+    history = tuple(" ".join(entry.split()) for note in notes for entry in _NOTE_ENTRY.split(note.strip()))
+    return Prompt(name=name, version=header["version"], system=system, user=user, history=history)

@@ -66,7 +66,9 @@ MAX_OUTPUT_TOKENS = 2000
 MISTRAL_BASE_URL = "https://api.mistral.ai/v1"
 DEFAULT_MISTRAL_MODEL = "mistral-medium-2604"  # D8: pinned dated id, chosen in spike S3 (owner decision)
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
-RETRY_PROMPT = (PROMPTS_DIR / "retry_invalid_output.md").read_text(encoding="utf-8")
+# Sent as is (no header, no sections), formatted with the error; the console's Prompts page reads the file.
+RETRY_PROMPT_FILE = PROMPTS_DIR / "retry_invalid_output.md"
+RETRY_PROMPT = RETRY_PROMPT_FILE.read_text(encoding="utf-8")
 
 T = TypeVar("T", bound=BaseModel)
 Redactor = Callable[[str], str]

@@ -29,6 +29,17 @@ def test_a_prompt_file_has_a_version_and_two_sections(tmp_path: Path) -> None:
     assert "human note" not in prompt.system + prompt.user  # comments are for humans, never sent
 
 
+def test_the_history_is_the_notes_after_the_header_one_entry_per_version(tmp_path: Path) -> None:
+    text = PROMPT.replace(
+        "<!-- v3: tightened the rubric (human note, never sent) -->",
+        "<!-- v1 (T4.1): first grid,\n     on two lines.\n     v2: anchors. -->\n<!-- v3: tightened. -->",
+    )
+    prompt = load_prompt("demo", write(tmp_path, text))
+
+    assert prompt.history == ("v1 (T4.1): first grid, on two lines.", "v2: anchors.", "v3: tightened.")
+    assert "anchors" not in prompt.system + prompt.user
+
+
 def test_rendering_is_single_pass_so_customer_text_is_never_expanded(tmp_path: Path) -> None:
     prompt = load_prompt("demo", write(tmp_path, PROMPT))
 

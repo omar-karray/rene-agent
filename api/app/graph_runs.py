@@ -1,6 +1,7 @@
 """Graph runs started by the API: the one background-run pattern every run route shares.
 
-`POST /ingest/run`, `/analysis/run` and `/prioritize/run` all start their graph through a `GraphRunner`:
+`POST /ingest/run`, `/analysis/run` and `/prioritize/run` all start their graph through a `GraphRunner`, and
+so does the console's `POST /console/seed/run` (not a graph, but a run recorded and followed the same way):
 they answer 202 with the run id at once (`Started`), refuse a second run of the same graph with 409, and
 publish the run's live trace to the one `TraceHub`, read at `GET /runs/{id}/trace` (`analysis_routes`). A run
 takes from seconds (ingest) to minutes of model calls (analyze, prioritize): longer than any HTTP request
@@ -8,7 +9,8 @@ should wait.
 
 The runners are one per graph and per API process (`lru_cache`). They live here rather than in their route
 modules because the routes check each other's: prioritize refuses to start while an analysis runs, and
-analysis while a prioritize run goes on (one local model; an analysis changes the requests being judged).
+analysis while a prioritize run goes on (one local model; an analysis changes the requests being judged);
+ingest and seed refuse to start while the other runs (ingest would read half-seeded channels).
 A runner's `run_id` and `busy` answer `GET /prioritize/run` (`RunStatus`), so a screen reloaded mid-run
 follows its run again.
 
@@ -99,3 +101,8 @@ def get_analysis_runner() -> GraphRunner:
 @lru_cache
 def get_prioritize_runner() -> GraphRunner:
     return GraphRunner("prioritize")
+
+
+@lru_cache
+def get_seed_runner() -> GraphRunner:
+    return GraphRunner("seed")

@@ -1,6 +1,6 @@
 """René API entry point.
 
-Routers per concern (health, LLM, storage, system, console + graphs & runs, webhooks, ingest, analysis,
+Routers per concern (health, LLM, storage, system, console + graphs & runs + seed, webhooks, ingest, analysis,
 prioritize, stories, catalog, triage, feedback, insights, assistant),
 plus an SSE probe that proves streaming passes through Traefik unbuffered (T0.2).
 """
@@ -22,6 +22,8 @@ from app.backlog_routes import router as backlog_router
 from app.catalog_routes import router as catalog_router
 from app.console import router as console_router
 from app.console_graphs import router as console_graphs_router
+from app.console_prompts import router as console_prompts_router
+from app.console_seed import router as console_seed_router
 from app.core import brand
 from app.db.session import dispose_engine
 from app.feed_routes import router as feed_router
@@ -58,6 +60,8 @@ app.include_router(system_router)
 app.include_router(analysis_router)
 app.include_router(console_router)
 app.include_router(console_graphs_router)
+app.include_router(console_prompts_router)
+app.include_router(console_seed_router)
 app.include_router(ingest_router)
 app.include_router(simulate_router)
 app.include_router(prioritize_router)
