@@ -133,6 +133,9 @@ class RankingItem(BaseModel):
     moscow: MoscowView
     flags: list[str]
     relayed_by_staff: list[str]  # feedback ids Cadenza staff wrote for the account (TT.3): « relayé par … »
+    suspicious_excluded: list[
+        str
+    ]  # feedback ids scoring set aside as instructions to an AI (TT.2, signal #7)
     rationale: str | None
     rationale_stale: bool
     overrides: Override | None
@@ -308,6 +311,9 @@ def rerank(
                 ),
                 flags=list(score.flags),
                 relayed_by_staff=[e.feedback_id for e in source.evidence if e.internal_author],
+                suspicious_excluded=[  # scoring's own list: the badge (`flags`) reads the same one
+                    x.feedback_id for x in score.excluded if x.reason == "suspicious_instruction"
+                ],
                 rationale=judgment.rationale,
                 rationale_stale=stale,
                 overrides=shown,

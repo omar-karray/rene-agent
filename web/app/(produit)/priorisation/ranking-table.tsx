@@ -320,6 +320,9 @@ function ItemDetails({
                 .join(" · ")}
             </span>
             {item.confidence.pressure_cap && <span className="block text-xs text-amber-700">{f.pressureCap}</span>}
+            {item.suspicious_excluded.length > 0 && (
+              <span className="block text-xs text-amber-700">{f.suspicious(item.suspicious_excluded)}</span>
+            )}
           </Factor>
           <Factor
             label={`${t.ranking.columns.impact} · ${t.ranking.impactLevels[item.impact.level]} (${n(item.impact.value, 2)})`}

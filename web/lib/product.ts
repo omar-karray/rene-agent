@@ -36,6 +36,8 @@ export type Theme = {
   trend: { recent: number; previous: number; spike: boolean };
   feature_request: FeatureLink | null;
   quotes: Quote[];
+  /** Members flagged as instructions to an AI (TT.2, signal #7): whole text, counted in `size`, never scored. */
+  flagged: Quote[];
 };
 
 export type Feature = {
@@ -92,6 +94,7 @@ export type RankingItem = {
   moscow: { proposed: Moscow; category: Moscow; reason: MoscowReason };
   flags: string[];
   relayed_by_staff: string[]; // feedback ids written by Cadenza staff for the account (TT.3, ADR-040)
+  suspicious_excluded: string[]; // feedback ids set aside as instructions to an AI (TT.2, signal #7)
   rationale: string | null;
   rationale_stale: boolean;
   overrides: Overrides | null;

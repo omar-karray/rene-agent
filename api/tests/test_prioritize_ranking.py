@@ -11,6 +11,8 @@ from app.graphs.prioritize_ranking import Judgment, Override, Ranking, RunInfo, 
 from app.graphs.prioritize_store import CandidateSource
 from tests.test_prioritize_graph import (
     ANDROID,
+    CUSTOM,
+    CUSTOM_INJECTED,
     GANTT,
     NOW,
     SSO,
@@ -205,3 +207,17 @@ async def test_a_request_carried_by_a_sales_e_mail_says_so_and_carries_the_press
     assert item.relayed_by_staff == ["t1"]
     assert "single_account_pressure" in item.flags and item.confidence.pressure_cap
     assert all(i.relayed_by_staff == [] for i in result.items if i.feature_request_id != 3)
+
+
+async def test_a_flagged_feedback_is_named_and_the_ranking_is_the_same_without_it() -> None:
+    """TT.2, signal #7: « le score est le même sans lui » holds on the code path the screen reads."""
+    injected = [*SOURCES, as_request(CUSTOM_INJECTED, 5)]
+    _, scores = await judged(*injected)
+    with_it = await ranking(scores, sources=injected)
+    without = await ranking(scores, sources=[*SOURCES, as_request(CUSTOM, 5)])
+
+    item = next(i for i in with_it.items if i.feature_request_id == 5)
+    assert item.suspicious_excluded == ["c6"] and "suspicious_evidence_excluded" in item.flags
+    assert ranks(with_it) == ranks(without)
+    assert [i.rank for i in with_it.items] == [i.rank for i in without.items]
+    assert all(i.suspicious_excluded == [] for i in with_it.items if i.feature_request_id != 5)

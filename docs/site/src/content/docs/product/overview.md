@@ -42,7 +42,8 @@ through. Charts, the « Pourquoi ? » drawer and the INVEST badges come later.
   channels, the linked request (with its backlog ref when it matches an existing item, a « Bug : part en triage » badge
   for a bug) and up to three quotes, the closest to the theme's centre first. A rising theme carries a « En hausse »
   (*Rising*) badge with its count for the last 14 days against the 14 before. A feedback item flagged as an attempt to
-  instruct the AI is never quoted, and no author name or e-mail is shown.
+  instruct the AI is never quoted: it is listed apart in a « Retour signalé » (*Flagged feedback*) block, whole
+  message behind « Voir le message » (*Show the message*). No author name or e-mail is shown.
 - **Prioritization** shows the ranking table (Reach, Impact, Confidence, Effort, RICE, quadrant, MoSCoW with its
   reason, flags). Each row opens onto the model's explanation (greyed out when the ranking has moved since), the detail
   of each factor, and the PO's correction: Impact level, Effort in points and MoSCoW ceiling. A correction re-ranks at

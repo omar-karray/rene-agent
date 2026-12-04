@@ -53,7 +53,9 @@ les tests.
 **Quelles preuves comptent.** Seules les demandes de fonctionnalité et les remarques d'ergonomie entrent dans le score.
 Un **bug** part vers le tri par sévérité, jamais dans RICE. Une question, un compliment ou un risque de départ ne sont
 pas des demandes. Un retour signalé comme **tentative d'injection** est exclu de tous les facteurs. Chaque retour exclu
-reste visible avec sa raison.
+reste visible avec sa raison. Pour l'injection, le détail de la demande dans l'écran Priorisation dit « Retour #493
+écarté : il contient des instructions adressées à l'IA ; le score est le même sans lui. », et un test vérifie cette
+affirmation : les mêmes demandes classées avec et sans ce retour obtiennent le même RICE et les mêmes rangs.
 
 **Confidence.** Trois critères, chacun vrai ou faux :
 

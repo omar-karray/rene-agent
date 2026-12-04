@@ -4,7 +4,10 @@
   per channel), its trend on the demo clock (the last 14 days against the 14 before, `spike` when it rises
   sharply: `domain/trends.py`, T4.3, ADR-041), its feature request and up to three quotes, the members
   closest to the theme's centroid first (as `graphs/stories_store.py` orders evidence). A member flagged
-  `suspicious_instruction` is never quoted; no author name or e-mail is ever returned.
+  `suspicious_instruction` (signal #7, TT.2) is never quoted: it is listed apart in `flagged` with its whole
+  text, line breaks kept, because its key quote is the harmless part and the PO must see what was said to the
+  AI. That text is read by the PO only, never by a model, and it may carry the sender's signature; no author
+  field (name, e-mail) is ever returned.
 - `GET /features`: the feature requests, for the story editor's picker. A `bug` request is listed with its
   kind: the stories graph refuses it (422), the page marks it as not draftable.
 
@@ -32,6 +35,8 @@ router = APIRouter(tags=["catalog"])
 
 MAX_QUOTES = 3
 EXCERPT_CHARS = 200  # a member with no key quote is quoted by the start of its text, cut on a word
+# A flagged member's text is shown whole up to this; the dataset's longest text is 1 534 characters.
+FLAGGED_CHARS = 2_000
 
 Channel = Literal["email", "intake", "comment", "inapp"]
 Segment = Literal["smb", "mid", "enterprise"]
@@ -123,6 +128,7 @@ class ThemeView(BaseModel):
     trend: TrendView
     feature_request: FeatureLink | None
     quotes: list[Quote]
+    flagged: list[Quote]  # members flagged `suspicious_instruction`: counted in `size`, never scored (TT.2)
 
 
 class FeatureView(BaseModel):
@@ -158,6 +164,20 @@ def _quotes(members: Sequence[MemberRow]) -> list[Quote]:
             segment=m.segment,
         )
         for m in quotable[:MAX_QUOTES]
+    ]
+
+
+def _flagged(members: Sequence[MemberRow]) -> list[Quote]:
+    """The flagged members, whole (bounded): what the PO must see of a text addressed to an AI."""
+    return [
+        Quote(
+            feedback_id=m.feedback_id,
+            text=m.text if len(m.text) <= FLAGGED_CHARS else f"{m.text[:FLAGGED_CHARS].rstrip()}…",
+            channel=m.channel,
+            segment=m.segment,
+        )
+        for m in members
+        if m.suspicious
     ]
 
 
@@ -207,6 +227,7 @@ def build_themes(
                 if request
                 else None,
                 quotes=_quotes(mine),
+                flagged=_flagged(list(distinct)),
             )
         )
     return sorted(views, key=lambda v: (-v.size, v.id))

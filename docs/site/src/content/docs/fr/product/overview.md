@@ -42,8 +42,9 @@ au clic. Les graphiques, le tiroir « Pourquoi ? » et les badges INVEST viendro
   comptes distincts et par canal, la demande liée (avec sa référence au backlog quand elle rejoint un ticket existant,
   un badge « Bug : part en triage » pour un bug) et jusqu'à trois citations, les plus proches du centre du thème
   d'abord. Un thème en hausse porte un badge « En hausse » avec son nombre de retours des 14 derniers jours contre
-  les 14 d'avant. Un retour signalé comme tentative de donner des instructions à l'IA n'est jamais cité, et aucun nom
-  ni e-mail d'auteur n'est affiché.
+  les 14 d'avant. Un retour signalé comme tentative de donner des instructions à l'IA n'est jamais cité : il est
+  listé à part dans un bloc « Retour signalé », le message entier derrière « Voir le message ». Aucun nom ni e-mail
+  d'auteur n'est affiché.
 - **Priorisation** affiche le tableau classé (Reach, Impact, Confiance, Effort, RICE, quadrant, MoSCoW avec sa raison,
   signaux). Chaque ligne s'ouvre sur l'explication du modèle (grisée quand le classement a bougé depuis), le détail de
   chaque facteur et la correction du PO : niveau d'Impact, Effort en points et plafond MoSCoW. Une correction reclasse

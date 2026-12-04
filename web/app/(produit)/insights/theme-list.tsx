@@ -112,6 +112,25 @@ function ThemeCard({ theme, t }: { theme: Theme; t: Dictionary }) {
           </ul>
         )}
       </div>
+
+      {theme.flagged.map((f) => (
+        <div key={f.feedback_id} className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className="bg-amber-600 text-white">{t.themes.flagged}</Badge>
+            <span className="text-xs text-muted-foreground">
+              {t.common.channels[f.channel]} · {t.common.feedback(f.feedback_id)}
+            </span>
+          </div>
+          <p className="text-xs text-amber-900">{t.themes.flaggedWhy}</p>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs font-medium">{t.themes.flaggedShow}</summary>
+            {/* The customer's own words, read by the PO only: React escapes them, line breaks kept. */}
+            <p className="mt-2 whitespace-pre-line" lang="fr">
+              {f.text}
+            </p>
+          </details>
+        </div>
+      ))}
     </li>
   );
 }

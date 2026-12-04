@@ -97,6 +97,10 @@ export const fr = {
     size: (n: number) => plural(n, "retour", "retours"),
     accounts: (n: number) => plural(n, "compte", "comptes"),
     rising: "En hausse",
+    flagged: "Retour signalé",
+    flaggedWhy:
+      "Contient des instructions adressées à l'IA. Lu une fois comme donnée à l'extraction, qui l'a signalé ; jamais remontré à un modèle ensuite, jamais compté dans le score. Il reste compté dans le volume du thème.",
+    flaggedShow: "Voir le message",
     risingDetail: (recent: number, previous: number) =>
       `${plural(recent, "retour", "retours")} ces 14 derniers jours, contre ${previous} les 14 jours d'avant`,
     userProblem: "Problème utilisateur",
@@ -217,6 +221,8 @@ export const fr = {
         agreement_ok: "Retours concordants",
       },
       pressureCap: "Plafonnée : la pression vient d'un seul compte",
+      suspicious: (ids: string[]) =>
+        `${ids.map((id) => `Retour #${id}`).join(", ")} écarté : il contient des instructions adressées à l'IA ; le score est le même sans lui.`,
       relayed: (ids: string[]) =>
         `${plural(ids.length, "retour écrit", "retours écrits")} par l'équipe commerciale pour le compte : ${ids.map((id) => `#${id}`).join(", ")}`,
       effortPoints: (points: string) => `${points} points`,

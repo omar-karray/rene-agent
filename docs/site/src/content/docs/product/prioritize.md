@@ -52,7 +52,10 @@ file and are validated on load: an incomplete rubric or out-of-order thresholds 
 **Which evidence counts.** Only feature requests and usability remarks enter the score. A **bug** goes to severity
 triage, never into RICE. A question, a compliment or a churn risk are not requests. A feedback item flagged as a
 **prompt injection attempt** is excluded from every factor. Every excluded feedback item stays visible with its
-reason.
+reason. For the injection, the request's details on the Prioritization screen say « Retour #493 écarté : il contient
+des instructions adressées à l'IA ; le score est le même sans lui. » (*Feedback #493 set aside: it contains
+instructions addressed to the AI; the score is the same without it.*), and a test checks that claim: the same
+requests ranked with and without that feedback get the same RICE and the same ranks.
 
 **Confidence.** Three criteria, each true or false:
 

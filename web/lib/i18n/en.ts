@@ -69,6 +69,10 @@ export const en = {
     size: (n: number) => plural(n, "feedback item", "feedback items"),
     accounts: (n: number) => plural(n, "account", "accounts"),
     rising: "Rising",
+    flagged: "Flagged feedback",
+    flaggedWhy:
+      "Contains instructions addressed to the AI. Read once as data at extraction, which flagged it; never shown to a model again, never counted in the score. It still counts in the theme's volume.",
+    flaggedShow: "Show the message",
     risingDetail: (recent: number, previous: number) =>
       `${plural(recent, "feedback item", "feedback items")} in the last 14 days, against ${previous} in the 14 days before`,
     userProblem: "User problem",
@@ -164,6 +168,8 @@ export const en = {
         `${plural(items, "feedback item", "feedback items")} across ${plural(channels, "channel", "channels")}`,
       checks: { volume_ok: "Enough volume", channels_ok: "Several channels", agreement_ok: "Consistent feedback" },
       pressureCap: "Capped: the pressure comes from a single account",
+      suspicious: (ids: string[]) =>
+        `${ids.map((id) => `Feedback #${id}`).join(", ")} set aside: it contains instructions addressed to the AI; the score is the same without it.`,
       relayed: (ids: string[]) =>
         `${plural(ids.length, "feedback item", "feedback items")} written by the sales team for the account: ${ids.map((id) => `#${id}`).join(", ")}`,
       effortPoints: (points: string) => `${points} points`,
