@@ -1,4 +1,5 @@
-"""Evals v1 (T9.1): the production `extract` node on the gold set, scored by code against seed/labels.json.
+"""Evals v1 (T9.1): the production `read_feedback` node on the gold set, scored by code against
+seed/labels.json.
 
     make eval PROVIDER=local [LIMIT=40|all] [BATCH=1]
     (= cd api && uv run python ../evals/run.py --provider local --limit 40 --batch-size 1)
@@ -18,7 +19,8 @@
 
 Writes `evals/runs/<timestamp>_<provider>_<prompt>_n<N>_b<B>.json` (every item: gold, answer, call), then
 `evals/report.json` (latest summary per provider) and `evals/report.md` (rendered from both, plus the last
-whole-chain run `e2e-*`, backlog-matching runs `match-*` (TR.2) and free-agent baseline `baseline-*` (TB.1)).
+whole-chain run `e2e-*`, backlog-matching runs `match-*` (TR.2) and free-agent baseline `baseline-*` (TB.1)),
+and the assistant eval's summary (`evals/assistant/report.json`, TU.4 lane A0).
 """
 
 from __future__ import annotations
@@ -343,7 +345,7 @@ def _ratio(pair: list[int] | None) -> str:
 def match_section(runs: Path = RUNS) -> list[str]:
     """Backlog matching (TR.2), from the last `make eval-match` run of each variant."""
     lines = [
-        "## Backlog matching (`match_backlog` step, TR.2)",
+        "## Backlog matching (`match_to_backlog` step, TR.2)",
         "",
         "`make eval-match VARIANT=shortlist|v1|v2`, in copilot-api on the live data: the drafts a from-zero "
         "analysis judges (before the fold), scored by the e2e's scorers against `seed/labels.json`.",
@@ -399,6 +401,38 @@ def baseline_section(runs: Path = RUNS) -> list[str]:
     ]
     lines += [f"| {r['metric']} | " + " | ".join(r["values"]) + " |" for r in run["table"]]
     return [*lines, ""]
+
+
+def assistant_section(evals: Path = EVALS) -> list[str]:
+    """René's chat (TU.4 lane A0), from `evals/assistant/report.json`: its table and gates, written by
+    `evals/assistant/run.py report`, rendered here without knowing its metrics."""
+    lines = ["## René's chat (assistant eval, TU.4 lane A0)", ""]
+    path = evals / "assistant" / "report.json"
+    if not path.is_file():
+        return [*lines, "No run yet (`make eval-assistant`; `BASELINE=1` on the first full run).", ""]
+    body = json.loads(path.read_text(encoding="utf-8"))
+    meta, summary = body["meta"], body["summary"]
+    partial = f" · partial run ({meta['partial']})" if meta.get("partial") else ""
+    lines += [
+        f"Model {meta['model']} · {meta['date']} · prompts {', '.join(meta['prompts'])}{partial}; details in "
+        "`evals/assistant/report.md`. Tool choice, figures and cites are scored by code against oracles "
+        "computed from the data the run read.",
+        "",
+        "| " + " | ".join(summary["columns"]) + " |",
+        "|---|" + "---|" * (len(summary["columns"]) - 1),
+        *("| " + " | ".join(row) + " |" for row in summary["rows"]),
+        "",
+    ]
+    unmet = [g["name"] for g in body["gates"] if g["ok"] is False]
+    if unmet:
+        lines += [
+            f"Gates not met: {'; '.join(unmet)}. Expected until lanes A1 to C3 build the planned tools: this "
+            "run is the yardstick they are measured against.",
+            "",
+        ]
+    else:
+        lines += ["Gates: every gate met or not judged yet.", ""]
+    return lines
 
 
 def pending_rows(provider: str, runs: Path = RUNS) -> dict[str, str]:
@@ -472,7 +506,7 @@ def render_report(report: dict[str, Any], history: list[dict[str, Any]], runs: P
         "computed by code from the model's structured answers and the gold labels (`seed/labels.json`). "
         "Sample: a fixed, seeded interleaving of the 17 themes; `LIMIT=n` takes its first n items.",
         "",
-        "## Extraction (`extract` node, T4.1)",
+        "## Extraction (`read_feedback` node, T4.1)",
         "",
     ]
     for provider in PROVIDERS:
@@ -487,7 +521,7 @@ def render_report(report: dict[str, Any], history: list[dict[str, Any]], runs: P
             lines += [f"### `{provider}`", "", f"Not run: {reason}.", ""]
         else:
             lines += [*render_provider(run, runs), ""]
-    lines += [*match_section(runs), *baseline_section(runs)]
+    lines += [*match_section(runs), *baseline_section(runs), *assistant_section(runs.parent)]
     lines += [
         "## Run history",
         "",

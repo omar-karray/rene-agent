@@ -13,7 +13,7 @@ writes nothing to the database or to Plane.
   is already inside its holder and would never be judged again (the false pass of G1's review).
 - **Variants.** `shortlist`: no model call; for three shortlists (top 3 = v1, top 5, top 5 + the parent hint
   = v2), how often the item the labels expect is among those shown. `v1`: the frozen v1 judge
-  (`evals/match_v1/match_backlog.md`, index or 0, top 3). `v2`: the production step (`match_needs`). Each
+  (`evals/match_v1/match_to_backlog.md`, index or 0, top 3). `v2`: the production step (`match_needs`). Each
   judge variant makes one call per draft with something to show (~24 on the golden state).
 - **Scoring**, by code against `seed/labels.json` (`app/e2e/checks.py`, the same scorers as G1): precision
   and recall per draft (each judge call) and per feedback (what Reach reads), shortlist recall, recall with
@@ -44,7 +44,7 @@ from app.core.prompts import load_prompt
 from app.core.settings import get_settings
 from app.db.models import Feedback
 from app.db.session import dispose_engine, get_sessionmaker
-from app.domain.feature_requests import (
+from app.domain.requests import (
     PARENT_LIMIT,
     SHORTLIST_FLOOR,
     SHORTLIST_SIZE,
@@ -65,8 +65,8 @@ from app.e2e.checks import (
 )
 from app.e2e.labels import Label, dataset_id, load_labels
 from app.e2e.stack import plane_refs
-from app.graphs.feature_llm import render_need
-from app.graphs.feature_match import (
+from app.graphs.request_llm import render_need
+from app.graphs.request_match import (
     PROMPT,
     BacklogItem,
     PlaneBacklog,
@@ -74,12 +74,12 @@ from app.graphs.feature_match import (
     need_of,
     render_tickets,
 )
-from app.graphs.feature_store import SqlRequestStore
+from app.graphs.request_store import SqlRequestStore
 from app.graphs.stories import EXTERNAL_SOURCE as STORIES_SOURCE
 
 HERE = Path(__file__).resolve().parent
 VARIANTS = ("shortlist", "v1", "v2")
-V1_PROMPT = load_prompt("match_backlog", HERE / "match_v1")
+V1_PROMPT = load_prompt("match_to_backlog", HERE / "match_v1")
 V1_SIZE = 3
 # The shortlists compared at 0 calls: (size, parents forced in).
 SHORTLISTS: dict[str, tuple[int, int]] = {

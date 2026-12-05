@@ -4,7 +4,7 @@
   "date": "2026-12-04T12:23:41+00:00",
   "model": "google/gemma-4-26b-a4b-qat",
   "prompt": "baseline_agent v1",
-  "workflow_prompt": "extract_feedback v3",
+  "workflow_prompt": "read_feedback v3",
   "items": [
    "FB-0006",
    "FB-0026",

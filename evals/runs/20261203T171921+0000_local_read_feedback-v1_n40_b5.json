@@ -2,7 +2,7 @@
  "meta": {
   "provider": "local",
   "model": "google/gemma-4-26b-a4b-qat",
-  "prompt": "extract_feedback v1",
+  "prompt": "read_feedback v1",
   "date": "2026-12-03T17:19:21+00:00",
   "limit": 40,
   "seed": 20261203,

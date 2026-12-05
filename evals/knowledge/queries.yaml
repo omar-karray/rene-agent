@@ -1,0 +1,155 @@
+# Gold queries of the knowledge index (TU.4 lane B1, ADR-052): `make knowledge-eval`.
+#
+# Each query is asked in one source and one language, as B2's tools will (`search_wiki`: the wiki, French;
+# `search_docs`: the docs site, French or English). `expect` lists the sections that answer it, as
+# `<page_slug>#<anchor>`; a hit counts when its page matches and its anchor equals the expected one or is one
+# of its parts (`the-formulas~2`). A query passes at k when one expected section is in the first k hits.
+#
+# Written in the PO's words, not the headings' (« peut-on sortir le Gantt en PDF » for « limites connues »), so
+# the cosine half is not handed the answer. A test checks that every expected section exists in the chunker's
+# output (tests/test_eval_knowledge.py): a renamed heading fails `make test`, not the live eval.
+
+- id: gantt-pdf
+  query: Est-ce qu'on peut sortir le diagramme de Gantt en PDF pour un client ?
+  source: wiki
+  lang: fr
+  expect:
+    - module-vue-gantt#vue-gantt--limites-connues
+    - limites-connues-et-contournements#vue-gantt--export-limité-à-la-zone-visible
+    - faq#comment-exporter-la-vue-gantt-pour-un-point-client-
+
+- id: release-4-12
+  query: Qu'est-ce qui est sorti dans la 4.12 ?
+  source: wiki
+  lang: fr
+  expect:
+    - notes-de-version-4-12#version-412--nouveautés-principales
+
+- id: enterprise-kr
+  query: Quel objectif s'est-on fixé sur les grands comptes ce semestre ?
+  source: wiki
+  lang: fr
+  expect:
+    - okr-s1-2027#o1--conquérir-les-grands-comptes
+
+- id: partial-modules
+  query: Quels modules ne sont que partiellement disponibles ?
+  source: wiki
+  lang: fr
+  expect:
+    - vue-d-ensemble-du-produit#statuts-des-modules
+    - vue-d-ensemble-du-produit#catalogue-des-modules
+
+- id: enterprise-sla
+  query: Quel délai de réponse garantit-on aux clients Enterprise ?
+  source: wiki
+  lang: fr
+  expect:
+    - niveaux-de-service#sla-de-loffre-enterprise
+    - niveaux-de-service#niveaux-de-service-par-offre
+
+- id: wiki-rice
+  query: Comment calcule-t-on le score d'une fonctionnalité ?
+  source: wiki
+  lang: fr
+  expect:
+    - principes-de-priorisation#score-rice-pour-les-fonctionnalités
+
+- id: wiki-bugs
+  query: Les bugs passent-ils par le même classement que les fonctionnalités ?
+  source: wiki
+  lang: fr
+  expect:
+    - principes-de-priorisation#traitement-des-bugs
+
+- id: mobile-offline
+  query: L'application mobile marche-t-elle sans réseau ?
+  source: wiki
+  lang: fr
+  expect:
+    - limites-connues-et-contournements#applications-mobiles--pas-de-mode-hors-ligne
+    - module-applications-mobiles#applications-mobiles--limites-connues
+
+- id: sso
+  query: Peut-on se connecter avec l'annuaire de l'entreprise en SAML ?
+  source: wiki
+  lang: fr
+  expect:
+    - securite-et-conformite#sso-saml-et-scim
+    - limites-connues-et-contournements#sécurité--pas-de-sso-saml-de-scim-ni-de-journal-daudit
+
+- id: api-quota
+  query: Combien d'appels à l'API un client a-t-il droit de faire ?
+  source: wiki
+  lang: fr
+  expect:
+    - faq#combien-de-requêtes-lapi-autorise-t-elle-
+    - limites-connues-et-contournements#api--listes-sans-filtres-et-quota-partagé
+    - offres-et-tarifs#option-api-étendue
+
+- id: docs-rice-en
+  query: How is the RICE score computed?
+  source: docs
+  lang: en
+  expect:
+    - product/prioritize#the-formulas
+
+- id: docs-rice-fr
+  query: Comment René calcule-t-il le score RICE d'une demande ?
+  source: docs
+  lang: fr
+  expect:
+    - product/prioritize#les-formules
+
+- id: bug-s1-en
+  query: What makes a bug S1?
+  source: docs
+  lang: en
+  expect:
+    - product/understand#bug-triage-built
+    - decisions#adr-042
+
+- id: bug-s1-fr
+  query: Qu'est-ce qui rend un bug S1 ?
+  source: docs
+  lang: fr
+  expect:
+    - product/understand#le-tri-des-bugs-construit
+    - decisions#adr-042
+
+- id: adr-backlog-matching
+  query: Which decision says how requests are matched to backlog items?
+  source: docs
+  lang: en
+  expect:
+    - decisions#adr-037
+
+- id: rising-theme-fr
+  query: À partir de quand un thème est-il considéré en hausse ?
+  source: docs
+  lang: fr
+  expect:
+    - product/understand#les-thèmes-en-hausse-construit
+
+- id: llm-computes-fr
+  query: Pourquoi le modèle ne calcule-t-il jamais les scores lui-même ?
+  source: docs
+  lang: fr
+  expect:
+    - decisions#adr-003
+    - product/prioritize#le-principe--le-modèle-lit-le-code-calcule
+
+- id: approval-en
+  query: What happens in Plane when the PO approves a story?
+  source: docs
+  lang: en
+  expect:
+    - product/formalize#approval-and-sending-to-plane-built
+
+- id: demo-reset-en
+  query: How do we get the golden demo back before a presentation?
+  source: docs
+  lang: en
+  expect:
+    - foundations/demo-state#how-a-reset-works
+    - foundations/demo-state#_top

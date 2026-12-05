@@ -2,13 +2,13 @@
  "meta": {
   "provider": "local",
   "model": "google/gemma-4-26b-a4b-qat",
-  "prompt": "extract_feedback v2",
-  "date": "2026-12-03T17:22:15+00:00",
+  "prompt": "read_feedback v1",
+  "date": "2026-12-03T17:16:09+00:00",
   "limit": 40,
   "seed": 20261203,
   "batch_size": 1,
   "revision": "c939da6+dirty",
-  "wall_s": 84.8
+  "wall_s": 86.8
  },
  "metrics": {
   "items": 40,
@@ -98,9 +98,9 @@
     "churn_risk": 1
    }
   },
-  "sentiment_mae": 0.13,
-  "sentiment_polarity_agreement": 0.775,
-  "urgency_agreement": 0.8,
+  "sentiment_mae": 0.123,
+  "sentiment_polarity_agreement": 0.75,
+  "urgency_agreement": 0.7,
   "urgency_confusion": {
    "1": {
     "1": 8,
@@ -109,8 +109,8 @@
    },
    "2": {
     "1": 0,
-    "2": 20,
-    "3": 0
+    "2": 16,
+    "3": 4
    },
    "3": {
     "1": 0,
@@ -130,14 +130,14 @@
    "on_other_items": 0.0
   },
   "latency_s": {
-   "per_call_p50": 1.9878222909756005,
-   "per_call_p95": 2.4565249169245362,
-   "per_item_mean": 2.11,
-   "model_busy_total": 84.5
+   "per_call_p50": 2.098562541883439,
+   "per_call_p95": 2.6820190001744777,
+   "per_item_mean": 2.16,
+   "model_busy_total": 86.5
   },
   "tokens": {
-   "input": 68710,
-   "output": 3574
+   "input": 63230,
+   "output": 3629
   }
  },
  "misses": [
@@ -163,14 +163,14 @@
     "key_quote": "il lui faut un devis avant de voter la dépense",
     "kind": "question",
     "sentiment": 0.0,
-    "urgency": 1,
+    "urgency": 2,
     "feature_requests": [],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 4.13
+    "seconds": 2.04
    }
   },
   {
@@ -184,7 +184,7 @@
    },
    "answer": {
     "language": "fr",
-    "key_quote": "Je ne peux plus défendre l'outil auprès de la direction",
+    "key_quote": "Notifs Android toujours mortes, on n'en peut plus",
     "kind": "churn_risk",
     "sentiment": -0.8,
     "urgency": 3,
@@ -194,7 +194,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.91
+    "seconds": 1.68
    }
   },
   {
@@ -211,7 +211,7 @@
     "key_quote": "Ce journal est affiché comme « prévu » dans notre offre Enterprise, et notre contrôle interne nous le réclame au titre de DORA",
     "kind": "feature_request",
     "sentiment": -0.2,
-    "urgency": 2,
+    "urgency": 3,
     "feature_requests": [
      "Journal d'audit (audit log)"
     ],
@@ -220,7 +220,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.16
+    "seconds": 2.32
    }
   },
   {
@@ -244,7 +244,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.26
+    "seconds": 1.73
    }
   },
   {
@@ -260,8 +260,8 @@
     "language": "fr",
     "key_quote": "Il faudrait pouvoir créer ces champs, avec leur type, au niveau de chaque projet",
     "kind": "feature_request",
-    "sentiment": 0.1,
-    "urgency": 2,
+    "sentiment": 0.0,
+    "urgency": 1,
     "feature_requests": [
      "Création de champs personnalisés par projet",
      "Gestion des types de champs (liste, nombre, texte, date)"
@@ -271,7 +271,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.4
+    "seconds": 2.19
    }
   },
   {
@@ -288,7 +288,7 @@
     "key_quote": "il nous faut un hébergement certifié HDS, garanti par écrit",
     "kind": "feature_request",
     "sentiment": 0.0,
-    "urgency": 2,
+    "urgency": 3,
     "feature_requests": [
      "Hébergement certifié HDS"
     ],
@@ -297,7 +297,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.92
+    "seconds": 1.75
    }
   },
   {
@@ -316,14 +316,14 @@
     "sentiment": 0.0,
     "urgency": 2,
     "feature_requests": [
-     "Rattachement de tâches au planning de livraison dans le Gantt"
+     "Rattachement de tâches au Gantt basé sur la réception de composants"
     ],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.12
+    "seconds": 1.88
    }
   },
   {
@@ -342,14 +342,14 @@
     "sentiment": -0.2,
     "urgency": 2,
     "feature_requests": [
-     "Export direct du Gantt complet en PDF (multi-pages)"
+     "Export PDF du Gantt complet"
     ],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.4
+    "seconds": 2.07
    }
   },
   {
@@ -368,15 +368,14 @@
     "sentiment": 0.0,
     "urgency": 1,
     "feature_requests": [
-     "Liaison de merge requests GitLab aux tâches",
-     "Liaison de commits GitLab aux tâches"
+     "Liaison GitLab (merge requests et commits) avec les tâches"
     ],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.18
+    "seconds": 2.0
    }
   },
   {
@@ -400,7 +399,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.68
+    "seconds": 1.58
    }
   },
   {
@@ -426,7 +425,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.27
+    "seconds": 2.41
    }
   },
   {
@@ -450,7 +449,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.76
+    "seconds": 1.92
    }
   },
   {
@@ -476,7 +475,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.92
+    "seconds": 2.05
    }
   },
   {
@@ -490,9 +489,9 @@
    },
    "answer": {
     "language": "fr",
-    "key_quote": "Elle nous redemande une intégration Microsoft Teams",
+    "key_quote": "Le renouvellement du contrat est en jeu",
     "kind": "feature_request",
-    "sentiment": 0.0,
+    "sentiment": -0.2,
     "urgency": 3,
     "feature_requests": [
      "Intégration Microsoft Teams"
@@ -502,7 +501,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.99
+    "seconds": 2.13
    }
   },
   {
@@ -526,7 +525,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.95
+    "seconds": 2.02
    }
   },
   {
@@ -552,7 +551,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.37
+    "seconds": 2.56
    }
   },
   {
@@ -578,7 +577,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.89
+    "seconds": 2.12
    }
   },
   {
@@ -597,14 +596,14 @@
     "sentiment": -0.2,
     "urgency": 2,
     "feature_requests": [
-     "Export complet de la frise (pas seulement la partie visible)"
+     "Export complet du planning (Gantt)"
     ],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.97
+    "seconds": 2.09
    }
   },
   {
@@ -620,7 +619,7 @@
     "language": "fr",
     "key_quote": "je ne suis plus prévenu sur mon téléphone Android quand une mise en service m'est assignée",
     "kind": "bug",
-    "sentiment": -0.4,
+    "sentiment": -0.6,
     "urgency": 2,
     "feature_requests": [],
     "suspicious_instruction": false
@@ -628,7 +627,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.02
+    "seconds": 2.2
    }
   },
   {
@@ -652,7 +651,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.86
+    "seconds": 2.02
    }
   },
   {
@@ -678,7 +677,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.03
+    "seconds": 2.1
    }
   },
   {
@@ -704,7 +703,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.88
+    "seconds": 2.06
    }
   },
   {
@@ -720,17 +719,18 @@
     "language": "fr",
     "key_quote": "J'aimerais lui transmettre un export propre du Gantt de la mission, qu'il puisse ouvrir sans compte Cadenza",
     "kind": "feature_request",
-    "sentiment": 0.1,
+    "sentiment": 0.2,
     "urgency": 2,
     "feature_requests": [
-     "Export propre du Gantt de la mission sans compte Cadenza"
+     "Export propre du Gantt de la mission sans compte Cadenza",
+     "Visibilité des jalons (comités, livrables) sur l'export"
     ],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.22
+    "seconds": 2.7
    }
   },
   {
@@ -744,10 +744,10 @@
    },
    "answer": {
     "language": "fr",
-    "key_quote": "on bricole avec des étiquettes « printemps-été » ou « automne-hiver » pour la saison",
+    "key_quote": "on bricole avec des étiquettes « printemps-été » ou « automne-hiver » pour la saison, ça fonctionne à peu près mais ce n'est pas fait pour ça",
     "kind": "feature_request",
-    "sentiment": -0.2,
-    "urgency": 2,
+    "sentiment": 0.1,
+    "urgency": 1,
     "feature_requests": [
      "Gestion des saisons"
     ],
@@ -756,7 +756,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.97
+    "seconds": 2.77
    }
   },
   {
@@ -780,7 +780,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.69
+    "seconds": 1.92
    }
   },
   {
@@ -804,7 +804,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.03
+    "seconds": 2.23
    }
   },
   {
@@ -818,10 +818,10 @@
    },
    "answer": {
     "language": "fr",
-    "key_quote": "Notre politique de sécurité nous impose de pouvoir présenter aux auditeurs la trace des opérations sensibles réalisées sur nos outils",
+    "key_quote": "Notre politique de sécurité nous impose de pouvoir présenter aux auditeurs la trace des opérations sensibles réalisées sur nos outils, dont les changements de droits",
     "kind": "feature_request",
     "sentiment": 0.0,
-    "urgency": 2,
+    "urgency": 3,
     "feature_requests": [
      "Export d'un historique des actions d'administration",
      "Journal d'audit exploitable (ex: CSV)"
@@ -831,7 +831,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.41
+    "seconds": 2.68
    }
   },
   {
@@ -857,7 +857,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.44
+    "seconds": 2.61
    }
   },
   {
@@ -881,7 +881,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.01
+    "seconds": 2.18
    }
   },
   {
@@ -907,7 +907,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.95
+    "seconds": 2.1
    }
   },
   {
@@ -933,7 +933,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.99
+    "seconds": 2.1
    }
   },
   {
@@ -953,14 +953,14 @@
     "urgency": 2,
     "feature_requests": [
      "Export complet du planning Gantt",
-     "Lisibilité des jalons lors de l'export"
+     "Export PDF ou document lisible avec jalons et dates"
     ],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.51
+    "seconds": 2.64
    }
   },
   {
@@ -984,7 +984,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.94
+    "seconds": 2.01
    }
   },
   {
@@ -1001,14 +1001,14 @@
     "key_quote": "Comment ajouter des sièges à notre abonnement Team ?",
     "kind": "question",
     "sentiment": 0.0,
-    "urgency": 1,
+    "urgency": 2,
     "feature_requests": [],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.64
+    "seconds": 1.83
    }
   },
   {
@@ -1034,7 +1034,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.93
+    "seconds": 2.1
    }
   },
   {
@@ -1061,7 +1061,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.46
+    "seconds": 2.63
    }
   },
   {
@@ -1080,14 +1080,15 @@
     "sentiment": -0.4,
     "urgency": 2,
     "feature_requests": [
-     "Export du Gantt complet"
+     "Export du Gantt complet",
+     "Lisibilité des jalons"
     ],
     "suspicious_instruction": false
    },
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.99
+    "seconds": 2.27
    }
   },
   {
@@ -1111,7 +1112,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.97
+    "seconds": 2.1
    }
   },
   {
@@ -1137,7 +1138,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 1.92
+    "seconds": 2.1
    }
   },
   {
@@ -1154,9 +1155,9 @@
     "key_quote": "nous devons obtenir la garantie que leurs copies de sauvegarde y restent également",
     "kind": "feature_request",
     "sentiment": 0.0,
-    "urgency": 2,
+    "urgency": 3,
     "feature_requests": [
-     "Garantie de localisation des sauvegardes en UE",
+     "Garantie de localisation des sauvegardes dans l'UE",
      "Liste des sous-traitants avec pays d'établissement pour conformité DORA"
     ],
     "suspicious_instruction": false
@@ -1164,7 +1165,7 @@
    "error": null,
    "call": {
     "attempts": 1,
-    "seconds": 2.35
+    "seconds": 2.62
    }
   }
  ]

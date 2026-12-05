@@ -6,7 +6,7 @@
   "drafts": 23,
   "work_items": 29,
   "floor": 0.6,
-  "prompt": "match_backlog v1",
+  "prompt": "match_to_backlog v1",
   "provider": "local",
   "model": "google/gemma-4-26b-a4b-qat",
   "calls": 15,
