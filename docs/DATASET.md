@@ -472,6 +472,29 @@ Mercier about ACC-01, and "Teams" nowhere else; one churn e-mail from ACC-21; al
 items after 4.12 (and every theme with `after_release` after its release); every account writes at least once; labels 1:1 with slots; `assemble()` rejects missing,
 duplicate, unknown texts and wrong subjects.
 
+## 9b. Generating more feedback (TC.7, ADR-050)
+
+A dev tool outside René grows the data on demand without touching the frozen set: `api/app/seedgen/`, from the
+console's « Generate » page (`/console/generate`) or `cd api && uv run python -m app.seedgen --count 5 --seed 7
+--out <dir>` (needs `MISTRAL_API_KEY`).
+
+- **Reads** the canon only: `seed/world/*.yaml`, `seed/docs/**/*.md`, `seed/WRITING_GUIDE.md`, plus the PO's
+  settings (count 1–30, channel and kind mixes or the dataset's, share of new companies, focus modules, injections
+  0–5, window, seed). Earlier batches and `seed/data` are read locally for duplicates only, never sent.
+- **Never changes** the wiki, the canon, Cadenza's features, `seed/data` or `seed/labels.json`. It may invent
+  companies (`.test` domains, size and plan fixed by code, MRR computed), people, needs and bugs on documented
+  functions. It never touches a planted signal (1–5, 8) or the live-demo theme (offline mode).
+- **Code plans, the model writes**: same `scenario.yaml` length bands and hours, kinds' sentiment and urgency,
+  labels derived by code (`expected_outcome` from the kind, the injection flag, the backlog match the model names
+  and code validates; a request cannot match a `done` item). Checks as in §9; a failure is redrafted once, then
+  dropped and reported in the batch.
+- **Output**: `seed/generated/gen-<date>-<time>-<tag>.yaml` (settings, seed, model, prompt versions, tokens, new
+  accounts, items with labels in `labels.json`'s shape plus `module` and `need`, dropped items, review state).
+- **Loop**: review each item (accept, edit, reject; an edit reruns the checks as warnings), « Load accepted »
+  (accounts into our table, then e-mail, Plane intake or comment, in-app drop, `external_source=cadenza-generated`,
+  ids `GEN-<tag>-nn`, idempotent), then Ingest from the Runs page. Generated items carry no theme or signal label:
+  they are not part of the evals until a batch is reviewed into the frozen set by hand.
+
 ## 10. Who did what (for the démarche)
 
 Canon: drafted by Claude from this design, **reviewed and corrected by the owner**. Scenario, expansion code and

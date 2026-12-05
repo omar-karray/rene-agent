@@ -115,8 +115,17 @@ One module, `app/core/llm.py` (T1.1, ADR-024), is the only place that imports a 
 Principle: **the LLM reads, classifies, and writes; code counts and computes.** RICE arithmetic, reach counts, trends
 and sorting are plain Python, so they are testable and explainable.
 
+**Step names, one vocabulary (TC.11).** Every step of the pipeline graphs (ingest, analyze, prioritize) and of the
+knowledge index is named verb + object in the product's words (`read_feedback`, `group_new_themes`, `rank_requests`,
+`save_sections`), never a bare verb (`extract`, `score`). A node is added by its function (`graph.add_node(read_feedback)`),
+so node and function share one name, and that name is the one in the call log, the run stats, the console, the docs
+site and the system film; the product screens map it to French labels (`web/lib/i18n`), and a pipeline prompt file is
+named after the node that sends it (`read_feedback.md`). `tests/test_step_names.py` pins it; migration 0013 renamed
+the steps of past runs. The stories and assistant graphs keep their names: their state lives in LangGraph checkpoints,
+so renaming one of their nodes needs a migration plan first (a paused story or a saved chat resumes by node name).
+
 ### 4.1 `ingest` (no LLM)
-`fetch_mailpit` ∥ `fetch_plane_intake` ∥ `fetch_plane_comments` ∥ `fetch_storage_drops` → `normalize` → `dedupe (hash)` → `upsert feedback` → `attribute_relayed` → `archive_raw`
+`fetch_mailpit` ∥ `fetch_plane_intake` ∥ `fetch_plane_comments` ∥ `fetch_storage_drops` → `normalize_messages` → `drop_duplicates` (hash) → `save_feedback` → `attribute_relayed` → `archive_payloads`
 Idempotent: `(channel, source_ref)` is unique. Raw payloads are archived to `storage://raw/{channel}/{date}/` (best-effort, never blocks ingest).
 Built in T3.2 (`app/graphs/ingest.py`, `make ingest`, `POST /ingest/run`); decisions taken there:
 - **Row per channel** (`ingest_normalize.py`): `source_ref` = Message-ID / Plane intake id / Plane comment id / drop
@@ -131,13 +140,13 @@ Built in T3.2 (`app/graphs/ingest.py`, `make ingest`, `POST /ingest/run`); decis
   None or several accounts named: it stays unattributed, never guessed. Scoring reads the mark (§12).
 - **Plane comments without a relay line** are the team talking: skipped (counted). Intake without one is kept (the
   queue is feedback by definition), with Plane's date and no author.
-- **Dedupe**: first every `(channel, source_ref)` already stored, then repeats of the same author's same words
+- **Drop duplicates** (`drop_duplicates`): first every `(channel, source_ref)` already stored, then repeats of the same author's same words
   (`feedback.content_hash`: author address + case/space-normalised text, subject excluded), within the run or against
   the table, across channels; the earliest written is kept. Typical case: support forwards a mail into Intake.
 - **Failure isolation**: a fetch node catches its own client's error and records it as the channel's `error`; the
   other channels are stored, the next run catches up. One unreadable item counts as `failed`. Per channel,
   `fetched = new + skipped + failed`, stored in the `run` row (`graph="ingest"`, demo clock).
-- **No re-download**: mails whose Message-ID is stored are not fetched in full again. `archive_raw` writes only the rows
+- **No re-download**: mails whose Message-ID is stored are not fetched in full again. `archive_payloads` writes only the rows
   just inserted, under the ingest day.
 `fetch_mailpit` reads only messages addressed to the support inbox (`support@cadenza.test`) and skips the Mailpit tag
 `plane`: Plane's own mails (invites, resets, notifications) and our weekly digest share the same Mailpit, and must
@@ -145,28 +154,28 @@ never become customer feedback (Mailpit auto-tags Plane's sender, see `docs/PLAN
 
 ### 4.2 `analyze` — **COMPRENDRE**
 ```
-load_unprocessed → extract (per item, batched) → embed → assign_to_themes → cluster → name_themes → save_themes → gather_requests → match_backlog → write_requests → save_requests
+load_unread_feedback → read_feedback (per item, batched) → embed_feedback → assign_to_themes → group_new_themes → name_themes → save_themes → plan_requests → match_to_backlog → write_requests → save_requests
 ```
-- `extract` → `FeedbackInsight { kind: bug|feature_request|ux|question|praise|churn_risk, sentiment(-1..1), urgency(1..3), feature_requests[], key_quote, language }`
-- `cluster`: agglomerative (average linkage) on cosine distance (ADR-032). **Deterministic** and **incremental** (ADR-022, ADR-041): `assign_to_themes` first adds new items to the existing theme clustering would have merged them into, only what is left is clustered, so themes keep a stable identity.
+- `read_feedback` → `FeedbackInsight { kind: bug|feature_request|ux|question|praise|churn_risk, sentiment(-1..1), urgency(1..3), feature_requests[], key_quote, language }`
+- `group_new_themes`: agglomerative (average linkage) on cosine distance (ADR-032). **Deterministic** and **incremental** (ADR-022, ADR-041): `assign_to_themes` first adds new items to the existing theme clustering would have merged them into, only what is left is clustered, so themes keep a stable identity.
 - `name_themes`: LLM gets ~8 representative items per cluster → `Theme { label, summary, user_problem }`
 
 Built in T4.2 (`app/graphs/analyze.py`, `make analyze`), first slice `load_unprocessed → extract → embed → cluster →
-name_themes → save_themes`; decisions taken there (ADR-032):
-- Extraction runs in chunks of 25 (an `extract → embed` loop in the graph): each chunk's results are written back to
+name_themes → save_themes` (named `load_unread_feedback → read_feedback → embed_feedback → group_new_themes` since TC.11); decisions taken there (ADR-032):
+- Extraction runs in chunks of 25 (a `read_feedback → embed_feedback` loop in the graph): each chunk's results are written back to
   the `feedback` rows with their vectors (`processed_at`), so the model reads an item once and a crash loses one chunk
   at most; an item it failed twice stays unprocessed and the next run retries it.
 - A feedback's vector is the mean direction of two in-process embeddings: its full text and its *need* (the feature
   requests the model extracted, else its key quote). The text alone splits themes, the need alone merges them.
 - Clustered kinds: `feature_request`, `bug`, `ux`. Questions, praise and the churn threat are stored, not clustered.
-- `cluster` (`app/domain/clustering.py`, numpy only): average-linkage agglomerative on cosine distance, threshold
+- `group_new_themes` (`app/domain/clustering.py`, numpy only): average-linkage agglomerative on cosine distance, threshold
   0.395 (0.41 until G1 found two Gantt themes merging from zero, ADR-032), groups under 4 items stay in the residual. Order-independent, no randomness. It clusters the **residual**
   (processed, clustered kinds, in no theme): the whole set on the first run; on a re-run with nothing new, the same
   small groups again, so no new theme (idempotent).
-- `assign_to_themes` (T4.3, ADR-041, `clustering.assign`), before `cluster`: an item, or a group of at least 4 new
+- `assign_to_themes` (T4.3, ADR-041, `clustering.assign`), before `group_new_themes`: an item, or a group of at least 4 new
   items as a whole, joins the theme whose members are within 0.395 on average; passes repeat until nothing joins.
   The label is kept, the centroid recomputed. Measured: 4 joins, 4 correct, 0 wrong on the live data.
-- `name_themes` (`app/prompts/name_theme.md`): up to 8 members closest to the centroid, never one flagged
+- `name_themes` (`app/prompts/name_themes.md`): up to 8 members closest to the centroid, never one flagged
   `suspicious_instruction`; no figure in the answer (counts are code's); a label that reads like another theme's is
   refused on the single retry. A group whose naming fails is not saved and is retried by the next run.
 - Trends (T4.3, ADR-041, `domain/trends.py`): computed when `GET /themes` is read, not by a graph node: the last 14
@@ -176,27 +185,27 @@ name_themes → save_themes`; decisions taken there (ADR-032):
   severity from its bug reports, in accounts: bloquant (≥ 2 accounts at urgency 3) and large (≥ 5 accounts, or one
   enterprise account), S1 both, S2 one, S3 neither (thresholds in `strategy.yaml` `triage:`). Dates and the last 14
   days are shown beside the level, never folded into it.
-- `match_backlog` — built in T4.4 (ADR-037), after `save_themes`: `gather_requests` (code: one request per theme, one request per feedback at most (migration 0008), kind `bug` for a theme of bugs; residual needs grouped, a near-duplicate at ≥ 0.80 joins) → `match_backlog` (v2, TR.2: code shows the top 5 Plane work-item titles ≥ 0.60 by evidence centroid, plus up to 2 work items the request's comments sit under, whatever their similarity, each with a count written by code: « n des m retours de cette demande sont des commentaires sous ce ticket » (the backlog read lists the comment ids under each item); the model gives one relation per ticket shown (`meme_besoin`, `couvre`, `partiel`, `voisin`, `different`) and code checks it judged each ticket once, then decides: the only `meme_besoin`, else the only `couvre`, a tie or nothing is new (`domain.feature_requests.decide`); the check, relations included, is stored in `feature_request.backlog_match`, a v1 row still loads; each draft's decision before the fold is kept in the run's `drafts` stats for the e2e) → `write_requests` (a residual request matched to an item another request holds is folded into it; the model writes the title and description) → `save_requests` (one transaction, idempotent). Cosine alone was measured and rejected: the delivered PNG export sits closer to the Gantt PDF request (0.83) than BL-06 does to Slack duplicates (0.69).
+- `match_to_backlog` — built in T4.4 (ADR-037), after `save_themes`: `plan_requests` (code, `domain/requests.py`: up to two requests per theme, one per kind (TU.8, ADR-051): the non-bug members back the feature request, the bug reports a bug request of their own from `triage.bug_request_min_accounts` distinct accounts (2), or when the theme holds nothing else, below that they stay in the feature request set aside from RICE; one request per feedback at most (migration 0008); residual needs grouped, always feature requests, a near-duplicate at ≥ 0.80 joins a feature request, never a bug one) → `match_to_backlog` (v3: TU.8 adds that a ticket adding a bug need's theme feature is `voisin`; v2, TR.2: code shows the top 5 Plane work-item titles ≥ 0.60 by evidence centroid, plus up to 2 work items the request's comments sit under, whatever their similarity, each with a count written by code: « n des m retours de cette demande sont des commentaires sous ce ticket » (the backlog read lists the comment ids under each item); the model gives one relation per ticket shown (`meme_besoin`, `couvre`, `partiel`, `voisin`, `different`) and code checks it judged each ticket once, then decides: the only `meme_besoin`, else the only `couvre`, a tie or nothing is new (`domain.requests.decide`); the check, relations included, is stored in `request.backlog_match`, a v1 row still loads; each draft's decision before the fold is kept in the run's `drafts` stats for the e2e) → `write_requests` (a residual request matched to an item another feature request holds is folded into it; the model writes the title and description, `write_requests` v2, told the request's kind) → `save_requests` (one transaction, idempotent). Cosine alone was measured and rejected: the delivered PNG export sits closer to the Gantt PDF request (0.83) than BL-06 does to Slack duplicates (0.69).
 - Every insight keeps **evidence links** (feedback ids + quotes). The UI always shows "why".
 
 ### 4.3 `prioritize` — **ARBITRER**
 ```
-collect_candidates → compute_evidence_metrics (code) → llm_assess (per item) → score (code) → moscow (llm, capacity-constrained) → explain → persist
+load_requests → select_evidence (code) → assess_impact (per item) → score_rice (code) → propose_moscow (per item) → rank_requests (code, capacity-constrained) → explain_ranks (per item) → save_scores
 ```
 - **Reach** = distinct accounts in the evidence over the period (code, from feedback), optionally weighted by segment.
 - **Impact** (0.25/0.5/1/2/3) = LLM against an explicit rubric, with justification + citations.
 - **Confidence** (50/80/100 %) = code: evidence volume × channel diversity × sentiment consistency, counted as criteria met (3 → 100 %, 2 → 80 %, else 50 %); single-account pressure caps it at 50 %. Thresholds in `strategy.yaml` (`scoring:`).
-- **Effort** = story points from `stories` when available, else an LLM T-shirt estimate mapped to **story points** (`strategy.yaml`), so Effort and the capacity share one unit (T5.1). Built (T6.3, ADR-043): `SqlFeatureRequests.candidates()` takes the points of the request's latest story the PO **approved or pushed** (highest id; a draft or a rejected story never counts, `estimated_points`); the PO's Effort override still wins; `EffortView.story_id` names the story. An explanation is also `rationale_stale` when the Effort used differs from the one it was written for (`Judgment.effort_points`, the T-shirt's points for runs saved before T6.3).
+- **Effort** = story points from `stories` when available, else an LLM T-shirt estimate mapped to **story points** (`strategy.yaml`), so Effort and the capacity share one unit (T5.1). Built (T6.3, ADR-043): `SqlRequestCandidates.candidates()` takes the points of the request's latest story the PO **approved or pushed** (highest id; a draft or a rejected story never counts, `estimated_points`); the PO's Effort override still wins; `EffortView.story_id` names the story. An explanation is also `rationale_stale` when the Effort used differs from the one it was written for (`Judgment.effort_points`, the T-shirt's points for runs saved before T6.3).
 - `RICE = R × I × C / E`, computed in `app/domain/scoring.py` (pure functions, unit-tested).
 - Alternative frameworks on the same data: **MoSCoW** (the LLM proposes a category, used as a ceiling; **code** enforces the capacity rule, Must ≤ 60 %, Must+Should ≤ 80 %, all ≤ 100 % of capacity, rest Won't; proposed Musts placed first, ADR-035), **Value/Effort** quadrant (medians of the scored set). Formulas: `app/domain/scoring.py` docstring.
 - PO overrides (any factor, or the weights) re-rank **instantly without an LLM call**; the override is stored as `source=po`.
-- `explain` → 3–5 sentence rationale per item: the top evidence, the trade-off, and what would change the ranking.
+- `explain_ranks` → 3–5 sentence rationale per item: the top evidence, the trade-off, and what would change the ranking.
 
-Built in T5.2 (`app/graphs/prioritize.py`, ADR-034): `collect_candidates → select_evidence → llm_assess → score → propose_moscow → moscow → explain → save_scores` (T5.3, ADR-039: the judgments are saved as agent `score` rows; `GET /prioritize` re-ranks them by code with the PO's overrides and any lens, `app/graphs/prioritize_ranking.py`; overrides are Impact level, Effort points and the MoSCoW ceiling, never Reach or Confidence).
+Built in T5.2 (`app/graphs/prioritize.py`, ADR-034): `load_requests → select_evidence → assess_impact → score_rice → propose_moscow → rank_requests → explain_ranks → save_scores` (T5.3, ADR-039: the judgments are saved as agent `score` rows; `GET /prioritize` re-ranks them by code with the PO's overrides and any lens, `app/graphs/prioritize_ranking.py`; overrides are Impact level, Effort points and the MoSCoW ceiling, never Reach or Confidence).
 - `select_evidence` (code): at most 8 scorable, unflagged evidence items per candidate, one per account in turn; a bug cluster or a request with no scorable evidence gets no model call.
-- `llm_assess`: one call per candidate → Impact level + justification + citations (block indices, mapped to feedback ids by code) + T-shirt effort anchored on the reference stories; story points win when they exist.
-- `score` and `moscow` are `scoring.py`; `propose_moscow` (one call per item) reads no customer text, only the request, the justification and the code's facts. Its proposal is a ceiling.
-- `explain`: 3–5 sentences from facts computed by code, including the Reach and Effort beyond which the item would pass the one above.
+- `assess_impact`: one call per candidate → Impact level + justification + citations (block indices, mapped to feedback ids by code) + T-shirt effort anchored on the reference stories; story points win when they exist.
+- `score_rice` and `rank_requests` are `scoring.py`; `propose_moscow` (one call per item) reads no customer text, only the request, the justification and the code's facts. Its proposal is a ceiling.
+- `explain_ranks`: 3–5 sentences from facts computed by code, including the Reach and Effort beyond which the item would pass the one above.
 - Every model step's check refuses, on the single retry, a citation outside what was shown and any figure absent from its input. A lost provider during assess or MoSCoW ends the run without a ranking.
 - Until T4.4, candidates are stand-ins built from themes (`SqlThemeStandIns`). Shown in the console's Graphs & runs.
 
@@ -221,8 +230,9 @@ row per turn with its steps and model calls.
   with no tool call ends the loop and its text is discarded. Arguments validated by Pydantic (one invalid call is
   sent back to the model, a second goes to `answer`).
 - `tools` (`app/graphs/assistant_tools.py`): `search_feedback(query, theme_id?, segment?, limit≤10)`,
-  `get_themes(spikes_only?)`, `get_ranking(lens?, top≤10)`, `explain_item(feature_request_id, lens?)`,
-  `get_bug_triage(severity?)`, `draft_story(feature_request_id)`. Read-only but the last, which starts the `stories`
+  `get_themes(spikes_only?)`, `get_ranking(lens?, top≤10)`, `get_object(ref, lens?)` (ADR-054: one reference grammar,
+  `app/graphs/assistant_refs.py`; `prepare` reads the objects the PO named before the model, `pre-…` ids),
+  `get_bug_triage(severity?)`, `draft_story(request_id)`. Read-only but the last, which starts the `stories`
   graph detached (its own root run and interrupt) and stops at the PO's review: **no Plane tool**; the chat's card
   calls `POST /stories/{id}/resume`. `draft_story` runs only when the PO's own message asks for a story (an injected
   instruction cannot start one), once per turn. Customer text is delimited, defused, capped at 280 characters;
@@ -248,16 +258,22 @@ feedback(id, channel, source_ref UNIQUE(channel,source_ref), account_id, author,
          kind, sentiment, urgency, key_quote, language, suspicious_instruction, feature_requests jsonb,
          embedding vector, embedding_model, processed_at)
 theme(id, label, summary, user_problem, centroid vector, first_run_id, last_run_id)   feedback_theme(feedback_id, theme_id)
-feature_request(id, title, description, theme_id, plane_issue_id NULL, status[new|matched|in_backlog])
-evidence(feature_request_id, feedback_id, quote)
-score(id, feature_request_id, framework, reach, impact, confidence, effort, value, moscow,
+request(id, title, description, theme_id, kind[feature|bug], plane_issue_id NULL, status[new|matched|in_backlog],
+        backlog_match jsonb, first_run_id)   -- UNIQUE(theme_id, kind): one feature and one bug per theme (TU.8, 0011)
+evidence(request_id, feedback_id UNIQUE, quote)
+score(id, request_id, framework, reach, impact, confidence, effort, value, moscow,
       rationale, source[agent|po], provider, model, created_at)
-story(id, feature_request_id, payload jsonb, points, invest jsonb, estimate jsonb,
+story(id, request_id, payload jsonb, points, invest jsonb, estimate jsonb,
       status[draft|approved|pushed|rejected], plane_issue_id, thread_id)   -- invest/estimate: result or {failure}
 run(id, graph, provider, model, started_at, finished_at, stats jsonb)   -- stats.steps: per-node time + model calls (TC.3)
 llm_system_prompt(sha PK, text)                                          -- instructions, once per distinct text (TC.4)
 llm_call(id, run_id→run ON DELETE CASCADE, seq UNIQUE(run_id,seq), node, model, system_sha→llm_system_prompt,
          messages jsonb, response, error, input_tokens, output_tokens, seconds, created_at)   -- every model call, as sent (TC.4)
+chat_thread(id PK = LangGraph thread chat-<uuid>, title, origin[product|console] NULL, created_at, updated_at, turns,
+            text, search)   -- the assistant's history: a projection of the checkpoint by code, at each turn (0010)
+knowledge_chunk(id, source[wiki|docs], lang[fr|en], page_slug, page_title, anchor, heading, position, text,
+                url_path, meta jsonb, content_hash, embedding vector(768), tsv tsvector GENERATED, indexed_at)
+                -- UNIQUE(source,lang,page_slug,anchor); HNSW cosine; GIN on tsv; the public pages René searches (0012)
 ```
 Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1.3); readings fixed there:
 - Vocabularies are VARCHAR + named CHECK (not Postgres enums, so a new value is a constraint swap): `segment`,
@@ -285,18 +301,24 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
 | GET  | `/feedback?theme=` · `/feedback?ids=` | The feedback behind a theme, or up to 50 given ids, newest first; 422 with neither (T7.1, `app/feedback_routes.py`). Never the author: the text is shown as it came |
 | GET  | `/feedback/{id}` | One feedback for the side sheet: text (capped at 4000 characters, `truncated`), key quote, facts (channel, kind, urgency, sentiment with its side on the scoring band, language), account (segment, plan, ARR = 12 × MRR), themes, requests, relayed flag, source link (`app/core/links.py`, null until a channel's URL shape is checked); 404 if absent (T7.1) |
 | GET  | `/insights/summary` | Insights summary row, built from the same code as `/themes` and `/triage`: feedback per channel, themed, themes, spikes, bugs per severity, blocking bugs, and the « À regarder » list in the API's order (spikes by recent count, then S1/S2 bugs in triage order) (T7.1, `app/insights_routes.py`) |
-| GET  | `/themes` | Themes + counts + trend on the demo clock (last 14 days vs the 14 before, `spike`; `weeks`: 8 weekly counts for the sparkline, oldest first) + sentiment counts (negative/neutral/positive/unknown on the scoring rules' neutral band) + request + quotes |
-| GET  | `/features` | Feature requests with evidence |
+| GET  | `/themes` | Themes + counts + trend on the demo clock (last 14 days vs the 14 before, `spike`; `weeks`: 8 weekly counts for the sparkline, oldest first) + sentiment counts (negative/neutral/positive/unknown on the scoring rules' neutral band) + `requests` (at most one per kind, the feature request first, TU.8) + quotes |
+| GET  | `/themes/{id}` | One theme, the same view as its card in `/themes` (built by the same `build_themes`), with its requests as `requests` (id, title, kind…, at most one per kind; empty when none); 404 if absent (TU.3, `app/catalog_routes.py`) |
+| GET  | `/requests` | Every request, both kinds, in id order: title, description, kind, status, theme, evidence count, `accounts`, `bug_reports` and `bug_accounts` (the bug reports in its evidence and their accounts, TU.8), matched work item, provenance |
+| GET  | `/requests/{id}?lens=` | One request (« Demande ») for its own page (TU.3, `app/request_routes.py`): its `/requests` row plus `theme` (`{id, label}`, null for a residual need), `backlog_match` (`{id, ref, url}` of the matched work item, null for a new need, `app/work_items.py`), `priority` (discriminated by `state`: `ranked` with its `/prioritize` item under the lens and `out_of`; `unranked` with `reason` `not_assessed` \| `no_scorable_evidence` \| `no_evidence`; `triaged` with its `/triage` view for a bug, never a rank), `stories` (newest first, `{story_id, title, status, plane}`), `bugs_aside` (`{reports, accounts, min_accounts}` for a feature request holding bug reports below the bug-request threshold, else null, TU.8). Each fact from the reader or builder of its screen; no model call; 404 if absent, 422 for an unknown lens |
+| GET  | `/requests/{id}/evidence?offset=&limit=` | A request's evidence for the evidence panel (TU.3, `app/evidence_routes.py`): `{request_id, items, total, offset, limit}`, each item the feedback id, the verbatim `evidence.quote`, channel, `received_at`, kind, account (`{id, name, segment}`, the company, never a person), relayed and `suspicious_instruction` flags; a flagged row has `quote` null (its words stay in the feedback sheet). Newest first (`received_at`, then id); `limit` 1–100 (20), `offset` 0–10 000; 404 if the request is absent |
 | GET  | `/triage` | Bug requests, most severe first: severity S1–S3, both criteria with their counts, accounts per segment, first/last report, last 14 days vs the 14 before, the report ids (TT.4, ADR-042) |
 | POST | `/prioritize/run?lens=` | Run the model's judgments in the background: 202 + `run_id`, 409 while a run or an analysis runs (T5.3) |
 | GET  | `/prioritize/run` | `{run_id, running}`: the last prioritize run of this API process and whether it still runs, so the Priorisation screen reloaded mid-run follows it again; after a 409, `running` false means an analysis is in the way |
-| GET  | `/prioritize?lens=&capacity=` | The ranking now, re-ranked by code from the last run's judgments and the PO's overrides, no model call (T5.3). `capacity` (0–500 points, default the sprint's, given back as `default_capacity`) is a trial: it moves MoSCoW only, never RICE or the rank, and marks the model's rationales stale. `frameworks`: the value/effort medians (the quadrant lines) and the MoSCoW budget, cumulative per category against its limit (T7.2) |
-| PATCH| `/features/{id}/score?lens=&capacity=` | PO override of Impact level, Effort points, MoSCoW ceiling, note (`null` clears); answers with the new ranking under the same lens and capacity (T5.3, T7.2) |
-| POST | `/stories/draft` `{feature_request_id}` | Start the `stories` graph: draft, INVEST critique (revised ≤ 2), estimate, then 201 once paused at the review, with `invest` / `estimate` (or `invest_failure` / `estimate_failure`). Synchronous: 3 model calls, 7 at worst (T6.2, T6.3) |
-| GET  | `/stories?status=draft\|approved\|pushed\|rejected` | Light rows, newest first: `story_id`, `feature_request_id`, `title`, `status`, `waiting`, `points`, `invest_passed` |
-| GET  | `/stories/{id}` | The story as stored, its verdict and estimate (or why there is none), `waiting` |
+| GET  | `/prioritize?lens=&capacity=` | The ranking now, re-ranked by code from the last run's judgments and the PO's overrides, no model call (T5.3). Each item, and each request set aside (`excluded`, `unscored`), carries its `theme_id` (null for a residual need, TU.3). `capacity` (0–500 points, default the sprint's, given back as `default_capacity`) is a trial: it moves MoSCoW only, never RICE or the rank, and marks the model's rationales stale. `frameworks`: the value/effort medians (the quadrant lines) and the MoSCoW budget, cumulative per category against its limit (T7.2) |
+| PATCH| `/requests/{id}/score?lens=&capacity=` | PO override of Impact level, Effort points, MoSCoW ceiling, note (`null` clears); answers with the new ranking under the same lens and capacity (T5.3, T7.2) |
+| POST | `/stories/draft` `{request_id}` | Start the `stories` graph: draft, INVEST critique (revised ≤ 2), estimate, then 201 once paused at the review, with `invest` / `estimate` (or `invest_failure` / `estimate_failure`). Synchronous: 3 model calls, 7 at worst (T6.2, T6.3) |
+| GET  | `/stories?status=draft\|approved\|pushed\|rejected&request_id=` | Light rows, newest first: `story_id`, `request_id`, `title`, `status`, `waiting`, `points`, `invest_passed`; `request_id` keeps one request's stories (TU.3; an unknown request: an empty list) |
+| GET  | `/stories/{id}` | The story as stored, its verdict and estimate (or why there is none), `waiting`; once pushed, `plane_issue_id` with `plane_ref` (CAD-31) and `plane_url`, read from the backlog snapshot (null while Plane cannot be read; Plane is not read for a story not pushed, TU.3) |
 | POST | `/stories/{id}/resume` `{action: approve\|reject\|regenerate, story?}` | Resume the thread: approve (pushes to Plane), reject, regenerate (a new draft, critique, estimate); 409 unless waiting |
-| POST | `/assistant/threads` | A new chat thread: 201 `{thread_id}` (T8.1, `app/assistant_routes.py`) |
+| POST | `/assistant/threads` `{origin?}` | A new chat thread: 201 `{thread_id}` (T8.1, `app/assistant_routes.py`); `origin` `product` (default) or `console` |
+| GET  | `/assistant/threads?q=&limit=` | The history (`app/assistant_threads.py`): conversations with a question, newest activity first; `q` a substring of title or text, case and accents ignored |
+| PATCH | `/assistant/threads/{id}` `{title}` | Rename: 1 to 80 characters once trimmed; 422 otherwise, 404 unknown |
+| DELETE | `/assistant/threads/{id}` | Real delete, 204: the checkpoint, the history row, the texts of the model calls of its runs (runs and numbers kept, `stats.erased`); 409 while a turn runs |
 | POST | `/assistant/threads/{id}/messages` `{text, context?}` | Starts a turn in the background: 202 `{turn_id}` (the run id); 409 while a turn runs or on `replay`; 404 for an unknown thread. `context`: the PO's page and selection |
 | GET  | `/assistant/threads/{id}/events` (SSE) | The current turn's events, each with `seq` and `run_id`, replayed after `Last-Event-ID`/`?after=`, then live: `user`, `status{phase}`, `tool_call`, `tool_result{summary}`, `token`, `reset`, `answer{text, refs}`, `error`, `done{reason}`; 204 with no turn |
 | DELETE | `/assistant/threads/{id}/turn` | Stops the running turn (a story draft it started goes on to review) |
@@ -392,6 +414,19 @@ framework and no separate vector DB. Code: `app/retrieval/`.
 As built (T8.1): the chat's `search_feedback` is **pgvector cosine only** (`app/retrieval/feedback_search.py`), with
 `theme_id` and `segment` filters; the French full-text half and RRF are not built yet. The quotes are short and
 multilingual paraphrase, where the embedding does the work; hybrid search stays the target once recall@10 is measured.
+
+As built (TU.4 B1, ADR-052): the **knowledge index** over the two public corpora, the Cadenza wiki
+(`seed/docs/**`, French) and the docs site (`docs/site/src/content/docs/**`, English and French), never
+`docs/*.md` nor the dataset (rule 14, tested). `app/retrieval/chunking.py` (pure) cuts a page at `##`, then `###`,
+paragraphs or list items above ~350 words, one chunk per ADR on the decisions page; anchors are the sites' own
+heading ids (GitHub slugger, checked on the built sites); release notes keep `days_ago`, dated against `DEMO_NOW` at
+search time. `app/retrieval/knowledge.py` indexes incrementally by `content_hash` (embed only new or changed text,
+one transaction), `check`s stale/missing/orphan rows, and searches one source and one language: pgvector cosine
+top 20 + `tsvector('french'|'english')` (titles weight A, OR of the stems) top 20, fused by RRF k=60
+(`app/retrieval/fusion.py`, pure). Hits carry id, title, heading, a 700-char excerpt, the public URL and both
+ranks. Run from `make knowledge-index|knowledge-check` or the console's Runs page (graph `knowledge`);
+`make knowledge-eval` prints recall@5 of cosine, full text and hybrid on 19 gold queries (`evals/knowledge/`),
+plus an accent-folded variant to decide on `unaccent`. Not yet wired to the assistant (B2).
 
 Rules: every retrieved chunk keeps its id through to the output (citations); retrieval is evaluated, not assumed.
 Optional, only if recall is weak: multilingual reranker (bge-reranker-v2-m3). Rejected: GraphRAG / knowledge graphs
