@@ -14,18 +14,21 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.assistant_routes import AssistantHub, get_assistant_context, get_assistant_hub
+from app.assistant_routes import AssistantHub, get_assistant_context, get_assistant_hub, get_thread_store
 from app.core.llm import LLMRouter
 from app.graphs.assistant import AssistantContext
 from app.llm_routes import get_llm_router
 from app.main import app
-from tests.fakes import answer_json, tool_call, with_usage
+from tests.fakes import MemoryThreads, answer_json, tool_call, with_usage
 from tests.test_assistant_graph import ENV, STOP, Blocking, Chat
 
 
-def connect(chat: Chat, router: LLMRouter | None = None) -> Iterator[TestClient]:
+def connect(
+    chat: Chat, router: LLMRouter | None = None, threads: MemoryThreads | None = None
+) -> Iterator[TestClient]:
     hub = AssistantHub()
     llm = router or LLMRouter(ENV, models={"local": chat.model})
+    store = threads if threads is not None else MemoryThreads(chat.runs.runs)
 
     def context() -> AssistantContext:
         base = chat.context()
@@ -41,6 +44,7 @@ def connect(chat: Chat, router: LLMRouter | None = None) -> Iterator[TestClient]
     app.dependency_overrides[get_assistant_context] = context
     app.dependency_overrides[get_assistant_hub] = lambda: hub
     app.dependency_overrides[get_llm_router] = lambda: llm
+    app.dependency_overrides[get_thread_store] = lambda: store
     try:
         with TestClient(app) as client:
             yield client

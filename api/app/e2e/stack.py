@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.connectors.plane import PlaneClient, WorkItem
 from app.core.settings import Settings, get_settings
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, Run, Theme, feedback_theme
+from app.db.models import Account, CustomerRequest, Evidence, Feedback, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.e2e.facts import (
     DraftFact,
@@ -55,7 +55,7 @@ PIPELINE_TABLES = (
     "feedback",
     "feedback_theme",
     "theme",
-    "feature_request",
+    "request",
     "evidence",
     "score",
     "story",
@@ -89,14 +89,14 @@ async def guard(api: httpx.AsyncClient) -> dict[str, Any]:
 
 async def snapshot(api: httpx.AsyncClient) -> Snapshot:
     themes = (await api.get("/themes")).json()
-    features = (await api.get("/features")).json()
+    requests = (await api.get("/requests")).json()
     ranking = (await api.get("/prioritize")).json()
     triage = (await api.get("/triage")).json()
     return Snapshot(
         themes=len(themes),
-        requests=len(features),
+        requests=len(requests),
         top5=[x["title"] for x in ranking["items"][:5]],
-        triage=[(b["feature_request_id"], b["severity"]) for b in triage],
+        triage=[(b["request_id"], b["severity"]) for b in triage],
     )
 
 
@@ -182,11 +182,9 @@ async def drive(
     await step("/prioritize/run", "prioritize")
 
     ranking = (await api.get("/prioritize")).json()
-    bugs = [b["feature_request_id"] for b in (await api.get("/triage")).json()]
-    refused = await api.post("/stories/draft", json={"feature_request_id": bugs[0]}) if bugs else None
-    story = (
-        await _story(api, settings, ranking["items"][0]["feature_request_id"]) if ranking["items"] else None
-    )
+    bugs = [b["request_id"] for b in (await api.get("/triage")).json()]
+    refused = await api.post("/stories/draft", json={"request_id": bugs[0]}) if bugs else None
+    story = await _story(api, settings, ranking["items"][0]["request_id"]) if ranking["items"] else None
     return RunRecord(
         started_at=started_at,
         run_ids=run_ids,
@@ -200,7 +198,7 @@ async def drive(
 async def _story(api: httpx.AsyncClient, settings: Settings, request_id: int) -> StoryFact:
     """Draft a story for the top-ranked request, approve it as drafted (rule 4: the interrupt is resumed, by
     the script standing in for the PO), and count the backlog around the push."""
-    draft = await api.post("/stories/draft", json={"feature_request_id": request_id})
+    draft = await api.post("/stories/draft", json={"request_id": request_id})
     if draft.status_code != 201:
         raise RuntimeError(f"draft: HTTP {draft.status_code} {draft.text[:300]}")
     outcome = draft.json()
@@ -220,7 +218,7 @@ async def _story(api: httpx.AsyncClient, settings: Settings, request_id: int) ->
     log(f"story #{story_id}: {body['status']}, backlog {before} → {after} → {after_again}")
     return StoryFact(
         story_id=story_id,
-        feature_request_id=request_id,
+        request_id=request_id,
         status=body["status"],
         evidence_ids=[int(i) for i in outcome["story"]["evidence_ids"]],
         persona_id=outcome["story"]["persona_id"],
@@ -345,15 +343,15 @@ async def collect(
         requests = (
             await session.execute(
                 select(
-                    FeatureRequest.id,
-                    FeatureRequest.title,
-                    FeatureRequest.kind,
-                    FeatureRequest.theme_id,
-                    FeatureRequest.backlog_match,
-                ).order_by(FeatureRequest.id)
+                    CustomerRequest.id,
+                    CustomerRequest.title,
+                    CustomerRequest.kind,
+                    CustomerRequest.theme_id,
+                    CustomerRequest.backlog_match,
+                ).order_by(CustomerRequest.id)
             )
         ).all()
-        evidence = (await session.execute(select(Evidence.feature_request_id, Evidence.feedback_id))).all()
+        evidence = (await session.execute(select(Evidence.request_id, Evidence.feedback_id))).all()
         runs = (
             await session.execute(
                 select(Run.id, Run.graph, Run.stats)
@@ -408,7 +406,7 @@ async def collect(
         drafts=draft_facts(((graph, stats) for _, graph, stats in runs), backlog),
         triage=[
             TriageFact(
-                feature_request_id=b["feature_request_id"],
+                request_id=b["request_id"],
                 severity=b["severity"],
                 blocking=b["blocking"]["met"],
             )
@@ -416,7 +414,7 @@ async def collect(
         ],
         ranked=[
             RankedFact(
-                feature_request_id=x["feature_request_id"],
+                request_id=x["request_id"],
                 rank=x["rank"],
                 title=x["title"],
                 rice=x["rice"],
@@ -429,7 +427,7 @@ async def collect(
             )
             for x in ranking["items"]
         ],
-        not_ranked=[x["feature_request_id"] for x in [*ranking["excluded"], *ranking["unscored"]]],
+        not_ranked=[x["request_id"] for x in [*ranking["excluded"], *ranking["unscored"]]],
         capacity=ranking["capacity"],
         moscow_shares={"must": moscow.must, "should": moscow.should, "could": moscow.could},
         personas=[p.id for p in world.personas],

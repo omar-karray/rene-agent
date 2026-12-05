@@ -5,7 +5,9 @@ its node module loaded (`analyze_extract.PROMPT`), the graph by its compiled gra
 the answer's schema by its Pydantic class. A rename breaks the import, not the page. What constants cannot
 hold is checked by `tests/test_prompt_usage.py`: every file is declared and every name has a file, every node
 is a node of its compiled graph, a node sends one prompt's instructions, every versioned file has its header,
-and every slot of a user part says where its text comes from and how it is delimited (hard rule 11).
+and every slot of a user part says where its text comes from and how it is delimited (hard rule 11). In the
+pipeline graphs (analyze, prioritize) a prompt file is named after the node that sends it (TC.11): the
+`read_feedback` node sends `read_feedback.md`.
 
 How a logged model call (`llm_call`, TC.4) is matched to a prompt, one rule for the counts (SQL,
 `console_prompts.py`) and for a call's links (`prompts_of_call`); nothing is guessed:
@@ -36,17 +38,19 @@ from app.graphs import (
     analyze_extract,
     analyze_themes,
     assistant,
-    feature_match,
-    feature_write,
     prioritize,
     prioritize_assess,
     prioritize_explain,
     prioritize_moscow,
+    request_match,
+    request_write,
     stories,
     stories_critic,
     stories_draft,
     stories_estimate,
 )
+from app.seedgen import graph as seedgen
+from app.seedgen import writers as seedgen_writers
 
 Scope = Literal["graph", "shared", "eval"]
 SentAs = Literal["instructions", "message"]
@@ -85,7 +89,7 @@ def _node(
 USAGES: tuple[Usage, ...] = (
     _node(
         analyze.GRAPH,
-        "extract",
+        "read_feedback",
         analyze_extract.PROMPT,
         analyze_extract.InsightBatch,
         "One analysis per feedback block; the list is sized to the blocks of the call (`batch_schema`).",
@@ -99,21 +103,21 @@ USAGES: tuple[Usage, ...] = (
     ),
     _node(
         analyze.GRAPH,
-        "match_backlog",
-        feature_match.PROMPT,
-        feature_match.MatchVerdict,
+        "match_to_backlog",
+        request_match.PROMPT,
+        request_match.MatchVerdict,
         "How each shortlisted work item relates to the need; code decides the match.",
     ),
     _node(
         analyze.GRAPH,
         "write_requests",
-        feature_write.PROMPT,
-        feature_write.RequestText,
-        "The title and description of a new feature request.",
+        request_write.PROMPT,
+        request_write.RequestText,
+        "The title and description of a new request, feature or bug.",
     ),
     _node(
         prioritize.GRAPH,
-        "llm_assess",
+        "assess_impact",
         prioritize_assess.PROMPT,
         prioritize_assess.Assessment,
         "An Impact level and an effort size per request; RICE is computed by code.",
@@ -127,7 +131,7 @@ USAGES: tuple[Usage, ...] = (
     ),
     _node(
         prioritize.GRAPH,
-        "explain",
+        "explain_ranks",
         prioritize_explain.PROMPT,
         prioritize_explain.Rationale,
         "The rationale of a ranked request, from facts computed by code.",
@@ -181,6 +185,21 @@ USAGES: tuple[Usage, ...] = (
         assistant.ANSWER,
         assistant.Answer,
         "The answer the PO reads, streamed, with the ids it cites; checked by code.",
+    ),
+    # The feedback generator (TC.7): a dev tool outside René, on fictional canon only (ADR-050).
+    _node(
+        seedgen.GRAPH,
+        "invent_companies",
+        seedgen_writers.COMPANIES_PROMPT,
+        seedgen_writers.CompanyAnswer,
+        "New fictional customer companies: names, fields, cities, .test domains, people; code checks them.",
+    ),
+    _node(
+        seedgen.GRAPH,
+        "draft",
+        seedgen_writers.DRAFT_PROMPT,
+        seedgen_writers.DraftAnswer,
+        "One fictional feedback item for a slot fixed by code: text, subject, the need, the backlog item.",
     ),
     Usage(
         RETRY_PROMPT_FILE.stem,
@@ -289,6 +308,7 @@ USER_SLOTS: Mapping[str, SlotSource] = {
     "donnees": SlotSource("the tools' results, customer quotes included", True, "donnees_outil"),
     "question": SlotSource("the PO's own message", False),
     "error": SlotSource("the validation error, written by code about the model's answer", False),
+    "corrections": SlotSource("the generator's checks on its own previous draft, written by code", False),
 }
 
 

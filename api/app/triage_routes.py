@@ -1,6 +1,6 @@
 """`GET /triage` (TT.4, signal #9, ADR-042): every bug request, most severe first, with its severity and the
 inputs behind it. The single source for both screens: Insights (the theme card's badge) and Priorisation (the
-bugs set aside from the ranking) join it by `feature_request_id`; nothing copies a severity elsewhere.
+bugs set aside from the ranking) join it by `request_id`; nothing copies a severity elsewhere.
 
 Computed on read by `domain/triage.py`, at the demo clock (`catalog_routes.get_now`, rule 13), with the PO's
 thresholds from `strategy.yaml`: nothing stored, nothing to bake. No model is called. No author field and no
@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.catalog_routes import Now
 from app.core.settings import get_settings
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, RequestKind
+from app.db.models import Account, CustomerRequest, Evidence, Feedback, RequestKind
 from app.db.session import get_sessionmaker
 from app.domain.triage import Report, Severity, Triage, TriageRules, sort_key, triage
 from app.domain.vocabulary import FeedbackKind, Segment
@@ -44,7 +44,7 @@ class BugRow(_Row):
 class ReportRow(_Row):
     """One feedback in a bug request's evidence: what triage reads, never its author or its text."""
 
-    feature_request_id: int
+    request_id: int
     feedback_id: int
     kind: FeedbackKind | None
     account_id: str | None
@@ -86,7 +86,7 @@ class RecencyView(BaseModel):
 
 
 class TriageView(BaseModel):
-    feature_request_id: int
+    request_id: int
     title: str
     theme_id: int | None
     severity: Severity
@@ -105,7 +105,7 @@ class TriageView(BaseModel):
 
 def _view(bug: BugRow, t: Triage, rules: TriageRules) -> TriageView:
     return TriageView(
-        feature_request_id=bug.id,
+        request_id=bug.id,
         title=bug.title,
         theme_id=bug.theme_id,
         severity=t.severity,
@@ -132,7 +132,7 @@ def build_triage(
 ) -> list[TriageView]:
     by_request: dict[int, list[Report]] = defaultdict(list)
     for r in reports:
-        by_request[r.feature_request_id].append(
+        by_request[r.request_id].append(
             Report(
                 feedback_id=r.feedback_id,
                 kind=r.kind,
@@ -157,9 +157,9 @@ class SqlTriageReader:
 
     async def bugs(self) -> list[BugRow]:
         query = (
-            select(FeatureRequest.id, FeatureRequest.title, FeatureRequest.theme_id)
-            .where(FeatureRequest.kind == RequestKind.BUG)
-            .order_by(FeatureRequest.id)
+            select(CustomerRequest.id, CustomerRequest.title, CustomerRequest.theme_id)
+            .where(CustomerRequest.kind == RequestKind.BUG)
+            .order_by(CustomerRequest.id)
         )
         async with self._sessions() as session:
             rows = (await session.execute(query)).tuples()
@@ -168,7 +168,7 @@ class SqlTriageReader:
     async def reports(self) -> list[ReportRow]:
         query = (
             select(
-                Evidence.feature_request_id,
+                Evidence.request_id,
                 Feedback.id,
                 Feedback.kind,
                 Feedback.account_id,
@@ -177,18 +177,18 @@ class SqlTriageReader:
                 Feedback.received_at,
                 Feedback.suspicious_instruction,
             )
-            .join(FeatureRequest, FeatureRequest.id == Evidence.feature_request_id)
+            .join(CustomerRequest, CustomerRequest.id == Evidence.request_id)
             .join(Feedback, Feedback.id == Evidence.feedback_id)
             .outerjoin(Account, Account.id == Feedback.account_id)
-            .where(FeatureRequest.kind == RequestKind.BUG)
-            .order_by(Evidence.feature_request_id, Feedback.id)
+            .where(CustomerRequest.kind == RequestKind.BUG)
+            .order_by(Evidence.request_id, Feedback.id)
         )
         async with self._sessions() as session:
             rows = (await session.execute(query)).tuples()
             return [  # kind and segment validated against the vocabulary (the columns' StrEnums)
                 ReportRow.model_validate(
                     {
-                        "feature_request_id": request,
+                        "request_id": request,
                         "feedback_id": i,
                         "kind": kind,
                         "account_id": account,

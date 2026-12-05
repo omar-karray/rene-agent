@@ -17,9 +17,9 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel
 
 from app.core.llm import LLMRouter
-from app.domain.feature_requests import Draft, ThemeGroup, Voice
+from app.domain.requests import Draft, ThemeGroup, Voice
 from app.e2e.labels import Label
-from app.graphs.feature_match import BacklogItem, MatchVerdict
+from app.graphs.request_match import BacklogItem, MatchVerdict
 
 pytestmark = pytest.mark.anyio
 
@@ -138,7 +138,7 @@ async def test_v2_is_scored_per_draft_per_feedback_and_on_the_off_label_guard(ma
 
 async def test_v1_is_the_frozen_judge_on_three_items_without_any_hint(match: ModuleType) -> None:
     world, model = tiny_world(match), Judge()
-    assert match.V1_PROMPT.ref == "match_backlog v1"
+    assert match.V1_PROMPT.ref == "match_to_backlog v1"
     result = await match.judge_v1(router(model), world)
     assert result["calls"] == 1  # only the theme has a title above the floor: the replies are new, uncalled
     assert all("Indice" not in call for call in model.calls)

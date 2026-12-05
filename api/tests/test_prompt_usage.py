@@ -50,8 +50,8 @@ def test_every_declared_node_is_a_node_of_its_compiled_graph() -> None:
 def test_a_node_sends_one_prompts_instructions_so_its_calls_name_the_prompt() -> None:
     pairs = [(u.graph, n) for u in USAGES if u.sent_as == "instructions" and u.graph for n in u.nodes]
     assert len(pairs) == len(set(pairs))
-    assert instructions_at("analyze", "extract") is not None
-    assert instructions_at("analyze", "embed") is None  # code only
+    assert instructions_at("analyze", "read_feedback") is not None
+    assert instructions_at("analyze", "embed_feedback") is None  # code only
 
 
 def test_every_versioned_file_has_its_header_and_only_the_retry_has_none() -> None:
@@ -85,12 +85,12 @@ def test_a_prompt_sent_as_a_message_is_recognised_by_what_code_sends() -> None:
 @pytest.mark.parametrize(
     ("graph", "node", "messages", "expected"),
     [
-        ("analyze", "extract", [{"role": "human", "content": "<retour_client …>"}], ["extract_feedback"]),
+        ("analyze", "read_feedback", [{"role": "human", "content": "<retour_client …>"}], ["read_feedback"]),
         (
             "analyze",
-            "extract",
+            "read_feedback",
             [{"role": "human", "content": "…"}, {"role": "human", "content": RETRY_PROMPT.format(error="x")}],
-            ["extract_feedback", "retry_invalid_output"],
+            ["read_feedback", "retry_invalid_output"],
         ),
         (
             "assistant",
@@ -103,8 +103,8 @@ def test_a_prompt_sent_as_a_message_is_recognised_by_what_code_sends() -> None:
         ),
         # the retry's text inside a tool result is not a retry: only a human message's opening counts
         ("assistant", "answer", [{"role": "tool", "content": RETRY_PROMPT}], ["assistant_answer"]),
-        ("ingest", "normalize", [], []),
-        (None, "extract", [], []),  # a call whose run is gone: no guess from the node alone
+        ("ingest", "normalize_messages", [], []),
+        (None, "read_feedback", [], []),  # a call whose run is gone: no guess from the node alone
     ],
 )
 def test_a_logged_call_names_the_prompts_it_used(

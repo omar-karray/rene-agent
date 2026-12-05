@@ -3,7 +3,7 @@
 - `POST /prioritize/run[?lens=]` starts the `prioritize` graph in the background (202 with its run id at once;
   follow it at `GET /runs/{id}/trace`). About 30 model calls, one at a time: it refuses to start (409) while
   another prioritize run or an analysis runs, since both share the one local model and an analysis changes
-  the requests being judged.
+  the requests being judged, and while the console's reset clears them (TC.9).
 - `GET /prioritize/run`: `{run_id, running}`, the last run this API process started and whether it still
   runs. The Priorisation screen reads it on load: a page reloaded mid-run (or opened while the console's run
   goes on) finds the run and follows its trace again, which replays from the first event. After a 409 it also
@@ -13,7 +13,7 @@
   requests' current evidence and the PO's overrides (`graphs/prioritize_ranking.rerank`). No model call.
   `capacity` (story points, T7.2) tries another sprint capacity: it moves MoSCoW, never RICE or the rank, and
   is not saved.
-- `PATCH /features/{id}/score[?lens=&capacity=]`: the PO overrides Impact level, Effort points and/or the
+- `PATCH /requests/{id}/score[?lens=&capacity=]`: the PO overrides Impact level, Effort points and/or the
   MoSCoW ceiling, with an optional note (`null` clears a field). Stored as a `source = po` row; answers with
   the new ranking under the same lens and capacity, so the screen re-ranks without a second call.
 """
@@ -35,12 +35,13 @@ from app.graph_runs import (
     Started,
     get_analysis_runner,
     get_prioritize_runner,
+    get_reset_runner,
     get_trace_hub,
 )
 from app.graphs.prioritize import PrioritizeContext, prioritize_context, run_prioritize
 from app.graphs.prioritize_ranking import Override, Ranking, rerank
 from app.graphs.prioritize_scores import ScoresStore, SqlScores
-from app.graphs.prioritize_store import CandidateSource, SqlFeatureRequests
+from app.graphs.prioritize_store import CandidateSource, SqlRequestCandidates
 from app.graphs.trace import TraceHub
 from app.llm_routes import Router
 from app.seed.world import World, load_world
@@ -68,7 +69,7 @@ def _world() -> World:
 
 def get_ranking_sources() -> RankingSources:
     sessions = get_sessionmaker()
-    return RankingSources(requests=SqlFeatureRequests(sessions), scores=SqlScores(sessions), world=_world())
+    return RankingSources(requests=SqlRequestCandidates(sessions), scores=SqlScores(sessions), world=_world())
 
 
 Sources = Annotated[RankingSources, Depends(get_ranking_sources)]
@@ -95,7 +96,7 @@ async def current_ranking(
     )
 
 
-async def _ranking_or_422(sources: RankingSources, lens: str | None, capacity: float | None) -> Ranking:
+async def ranking_or_422(sources: RankingSources, lens: str | None, capacity: float | None) -> Ranking:
     try:
         return await current_ranking(sources, lens, capacity)
     except ValueError as e:  # an unknown lens
@@ -105,7 +106,7 @@ async def _ranking_or_422(sources: RankingSources, lens: str | None, capacity: f
 @router.get("/prioritize")
 async def get_prioritize(sources: Sources, lens: Lens = None, capacity: Capacity = None) -> Ranking:
     """The ranking now: the last run's judgments, the current evidence, the PO's overrides. No model call."""
-    return await _ranking_or_422(sources, lens, capacity)
+    return await ranking_or_422(sources, lens, capacity)
 
 
 # ── The PO's override ───────────────────────────────────────────────────────────────────────────────
@@ -122,24 +123,24 @@ class OverridePatch(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
-@router.patch("/features/{feature_request_id}/score")
+@router.patch("/requests/{request_id}/score")
 async def override_score(
-    feature_request_id: int,
+    request_id: int,
     patch: OverridePatch,
     sources: Sources,
     lens: Lens = None,
     capacity: Capacity = None,
 ) -> Ranking:
     """Overrides the model's inputs for one request and answers with the re-ranked list."""
-    kind = await sources.scores.request_kind(feature_request_id)
+    kind = await sources.scores.request_kind(request_id)
     if kind is None:
-        raise HTTPException(status_code=404, detail=f"feature request {feature_request_id} does not exist")
+        raise HTTPException(status_code=404, detail=f"request {request_id} does not exist")
     if kind == "bug":
         raise HTTPException(status_code=422, detail="a bug is triaged by severity, never ranked")
-    current = (await sources.scores.overrides()).get(feature_request_id, Override())
+    current = (await sources.scores.overrides()).get(request_id, Override())
     changes = {name: getattr(patch, name) for name in patch.model_fields_set}  # validated by OverridePatch
-    await sources.scores.save_override(feature_request_id, current.model_copy(update=changes))
-    return await _ranking_or_422(sources, lens, capacity)
+    await sources.scores.save_override(request_id, current.model_copy(update=changes))
+    return await ranking_or_422(sources, lens, capacity)
 
 
 # ── The model's run ─────────────────────────────────────────────────────────────────────────────────
@@ -167,6 +168,7 @@ async def prioritize_run(
     hub: Annotated[TraceHub, Depends(get_trace_hub)],
     runner: Runner,
     analysis: Annotated[GraphRunner, Depends(get_analysis_runner)],
+    reset: Annotated[GraphRunner, Depends(get_reset_runner)],
     make_context: Annotated[Callable[..., PrioritizeContext], Depends(get_prioritize_context_factory)],
     lens: Lens = None,
 ) -> Started:
@@ -175,6 +177,8 @@ async def prioritize_run(
         raise HTTPException(status_code=409, detail="a prioritize run is already running")
     if analysis.busy:
         raise HTTPException(status_code=409, detail="an analysis is running: prioritize once it is done")
+    if reset.busy:
+        raise HTTPException(status_code=409, detail="a reset is running: prioritize once it is done")
     context = make_context(llm, lens)
     try:
         context.segment_weights()  # an unknown lens is refused before any row or call

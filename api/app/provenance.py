@@ -47,7 +47,7 @@ class GeneratedBy(BaseModel):
     model: str | None  # Run.model, the full model id as stored
     run_id: int | None
     at: datetime | None  # the run's finished_at, else its started_at
-    prompts: list[str]  # "name_theme", or a stored ref such as "invest_critic v2": never a guessed version
+    prompts: list[str]  # "name_themes", or a stored ref such as "invest_critic v2": never a guessed version
 
 
 def generated_by(run: RunRow | None, prompts: Sequence[str]) -> GeneratedBy | None:
@@ -82,7 +82,7 @@ def drafting_run(runs: Sequence[RunRow], story_id: int) -> RunRow | None:
     return max(drafts, key=lambda r: r.id, default=None)
 
 
-EXTRACT_PROMPTS = ("extract_feedback",)
+EXTRACT_PROMPTS = ("read_feedback",)
 
 
 def extraction_provenance(

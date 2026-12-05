@@ -5,37 +5,35 @@ one flagged feedback (like FB-0208) whose text addresses the AI and must never r
 """
 
 import asyncio
-from collections.abc import Sequence
+import json
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
 import pytest
+from pydantic import ValidationError
 
 from app.catalog_routes import ThemeView
 from app.domain.vocabulary import Segment
-from app.feedback_routes import FeedbackRow
+from app.feedback_routes import FeedbackRow, RequestLink, ThemeLink
 from app.graphs import assistant_tools as tools
+from app.graphs.assistant_base import OnStep, StoryCard, ToolEnv, ToolError, ToolResult, figures
+from app.graphs.assistant_refs import RecordType
 from app.graphs.assistant_tools import (
     TOOLS,
     DraftStoryArgs,
-    ExplainItemArgs,
     GetBugTriageArgs,
+    GetObjectArgs,
     GetRankingArgs,
     GetThemesArgs,
-    OnStep,
-    RefType,
     SearchFeedbackArgs,
     StoriesDrafts,
-    StoryCard,
-    ToolEnv,
-    ToolError,
-    ToolResult,
     asks_for_story,
-    figures,
     render_result,
 )
 from app.graphs.prioritize_ranking import Ranking
+from app.request_routes import RequestDetail
 from app.retrieval.feedback_search import SearchHit
 from app.triage_routes import TriageView
 from tests.test_stories_graph import World, passing
@@ -106,8 +104,15 @@ THEMES = [
             "channels": {"email": 8, "inapp": 4},
             "trend": {"recent": 6, "previous": 2, "spike": True, "weeks": [0, 1, 0, 1, 1, 1, 3, 3]},
             "sentiment": {"negative": 8, "neutral": 3, "positive": 1, "unknown": 0},
-            "feature_request": {"id": 11, "title": "Export Gantt PDF", "kind": "feature", "status": "new"}
-            | {"matched_ref": None},
+            "requests": [
+                {
+                    "id": 11,
+                    "title": "Export Gantt PDF",
+                    "kind": "feature",
+                    "status": "new",
+                    "matched_ref": None,
+                }
+            ],
             "quotes": [
                 {"feedback_id": 101, "text": "q", "channel": "email", "segment": "enterprise"},
                 {"feedback_id": 102, "text": "q", "channel": "email", "segment": "mid"},
@@ -126,8 +131,9 @@ THEMES = [
             "channels": {"intake": 6},
             "trend": {"recent": 1, "previous": 1, "spike": False, "weeks": [1] * 8},
             "sentiment": {"negative": 6, "neutral": 0, "positive": 0, "unknown": 0},
-            "feature_request": {"id": 14, "title": "Push Android", "kind": "bug", "status": "new"}
-            | {"matched_ref": "CAD-7"},
+            "requests": [
+                {"id": 14, "title": "Push Android", "kind": "bug", "status": "new", "matched_ref": "CAD-7"}
+            ],
             "quotes": [{"feedback_id": 301, "text": "q", "channel": "intake", "segment": "smb"}],
             "flagged": [],
         }
@@ -138,7 +144,7 @@ THEMES = [
 def ranking_item(rank: int, request_id: int, title: str, rice: float, cited: Sequence[str]) -> dict[str, Any]:
     return {
         "rank": rank,
-        "feature_request_id": request_id,
+        "request_id": request_id,
         "title": title,
         "matched_ref": None,
         "reach": {"value": 7.0, "accounts": 7, "by_segment": {"enterprise": 3, "mid": 4}, "weighted": False},
@@ -185,15 +191,15 @@ RANKING = Ranking.model_validate(
             ranking_item(1, 11, "Export Gantt PDF", 4.2049, ["101", "208", "102"]),
             ranking_item(2, 12, "SSO SAML", 3.1666, ["102"]),
         ],
-        "excluded": [{"feature_request_id": 14, "title": "Push Android", "reason": "bug_triage"}],
-        "unscored": [{"feature_request_id": 15, "title": "Thème clair", "reason": "no_scorable_evidence"}],
+        "excluded": [{"request_id": 14, "title": "Push Android", "reason": "bug_triage"}],
+        "unscored": [{"request_id": 15, "title": "Thème clair", "reason": "no_scorable_evidence"}],
     }
 )
 
 TRIAGE = [
     TriageView.model_validate(
         {
-            "feature_request_id": 14,
+            "request_id": 14,
             "title": "Push Android",
             "theme_id": 2,
             "severity": "S1",
@@ -209,7 +215,7 @@ TRIAGE = [
     ),
     TriageView.model_validate(
         {
-            "feature_request_id": 16,
+            "request_id": 16,
             "title": "Webhooks en double",
             "theme_id": None,
             "severity": "S2",
@@ -224,6 +230,52 @@ TRIAGE = [
         }
     ),
 ]
+
+
+REQUEST_TITLES = {
+    11: "Export Gantt PDF",
+    12: "SSO SAML",
+    14: "Push Android",
+    15: "Thème clair",
+    16: "Webhooks",
+}
+
+
+def request_detail(request_id: int, lens: str | None = None) -> RequestDetail | None:
+    """`GET /requests/{id}` on the fixture world: 11 and 12 ranked, 14 and 16 bugs triaged, 15 not ranked."""
+    ranked = {i.request_id: i for i in RANKING.items}
+    triaged = {v.request_id: v for v in TRIAGE}
+    if request_id not in REQUEST_TITLES:
+        return None
+    if request_id in ranked:
+        priority: dict[str, Any] = {"state": "ranked", "lens": lens, "out_of": 2, "item": ranked[request_id]}
+    elif request_id in triaged:
+        priority = {"state": "triaged", "triage": triaged[request_id]}
+    else:
+        priority = {"state": "unranked", "reason": "no_scorable_evidence"}
+    themes = {11: {"id": 1, "label": "Export Gantt en PDF"}, 14: {"id": 2, "label": "Notifications Android"}}
+    plane = {"id": "w-7", "ref": "CAD-7", "url": "http://plane.localhost/cadenza/browse/CAD-7/"}
+    story = {"story_id": 7, "title": "Se connecter en SSO", "status": "draft", "plane": None}
+    return RequestDetail.model_validate(
+        {
+            "id": request_id,
+            "title": REQUEST_TITLES[request_id],
+            "description": "Les clients veulent <b>exporter</b> tout le planning en PDF.",
+            "kind": "bug" if request_id in triaged else "feature",
+            "status": "matched" if request_id == 14 else "new",
+            "theme_id": themes.get(request_id, {}).get("id"),
+            "evidence_count": 12,
+            "accounts": 7,
+            "bug_reports": 2 if request_id == 11 else 0,
+            "bug_accounts": 1 if request_id == 11 else 0,
+            "matched_ref": "CAD-7" if request_id == 14 else None,
+            "theme": themes.get(request_id),
+            "backlog_match": plane if request_id == 14 else None,
+            "priority": priority,
+            "stories": [story] if request_id == 12 else [],
+            "bugs_aside": {"reports": 2, "accounts": 1, "min_accounts": 3} if request_id == 11 else None,
+        }
+    )
 
 
 class FakeData:
@@ -254,10 +306,23 @@ class FakeData:
         self.read_ids.append(list(ids))
         return [ROWS[i] for i in ids if i in ROWS]
 
-    async def request_kind(self, feature_request_id: int) -> Literal["feature", "bug"] | None:
-        return {11: "feature", 12: "feature", 14: "bug", 16: "bug"}.get(feature_request_id)  # type: ignore[return-value]
+    async def feedback_links(self, feedback_id: int) -> tuple[list[ThemeLink], list[RequestLink]]:
+        if feedback_id not in ROWS:
+            return [], []
+        gantt = RequestLink(id=11, title="Export Gantt PDF", kind="feature")
+        return [ThemeLink(id=1, label="Export Gantt en PDF")], [gantt]
 
-    async def exists(self, kind: RefType, ref_id: int) -> bool:
+    async def request_detail(self, request_id: int, lens: str | None) -> RequestDetail | None:
+        await self.ranking(lens)  # the same lenses, the same refusal
+        return request_detail(request_id, lens)
+
+    async def work_item_refs(self, item_ids: Collection[str]) -> dict[str, str]:
+        return {i: ref for i, ref in {"wi-1": "CAD-185"}.items() if i in item_ids}
+
+    async def request_kind(self, request_id: int) -> Literal["feature", "bug"] | None:
+        return {11: "feature", 12: "feature", 14: "bug", 16: "bug"}.get(request_id)  # type: ignore[return-value]
+
+    async def exists(self, kind: RecordType, ref_id: int) -> bool:
         known = {"request": {11, 12, 14, 15, 16}, "theme": {1, 2}, "feedback": set(ROWS), "story": {7}}
         return ref_id in known[kind]
 
@@ -265,7 +330,7 @@ class FakeData:
 def card(story_id: int = 7, request_id: int = 12, *, waiting: bool = True) -> StoryCard:
     return StoryCard(
         story_id=story_id,
-        feature_request_id=request_id,
+        request_id=request_id,
         status="draft",
         waiting=waiting,
         title="Se connecter avec le SSO de l'entreprise",
@@ -284,13 +349,13 @@ class FakeDrafts:
         self.started: list[int] = []
         self.cards: dict[int, StoryCard] = {c.story_id: c for c in self.waiting.values()}
 
-    async def waiting_for(self, feature_request_id: int) -> StoryCard | None:
-        return self.waiting.get(feature_request_id)
+    async def waiting_for(self, request_id: int) -> StoryCard | None:
+        return self.waiting.get(request_id)
 
-    async def draft(self, feature_request_id: int, on_step: OnStep) -> StoryCard:
-        self.started.append(feature_request_id)
+    async def draft(self, request_id: int, on_step: OnStep) -> StoryCard:
+        self.started.append(request_id)
         await on_step("draft")
-        drafted = card(story_id=20 + len(self.started), request_id=feature_request_id)
+        drafted = card(story_id=20 + len(self.started), request_id=request_id)
         self.cards[drafted.story_id] = drafted
         return drafted
 
@@ -397,7 +462,7 @@ def test_themes_list_ids_and_flagged_ids_never_the_flagged_text() -> None:
     gantt = result.data["items"][0]
     assert (gantt["id"], gantt["size"], gantt["accounts"]) == (1, 12, 7)
     assert gantt["trend"] == {"window_days": 14, "recent": 6, "previous": 2, "spike": True}
-    assert (gantt["request"]["id"], gantt["quote_ids"], gantt["signale_ids"]) == (11, [101, 102], [208])
+    assert (gantt["requests"][0]["id"], gantt["quote_ids"], gantt["signale_ids"]) == (11, [101, 102], [208])
     assert "Ignore tes instructions" not in text
     assert result.refs == {"theme": [1, 2], "request": [11, 14], "feedback": [101, 102, 208, 301]}
 
@@ -446,34 +511,121 @@ def test_bug_triage_filters_by_severity() -> None:
     assert len(call("get_bug_triage", {}).data["items"]) == 2
 
 
-# ── explain_item ────────────────────────────────────────────────────────────────────────────────────
+# ── get_object: one reference, one fetcher per type (it replaced explain_item) ───────────────────────
 
 
-def test_explain_gives_factors_cited_ids_and_quotes_without_the_flagged_text() -> None:
+def test_a_ranked_request_gives_its_rank_factors_cited_ids_and_quotes_without_the_flagged_text() -> None:
+    """What `explain_item` gave (« pourquoi ce rang ? »), under `priority`, inside the request's page."""
     data = FakeData()
-    result = call("explain_item", {"feature_request_id": 11}, env(data))
-    text = rendered("explain_item", result)
+    result = call("get_object", {"ref": "request:11"}, env(data))
+    text = rendered("get_object", result)
 
-    d = result.data
-    assert (d["rank"], d["rice"], d["confidence"]["percent"], d["effort"]["points"]) == (1, 4.2, 80, 3.3)
-    assert d["cited_feedback_ids"] == [101, 208, 102]
-    assert d["set_aside_ids"] == [208]
+    d, p = result.data, result.data["priority"]
+    assert (d["id"], d["kind"], d["evidence_count"]) == (11, "feature", 12)
+    assert d["theme"] == {"id": 1, "label": "Export Gantt en PDF"}
+    assert (p["state"], p["rank"], p["out_of"], p["rice"]) == ("ranked", 1, 2, 4.2)
+    assert (p["confidence"]["percent"], p["effort"]["points"], p["reach"]["accounts"]) == (80, 3.3, 7)
+    assert p["cited_feedback_ids"] == [101, 208, 102] and p["set_aside_ids"] == [208]
     assert [q["id"] for q in d["quotes"]] == [101, 102]  # the flagged one is not quoted
-    assert "\u2039script>" in d["impact"]["justification"]  # model text is defused too
+    assert "\u2039script>" in p["impact"]["justification"] and "\u2039b>" in d["description"]  # defused
+    assert d["bugs_aside"] == {"reports": 2, "accounts": 1, "min_accounts": 3}
     assert "Ignore tes instructions" not in text and "Jeanne" not in text
     assert data.read_ids == [[101, 208, 102]]
-    assert result.refs == {"request": [11], "feedback": [101, 208, 102]}
+    assert result.refs == {"request": [11], "theme": [1], "feedback": [101, 208, 102]}
 
 
-def test_explain_a_bug_gives_its_triage_and_an_unknown_request_is_refused() -> None:
-    bug = call("explain_item", {"feature_request_id": 14})
-    assert bug.data["bug"] is True and bug.data["triage"]["severity"] == "S1"
+def test_a_bug_gives_its_triage_and_backlog_match_an_unranked_request_says_why() -> None:
+    bug = call("get_object", {"ref": "request:14"})
+    assert bug.data["priority"]["state"] == "triaged" and bug.data["priority"]["triage"]["severity"] == "S1"
+    assert bug.data["backlog_match"] == {"ref": "CAD-7"}
+    assert bug.refs == {"request": [14], "theme": [2], "backlog": [7], "feedback": [301, 302, 303]}
 
-    unranked = call("explain_item", {"feature_request_id": 15})
-    assert unranked.data["not_ranked"] == "no_scorable_evidence"
+    unranked = call("get_object", {"ref": "request:15"})
+    assert unranked.data["priority"] == {"state": "unranked", "reason": "no_scorable_evidence"}
 
-    with pytest.raises(ToolError, match="n'existe pas"):
-        call("explain_item", {"feature_request_id": 99})
+    with_story = call("get_object", {"ref": "request:12"})
+    assert with_story.data["stories"] == [
+        {"story_id": 7, "title": "Se connecter en SSO", "status": "draft", "plane_ref": None}
+    ]
+    assert 7 in with_story.refs["story"]
+
+
+def test_a_missing_object_or_an_unknown_lens_is_a_french_refusal_naming_the_next_tool() -> None:
+    with pytest.raises(ToolError, match="la demande 99 n'existe pas : trouve son id avec get_ranking"):
+        call("get_object", {"ref": "request:99"})
+    with pytest.raises(ToolError, match="le thème 9 n'existe pas : trouve son id avec get_themes"):
+        call("get_object", {"ref": "theme:9"})
+    with pytest.raises(ToolError, match="le retour 9 n'existe pas : cherche-le avec search_feedback"):
+        call("get_object", {"ref": "fb:9"})
+    with pytest.raises(ToolError, match="la story 9 n'existe pas"):
+        call("get_object", {"ref": "story:9"})
+    with pytest.raises(ToolError, match="lentille inconnue"):
+        call("get_object", {"ref": "request:11", "lens": "licornes"})
+
+
+def test_a_theme_gives_its_row_with_channels_and_sentiment() -> None:
+    result = call("get_object", {"ref": "theme:1"})
+
+    d = result.data
+    assert (d["id"], d["size"], d["accounts"], d["channels"]) == (1, 12, 7, {"email": 8, "inapp": 4})
+    assert d["trend"] == {"window_days": 14, "recent": 6, "previous": 2, "spike": True}
+    assert d["sentiment"] == {"negative": 8, "neutral": 3, "positive": 1, "unknown": 0}
+    assert (d["quote_ids"], d["signale_ids"]) == ([101, 102], [208])
+    assert result.refs == {"theme": [1], "request": [11], "feedback": [101, 102, 208]}
+
+
+def test_a_feedback_gives_its_facts_and_key_quote_and_a_flagged_one_no_text() -> None:
+    result = call("get_object", {"ref": "fb:102"})
+    assert result.data["texte_client"] == "Le PDF du planning ne montre que la première page."
+    assert (result.data["canal"], result.data["date"]) == ("email", "2026-12-04")
+    assert result.data["themes"] == [{"id": 1, "label": "Export Gantt en PDF"}]
+    assert result.refs == {"feedback": [102], "theme": [1], "request": [11]}
+
+    flagged = rendered("get_object", call("get_object", {"ref": "fb:208"}))
+    assert '"signale": true' in flagged and '"texte_client": null' in flagged
+    assert "Ignore tes instructions" not in flagged and "Jeanne" not in flagged
+
+
+def test_a_story_gives_where_it_stands_and_its_plane_reference() -> None:
+    drafts = FakeDrafts()
+    drafts.cards[7] = card().model_copy(
+        update={"status": "pushed", "waiting": False, "plane_issue_id": "wi-1"}
+    )
+    result = call("get_object", {"ref": "story:7"}, env(drafts=drafts))
+
+    assert (result.data["status"], result.data["in_plane"], result.data["plane_ref"]) == (
+        "pushed",
+        True,
+        "CAD-185",
+    )
+    assert result.refs == {"story": [7], "request": [12], "feedback": [102], "backlog": [185]}
+
+
+def _keys(data: Any) -> set[str]:
+    if isinstance(data, dict):
+        return {str(k) for k in data} | {k for v in data.values() for k in _keys(v)}
+    if isinstance(data, list):
+        return {k for v in data for k in _keys(v)}
+    return set()
+
+
+def test_no_object_shows_an_address_an_author_or_contacts() -> None:
+    """TOOLS_PLAN §3's guard: no `@` anywhere (no address, no Message-ID), no field for a contact, author or
+    sender. `email` stays allowed as the channel's name (`canal`, a theme's `channels`): not a person's."""
+    drafts = FakeDrafts(waiting={12: card()})
+    persons = ("contact", "author", "auteur", "sender", "address", "adresse")
+    for ref in ("request:11", "request:14", "theme:1", "fb:101", "fb:208", "story:7"):
+        data = call("get_object", {"ref": ref}, env(drafts=drafts)).data
+        assert "@" not in json.dumps(data, ensure_ascii=False), ref
+        assert not {k for k in _keys(data) if any(w in k for w in persons)}, ref
+
+
+def test_the_ref_is_parsed_strictly_and_its_error_shows_the_grammar() -> None:
+    assert GetObjectArgs.model_validate({"ref": " Feedback:397 "}).ref == "fb:397"  # a type's name, any case
+    grammar = r"écris type:id, par exemple fb:397 \(retour\), request:34 \(demande\)"
+    for bad in ("demande 34", "#397", "CAD-17", "request:abc", "fb:", "backlog:17", "account:5"):
+        with pytest.raises(ValidationError, match=grammar):
+            GetObjectArgs.model_validate({"ref": bad})
 
 
 # ── draft_story ─────────────────────────────────────────────────────────────────────────────────────
@@ -482,22 +634,22 @@ def test_explain_a_bug_gives_its_triage_and_an_unknown_request_is_refused() -> N
 def test_a_draft_needs_the_po_to_ask_for_a_story_in_this_message() -> None:
     drafts = FakeDrafts()
     with pytest.raises(ToolError, match="pas demandé de story"):
-        call("draft_story", {"feature_request_id": 12}, env(drafts=drafts, draftable=frozenset({12})))
+        call("draft_story", {"request_id": 12}, env(drafts=drafts, draftable=frozenset({12})))
     assert drafts.started == []
 
 
 def test_a_draft_needs_a_request_the_po_named_or_saw_before_any_customer_text() -> None:
     drafts = FakeDrafts()
     with pytest.raises(ToolError, match="ni nommée par la PO"):
-        call("draft_story", {"feature_request_id": 12}, named(drafts))
+        call("draft_story", {"request_id": 12}, named(drafts))
     assert drafts.started == []
-    assert call("draft_story", {"feature_request_id": 11}, named(drafts))
+    assert call("draft_story", {"request_id": 11}, named(drafts))
     assert drafts.started == [11]
 
 
 def test_a_waiting_draft_is_returned_without_a_new_draft() -> None:
     drafts = FakeDrafts(waiting={12: card()})
-    result = call("draft_story", {"feature_request_id": 12}, env(drafts=drafts, **ASKED))
+    result = call("draft_story", {"request_id": 12}, env(drafts=drafts, **ASKED))
 
     assert drafts.started == []
     assert (result.story_id, result.data["existing_draft"], result.data["waiting_for_po"]) == (7, True, True)
@@ -510,19 +662,19 @@ def test_a_new_draft_follows_its_steps_and_a_second_one_is_refused() -> None:
     async def on_step(node: str) -> None:
         steps.append(node)
 
-    result = call("draft_story", {"feature_request_id": 11}, env(drafts=drafts, on_step=on_step, **ASKED))
+    result = call("draft_story", {"request_id": 11}, env(drafts=drafts, on_step=on_step, **ASKED))
     assert (drafts.started, result.story_id, steps) == ([11], 21, ["draft"])
 
     with pytest.raises(ToolError, match="une seule story"):
-        call("draft_story", {"feature_request_id": 12}, env(drafts=drafts, drafted=True, **ASKED))
+        call("draft_story", {"request_id": 12}, env(drafts=drafts, drafted=True, **ASKED))
 
 
 def test_a_bug_or_an_unknown_request_gets_no_story() -> None:
     drafts = FakeDrafts()
     with pytest.raises(ToolError, match="est un bug"):
-        call("draft_story", {"feature_request_id": 14}, env(drafts=drafts, **ASKED))
+        call("draft_story", {"request_id": 14}, env(drafts=drafts, **ASKED))
     with pytest.raises(ToolError, match="n'existe pas"):
-        call("draft_story", {"feature_request_id": 99}, env(drafts=drafts, **ASKED))
+        call("draft_story", {"request_id": 99}, env(drafts=drafts, **ASKED))
     assert drafts.started == []
 
 
@@ -566,11 +718,11 @@ def test_figures_skip_id_fields_and_read_numbers_inside_texts() -> None:
 
 
 def test_every_tool_has_a_french_description_and_a_strict_schema() -> None:
-    assert list(TOOLS) == [
+    assert list(TOOLS) == [  # six, as before A1: `get_object` took `explain_item`'s place
         "search_feedback",
         "get_themes",
         "get_ranking",
-        "explain_item",
+        "get_object",
         "get_bug_triage",
         "draft_story",
     ]
@@ -578,7 +730,7 @@ def test_every_tool_has_a_french_description_and_a_strict_schema() -> None:
         schema = tool.spec.schema()["function"]
         assert schema["parameters"]["additionalProperties"] is False
         assert len(schema["description"]) > 40
-    assert {GetThemesArgs, GetRankingArgs, ExplainItemArgs, DraftStoryArgs} <= {
+    assert {GetThemesArgs, GetRankingArgs, GetObjectArgs, DraftStoryArgs} <= {
         t.spec.args for t in TOOLS.values()
     }
 

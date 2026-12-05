@@ -1,6 +1,6 @@
 """What the `stories` graph reads and writes in Postgres (T6.4), behind a Protocol the tests fake.
 
-- `request`: a feature request (T4.4) as the draft step reads it: its title, its description, its theme's user
+- `request`: a request (T4.4) as the draft step reads it: its title, its description, its theme's user
   problem, and its evidence, the members closest to the theme's centroid first (no theme: in id order), each
   with its channel, its account's segment and its `suspicious_instruction` flag (the draft never shows those).
   It also says whether the request is mostly bugs: a bug goes to severity triage, never into a story.
@@ -20,7 +20,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import runs
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, Run, Story, Theme
+from app.db.models import Account, CustomerRequest, Evidence, Feedback, Run, Story, Theme
 from app.domain.estimation import Estimate
 from app.domain.invest import InvestVerdict
 from app.domain.story import UserStory
@@ -31,16 +31,16 @@ GRAPH_NAME = "stories"
 Status = Literal["draft", "approved", "pushed", "rejected"]
 
 
-class FeatureNotFound(LookupError):
+class RequestNotFound(LookupError):
     pass
 
 
-class FeatureForStory(BaseModel):
-    """A feature request ready to draft from, and whether it is a bug cluster (no story)."""
+class RequestForStory(BaseModel):
+    """A request ready to draft from, and whether it is a bug cluster (no story)."""
 
     model_config = ConfigDict(frozen=True)
 
-    feature_request_id: int
+    request_id: int
     request: StoryRequest
     bugs: bool
 
@@ -58,7 +58,7 @@ class StoryRecord(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: int
-    feature_request_id: int
+    request_id: int
     thread_id: str
     status: Status
     story: UserStory
@@ -74,12 +74,13 @@ class StoryRow(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: int
-    feature_request_id: int
+    request_id: int
     thread_id: str
     title: str
     status: Status
     points: int | None
     invest_passed: bool | None  # None: no verdict (failed, or drafted before T6.2)
+    plane_issue_id: str | None = None  # the work item it was pushed as (TU.3: the request page links it)
 
 
 def invest_passed(invest: dict[str, Any] | None) -> bool | None:
@@ -95,9 +96,9 @@ def mostly_bugs(kinds: list[str | None]) -> bool:
 
 
 class StoriesStore(Protocol):
-    async def request(self, feature_request_id: int) -> FeatureForStory: ...
+    async def request(self, request_id: int) -> RequestForStory: ...
 
-    async def create_story(self, feature_request_id: int, thread_id: str, story: UserStory) -> int: ...
+    async def create_story(self, request_id: int, thread_id: str, story: UserStory) -> int: ...
 
     async def update_story(
         self,
@@ -117,8 +118,10 @@ class StoriesStore(Protocol):
 
     async def get_story(self, story_id: int) -> StoryRecord | None: ...
 
-    async def list_stories(self, status: Status | None = None) -> list[StoryRow]:
-        """Stories with a thread, newest first, optionally of one status."""
+    async def list_stories(
+        self, status: Status | None = None, request_id: int | None = None
+    ) -> list[StoryRow]:
+        """Stories with a thread, newest first, optionally of one status and/or of one request."""
         ...
 
     async def start_run(self, provider: str, model: str) -> int: ...
@@ -134,12 +137,12 @@ class SqlStoriesStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def request(self, feature_request_id: int) -> FeatureForStory:
+    async def request(self, request_id: int) -> RequestForStory:
         async with self._sessions() as session:
-            feature = await session.get(FeatureRequest, feature_request_id)
-            if feature is None:
-                raise FeatureNotFound(f"feature request {feature_request_id} does not exist")
-            theme = await session.get(Theme, feature.theme_id) if feature.theme_id is not None else None
+            row = await session.get(CustomerRequest, request_id)
+            if row is None:
+                raise RequestNotFound(f"request {request_id} does not exist")
+            theme = await session.get(Theme, row.theme_id) if row.theme_id is not None else None
             query = (
                 select(
                     Feedback.id,
@@ -151,7 +154,7 @@ class SqlStoriesStore:
                 )
                 .join(Evidence, Evidence.feedback_id == Feedback.id)
                 .outerjoin(Account, Account.id == Feedback.account_id)
-                .where(Evidence.feature_request_id == feature_request_id)
+                .where(Evidence.request_id == request_id)
             )
             if theme is not None:
                 query = query.order_by(Feedback.embedding.cosine_distance(theme.centroid), Feedback.id)
@@ -159,7 +162,7 @@ class SqlStoriesStore:
                 query = query.order_by(Feedback.id)
             rows = (await session.execute(query)).all()
         if not rows:
-            raise FeatureNotFound(f"feature request {feature_request_id} has no evidence")
+            raise RequestNotFound(f"request {request_id} has no evidence")
         evidence = tuple(
             StoryEvidence.model_validate(  # channel and segment validated against the vocabulary
                 {"id": str(i), "channel": c, "segment": s, "text": t, "suspicious": bool(flag)}
@@ -167,21 +170,21 @@ class SqlStoriesStore:
             for i, c, s, t, flag, _ in rows
         )
         request = StoryRequest(
-            title=feature.title,
-            description=feature.description,
+            title=row.title,
+            description=row.description,
             user_problem=theme.user_problem if theme is not None else "",
             evidence=evidence,
         )
-        return FeatureForStory(
-            feature_request_id=feature_request_id,
+        return RequestForStory(
+            request_id=request_id,
             request=request,
             bugs=mostly_bugs([kind for *_, kind in rows]),
         )
 
-    async def create_story(self, feature_request_id: int, thread_id: str, story: UserStory) -> int:
+    async def create_story(self, request_id: int, thread_id: str, story: UserStory) -> int:
         async with self._sessions() as session, session.begin():
             row = Story(
-                feature_request_id=feature_request_id,
+                request_id=request_id,
                 payload=story.model_dump(mode="json"),
                 thread_id=thread_id,
             )
@@ -228,7 +231,7 @@ class SqlStoriesStore:
             return StoryRecord.model_validate(  # the JSONB columns validated back into their models
                 {
                     "id": row.id,
-                    "feature_request_id": row.feature_request_id,
+                    "request_id": row.request_id,
                     "thread_id": row.thread_id,
                     "status": row.status.value,
                     "story": row.payload,
@@ -239,21 +242,26 @@ class SqlStoriesStore:
                 }
             )
 
-    async def list_stories(self, status: Status | None = None) -> list[StoryRow]:
+    async def list_stories(
+        self, status: Status | None = None, request_id: int | None = None
+    ) -> list[StoryRow]:
         query = select(Story).where(Story.thread_id.is_not(None)).order_by(Story.id.desc())
         if status is not None:
             query = query.where(Story.status == status)
+        if request_id is not None:
+            query = query.where(Story.request_id == request_id)
         async with self._sessions() as session:
             rows = (await session.execute(query)).scalars().all()
         return [
             StoryRow(
                 id=row.id,
-                feature_request_id=row.feature_request_id,
+                request_id=row.request_id,
                 thread_id=row.thread_id or "",
                 title=str(row.payload.get("title", "")),
                 status=row.status.value,
                 points=row.points,
                 invest_passed=invest_passed(row.invest),
+                plane_issue_id=row.plane_issue_id,
             )
             for row in rows
         ]

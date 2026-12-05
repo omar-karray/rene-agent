@@ -10,7 +10,8 @@ should wait.
 The runners are one per graph and per API process (`lru_cache`). They live here rather than in their route
 modules because the routes check each other's: prioritize refuses to start while an analysis runs, and
 analysis while a prioritize run goes on (one local model; an analysis changes the requests being judged);
-ingest and seed refuse to start while the other runs (ingest would read half-seeded channels).
+ingest and seed refuse to start while the other runs (ingest would read half-seeded channels); the console's
+reset (TC.9) starts only when no runner is busy, and analysis and prioritize refuse to start while it runs.
 A runner's `run_id` and `busy` answer `GET /prioritize/run` (`RunStatus`), so a screen reloaded mid-run
 follows its run again.
 
@@ -19,7 +20,7 @@ Nothing here imports a graph: each route hands `launch` the call that runs its g
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from functools import lru_cache
 from typing import Any
 
@@ -106,3 +107,34 @@ def get_prioritize_runner() -> GraphRunner:
 @lru_cache
 def get_seed_runner() -> GraphRunner:
     return GraphRunner("seed")
+
+
+@lru_cache
+def get_reset_runner() -> GraphRunner:
+    """The console's « Reset analysis » (TC.9): it clears what analysis and prioritize write, so neither
+    starts while it runs, and it starts only when nothing else runs (`console_reset`)."""
+    return GraphRunner("reset")
+
+
+@lru_cache
+def get_knowledge_runner() -> GraphRunner:
+    """The knowledge index's rebuild (ADR-052), from the console or at API start-up: it starts only when
+    nothing else runs (`console_knowledge`); it writes only its own table, so nothing else waits for it."""
+    return GraphRunner("knowledge")
+
+
+def busy_graph(runners: Iterable[GraphRunner]) -> str | None:
+    """The graph of the first runner with a run going on, or None when all are idle."""
+    return next((r.graph for r in runners if r.busy), None)
+
+
+def pipeline_runners() -> tuple[GraphRunner, ...]:
+    """Every runner of this process, in the console's pipeline order: what a run that waits for all checks."""
+    return (
+        get_seed_runner(),
+        get_ingest_runner(),
+        get_knowledge_runner(),
+        get_reset_runner(),
+        get_analysis_runner(),
+        get_prioritize_runner(),
+    )

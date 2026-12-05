@@ -4,7 +4,8 @@
   minutes of model calls, longer than any HTTP request should wait. One analysis at a time per process
   (409 otherwise): the local model takes one request at a time anyway, and two runs would cluster the same
   residual twice. Refused too (409) while a prioritize run goes on: both use the one local model, and an
-  analysis changes the requests being judged (the same rule as `/prioritize/run`, the other way round).
+  analysis changes the requests being judged (the same rule as `/prioritize/run`, the other way round); and
+  while the console's reset (TC.9) clears what an analysis writes.
 - `GET /analysis/run` names the last analysis run and whether it still runs (`RunStatus`), like
   `GET /prioritize/run`: Insights shows its run panel for a run it did not start.
 - `GET /runs/{id}/trace` streams the run's events (server-sent events), from the first: a tab opened late
@@ -30,6 +31,7 @@ from app.graph_runs import (
     Started,
     get_analysis_runner,
     get_prioritize_runner,
+    get_reset_runner,
     get_trace_hub,
 )
 from app.graphs.analyze import AnalyzeContext, analyze_context, run_analyze
@@ -55,6 +57,7 @@ async def analysis_run(
     hub: Hub,
     runner: Annotated[GraphRunner, Depends(get_analysis_runner)],
     prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
+    reset: Annotated[GraphRunner, Depends(get_reset_runner)],
     make_context: Annotated[Callable[..., AnalyzeContext], Depends(get_context_factory)],
 ) -> Started:
     """Starts `analyze` on the active provider; follow it at `GET /runs/{run_id}/trace`."""
@@ -62,6 +65,8 @@ async def analysis_run(
         raise HTTPException(status_code=409, detail="an analysis is already running")
     if prioritize.busy:
         raise HTTPException(status_code=409, detail="a prioritize run is running: analyze once it is done")
+    if reset.busy:
+        raise HTTPException(status_code=409, detail="a reset is running: analyze once it is done")
     context = make_context(llm)
     return Started(
         run_id=await runner.launch(lambda on_started: run_analyze(context, trace=hub, on_started=on_started))

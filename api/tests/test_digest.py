@@ -47,7 +47,7 @@ def news(**overrides: Any) -> Any:
         ThemeFacts(
             theme_id=1,
             label="Gantt & PDF",
-            feature_request_id=1,
+            request_id=1,
             dates=(AT - timedelta(days=30), AT),
             recent=23,
             previous=9,
@@ -56,7 +56,7 @@ def news(**overrides: Any) -> Any:
     ]
     bugs = [
         BugFacts(
-            feature_request_id=2,
+            request_id=2,
             title="Push Android",
             theme_id=None,
             severity="S1",
@@ -84,7 +84,13 @@ def test_the_text_says_what_home_says() -> None:
     assert "- [S1] Push Android : 6 comptes touchés, premier signalement le 13 nov. 2026" in digest.text
     assert "- Aucun nouveau thème." in digest.text
     assert "Aucune analyse pour l'instant." in digest.text
-    assert "Insights : http://copilot.localhost/insights" in digest.text
+    # TU.7: each page at its own address, no redirect on the way
+    assert "Analyse : http://copilot.localhost/analyse" in digest.text
+    assert "Demandes : http://copilot.localhost/demandes" in digest.text
+    assert "Priorisation : http://copilot.localhost/priorisation" in digest.text
+    assert "Bugs S1 et S2 : http://copilot.localhost/priorisation?tab=bugs" in digest.text
+    assert "User stories : http://copilot.localhost/stories" in digest.text
+    assert "/insights" not in digest.text and "/themes" not in digest.text
 
 
 def test_the_html_escapes_titles() -> None:
@@ -97,7 +103,7 @@ def test_the_subject_holds_no_generated_text() -> None:
     hostile = ThemeFacts(
         theme_id=9,
         label="Nouveau\r\nBcc: tous@example.com",
-        feature_request_id=None,
+        request_id=None,
         dates=(AT,),
         recent=1,
         previous=0,

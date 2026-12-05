@@ -258,7 +258,14 @@ async def test_each_run_is_recorded_with_its_stats(sources: Sources) -> None:
     run = sources.store.runs[report.run_id]
     assert (run["graph"], run["finished"]) == ("ingest", True)  # times: the database's now(), app/db/runs.py
     steps = {s["node"]: s for s in run["stats"]["steps"]}  # the recorder (TC.3)
-    assert set(steps) == {*FETCHES, "normalize", "dedupe", "upsert", "attribute_relayed", "archive_raw"}
+    assert set(steps) == {
+        *FETCHES,
+        "normalize_messages",
+        "drop_duplicates",
+        "save_feedback",
+        "attribute_relayed",
+        "archive_payloads",
+    }
     assert all(s["runs"] == 1 and s["llm_calls"] == 0 for s in steps.values())  # no model in ingest
     assert run["stats"]["channels"]["email"] == {
         "fetched": EMAILS,
@@ -421,12 +428,12 @@ def test_the_four_fetches_start_together_and_join_before_normalize() -> None:
     edges = {(e.source, e.target) for e in GRAPH.get_graph().edges}
 
     assert {target for source, target in edges if source == "__start__"} == set(FETCHES)
-    assert {source for source, target in edges if target == "normalize"} == set(FETCHES)
+    assert {source for source, target in edges if target == "normalize_messages"} == set(FETCHES)
     assert {
-        ("normalize", "dedupe"),
-        ("dedupe", "upsert"),
-        ("upsert", "attribute_relayed"),
-        ("attribute_relayed", "archive_raw"),
+        ("normalize_messages", "drop_duplicates"),
+        ("drop_duplicates", "save_feedback"),
+        ("save_feedback", "attribute_relayed"),
+        ("attribute_relayed", "archive_payloads"),
     } <= edges
 
 

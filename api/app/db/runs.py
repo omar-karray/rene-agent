@@ -24,10 +24,12 @@ async def start_run(
     graph: str,
     provider: str | None = None,
     model: str | None = None,
+    stats: dict[str, Any] | None = None,
 ) -> int:
-    """Open a run row (`started_at` is the column's `now()` default) and return its id."""
+    """Open a run row (`started_at` is the column's `now()` default) and return its id. `stats`: what is
+    known from the start (an assistant turn's thread), replaced by the run's stats when it finishes."""
     async with sessions() as session, session.begin():
-        run = Run(graph=graph, provider=provider, model=model)
+        run = Run(graph=graph, provider=provider, model=model, stats=stats or {})
         session.add(run)
         await session.flush()
         return run.id

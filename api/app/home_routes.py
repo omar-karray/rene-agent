@@ -31,7 +31,7 @@ from app.connectors.smtp import MailSender, SmtpError, SmtpSender
 from app.core.settings import Settings, get_settings
 from app.db.models import (
     Account,
-    FeatureRequest,
+    CustomerRequest,
     Feedback,
     RequestKind,
     Run,
@@ -129,7 +129,7 @@ class SqlHomeReader:
                 select(func.count()).select_from(Score).where(*agent, Score.run_id == scored)
             )
             themes = await session.scalar(select(func.count()).select_from(Theme))
-            kinds = await _counts(session, FeatureRequest.kind)
+            kinds = await _counts(session, CustomerRequest.kind)
             statuses = await _counts(session, Story.status)
         return LastRuns(
             analysis=_stamp(analysis),
@@ -182,7 +182,7 @@ async def collect_news(
         raise HTTPException(status_code=422, detail="ts needs an offset, e.g. 2026-11-27T09:00:00+01:00")
     members = await catalog.members()
     themes = build_themes(
-        await catalog.themes(), members, await catalog.features(), at, scoring_rules.confidence.neutral_band
+        await catalog.themes(), members, await catalog.requests(), at, scoring_rules.confidence.neutral_band
     )
     dates: dict[int, dict[int, datetime]] = defaultdict(dict)  # theme → distinct feedback → date
     for m in members:
@@ -191,7 +191,7 @@ async def collect_news(
         ThemeFacts(
             theme_id=t.id,
             label=t.label,
-            feature_request_id=t.feature_request.id if t.feature_request else None,
+            request_id=t.requests[0].id if t.requests else None,
             dates=tuple(dates[t.id].values()),
             recent=t.trend.recent,
             previous=t.trend.previous,
@@ -200,15 +200,15 @@ async def collect_news(
         for t in themes
     ]
     reports = await triage.reports()
-    report_dates = {(r.feature_request_id, r.feedback_id): r.received_at for r in reports}
+    report_dates = {(r.request_id, r.feedback_id): r.received_at for r in reports}
     bug_facts = [
         BugFacts(
-            feature_request_id=b.feature_request_id,
+            request_id=b.request_id,
             title=b.title,
             theme_id=b.theme_id,
             severity=b.severity,
             accounts=b.large.accounts,
-            report_dates=tuple(report_dates[(b.feature_request_id, f)] for f in b.reports),
+            report_dates=tuple(report_dates[(b.request_id, f)] for f in b.reports),
         )
         for b in build_triage(await triage.bugs(), reports, triage_rules, at)
     ]

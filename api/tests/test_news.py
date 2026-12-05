@@ -88,7 +88,7 @@ def theme(theme_id: int, dates: list[datetime], **fields: object) -> ThemeFacts:
     values: dict[str, object] = {
         "theme_id": theme_id,
         "label": f"Thème {theme_id}",
-        "feature_request_id": None,
+        "request_id": None,
         "dates": tuple(dates),
         "recent": 0,
         "previous": 0,
@@ -99,7 +99,7 @@ def theme(theme_id: int, dates: list[datetime], **fields: object) -> ThemeFacts:
 
 def bug(request: int, severity: str, dates: list[datetime], **fields: object) -> BugFacts:
     values: dict[str, object] = {
-        "feature_request_id": request,
+        "request_id": request,
         "title": f"Bug {request}",
         "theme_id": None,
         "severity": severity,
@@ -144,7 +144,7 @@ def test_only_s1_and_s2_bugs_are_listed_in_triage_order_with_their_first_report(
 
     news = build_news([], [], bugs, NO_RUNS, since=SINCE, at=AT)
 
-    assert [(b.feature_request_id, b.severity, b.new, b.new_reports) for b in news.bugs] == [
+    assert [(b.request_id, b.severity, b.new, b.new_reports) for b in news.bugs] == [
         (4, "S1", False, 2),
         (5, "S2", True, 1),
     ]

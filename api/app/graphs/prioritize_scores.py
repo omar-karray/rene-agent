@@ -11,7 +11,7 @@ from typing import Protocol
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import FeatureRequest, Framework, Run, Score, ScoreSource
+from app.db.models import CustomerRequest, Framework, Run, Score, ScoreSource
 from app.domain.scoring import FeatureScore
 from app.graphs.prioritize_ranking import Judgment, Override, RunInfo
 
@@ -32,9 +32,9 @@ class ScoresStore(Protocol):
 
     async def overrides(self) -> dict[int, Override]: ...
 
-    async def save_override(self, feature_request_id: int, override: Override) -> None: ...
+    async def save_override(self, request_id: int, override: Override) -> None: ...
 
-    async def request_kind(self, feature_request_id: int) -> str | None:
+    async def request_kind(self, request_id: int) -> str | None:
         """`feature` or `bug`; None when there is no such request."""
         ...
 
@@ -56,7 +56,7 @@ class SqlScores:
                 score = scores[rid]
                 session.add(
                     Score(
-                        feature_request_id=rid,
+                        request_id=rid,
                         framework=Framework.RICE,
                         reach=score.reach.value,
                         impact=score.impact.value,
@@ -86,7 +86,7 @@ class SqlScores:
             run = await session.get(Run, run_id)
             rows = (
                 await session.execute(
-                    select(Score.feature_request_id, Score.details).where(
+                    select(Score.request_id, Score.details).where(
                         Score.run_id == run_id, Score.source == ScoreSource.AGENT
                     )
                 )
@@ -104,20 +104,20 @@ class SqlScores:
 
     async def overrides(self) -> dict[int, Override]:
         query = (
-            select(Score.feature_request_id, Score.details)
+            select(Score.request_id, Score.details)
             .where(Score.source == ScoreSource.PO)
-            .order_by(Score.feature_request_id, Score.created_at.desc(), Score.id.desc())
-            .distinct(Score.feature_request_id)  # Postgres DISTINCT ON: the latest row per request
+            .order_by(Score.request_id, Score.created_at.desc(), Score.id.desc())
+            .distinct(Score.request_id)  # Postgres DISTINCT ON: the latest row per request
         )
         async with self._sessions() as session:
             rows = (await session.execute(query)).all()
         return {rid: Override.model_validate(details or {}) for rid, details in rows}
 
-    async def save_override(self, feature_request_id: int, override: Override) -> None:
+    async def save_override(self, request_id: int, override: Override) -> None:
         async with self._sessions() as session, session.begin():
             session.add(
                 Score(
-                    feature_request_id=feature_request_id,
+                    request_id=request_id,
                     framework=Framework.RICE,
                     effort=override.effort_points,
                     moscow=override.moscow,
@@ -127,9 +127,7 @@ class SqlScores:
                 )
             )
 
-    async def request_kind(self, feature_request_id: int) -> str | None:
+    async def request_kind(self, request_id: int) -> str | None:
         async with self._sessions() as session:
-            kind = await session.scalar(
-                select(FeatureRequest.kind).where(FeatureRequest.id == feature_request_id)
-            )
+            kind = await session.scalar(select(CustomerRequest.kind).where(CustomerRequest.id == request_id))
         return None if kind is None else str(kind)

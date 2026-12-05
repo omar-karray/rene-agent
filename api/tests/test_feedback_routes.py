@@ -179,7 +179,7 @@ def test_an_analysed_feedback_shows_its_needs_and_the_run_that_extracted_it(read
         "model": MODEL,
         "run_id": 34,
         "at": "2026-12-03T23:17:00Z",
-        "prompts": ["extract_feedback"],
+        "prompts": ["read_feedback"],
     }
 
 

@@ -67,11 +67,11 @@ class MemoryScores:
     async def overrides(self) -> dict[int, Override]:
         return dict(self.po_rows)  # the later row of a request wins, as the latest row does in SQL
 
-    async def save_override(self, feature_request_id: int, override: Override) -> None:
-        self.po_rows.append((feature_request_id, override))
+    async def save_override(self, request_id: int, override: Override) -> None:
+        self.po_rows.append((request_id, override))
 
-    async def request_kind(self, feature_request_id: int) -> str | None:
-        return self.kinds.get(feature_request_id)
+    async def request_kind(self, request_id: int) -> str | None:
+        return self.kinds.get(request_id)
 
 
 async def judged(*sources: CandidateSource) -> tuple[PrioritizeReport, MemoryScores]:
@@ -91,7 +91,7 @@ async def ranking(
 
 
 def ranks(result: Ranking) -> list[tuple[int, float, str]]:
-    return [(i.feature_request_id, round(i.rice, 4), i.moscow.category) for i in result.items]
+    return [(i.request_id, round(i.rice, 4), i.moscow.category) for i in result.items]
 
 
 async def test_a_run_saves_each_ranked_judgment_and_code_rebuilds_the_same_ranking() -> None:
@@ -110,7 +110,7 @@ async def test_a_run_saves_each_ranked_judgment_and_code_rebuilds_the_same_ranki
     ]
     assert not any(i.rationale_stale for i in result.items)
     assert result.items[0].rationale == report.explanations["fr-1"].text
-    assert [(e.feature_request_id, e.reason) for e in result.excluded] == [(4, "bug_triage")]
+    assert [(e.request_id, e.reason) for e in result.excluded] == [(4, "bug_triage")]
     assert result.run_id == report.run_id and result.lens is None
 
 
@@ -122,7 +122,7 @@ async def test_a_dry_run_saves_nothing() -> None:
 async def test_the_pos_effort_re_ranks_without_the_model_and_marks_moved_explanations() -> None:
     _, scores = await judged(*SOURCES)
     before = await ranking(scores)
-    assert [i.feature_request_id for i in before.items] == [1, 2, 3]
+    assert [i.request_id for i in before.items] == [1, 2, 3]
 
     after = await ranking(scores, overrides={2: Override(effort_points=1, note="déjà à moitié fait")})
 
@@ -138,14 +138,14 @@ async def test_the_pos_effort_re_ranks_without_the_model_and_marks_moved_explana
 async def test_the_pos_impact_and_ceiling_are_inputs_the_capacity_rule_still_applies_to() -> None:
     _, scores = await judged(*SOURCES)
     teams = await ranking(scores, overrides={3: Override(impact_level="massive", moscow="must")})
-    item = next(i for i in teams.items if i.feature_request_id == 3)
+    item = next(i for i in teams.items if i.request_id == 3)
     assert (item.impact.level, item.impact.value) == ("massive", 3.0)
     assert item.impact.justification  # the model's, kept; the override shows next to it
     assert (item.moscow.proposed, item.moscow.category) == ("must", "must")  # 13 + 2 points fit 60 % of 40
     assert item.confidence.pressure_cap  # one account: code's cap, which no override lifts
 
     heavy = await ranking(scores, overrides={3: Override(moscow="must", effort_points=30)})
-    item = next(i for i in heavy.items if i.feature_request_id == 3)
+    item = next(i for i in heavy.items if i.request_id == 3)
     assert item.moscow.proposed == "must" and item.moscow.category != "must"  # over the Must budget
     assert item.moscow.reason == "demoted_over_budget"
 
@@ -172,10 +172,28 @@ async def test_what_is_not_ranked_says_why() -> None:
     late = candidate("fr-5", "Import Jira", [("j1", "M2", "mid", "email")])  # saved after the run
     alone = candidate("fr-6", "Teams", []).model_copy(update={"unattributed": ("t9",)})  # no account
     result = await ranking(scores, sources=[*SOURCES, late, alone])
-    assert [(u.feature_request_id, u.reason) for u in result.unscored] == [
+    assert [(u.request_id, u.reason) for u in result.unscored] == [
         (5, "not_assessed"),
         (6, "no_scorable_evidence"),
     ]
+
+
+async def test_every_entry_carries_its_theme_for_the_link_and_a_residual_need_none() -> None:
+    themed = [s.model_copy(update={"theme_id": 10 + n}) for n, s in enumerate(SOURCES)]
+    themed[2] = themed[2].model_copy(update={"theme_id": None})  # Teams: a residual need, in no theme
+    _, scores = await judged(*themed)
+    late = candidate("fr-5", "Import Jira", [("j1", "M2", "mid", "email")])
+    late = late.model_copy(update={"theme_id": 20})
+    result = await ranking(scores, sources=[*themed, late])
+
+    assert {i.request_id: i.theme_id for i in result.items} == {1: 10, 2: 11, 3: None}
+    assert [(x.request_id, x.theme_id) for x in result.excluded] == [(4, 13)]  # the bug
+    assert [(u.request_id, u.theme_id) for u in result.unscored] == [(5, 20)]
+
+
+def test_a_saved_request_keeps_its_theme_as_a_candidate() -> None:
+    assert candidate_of(4, "feature", "Export PDF", "", [], theme_id=7).theme_id == 7
+    assert candidate_of(4, "feature", "Export PDF", "", []).theme_id is None
 
 
 async def test_before_any_run_nothing_is_ranked_and_everything_waits_for_one() -> None:
@@ -207,10 +225,10 @@ async def test_a_request_carried_by_a_sales_e_mail_says_so_and_carries_the_press
         update={"evidence": tuple(e.model_copy(update={"internal_author": True}) for e in teams.evidence)}
     )
     result = await ranking(scores, sources=[SOURCES[0], SOURCES[1], relayed, SOURCES[3]])
-    item = next(i for i in result.items if i.feature_request_id == 3)
+    item = next(i for i in result.items if i.request_id == 3)
     assert item.relayed_by_staff == ["t1"]
     assert "single_account_pressure" in item.flags and item.confidence.pressure_cap
-    assert all(i.relayed_by_staff == [] for i in result.items if i.feature_request_id != 3)
+    assert all(i.relayed_by_staff == [] for i in result.items if i.request_id != 3)
 
 
 async def test_a_flagged_feedback_is_named_and_the_ranking_is_the_same_without_it() -> None:
@@ -220,11 +238,11 @@ async def test_a_flagged_feedback_is_named_and_the_ranking_is_the_same_without_i
     with_it = await ranking(scores, sources=injected)
     without = await ranking(scores, sources=[*SOURCES, as_request(CUSTOM, 5)])
 
-    item = next(i for i in with_it.items if i.feature_request_id == 5)
+    item = next(i for i in with_it.items if i.request_id == 5)
     assert item.suspicious_excluded == ["c6"] and "suspicious_evidence_excluded" in item.flags
     assert ranks(with_it) == ranks(without)
     assert [i.rank for i in with_it.items] == [i.rank for i in without.items]
-    assert all(i.suspicious_excluded == [] for i in with_it.items if i.feature_request_id != 5)
+    assert all(i.suspicious_excluded == [] for i in with_it.items if i.request_id != 5)
 
 
 # ── An approved story's estimate is the Effort (T6.3) ───────────────────────────────────────────────
@@ -258,12 +276,12 @@ async def test_an_approved_storys_points_are_the_effort_and_date_the_explanation
     estimated = [SSO_ESTIMATED if s.id == "fr-2" else s for s in SOURCES]  # story 41: 3 points
 
     result = await ranking(scores, sources=estimated)
-    sso = next(i for i in result.items if i.feature_request_id == 2)
+    sso = next(i for i in result.items if i.request_id == 2)
     assert (sso.effort.points, sso.effort.source, sso.effort.story_id) == (3, "points", 41)
     assert sso.rationale_stale  # the explanation was written for the T-shirt's Effort
 
     overridden = await ranking(scores, sources=estimated, overrides={2: Override(effort_points=1)})
-    sso = next(i for i in overridden.items if i.feature_request_id == 2)
+    sso = next(i for i in overridden.items if i.request_id == 2)
     assert (sso.effort.points, sso.effort.story_id) == (1, None)  # the PO's override still wins
 
 
@@ -298,7 +316,7 @@ async def test_each_item_names_the_run_and_the_prompts_that_wrote_it() -> None:
         "model": "gemma-test",
         "run_id": report.run_id,
         "at": NOW,
-        "prompts": ["assess_impact", "propose_moscow", "explain_score"],
+        "prompts": ["assess_impact", "propose_moscow", "explain_ranks"],
     }
 
 
@@ -309,7 +327,7 @@ async def test_a_failed_proposal_or_rationale_is_not_credited_to_its_prompt() ->
     failed = {"moscow_proposed": None, "moscow_justification": None, "rationale": None}
     scores.runs[run_id][1] = scores.runs[run_id][1].model_copy(update=failed)
 
-    gantt = next(i for i in (await ranking(scores)).items if i.feature_request_id == 1)
+    gantt = next(i for i in (await ranking(scores)).items if i.request_id == 1)
     assert gantt.generated_by is not None and gantt.generated_by.prompts == ["assess_impact"]
 
 

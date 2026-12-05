@@ -19,7 +19,6 @@ serves the API and runs the graphs never waits on the network.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import os
 import sys
@@ -34,6 +33,8 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol, get_args
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
+
+from app.core.checks import CheckLine, render, timed
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -358,20 +359,36 @@ async def _round_trip(storage: Storage, key: str, payload: bytes) -> str | None:
     return None
 
 
+def _backend_line(health: Mapping[str, Any], active: str) -> CheckLine:
+    """One backend's health; only the active one is required."""
+    parts = [str(health["location"]), str(health["status"])]
+    if health.get("latency_ms") is not None:
+        parts.append(f"{health['latency_ms']} ms")
+    if health.get("error"):
+        parts.append(str(health["error"]))
+    name = str(health["backend"])
+    return CheckLine(f"backend {name}", health["status"] == "ok", ", ".join(parts), required=name == active)
+
+
+async def storage_check(storage: Storage) -> list[CheckLine]:
+    """`make storage-check` and the console's storage check: both backends' health, then a put, get, list,
+    delete round trip on the active one, under `probe/` (the probe object is deleted)."""
+    report = await storage.health()
+    lines = [_backend_line(h, storage.active) for h in report["backends"]]
+    key = f"probe/storage-check-{datetime.now(UTC):%Y%m%dT%H%M%S%f}.txt"
+
+    async def round_trip() -> str:
+        if problem := await _round_trip(storage, key, "storage check: é ✓".encode()):
+            raise StorageError(problem)
+        return "put, get, list, delete: ok"
+
+    return [*lines, await timed(f"round trip on {storage.active}", round_trip)]
+
+
 async def _self_check() -> int:
     from app.core.settings import get_settings
 
-    storage = Storage.from_settings(get_settings())
-    print(json.dumps(await storage.health(), indent=1))
-    key = f"probe/storage-check-{datetime.now(UTC):%Y%m%dT%H%M%S}.txt"
-    started = time.perf_counter()
-    try:
-        problem = await _round_trip(storage, key, "storage check: é ✓".encode())
-    except StorageError as e:
-        problem = str(e)
-    seconds = time.perf_counter() - started
-    print(f"round trip on {storage.active} (put, get, list, delete): {problem or 'ok'}, {seconds:.2f} s")
-    return 1 if problem else 0
+    return render(await storage_check(Storage.from_settings(get_settings())))
 
 
 if __name__ == "__main__":

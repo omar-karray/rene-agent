@@ -38,9 +38,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.backlog_links import BacklogIndex, BacklogRef, LinkReader, get_link_reader
 from app.backlog_routes import get_snapshot_cache
-from app.backlog_snapshot import SnapshotCache
+from app.backlog_snapshot import PLANE_WAIT_S, SnapshotCache
 from app.catalog_routes import Now, Rules, excerpt
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, Theme, feedback_theme
+from app.db.models import Account, CustomerRequest, Evidence, Feedback, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.scoring import sentiment_class
 from app.domain.vocabulary import Channel, FeedbackKind, Segment
@@ -52,7 +52,6 @@ DEFAULT_LIMIT = 30
 MAX_LIMIT = 100
 MAX_DAYS = 366
 MAX_QUERY_CHARS = 200
-PLANE_WAIT_S = 3.0  # the feed's patience with a cold Plane snapshot; a warm one answers at once
 
 
 # ── Rows, as the reader returns them ────────────────────────────────────────────────────────────────
@@ -328,8 +327,8 @@ class SqlFeedReader:
 
     async def requests_of(self, ids: Sequence[int]) -> dict[int, RequestLink]:
         query = (
-            select(Evidence.feedback_id, FeatureRequest.id, FeatureRequest.title, FeatureRequest.kind)
-            .join(FeatureRequest, FeatureRequest.id == Evidence.feature_request_id)
+            select(Evidence.feedback_id, CustomerRequest.id, CustomerRequest.title, CustomerRequest.kind)
+            .join(CustomerRequest, CustomerRequest.id == Evidence.request_id)
             .where(Evidence.feedback_id.in_(ids))
         )
         async with self._sessions() as session:

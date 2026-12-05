@@ -282,13 +282,13 @@ async def test_a_run_scores_ranks_and_explains_every_feature_with_its_evidence()
     }
     assert stats["excluded"] == {"android": "bug_triage"} and stats["explained"] == 3
     assert [s["node"] for s in stats["steps"]] == [
-        "collect_candidates",
+        "load_requests",
         "select_evidence",
-        "llm_assess",
-        "score",
+        "assess_impact",
+        "score_rice",
         "propose_moscow",
-        "moscow",
-        "explain",
+        "rank_requests",
+        "explain_ranks",
         "save_scores",
     ]
     assert stats["saved"] == 0  # no scores store in the context: a dry run saves nothing
@@ -338,7 +338,7 @@ async def test_an_assessment_with_an_invented_figure_twice_leaves_its_request_un
 
     assert report.unscored == {"sso": "assess_failed"}
     assert (
-        "30" in report.failed["assess"]["sso"] and "40" not in report.failed["assess"]["sso"]
+        "30" in report.failed["assess_impact"]["sso"] and "40" not in report.failed["assess_impact"]["sso"]
     )  # 40: an OKR's
     assert ranking(report) == [("gantt", 2.0, "should", "should")]
 
@@ -361,7 +361,7 @@ async def test_a_rationale_that_fails_twice_leaves_the_item_ranked_without_text(
     model = ScriptedModel({Rationale: [short, short]})
     report = await run(GANTT, SSO, model=model)
 
-    assert "phrase(s) : il en faut de 3 à 5" in report.failed["explain"]["gantt"]
+    assert "phrase(s) : il en faut de 3 à 5" in report.failed["explain_ranks"]["gantt"]
     assert set(report.explanations) == {"sso"}
     assert [c for c, *_ in ranking(report)] == ["gantt", "sso"]
 

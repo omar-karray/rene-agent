@@ -1,27 +1,30 @@
-"""Feature requests (T4.4): which needs exist and which feedback backs each, pure code (hard rule 1)."""
+"""Requests (T4.4, TU.8): which needs exist and which feedback backs each, pure code (hard rule 1)."""
 
 from collections.abc import Sequence
 
 import numpy as np
 
 from app.domain.clustering import unit
-from app.domain.feature_requests import (
+from app.domain.requests import (
+    BUG_MIN_ACCOUNTS,
     DUPLICATE_SIMILARITY,
     PARENT_LIMIT,
     RELATIONS,
     SHORTLIST_FLOOR,
     SHORTLIST_SIZE,
     KnownRequest,
+    RequestKind,
     ThemeGroup,
     Voice,
+    bug_accounts,
     candidates,
     comments_under,
     decide,
     fold_by_backlog,
     gather,
-    request_kind,
     shortlist,
     speaks_a_need,
+    split_theme,
 )
 from app.domain.vocabulary import FeedbackKind
 
@@ -44,6 +47,7 @@ def voice(
     kind: FeedbackKind = "feature_request",
     needs: Sequence[str] = ("Export PDF du Gantt",),
     suspicious: bool = False,
+    account: str | None = "ACC-01",
 ) -> Voice:
     return Voice(
         feedback_id=fid,
@@ -52,7 +56,13 @@ def voice(
         quote=f"citation {fid}",
         vector=vector,
         suspicious=suspicious,
+        account_id=account,
     )
+
+
+def bug(fid: str, account: str | None, vector: tuple[float, ...] = GANTT, suspicious: bool = False) -> Voice:
+    """A bug report: it names no capability."""
+    return voice(fid, vector, kind="bug", needs=(), suspicious=suspicious, account=account)
 
 
 def theme(theme_id: int, *members: Voice) -> ThemeGroup:
@@ -65,7 +75,13 @@ def theme(theme_id: int, *members: Voice) -> ThemeGroup:
     )
 
 
-def known(request_id: int, theme_id: int | None, *evidence: Voice, plane: str | None = None) -> KnownRequest:
+def known(
+    request_id: int,
+    theme_id: int | None,
+    *evidence: Voice,
+    plane: str | None = None,
+    kind: RequestKind = "feature",
+) -> KnownRequest:
     return KnownRequest(
         id=request_id,
         theme_id=theme_id,
@@ -74,6 +90,7 @@ def known(request_id: int, theme_id: int | None, *evidence: Voice, plane: str | 
         evidence=evidence,
         plane_issue_id=plane,
         checked=plane is not None,
+        kind=kind,
     )
 
 
@@ -93,11 +110,55 @@ def test_a_need_is_an_unflagged_request_or_irritation_that_names_a_capability() 
     assert not speaks_a_need(voice("1", suspicious=True))  # an instruction to an AI never creates anything
 
 
-def test_a_theme_of_mostly_bugs_is_a_bug_to_triage() -> None:
-    bug, request = voice("1", kind="bug", needs=()), voice("2")
-    assert request_kind([bug, bug, request]) == "bug"
-    assert request_kind([bug, request]) == "feature"  # a strict majority, as the prioritize stand-ins did
-    assert request_kind([request]) == "feature"
+# ── A theme's two requests (TU.8): feature asks, and bug reports from enough accounts ──────────────
+
+
+def split(
+    members: Sequence[Voice], *, has_feature: bool = False, has_bug: bool = False
+) -> tuple[list[str], ...]:
+    parts = split_theme(members, has_feature=has_feature, has_bug=has_bug, bug_min_accounts=2)
+    return ids(parts.feature), ids(parts.bug)
+
+
+def test_bug_reports_are_counted_in_accounts_never_in_messages() -> None:
+    reports = [bug("1", "ACC-01"), bug("2", "ACC-01"), bug("3", None), bug("4", "ACC-02", suspicious=True)]
+    assert bug_accounts(reports) == 1  # one loud account, an author of no account, a flagged report
+    assert bug_accounts([*reports, bug("5", "ACC-03"), voice("6", account="ACC-04")]) == 2  # asks don't count
+
+
+def test_bug_reports_from_two_accounts_make_a_bug_request_beside_the_feature_kind_request() -> None:
+    members = [voice("1"), bug("2", "ACC-01"), voice("3"), bug("4", "ACC-02")]
+    assert split(members) == (["1", "3"], ["2", "4"])
+
+
+def test_bug_reports_from_one_account_stay_with_the_feature_kind_request() -> None:
+    """Below the line: one customer's environment, carried by the feature request and set aside by scoring."""
+    members = [voice("1"), bug("2", "ACC-01"), bug("3", "ACC-01"), bug("4", None)]
+    assert split(members) == (["1", "2", "3", "4"], [])
+
+
+def test_a_theme_of_bugs_only_is_a_bug_request_whatever_its_accounts() -> None:
+    assert split([bug("1", "ACC-01"), bug("2", "ACC-01")]) == ([], ["1", "2"])
+
+
+def test_mostly_bugs_with_a_feature_ask_now_makes_two_requests() -> None:
+    """Before TU.8 a strict majority of bugs made the whole theme one bug request, its asks never ranked."""
+    members = [bug("1", "ACC-01"), bug("2", "ACC-02"), bug("3", "ACC-03"), voice("4")]
+    assert split(members) == (["4"], ["1", "2", "3"])
+
+
+def test_new_members_follow_the_requests_the_theme_already_has() -> None:
+    one_account = [bug("7", "ACC-01")]
+    assert split(one_account, has_bug=True) == ([], ["7"])  # its bug request takes any new report
+    assert split(one_account, has_feature=True) == (["7"], [])  # a feature theme: one account stays below
+    assert split([voice("8")], has_bug=True) == (["8"], [])  # a first feature ask makes the feature request
+
+
+def test_the_threshold_is_the_po_s_and_two_by_default() -> None:
+    members = [voice("1"), bug("2", "ACC-01"), bug("3", "ACC-02")]
+    assert BUG_MIN_ACCOUNTS == 2
+    strict = split_theme(members, has_feature=False, has_bug=False, bug_min_accounts=3)
+    assert (ids(strict.feature), ids(strict.bug)) == (["1", "2", "3"], [])
 
 
 # ── gather ──────────────────────────────────────────────────────────────────────────────────────────
@@ -223,6 +284,64 @@ def test_gathering_ignores_input_order() -> None:
     assert forward == backward
 
 
+def test_a_theme_with_bug_reports_from_two_accounts_gives_two_drafts() -> None:
+    gathering = gather(
+        [theme(1, voice("1"), bug("2", "ACC-01"), voice("3"), bug("4", "ACC-02"))], known=[], residual=[]
+    )
+    assert [(d.key, d.kind, d.theme_id, ids(d.evidence)) for d in gathering.drafts] == [
+        ("theme-1", "feature", 1, ["1", "3"]),
+        ("theme-1-bug", "bug", 1, ["2", "4"]),
+    ]
+
+
+def test_the_threshold_comes_from_the_caller() -> None:
+    members = theme(1, voice("1"), bug("2", "ACC-01"), bug("3", "ACC-02"))
+    assert [d.key for d in gather([members], [], [], bug_min_accounts=3).drafts] == ["theme-1"]
+
+
+def test_a_theme_s_new_members_go_to_its_saved_requests_by_kind() -> None:
+    saved = [known(7, 1, voice("1")), known(8, 1, bug("2", "ACC-01"), bug("3", "ACC-02"), kind="bug")]
+    gathering = gather(
+        [theme(1, voice("1"), bug("2", "ACC-01"), bug("3", "ACC-02"), voice("9"), bug("10", "ACC-03"))],
+        known=saved,
+        residual=[],
+    )
+    assert gathering.drafts == ()
+    assert {k: ids(v) for k, v in gathering.additions.items()} == {7: ["9"], 8: ["10"]}
+
+
+def test_a_bug_theme_that_gets_feature_asks_gains_a_feature_kind_request() -> None:
+    saved = [known(8, 1, bug("2", "ACC-01"), kind="bug")]
+    gathering = gather([theme(1, bug("2", "ACC-01"), voice("9"))], known=saved, residual=[])
+    assert [(d.key, d.kind, ids(d.evidence)) for d in gathering.drafts] == [("theme-1", "feature", ["9"])]
+
+
+def test_a_feature_theme_keeps_a_new_lone_account_s_bug_reports_and_counts_only_the_new_ones() -> None:
+    """A re-run splits the new members only: the reports set aside before stay where they are (ADR-049)."""
+    saved = [known(7, 1, voice("1"), bug("2", "ACC-01"))]
+    gathering = gather(
+        [theme(1, voice("1"), bug("2", "ACC-01"), bug("5", "ACC-02"))], known=saved, residual=[]
+    )
+    assert (gathering.drafts, {k: ids(v) for k, v in gathering.additions.items()}) == ((), {7: ["5"]})
+
+
+def test_a_residual_need_never_joins_a_bug_request() -> None:
+    close = voice("20", axis(1, 0.2))  # cosine 0.98 to the Gantt direction: a duplicate of a Gantt request
+    saved_bug = known(4, 1, bug("1", "ACC-01"), bug("2", "ACC-02"), kind="bug")
+    gathering = gather(
+        [theme(1, bug("1", "ACC-01"), bug("2", "ACC-02"))], known=[saved_bug], residual=[close]
+    )
+    assert ([(d.key, ids(d.evidence)) for d in gathering.drafts], gathering.additions) == (
+        [("single-20", ["20"])],
+        {},
+    )
+    drafted = gather([theme(1, bug("1", "ACC-01"), bug("2", "ACC-02"))], known=[], residual=[close])
+    assert [(d.key, ids(d.evidence)) for d in drafted.drafts] == [
+        ("theme-1-bug", ["1", "2"]),
+        ("single-20", ["20"]),
+    ]
+
+
 # ── shortlist ───────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -274,6 +393,19 @@ def test_two_theme_requests_matched_to_one_item_both_stay() -> None:
     drafts = gather([theme(1, voice("1")), theme(2, voice("2", ANDROID))], known=[], residual=[]).drafts
     kept, _ = fold_by_backlog(drafts, {"theme-1": "wi-A", "theme-2": "wi-A"}, [])
     assert [d.key for d in kept] == ["theme-1", "theme-2"]  # two distinct themes: the PO decides, not code
+
+
+def test_a_residual_need_matched_to_a_bug_request_s_item_is_not_folded_into_it() -> None:
+    drafts = gather(
+        [theme(1, bug("1", "ACC-01", ANDROID), bug("2", "ACC-02", ANDROID))],
+        known=[],
+        residual=[voice("5", TEAMS)],
+    ).drafts
+    held = [known(9, 3, bug("40", "ACC-03", DRIVE), plane="wi-K", kind="bug")]
+    kept, additions = fold_by_backlog(drafts, {"theme-1-bug": "wi-A", "single-5": "wi-A"}, held)
+    assert ([d.key for d in kept], additions) == (["theme-1-bug", "single-5"], {})
+    kept, additions = fold_by_backlog(drafts, {"single-5": "wi-K"}, held)
+    assert ([d.key for d in kept], additions) == (["theme-1-bug", "single-5"], {})
 
 
 # ── Backlog matching v2 (TR.2): candidates with the parent hint, and the decision ────────────────────

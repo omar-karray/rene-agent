@@ -1,4 +1,4 @@
-"""What the model reads out of one feedback item (ARCHITECTURE §4.2 `extract`), and the code that checks it.
+"""What the model reads out of one feedback item (ARCHITECTURE §4.2 `read_feedback`), and the checks on it.
 
 Why here, in `domain/`, and not with the node: the schema is the contract between the LLM, the database
 (`Feedback.kind`, `sentiment`, `urgency`, `key_quote`, `language`), the API and the evals; and grounding the

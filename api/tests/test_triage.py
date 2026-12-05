@@ -129,6 +129,18 @@ def test_sorted_by_severity_then_accounts_then_id() -> None:
 def test_rules_need_positive_thresholds() -> None:
     with pytest.raises(ValidationError):
         TriageRules(blocking_accounts=0, large_accounts=5)
+    with pytest.raises(ValidationError):
+        TriageRules(blocking_accounts=2, large_accounts=5, bug_request_min_accounts=0)
+
+
+def test_the_po_s_file_sets_when_a_theme_s_bug_reports_make_a_bug_request() -> None:
+    """TU.8: `strategy.yaml` `triage.bug_request_min_accounts`, two accounts, also the code's default."""
+    rules = load_world(default_seed_dir() / "world").strategy.triage
+    assert (
+        rules.bug_request_min_accounts
+        == 2
+        == TriageRules(blocking_accounts=2, large_accounts=5).bug_request_min_accounts
+    )
 
 
 # ── The dataset (seed labels, DEMO_NOW): what the planted bugs mean ─────────────────────────────────

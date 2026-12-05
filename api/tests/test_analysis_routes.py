@@ -8,7 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.analysis_routes import get_context_factory
-from app.graph_runs import GraphRunner, get_analysis_runner, get_prioritize_runner, get_trace_hub
+from app.graph_runs import (
+    GraphRunner,
+    get_analysis_runner,
+    get_prioritize_runner,
+    get_reset_runner,
+    get_trace_hub,
+)
 from app.graphs.trace import TraceHub
 from app.main import app
 from tests.test_analyze_graph import ANDROID, GANTT, QUESTION, TWO_NAMES, MemoryStore, ScriptedModel, context
@@ -65,3 +71,9 @@ def test_an_analysis_is_refused_while_a_prioritize_run_goes_on(client: TestClien
     app.dependency_overrides[get_prioritize_runner] = lambda: BusyRunner("prioritize")
     refused = client.post("/analysis/run")
     assert refused.status_code == 409 and "prioritize" in refused.json()["detail"]
+
+
+def test_an_analysis_is_refused_while_the_console_resets_what_it_writes(client: TestClient) -> None:
+    app.dependency_overrides[get_reset_runner] = lambda: BusyRunner("reset")
+    refused = client.post("/analysis/run")
+    assert refused.status_code == 409 and "reset" in refused.json()["detail"]

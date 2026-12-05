@@ -12,11 +12,12 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 .DEFAULT_GOAL := help
 .PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check \
         up down restart ps logs build \
-        migrate db-check embeddings-pull \
+        migrate db-check embeddings-pull knowledge-index knowledge-check knowledge-eval \
         plane-password \
         test lint lint-api lint-web docs docs-build docs-lint docs-deploy \
         cadenza cadenza-build cadenza-deploy \
-        seed ingest analyze studio e2e eval eval-report eval-match eval-baseline demo-bake demo-reset \
+        seed ingest analyze reanalyze studio e2e eval eval-report eval-match eval-baseline eval-assistant \
+        demo-bake demo-reset \
         clean nuke
 
 define todo
@@ -96,6 +97,17 @@ embeddings-pull: ## Download the embedding model once into the copilot-models vo
 db-check: ## Schema at head and in sync, vector insert + nearest neighbours, checkpoint round trip, embedding timings
 	$(COMPOSE) exec copilot-api python -m app.db.check
 
+# The knowledge index (ADR-052): the Cadenza wiki (seed/docs) and the docs site pages, never docs/*.md (rule 14).
+# Incremental: only new or changed sections are embedded (in process). Also from the console's Runs page.
+knowledge-index: ## Index the wiki and docs site sections for René's search (incremental, recorded as a run)
+	$(COMPOSE) exec copilot-api python -m app.console_knowledge index
+
+knowledge-check: ## The knowledge index against the pages now: stale, missing, orphan rows (non-zero when stale)
+	$(COMPOSE) exec copilot-api python -m app.console_knowledge check
+
+knowledge-eval: ## Recall@5 on the gold queries: cosine only, full text only, hybrid (read-only, no LLM call)
+	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/knowledge/run.py
+
 ##@ Plane
 
 plane-password: ## Set the Plane admin password interactively (Plane's reset_password)
@@ -129,7 +141,8 @@ lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (doc
 lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + the eval runners)
 	cd api && uv run ruff check . ../scripts ../infra ../evals && uv run ruff format --check . ../scripts ../infra ../evals
 	cd api && uv run mypy && uv run mypy ../evals/run.py && uv run mypy ../evals/stories/run.py \
-	  && uv run mypy ../evals/match.py && uv run mypy ../evals/baseline/run.py
+	  && uv run mypy ../evals/match.py && uv run mypy ../evals/baseline/run.py && uv run mypy ../evals/knowledge/run.py \
+	  && uv run mypy ../evals/assistant/run.py ../evals/assistant/oracles.py ../evals/assistant/scoring.py
 
 lint-web: ## eslint + tsc (web)
 	cd web && pnpm lint && pnpm typecheck
@@ -182,6 +195,17 @@ ingest: ## Run the ingest graph: the four channels into the feedback table (idem
 analyze: ## Run the analyze graph on the active model: extract, embed, cluster, name themes (idempotent)
 	$(COMPOSE) exec copilot-api python -m app.graphs.analyze
 
+# TC.9, ADR-049: the console's « Reset analysis », same code (app/console_reset.py). Shows what it clears and keeps,
+# asks to type "reanalyze" (FORCE=1 skips the question), then clears; refused while a run is in progress.
+reanalyze: ## Clear what René derived (themes, requests, scores, stories, his Plane items), keep the feedback [SCOPE=grouping|reading] [FORCE=1]
+	@scope='$(or $(SCOPE),grouping)'; [[ "$$scope" == grouping || "$$scope" == reading ]] \
+	  || { echo "usage: make reanalyze [SCOPE=grouping|reading] [FORCE=1]"; exit 2; }; \
+	$(COMPOSE) exec -T copilot-api python -m app.console_reset --scope "$$scope" --preview || exit 1; \
+	if [[ -z "$(FORCE)" ]]; then \
+	  read -r -p 'Type "reanalyze" to confirm: ' answer && [[ "$$answer" == reanalyze ]] || { echo "aborted"; exit 1; }; \
+	fi; \
+	$(COMPOSE) exec -T copilot-api python -m app.console_reset --scope "$$scope"
+
 # LangGraph Studio (TC.5): the dev server runs inside copilot-api (same code, network, models volume), reached
 # at http://localhost through Traefik (127.0.0.1 only; the host Studio accepts by default). Its packages
 # (`studio` dependency group) are not in the image: the first step installs them into the running container
@@ -204,7 +228,7 @@ eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=4
 	cd api && PYTHONPATH=. uv run python ../evals/run.py --provider $(PROVIDER) \
 	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(BATCH),--batch-size $(BATCH))
 
-eval-report: ## Re-render evals/report.md from the kept runs (extract, e2e, match, baseline): 0 model calls
+eval-report: ## Re-render evals/report.md from the kept runs (extract, e2e, match, baseline, assistant): 0 model calls
 	@cd api && PYTHONPATH=. uv run python ../evals/run.py --report
 
 # TR.2 / TB.1: measured in copilot-api (database, Plane, model URL at hand); the JSON is kept on the host as
@@ -222,6 +246,17 @@ eval-match: ## Backlog matching on the live data: make eval-match VARIANT=shortl
 
 eval-baseline: ## Free-agent baseline (TB.1): make eval-baseline [RUNS=3] (≤ 10 calls per run, + 10)
 	$(call in_api_kept,baseline,,/repo/evals/baseline/run.py run --runs $(or $(RUNS),3))
+
+# TU.4 lane A0: René's real chat turn on the live data, one question at a time (~2 to 4 model calls each), the
+# expected figures and objects computed by code at run time. Kept as evals/runs/assistant-<time>.json, then
+# scored on the host into evals/assistant/report.{json,md}; BASELINE=1 makes a full run the baseline.
+eval-assistant: ## René's chat, by layer: make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] (~15-20 min)
+	@out=evals/runs/assistant-$$(date -u +%Y%m%dT%H%M%SZ).json; \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api python /repo/evals/assistant/run.py run \
+	    $(if $(LAYER),--layer $(LAYER)) $(if $(LIMIT),--limit $(LIMIT)) > $$out.part \
+	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }; \
+	  cd api && PYTHONPATH=. uv run python ../evals/assistant/run.py report ../$$out $(if $(BASELINE),--save-baseline)
+	@$(MAKE) --no-print-directory eval-report
 
 # The snapshot lives in infra/backups/demo/golden (git-ignored: dumps hold password hashes and the Plane token);
 # what it holds and why: scripts/demo_state.py. Reset refuses before touching anything if no bake exists, the

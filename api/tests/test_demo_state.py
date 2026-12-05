@@ -171,6 +171,18 @@ def test_count_problems_name_what_moved() -> None:
     assert ds.count_problems(expected, expected) == []
 
 
+def test_the_knowledge_index_follows_the_repo_not_the_bake() -> None:
+    """B1.1: the API refreshes the index from the docs files at start-up, so a restore may change its size."""
+    expected = {"copilot.knowledge_chunk": 829, "copilot.run": 36}
+    actual = {"copilot.knowledge_chunk": 835, "copilot.run": 36}
+    assert ds.count_problems(expected, actual) == []
+
+
+def test_knowledge_runs_stay_out_of_the_run_count() -> None:
+    assert "'copilot.run', (select count(*) from run where graph <> 'knowledge')" in ds.COPILOT_COUNTS_SQL
+    assert "'copilot.knowledge_chunk', (select count(*) from knowledge_chunk)" in ds.COPILOT_COUNTS_SQL
+
+
 # ── promote: a finished bake replaces the golden one, which becomes `previous` ────────────────────────
 
 

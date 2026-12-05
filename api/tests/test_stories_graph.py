@@ -38,7 +38,7 @@ from app.graphs.stories_critic import StoryCritic
 from app.graphs.stories_draft import StoryDrafter
 from app.graphs.stories_estimate import StoryEstimator
 from app.graphs.stories_store import (
-    FeatureForStory,
+    RequestForStory,
     Status,
     StepFailure,
     StoryRecord,
@@ -65,13 +65,13 @@ class MemoryStore:
         self.stories: dict[int, dict[str, Any]] = {}
         self.runs: dict[int, dict[str, Any]] = {}
 
-    async def request(self, feature_request_id: int) -> FeatureForStory:
-        return FeatureForStory(feature_request_id=feature_request_id, request=REQUEST, bugs=self.bugs)
+    async def request(self, request_id: int) -> RequestForStory:
+        return RequestForStory(request_id=request_id, request=REQUEST, bugs=self.bugs)
 
-    async def create_story(self, feature_request_id: int, thread_id: str, story: UserStory) -> int:
+    async def create_story(self, request_id: int, thread_id: str, story: UserStory) -> int:
         story_id = len(self.stories) + 1
         self.stories[story_id] = {
-            "feature_request_id": feature_request_id,
+            "request_id": request_id,
             "thread_id": thread_id,
             "status": "draft",
             "story": story,
@@ -111,11 +111,13 @@ class MemoryStore:
         row = self.stories.get(story_id)
         return None if row is None else StoryRecord(id=story_id, **row)
 
-    async def list_stories(self, status: Status | None = None) -> list[StoryRow]:
+    async def list_stories(
+        self, status: Status | None = None, request_id: int | None = None
+    ) -> list[StoryRow]:
         return [
             StoryRow(
                 id=story_id,
-                feature_request_id=row["feature_request_id"],
+                request_id=row["request_id"],
                 thread_id=row["thread_id"],
                 title=row["story"].title,
                 status=row["status"],
@@ -123,9 +125,11 @@ class MemoryStore:
                 invest_passed=invest_passed(
                     row["invest"].model_dump() if isinstance(row["invest"], InvestVerdict) else None
                 ),
+                plane_issue_id=row["plane_issue_id"],
             )
             for story_id, row in sorted(self.stories.items(), reverse=True)
-            if status is None or row["status"] == status
+            if (status is None or row["status"] == status)
+            and (request_id is None or row["request_id"] == request_id)
         ]
 
     async def start_run(self, provider: str, model: str) -> int:
@@ -247,7 +251,7 @@ def passing(**draft_changes: Any) -> tuple[AIMessage, ...]:
 
 def test_a_draft_waits_for_the_po_and_writes_nothing_to_plane() -> None:
     world = World(*passing())
-    outcome = run(start_story(world.context(), feature_request_id=7))
+    outcome = run(start_story(world.context(), request_id=7))
 
     assert (outcome.status, outcome.waiting, outcome.story_id) == ("draft", True, 1)
     assert outcome.story.evidence_ids == ("12", "11")
@@ -475,7 +479,7 @@ def test_each_node_leaves_the_row_matching_the_state() -> None:
 
     async def walk() -> int:
         seen = 0
-        start: Any = {"feature_request_id": 7, "thread_id": "story-t"}
+        start: Any = {"request_id": 7, "thread_id": "story-t"}
         async for state in graph.astream(start, config, context=ctx, stream_mode="values"):
             if "story_id" in state:
                 assert_row_matches(world, state["story_id"], state)
@@ -608,7 +612,7 @@ def test_a_thread_paused_before_t6_still_resumes_to_plane() -> None:
     old.add_edge("load_request", "draft")
     old.add_edge("draft", "review")
     old.add_edge("review", END)
-    start: Any = {"feature_request_id": 7, "thread_id": "story-old"}
+    start: Any = {"request_id": 7, "thread_id": "story-old"}
     config: Any = {"configurable": {"thread_id": "story-old"}}
     run(old.compile(checkpointer=world.saver).ainvoke(start, config, context=world.context()))
 

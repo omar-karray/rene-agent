@@ -8,7 +8,8 @@
               then it resumes to the end.
 Nothing is left behind: probe rows are rolled back and the probe thread is deleted.
 
-These checks need the running stack, so they are not in `make test` (offline, hard rule 7). The probe graph
+These checks need the running stack, so they are not in `make test` (offline, hard rule 7). The developer
+console runs the same `db_check` inside the API (TC.9, `POST /console/checks/database`). The probe graph
 also runs offline on an in-memory saver (tests/test_checkpointer.py): same graph, two savers.
 """
 
@@ -18,8 +19,7 @@ import asyncio
 import logging
 import resource
 import sys
-import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, NotRequired, TypedDict
 from uuid import uuid4
@@ -34,6 +34,7 @@ from langgraph.types import Command, interrupt
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import bindparam, create_engine, pool, select, text
 
+from app.core.checks import CheckLine, render, timed
 from app.core.embeddings import EMBEDDING_DIM, Embedder, FastEmbedEmbedder, benchmark
 from app.core.settings import get_settings
 from app.db.checkpointer import open_checkpointer
@@ -156,39 +157,32 @@ async def _checkpoint() -> str:
     return "paused at interrupt(), read back through a new pool, resumed with 'approved', thread deleted"
 
 
-async def _run(name: str, check: Callable[[], Awaitable[str]]) -> bool:
-    started = time.perf_counter()
-    try:
-        detail = await check()
-    except Exception as e:  # a check reports any failure and the next one still runs
-        print(f"FAIL {name}: {type(e).__name__}: {e}")
-        return False
-    print(f"ok   {name} ({time.perf_counter() - started:.2f} s): {detail}")
-    return True
-
-
-async def main() -> int:
-    logging.basicConfig(level=logging.WARNING)  # keeps Alembic's INFO lines out of the report
-    results = [await _run("schema", lambda: asyncio.to_thread(_schema))]
-
+async def db_check(load_embedder: Callable[[], Embedder]) -> list[CheckLine]:
+    """The four checks, each reported and the next still run. `load_embedder`: the model loaded fresh from the
+    cache (`make db-check`) or the API's own process-wide one (the console, `get_embedder`)."""
+    lines = [await timed("schema", lambda: asyncio.to_thread(_schema))]
     embedder: Embedder | None = None
 
     async def load() -> str:
         nonlocal embedder
-        embedder = await asyncio.to_thread(FastEmbedEmbedder, get_settings().embeddings_cache_dir)
+        embedder = await asyncio.to_thread(load_embedder)
         timings = await asyncio.to_thread(benchmark, embedder)
         rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # KiB on Linux
-        return f"{embedder.model} loaded from cache; {timings}; peak RSS {rss_mb} MiB"
+        return f"{embedder.model} loaded; {timings}; peak RSS {rss_mb} MiB"
 
-    results.append(await _run("embedding", load))
+    lines.append(await timed("embedding", load))
     if embedder is not None:
         loaded = embedder
-        results.append(await _run("vectors", lambda: _vectors(loaded)))
+        lines.append(await timed("vectors", lambda: _vectors(loaded)))
     else:
-        print("skip vectors: needs the embedding model")
-        results.append(False)
-    results.append(await _run("checkpoint", _checkpoint))
-    return 0 if all(results) else 1
+        lines.append(CheckLine("vectors", False, "skipped: needs the embedding model"))
+    lines.append(await timed("checkpoint", _checkpoint))
+    return lines
+
+
+async def main() -> int:
+    logging.basicConfig(level=logging.WARNING)  # keeps Alembic's INFO lines out of the report
+    return render(await db_check(lambda: FastEmbedEmbedder(get_settings().embeddings_cache_dir)))
 
 
 if __name__ == "__main__":

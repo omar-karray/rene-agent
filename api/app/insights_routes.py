@@ -37,7 +37,7 @@ class WatchItem(BaseModel):
     kind: Literal["spike", "bug"]
     label: str  # the theme's label or the bug request's title (generated, French)
     theme_id: int | None
-    feature_request_id: int | None
+    request_id: int | None
     severity: Severity | None  # bugs only
     recent: int  # the last 14 days (demo clock): feedback for a spike, reports for a bug
     previous: int  # the 14 days before
@@ -63,7 +63,7 @@ def watch_list(themes: list[ThemeView], bugs: list[TriageView]) -> list[WatchIte
             kind="spike",
             label=t.label,
             theme_id=t.id,
-            feature_request_id=t.feature_request.id if t.feature_request else None,
+            request_id=t.requests[0].id if t.requests else None,
             severity=None,
             recent=t.trend.recent,
             previous=t.trend.previous,
@@ -75,7 +75,7 @@ def watch_list(themes: list[ThemeView], bugs: list[TriageView]) -> list[WatchIte
             kind="bug",
             label=b.title,
             theme_id=b.theme_id,
-            feature_request_id=b.feature_request_id,
+            request_id=b.request_id,
             severity=b.severity,
             recent=b.trend.recent,
             previous=b.trend.previous,
@@ -120,7 +120,7 @@ async def insights_summary(
     """The counts above the theme cards and the API-ordered « À regarder » strip."""
     members = await catalog.members()
     themes = build_themes(
-        await catalog.themes(), members, await catalog.features(), at, scoring_rules.confidence.neutral_band
+        await catalog.themes(), members, await catalog.requests(), at, scoring_rules.confidence.neutral_band
     )
     bugs = build_triage(await triage.bugs(), await triage.reports(), triage_rules, at)
     themed = len({m.feedback_id for m in members})

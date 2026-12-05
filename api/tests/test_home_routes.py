@@ -179,10 +179,10 @@ def test_home_agrees_with_themes_and_triage(fakes: Fakes) -> None:
     assert [t["theme_id"] for t in news["new_themes"]] == [3]  # its first member is 3 days old
     assert news["new_themes"][0]["size"] == next(t["size"] for t in themes if t["id"] == 3)
     assert [s["theme_id"] for s in news["spikes"]] == [t["id"] for t in themes if t["trend"]["spike"]]
-    severe = [b["feature_request_id"] for b in triage if b["severity"] in ("S1", "S2")]
-    assert [b["feature_request_id"] for b in news["bugs"]] == severe
-    first = {b["feature_request_id"]: b["first_report"] for b in triage}
-    assert all(b["first_report"] == first[b["feature_request_id"]] for b in news["bugs"])
+    severe = [b["request_id"] for b in triage if b["severity"] in ("S1", "S2")]
+    assert [b["request_id"] for b in news["bugs"]] == severe
+    first = {b["request_id"]: b["first_report"] for b in triage}
+    assert all(b["first_report"] == first[b["request_id"]] for b in news["bugs"])
 
 
 def test_runs_are_totals_never_windowed(fakes: Fakes) -> None:
@@ -253,7 +253,9 @@ def test_the_digest_escapes_every_title_and_never_carries_flagged_text(fakes: Fa
         assert INJECTION not in part
         assert "IGNORE" not in part
     assert "1 retour signalé" in text  # the flagged one is a count
-    assert 'href="http://copilot.localhost/insights"' in html
+    assert 'href="http://copilot.localhost/analyse"' in html
+    assert 'href="http://copilot.localhost/demandes"' in html
+    assert 'href="http://copilot.localhost/priorisation?tab=bugs"' in html
 
 
 def test_the_digest_answers_502_when_smtp_fails(fakes: Fakes) -> None:

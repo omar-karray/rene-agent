@@ -1,5 +1,5 @@
-"""`llm_assess` node of the `prioritize` graph (ARCHITECTURE §4.3, T5.2): one candidate → an Impact level with
-its justification and citations, and a T-shirt effort.
+"""`assess_impact` node of the `prioritize` graph (ARCHITECTURE §4.3, T5.2): one candidate → an Impact level
+with its justification and citations, and a T-shirt effort.
 
 - The model picks a **level** of the strategy's Impact scale (`strategy.yaml` `scoring.impact_scale`, its
   French rubric tied to the semester's OKRs); `scoring.py` maps it to its number (hard rule 1). Impact is the

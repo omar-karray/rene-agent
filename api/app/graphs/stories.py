@@ -1,4 +1,4 @@
-"""The `stories` graph (T6.2, T6.3, T6.4; ARCHITECTURE §4.4 « Formaliser »): a feature request → a story
+"""The `stories` graph (T6.2, T6.3, T6.4; ARCHITECTURE §4.4 « Formaliser »): a request → a story
 critiqued, revised and estimated by the agent → approved by the PO → a Plane work item. The agent never writes
 to the backlog without the PO (hard rule 4).
 
@@ -7,7 +7,7 @@ to the backlog without the PO (hard rule 4).
                            │          └ revise ─┘ (≤ 2, then estimate)   │
                            └─────────────────────────────────────────────┘ regenerate
 
-- `load_request` (store): the feature request and its evidence (T4.4). A request that is mostly bugs is
+- `load_request` (store): the request and its evidence (T4.4). A request that is mostly bugs is
   refused (`NotAStory`): a bug goes to severity triage (signal #9), never into a story.
 - `draft` (model, T6.1 `StoryDrafter`): writes the story and saves it as a `draft` row under this thread. A
   regenerate drafts again in the same row and clears the previous verdict, estimate and points, on the row
@@ -84,7 +84,7 @@ EXPORT_PREFIX = "exports/stories"
 
 
 class NotAStory(ValueError):
-    """The feature request is a bug cluster: severity triage, not a story."""
+    """The request is a bug cluster: severity triage, not a story."""
 
 
 class StoryNotFound(LookupError):
@@ -143,7 +143,7 @@ def check_edits(decision: ReviewDecision, persona_ids: frozenset[str]) -> None:
 
 
 class StoriesState(TypedDict, total=False):
-    feature_request_id: int
+    request_id: int
     thread_id: str
     request: dict[str, Any]  # StoryRequest, as JSON: the checkpoint stores plain data
     story_id: int
@@ -185,10 +185,10 @@ Context = Runtime[StoriesContext]
 
 
 async def load_request(state: StoriesState, runtime: Context) -> StoriesState:
-    feature = await runtime.context.store.request(state["feature_request_id"])
-    if feature.bugs:
-        raise NotAStory(f"feature request {feature.feature_request_id} is a bug cluster: triage, not a story")
-    return {"request": feature.request.model_dump(mode="json")}
+    loaded = await runtime.context.store.request(state["request_id"])
+    if loaded.bugs:
+        raise NotAStory(f"request {loaded.request_id} is a bug cluster: triage, not a story")
+    return {"request": loaded.request.model_dump(mode="json")}
 
 
 # What a new draft starts from: no verdict, no estimate, no revision yet.
@@ -216,7 +216,7 @@ async def draft(state: StoriesState, runtime: Context) -> StoriesState:
         await ctx.store.update_story(state["story_id"], story=story, status="draft", clear_assessment=True)
         story_id = state["story_id"]
     else:
-        story_id = await ctx.store.create_story(state["feature_request_id"], state["thread_id"], story)
+        story_id = await ctx.store.create_story(state["request_id"], state["thread_id"], story)
     return {"story_id": story_id, "story": story.model_dump(mode="json"), "status": "draft", **FRESH}
 
 
@@ -425,7 +425,7 @@ class StoryListItem(BaseModel):
     """A row of `GET /stories`: enough to list and open a story."""
 
     story_id: int
-    feature_request_id: int
+    request_id: int
     title: str
     status: Status
     waiting: bool
@@ -533,12 +533,12 @@ async def _invoke(
 
 
 async def start_story(
-    context: StoriesContext, feature_request_id: int, *, watchers: Sequence[BaseCallbackHandler] = ()
+    context: StoriesContext, request_id: int, *, watchers: Sequence[BaseCallbackHandler] = ()
 ) -> StoryOutcome:
-    """Draft a story for the feature request; the graph pauses at the review (`waiting`). `watchers` are
+    """Draft a story for the request; the graph pauses at the review (`waiting`). `watchers` are
     extra callback handlers on the run (the chat assistant follows the draft's steps with one)."""
     thread_id = f"story-{uuid4().hex}"
-    graph_input: StoriesState = {"feature_request_id": feature_request_id, "thread_id": thread_id}
+    graph_input: StoriesState = {"request_id": request_id, "thread_id": thread_id}
     return await _invoke(context, graph_input, thread_id, watchers)
 
 
@@ -551,9 +551,11 @@ async def waiting_story(context: StoriesContext, story_id: int) -> tuple[StoryRe
     return record, bool(snapshot.interrupts)
 
 
-async def list_stories(context: StoriesContext, status: Status | None = None) -> list[StoryListItem]:
-    """The stories, newest first. Only a draft can wait for the PO: its thread is asked whether it does (a
-    draft whose run failed does not)."""
+async def list_stories(
+    context: StoriesContext, status: Status | None = None, request_id: int | None = None
+) -> list[StoryListItem]:
+    """The stories, newest first, optionally of one status and/or of one request. Only a draft can wait for
+    the PO: its thread is asked whether it does (a draft whose run failed does not)."""
     graph = _graph(context)
 
     async def waiting(row: StoryRow) -> bool:
@@ -565,14 +567,14 @@ async def list_stories(context: StoriesContext, status: Status | None = None) ->
     return [
         StoryListItem(
             story_id=row.id,
-            feature_request_id=row.feature_request_id,
+            request_id=row.request_id,
             title=row.title,
             status=row.status,
             waiting=await waiting(row),
             points=row.points,
             invest_passed=row.invest_passed,
         )
-        for row in await context.store.list_stories(status)
+        for row in await context.store.list_stories(status, request_id)
     ]
 
 

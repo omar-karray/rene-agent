@@ -1,4 +1,5 @@
-"""`extract` node (app/graphs/analyze_extract.py), offline on a scripted fake model (rules 2, 3, 7, 11)."""
+"""`read_feedback` node (app/graphs/analyze_extract.py), offline on a scripted fake model
+(rules 2, 3, 7, 11)."""
 
 import json
 import re

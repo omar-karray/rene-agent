@@ -38,16 +38,16 @@ def steps(*nodes: str) -> list[dict[str, Any]]:
 
 
 def test_no_run_no_provenance_and_a_run_names_itself() -> None:
-    assert generated_by(None, ["name_theme"]) is None
+    assert generated_by(None, ["name_themes"]) is None
 
-    made = generated_by(run(7, end=3), ["name_theme"])
+    made = generated_by(run(7, end=3), ["name_themes"])
     assert made is not None
     assert made.model_dump() == {
         "provider": "local",
         "model": MODEL,
         "run_id": 7,
         "at": T0 + timedelta(minutes=3),
-        "prompts": ["name_theme"],
+        "prompts": ["name_themes"],
     }
     unfinished = generated_by(run(8, start=1, end=None), [])
     assert unfinished is not None and unfinished.at == T0 + timedelta(minutes=1)  # started_at, at worst
@@ -75,7 +75,7 @@ def test_extraction_comes_from_the_run_whose_window_holds_processed_at() -> None
     runs = [run(1, start=0, end=5, extracted=40), run(2, start=10, end=12, extracted=1)]
 
     made = extraction_provenance(T0 + timedelta(minutes=3), runs, None)
-    assert made is not None and (made.run_id, made.prompts) == (1, ["extract_feedback"])
+    assert made is not None and (made.run_id, made.prompts) == (1, ["read_feedback"])
     made = extraction_provenance(T0 + timedelta(minutes=11), runs, None)
     assert made is not None and made.run_id == 2
 
@@ -115,7 +115,7 @@ def test_a_frozen_demo_clock_cannot_place_a_row_in_time() -> None:
         "model": MODEL,
         "run_id": None,
         "at": None,
-        "prompts": ["extract_feedback"],
+        "prompts": ["read_feedback"],
     }
 
     mixed = [

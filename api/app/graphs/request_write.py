@@ -2,9 +2,9 @@
 description.
 
 - The model only writes. Which feedback backs the request, its kind and its backlog match are code's and the
-  judge's, decided before (`domain.feature_requests`, `feature_match`); a request folded into another one
+  judge's, decided before (`domain.requests`, `request_match`); a request folded into another one
   (same work item) is not written at all.
-- It reads the request's brief (`feature_llm.render_need`): theme name, distinct extracted needs, a few
+- It reads the request's brief (`request_llm.render_need`): theme name, distinct extracted needs, a few
   verbatim quotes, never a flagged item.
 - Code checks what a schema cannot (hard rule 2), on the router's single retry: a title that reads like
   another request's (in the database or earlier in this run) is refused, and so is any figure absent from the
@@ -20,12 +20,12 @@ from pydantic import BaseModel, Field
 
 from app.core.llm import LLMRouter
 from app.core.prompts import load_prompt
-from app.domain.feature_requests import Draft
+from app.domain.requests import Draft
 from app.graphs.analyze_themes import label_key
-from app.graphs.feature_llm import render_need
 from app.graphs.prioritize_llm import Answers, CallReport, Request, ask_each, invented_numbers, numbers_in
+from app.graphs.request_llm import render_need
 
-PROMPT = load_prompt("write_feature_request")
+PROMPT = load_prompt("write_requests")
 
 
 class RequestText(BaseModel):
@@ -63,7 +63,7 @@ def checked_text(brief: str, taken: set[str]) -> Callable[[RequestText], Request
     return check
 
 
-async def write_requests(
+async def write_texts(
     router: LLMRouter,
     drafts: Sequence[Draft],
     *,

@@ -1,5 +1,5 @@
-"""In-memory stand-ins shared by the tests (offline): the Plane client, and a scripted chat model that calls
-tools and streams structured answers (the chat assistant, T8.1)."""
+"""In-memory stand-ins shared by the tests (offline): the Plane client, a scripted chat model that calls
+tools and streams structured answers (the chat assistant, T8.1), and the assistant's conversation list."""
 
 import itertools
 import json
@@ -13,6 +13,19 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import Field
 
+from app.assistant_threads import (
+    Erased,
+    Fields,
+    Origin,
+    Projection,
+    ThreadSummary,
+    after_question,
+    after_turn,
+    created,
+    matches,
+    renamed,
+    summary,
+)
 from app.connectors.plane import (
     Comment,
     IntakeItem,
@@ -219,3 +232,59 @@ class ScriptedToolModel(GenericFakeChatModel):
             yield ChatGenerationChunk(
                 message=AIMessageChunk(content="", usage_metadata=message.usage_metadata)
             )
+
+
+class MemoryThreads:
+    """`chat_thread` in memory, on the same rules as `SqlThreadStore` (`app/assistant_threads.py`). `runs`:
+    the run log the turns wrote (`MemoryRuns.runs`); `calls`: their model calls by run id. A delete erases
+    in both."""
+
+    def __init__(
+        self,
+        runs: dict[int, dict[str, Any]] | None = None,
+        calls: dict[int, list[dict[str, Any]]] | None = None,
+    ) -> None:
+        self.rows: dict[str, Fields] = {}
+        self.runs = runs if runs is not None else {}
+        self.calls = calls if calls is not None else {}
+
+    async def create(self, thread_id: str, origin: Origin, at: datetime) -> None:
+        self.rows.setdefault(thread_id, created(origin, at))
+
+    async def question(self, thread_id: str, question: str, at: datetime) -> None:
+        self.rows[thread_id] = after_question(self.rows.get(thread_id), question, at)
+
+    async def turn_ended(self, thread_id: str, projection: Projection, at: datetime) -> None:
+        self.rows[thread_id] = after_turn(self.rows.get(thread_id), projection, at)
+
+    async def insert_missing(self, thread_id: str, projection: Projection, at: datetime) -> bool:
+        if thread_id in self.rows:
+            return False
+        self.rows[thread_id] = after_turn(None, projection, at)
+        return True
+
+    async def search(self, q: str | None, limit: int) -> list[ThreadSummary]:
+        found = [(i, f) for i, f in self.rows.items() if f.title is not None and matches(f, q)]
+        found.sort(key=lambda row: row[0])
+        found.sort(key=lambda row: row[1].updated_at, reverse=True)
+        return [summary(i, f) for i, f in found[:limit]]
+
+    async def get(self, thread_id: str) -> ThreadSummary | None:
+        row = self.rows.get(thread_id)
+        return None if row is None or row.title is None else summary(thread_id, row)
+
+    async def rename(self, thread_id: str, title: str) -> ThreadSummary | None:
+        if (row := self.rows.get(thread_id)) is None:
+            return None
+        self.rows[thread_id] = renamed(row, title)
+        return summary(thread_id, self.rows[thread_id])
+
+    async def erase(self, thread_id: str) -> Erased:
+        runs = [i for i, r in self.runs.items() if (r.get("stats") or {}).get("thread_id") == thread_id]
+        erased_calls = 0
+        for run_id in runs:
+            self.runs[run_id]["stats"] = {**self.runs[run_id]["stats"], "erased": True}
+            for call in self.calls.get(run_id, []):
+                call.update(messages=[], response=None)
+                erased_calls += 1
+        return Erased(row=self.rows.pop(thread_id, None) is not None, runs=len(runs), calls=erased_calls)

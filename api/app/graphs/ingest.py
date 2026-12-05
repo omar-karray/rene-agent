@@ -2,20 +2,25 @@
 
     START ─┬─ fetch_mailpit ─────────┐
            ├─ fetch_plane_intake ────┤
-           ├─ fetch_plane_comments ──┼─ normalize ─ dedupe ─ upsert ─ attribute_relayed ─ archive_raw ─ END
-           └─ fetch_storage_drops ───┘
+           ├─ fetch_plane_comments ──┼─ normalize_messages ─ drop_duplicates ─ save_feedback ─┐
+           └─ fetch_storage_drops ───┘                                                        │
+    ┌─────────────────────────────────────────────────────────────────────────────────────────┘
+    └─ attribute_relayed ─ archive_payloads ─ END
 
-- The four fetches run in parallel (one LangGraph superstep) and `normalize` waits for all of them.
+Every step is named verb + object in the product's words, the node and its function alike (ARCHITECTURE §4).
+
+- The four fetches run in parallel (one LangGraph superstep) and `normalize_messages` waits for all of them.
 - A source that fails (Plane down, storage unreachable) records `error` in its channel's stats and returns
   nothing: the other channels are still ingested, and the next run picks the missing ones up. One unreadable
   item (a mail Mailpit lost, a malformed drop) counts as `failed` and the rest of its channel goes on.
-- Idempotent: mails already stored are not even downloaded again (their Message-ID is in the list), `dedupe`
-  drops every other known `(channel, source_ref)`, and the insert ignores conflicts. A re-run inserts nothing.
+- Idempotent: mails already stored are not even downloaded again (their Message-ID is in the list),
+  `drop_duplicates` drops every other known `(channel, source_ref)`, and the insert ignores conflicts. A
+  re-run inserts nothing.
 - `attribute_relayed` (TT.3, ADR-040) handles messages Cadenza's own staff wrote (the support inbox's domain,
   which belongs to no account): each is marked `internal_author` and linked to the one account its text names
   by its full name (`ingest_normalize.named_account`). It reads every stored row still without an account, so
   the rows of earlier runs are handled too; a staff row naming no account is marked and never retried.
-- `archive_raw` comes last and only for the rows just inserted: a payload is archived once, and a storage
+- `archive_payloads` comes last and only for the rows just inserted: a payload is archived once, and a storage
   failure never loses a row (`Storage.put_best_effort`).
 - Per channel, `fetched = new + skipped + failed`; `skipped` holds what was stored already, Plane comments
   written by the team (`ingest_normalize`), and duplicates.
@@ -135,9 +140,9 @@ class IngestReport(BaseModel):
 class IngestState(TypedDict, total=False):
     fetched: Annotated[list[Payload], operator.add]  # the four fetches append concurrently
     stats: Annotated[Stats, add_stats]
-    candidates: list[NewFeedback]  # normalize: one row per customer payload
-    unique: list[NewFeedback]  # dedupe: not stored yet, no repeats
-    inserted: list[NewFeedback]  # upsert: what the database actually took
+    candidates: list[NewFeedback]  # normalize_messages: one row per customer payload
+    unique: list[NewFeedback]  # drop_duplicates: not stored yet, no repeats
+    inserted: list[NewFeedback]  # save_feedback: what the database actually took
     relayed: int  # attribute_relayed: staff messages linked to the account they name
 
 
@@ -224,7 +229,7 @@ async def fetch_plane_intake(state: IngestState, runtime: Context) -> IngestStat
 
 
 async def fetch_plane_comments(state: IngestState, runtime: Context) -> IngestState:
-    """Every comment under the project's work items (normalize keeps the relayed ones)."""
+    """Every comment under the project's work items (`normalize_messages` keeps the relayed ones)."""
     plane = runtime.context.plane
     try:
         project_id = await _project_id(plane, runtime.context.plane_project)
@@ -250,7 +255,7 @@ async def fetch_storage_drops(state: IngestState, runtime: Context) -> IngestSta
     return {"fetched": list(drops), "stats": {"inapp": ChannelStats(fetched=len(keys), failed=failed)}}
 
 
-# ── Normalize → dedupe → upsert → archive ───────────────────────────────────────────────────────────
+# ── Normalize → drop duplicates → save → attribute → archive ────────────────────────────────────────
 
 
 def _normalize(payload: Payload, accounts: AccountDirectory) -> NewFeedback | None:
@@ -267,7 +272,7 @@ def _normalize(payload: Payload, accounts: AccountDirectory) -> NewFeedback | No
             assert_never(payload)
 
 
-async def normalize(state: IngestState, runtime: Context) -> IngestState:
+async def normalize_messages(state: IngestState, runtime: Context) -> IngestState:
     """One row per customer payload; Plane comments written by the team are skipped."""
     accounts = AccountDirectory(await runtime.context.store.account_domains())
     fetched = state.get("fetched", [])
@@ -276,7 +281,7 @@ async def normalize(state: IngestState, runtime: Context) -> IngestState:
     return {"candidates": [row for row in rows if row], "stats": _counted("skipped", team_comments)}
 
 
-async def dedupe(state: IngestState, runtime: Context) -> IngestState:
+async def drop_duplicates(state: IngestState, runtime: Context) -> IngestState:
     """Drops rows stored already, then repeats of the same author's same words (`content_hash`): within this
     run or against what is stored, across channels. The earliest written is the one kept."""
     store = runtime.context.store
@@ -293,7 +298,7 @@ async def dedupe(state: IngestState, runtime: Context) -> IngestState:
     return {"unique": unique, "stats": _counted("skipped", list(dropped.elements()))}
 
 
-async def upsert(state: IngestState, runtime: Context) -> IngestState:
+async def save_feedback(state: IngestState, runtime: Context) -> IngestState:
     """Insert, ignoring conflicts: a row another run stored meanwhile counts as skipped."""
     rows = state.get("unique", [])
     keys = await runtime.context.store.insert(rows)
@@ -321,7 +326,7 @@ def raw_key(row: NewFeedback, day: str) -> str:
     return f"{RAW_PREFIX}{row.channel}/{day}/{row.source_ref.replace('/', '_')}.json"
 
 
-async def archive_raw(state: IngestState, runtime: Context) -> IngestState:
+async def archive_payloads(state: IngestState, runtime: Context) -> IngestState:
     """Best-effort copy of each new row's payload, under the day it was ingested (demo clock)."""
     ctx = runtime.context
     rows = state.get("inserted", [])
@@ -350,17 +355,18 @@ def build_graph() -> StateGraph[IngestState, IngestContext, IngestState, IngestS
     for name, fetch in FETCHES.items():
         graph.add_node(name, fetch)
         graph.add_edge(START, name)
-    graph.add_node("normalize", normalize)
-    graph.add_node("dedupe", dedupe)
-    graph.add_node("upsert", upsert)
-    graph.add_node("attribute_relayed", attribute_relayed)
-    graph.add_node("archive_raw", archive_raw)
-    graph.add_edge(list(FETCHES), "normalize")  # waits for all four
-    graph.add_edge("normalize", "dedupe")
-    graph.add_edge("dedupe", "upsert")
-    graph.add_edge("upsert", "attribute_relayed")
-    graph.add_edge("attribute_relayed", "archive_raw")
-    graph.add_edge("archive_raw", END)
+    # Each node is added by its function: its name is the function's, so the two can never drift apart.
+    graph.add_node(normalize_messages)
+    graph.add_node(drop_duplicates)
+    graph.add_node(save_feedback)
+    graph.add_node(attribute_relayed)
+    graph.add_node(archive_payloads)
+    graph.add_edge(list(FETCHES), "normalize_messages")  # waits for all four
+    graph.add_edge("normalize_messages", "drop_duplicates")
+    graph.add_edge("drop_duplicates", "save_feedback")
+    graph.add_edge("save_feedback", "attribute_relayed")
+    graph.add_edge("attribute_relayed", "archive_payloads")
+    graph.add_edge("archive_payloads", END)
     return graph
 
 

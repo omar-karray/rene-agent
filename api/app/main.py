@@ -1,12 +1,14 @@
 """René API entry point.
 
-Routers per concern (health, LLM, storage, system, console + graphs & runs + seed, webhooks, ingest, analysis,
-prioritize, stories, catalog, triage, feedback, insights, assistant),
-plus an SSE probe that proves streaming passes through Traefik unbuffered (T0.2).
+Routers per concern (health, LLM, storage, system, console + graphs & runs + seed + reset + checks + run
+comparison + generator, webhooks, ingest, analysis, prioritize, stories, catalog, requests and their evidence,
+triage, feedback, insights, assistant), plus an SSE probe that proves streaming passes through Traefik
+unbuffered (T0.2).
 """
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -21,11 +23,18 @@ from app.assistant_routes import router as assistant_router
 from app.backlog_routes import router as backlog_router
 from app.catalog_routes import router as catalog_router
 from app.console import router as console_router
+from app.console_checks import router as console_checks_router
 from app.console_graphs import router as console_graphs_router
+from app.console_knowledge import router as console_knowledge_router
+from app.console_knowledge import start_refresh
+from app.console_outcomes import router as console_outcomes_router
 from app.console_prompts import router as console_prompts_router
+from app.console_reset import router as console_reset_router
 from app.console_seed import router as console_seed_router
 from app.core import brand
+from app.core.settings import get_settings
 from app.db.session import dispose_engine
+from app.evidence_routes import router as evidence_router
 from app.feed_routes import router as feed_router
 from app.feedback_routes import router as feedback_router
 from app.health import router as health_router
@@ -34,6 +43,8 @@ from app.ingest_routes import router as ingest_router
 from app.insights_routes import router as insights_router
 from app.llm_routes import router as llm_router
 from app.prioritize_routes import router as prioritize_router
+from app.request_routes import router as request_router
+from app.seedgen.routes import router as seedgen_router
 from app.simulate_routes import router as simulate_router
 from app.storage_routes import router as storage_router
 from app.stories_routes import close_stories_runtime
@@ -44,9 +55,29 @@ from app.triage_routes import router as triage_router
 from app.webhooks import router as webhooks_router
 
 
+def log_app_info() -> None:
+    """The `app.*` loggers at INFO, beside uvicorn's own lines and in their format. Uvicorn configures only
+    its loggers; without this, Python's fallback shows warnings only, and an info line such as the knowledge
+    index's start-up refresh (« refreshing as run #N ») never reaches `docker compose logs`."""
+    logger = logging.getLogger("app")
+    if logger.handlers:  # the module imported twice (tests, reload): one handler only
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False  # not printed a second time by a root handler
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    log_app_info()
+    # The knowledge index brought in step with its sources, in the background: start-up does not wait for it,
+    # and with nothing changed it does nothing (ADR-052, `console_knowledge.start_refresh`).
+    refresh = start_refresh(get_settings())
     yield
+    if refresh is not None and not refresh.done():
+        refresh.cancel()  # still reading the state; a rebuild it started belongs to its runner
     await close_stories_runtime()  # the stories checkpointer's pool, if a story request opened it
     await dispose_engine()  # the engine is built on first use (app/db/session.py); close its pool
 
@@ -62,11 +93,18 @@ app.include_router(console_router)
 app.include_router(console_graphs_router)
 app.include_router(console_prompts_router)
 app.include_router(console_seed_router)
+app.include_router(console_reset_router)
+app.include_router(console_checks_router)
+app.include_router(console_knowledge_router)
+app.include_router(console_outcomes_router)
+app.include_router(seedgen_router)  # the feedback generator: a dev tool, outside René (TC.7)
 app.include_router(ingest_router)
 app.include_router(simulate_router)
 app.include_router(prioritize_router)
 app.include_router(stories_router)
 app.include_router(catalog_router)
+app.include_router(request_router)
+app.include_router(evidence_router)
 app.include_router(triage_router)
 app.include_router(feedback_router)
 app.include_router(insights_router)

@@ -10,9 +10,10 @@ checked by `tests/test_recorder.py`:
   the model without passing a config (LangChain propagates the run's config through context variables).
   A retry is a second call: `llm_calls` counts what the model was really asked.
 
-Times are wall-clock per node run, summed when a node runs several times (the extract ⇄ embed loop);
-nodes that run in parallel (the four fetches of ingest) each get their own time. Nothing about the content
-is recorded: names, counts and durations only, so the stats never hold customer text.
+Times are wall-clock per node run, summed when a node runs several times (the `read_feedback` ⇄
+`embed_feedback` loop); nodes that run in parallel (the four fetches of ingest) each get their own time.
+Nothing about the content is recorded: names, counts and durations only, so the stats never hold customer
+text.
 """
 
 import time

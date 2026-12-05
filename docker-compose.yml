@@ -208,6 +208,8 @@ services:
       DATABASE_URL: postgresql+psycopg://${PG_USER:-copilot}:${PG_PASSWORD}@postgres:5432/${PG_DB:-copilot}
       MAILPIT_URL: http://mailpit:8025
       REPO_DIR: /repo
+      # the knowledge index refreshed at start-up when its sources moved (ADR-052); off by default outside the stack
+      KNOWLEDGE_REFRESH_ON_START: ${KNOWLEDGE_REFRESH_ON_START:-true}
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
     depends_on:
@@ -218,12 +220,13 @@ services:
       - copilot-replay:/app/var/replay
       - copilot-models:/app/var/models  # embedding model files: downloaded once by `make embeddings-pull`
       - copilot-storage:/data/storage   # `local` storage backend (fallback; s3 = silo)
-      # console (/console/*): project docs and dataset read-only; only the review verdicts are writable
+      # console (/console/*): project docs and dataset read-only; the review verdicts and generated batches are writable
       - ./docs:/repo/docs:ro
       - ./evals:/repo/evals:ro   # the eval report, shown in the console's Plan & docs (TC.3)
       - ./api/langgraph.json:/app/langgraph.json:ro   # `make studio` (TC.5): the graphs LangGraph Studio serves
       - ./seed:/repo/seed:ro
       - ./seed/review:/repo/seed/review
+      - ./seed/generated:/repo/seed/generated   # the feedback generator's batches and their review (TC.7)
     networks: [default, plane]           # reaches Plane (proxy, webhooks from plane-worker)
     labels:
       - traefik.enable=true

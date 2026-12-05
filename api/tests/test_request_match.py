@@ -1,12 +1,12 @@
-"""Backlog reading and what the feature-request model steps read (T4.4), offline."""
+"""Backlog reading and what the request model steps read (T4.4), offline."""
 
 import pytest
 
 from app.connectors.plane import NewWorkItem, PlaneError, Project, WorkItem
 from app.core.settings import Settings
-from app.domain.feature_requests import Draft, ThemeGroup, Voice
-from app.graphs.feature_llm import needs_of, render_known, render_need
-from app.graphs.feature_match import (
+from app.domain.requests import Draft, ThemeGroup, Voice
+from app.graphs.request_llm import needs_of, render_known, render_need
+from app.graphs.request_match import (
     BacklogItem,
     BacklogMatch,
     BacklogUnavailable,
@@ -18,9 +18,9 @@ from app.graphs.feature_match import (
     render_tickets,
     valid_verdict,
 )
-from app.graphs.feature_write import RequestText, checked_text
+from app.graphs.request_write import RequestText, checked_text
 from tests.fakes import FakePlane
-from tests.test_feature_requests import known, voice
+from tests.test_requests import known, voice
 
 pytestmark = pytest.mark.anyio
 

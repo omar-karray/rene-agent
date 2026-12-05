@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     mailpit_public_url: str = "http://mail.localhost"
     # docs/ and seed/ of the repository: mounted at /repo in the container (console endpoints).
     repo_dir: Path = _REPO_DIR
+    # the knowledge index brought in step with its sources at API start-up (ADR-052, `console_knowledge`):
+    # off unless set, so `make test` and a bare `uvicorn` never start one; docker-compose.yml turns it on
+    knowledge_refresh_on_start: bool = False
     # demo clock (rule 13, ADR-022, app/core/clock.py): ISO-8601 with an offset; empty = the real clock
     demo_now: datetime | None = None
     demo_timezone: str = "Europe/Paris"  # the PO's and the dataset's local time

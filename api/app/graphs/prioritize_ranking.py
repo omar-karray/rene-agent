@@ -21,7 +21,7 @@ saves them (`Judgment`, one `score` row per ranked request). From then on everyt
   lines) and each MoSCoW category against its cumulative ceiling.
 - `generated_by` (the « IA » chip, `app/provenance.py`) names the run whose judgments an item shows and the
   prompts that wrote them: `assess_impact` (Impact level and justification, the T-shirt), `propose_moscow`
-  (the ceiling) and `explain_score` (the rationale), each only when its answer was saved. Every other figure
+  (the ceiling) and `explain_ranks` (the rationale), each only when its answer was saved. Every other figure
   is code's.
 """
 
@@ -135,7 +135,8 @@ class MoscowView(BaseModel):
 
 class RankingItem(BaseModel):
     rank: int
-    feature_request_id: int
+    request_id: int
+    theme_id: int | None = None  # its theme, for the link; None: a residual need (TU.3)
     title: str
     matched_ref: str | None
     reach: ReachView
@@ -159,9 +160,10 @@ class RankingItem(BaseModel):
 
 
 class NotRanked(BaseModel):
-    feature_request_id: int
+    request_id: int
     title: str
     reason: str  # bug_triage | no_scorable_evidence | not_assessed
+    theme_id: int | None = None  # its theme, for the link; None: a residual need (TU.3)
 
 
 class ValueEffortView(BaseModel):
@@ -197,10 +199,11 @@ class Ranking(BaseModel):
 
 
 def request_id(candidate_id: str) -> int:
-    """`fr-12` → 12: prioritize's candidate ids are the feature requests'."""
+    """`fr-12` → 12: prioritize's candidate ids are the requests' (the `fr-` prefix is T4.4's, kept: it is
+    stored in past runs' stats and model-call keys)."""
     prefix, _, number = candidate_id.partition("-")
     if prefix != "fr" or not number.isdigit():
-        raise ValueError(f"not a feature request candidate: {candidate_id!r}")
+        raise ValueError(f"not a request candidate: {candidate_id!r}")
     return int(number)
 
 
@@ -259,14 +262,16 @@ def written_by(run: RunInfo | None, judgment: Judgment) -> GeneratedBy | None:
     if judgment.moscow_proposed is not None:
         prompts.append("propose_moscow")
     if judgment.rationale is not None:
-        prompts.append("explain_score")
+        prompts.append("explain_ranks")
     return GeneratedBy(
         provider=run.provider, model=run.model, run_id=run.run_id, at=run.scored_at, prompts=prompts
     )
 
 
 def _not_ranked(source: CandidateSource, reason: str) -> NotRanked:
-    return NotRanked(feature_request_id=request_id(source.id), title=source.title, reason=reason)
+    return NotRanked(
+        request_id=request_id(source.id), title=source.title, reason=reason, theme_id=source.theme_id
+    )
 
 
 def rerank(
@@ -339,7 +344,8 @@ def rerank(
         items.append(
             RankingItem(
                 rank=ranked.rank,
-                feature_request_id=rid,
+                request_id=rid,
+                theme_id=source.theme_id,
                 title=source.title,
                 matched_ref=source.backlog,
                 reach=ReachView(

@@ -1,12 +1,12 @@
 """What the `prioritize` graph reads and writes (T5.2, T4.4), behind a protocol: graph tests use an in-memory
 fake.
 
-The graph's input is a `CandidateSource`: a feature request (or a bug to triage) with its evidence as scoring
-reads it (`domain.scoring.Evidence`: account, segment, channel, kind, sentiment, flags) **and** the words the
-model may read (the feedback text, its verbatim key quote). Scoring never sees the words; the model never sees
-the counts it would be tempted to compute with.
+The graph's input is a `CandidateSource`: a request (a feature, or a bug to triage) with its evidence as
+scoring reads it (`domain.scoring.Evidence`: account, segment, channel, kind, sentiment, flags) **and** the
+words the model may read (the feedback text, its verbatim key quote). Scoring never sees the words; the model
+never sees the counts it would be tempted to compute with.
 
-`SqlFeatureRequests` reads the `feature_request` and `evidence` tables the `analyze` graph fills (T4.4,
+`SqlRequestCandidates` reads the `feature_request` and `evidence` tables the `analyze` graph fills (T4.4,
 ADR-037): one candidate per request, its kind as saved (`bug` is set aside for triage, never ranked), the
 quote of each evidence row. Evidence whose author belongs to no account (a free-mail sender, ADR-027; a
 Cadenza employee whose message names no single account) cannot be counted by Reach, which counts accounts:
@@ -32,9 +32,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import runs
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, Story, StoryStatus
+from app.db.models import Account, CustomerRequest, Evidence, Feedback, Story, StoryStatus
 from app.domain import scoring
-from app.domain.feature_requests import matched_ref
+from app.domain.requests import matched_ref
 
 GRAPH_NAME = "prioritize"
 # The story statuses whose estimate sizes a request: decided by the PO, to be built.
@@ -57,6 +57,7 @@ class CandidateSource(BaseModel):
     story_id: int | None = None  # the approved story the points come from
     unattributed: tuple[str, ...] = ()  # evidence with no account: shown to the PO, not scored
     backlog: str | None = None  # the reference of the work item it matched (« CAD-7 »), None: new
+    theme_id: int | None = None  # the theme it was gathered from; None: a residual need (TU.3: links only)
 
     @model_validator(mode="after")
     def _texts_cover_evidence(self) -> "CandidateSource":
@@ -76,7 +77,7 @@ class PrioritizeStore(Protocol):
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None: ...
 
 
-# ── Feature requests (T4.4) ─────────────────────────────────────────────────────────────────────────
+# ── Requests (T4.4) ─────────────────────────────────────────────────────────────────────────────────
 
 
 class EvidenceRow(BaseModel):
@@ -115,6 +116,7 @@ def candidate_of(
     rows: Sequence[EvidenceRow],
     backlog: str | None = None,
     estimate: tuple[int, int] | None = None,
+    theme_id: int | None = None,
 ) -> CandidateSource:
     """A saved request as prioritize reads it: evidence of an account scores, the rest is listed."""
     attributed = [r for r in rows if r.account_id is not None and r.segment is not None]
@@ -145,11 +147,12 @@ def candidate_of(
         backlog=backlog,
         points=None if estimate is None else estimate[1],
         story_id=None if estimate is None else estimate[0],
+        theme_id=theme_id,
     )
 
 
-class SqlFeatureRequests:
-    """Reads the saved feature requests as candidates; writes only the run log."""
+class SqlRequestCandidates:
+    """Reads the saved requests as candidates; writes only the run log."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -157,7 +160,7 @@ class SqlFeatureRequests:
     async def candidates(self) -> list[CandidateSource]:
         rows_query = (
             select(
-                Evidence.feature_request_id,
+                Evidence.request_id,
                 Feedback.id,
                 Feedback.account_id,
                 Account.segment,
@@ -172,16 +175,17 @@ class SqlFeatureRequests:
             .join(Feedback, Feedback.id == Evidence.feedback_id)
             .outerjoin(Account, Account.id == Feedback.account_id)  # no account: listed, not scored
             .where(Feedback.processed_at.is_not(None), Feedback.kind.is_not(None))
-            .order_by(Evidence.feature_request_id, Feedback.id)
+            .order_by(Evidence.request_id, Feedback.id)
         )
         requests_query = select(
-            FeatureRequest.id,
-            FeatureRequest.kind,
-            FeatureRequest.title,
-            FeatureRequest.description,
-            FeatureRequest.backlog_match,
-        ).order_by(FeatureRequest.id)
-        stories_query = select(Story.feature_request_id, Story.id, Story.status, Story.points)
+            CustomerRequest.id,
+            CustomerRequest.kind,
+            CustomerRequest.title,
+            CustomerRequest.description,
+            CustomerRequest.backlog_match,
+            CustomerRequest.theme_id,
+        ).order_by(CustomerRequest.id)
+        stories_query = select(Story.request_id, Story.id, Story.status, Story.points)
         async with self._sessions() as session:
             by_request: dict[int, list[EvidenceRow]] = defaultdict(list)
             for row in (await session.execute(rows_query)).tuples():
@@ -228,8 +232,9 @@ class SqlFeatureRequests:
                 by_request[i],
                 matched_ref(m),
                 estimates.get(i),
+                theme,
             )
-            for i, kind, title, description, m in requests
+            for i, kind, title, description, m, theme in requests
             if by_request[i]
         ]
 

@@ -1,4 +1,4 @@
-"""`GET /themes` and `GET /features` (T4.5, T7.0): counts, quotes and the request link, on a fake reader."""
+"""`GET /themes` and `GET /requests` (T4.5, T7.0): counts, quotes and the request link, on a fake reader."""
 
 from collections.abc import Collection, Iterator
 from datetime import UTC, datetime, timedelta
@@ -8,15 +8,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.catalog_routes import (
-    FeatureRow,
     MemberRow,
+    RequestRow,
     ThemeRow,
     excerpt,
     get_catalog_reader,
     get_now,
     get_scoring_rules,
 )
-from app.domain.feature_requests import matched_ref
+from app.domain.requests import matched_ref
 from app.main import app
 from app.provenance import RunRow
 from tests.test_scoring import RULES
@@ -77,7 +77,7 @@ def member(theme: int, feedback: int, **fields: Any) -> MemberRow:
     return MemberRow.model_validate(values | fields)
 
 
-def feature(id: int, theme: int | None, **fields: Any) -> FeatureRow:
+def request_row(id: int, theme: int | None, **fields: Any) -> RequestRow:
     values: dict[str, Any] = {
         "id": id,
         "title": f"Demande {id}",
@@ -86,10 +86,11 @@ def feature(id: int, theme: int | None, **fields: Any) -> FeatureRow:
         "status": "new",
         "theme_id": theme,
         "evidence_count": 2,
+        "accounts": 2,
         "backlog_match": None,
         "first_run_id": None,
     }
-    return FeatureRow.model_validate(values | fields)
+    return RequestRow.model_validate(values | fields)
 
 
 class FakeReader:
@@ -104,10 +105,10 @@ class FakeReader:
             member(2, 20),
             member(2, 21, channel="intake"),
         ]
-        self.feature_rows = [
-            feature(1, 1, status="matched", backlog_match=CAD_7, first_run_id=34),
-            feature(2, 2, kind="bug"),
-            feature(3, None, evidence_count=1),
+        self.request_rows = [
+            request_row(1, 1, status="matched", backlog_match=CAD_7, first_run_id=34),
+            request_row(2, 2, kind="bug"),
+            request_row(3, None, evidence_count=1, accounts=1),
         ]
 
     async def themes(self) -> list[ThemeRow]:
@@ -116,8 +117,8 @@ class FakeReader:
     async def members(self) -> list[MemberRow]:
         return self.member_rows
 
-    async def features(self) -> list[FeatureRow]:
-        return self.feature_rows
+    async def requests(self) -> list[RequestRow]:
+        return self.request_rows
 
     async def runs(self, ids: Collection[int | None]) -> dict[int, RunRow]:
         self.asked_runs = set(ids)
@@ -207,19 +208,29 @@ def test_a_long_flagged_text_is_cut(reader: FakeReader) -> None:
 def test_each_theme_carries_its_request_and_its_plane_ref(reader: FakeReader) -> None:
     body = themes()
 
-    assert {k: v for k, v in body[0]["feature_request"].items() if k != "generated_by"} == {
-        "id": 1,
-        "title": "Demande 1",
-        "kind": "feature",
-        "status": "matched",
-        "matched_ref": "CAD-7",
-    }
-    assert body[1]["feature_request"]["kind"] == "bug"
-    assert body[2]["feature_request"] is None
+    assert [{k: v for k, v in r.items() if k != "generated_by"} for r in body[0]["requests"]] == [
+        {"id": 1, "title": "Demande 1", "kind": "feature", "status": "matched", "matched_ref": "CAD-7"}
+    ]
+    assert [r["kind"] for r in body[1]["requests"]] == ["bug"]
+    assert body[2]["requests"] == []
 
 
-def test_features_list_every_request_with_its_kind(reader: FakeReader) -> None:
-    response = TestClient(app).get("/features")
+def test_a_theme_with_two_requests_lists_its_feature_kind_request_first(reader: FakeReader) -> None:
+    """TU.8: a theme's feature asks and its bug reports from enough accounts: two requests, one per kind."""
+    reader.request_rows = [
+        request_row(5, 1, kind="bug", bug_reports=2, bug_accounts=2),
+        request_row(6, 1),
+        request_row(7, 2, kind="bug"),
+    ]
+
+    by_id = {t["id"]: t for t in themes()}
+
+    assert [(r["id"], r["kind"]) for r in by_id[1]["requests"]] == [(6, "feature"), (5, "bug")]
+    assert [(r["id"], r["kind"]) for r in by_id[2]["requests"]] == [(7, "bug")]
+
+
+def test_the_list_holds_every_request_with_its_kind(reader: FakeReader) -> None:
+    response = TestClient(app).get("/requests")
 
     assert response.status_code == 200
     body = response.json()
@@ -236,9 +247,24 @@ def test_features_list_every_request_with_its_kind(reader: FakeReader) -> None:
         "status": "new",
         "theme_id": None,
         "evidence_count": 1,
+        "accounts": 1,
+        "bug_reports": 0,
+        "bug_accounts": 0,
         "matched_ref": None,
         "generated_by": None,  # a request with no recorded run: no provenance is invented
     }
+
+
+def test_requests_carry_the_accounts_behind_their_evidence(reader: FakeReader) -> None:
+    """TU.7: the Demandes catalogue orders and shows requests by the accounts the reader counted, as given."""
+    reader.request_rows = [
+        request_row(1, 1, evidence_count=5, accounts=3),
+        request_row(2, None, evidence_count=1, accounts=0),
+    ]
+
+    body = TestClient(app).get("/requests").json()
+
+    assert [(f["id"], f["evidence_count"], f["accounts"]) for f in body] == [(1, 5, 3), (2, 1, 0)]
 
 
 def test_a_theme_rising_on_the_demo_clock_spikes_and_the_others_do_not(reader: FakeReader) -> None:
@@ -274,11 +300,33 @@ def test_sentiment_counts_every_member_once_on_the_scoring_band(reader: FakeRead
     assert sum(gantt["sentiment"].values()) == gantt["size"]
 
 
+# ── One theme (TU.3): its own page ──────────────────────────────────────────────────────────────────
+
+
+def test_a_theme_by_id_is_its_card_in_the_list_with_its_request(reader: FakeReader) -> None:
+    listed = {t["id"]: t for t in themes()}
+    for theme_id in listed:
+        response = TestClient(app).get(f"/themes/{theme_id}")
+        assert response.status_code == 200
+        assert response.json() == listed[theme_id]  # one builder: the page cannot disagree with the list
+
+    gantt = TestClient(app).get("/themes/1").json()
+    assert [(r["id"], r["kind"]) for r in gantt["requests"]] == [(1, "feature")]
+    assert gantt["generated_by"]["run_id"] == 34
+    assert reader.asked_runs - {None} == {34}  # only the runs of this theme and its request are read
+    assert TestClient(app).get("/themes/3").json()["requests"] == []
+
+
+def test_an_unknown_theme_is_a_404(reader: FakeReader) -> None:
+    response = TestClient(app).get("/themes/404")
+    assert response.status_code == 404 and "theme 404" in response.json()["detail"]
+
+
 # ── Provenance: the « IA » chip on what the model wrote ─────────────────────────────────────────────
 
 
 def test_a_themes_name_comes_from_the_run_that_named_it(reader: FakeReader) -> None:
-    """The label, summary and problem are written once, by `name_theme` in the theme's first run (a later run
+    """The label, summary and problem are written once, by `name_themes` in the theme's first run (a later run
     only adds members and moves the centroid)."""
     by_id = {t["id"]: t for t in themes()}
 
@@ -287,7 +335,7 @@ def test_a_themes_name_comes_from_the_run_that_named_it(reader: FakeReader) -> N
         "model": MODEL,
         "run_id": 34,
         "at": "2026-12-03T23:16:00Z",
-        "prompts": ["name_theme"],
+        "prompts": ["name_themes"],
     }
     assert by_id[2]["generated_by"]["at"] == "2026-12-04T00:27:00Z"  # unfinished: its start
     assert by_id[3]["generated_by"] is None  # its run is not found: nothing is invented
@@ -296,17 +344,17 @@ def test_a_themes_name_comes_from_the_run_that_named_it(reader: FakeReader) -> N
 
 def test_a_requests_text_comes_from_the_run_that_created_it(reader: FakeReader) -> None:
     body = themes()
-    assert body[0]["feature_request"]["generated_by"] == {
+    assert body[0]["requests"][0]["generated_by"] == {
         "provider": "local",
         "model": MODEL,
         "run_id": 34,
         "at": "2026-12-03T23:16:00Z",
-        "prompts": ["write_feature_request"],
+        "prompts": ["write_requests"],
     }
-    assert body[1]["feature_request"]["generated_by"] is None  # first_run_id is null
+    assert body[1]["requests"][0]["generated_by"] is None  # first_run_id is null
 
-    listed = {f["id"]: f["generated_by"] for f in TestClient(app).get("/features").json()}
-    assert listed[1] == body[0]["feature_request"]["generated_by"]
+    listed = {f["id"]: f["generated_by"] for f in TestClient(app).get("/requests").json()}
+    assert listed[1] == body[0]["requests"][0]["generated_by"]
     assert (listed[2], listed[3]) == (None, None)
 
 

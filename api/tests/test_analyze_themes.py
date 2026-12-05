@@ -22,7 +22,7 @@ def answer(label: str) -> ThemeName:
 
 
 def test_the_prompt_is_versioned_and_its_instructions_hold_no_placeholder() -> None:
-    assert PROMPT.ref == "name_theme v1"
+    assert PROMPT.ref == "name_themes v1"
     system = PROMPT.render_system()
     assert "{" not in system and "Aucun chiffre sur le groupe" in system
 

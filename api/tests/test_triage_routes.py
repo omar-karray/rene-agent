@@ -17,7 +17,7 @@ NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
 
 def report(request: int, feedback: int, account: str | None, **fields: Any) -> ReportRow:
     values: dict[str, Any] = {
-        "feature_request_id": request,
+        "request_id": request,
         "feedback_id": feedback,
         "kind": "bug",
         "account_id": account,
@@ -71,7 +71,7 @@ def triaged() -> list[dict[str, Any]]:
 def test_bugs_come_most_severe_first_with_their_inputs(reader: FakeReader) -> None:
     body = triaged()
 
-    assert [(b["feature_request_id"], b["severity"]) for b in body] == [(2, "S1"), (4, "S2"), (7, "S3")]
+    assert [(b["request_id"], b["severity"]) for b in body] == [(2, "S1"), (4, "S2"), (7, "S3")]
     android = body[0]
     assert android["blocking"] == {"met": True, "accounts": 5, "threshold": 2}
     assert android["large"] == {"met": True, "accounts": 5, "enterprise": 0, "threshold": 5}

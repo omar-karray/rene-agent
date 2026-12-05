@@ -1,9 +1,10 @@
 """Bug triage (TT.4, signal #9, ADR-042): how severe a bug request is, from its reports. Pure code (hard
 rule 1): no I/O, no model; `now` is passed in.
 
-A request of kind `bug` (a strict majority of bug reports, ADR-037) is never ranked by RICE: scoring sets it
-aside for triage (`scoring.ExcludedCandidate`, reason `bug_triage`). Triage reads the same evidence and
-answers two questions, each counted in **accounts**, never in messages (one loud account is one account):
+A request of kind `bug` (a theme's bug reports, from enough accounts or alone in their theme: ADR-037 as
+amended by TU.8, `domain/requests.split_theme`) is never ranked by RICE: scoring sets it aside for triage
+(`scoring.ExcludedCandidate`, reason `bug_triage`). Triage reads the same evidence and answers two questions,
+each counted in **accounts**, never in messages (one loud account is one account):
 - **bloquant**: at least `blocking_accounts` accounts sent a report at urgency 3, the extraction's own scale
   (ADR-030: 3 = something is broken or someone is waiting on it now);
 - **large**: at least `large_accounts` accounts report it, or one of them is an enterprise account.
@@ -11,7 +12,7 @@ answers two questions, each counted in **accounts**, never in messages (one loud
 S1 = both, S2 = one of the two, S3 = neither. The thresholds are the PO's policy, in
 `seed/world/strategy.yaml` (`triage:`), next to the scoring rules.
 
-What counts: only the request's `bug` reports (a feature request in a bug request's evidence is not a bug
+What counts: only the request's `bug` reports (a feature ask in an older bug request's evidence is not a bug
 report); a report flagged `suspicious_instruction` (signal #7) is set aside and listed, as scoring does; a
 report of no account (an author we could not match, ADR-027) is a report, not an account.
 
@@ -32,6 +33,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.requests import BUG_MIN_ACCOUNTS
 from app.domain.trends import Trend, trend
 from app.domain.vocabulary import SEGMENTS, FeedbackKind, Segment
 
@@ -46,6 +48,8 @@ class TriageRules(BaseModel):
 
     blocking_accounts: int = Field(ge=1)  # accounts with an urgent report → bloquant
     large_accounts: int = Field(ge=1)  # accounts reporting it → large (one enterprise account suffices)
+    # a theme's bug reports make a bug request of their own from this many accounts (TU.8, `split_theme`)
+    bug_request_min_accounts: int = Field(default=BUG_MIN_ACCOUNTS, ge=1)
 
 
 @dataclass(frozen=True)

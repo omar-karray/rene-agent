@@ -14,10 +14,10 @@ from app.core.embeddings import EMBEDDING_DIM
 from app.db.models import (
     Base,
     Channel,
-    FeatureStatus,
     FeedbackKind,
     Framework,
     Moscow,
+    RequestStatus,
     ScoreSource,
     Segment,
     StoryStatus,
@@ -29,13 +29,15 @@ SECTION_5 = {
     "feedback",
     "theme",
     "feedback_theme",
-    "feature_request",
+    "request",
     "evidence",
     "score",
     "story",
     "run",
     "llm_system_prompt",
     "llm_call",
+    "chat_thread",
+    "knowledge_chunk",
 }
 
 
@@ -70,7 +72,9 @@ def test_feedback_is_unique_per_channel_and_source_ref() -> None:
     assert ("channel", "source_ref") in uniques
 
 
-@pytest.mark.parametrize(("table", "column"), [("feedback", "embedding"), ("theme", "centroid")])
+@pytest.mark.parametrize(
+    ("table", "column"), [("feedback", "embedding"), ("theme", "centroid"), ("knowledge_chunk", "embedding")]
+)
 def test_vectors_have_the_embedding_model_dimension(table: str, column: str) -> None:
     assert TABLES[table].c[column].type.dim == EMBEDDING_DIM  # type: ignore[attr-defined]
     assert f"{column} VECTOR({EMBEDDING_DIM})" in ddl(table)
@@ -82,6 +86,28 @@ def test_feedback_embedding_has_a_cosine_hnsw_index() -> None:
     assert "USING hnsw (embedding vector_cosine_ops)" in sql
 
 
+def test_a_knowledge_chunk_is_unique_by_its_natural_key_and_searchable_two_ways() -> None:
+    """ADR-052: upsert on its natural key; HNSW cosine on the vector, GIN on the generated tsv."""
+    uniques = {
+        tuple(c.columns.keys())
+        for c in TABLES["knowledge_chunk"].constraints
+        if isinstance(c, UniqueConstraint)
+    }
+    assert ("source", "lang", "page_slug", "anchor") in uniques
+    indexes = {
+        i.name: str(CreateIndex(i).compile(dialect=postgresql.dialect()))
+        for i in TABLES["knowledge_chunk"].indexes
+    }
+    assert "USING hnsw (embedding vector_cosine_ops)" in indexes["ix_knowledge_chunk_embedding_hnsw"]
+    assert "USING gin (tsv)" in indexes["ix_knowledge_chunk_tsv"]
+    table = ddl("knowledge_chunk")
+    assert (
+        "tsv TSVECTOR GENERATED ALWAYS AS (setweight(to_tsvector(CASE WHEN lang = 'fr' THEN 'french'" in table
+    )
+    assert "CONSTRAINT ck_knowledge_chunk_source CHECK (source IN ('wiki', 'docs'))" in table
+    assert "CONSTRAINT ck_knowledge_chunk_lang CHECK (lang IN ('fr', 'en'))" in table
+
+
 def test_feedback_keeps_the_model_that_produced_its_vector() -> None:
     assert "embedding_model" in TABLES["feedback"].c
 
@@ -90,11 +116,11 @@ def test_feedback_keeps_the_model_that_produced_its_vector() -> None:
     ("table", "link"),
     [
         ("evidence", ("feedback_id", "feedback.id")),
-        ("evidence", ("feature_request_id", "feature_request.id")),
+        ("evidence", ("request_id", "request.id")),
         ("feedback_theme", ("feedback_id", "feedback.id")),
         ("feedback_theme", ("theme_id", "theme.id")),
-        ("score", ("feature_request_id", "feature_request.id")),
-        ("story", ("feature_request_id", "feature_request.id")),
+        ("score", ("request_id", "request.id")),
+        ("story", ("request_id", "request.id")),
     ],
 )
 def test_evidence_is_enforced_by_foreign_keys(table: str, link: tuple[str, str]) -> None:
@@ -121,7 +147,7 @@ def test_a_theme_records_the_runs_that_created_and_last_fed_it() -> None:
         ("account", "segment", Segment),
         ("feedback", "channel", Channel),
         ("feedback", "kind", FeedbackKind),
-        ("feature_request", "status", FeatureStatus),
+        ("request", "status", RequestStatus),
         ("score", "framework", Framework),
         ("score", "moscow", Moscow),
         ("score", "source", ScoreSource),
@@ -144,7 +170,7 @@ def test_feedback_ranges_are_checked() -> None:
 
 
 def test_defaults_for_new_rows() -> None:
-    assert "status VARCHAR(10) DEFAULT 'new' NOT NULL" in ddl("feature_request")
+    assert "status VARCHAR(10) DEFAULT 'new' NOT NULL" in ddl("request")
     assert "status VARCHAR(8) DEFAULT 'draft' NOT NULL" in ddl("story")
     assert "stats JSONB DEFAULT '{}' NOT NULL" in ddl("run")
 

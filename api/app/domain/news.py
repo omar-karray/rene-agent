@@ -58,7 +58,7 @@ class Arrival(BaseModel):
 class ThemeFacts:
     theme_id: int
     label: str  # generated from customer text (French)
-    feature_request_id: int | None
+    request_id: int | None
     dates: tuple[datetime, ...]  # its distinct members' `received_at`
     recent: int  # the trend on the demo clock (`domain/trends.py`)
     previous: int
@@ -67,7 +67,7 @@ class ThemeFacts:
 
 @dataclass(frozen=True)
 class BugFacts:
-    feature_request_id: int
+    request_id: int
     title: str
     theme_id: int | None
     severity: Severity
@@ -98,7 +98,7 @@ class Arrivals(BaseModel):
 class NewTheme(BaseModel):
     theme_id: int
     label: str
-    feature_request_id: int | None
+    request_id: int | None
     size: int
     new_feedback: int  # members received since the last visit
     first_feedback_at: datetime
@@ -107,13 +107,13 @@ class NewTheme(BaseModel):
 class Spike(BaseModel):
     theme_id: int
     label: str
-    feature_request_id: int | None
+    request_id: int | None
     recent: int  # the last 14 days (demo clock)
     previous: int  # the 14 days before
 
 
 class BugNews(BaseModel):
-    feature_request_id: int
+    request_id: int
     title: str
     theme_id: int | None
     severity: Severity
@@ -133,7 +133,7 @@ class LastRuns(BaseModel):
 
     analysis: RunStamp | None
     themes: int
-    requests: int  # feature requests
+    requests: int  # requests, feature and bug
     bugs: int  # bug requests
     prioritize: RunStamp | None
     ranked: int  # requests the last prioritize run scored
@@ -188,7 +188,7 @@ def _new_themes(themes: Sequence[ThemeFacts], since: datetime) -> list[NewTheme]
         NewTheme(
             theme_id=t.theme_id,
             label=t.label,
-            feature_request_id=t.feature_request_id,
+            request_id=t.request_id,
             size=len(t.dates),
             new_feedback=_since(t.dates, since),
             first_feedback_at=min(t.dates),
@@ -205,7 +205,7 @@ def _spikes(themes: Sequence[ThemeFacts]) -> list[Spike]:
         Spike(
             theme_id=t.theme_id,
             label=t.label,
-            feature_request_id=t.feature_request_id,
+            request_id=t.request_id,
             recent=t.recent,
             previous=t.previous,
         )
@@ -221,7 +221,7 @@ def _bugs(bugs: Sequence[BugFacts], since: datetime) -> list[BugNews]:
         first = min(b.report_dates) if b.report_dates else None
         out.append(
             BugNews(
-                feature_request_id=b.feature_request_id,
+                request_id=b.request_id,
                 title=b.title,
                 theme_id=b.theme_id,
                 severity=b.severity,

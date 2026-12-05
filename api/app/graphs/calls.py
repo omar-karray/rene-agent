@@ -8,9 +8,11 @@ in `tests/test_calls.py`):
   send; the node comes from LangGraph's metadata, even though the router passes no config;
 - `on_llm_end` / `on_llm_error`: the raw answer (or the error) and the token usage.
 
-Each call is written as soon as it ends, so a long run's calls appear while it runs (live progress, TT.8)
-and a crash keeps what was done. The instructions (system message) are stored once per distinct text,
-by SHA-256: a 273-call run keeps one copy of its ~6 KB prompt.
+Calls are numbered (`seq`) by a `CallNumbers` the run shares with its live trace (`call_numbers.py`), so the
+console opens a trace line's call by the same number (TC.10). Each call is written as soon as it ends, so a
+long run's calls appear while it runs (live progress, TT.8) and a crash keeps what was done. The instructions
+(system message) are stored once per distinct text, by SHA-256: a 273-call run keeps one copy of its ~6 KB
+prompt.
 
 Writing is best-effort: LangChain logs and swallows a handler's exception (`raise_error` stays False), so a
 failed write never fails the product's run. Local only: nothing here is sent anywhere.
@@ -33,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.llm import tokens_of
 from app.db.models import LlmCall, LlmSystemPrompt
+from app.graphs.call_numbers import CallNumbers
 
 MAX_ERROR_CHARS = 2000
 
@@ -91,12 +94,19 @@ class CallLog(AsyncCallbackHandler):
 
     run_inline = True  # awaited in the run's own task: calls are numbered in the order they start
 
-    def __init__(self, run_id: int, sink: CallSink, clock: Callable[[], float] = time.perf_counter) -> None:
+    def __init__(
+        self,
+        run_id: int,
+        sink: CallSink,
+        clock: Callable[[], float] = time.perf_counter,
+        numbers: CallNumbers | None = None,
+    ) -> None:
+        """`numbers`: the run's call numbering, shared with its live trace (a call log alone has its own)."""
         super().__init__()
         self._run_id = run_id
         self._sink = sink
         self._clock = clock
-        self._seq = 0
+        self._numbers = numbers if numbers is not None else CallNumbers()
         self._open: dict[UUID, dict[str, Any]] = {}  # LangChain run id → the call's start
 
     async def on_chat_model_start(
@@ -110,9 +120,8 @@ class CallLog(AsyncCallbackHandler):
     ) -> None:
         meta = metadata or {}
         system, rest = split_messages(messages[0] if messages else [])
-        self._seq += 1
         self._open[run_id] = {
-            "seq": self._seq,
+            "seq": self._numbers.of(run_id),
             "node": str(meta.get("langgraph_node") or "?"),
             "model": meta.get("ls_model_name"),
             "system": system,

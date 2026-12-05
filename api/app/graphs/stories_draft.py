@@ -1,6 +1,6 @@
 """`draft` step of the `stories` graph (ARCHITECTURE §4.4, T6.1): a need and its feedback → one user story.
 
-- What the model reads: the need (a feature request; until T4.4 creates them, a theme stands in) and at most
+- What the model reads: the need (a request; until T4.4 creates them, a theme stands in) and at most
   `MAX_EVIDENCE` of its feedback items, in the order the caller ranked them, never one flagged
   `suspicious_instruction` (hard rule 11: a text addressed to an AI cannot steer a story). Both are untrusted
   text, delimited and defused like extraction's. Each item shows its channel and its account's segment, the

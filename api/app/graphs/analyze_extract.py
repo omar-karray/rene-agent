@@ -1,6 +1,7 @@
-"""`extract` node of the `analyze` graph (ARCHITECTURE §4.2, T4.1): feedback items → `FeedbackInsight` per id.
+"""`read_feedback` node of the `analyze` graph (ARCHITECTURE §4.2, T4.1): feedback items → `FeedbackInsight`
+per id.
 
-- One prompt file (`prompts/extract_feedback.md`, versioned) and one schema path for every call: a call
+- One prompt file (`prompts/read_feedback.md`, versioned) and one schema path for every call: a call
   carries `batch_size` items as numbered `<retour_client>` blocks and answers an `InsightBatch`. With
   `batch_size=1` it is the same request with one block, so the batching decision is a measured setting, not
   two code paths (decision and numbers: `BATCH_SIZE` below, `evals/report.md`, journal T4.1).
@@ -35,7 +36,7 @@ from app.domain.insight import FeedbackInsight, ground_quote
 from app.domain.vocabulary import Channel
 from app.seed.world import Module
 
-PROMPT = load_prompt("extract_feedback")
+PROMPT = load_prompt("read_feedback")
 
 # Items per call. 1, measured against 5 on the same stratified sample on the local model (journal T4.1):
 # see the decision there and in evals/report.md. Kept a parameter so a faster provider can be re-measured.

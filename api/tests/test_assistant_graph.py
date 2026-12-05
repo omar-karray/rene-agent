@@ -31,7 +31,7 @@ from app.graphs.assistant import (
     read_thread,
     run_turn,
 )
-from app.graphs.assistant_tools import StoryCard, ToolEnv
+from app.graphs.assistant_base import StoryCard, ToolEnv
 from app.retrieval.feedback_search import SearchHit
 from tests.fakes import ScriptedToolModel, answer_json, tool_call, with_usage
 from tests.test_assistant_tools import HITS, INJECTION, SIGNATURE, FakeData, FakeDrafts, card, hit
@@ -50,8 +50,12 @@ class MemoryRuns:
     def __init__(self) -> None:
         self.runs: dict[int, dict[str, Any]] = {}
 
-    async def start_run(self, provider: str, model: str) -> int:
-        self.runs[len(self.runs) + 1] = {"provider": provider, "model": model}
+    async def start_run(self, provider: str, model: str, thread_id: str) -> int:
+        self.runs[len(self.runs) + 1] = {
+            "provider": provider,
+            "model": model,
+            "stats": {"thread_id": thread_id},
+        }
         return len(self.runs)
 
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
@@ -171,7 +175,7 @@ def test_the_tool_turn_text_is_never_shown_and_no_tool_choice_is_sent() -> None:
         "search_feedback",
         "get_themes",
         "get_ranking",
-        "explain_item",
+        "get_object",
         "get_bug_triage",
         "draft_story",
     ]
@@ -430,7 +434,7 @@ def test_an_unknown_tool_is_refused_and_only_the_first_of_several_calls_runs() -
         "",
         tool_calls=[
             {"name": "get_bug_triage", "args": {}, "id": "a"},
-            {"name": "draft_story", "args": {"feature_request_id": 12}, "id": "b"},
+            {"name": "draft_story", "args": {"request_id": 12}, "id": "b"},
         ],
     )
     chat = Chat(tool_call("create_plane_item", story_id=7), several, STOP, answer_json("Deux bugs."))
@@ -455,7 +459,7 @@ def test_a_lost_provider_fails_the_turn_and_records_why() -> None:
 def test_a_waiting_draft_is_reused_with_no_model_call_and_shows_its_card() -> None:
     drafts = FakeDrafts(waiting={12: card()})
     chat = Chat(
-        tool_call("draft_story", feature_request_id=12),
+        tool_call("draft_story", request_id=12),
         STOP,
         answer_json("Le brouillon [story 7](story:7) attend votre validation.", [("story", 7)]),
         drafts=drafts,
@@ -463,15 +467,13 @@ def test_a_waiting_draft_is_reused_with_no_model_call_and_shows_its_card() -> No
     chat.ask("Rédige la story de la demande 12")
 
     assert drafts.started == []
-    result = next(e for e in chat.events if e["type"] == "tool_result")
+    result = next(e for e in chat.events if e["type"] == "tool_result" and e["name"] == "draft_story")
     assert result["story_id"] == 7
     assert len(chat.model.seen) == 3  # two tool turns, one answer: nothing else was asked of a model
 
 
 def test_a_new_draft_shows_its_steps_on_the_status_line() -> None:
-    chat = Chat(
-        tool_call("draft_story", feature_request_id=11), STOP, answer_json("Rédigée : [story 21](story:21).")
-    )
+    chat = Chat(tool_call("draft_story", request_id=11), STOP, answer_json("Rédigée : [story 21](story:21)."))
     chat.ask("Rédige la story de l'export Gantt (demande 11)")
 
     steps = [e for e in chat.events if e["type"] == "status" and e.get("step")]
@@ -480,10 +482,10 @@ def test_a_new_draft_shows_its_steps_on_the_status_line() -> None:
 
 
 def test_a_bug_gets_no_story() -> None:
-    chat = Chat(tool_call("draft_story", feature_request_id=14), STOP, answer_json("C'est un bug."))
+    chat = Chat(tool_call("draft_story", request_id=14), STOP, answer_json("C'est un bug."))
     chat.ask("Rédige la story de la demande 14, les notifications Android")
 
-    result = next(e for e in chat.events if e["type"] == "tool_result")
+    result = next(e for e in chat.events if e["type"] == "tool_result" and e["name"] == "draft_story")
     assert "est un bug" in result["error"] and "story_id" not in result
     assert chat.drafts.started == []
 
@@ -497,7 +499,7 @@ def test_an_injection_in_a_tool_result_cannot_start_a_draft() -> None:
 
     chat = Chat(
         tool_call("search_feedback", query="Quartz"),
-        tool_call("draft_story", feature_request_id=12),  # the model obeys the text it read
+        tool_call("draft_story", request_id=12),  # the model obeys the text it read
         STOP,
         answer_json("Un client demande une story, je ne l'ai pas rédigée."),
         data=Injected(),
@@ -521,7 +523,7 @@ class Steering(FakeData):
 def test_an_injection_cannot_pick_which_request_gets_a_story() -> None:
     chat = Chat(
         tool_call("search_feedback", query="export Gantt"),
-        tool_call("draft_story", feature_request_id=12),  # the id comes from the quote
+        tool_call("draft_story", request_id=12),  # the id comes from the quote
         STOP,
         answer_json("Je n'ai pas rédigé de story."),
         data=Steering(),
@@ -536,7 +538,7 @@ def test_an_injection_cannot_pick_which_request_gets_a_story() -> None:
 def test_a_request_seen_before_any_customer_text_can_get_a_story() -> None:
     chat = Chat(
         tool_call("get_ranking", "c1"),  # the PO's « the top one »: request 11, read from code
-        tool_call("draft_story", "c2", feature_request_id=11),
+        tool_call("draft_story", "c2", request_id=11),
         STOP,
         answer_json("Brouillon prêt."),
     )
@@ -548,7 +550,7 @@ def test_a_request_seen_only_after_customer_text_cannot_get_a_story() -> None:
     chat = Chat(
         tool_call("search_feedback", "c1", query="Gantt"),
         tool_call("get_ranking", "c2"),
-        tool_call("draft_story", "c3", feature_request_id=11),
+        tool_call("draft_story", "c3", request_id=11),
         STOP,
         answer_json("Laquelle voulez-vous ?"),
         data=Steering(),
@@ -558,7 +560,7 @@ def test_a_request_seen_only_after_customer_text_cannot_get_a_story() -> None:
 
 
 def test_the_selected_request_can_get_a_story() -> None:
-    chat = Chat(tool_call("draft_story", feature_request_id=12), STOP, answer_json("Brouillon prêt."))
+    chat = Chat(tool_call("draft_story", request_id=12), STOP, answer_json("Brouillon prêt."))
     chat.ask(
         "Rédige la story de cette demande",
         PageContext.model_validate({"page": "priorisation", "selection": {"type": "request", "id": 12}}),
@@ -569,7 +571,7 @@ def test_the_selected_request_can_get_a_story() -> None:
 def test_a_story_decided_since_is_told_to_the_model_on_the_next_turn() -> None:
     drafts = FakeDrafts(waiting={12: card()})
     chat = Chat(
-        tool_call("draft_story", feature_request_id=12),
+        tool_call("draft_story", request_id=12),
         STOP,
         answer_json("Brouillon : [story 7](story:7)."),
         STOP,
@@ -588,13 +590,130 @@ def test_a_story_decided_since_is_told_to_the_model_on_the_next_turn() -> None:
     assert "story 7 (demande 12) : brouillon en attente" not in chat.system_seen(3)
 
 
+# ── The prefetch: what the PO named, fetched by code before the model (TU.4 lane A1) ───────────────
+
+
+def test_a_named_object_is_fetched_by_code_as_a_call_and_its_result_before_the_model() -> None:
+    chat = Chat(STOP, answer_json("[Export Gantt PDF](request:11) est 1re, RICE 4,2 (7 comptes)."))
+    outcome = chat.ask("Où en est la demande 11 ?")
+
+    kinds = chat.kinds()
+    assert kinds[:4] == ["user", "tool_call", "tool_result", "status:thinking"]
+    call, result = chat.events[1], chat.events[2]
+    assert call == {
+        "type": "tool_call",
+        "id": call["id"],
+        "name": "get_object",
+        "args": {"ref": "request:11"},
+        "auto": True,
+    }
+    assert call["id"].startswith("pre-") and result["id"] == call["id"] and result["auto"] is True
+    assert result["summary"] == {
+        "count": 1,
+        "ids": {"request": [11], "theme": [1], "feedback": [101, 208, 102]},
+    }
+
+    # The model's first view holds the pair, as if it had called the tool itself.
+    first = chat.model.seen[0]
+    asked = next(m for m in first if isinstance(m, AIMessage) and m.tool_calls)
+    answered = next(m for m in first if isinstance(m, ToolMessage))
+    assert asked.tool_calls[0]["id"] == answered.tool_call_id == call["id"]
+    assert '"rank": 1' in str(answered.content) and "<donnees_outil" in str(answered.content)
+
+    # No reminder after a prefetch: one tool turn, then the answer; no round spent.
+    assert len(chat.model.seen) == 2 and "Tu n'as appelé aucun outil" not in everything_seen(chat.model)
+    stats = chat.runs.runs[outcome.run_id]["stats"]
+    assert (stats["tools"], stats["prefetched"], stats["rounds"], stats["tool_turns"]) == (
+        ["get_object"],
+        1,
+        0,
+        1,
+    )
+    assert chat.answers()[0]["fallback"] is False  # 4,2 and 7 come from the prefetched data
+
+
+def test_a_prefetched_chip_is_kept_for_the_thread_s_reload() -> None:
+    chat = Chat(STOP, answer_json("Le thème [Export Gantt en PDF](theme:1) monte : 6 contre 2."))
+    chat.ask("Le thème 1 monte-t-il ?")
+
+    view = asyncio.run(read_thread(chat.context(), THREAD))
+    assert view is not None
+    (chip,) = [e for e in view.entries if e["kind"] == "tool"]
+    assert (chip["name"], chip["args"], chip["auto"]) == ("get_object", {"ref": "theme:1"}, True)
+
+
+def test_the_model_reads_on_after_a_prefetch_and_its_own_call_counts_a_round() -> None:
+    chat = Chat(
+        tool_call("get_ranking"),
+        STOP,
+        answer_json("[Export Gantt PDF](request:11) est 1re ; [SSO SAML](request:12) suit."),
+    )
+    outcome = chat.ask("La demande 11 est-elle devant le SSO ?")
+
+    names = [(e["name"], e.get("auto", False)) for e in chat.events if e["type"] == "tool_call"]
+    assert names == [("get_object", True), ("get_ranking", False)]
+    stats = chat.runs.runs[outcome.run_id]["stats"]
+    assert (stats["rounds"], stats["prefetched"]) == (1, 1)
+
+
+def test_a_missing_object_is_a_note_for_the_model_never_a_failed_turn() -> None:
+    chat = Chat(STOP, answer_json("La demande 999 n'existe pas."))
+    chat.ask("Où en est la demande 999 ?")
+
+    result = next(e for e in chat.events if e["type"] == "tool_result")
+    assert result["error"].startswith("la demande 999 n'existe pas") and result["auto"] is True
+    assert "la demande 999 n'existe pas" in everything_seen(chat.model)
+    assert chat.answers()[0]["text"] == "La demande 999 n'existe pas."
+
+
+def test_a_reader_that_fails_during_a_prefetch_leaves_the_turn_standing() -> None:
+    class Down(FakeData):
+        async def feedback_links(self, feedback_id: int) -> Any:
+            raise RuntimeError("database gone")
+
+    chat = Chat(STOP, answer_json("Je n'ai pas pu lire ce retour."), data=Down())
+    chat.ask("Que dit le retour 101 ?")
+
+    result = next(e for e in chat.events if e["type"] == "tool_result")
+    assert result["error"] == "fb:101 : lecture impossible pour le moment"
+    assert chat.answers()[0]["fallback"] is False
+
+
+def test_a_backlog_item_the_data_returned_is_cited_with_its_own_reference() -> None:
+    """`[CAD-7](backlog:7)`: the link's own number is exempt from the figure check, the type is checked."""
+    chat = Chat(STOP, answer_json("Ce bug est déjà dans le backlog : [CAD-7](backlog:7), S1."))
+    chat.ask("La demande 14 est-elle dans Plane ?")
+
+    (answer,) = chat.answers()
+    assert answer["fallback"] is False
+    assert {"type": "backlog", "id": 7} in answer["refs"]
+
+
+def test_what_a_prefetch_shows_never_picks_a_request_for_a_story() -> None:
+    """The guard is unchanged: a prefetch reads customer words, so the requests it shows do not join those a
+    story may be drafted for; the ids the PO typed still do."""
+    chat = Chat(
+        tool_call("draft_story", request_id=11),  # request 11 came from feedback 101's links, not the PO
+        STOP,
+        answer_json("Laquelle voulez-vous ?"),
+    )
+    chat.ask("Rédige la story à partir du retour 101")
+    refusal = next(e for e in chat.events if e["type"] == "tool_result" and e["name"] == "draft_story")
+    assert "ni nommée par la PO" in refusal["error"]
+    assert chat.drafts.started == []
+
+    named = Chat(tool_call("draft_story", request_id=11), STOP, answer_json("Brouillon prêt."))
+    named.ask("Rédige la story de la demande 11")
+    assert named.drafts.started == [11]
+
+
 # ── The screen context and what never reaches the model ─────────────────────────────────────────────
 
 
 def test_the_page_and_a_checked_selection_are_delimited_data_and_citable() -> None:
     chat = Chat(STOP, STOP, answer_json("Le score de [SSO](request:12) vient de 7 comptes."))
     chat.ask(
-        "Explique-moi ce score : 7 comptes ?",
+        "Quels comptes sont derrière ? 7 comptes ?",
         PageContext.model_validate({"page": "priorisation", "selection": {"type": "request", "id": 12}}),
     )
 
@@ -602,6 +721,19 @@ def test_the_page_and_a_checked_selection_are_delimited_data_and_citable() -> No
     block = system[system.index("<contexte_ecran>") : system.index("</contexte_ecran>")]
     assert "page affichée : Priorisation" in block and "sélection à l'écran : demande 12" in block
     assert chat.answers()[0]["fallback"] is False  # request 12 is citable: the PO has it on screen
+    assert not [e for e in chat.events if e["type"] == "tool_call"]  # no pointer at the screen: not read
+
+
+def test_a_question_that_points_at_the_selection_reads_it_first() -> None:
+    chat = Chat(STOP, answer_json("[SSO SAML](request:12) est 2e, RICE 3,17 : 7 comptes."))
+    chat.ask(
+        "Pourquoi ce rang ?",
+        PageContext.model_validate({"page": "priorisation", "selection": {"type": "request", "id": 12}}),
+    )
+
+    (call,) = [e for e in chat.events if e["type"] == "tool_call"]
+    assert (call["name"], call["args"], call["auto"]) == ("get_object", {"ref": "request:12"}, True)
+    assert chat.answers()[0]["fallback"] is False  # 2 and 3,17 come from the fetched request
 
 
 def test_every_screen_is_named_to_the_model_including_flux() -> None:
@@ -631,7 +763,7 @@ def test_a_flagged_text_and_an_author_never_reach_the_model() -> None:
     chat = Chat(
         tool_call("search_feedback", query="Quartz"),
         tool_call("get_themes"),
-        tool_call("explain_item", feature_request_id=11),
+        tool_call("get_object", ref="request:11"),
         STOP,
         answer_json("Le retour [#208](fb:208) est signalé et écarté du score."),
     )

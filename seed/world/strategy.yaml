@@ -89,6 +89,11 @@ scoring:
 triage:
   blocking_accounts: 2              # bloquant : au moins 2 comptes signalent une urgence 3 (quelque chose est cassé)
   large_accounts: 5                 # large : au moins 5 comptes touchés, ou un compte Enterprise
+  # Un thème peut produire deux demandes : une fonctionnalité et un bug. Ses signalements de bug forment une
+  # demande bug à part (triée ici) dès qu'ils viennent d'au moins 2 comptes distincts : un seul compte peut tenir
+  # à son environnement, deux comptes font un défaut du produit. En dessous, ils restent dans la demande de
+  # fonctionnalité, hors RICE, et la demande l'affiche. Un thème fait seulement de bugs donne toujours un bug.
+  bug_request_min_accounts: 2
 
 principles:
   - Un bug qui casse un usage existant passe avant une nouvelle fonctionnalité.

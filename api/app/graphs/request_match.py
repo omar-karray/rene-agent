@@ -1,18 +1,18 @@
-"""`match_backlog` node of the `analyze` graph (ARCHITECTURE §4.2, §10, T4.4, TR.2): is a need already a work
-item?
+"""`match_to_backlog` node of the `analyze` graph (ARCHITECTURE §4.2, §10, T4.4, TR.2): is a need already a
+work item?
 
 Two stages, as ADR-014 planned and the measurement confirmed (journal T4.4, ADR-037):
 - **Candidates, code.** Each request's evidence centroid (the same in-process vectors as the themes, hard rule
   12) against the title of every work item of the live Plane project: the `SHORTLIST_SIZE` closest above
   `SHORTLIST_FLOOR`, plus the work item a request's comments sit under, whatever its similarity, with a count
-  (`domain.feature_requests.candidates`). Titles, not descriptions: a backlog item is named by its capability,
+  (`domain.requests.candidates`). Titles, not descriptions: a backlog item is named by its capability,
   and measured, adding the descriptions pushed the expected item down for recurring tasks. Nothing to show:
   the request is new, no call.
 - **Judge, model; decision, code.** Similarity alone cannot tell "export the whole Gantt as a PDF" from
   "export the visible Gantt as a PNG" (0.83, the closest pair of the dataset, and a different need) while
-  Slack duplicates and the item fixing them sit at 0.69. The model reads the need (`feature_llm.render_need`)
+  Slack duplicates and the item fixing them sit at 0.69. The model reads the need (`request_llm.render_need`)
   and every candidate (title, state, description, the parent hint) and says how each relates to the need
-  (`prompts/match_backlog.md` v2: same need, covers it, part of it, a neighbour, different). Code checks it
+  (`prompts/match_to_backlog.md` v2: same need, covers it, part of it, a neighbour, different). Code checks it
   judged every ticket it was shown, once, on the router's single retry, then decides (`decide`): the only
   same need, else the only ticket covering it; a tie or nothing is a new need.
 
@@ -21,7 +21,7 @@ of their own: their subject is the ticket they sit under. The judge is told so a
 (« 1 des 1 retours de cette demande sont des commentaires sous ce ticket »), never as a match: customers also
 comment under a ticket to say it does not answer them (the Gantt PDF comments under the PNG export).
 
-What comes out (`BacklogMatch`) is stored with the request (`feature_request.backlog_match`): the candidates
+What comes out (`BacklogMatch`) is stored with the request (`request.backlog_match`): the candidates
 with their similarities and hints, each relation and its reason, the decision, so the PO sees why a request
 is `matched` or `new` (hard rule 5). A v1 row (no relations) still loads. The match is decided once per
 request; a request saved while Plane was unreachable has no match yet and the next run checks it.
@@ -44,7 +44,7 @@ from app.connectors.plane import PlaneClient, PlaneError
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
 from app.core.prompts import load_prompt
 from app.core.settings import Settings
-from app.domain.feature_requests import (
+from app.domain.requests import (
     MATCHING,
     PARENT_LIMIT,
     RELATIONS,
@@ -61,10 +61,10 @@ from app.domain.feature_requests import (
     decide,
 )
 from app.graphs.analyze_extract import defuse
-from app.graphs.feature_llm import render_known, render_need
 from app.graphs.prioritize_llm import CallReport
+from app.graphs.request_llm import render_known, render_need
 
-PROMPT = load_prompt("match_backlog")
+PROMPT = load_prompt("match_to_backlog")
 MAX_DESCRIPTION_CHARS = 600  # per work item shown: a reference story's criteria are long and add nothing
 
 # Plane's state groups, as the PO reads them (the judge sees the state; it does not change the verdict).
@@ -88,7 +88,7 @@ class BacklogItem(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    id: str  # Plane's id: what `feature_request.plane_issue_id` stores
+    id: str  # Plane's id: what `request.plane_issue_id` stores
     ref: str  # what the PO reads in Plane, e.g. CAD-7
     external_id: str | None = None  # the canon's key (BL-07) for seeded items: what the evals compare
     external_source: str | None = None  # who wrote it: `cadenza-seed`, `po-copilot` (our approved stories)
@@ -170,7 +170,7 @@ class Judged(BaseModel):
 
 
 class BacklogMatch(BaseModel):
-    """The backlog check of one request, as `feature_request.backlog_match` keeps it (French reason). A row
+    """The backlog check of one request, as `request.backlog_match` keeps it (French reason). A row
     written by v1 has no relations, no need and no prompt: it loads with their defaults."""
 
     shortlist: list[Shortlisted]  # what the judge was shown, best first; empty: nothing to show
@@ -179,7 +179,7 @@ class BacklogMatch(BaseModel):
     reason: str  # why: the matched ticket's justification, or why none was matched
     need: str | None = None  # the need as the judge restated it
     relations: list[Judged] = []  # one per shown item, in shortlist order
-    prompt: str | None = None  # `match_backlog v2`: which judge decided
+    prompt: str | None = None  # `match_to_backlog v2`: which judge decided
 
     @property
     def matched(self) -> Shortlisted | None:

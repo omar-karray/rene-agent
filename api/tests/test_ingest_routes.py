@@ -67,7 +67,14 @@ def test_a_run_answers_at_once_then_its_trace_ends_with_the_report_per_channel(
 
     assert events[0] == {"at": events[0]["at"], "type": "run", "run_id": run_id, "graph": "ingest"}
     started = {e["node"] for e in events if e["type"] == "node_start"}
-    assert started == {*FETCHES, "normalize", "dedupe", "upsert", "attribute_relayed", "archive_raw"}
+    assert started == {
+        *FETCHES,
+        "normalize_messages",
+        "drop_duplicates",
+        "save_feedback",
+        "attribute_relayed",
+        "archive_payloads",
+    }
     assert not any(e["type"] == "llm_call" for e in events)  # no model in ingest
     done = events[-1]
     assert done["type"] == "done"

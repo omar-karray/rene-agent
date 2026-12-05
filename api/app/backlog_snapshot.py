@@ -32,6 +32,9 @@ from app.core.settings import Settings
 SNAPSHOT_TTL_S = 60.0
 FAILURE_TTL_S = 10.0
 COMMENT_CONCURRENCY = 8
+# A reader's patience with a cold snapshot (`SnapshotCache.within`); a warm one answers at once. `/feed` and
+# the object pages wait this long for a work item's reference, then answer without it.
+PLANE_WAIT_S = 3.0
 
 UnavailableReason = Literal["unreachable", "no_project"]
 
@@ -48,7 +51,7 @@ class PlaneUnavailable(Exception):
 class PlaneItem(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    id: str  # Plane's id: what `feature_request.plane_issue_id` and `story.plane_issue_id` store
+    id: str  # Plane's id: what `request.plane_issue_id` and `story.plane_issue_id` store
     sequence_id: int
     ref: str  # what the PO reads in Plane, e.g. CAD-12
     title: str

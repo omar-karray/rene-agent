@@ -11,11 +11,17 @@ holds code checks the prebuilt one cannot (arguments, caps, the PO's story inten
 - `prepare` (code): repairs a tool call left unanswered by a stopped or crashed turn, adds the PO's message,
   checks the screen's selection against the database, and writes trusted notes: the page, the selection, and
   where each story of the thread stands (« story 7 : envoyée dans Plane »). Per-turn counters start at zero.
+  Then the prefetch (TU.4 lane A1, ADR-054): the objects the PO's message names (« demande 34 », « #397 »,
+  `assistant_refs.resolve`, at most `MAX_PREFETCH`, and the selection when the message points at it: « ce
+  rang ») are fetched by code with `get_object`, each as a call and its result (ids `pre-…`, events marked
+  `auto`), the pair the model's own call makes, so the answer, its check and the chips read them alike. A
+  prefetch takes no tool round and no model call; a fetch that fails is the model's note (« la demande 999
+  n'existe pas »), never a failed turn; its customer words count as read (the `draft_story` guard).
 - `agent` (model, `LLMRouter.tool_turn`, native tool calling): one call per round. The six tools are bound,
   never `tool_choice` (LM Studio ignores it, chat probe 2026-12-04). A tool call is validated with the tool's
   Pydantic model; an unknown tool or invalid arguments get one retry per turn through an error tool message.
   Only the first call of a message is kept. An answer with no tool call ends the loop: its text is discarded,
-  never shown (rule 2).
+  never shown (rule 2). With nothing found yet (no tool, no prefetch), it is reminded once first.
 - `tools` (code): runs the call, wraps its result in `<donnees_outil>` (rule 11), merges the ids it showed
   into `seen` (keyed by type: feedback 12 is not request 12), logs a chip. A `ToolError` becomes the tool's
   answer.
@@ -45,6 +51,7 @@ checkpointed under `chat-<uuid>`.
 """
 
 import asyncio
+import logging
 import operator
 import re
 import time
@@ -83,24 +90,25 @@ from app.core.llm import (
     total_tokens,
 )
 from app.core.prompts import load_prompt
-from app.graphs.assistant_tools import (
+from app.graphs.assistant_base import StoryCard, ToolEnv, ToolError, ToolResult, figures, merge_refs
+from app.graphs.assistant_objects import FETCHABLE
+from app.graphs.assistant_refs import (
+    KINDS,
+    LINK,
+    LINK_TYPE,
     REF_TYPES,
-    TOOL_SPECS,
-    TOOLS,
+    ObjectRef,
+    RecordType,
     Refs,
     RefType,
-    StoryCard,
-    ToolEnv,
-    ToolError,
-    ToolResult,
-    asks_for_story,
-    figures,
-    render_result,
-    summary_line,
+    resolve,
 )
+from app.graphs.assistant_tools import TOOL_SPECS, TOOLS, asks_for_story, render_result, summary_line
 from app.graphs.calls import CallLog, CallSink
 from app.graphs.prioritize_llm import invented_numbers, numbers_in
 from app.graphs.recorder import StepRecorder
+
+log = logging.getLogger(__name__)
 
 SYSTEM = load_prompt("assistant_system")
 ANSWER = load_prompt("assistant_answer")
@@ -126,18 +134,21 @@ PAGE_LABEL: dict[str, str] = {
     "reglages": "Réglages",
     "etat": "État du système",
 }
-TYPE_LABEL: dict[str, str] = {"feedback": "retour", "request": "demande", "theme": "thème", "story": "story"}
+TYPE_LABEL: dict[str, str] = {t: KINDS[t].label for t in REF_TYPES}  # « retour », « demande »…
 STORY_STATUS: dict[str, str] = {
     "draft": "brouillon",
     "approved": "validée",
     "pushed": "validée et envoyée dans Plane",
     "rejected": "rejetée par la PO",
 }
-# `[label](fb:12)`: the only ids an answer may write, each one checked against `seen`.
-LINK = re.compile(r"\[([^\]\n]*)\]\((fb|request|theme|story):(\d+)\)")
-LINK_TYPE: dict[str, RefType] = {"fb": "feedback", "request": "request", "theme": "theme", "story": "story"}
+# `[label](fb:12)`, `[CAD-17](backlog:17)`: the only ids an answer may write (`LINK`, from the reference
+# grammar), each one checked against `seen`.
 PREFIX: dict[str, str] = {t: p for p, t in LINK_TYPE.items()}
-ARTICLE: dict[str, str] = {"feedback": "un", "request": "une", "theme": "un", "story": "une"}
+ARTICLE: dict[str, str] = {t: KINDS[t].article for t in REF_TYPES}
+PREFETCH_PREFIX = (
+    "pre-"  # the call ids of what code fetched before the model (the eval: « resolved by code »)
+)
+PREFETCH_TOOL = "get_object"
 TOOLS_USED = "\n\n[outils utilisés]\n"  # an earlier answer's tools, summarised to their ids
 LIST_MARKER = re.compile(r"^\s*\d+[.)]\s+", re.MULTILINE)
 
@@ -164,7 +175,7 @@ class Answer(BaseModel):
 class Selection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    type: RefType
+    type: RecordType
     id: int
 
 
@@ -251,6 +262,7 @@ class AssistantState(TypedDict, total=False):
     draftable: list[int]  # the requests a story may be drafted for in this turn (`ToolEnv.draftable`)
     customer_read: bool  # a tool of this turn returned customer words: its ids no longer join `draftable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`assistant_nudge`)
+    prefetched: bool  # code fetched what the PO's message named: no reminder when no tool is called
     spent: list[Tokens | None]  # each model call of this turn, in order: its tokens (None: not reported)
     pending: dict[str, Any] | None  # the validated tool call `tools` runs
     next: Literal["tools", "agent", "answer"]
@@ -265,7 +277,10 @@ async def _ignore(_: Event) -> None:
 
 
 class RunLog(Protocol):
-    async def start_run(self, provider: str, model: str) -> int: ...
+    async def start_run(self, provider: str, model: str, thread_id: str) -> int:
+        """Opens the turn's run row, already tied to its thread: deleting a conversation finds every run of
+        it by `stats.thread_id`, a run that never finished (an API killed mid-turn) included."""
+        ...
 
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None: ...
 
@@ -414,7 +429,7 @@ def _story_note(card: StoryCard) -> str:
     status = STORY_STATUS.get(card.status, card.status)
     if card.waiting:
         status = "brouillon en attente de la validation de la PO"
-    return f"story {card.story_id} (demande {card.feature_request_id}) : {status}"
+    return f"story {card.story_id} (demande {card.request_id}) : {status}"
 
 
 async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
@@ -423,6 +438,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     turn = state.get("turn", 0) + 1
     notes: list[str] = []
     seen: Refs = {}
+    selected: ObjectRef | None = None
     page = PageContext.model_validate(state["context"]) if state.get("context") else None
     if page is not None:
         notes.append(f"page affichée : {PAGE_LABEL[page.page]}")
@@ -430,6 +446,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
             if await ctx.tools.data.exists(sel.type, sel.id):
                 notes.append(f"sélection à l'écran : {TYPE_LABEL[sel.type]} {sel.id} (type `{sel.type}`)")
                 seen[sel.type] = [sel.id]
+                selected = ObjectRef(sel.type, sel.id)
             else:
                 notes.append(f"sélection à l'écran introuvable : {TYPE_LABEL[sel.type]} {sel.id}")
     for story_id in list(state.get("seen", {}).get("story", []))[-5:]:
@@ -450,25 +467,84 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         *seen.get("request", []),
         *(int(n) for n in numbers_in(question) if n == n.to_integral_value()),
     ]
+    named = resolve(question, types=FETCHABLE, selection=selected)
+    fetched, chips, found = await prefetch(ctx, named, turn)
     return {
         "turn": turn,
         "messages": [
             *_dangling(state.get("messages", [])),
             HumanMessage(SYSTEM.render_user(question=question)),
+            *fetched,
         ],
-        "entries": [entry],
-        "seen": cast(dict[str, list[int]], seen),
+        "entries": [entry, *chips],
+        "seen": cast(dict[str, list[int]], merge_refs(seen, found)),
         "notes": notes,
-        "rounds": 0,
+        "rounds": 0,  # a prefetch is code's: it takes none of the model's rounds
         "tool_turns": 0,
         "invalid": 0,
         "drafted": False,
-        "draftable": list(dict.fromkeys(draftable)),
-        "customer_read": False,
+        "draftable": list(dict.fromkeys(draftable)),  # what a prefetch shows never joins: customer words read
+        "customer_read": bool(fetched) and TOOLS[PREFETCH_TOOL].customer_text,
         "nudged": False,
+        "prefetched": bool(fetched),
         "spent": [],
         "pending": None,
     }
+
+
+def _chip(call_id: str, name: str, result: ToolResult, ms: int, error: str | None) -> dict[str, Any]:
+    """A tool call as the PO sees it: its name, what it found (count and ids), its time, its refusal."""
+    summary = {"count": result.count, "ids": result.refs}
+    chip: dict[str, Any] = {"id": call_id, "name": name, "summary": summary, "ms": ms}
+    if result.story_id is not None:
+        chip["story_id"] = result.story_id
+    if error is not None:
+        chip["error"] = error
+    return chip
+
+
+def _result_message(call_id: str, name: str, result: ToolResult) -> ToolMessage:
+    return ToolMessage(
+        render_result(name, result.data),
+        tool_call_id=call_id,
+        name=name,
+        artifact={"data": result.data, "refs": result.refs, "count": result.count},
+    )
+
+
+async def prefetch(
+    ctx: AssistantContext, named: Sequence[ObjectRef], turn: int
+) -> tuple[list[AnyMessage], list[dict[str, Any]], Refs]:
+    """The objects the PO named, fetched by code before the model's first turn: per object a `get_object` call
+    (id `pre-…`) and its result, its chip marked `auto` (« trouvé par René »). A refusal (no such object) or a
+    reader that fails is the result's `erreur`, which the model reads; the turn goes on."""
+    tool = TOOLS[PREFETCH_TOOL]
+    messages: list[AnyMessage] = []
+    entries: list[dict[str, Any]] = []
+    found: Refs = {}
+    for ref in named:
+        call_id = f"{PREFETCH_PREFIX}{uuid4().hex[:12]}"
+        args = {"ref": str(ref)}
+        await ctx.emit({"type": "tool_call", "id": call_id, "name": tool.name, "args": args, "auto": True})
+        started = time.perf_counter()
+        error: str | None = None
+        try:
+            result = await tool.run(tool.spec.args.model_validate(args), ctx.tools)
+        except ToolError as e:
+            error = str(e)
+        except Exception:  # a reader failed (the database, Plane): a note for the model, never a failed turn
+            log.exception("prefetch of %s failed", ref)
+            error = f"{ref} : lecture impossible pour le moment"
+        if error is not None:
+            result = ToolResult(data={"erreur": error})
+        ms = round((time.perf_counter() - started) * 1000)
+        chip = {**_chip(call_id, tool.name, result, ms, error), "auto": True}
+        await ctx.emit({"type": "tool_result", **chip})
+        messages.append(AIMessage("", tool_calls=[{"name": tool.name, "args": args, "id": call_id}]))
+        messages.append(_result_message(call_id, tool.name, result))
+        entries.append({"kind": "tool", "turn": turn, "args": args, **chip})
+        found = merge_refs(found, result.refs)
+    return messages, entries, found
 
 
 async def _status(ctx: AssistantContext, phase: str, **more: Any) -> None:
@@ -499,9 +575,10 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
         "spent": [*state.get("spent", []), turn.tokens],
     }
     if not turn.message.tool_calls:  # its text is never shown (rule 2)
-        if state.get("rounds", 0) == 0 and not state.get("nudged"):
-            # No tool yet this turn: a small model sometimes answers from nowhere (live: « Y a-t-il des bugs
-            # bloquants ? »). Remind it once which tool answers what; a second « no tool » is taken as meant.
+        if state.get("rounds", 0) == 0 and not state.get("nudged") and not state.get("prefetched"):
+            # Nothing found yet this turn: a small model sometimes answers from nowhere (live: « Y a-t-il des
+            # bugs bloquants ? »). Remind it once which tool answers what; a second « no tool » is taken as
+            # meant. After a prefetch the data is there: no reminder (TOOLS_PLAN §2, point 9).
             return {**counted, "nudged": True, "next": "agent"}
         return {**counted, "next": "answer"}
     first = turn.message.tool_calls[0]  # one tool per round: the others are dropped, never run
@@ -558,19 +635,9 @@ async def tools(state: AssistantState, runtime: Context) -> AssistantState:
         result = ToolResult(data={"erreur": error})
     ms = round((time.perf_counter() - started) * 1000)
     customer_read = state.get("customer_read", False) or tool.customer_text
-    summary = {"count": result.count, "ids": result.refs}
-    chip: dict[str, Any] = {"id": call["id"], "name": tool.name, "summary": summary, "ms": ms}
-    if result.story_id is not None:
-        chip["story_id"] = result.story_id
-    if error is not None:
-        chip["error"] = error
+    chip = _chip(call["id"], tool.name, result, ms, error)
     await ctx.emit({"type": "tool_result", **chip})
-    answer = ToolMessage(
-        render_result(tool.name, result.data),
-        tool_call_id=call["id"],
-        name=tool.name,
-        artifact={"data": result.data, "refs": result.refs, "count": result.count},
-    )
+    answer = _result_message(call["id"], tool.name, result)
     return {
         "messages": [answer],
         "entries": [{"kind": "tool", "turn": state["turn"], "args": shown_args, **chip}],
@@ -697,8 +764,11 @@ class ThreadView(BaseModel):
     entries: list[dict[str, Any]]  # the PO's messages, the tool chips and the answers, in order
 
 
+CHAT_PREFIX = "chat-"  # every assistant thread id starts so; other graphs use their own (`story-…`)
+
+
 def new_thread_id() -> str:
-    return f"chat-{uuid4().hex}"
+    return f"{CHAT_PREFIX}{uuid4().hex}"
 
 
 def _config(thread_id: str, callbacks: Sequence[BaseCallbackHandler] = ()) -> RunnableConfig:
@@ -719,7 +789,7 @@ async def run_turn(
     router = context.router
     provider = router.active
     model = router.configs[provider].model if provider != "replay" else "replay"
-    run_id = await context.runs.start_run(provider, model)
+    run_id = await context.runs.start_run(provider, model, thread_id)
     if on_started is not None:
         on_started(run_id)
     recorder = StepRecorder()
@@ -766,6 +836,7 @@ async def run_turn(
         stats(
             turn=turn,
             tools=[c["name"] for c in chips],
+            prefetched=sum(1 for c in chips if c.get("auto")),
             tool_errors=sum(1 for c in chips if "error" in c),
             rounds=state.get("rounds", 0),
             tool_turns=state.get("tool_turns", 0),
@@ -776,11 +847,15 @@ async def run_turn(
     return TurnOutcome(run_id=run_id, thread_id=thread_id, turn=turn, answer=final)
 
 
-async def read_thread(context: AssistantContext, thread_id: str) -> ThreadView | None:
-    """The thread as the PO saw it, from its checkpoint; None when it has none (never used, or unknown)."""
-    graph = build_graph().compile(checkpointer=context.checkpointer, name="assistant")
+async def read_entries(checkpointer: BaseCheckpointSaver[Any], thread_id: str) -> list[dict[str, Any]]:
+    """What the PO saw of a thread, from its checkpoint: empty when it has none (never used, or unknown)."""
+    graph = build_graph().compile(checkpointer=checkpointer, name="assistant")
     snapshot = await graph.aget_state(_config(thread_id))
     values = cast(AssistantState, snapshot.values or {})
-    if not values.get("entries"):
-        return None
-    return ThreadView(thread_id=thread_id, entries=values["entries"])
+    return list(values.get("entries") or [])
+
+
+async def read_thread(context: AssistantContext, thread_id: str) -> ThreadView | None:
+    """The thread as the PO saw it, from its checkpoint; None when it has none (never used, or unknown)."""
+    entries = await read_entries(context.checkpointer, thread_id)
+    return ThreadView(thread_id=thread_id, entries=entries) if entries else None

@@ -40,11 +40,14 @@ SIGNATURE = (
 
 @dataclass(frozen=True)
 class Links:
-    """The product's pages, as a browser opens them (public URLs, not the docker-internal ones)."""
+    """The product's pages, as a browser opens them (public URLs, not the docker-internal ones). TU.7: the
+    themes are on Analyse, the ranking and the bugs' triage on Priorisation, Demandes lists every request."""
 
     home: str
-    insights: str
+    analyse: str
+    demandes: str
     priorisation: str
+    bugs: str
     stories: str
 
     @classmethod
@@ -52,10 +55,22 @@ class Links:
         root = base.rstrip("/")
         return cls(
             home=f"{root}/",
-            insights=f"{root}/insights",
+            analyse=f"{root}/analyse",
+            demandes=f"{root}/demandes",
             priorisation=f"{root}/priorisation",
+            bugs=f"{root}/priorisation?tab=bugs",
             stories=f"{root}/stories",
         )
+
+    def pages(self) -> list[tuple[str, str]]:
+        """The footer's links, in the nav's order (the PO's words)."""
+        return [
+            ("Analyse", self.analyse),
+            ("Demandes", self.demandes),
+            ("Priorisation", self.priorisation),
+            ("Bugs S1 et S2", self.bugs),
+            ("User stories", self.stories),
+        ]
 
 
 @dataclass(frozen=True)
@@ -132,7 +147,7 @@ def _sections(news: News, tz: ZoneInfo) -> list[_Section]:
         feedback.append(
             _Line(
                 f"{_plural(a.flagged, 'retour signalé', 'retours signalés')} : "
-                "instructions adressées à l'IA, écartées du score. À relire dans Insights."
+                "instructions adressées à l'IA, écartées du score. À relire dans Thèmes."
             )
         )
     runs = news.last_runs
@@ -189,13 +204,8 @@ def _text(news: News, sections: list[_Section], links: Links, tz: ZoneInfo) -> s
             out.append(f"- {section.empty}")
         out += [f"- {line.strong}{line.text}" for line in section.lines]
         out.append("")
-    out += [
-        f"Insights : {links.insights}",
-        f"Priorisation : {links.priorisation}",
-        f"User stories : {links.stories}",
-        "",
-        SIGNATURE,
-    ]
+    out += [f"{name} : {url}" for name, url in links.pages()]
+    out += ["", SIGNATURE]
     return "\n".join(out) + "\n"
 
 
@@ -218,14 +228,7 @@ def _html(news: News, sections: list[_Section], links: Links, tz: ZoneInfo) -> s
             parts.append(f"<li>{strong}{e(line.text)}</li>")
         parts.append("</ul>")
     parts.append('<p style="margin:20px 0 0">')
-    parts += [
-        f'<a href="{e(url)}" style="margin-right:16px">{e(name)}</a>'
-        for name, url in (
-            ("Insights", links.insights),
-            ("Priorisation", links.priorisation),
-            ("User stories", links.stories),
-        )
-    ]
+    parts += [f'<a href="{e(url)}" style="margin-right:16px">{e(name)}</a>' for name, url in links.pages()]
     parts.append("</p>")
     parts.append(f'<p style="color:#737373;font-size:12px;margin-top:20px">{e(SIGNATURE)}</p></div>')
     return "\n".join(parts)

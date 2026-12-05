@@ -9,7 +9,8 @@ Read-only. Three views, for the owner to follow the pipeline while it is being b
   and embedded, the themes with their sizes;
 - `/console/runs/{id}/calls` and `/console/system-prompts/{sha}`: the LLM call log (TC.4), every model call of
   a run as the provider received it and as it answered, with the prompt files it used (TC.8,
-  `app/prompt_usage.py`), and the instructions text once per rendering.
+  `app/prompt_usage.py`), and the instructions text once per rendering. `?seq=83` reads one call by its
+  number, the one a line of the live run view names (TC.10, `graphs/trace.py`).
 
 Counts are computed by Postgres (hard rule 1). The call log is the one view that holds customer text (the
 prompts as sent): it is read from our own database, by the owner, on a console that only listens on
@@ -30,6 +31,7 @@ from app.db.models import Feedback, LlmCall, LlmSystemPrompt, Run, Theme, feedba
 from app.db.session import get_sessionmaker
 from app.graphs import analyze, assistant, ingest, prioritize, stories
 from app.prompt_usage import prompts_of_call
+from app.seedgen import graph as seedgen
 
 router = APIRouter(prefix="/console", tags=["console"])
 
@@ -54,6 +56,12 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     "assistant": (
         assistant.GRAPH,
         "The PO's chat: pick one read tool per round (at most 4), then a streamed answer checked by code.",
+    ),
+    # Not one of René's graphs: the owner's feedback generator (TC.7, ADR-050), listed so its diagram and its
+    # prompts show in the console like the others.
+    "seedgen": (
+        seedgen.GRAPH,
+        "Dev tool, outside René: fictional Cadenza feedback drafted from the canon on the cloud model.",
     ),
 }
 MAX_RUNS = 200
@@ -108,6 +116,21 @@ class RunView(BaseModel):
     seconds: float | None
     stats: dict[str, Any]
 
+    @classmethod
+    def of(cls, run: Run) -> "RunView":
+        """A `run` row as the console shows it: the runs table, and the Knowledge card's last rebuild."""
+        seconds = (run.finished_at - run.started_at).total_seconds() if run.finished_at else None
+        return cls(
+            id=run.id,
+            graph=run.graph,
+            provider=run.provider,
+            model=run.model,
+            started_at=run.started_at,
+            finished_at=run.finished_at,
+            seconds=None if seconds is None else round(seconds, 2),
+            stats=run.stats,
+        )
+
 
 class ThemeView(BaseModel):
     id: int
@@ -156,7 +179,9 @@ class PromptView(BaseModel):
 class ConsoleReader(Protocol):
     async def runs(self, limit: int) -> list[RunView]: ...
     async def data(self) -> DataView: ...
-    async def calls(self, run_id: int, node: str | None, offset: int, limit: int) -> CallsPage: ...
+    async def calls(
+        self, run_id: int, node: str | None, seq: int | None, offset: int, limit: int
+    ) -> CallsPage: ...
     async def prompt(self, sha: str) -> PromptView | None: ...
 
 
@@ -167,21 +192,7 @@ class SqlConsoleReader:
     async def runs(self, limit: int) -> list[RunView]:
         async with self._sessions() as session:
             rows = await session.scalars(select(Run).order_by(Run.id.desc()).limit(limit))
-            return [
-                RunView(
-                    id=r.id,
-                    graph=r.graph,
-                    provider=r.provider,
-                    model=r.model,
-                    started_at=r.started_at,
-                    finished_at=r.finished_at,
-                    seconds=round((r.finished_at - r.started_at).total_seconds(), 2)
-                    if r.finished_at
-                    else None,
-                    stats=r.stats,
-                )
-                for r in rows
-            ]
+            return [RunView.of(r) for r in rows]
 
     async def data(self) -> DataView:
         size = func.count(feedback_theme.c.feedback_id)
@@ -220,8 +231,12 @@ class SqlConsoleReader:
                 themes=[ThemeView(id=i, label=lb, summary=s, size=n) for i, lb, s, n in themes.tuples()],
             )
 
-    async def calls(self, run_id: int, node: str | None, offset: int, limit: int) -> CallsPage:
-        where = [LlmCall.run_id == run_id] + ([LlmCall.node == node] if node else [])
+    async def calls(
+        self, run_id: int, node: str | None, seq: int | None, offset: int, limit: int
+    ) -> CallsPage:
+        where = [LlmCall.run_id == run_id]
+        where += [LlmCall.node == node] if node else []
+        where += [LlmCall.seq == seq] if seq is not None else []
         async with self._sessions() as session:
             graph = await session.scalar(select(Run.graph).where(Run.id == run_id))
             total = await session.scalar(select(func.count()).select_from(LlmCall).where(*where))
@@ -259,10 +274,12 @@ async def calls(
     run_id: int,
     reader: Reader,
     node: str | None = None,
+    seq: Annotated[int | None, Query(ge=1)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_CALLS)] = 20,
 ) -> CallsPage:
-    page = await reader.calls(run_id, node, offset, limit)
+    """A run's calls in call order, by node and pages; `seq`: the one call of that number (live run view)."""
+    page = await reader.calls(run_id, node, seq, offset, limit)
     for call in page.calls:
         call.prompts = prompts_of_call(page.graph, call.node, call.messages)
     return page

@@ -1,7 +1,7 @@
-"""What the two model steps of feature requests read (T4.4): a need, rendered by code from its evidence.
+"""What the two model steps of requests read (T4.4): a need, rendered by code from its evidence.
 
-Both `match_backlog` (is this need already a work item?) and `write_requests` (title and description) read the
-same brief, so a judge and a writer never see the need differently:
+Both `match_to_backlog` (is this need already a work item?) and `write_requests` (title and description)
+read the same brief, so a judge and a writer never see the need differently:
 - the theme's name, when the request comes from a theme (written by the naming model from customer text:
   data, delimited like the rest);
 - the needs extraction listed on the evidence (`feedback.feature_requests`), each phrasing once, the most
@@ -18,7 +18,7 @@ from collections import Counter
 from collections.abc import Sequence
 
 from app.domain.clustering import representatives
-from app.domain.feature_requests import Draft, KnownRequest, Voice
+from app.domain.requests import Draft, KnownRequest, Voice
 from app.graphs.analyze_extract import defuse
 from app.graphs.analyze_themes import label_key
 

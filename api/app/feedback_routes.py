@@ -3,7 +3,7 @@
 - `GET /feedback/{id}`: the feedback as the PO needs it to judge it: the customer's whole text (capped),
   what extraction read in it (kind, urgency, sentiment, key quote, language, the `suspicious_instruction`
   flag), the account it comes from (name, segment, plan, ARR = 12 x MRR, computed here), whether Cadenza
-  staff relayed it (TT.3), its themes and its feature request, and where it came from (the channel's
+  staff relayed it (TT.3), its themes and its request, and where it came from (the channel's
   reference and, once the shape is checked on the running instance, a link: `app/core/links.py`). Also the
   needs extraction wrote (`needs`, as the model worded them), whether it was analysed, and which `analyze`
   run extracted it (`generated_by`, the « IA » chip): a row keeps only its `processed_at`, so the run is
@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.catalog_routes import RequestKind, Rules, excerpt
 from app.core.links import source_url
 from app.core.settings import Settings, get_settings
-from app.db.models import Account, Evidence, FeatureRequest, Feedback, Run, Theme, feedback_theme
+from app.db.models import Account, CustomerRequest, Evidence, Feedback, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.scoring import SentimentClass, sentiment_class
 from app.domain.vocabulary import Channel, FeedbackKind, Segment
@@ -333,8 +333,8 @@ class SqlFeedbackReader:
 
     async def requests_of(self, feedback_id: int) -> list[RequestLink]:
         query = (
-            select(FeatureRequest.id, FeatureRequest.title, FeatureRequest.kind)
-            .join(Evidence, Evidence.feature_request_id == FeatureRequest.id)
+            select(CustomerRequest.id, CustomerRequest.title, CustomerRequest.kind)
+            .join(Evidence, Evidence.request_id == CustomerRequest.id)
             .where(Evidence.feedback_id == feedback_id)
         )
         async with self._sessions() as session:

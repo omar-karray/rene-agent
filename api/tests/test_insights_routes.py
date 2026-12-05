@@ -71,13 +71,13 @@ def test_watch_lists_the_spikes_then_the_s1_and_s2_bugs_in_triage_order(
         "kind": "spike",
         "label": "Export PDF du Gantt",
         "theme_id": 1,
-        "feature_request_id": 1,
+        "request_id": 1,
         "severity": None,
         "recent": 9,
         "previous": 0,
     }
-    assert [(w["kind"], w["feature_request_id"], w["severity"]) for w in watch[1:]] == [
-        ("bug", b["feature_request_id"], b["severity"]) for b in severe
+    assert [(w["kind"], w["request_id"], w["severity"]) for w in watch[1:]] == [
+        ("bug", b["request_id"], b["severity"]) for b in severe
     ]
     assert severe, "the fake triage has a bug at S1 or S2"
     assert all(w["severity"] != "S3" for w in watch)

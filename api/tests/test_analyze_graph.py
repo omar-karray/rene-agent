@@ -1,11 +1,11 @@
 """The `analyze` graph (T4.2, T4.3, T4.4): extract → embed → join existing themes → cluster → name → save,
-then feature requests, offline.
+then requests, offline.
 
 The chat model is scripted (extraction answers are derived from each block's text, theme names are queued,
 backlog verdicts and request texts queued or defaulted), the embedder is `FakeEmbedder` (word hashing), the
 database is an in-memory store with the SQL stores' semantics: processed rows are never re-extracted, only
-rows in no theme are clustered, an item already evidence is never gathered again. The feature-request steps
-have their own tests (`test_feature_graph.py`); this file keeps them quiet with an empty backlog.
+rows in no theme are clustered, an item already evidence is never gathered again. The request steps
+have their own tests (`test_request_graph.py`); this file keeps them quiet with an empty backlog.
 """
 
 import json
@@ -24,16 +24,16 @@ from pydantic import BaseModel, ValidationError
 
 from app.core.embeddings import FakeEmbedder
 from app.core.llm import LLMRouter
-from app.domain.feature_requests import REQUEST_KINDS, KnownRequest, ThemeGroup, Voice
 from app.domain.insight import FeedbackInsight
+from app.domain.requests import REQUEST_KINDS, KnownRequest, ThemeGroup, Voice
 from app.domain.vocabulary import Channel, FeedbackKind
 from app.graphs.analyze import AnalyzeContext, feedback_vectors, need_text, run_analyze
 from app.graphs.analyze_extract import FeedbackItem
 from app.graphs.analyze_store import NewTheme, Point, Processed
 from app.graphs.analyze_themes import ThemeName
-from app.graphs.feature_match import BacklogItem, BacklogMatch, BacklogUnavailable, MatchVerdict
-from app.graphs.feature_store import NewRequest, RequestSources
-from app.graphs.feature_write import RequestText
+from app.graphs.request_match import BacklogItem, BacklogMatch, BacklogUnavailable, MatchVerdict
+from app.graphs.request_store import NewRequest, RequestSources
+from app.graphs.request_write import RequestText
 from app.seed.world import Module
 
 pytestmark = pytest.mark.anyio
@@ -82,7 +82,7 @@ class SavedRequest:
 
 @dataclass
 class MemoryStore:
-    """The SQL stores' contract (analyze and feature requests), in memory."""
+    """The SQL stores' contract (analyze and requests), in memory."""
 
     rows: dict[str, Row] = field(default_factory=dict)
     themes: list[NewTheme] = field(default_factory=list)
@@ -90,6 +90,7 @@ class MemoryStore:
     runs: dict[int, dict[str, Any]] = field(default_factory=dict)
     saves: list[int] = field(default_factory=list)  # rows written per `save_insights` call
     requests: list[SavedRequest] = field(default_factory=list)
+    accounts: dict[str, str] = field(default_factory=dict)  # feedback id → its author's account (TU.8)
 
     @classmethod
     def of(cls, *texts: str) -> "MemoryStore":
@@ -147,7 +148,7 @@ class MemoryStore:
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
         self.runs[run_id]["stats"] = stats
 
-    # feature requests (T4.4)
+    # requests (T4.4)
 
     def voice(self, feedback_id: str) -> Voice:
         row = self.rows[feedback_id]
@@ -160,6 +161,7 @@ class MemoryStore:
             vector=tuple(row.vector),
             suspicious=row.insight.suspicious_instruction,
             comment_ref=f"c-{feedback_id}" if row.item.channel == "comment" else None,  # its Plane comment id
+            account_id=self.accounts.get(feedback_id),
         )
 
     async def request_sources(self) -> RequestSources:
@@ -176,6 +178,7 @@ class MemoryStore:
                 evidence=tuple(self.voice(i) for i in r.evidence),
                 plane_issue_id=r.match.work_item_id if r.match else None,
                 checked=r.match is not None,
+                kind=r.request.kind,
             )
             for r in self.requests
         ]
@@ -248,7 +251,7 @@ _BLOCK = re.compile(r'<retour_client index="(\d+)" canal="\w+">\n(.*?)\n</retour
 def read_as_extraction(text: str) -> dict[str, Any]:
     """What a sensible model would answer for the texts above (the quote is verbatim, as checked)."""
     kind, requests = "feature_request", ["Export PDF du Gantt complet"]
-    if "Android" in text:
+    if "Android" in text or "plante" in text:
         kind, requests = "bug", []
     elif "Teams" in text:
         requests = ["Intégration Microsoft Teams"]
@@ -413,15 +416,15 @@ async def test_a_first_run_extracts_everything_and_names_one_theme_per_group() -
     # since this scripted model is a plain runnable, not a chat model)
     steps = [s["node"] for s in store.runs[1]["stats"]["steps"]]
     assert steps == [
-        "load_unprocessed",
-        "extract",
-        "embed",
+        "load_unread_feedback",
+        "read_feedback",
+        "embed_feedback",
         "assign_to_themes",
-        "cluster",
+        "group_new_themes",
         "name_themes",
         "save_themes",
-        "gather_requests",
-        "match_backlog",
+        "plan_requests",
+        "match_to_backlog",
         "write_requests",
         "save_requests",
     ]

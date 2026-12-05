@@ -2,8 +2,8 @@
 
 A feedback is behind a work item through any of four links, each kept by name so the page can say why
 (rule 5):
-- `request`: its feature request was matched to the item by the backlog check
-  (`feature_request.plane_issue_id`, T4.4), the feedback being one of the request's evidence;
+- `request`: its request was matched to the item by the backlog check
+  (`request.plane_issue_id`, T4.4), the feedback being one of the request's evidence;
 - `story`: its request has a story René pushed to Plane as this item (`story.plane_issue_id`, T6.4);
 - `comment`: it is a customer comment posted under the item (its `source_ref` is the comment id; the parent
   comes from the Plane snapshot, `app/backlog_snapshot.py`);
@@ -28,9 +28,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.backlog_snapshot import BacklogSnapshot
 from app.catalog_routes import RequestKind
-from app.db.models import Evidence, FeatureRequest, Feedback, Story
+from app.db.models import CustomerRequest, Evidence, Feedback, Story
 from app.db.session import get_sessionmaker
-from app.domain.feature_requests import RELATIONS, Relation, matched_ref
+from app.domain.requests import RELATIONS, Relation, matched_ref
 
 Via = Literal["request", "story", "comment", "intake"]
 VIA_ORDER: tuple[Via, ...] = ("request", "story", "comment", "intake")
@@ -45,13 +45,13 @@ class _Row(BaseModel):
 
 
 class LinkedRequest(_Row):
-    """A feature request tied to Plane: matched to a work item, or with a story pushed there, or both."""
+    """A request tied to Plane: matched to a work item, or with a story pushed there, or both."""
 
     id: int
     title: str
     kind: RequestKind
     plane_issue_id: str | None  # the work item the backlog check matched; None: only a story links it
-    backlog_match: dict[str, Any] | None = None  # `feature_match.BacklogMatch` as stored: verdicts, refs
+    backlog_match: dict[str, Any] | None = None  # `request_match.BacklogMatch` as stored: verdicts, refs
     stories: tuple[tuple[int, str], ...] = ()  # (story id, work item id) of its stories pushed to Plane
     feedback_ids: tuple[int, ...] = ()  # its evidence
 
@@ -195,15 +195,15 @@ class SqlLinkReader:
         self._sessions = sessions
 
     async def link_rows(self) -> LinkRows:
-        pushed = select(Story.feature_request_id).where(Story.plane_issue_id.is_not(None))
+        pushed = select(Story.request_id).where(Story.plane_issue_id.is_not(None))
         requests_q = select(
-            FeatureRequest.id,
-            FeatureRequest.title,
-            FeatureRequest.kind,
-            FeatureRequest.plane_issue_id,
-            FeatureRequest.backlog_match,
-        ).where(or_(FeatureRequest.plane_issue_id.is_not(None), FeatureRequest.id.in_(pushed)))
-        stories_q = select(Story.id, Story.feature_request_id, Story.plane_issue_id).where(
+            CustomerRequest.id,
+            CustomerRequest.title,
+            CustomerRequest.kind,
+            CustomerRequest.plane_issue_id,
+            CustomerRequest.backlog_match,
+        ).where(or_(CustomerRequest.plane_issue_id.is_not(None), CustomerRequest.id.in_(pushed)))
+        stories_q = select(Story.id, Story.request_id, Story.plane_issue_id).where(
             Story.plane_issue_id.is_not(None)
         )
         sourced_q = select(Feedback.id, Feedback.channel, Feedback.source_ref).where(
@@ -212,9 +212,7 @@ class SqlLinkReader:
         async with self._sessions() as session:
             requests = (await session.execute(requests_q)).tuples().all()
             ids = [r[0] for r in requests]
-            evidence_q = select(Evidence.feature_request_id, Evidence.feedback_id).where(
-                Evidence.feature_request_id.in_(ids)
-            )
+            evidence_q = select(Evidence.request_id, Evidence.feedback_id).where(Evidence.request_id.in_(ids))
             evidence = (await session.execute(evidence_q)).tuples().all() if ids else []
             stories = (await session.execute(stories_q)).tuples().all()
             sourced = (await session.execute(sourced_q)).tuples().all()

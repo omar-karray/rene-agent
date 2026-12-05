@@ -1,4 +1,4 @@
-"""`explain` node of the `prioritize` graph (ARCHITECTURE §4.3, T5.2): a ranked item → a 3 to 5 sentence
+"""`explain_ranks` node of the `prioritize` graph (ARCHITECTURE §4.3, T5.2): a ranked item → a 3 to 5 sentence
 French rationale for the PO's « Pourquoi ? » drawer.
 
 - The model writes from **facts computed by code** (`facts`): rank, RICE as value over effort, every factor
@@ -51,7 +51,7 @@ from app.graphs.prioritize_llm import (
 from app.graphs.prioritize_store import CandidateSource
 from app.seed.world import World
 
-PROMPT = load_prompt("explain_score")
+PROMPT = load_prompt("explain_ranks")
 MAX_QUOTES = 4
 MAX_QUOTE_CHARS = 400
 MIN_SENTENCES, MAX_SENTENCES = 3, 5

@@ -17,21 +17,21 @@ AT = datetime(2026, 12, 4, 9, 30, tzinfo=UTC)
 
 
 class FakeLog:
-    """Three calls of `extract` in run 61, the last a retry; nothing else."""
+    """Three calls of `read_feedback` in run 61, the last a retry; nothing else."""
 
     def __init__(self) -> None:
         self.matches: list[tuple[CallMatch, int]] = []
 
     async def calls(self, match: CallMatch, recent: int) -> PromptCalls:
         self.matches.append((match, recent))
-        if ("analyze", "extract") in match.pairs:
+        if ("analyze", "read_feedback") in match.pairs:
             refs = [
-                CallRef(call_id=9 - n, run_id=61, graph="analyze", node="extract", seq=3 - n, at=AT)
+                CallRef(call_id=9 - n, run_id=61, graph="analyze", node="read_feedback", seq=3 - n, at=AT)
                 for n in range(3)
             ]
             return PromptCalls(total=3, recent=refs[:recent])
         if match.opening and match.opening.startswith("Ta réponse précédente"):
-            ref = CallRef(call_id=9, run_id=61, graph="analyze", node="extract", seq=3, at=AT)
+            ref = CallRef(call_id=9, run_id=61, graph="analyze", node="read_feedback", seq=3, at=AT)
             return PromptCalls(total=1, recent=[ref])
         return PromptCalls(total=0, recent=[])
 
@@ -48,11 +48,11 @@ def test_the_list_has_every_prompt_in_pipeline_order_with_its_use_and_calls(log:
     body = TestClient(app).get("/console/prompts").json()
     assert [p["name"] for p in body] == [u.prompt for u in USAGES]
     extract = body[0]
-    assert extract["name"] == "extract_feedback" and extract["version"] == "3"
+    assert extract["name"] == "read_feedback" and extract["version"] == "3"
     assert extract["history"][0].startswith("v1 (T4.1)") and len(extract["history"]) == 3
     assert (extract["graph"], extract["nodes"], extract["schema_name"]) == (
         "analyze",
-        ["extract"],
+        ["read_feedback"],
         "InsightBatch",
     )
     assert (extract["matched_by"], extract["calls"]) == ("node", 3)
@@ -60,7 +60,7 @@ def test_the_list_has_every_prompt_in_pipeline_order_with_its_use_and_calls(log:
         "call_id": 9,
         "run_id": 61,
         "graph": "analyze",
-        "node": "extract",
+        "node": "read_feedback",
         "seq": 3,
         "at": "2026-12-04T09:30:00Z",
     }
@@ -118,7 +118,7 @@ def test_the_detail_has_the_texts_the_slots_the_schema_and_the_last_calls(log: F
 
 
 def test_the_detail_lists_the_last_calls_newest_first(log: FakeLog) -> None:
-    body = TestClient(app).get("/console/prompts/extract_feedback").json()
+    body = TestClient(app).get("/console/prompts/read_feedback").json()
     assert [c["seq"] for c in body["recent_calls"]] == [3, 2, 1]
 
 
@@ -138,8 +138,8 @@ def sql(match: CallMatch) -> str:
 
 
 def test_calls_are_matched_by_graph_and_node_or_by_a_human_message_opening() -> None:
-    by_node = sql(CallMatch(pairs=(("analyze", "extract"),)))
-    assert "(run.graph, llm_call.node) IN (('analyze', 'extract'))" in by_node
+    by_node = sql(CallMatch(pairs=(("analyze", "read_feedback"),)))
+    assert "(run.graph, llm_call.node) IN (('analyze', 'read_feedback'))" in by_node
     by_message = sql(CallMatch(opening="Tu n'as appelé aucun outil."))
     assert "jsonb_array_elements(llm_call.messages)" in by_message
     assert "(m.value ->> 'role') = 'human'" in by_message

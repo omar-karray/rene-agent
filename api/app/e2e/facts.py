@@ -57,13 +57,13 @@ class DraftFact(_Fact):
 
 
 class TriageFact(_Fact):
-    feature_request_id: int
+    request_id: int
     severity: str
     blocking: bool
 
 
 class RankedFact(_Fact):
-    feature_request_id: int
+    request_id: int
     rank: int
     title: str
     rice: float
@@ -85,7 +85,7 @@ class RunFact(_Fact):
 
 class StoryFact(_Fact):
     story_id: int
-    feature_request_id: int
+    request_id: int
     status: str
     evidence_ids: list[int]
     persona_id: str

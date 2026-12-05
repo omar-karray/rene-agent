@@ -1,25 +1,35 @@
-"""Feature requests from analysed feedback (T4.4, ARCHITECTURE §4.2): which needs exist, which feedback backs
+"""Requests from analysed feedback (T4.4, TU.8, ARCHITECTURE §4.2): which needs exist, which feedback backs
 each, and which backlog items are worth asking about. Code only (hard rule 1): the model later writes a
 request's title and judges a shortlisted match, it never decides membership.
 
-What a feature request is (ADR-037):
-- **One per theme.** A theme is a need at least `MIN_SIZE` customers voiced (clustering, ADR-032); its request
-  is backed by every member. A theme of mostly bugs gives a request of kind `bug`, which prioritize sets aside
-  for triage (`scoring.Candidate.kind`), as the stand-ins did. A member flagged `suspicious_instruction` stays
-  evidence (scoring excludes it, signal #7) but is never shown to a model (`Draft.shown`, hard rule 11).
+A request (« Demande », ADR-051) is a customer request as PM tools call it, of kind `feature` (a capability
+asked for, ranked by RICE) or `bug` (reports of something broken, triaged by severity, never ranked). What
+makes one (ADR-037, amended by TU.8):
+- **Up to two per theme, one per kind.** A theme is a need at least `MIN_SIZE` customers voiced (clustering,
+  ADR-032). Its feature asks back its feature request; its bug reports back a bug request of their own when
+  they come from at least `bug_min_accounts` distinct accounts (`strategy.yaml`, `triage:`), or when the theme
+  asks for nothing else (a theme of bugs). Below that line they stay with the feature request, where scoring
+  sets them aside (reason `bug`) and the request says so (`split_theme`). A member flagged
+  `suspicious_instruction` stays evidence (scoring excludes it, signal #7) but is never shown to a model
+  (`Draft.shown`, hard rule 11).
 - **A residual need is a request of its own**, so a single loud voice is surfaced instead of lost (signal #8,
   the sales e-mail about Teams): an item in no theme becomes a request when it names a capability
-  (`speaks_a_need`). Residual needs alike are grouped by the same clustering, minimum size 1.
-- **No duplicates.** A residual need within `DUPLICATE_SIMILARITY` of an existing request joins it; one whose
-  match (judged later) is the same work item as another request's joins that request (`fold_by_backlog`).
-- **Stable identity** (ADR-022): a theme has at most one request; an item already evidence of a request is
-  never gathered again, not even by a new theme it was re-clustered into (one feedback, one request: the
-  `evidence.feedback_id` unique constraint, migration 0008); a theme's new members are added to its request.
-  A re-run with nothing new gathers nothing.
+  (`speaks_a_need`). Residual needs alike are grouped by the same clustering, minimum size 1. Such a group
+  never holds a bug report (a lone bug names no capability), so it is always a feature request: nothing to
+  split.
+- **No duplicates.** A residual need within `DUPLICATE_SIMILARITY` of an existing feature request joins it;
+  one whose match (judged later) is the same work item as another feature request's joins that request
+  (`fold_by_backlog`). A bug request never takes a residual need.
+- **Stable identity** (ADR-022): a theme has at most one request per kind; an item already evidence of a
+  request is never gathered again, not even by a new theme it was re-clustered into (one feedback, one
+  request: the `evidence.feedback_id` unique constraint, migration 0008); a theme's new members are added to
+  its requests by the same split. A re-run with nothing new gathers nothing. A re-run splits only the new
+  members: bug reports already set aside in a feature request stay there until the analysis is reset
+  (ADR-049).
 
 Backlog matching starts and ends here too (TR.2): `candidates` keeps the work items closest to a request's
 evidence, above a floor, plus the ones its comments sit under (the parent hint, counted by `comments_under`);
-the judge (`graphs/feature_match.py`) says how each relates to the need; `decide` names the match.
+the judge (`graphs/request_match.py`) says how each relates to the need; `decide` names the match.
 """
 
 from __future__ import annotations
@@ -35,7 +45,15 @@ from app.domain.clustering import DISTANCE_THRESHOLD, centroid, cluster, similar
 from app.domain.vocabulary import FeedbackKind
 
 RequestKind = Literal["feature", "bug"]
+REQUEST_KIND_ORDER: tuple[RequestKind, ...] = get_args(RequestKind)  # a theme's feature request first
 Vector = Sequence[float]
+
+# The default of the PO's policy `strategy.yaml` `triage.bug_request_min_accounts` (the file sets it; tests
+# and a file without the key fall back here): a theme's bug reports make a bug request of their own from two
+# distinct accounts. One account is one customer's environment, an anecdote the feature request can carry as
+# set-aside evidence; two accounts make it a defect of the product, which triage must see. Counted in accounts
+# as triage counts (`domain/triage.py`), never in messages: one account reporting six times is one account.
+BUG_MIN_ACCOUNTS = 2
 
 # Kinds whose residual items may form a request: a missing capability, or an irritation with an existing one
 # (scoring's SCORABLE_KINDS). A residual bug is triage material, not a need; questions and praise ask nothing.
@@ -63,7 +81,7 @@ SHORTLIST_FLOOR = 0.60
 # Two parents at most: a request's comments sit under one ticket, rarely two; past that it is noise.
 PARENT_LIMIT = 2
 
-# What the judge says of each ticket it was shown (`prompts/match_backlog.md` v2); code decides from it.
+# What the judge says of each ticket it was shown (`prompts/match_to_backlog.md` v2); code decides from it.
 Relation = Literal["meme_besoin", "couvre", "partiel", "voisin", "different"]
 RELATIONS: tuple[Relation, ...] = get_args(Relation)
 # Relations that make a match, in precedence order (owner decision: a ticket that covers the need counts).
@@ -83,6 +101,7 @@ class Voice:
     comment_ref: str | None = (
         None  # a Plane comment: its id (`source_ref`), to find the work item it is under
     )
+    account_id: str | None = None  # its author's account; None: an author of no account (ADR-027)
 
 
 @dataclass(frozen=True)
@@ -105,6 +124,7 @@ class KnownRequest:
     evidence: tuple[Voice, ...]
     plane_issue_id: str | None  # the work item it matched
     checked: bool  # False: the backlog could not be read when it was saved, the next run matches it
+    kind: RequestKind = "feature"
 
     @cached_property
     def centroid(self) -> Vector:
@@ -115,7 +135,7 @@ class KnownRequest:
 class Draft:
     """A request to create: the theme or residual group it comes from, and the feedback behind it."""
 
-    key: str  # "theme-<id>" | "single-<first feedback id>": stable for the same data
+    key: str  # "theme-<id>" | "theme-<id>-bug" | "single-<first feedback id>": stable for the same data
     kind: RequestKind
     theme: ThemeGroup | None
     evidence: tuple[Voice, ...]  # sorted by feedback id
@@ -172,10 +192,39 @@ def speaks_a_need(voice: Voice) -> bool:
     return voice.kind in REQUEST_KINDS and bool(voice.needs) and not voice.suspicious
 
 
-def request_kind(members: Sequence[Voice]) -> RequestKind:
-    """Mostly bugs (strict majority) → a bug to triage, never ranked by RICE."""
-    bugs = sum(1 for m in members if m.kind == "bug")
-    return "bug" if bugs * 2 > len(members) else "feature"
+def bug_accounts(voices: Iterable[Voice]) -> int:
+    """Distinct accounts among the bug reports that count: unflagged, by an author of an account (an author we
+    could not match is a report, not an account, as triage counts them)."""
+    return len({v.account_id for v in voices if v.kind == "bug" and not v.suspicious and v.account_id})
+
+
+@dataclass(frozen=True)
+class ThemeSplit:
+    """A theme's new members, by the request of the theme they back."""
+
+    feature: tuple[Voice, ...] = ()
+    bug: tuple[Voice, ...] = ()
+
+
+def split_theme(
+    members: Sequence[Voice], *, has_feature: bool, has_bug: bool, bug_min_accounts: int
+) -> ThemeSplit:
+    """Which of a theme's new members back its feature request and which its bug request (TU.8).
+
+    `has_feature`, `has_bug`: the theme already has a saved request of that kind.
+    - Every member that is not a bug report backs the feature request (a theme holds feature asks and
+      irritations, `analyze.THEME_KINDS`).
+    - The bug reports back the bug request when the theme has one already, when they come from at least
+      `bug_min_accounts` accounts (`bug_accounts`), or when the theme asks for nothing else (no feature
+      request saved, no other member): a theme of bugs is a bug to triage, whatever its size. Otherwise they
+      stay with the feature request, where scoring sets them aside (reason `bug`).
+    """
+    bugs = tuple(m for m in members if m.kind == "bug")
+    rest = tuple(m for m in members if m.kind != "bug")
+    asks = has_feature or bool(rest)
+    if bugs and (has_bug or not asks or bug_accounts(bugs) >= bug_min_accounts):
+        return ThemeSplit(feature=rest, bug=bugs)
+    return ThemeSplit(feature=_merge(rest, bugs))
 
 
 def gather(
@@ -183,12 +232,13 @@ def gather(
     known: Sequence[KnownRequest],
     residual: Sequence[Voice],
     *,
+    bug_min_accounts: int = BUG_MIN_ACCOUNTS,
     duplicate_similarity: float = DUPLICATE_SIMILARITY,
     threshold: float = DISTANCE_THRESHOLD,
 ) -> Gathering:
     """The requests to create and the evidence to add, from the themes, the saved requests and the items in no
     theme. Same data in any order → same result."""
-    by_theme = {k.theme_id: k for k in known if k.theme_id is not None}
+    by_theme = {(k.theme_id, k.kind): k for k in known if k.theme_id is not None}
     taken = {v.feedback_id for k in known for v in k.evidence}
     additions: dict[int, tuple[Voice, ...]] = {}
     drafts: list[Draft] = []
@@ -197,20 +247,32 @@ def gather(
         # One feedback, one request: a member already backing a request (a residual need re-clustered into a
         # new theme, the Teams e-mail in run 34) stays where it was gathered first.
         new = tuple(m for m in members if m.feedback_id not in taken)
-        if t.id in by_theme:
-            if new:
-                additions[by_theme[t.id].id] = new
-        elif any(not m.suspicious for m in new):  # a group of flagged items only has nothing to show
-            drafts.append(Draft(f"theme-{t.id}", request_kind(new), t, new))
+        saved = {kind: by_theme.get((t.id, kind)) for kind in REQUEST_KIND_ORDER}
+        split = split_theme(
+            new,
+            has_feature=saved["feature"] is not None,
+            has_bug=saved["bug"] is not None,
+            bug_min_accounts=bug_min_accounts,
+        )
+        for kind, voices in zip(REQUEST_KIND_ORDER, (split.feature, split.bug), strict=True):
+            holder = saved[kind]
+            if holder is not None:
+                if voices:
+                    additions[holder.id] = voices
+            elif any(not v.suspicious for v in voices):  # a group of flagged items only has nothing to show
+                key = f"theme-{t.id}" if kind == "feature" else f"theme-{t.id}-bug"
+                drafts.append(Draft(key, kind, t, voices))
         taken |= {m.feedback_id for m in members}
 
+    # A residual need repeats a feature request or none: a capability ask never joins a bug request.
+    features = [k for k in known if k.evidence and k.kind == "feature"]
     singles: list[Voice] = []
     for v in sorted(residual, key=lambda v: _id_key(v.feedback_id)):
         if v.feedback_id in taken or not speaks_a_need(v):
             continue
         targets: list[tuple[float, int, str]] = [
-            (float(np.dot(v.vector, k.centroid)), 0, str(k.id)) for k in known if k.evidence
-        ] + [(float(np.dot(v.vector, d.centroid)), 1, d.key) for d in drafts]
+            (float(np.dot(v.vector, k.centroid)), 0, str(k.id)) for k in features
+        ] + [(float(np.dot(v.vector, d.centroid)), 1, d.key) for d in drafts if d.kind == "feature"]
         best = max(targets, key=lambda t: (t[0], -t[1]), default=None)  # ties: a saved request first
         if best is None or best[0] < duplicate_similarity:
             singles.append(v)
@@ -299,16 +361,20 @@ def decide(relations: Sequence[Relation]) -> int | None:
 def fold_by_backlog(
     drafts: Sequence[Draft], matches: Mapping[str, str | None], known: Sequence[KnownRequest]
 ) -> tuple[list[Draft], dict[int, tuple[Voice, ...]]]:
-    """A residual request judged the same need as a work item another request already matches is that
+    """A residual request judged the same need as a work item another feature request already matches is that
     request's evidence, not a duplicate: the work item names the need (ADR-037). Its holder is a saved
-    request first, then a theme request of this run, then the first residual request matched to it. Two
-    theme requests matched to one item both stay: two themes are the PO's call, not code's.
+    feature request first, then a theme feature request of this run, then the first residual request matched
+    to it. A bug request never holds: a residual request asks for a capability, and folding it into a bug
+    would take it out of the ranking. Two theme requests matched to one item both stay: two themes are the
+    PO's call, not code's.
 
     `matches`: draft key → the matched work item id (None: new or not checked)."""
-    holders: dict[str, int | str] = {k.plane_issue_id: k.id for k in known if k.plane_issue_id}
+    holders: dict[str, int | str] = {
+        k.plane_issue_id: k.id for k in known if k.plane_issue_id and k.kind == "feature"
+    }
     for d in drafts:
         item = matches.get(d.key)
-        if d.theme is not None and item is not None:
+        if d.theme is not None and d.kind == "feature" and item is not None:
             holders.setdefault(item, d.key)
     kept: dict[str, Draft] = {}
     additions: dict[int, tuple[Voice, ...]] = {}
@@ -325,7 +391,7 @@ def fold_by_backlog(
 
 
 def matched_ref(backlog_match: Mapping[str, object] | None) -> str | None:
-    """The reference ("CAD-7") of the work item a stored backlog check matched (`feature_match.BacklogMatch`
+    """The reference ("CAD-7") of the work item a stored backlog check matched (`request_match.BacklogMatch`
     as JSON, read as a mapping so that any reader can use it); the work item's id when its reference is
     missing; None for a new need or an unchecked request."""
     if not backlog_match or not backlog_match.get("work_item_id"):

@@ -26,7 +26,7 @@ from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
 from app.core.prompts import load_prompt
 from app.graphs.analyze_extract import FeedbackItem, render_blocks
 
-PROMPT = load_prompt("name_theme")
+PROMPT = load_prompt("name_themes")
 MAX_SHOWN_CHARS = 1500  # per item: the dataset's longest texts fit; a pasted log cannot flood the context
 
 

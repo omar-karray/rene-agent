@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.domain.feature_requests import matched_ref
+from app.domain.requests import matched_ref
 from app.domain.scoring import Candidate, EffortEstimate, Evidence, ImpactAssessment, score_feature
 from app.graphs.analyze_extract import defuse
 from app.graphs.prioritize_explain import overtake, sentences

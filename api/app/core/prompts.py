@@ -39,7 +39,7 @@ class Prompt:
 
     @property
     def ref(self) -> str:
-        """`extract_feedback v2`: how runs, reports and the journal name this prompt."""
+        """`read_feedback v3`: how runs, reports and the journal name this prompt."""
         return f"{self.name} v{self.version}"
 
     def render_system(self, **values: str) -> str:

@@ -12,6 +12,7 @@ API token). The bake before it is kept in `previous/`. A bake is written to `gol
 replaces `golden/` once complete, so a failed bake never destroys the last good one.
 
   copilot.dump         pg_dump of the copilot database: feedback, themes, runs, scores, stories, LLM call log,
+                       the assistant's conversation list (chat_thread), the knowledge index (knowledge_chunk),
                        LangGraph's checkpoint tables
   plane.dump           pg_dump of Plane's database (plane-db, Postgres 15): projects, work items, intake,
                        comments, the API token the copilot uses, the webhook
@@ -57,7 +58,10 @@ DEMO_DIR = Path(os.environ.get("DEMO_DIR", ROOT / "infra" / "backups" / "demo"))
 ENV_FILE = ROOT / ".env"
 # Bump when the content of a bake changes: reset refuses a bake of another format. 2: the checkpoint writes
 # and blobs are counted too, since the golden state holds a story paused at the PO's review (T6.2/T6.3).
-FORMAT = 2
+# 3: the assistant's conversation list (`chat_thread`, migration 0010) is in the dump and counted.
+# 4: TU.8's rename of `feature_request` to `request` (migration 0011).
+# 5: the knowledge index (`knowledge_chunk`, migration 0012, ADR-052) is in the dump and counted.
+FORMAT = 5
 BUDGET_S = 180  # exit criterion E2: reset in under 3 minutes
 STALE_RUN_S = 3600  # an unfinished run older than this is a crashed one, not one in progress
 START_TIMEOUT_S = 240
@@ -106,7 +110,7 @@ RESTARTED = ("silo", "mailpit", "plane-api", "plane-worker", "plane-beat", "copi
 COPILOT_TABLES = (
     "feedback",
     "theme",
-    "feature_request",
+    "request",
     "run",
     "score",
     "story",
@@ -114,9 +118,16 @@ COPILOT_TABLES = (
     "checkpoint_writes",  # a paused run (a story waiting at `interrupt()`) lives here too
     "checkpoint_blobs",
     "llm_call",
+    "chat_thread",  # the assistant's history: one row per conversation, beside its checkpoint
+    "knowledge_chunk",  # the wiki and docs site sections René searches, with their vectors
 )
+# The knowledge index follows the repository's docs files, not the demo: the API brings it in step with them
+# at start-up (ADR-052, B1.1), so after a restore it may hold more or fewer sections than the bake and add one
+# `knowledge` run. Its section count is shown but not compared, and knowledge runs stay out of the run count.
+FOLLOWS_THE_REPO = frozenset({"copilot.knowledge_chunk"})
+COUNT_WHERE = {"run": " where graph <> 'knowledge'"}
 COPILOT_COUNTS_SQL = "select json_build_object({})".format(
-    ", ".join(f"'copilot.{t}', (select count(*) from {t})" for t in COPILOT_TABLES)
+    ", ".join(f"'copilot.{t}', (select count(*) from {t}{COUNT_WHERE.get(t, '')})" for t in COPILOT_TABLES)
 )
 PLANE_COUNTS_SQL = """select json_build_object(
   'plane.work_items', (select count(*) from issues i where i.deleted_at is null and not exists
@@ -254,10 +265,11 @@ def blocking_runs(open_runs: list[dict[str, object]], stale_after_s: int = STALE
 
 
 def count_problems(expected: dict[str, int], actual: dict[str, int]) -> list[str]:
+    """Counts that moved since the bake; the knowledge index is left out (`FOLLOWS_THE_REPO`)."""
     return [
         f"{key}: baked {value}, now {actual.get(key, 'missing')}"
         for key, value in sorted(expected.items())
-        if actual.get(key) != value
+        if key not in FOLLOWS_THE_REPO and actual.get(key) != value
     ]
 
 
@@ -599,10 +611,14 @@ def print_counts(actual: dict[str, int], expected: dict[str, int]) -> None:
     groups: dict[str, list[str]] = {}
     for key, value in sorted(actual.items()):
         part, _, name = key.partition(".")
-        want = expected.get(key, value)
+        want = value if key in FOLLOWS_THE_REPO else expected.get(key, value)
         groups.setdefault(part, []).append(f"{name} {value}" + ("" if want == value else f" (baked {want})"))
     for part, items in groups.items():
-        ok = all(actual[k] == expected.get(k, actual[k]) for k in actual if k.startswith(part + "."))
+        ok = all(
+            k in FOLLOWS_THE_REPO or actual[k] == expected.get(k, actual[k])
+            for k in actual
+            if k.startswith(part + ".")
+        )
         print(f"  {mark(ok)} {part:<8} {', '.join(items)}")
 
 

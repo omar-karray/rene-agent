@@ -188,7 +188,7 @@ def test_eval_report_renders_every_kept_run_without_a_model(run: ModuleType, tmp
         encoding="utf-8",
     )
     judged = {
-        "meta": {"prompt": "match_backlog v2", "model": "gemma", "date": "2026-12-05", "calls": 24},
+        "meta": {"prompt": "match_to_backlog v2", "model": "gemma", "date": "2026-12-05", "calls": 24},
         "metrics": {
             "per_draft": {"precision": 1.0, "recall": 0.9},
             "per_feedback": {"precision": 1.0, "recall": 0.97},
@@ -214,7 +214,7 @@ def test_eval_report_renders_every_kept_run_without_a_model(run: ModuleType, tmp
     text = path.read_text(encoding="utf-8")
     assert "locked (TT.1, ADR-043)" in text
     assert "| top3 (v1) | 9/14 | 2/7 | 7/7 |" in text
-    assert "| match_backlog v2 | gemma · 2026-12-05 | 24 | 100.0 % / 90.0 % | 100.0 % / 97.0 % " in text
+    assert "| match_to_backlog v2 | gemma · 2026-12-05 | 24 | 100.0 % / 90.0 % | 100.0 % / 97.0 % " in text
     assert "| 0 of 17 |" in text
     assert "| Final JSON parsed | no | yes |" in text and "n = 3: an anecdote." in text
 

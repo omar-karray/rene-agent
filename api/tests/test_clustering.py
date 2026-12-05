@@ -184,7 +184,7 @@ def test_joining_repeats_until_nothing_joins_so_a_rerun_joins_nothing() -> None:
 
 def test_a_tight_new_group_is_judged_as_a_whole_and_stays_together() -> None:
     """The live injection (offline mode, ~12 items): item by item, its closest members would be absorbed by
-    a nearby theme; as a group it is too far, so none joins and `cluster` makes it a new theme."""
+    a nearby theme; as a group it is too far, so none joins and `group_new_themes` makes it a new theme."""
     offline = at(45, 55, 60, 65)  # 45° alone would join (0.293); the group's mean distance is 0.449
     result = assign(["o1", "o2", "o3", "o4"], offline, ANDROID_THEME, min_size=4)
     assert result.joins == {}

@@ -1,4 +1,4 @@
-<!-- version: 2 -->
+<!-- version: 3 -->
 <!-- v1 (T4.4): juge si un besoin client est déjà un ticket du backlog Plane. Le code choisissait au plus 3
      tickets proches (similarité ≥ 0,60) ; le modèle répondait « index ou 0 », « dans le doute, 0 ».
      Mesure G1 (run 3) : précision 1,0, rappel 0,57 ; les 6 manqués sont des réponses sous un ticket
@@ -9,6 +9,10 @@
      seul meme_besoin, sinon le seul couvre ; égalité ou rien : demande nouvelle. Les exemples sont pris
      hors du jeu de données (pas de jeu de validation séparé : ne pas apprendre la réponse au modèle).
      Delta : à mesurer par `make eval-match VARIANT=v1` puis `VARIANT=v2` (journal TR.2). -->
+<!-- v3 (TU.8) : un thème peut donner deux demandes, une fonctionnalité et un bug, jugées chacune à part. Pour
+     un besoin de type bug, un ticket qui ajoute la fonctionnalité du thème est `voisin`, pas `meme_besoin` : sans
+     cette règle, le bug d'un thème de fonctionnalité risquait d'être rattaché au ticket de la fonctionnalité.
+     Delta : `make eval-match` à relancer (TU.8). -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à tenir son backlog. Tu reçois
 un besoin exprimé par des clients et quelques tickets du backlog Plane que le code a choisis. Pour **chaque**
@@ -37,6 +41,12 @@ décrivent** ?
 - `different` : aucun rapport utile.
 
 L'état du ticket (à faire, en cours, livré, annulé) ne change pas le lien : la PO voit l'état à côté.
+
+## Un besoin de type bug
+
+Si le besoin porte `Type : bug`, les clients signalent un dysfonctionnement. Un même thème peut aussi avoir sa
+demande de fonctionnalité, jugée à part. Un ticket qui ajoute ou étend la fonctionnalité dont parle le thème
+n'est pas ce besoin : `voisin`. Seul un ticket qui corrige ce comportement-là est `meme_besoin` ou `couvre`.
 
 ## L'indice « commentaires sous ce ticket »
 

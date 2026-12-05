@@ -1,4 +1,4 @@
-"""Feature requests in the `analyze` graph (T4.4): gather → match → write → save, offline.
+"""Requests in the `analyze` graph (T4.4, TU.8): gather → match → write → save, offline.
 
 Same fakes as `test_analyze_graph.py` (scripted model, hashing embedder, in-memory stores) plus an in-memory
 backlog. With the hashing embedder the work item « Export PDF du Gantt complet » sits at cosine 0.92 from the
@@ -16,7 +16,7 @@ from app.core.embeddings import FakeEmbedder
 from app.domain.insight import FeedbackInsight
 from app.graphs.analyze import run_analyze
 from app.graphs.analyze_extract import FeedbackItem
-from app.graphs.feature_match import NO_CANDIDATE
+from app.graphs.request_match import NO_CANDIDATE
 from tests.test_analyze_graph import (
     ANDROID,
     GANTT,
@@ -33,6 +33,7 @@ from tests.test_analyze_graph import (
     pick,
     read_as_extraction,
     work_item,
+    written,
 )
 
 pytestmark = pytest.mark.anyio
@@ -101,6 +102,57 @@ async def test_new_members_of_a_theme_become_evidence_of_its_request() -> None:
     assert len(model.write_calls) == 1  # the request is not rewritten
 
 
+# ── A theme's two requests (TU.8) ───────────────────────────────────────────────────────────────────
+
+# Bug reports that cluster with the Gantt asks (same words), read as bugs by the scripted extraction.
+GANTT_BUGS = [
+    "Export PDF du Gantt complet pour le comité de pilotage, il plante",
+    "Il nous faut le Gantt complet en PDF pour le comité, il plante",
+]
+
+
+def gantt_with_bugs(*accounts: str) -> MemoryStore:
+    store = MemoryStore.of(*GANTT, *GANTT_BUGS)
+    store.accounts = {"5": accounts[0], "6": accounts[-1]}
+    return store
+
+
+async def test_a_theme_s_bug_reports_from_two_accounts_become_a_bug_request_of_their_own() -> None:
+    store = gantt_with_bugs("ACC-01", "ACC-02")
+    bug_text = {
+        "title": "Corriger le plantage de l'export PDF du Gantt",
+        "description": "L'export PDF du Gantt plante pour les clients.",
+    }
+    model = ScriptedModel(
+        names=list(TWO_NAMES), texts=[written("Thème : Export PDF du Gantt complet"), bug_text]
+    )
+    report = await run_analyze(context(store, model))
+
+    assert len(store.themes) == 1  # one theme: the asks and the reports are about the same Gantt export
+    saved = [(r.request.kind, r.request.theme_id, r.evidence) for r in store.requests]
+    assert saved == [("feature", 1, ["1", "2", "3", "4"]), ("bug", 1, ["5", "6"])]
+    assert store.requests[1].request.title == "Corriger le plantage de l'export PDF du Gantt"
+    assert report.requests == [1, 2] and len(model.write_calls) == 2
+    # each is written knowing its kind, from its own evidence only
+    feature_brief, bug_brief = (str(call[1].content) for call in model.write_calls)
+    assert "Type : demande de fonctionnalité" in feature_brief and "Besoins exprimés" in feature_brief
+    assert "Type : bug" in bug_brief and "Besoins exprimés" not in bug_brief  # bug reports list no need
+
+
+async def test_bug_reports_of_one_account_stay_with_the_feature_kind_request() -> None:
+    store = gantt_with_bugs("ACC-01")
+    await run_analyze(context(store, ScriptedModel(names=list(TWO_NAMES))))
+
+    saved = [(r.request.kind, r.request.theme_id, r.evidence) for r in store.requests]
+    assert saved == [("feature", 1, ["1", "2", "3", "4", "5", "6"])]  # set aside by scoring (reason `bug`)
+
+
+async def test_the_threshold_is_read_from_the_context() -> None:
+    store = gantt_with_bugs("ACC-01", "ACC-02")
+    await run_analyze(replace(context(store, ScriptedModel(names=list(TWO_NAMES))), bug_min_accounts=3))
+    assert [r.request.kind for r in store.requests] == ["feature"]
+
+
 # ── Backlog matching ────────────────────────────────────────────────────────────────────────────────
 
 
@@ -115,7 +167,7 @@ async def test_a_need_already_in_the_backlog_is_matched_once_the_judge_has_read_
     assert gantt.match.shortlist[0].similarity >= gantt.match.floor
     assert gantt.match.reason == "Le ticket 1 livré, au regard du besoin."  # the matched ticket's reason
     assert [(j.id, j.relation) for j in gantt.match.relations] == [("wi-7", "meme_besoin")]
-    assert gantt.match.prompt == "match_backlog v2" and gantt.match.need
+    assert gantt.match.prompt == "match_to_backlog v3" and gantt.match.need
     assert report.matched == 1
     assert len(model.match_calls) == 1  # Android: no work item close enough, no call
     judge = contents(model.match_calls)

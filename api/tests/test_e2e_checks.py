@@ -271,7 +271,7 @@ def small_world() -> tuple[Facts, dict[str, Label]]:
 
     def ranked(rid: int, rank: int, items: int, **fields: Any) -> RankedFact:
         values: dict[str, Any] = {
-            "feature_request_id": rid,
+            "request_id": rid,
             "rank": rank,
             "title": f"R{rid}",
             "rice": 1.0,
@@ -288,7 +288,7 @@ def small_world() -> tuple[Facts, dict[str, Label]]:
         feedback=feedback,
         themes=themes,
         requests=requests,
-        triage=[TriageFact(feature_request_id=3, severity="S1", blocking=True)],
+        triage=[TriageFact(request_id=3, severity="S1", blocking=True)],
         ranked=[
             ranked(2, 1, 3, suspicious_excluded=[208]),
             ranked(9, 2, 1, flags=["single_account_pressure"]),
@@ -306,7 +306,7 @@ def small_world() -> tuple[Facts, dict[str, Label]]:
             bug_draft_status=422,
             story=StoryFact(
                 story_id=3,
-                feature_request_id=2,
+                request_id=2,
                 status="pushed",
                 evidence_ids=[20, 21],
                 persona_id="elise",

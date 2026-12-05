@@ -35,8 +35,9 @@ def test_history_is_linear_with_one_head() -> None:
 
 
 def test_upgrade_creates_every_model_table(offline_sql: str) -> None:
+    """Created under its name, or under an older one and renamed (0011: `feature_request` → `request`)."""
     for table in Base.metadata.tables:
-        assert f"CREATE TABLE {table} (" in offline_sql
+        assert f"CREATE TABLE {table} (" in offline_sql or f" RENAME TO {table};" in offline_sql
 
 
 def test_upgrade_enables_pgvector_and_builds_the_hnsw_index(offline_sql: str) -> None:
@@ -52,11 +53,34 @@ def test_upgrade_names_the_vocabulary_checks(offline_sql: str) -> None:
     assert "CONSTRAINT ck_story_status CHECK" in offline_sql
 
 
-def test_feature_requests_get_a_kind_a_backlog_check_and_one_request_per_theme(offline_sql: str) -> None:
-    """0005 (T4.4): the kind prioritize reads, the stored backlog check, and a theme's single request."""
+def test_requests_get_a_kind_a_backlog_check_and_one_request_per_theme(offline_sql: str) -> None:
+    """0005 (T4.4): the kind prioritize reads, the stored backlog check, and a theme's single request (the
+    table's name then)."""
     assert "ADD CONSTRAINT ck_feature_request_kind CHECK (kind IN ('feature', 'bug'))" in offline_sql
     assert "ALTER TABLE feature_request ADD COLUMN backlog_match JSONB" in offline_sql
     assert "ADD CONSTRAINT uq_feature_request_theme_id UNIQUE (theme_id)" in offline_sql
+
+
+def test_requests_take_their_pm_name_and_a_theme_holds_one_per_kind(offline_sql: str) -> None:
+    """0011 (TU.8): the table, its sequence, the columns pointing at it and every constraint named after
+    it are renamed; the theme's single request becomes one per kind."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0010 -> 0011") :]
+    assert "ALTER TABLE feature_request RENAME TO request;" in upgrade
+    assert "ALTER SEQUENCE feature_request_id_seq RENAME TO request_id_seq;" in upgrade
+    for table in ("evidence", "score", "story"):
+        assert f"ALTER TABLE {table} RENAME feature_request_id TO request_id;" in upgrade
+        assert (
+            f"RENAME CONSTRAINT fk_{table}_feature_request_id_feature_request "
+            f"TO fk_{table}_request_id_request" in upgrade
+        )
+    for name in ("pk", "ck_{}_kind", "ck_{}_status", "fk_{}_theme_id_theme", "fk_{}_first_run_id_run"):
+        before, after = (
+            name.format(t) if "{}" in name else f"{name}_{t}" for t in ("feature_request", "request")
+        )
+        assert f"ALTER TABLE request RENAME CONSTRAINT {before} TO {after};" in upgrade
+    assert "ALTER INDEX ix_score_feature_request_id RENAME TO ix_score_request_id;" in upgrade
+    assert "ALTER TABLE request DROP CONSTRAINT uq_feature_request_theme_id;" in upgrade
+    assert "ALTER TABLE request ADD CONSTRAINT uq_request_theme_id_kind UNIQUE (theme_id, kind);" in upgrade
 
 
 def test_a_story_can_be_rejected(offline_sql: str) -> None:
@@ -92,3 +116,73 @@ def test_a_feedback_backs_one_request_at_most(offline_sql: str) -> None:
 def test_a_story_keeps_its_estimate(offline_sql: str) -> None:
     """0009 (T6.3): the relative estimate, next to the INVEST verdict and the points."""
     assert "ALTER TABLE story ADD COLUMN estimate JSONB" in offline_sql
+
+
+def test_the_knowledge_index_gets_its_table_and_both_indexes(offline_sql: str) -> None:
+    """0012 (TU.4 lane B1, ADR-052): sections of the public sites, a vector and a generated tsvector each."""
+    assert "CREATE TABLE knowledge_chunk (" in offline_sql
+    assert "embedding VECTOR(768) NOT NULL" in offline_sql
+    assert "tsv TSVECTOR GENERATED ALWAYS AS (setweight(to_tsvector(CASE WHEN lang = 'fr'" in offline_sql
+    unique = (
+        "CONSTRAINT uq_knowledge_chunk_source_lang_page_slug_anchor UNIQUE (source, lang, page_slug, anchor)"
+    )
+    assert unique in offline_sql
+    hnsw = "ix_knowledge_chunk_embedding_hnsw ON knowledge_chunk USING hnsw (embedding vector_cosine_ops)"
+    assert f"CREATE INDEX {hnsw}" in offline_sql
+    assert "CREATE INDEX ix_knowledge_chunk_tsv ON knowledge_chunk USING gin (tsv)" in offline_sql
+
+
+def test_the_knowledge_index_migration_downgrades_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
+    get_settings.cache_clear()
+    buffer = io.StringIO()
+    config = alembic_config()
+    config.output_buffer = buffer
+    command.downgrade(config, "0012:0011", sql=True)
+    get_settings.cache_clear()
+    down = buffer.getvalue()
+    assert (
+        "DROP INDEX ix_knowledge_chunk_tsv" in down and "DROP INDEX ix_knowledge_chunk_embedding_hnsw" in down
+    )
+    assert "DROP TABLE knowledge_chunk" in down
+
+
+def _statement(sql: str, *parts: str) -> str:
+    """The one statement of `sql` that holds every part."""
+    return next(s for s in sql.split(";") if all(p in s for p in parts))
+
+
+def test_past_runs_read_the_step_names_of_now(offline_sql: str) -> None:
+    """0013 (TC.11): the call log, the step lists, a prioritize run's failures and the backlog judge's prompt
+    ref are renamed, each through its graph's own map, so a generic old name never touches another graph."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0012 -> 0013") :]
+    for graph, old, new in (
+        ("analyze", "extract", "read_feedback"),
+        ("prioritize", "moscow", "rank_requests"),
+        ("ingest", "upsert", "save_feedback"),
+        ("knowledge", "write", "save_sections"),
+    ):
+        calls = _statement(upgrade, "UPDATE llm_call", f"r.graph = '{graph}'")
+        steps = _statement(upgrade, "'{steps}'", f"graph = '{graph}'")
+        assert f'"{old}": "{new}"' in calls and f'"{old}": "{new}"' in steps
+    analyze = _statement(upgrade, "UPDATE llm_call", "r.graph = 'analyze'")
+    assert '"embed": "embed_feedback"' in analyze and "embed_sections" not in analyze
+    failed = _statement(upgrade, "'{failed}'")
+    assert "graph = 'prioritize'" in failed and '"moscow": "propose_moscow"' in failed  # the proposal's
+    assert "to_jsonb('match_to_backlog' || substr(backlog_match ->> 'prompt', 14))" in upgrade
+    assert "starts_with(backlog_match ->> 'prompt', 'match_backlog ')" in upgrade
+    assert "seedgen" not in upgrade and "stories" not in upgrade
+
+
+def test_the_step_names_migration_downgrades_to_the_old_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
+    get_settings.cache_clear()
+    buffer = io.StringIO()
+    config = alembic_config()
+    config.output_buffer = buffer
+    command.downgrade(config, "0013:0012", sql=True)
+    get_settings.cache_clear()
+    down = buffer.getvalue()
+    assert '"read_feedback": "extract"' in down and '"save_sections": "write"' in down
+    assert '"propose_moscow": "moscow"' in _statement(down, "'{failed}'")
+    assert "starts_with(backlog_match ->> 'prompt', 'match_to_backlog ')" in down

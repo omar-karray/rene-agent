@@ -1,13 +1,14 @@
-"""What the feature-request nodes of `analyze` read and write in Postgres (T4.4), behind a protocol: graph
+"""What the request nodes of `analyze` read and write in Postgres (T4.4), behind a protocol: graph
 tests use a fake.
 
 Reads: the themes with their members, the analysed items in no theme that may name a need, and the saved
-requests with their evidence, each as a `domain.feature_requests.Voice` (extracted needs, verbatim quote,
-vector, flag, and for a Plane comment its id, which backlog matching looks up under the work items: TR.2's
-parent hint). Writes, in one transaction: the new requests with their evidence rows, the evidence added to
-saved requests, and the backlog checks of saved requests that had none.
+requests with their kind and evidence, each as a `domain.requests.Voice` (extracted needs, verbatim
+quote, vector, flag, its author's account for TU.8's bug split, and for a Plane comment its id, which backlog
+matching looks up under the work items: TR.2's parent hint). Writes, in one transaction: the new requests with
+their evidence rows, the evidence added to saved requests, and the backlog checks of saved requests that had
+none.
 
-Idempotency comes from the data, as for themes (ADR-022): `theme_id` is unique on `feature_request`, an
+Idempotency comes from the data, as for themes (ADR-022): `(theme_id, kind)` is unique on `request`, an
 item already evidence is never gathered again, and evidence rows are inserted with ON CONFLICT DO NOTHING.
 """
 
@@ -22,18 +23,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import (
     Channel,
+    CustomerRequest,
     Evidence,
-    FeatureRequest,
-    FeatureStatus,
     Feedback,
     RequestKind,
+    RequestStatus,
     Theme,
     feedback_theme,
 )
-from app.domain.feature_requests import REQUEST_KINDS, KnownRequest, ThemeGroup, Voice
-from app.domain.feature_requests import RequestKind as DomainKind
+from app.domain.requests import REQUEST_KINDS, KnownRequest, ThemeGroup, Voice
+from app.domain.requests import RequestKind as DomainKind
 from app.domain.vocabulary import FeedbackKind
-from app.graphs.feature_match import BacklogMatch
+from app.graphs.request_match import BacklogMatch
 
 
 @dataclass(frozen=True)
@@ -68,15 +69,12 @@ class RequestStore(Protocol):
         ...
 
 
-def status_of(match: BacklogMatch | None) -> FeatureStatus:
-    return FeatureStatus.MATCHED if match is not None and match.work_item_id else FeatureStatus.NEW
+def status_of(match: BacklogMatch | None) -> RequestStatus:
+    return RequestStatus.MATCHED if match is not None and match.work_item_id else RequestStatus.NEW
 
 
 def _evidence_rows(request_id: int, voices: Sequence[Voice]) -> list[dict[str, object]]:
-    return [
-        {"feature_request_id": request_id, "feedback_id": int(v.feedback_id), "quote": v.quote}
-        for v in voices
-    ]
+    return [{"request_id": request_id, "feedback_id": int(v.feedback_id), "quote": v.quote} for v in voices]
 
 
 class SqlRequestStore:
@@ -97,6 +95,7 @@ class SqlRequestStore:
                 Feedback.suspicious_instruction,
                 Feedback.channel,
                 Feedback.source_ref,
+                Feedback.account_id,
             )
             .where(
                 Feedback.processed_at.is_not(None),
@@ -108,7 +107,7 @@ class SqlRequestStore:
         )
         async with self._sessions() as session:
             voices: dict[str, Voice] = {}
-            for fid, kind, needs, quote, text, vector, suspicious, channel, source_ref in (
+            for fid, kind, needs, quote, text, vector, suspicious, channel, source_ref, account in (
                 await session.execute(voices_query)
             ).tuples():
                 assert vector is not None and kind is not None  # the query keeps rows with both only
@@ -120,6 +119,7 @@ class SqlRequestStore:
                     vector=tuple(float(x) for x in vector),
                     suspicious=bool(suspicious),
                     comment_ref=source_ref if channel == Channel.COMMENT else None,
+                    account_id=account,
                 )
             members: dict[int, list[Voice]] = defaultdict(list)
             for fid, theme_id in (await session.execute(select(feedback_theme))).tuples():
@@ -136,11 +136,11 @@ class SqlRequestStore:
             ]
             evidence: dict[int, list[Voice]] = defaultdict(list)
             for request_id, fid in (
-                await session.execute(select(Evidence.feature_request_id, Evidence.feedback_id))
+                await session.execute(select(Evidence.request_id, Evidence.feedback_id))
             ).tuples():
                 if str(fid) in voices:
                     evidence[request_id].append(voices[str(fid)])
-            requests = (await session.execute(select(FeatureRequest).order_by(FeatureRequest.id))).scalars()
+            requests = (await session.execute(select(CustomerRequest).order_by(CustomerRequest.id))).scalars()
             known = [
                 KnownRequest(
                     id=r.id,
@@ -150,6 +150,7 @@ class SqlRequestStore:
                     evidence=tuple(evidence[r.id]),
                     plane_issue_id=r.plane_issue_id,
                     checked=r.backlog_match is not None,
+                    kind=cast(DomainKind, str(r.kind)),  # the column's CHECK holds the vocabulary
                 )
                 for r in requests
             ]
@@ -167,7 +168,7 @@ class SqlRequestStore:
         ids: list[int] = []
         async with self._sessions() as session, session.begin():
             for request in new:
-                row = FeatureRequest(
+                row = CustomerRequest(
                     title=request.title,
                     description=request.description,
                     theme_id=request.theme_id,
@@ -185,8 +186,8 @@ class SqlRequestStore:
                 await self._add_evidence(session, request_id, voices)
             for request_id, match in checked.items():
                 await session.execute(
-                    update(FeatureRequest)
-                    .where(FeatureRequest.id == request_id, FeatureRequest.backlog_match.is_(None))
+                    update(CustomerRequest)
+                    .where(CustomerRequest.id == request_id, CustomerRequest.backlog_match.is_(None))
                     .values(
                         plane_issue_id=match.work_item_id,
                         status=status_of(match),

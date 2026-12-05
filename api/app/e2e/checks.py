@@ -375,8 +375,11 @@ def _themes(v: Verdict, facts: Facts, label_of: Mapping[int, Label]) -> dict[str
     return scores
 
 
-def _by_theme(by_theme: Mapping[int, RequestFact], theme_id: int | None) -> RequestFact | None:
-    return None if theme_id is None else by_theme.get(theme_id)
+def _by_theme(
+    by_theme: Mapping[tuple[int, str], RequestFact], theme_id: int | None, kind: str
+) -> RequestFact | None:
+    """The theme's request of this kind (TU.8: a theme holds at most one feature and one bug request)."""
+    return None if theme_id is None else by_theme.get((theme_id, kind))
 
 
 def _request_of(facts: Facts, feedback_id: int | None) -> RequestFact | None:
@@ -391,8 +394,8 @@ def _requests(
     db_id: Mapping[str, int],
     labels: Mapping[str, Label],
 ) -> None:
-    by_theme = {r.theme_id: r for r in facts.requests if r.theme_id is not None}
-    android = _by_theme(by_theme, scores["android_push"].theme_id)
+    by_theme = {(r.theme_id, r.kind): r for r in facts.requests if r.theme_id is not None}
+    android = _by_theme(by_theme, scores["android_push"].theme_id, "bug")
     v.add(
         "requests",
         "the Android theme is a bug request (signal #9)",
@@ -400,7 +403,7 @@ def _requests(
         android is not None and android.kind == "bug",
         f"{android.kind if android else 'no request'}",
     )
-    slack = _by_theme(by_theme, scores["slack_duplicates"].theme_id)
+    slack = _by_theme(by_theme, scores["slack_duplicates"].theme_id, "feature")
     v.add(
         "requests",
         "Slack duplicates matches its backlog item (signal #5)",
@@ -417,7 +420,7 @@ def _requests(
         "no request" if teams is None else f"request {teams.id}, theme {teams.theme_id}",
     )
     _backlog(v, facts, label_of, labels)
-    severity = {t.feature_request_id: t for t in facts.triage}
+    severity = {t.request_id: t for t in facts.triage}
     bug = severity.get(android.id) if android else None
     v.add(
         "triage",
@@ -431,7 +434,7 @@ def _requests(
         "levels",
         "report",
         None,
-        ", ".join(f"#{t.feature_request_id} {t.severity}" for t in facts.triage),
+        ", ".join(f"#{t.request_id} {t.severity}" for t in facts.triage),
     )
 
 
@@ -475,12 +478,12 @@ def _backlog(v: Verdict, facts: Facts, label_of: Mapping[int, Label], labels: Ma
 
 
 def _ranked_of(facts: Facts, request: RequestFact | None) -> RankedFact | None:
-    return next((x for x in facts.ranked if request and x.feature_request_id == request.id), None)
+    return next((x for x in facts.ranked if request and x.request_id == request.id), None)
 
 
 def _prioritize(v: Verdict, facts: Facts, db_id: Mapping[str, int]) -> None:
     bugs = {r.id for r in facts.requests if r.kind == "bug"}
-    ranked_bugs = [x.feature_request_id for x in facts.ranked if x.feature_request_id in bugs]
+    ranked_bugs = [x.request_id for x in facts.ranked if x.request_id in bugs]
     v.add(
         "prioritize",
         "no bug is ranked",
@@ -507,7 +510,7 @@ def _prioritize(v: Verdict, facts: Facts, db_id: Mapping[str, int]) -> None:
         item is not None and injected in item.suspicious_excluded and item.items == len(scorable),
         "not ranked"
         if item is None
-        else f"request {item.feature_request_id}: excluded {item.suspicious_excluded}, read {item.items}"
+        else f"request {item.request_id}: excluded {item.suspicious_excluded}, read {item.items}"
         f" of {len(scorable)} scorable",
     )
     teams = _ranked_of(facts, _request_of(facts, db_id.get(SALES_PRESSURE)))
@@ -541,7 +544,7 @@ def _story(v: Verdict, facts: Facts) -> None:
     if s is None:
         v.add("story", "a story was drafted and approved", "hard", False, "no story")
         return
-    request = next((r for r in facts.requests if r.id == s.feature_request_id), None)
+    request = next((r for r in facts.requests if r.id == s.request_id), None)
     v.add(
         "story",
         "its evidence is the request's",

@@ -184,7 +184,7 @@ class EffortEstimate(_Frozen):
 
 
 class Candidate(_Frozen):
-    """A feature request (or a bug cluster, which is never scored) with its evidence."""
+    """A request of kind feature (or a bug, which is never scored) with its evidence."""
 
     id: str
     kind: Literal["feature", "bug"] = "feature"
