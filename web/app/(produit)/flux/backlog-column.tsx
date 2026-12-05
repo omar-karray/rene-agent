@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { flux, PlaneUnavailableError, type BacklogItem, type StateGroup } from "@/lib/flux";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "../_components/error-note";
+import { PanelLink } from "../_components/feedback-sheet";
 import { Num } from "../_components/text";
 import type { ScrollRequest } from "./flux-screen";
 import { Pane } from "./pane";
@@ -221,8 +222,14 @@ function BacklogRow({
             <ul className="flex flex-col gap-1">
               {item.requests.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-baseline gap-x-2">
-                  <Num className="text-muted-foreground">#{r.id}</Num>
-                  <AiText lang="fr">{r.title}</AiText>
+                  <PanelLink
+                    to={{ kind: "request", id: r.id }}
+                    aria-label={t.objects.panel.openRequest(r.title)}
+                    className="rounded underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <Num className="text-muted-foreground">{t.common.request(r.id)}</Num>{" "}
+                    <AiText lang="fr">{r.title}</AiText>
+                  </PanelLink>
                   <span className="text-muted-foreground">
                     {[
                       r.matched ? (r.verdict ? `${b.matched} · ${b.verdicts[r.verdict]}` : b.matched) : null,

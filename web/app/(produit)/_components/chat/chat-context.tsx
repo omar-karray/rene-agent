@@ -15,7 +15,15 @@ import {
   type SetStateAction,
 } from "react";
 import { usePathname } from "next/navigation";
-import { useAssistant, type Assistant, type AssistantEvent, type Page, type Ref, type RefType } from "@/lib/assistant";
+import {
+  useAssistant,
+  type Assistant,
+  type AssistantEvent,
+  type Page,
+  type RecordType,
+  type Selection,
+} from "@/lib/assistant";
+import { useHistorySync } from "./chat-history";
 import {
   DEFAULT_PREFS,
   layout,
@@ -64,8 +72,8 @@ type ChatApi = {
   unread: boolean;
   page: Page;
   /** What the PO has open on the page (a feedback, a theme, a request, a story), sent with each message. */
-  selection: Ref | null;
-  setSelection: Dispatch<SetStateAction<Ref | null>>;
+  selection: Selection | null;
+  setSelection: Dispatch<SetStateAction<Selection | null>>;
   /** The last final answer, for screen readers: tokens are never announced one by one. */
   announcement: string;
   root: RefObject<HTMLDivElement | null>;
@@ -79,8 +87,11 @@ export function useChat(): ChatApi | null {
   return useContext(ChatContext);
 }
 
+// The URL's first segment → the page id the API knows (its `Page`: the ids kept their first names; the assistant's
+// prompt names them, so TU.7's new pages map onto the nearest one rather than changing it).
 const PAGES: Record<string, Page> = {
-  insights: "insights",
+  analyse: "insights",
+  demandes: "priorisation",
   priorisation: "priorisation",
   stories: "stories",
   flux: "flux",
@@ -173,7 +184,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const viewport = useViewport();
   const top = useTopBarHeight();
   const [unread, setUnread] = useState(false);
-  const [selection, setSelection] = useState<Ref | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
@@ -189,12 +200,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setSelection(null);
   }
 
-  const onEvent = useCallback((event: AssistantEvent) => {
-    if (event.type !== "answer") return;
-    setAnnouncement(spoken(event.text));
-    if (readPrefs().mode !== "open") setUnread(true);
-  }, []);
-  const assistant = useAssistant(THREAD_KEY, onEvent);
+  const syncHistory = useHistorySync();
+  const onEvent = useCallback(
+    (event: AssistantEvent) => {
+      syncHistory(event); // the title and the list follow the thread
+      if (event.type !== "answer") return;
+      setAnnouncement(spoken(event.text));
+      if (readPrefs().mode !== "open") setUnread(true);
+    },
+    [syncHistory],
+  );
+  const assistant = useAssistant(THREAD_KEY, onEvent, "product");
 
   // Focus follows the PO's own moves (not a reload): the composer when opened, the pill when reduced.
   const focusNext = useRef<ChatMode | null>(null);
@@ -300,7 +316,7 @@ export function ChatDockSpace({ children }: { children: ReactNode }) {
  * in the editor). It stays the context once the sheet is closed, until another one is opened, the page changes or
  * the PO dismisses it in the window. Outside the product layout it does nothing.
  */
-export function useChatSelection(type: RefType, id: number | null): void {
+export function useChatSelection(type: RecordType, id: number | null): void {
   const setSelection = useChat()?.setSelection;
   useEffect(() => {
     if (setSelection && id !== null) setSelection({ type, id });

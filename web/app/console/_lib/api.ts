@@ -1,5 +1,5 @@
 /** Typed client for the console endpoints of copilot-api (same origin: Traefik routes /api to the API). */
-import { ApiError, request } from "@/lib/api";
+import { ApiError, jsonBody, request } from "@/lib/api";
 
 export type Status = "ok" | "degraded" | "down" | "planned";
 export type Layer = "edge" | "apps" | "data" | "integrations" | "ai";
@@ -146,14 +146,14 @@ export type PromptDetail = PromptSummary & {
   recent_calls: CallRef[];
 };
 
-/** Where the Runs tab opens a run (and one node's calls): `/console/runs?run=61&node=extract`. */
+/** Where the Runs tab opens a run (and one node's calls): `/console/runs?run=61&node=read_feedback`. */
 export function runHref(run: number, node?: string): string {
   const query = new URLSearchParams({ run: String(run) });
   if (node) query.set("node", node);
   return `/console/runs?${query}`;
 }
 
-/** Where the Prompts page opens a prompt: `/console/prompts?name=extract_feedback`. */
+/** Where the Prompts page opens a prompt: `/console/prompts?name=read_feedback`. */
 export function promptHref(name: string): string {
   return `/console/prompts?name=${encodeURIComponent(name)}`;
 }
@@ -260,6 +260,121 @@ export type SeedReport = {
 export type RunStatus = { run_id: number | null; running: boolean };
 type Started = { run_id: number };
 
+// ── Reset analysis (TC.9, api/app/console_reset.py, domain/reset.py) ────────────────────────────────
+
+/** `grouping`: clear what René grouped and built, keep his readings; `reading`: his readings and vectors too. */
+export type ResetScope = "grouping" | "reading";
+export type ResetLine = { what: string; count: number | null }; // null: unknown (Plane could not be read)
+/** `GET /console/reset?scope=`: the dialog's preview; nothing is changed to build it. */
+export type ResetPreview = {
+  scope: ResetScope;
+  clears: ResetLine[];
+  keeps: ResetLine[];
+  next_analysis: string;
+  plane_error: string | null;
+};
+/** The reset run's "nodes": Plane first (René's own work items), then the database in one transaction. */
+export const RESET_NODES = ["plane", "database"] as const;
+/** A reset run's report: the `done` event of its trace (`POST /console/reset`). */
+export type ResetReport = {
+  run_id: number;
+  scope: ResetScope;
+  plane_deleted: string[]; // external ids, `story-12`
+  cleared: Record<string, number>;
+  seconds: number;
+};
+
+// ── Knowledge index (TU.4 lane B1, ADR-052, api/app/console_knowledge.py) ────────────────────────────
+
+/** The rebuild's steps (`NODES` there): the pages read and cut, the new or changed sections embedded, one transaction. */
+export const KNOWLEDGE_NODES = ["read_sections", "embed_sections", "save_sections"] as const;
+/** A rebuild's report: the `done` event of its trace (`POST /console/knowledge/run`). */
+export type KnowledgeReport = {
+  run_id: number;
+  pages: number;
+  chunks: number;
+  added: number;
+  updated: number; // changed sections (embedded again) and moved ones (vector kept)
+  removed: number;
+  unchanged: number;
+  embedded: number;
+  seconds: number;
+};
+/** The index against its sources now: what a rebuild would do, read without the model (`IndexState`). */
+export type KnowledgeIndexCounts = {
+  pages: number;
+  sections: number; // what the sources give now
+  rows: number; // what the table holds
+  stale: number; // changed, or only moved
+  missing: number;
+  orphan: number;
+  to_embed: number; // vectors a rebuild would compute
+};
+/** `GET /console/knowledge/status` (TU.4 B1.1): the Knowledge card's status and its last rebuild, whoever ran it. */
+export type KnowledgeIndexStatus = {
+  state: "up_to_date" | "stale" | "unavailable";
+  index: KnowledgeIndexCounts | null; // null when unavailable
+  detail: string | null; // unavailable: why (sources not mounted, table not migrated, database down)
+  last: RunView | null;
+};
+
+// ── Checks (TC.9, api/app/console_checks.py): the same code as the make targets ─────────────────────
+
+export type CheckName = "model" | "connectors" | "storage" | "database" | "knowledge";
+/** `required: false`: shown for information (an inactive provider or backend), never fails the check. */
+export type CheckLineView = { name: string; ok: boolean; detail: string; seconds: number | null; required: boolean };
+export type CheckReport = {
+  check: CheckName;
+  target: string; // the make target running the same code
+  ok: boolean;
+  at: string;
+  seconds: number;
+  lines: CheckLineView[];
+};
+
+// ── Compared with the previous run (TC.9, api/app/console_outcomes.py, domain/run_outcome.py) ───────
+
+export type RunCost = { model_calls: number; retries: number; failed: number; seconds: number };
+export type RankedTitle = { rank: number; title: string; rice: number; moscow: string };
+export type AnalysisOutcome = {
+  graph: "analyze";
+  themes: number;
+  requests: Record<string, number>;
+  bugs_by_severity: Record<string, number>;
+  read: number;
+  unthemed: number;
+  cost: RunCost;
+};
+export type PrioritizeOutcome = {
+  graph: "prioritize";
+  lens: string | null;
+  candidates: number;
+  ranked: number;
+  unscored: number;
+  set_aside: number;
+  top: RankedTitle[];
+  cost: RunCost;
+};
+export type Change = { name: string; before: number | null; after: number | null; delta: number | null };
+export type Move = {
+  title: string;
+  status: "new" | "left" | "moved" | "same";
+  rank_before: number | null;
+  rank_after: number | null;
+  rice_before: number | null;
+  rice_after: number | null;
+};
+export type RunRef = { id: number; started_at: string; finished_at: string };
+export type GraphComparison = {
+  graph: "analyze" | "prioritize";
+  latest: RunRef | null;
+  previous: RunRef | null;
+  state: "no_run" | "first" | "no_summary" | "compared";
+  without_summary: number[];
+  outcome: AnalysisOutcome | PrioritizeOutcome | null;
+  comparison: { changes: Change[]; ranking: Move[]; lens_changed: boolean } | null;
+};
+
 export const api = {
   overview: () => request<Overview>("/system/overview"),
   setProvider: (provider: string) =>
@@ -277,6 +392,12 @@ export const api = {
   data: () => request<DataView>("/console/data"),
   calls: (runId: number, node: string, offset: number, limit: number) =>
     request<CallsPage>(`/console/runs/${runId}/calls?node=${encodeURIComponent(node)}&offset=${offset}&limit=${limit}`),
+  /** One call by its number (a line of the live run view, TC.10); null when it is not in the call log. An API older
+   * than TC.10 ignores `seq` and answers the run's first call: the number is checked, so that reads as null too. */
+  call: async (runId: number, seq: number): Promise<CallView | null> => {
+    const page = await request<CallsPage>(`/console/runs/${runId}/calls?seq=${seq}&limit=1`);
+    return page.calls.find((c) => c.seq === seq) ?? null;
+  },
   systemPrompt: (sha: string) => request<SystemPromptView>(`/console/system-prompts/${sha}`),
   prompts: () => request<PromptSummary[]>("/console/prompts"),
   prompt: (name: string) => request<PromptDetail>(`/console/prompts/${encodeURIComponent(name)}`),
@@ -288,6 +409,15 @@ export const api = {
   ingestStatus: () => request<RunStatus>("/ingest/run"),
   analysisStatus: () => request<RunStatus>("/analysis/run"),
   prioritizeStatus: () => request<RunStatus>("/prioritize/run"),
+  resetPreview: (scope: ResetScope) => request<ResetPreview>(`/console/reset?scope=${scope}`),
+  startReset: (scope: ResetScope) => request<Started>("/console/reset", jsonBody("POST", { scope })),
+  resetStatus: () => request<RunStatus>("/console/reset/run"),
+  startKnowledge: () => request<Started>("/console/knowledge/run", { method: "POST" }),
+  knowledgeStatus: () => request<RunStatus>("/console/knowledge/run"),
+  knowledgeIndex: () => request<KnowledgeIndexStatus>("/console/knowledge/status"),
+  checks: () => request<Record<CheckName, CheckReport | null>>("/console/checks"),
+  runCheck: (name: CheckName) => request<CheckReport>(`/console/checks/${name}`, { method: "POST" }),
+  comparison: () => request<GraphComparison[]>("/console/runs/comparison"),
   review: (id: string, decision: Decision | null, note: string) =>
     request<{ review: Review | null; progress: Progress }>(`/console/dataset/${id}/review`, {
       method: "PUT",

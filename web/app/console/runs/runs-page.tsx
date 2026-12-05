@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { api } from "../_lib/api";
+import { Comparison } from "./comparison";
 import { DataTab } from "./data-tab";
 import { GraphsTab } from "./graphs-tab";
 import { Runner } from "./runner";
@@ -22,14 +23,15 @@ const isTab = (value: string | null): value is Tab => TABS.some((t) => t.id === 
 const RECENT_RUNS = 30;
 const MAX_RUNS = 200; // the API's bound (console_graphs.MAX_RUNS)
 
-/** `?run=61&node=extract` (`runHref`): the run to open in the Runs tab, and the node whose calls to show. */
+/** `?run=61&node=read_feedback` (`runHref`): the run to open in the Runs tab, and the node whose calls to show. */
 function linkedRun(params: Pick<URLSearchParams, "get">): LinkedRun | null {
   const run = Number(params.get("run"));
   return Number.isInteger(run) && run > 0 ? { run, node: params.get("node") } : null;
 }
 
 /**
- * The runner page (TC.6): launch the pipeline's actions at the top, then what they did (Runs), the graphs they run
+ * The runner page (TC.6, TC.9): launch the pipeline's actions and the checks at the top, the comparison of the latest
+ * runs with the previous ones, then what they did (Runs), the graphs they run
  * (Graphs) and what the data now holds, themes René named included (Data). Runs refresh every 10 s; the runner and
  * the Graphs tab share the same runs query.
  */
@@ -57,13 +59,16 @@ export function RunsPage() {
       <div className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Runs</h1>
         <p className="text-sm text-muted-foreground">
-          Load the seed, ingest, analyze, prioritize; then what each run did node by node, the graphs as LangGraph
-          describes them, and what the data now holds.{" "}
+          Seed, ingest, reset what René derived, analyze, prioritize, check the stack; how the latest runs compare with
+          the ones before; then what each run did node by node, the graphs as LangGraph describes them, and what the data
+          now holds.{" "}
           <span className="text-ai">Violet</span> marks what the model wrote; counts are computed by code.
         </p>
       </div>
 
       <Runner runs={runs} />
+
+      <Comparison />
 
       <Tabs value={tab} onValueChange={select} className="gap-4">
         <div className="flex items-center gap-3 border-b">

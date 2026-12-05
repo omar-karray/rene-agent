@@ -20,9 +20,9 @@ import type {
   Severity,
   StoryAction,
   StoryStatus,
+  UnrankedReason,
 } from "../product";
-import type { Page, Phase, RefType } from "../assistant";
-import type { StoryCountStatus } from "../home";
+import type { Page, Phase, RecordType, RefType } from "../assistant";
 import type { AnalyzeStep, StepState } from "../run-trace";
 import type { MatchRelation, StateGroup, Via } from "../flux";
 import type { ThemeChoice } from "../theme";
@@ -30,10 +30,15 @@ import type { Locale } from "./locale";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
+/** The objects the side panel shows, by their names in its header (« Thème #1 »). */
+type PanelKind = "feedback" | "theme" | "request" | "story";
+const PANEL_KINDS: Record<PanelKind, string> = { feedback: "Retour", theme: "Thème", request: "Demande", story: "Story" };
+
 export const fr = {
   shell: {
     nav: "Écrans",
-    soon: "bientôt",
+    settings: "Réglages",
+    status: "Ouvrir l'état du système",
     console: "Console développeur",
     language: "Langue",
     languageCurrent: (name: string) => `Langue : ${name}`,
@@ -45,96 +50,110 @@ export const fr = {
     menu: "Ouvrir le menu des écrans",
     tagline: BRAND.short.fr,
   },
+  /*
+   * Every page: its name in the nav (`label`), its title naming the object, and one practical line for the PO, what
+   * the page holds and what to do there (`subtitle`). Accueil's title is the product's full line.
+   */
   screens: {
-    insights: {
-      label: "Insights",
-      summary:
-        "Les thèmes qui ressortent des retours clients : volume, tendance, pic, sentiment et citations, avec un accès direct aux retours d'origine.",
-    },
-    priorisation: {
-      label: "Priorisation",
-      summary:
-        "Un classement RICE, MoSCoW ou valeur/effort, chaque facteur modifiable, avec la justification et les preuves de chaque score.",
-    },
-    stories: {
-      label: "User stories",
-      summary:
-        "Relire la user story proposée, la corriger, puis la valider et l'envoyer dans Plane, la régénérer ou la rejeter.",
-    },
-    reglages: {
-      label: "Réglages",
-      summary: "Choisir le modèle (local, cloud ou rejeu) sans redémarrer, et voir l'état de chaque service.",
-    },
-    etat: {
-      label: "État du système",
-      summary: `Les services dont ${BRAND.name} dépend, vérifiés en continu.`,
+    accueil: {
+      label: "Tableau de bord",
+      title: "Tableau de bord",
+      subtitle: `Ce qui vous attend aujourd'hui. Le code compte les retours, trie les bugs et repère ce qui monte ; ${BRAND.name} lit chaque retour et rédige les thèmes, les demandes et les stories. Ouvrez une ligne pour l'aperçu.`,
     },
     flux: {
       label: "Flux",
-      summary:
-        "Tous les retours clients d'un côté, le backlog Plane de l'autre : ce que disent les clients, et où cela mène dans le backlog.",
+      title: "Flux",
+      subtitle: `Les retours clients à gauche, à mesure qu'ils arrivent, avec la lecture de ${BRAND.name} ; le backlog Plane à droite. Cliquez un retour pour l'ouvrir dans le panneau et voir où il a mené, ou un élément du backlog pour ne garder que les retours derrière lui.`,
+    },
+    analyse: {
+      label: "Analyse",
+      title: "Analyse",
+      subtitle: `Ce que ${BRAND.name} a compris des retours. ${BRAND.name} lit chaque retour, le code regroupe ceux qui disent la même chose, ${BRAND.name} nomme chaque groupe ; ce qui ne forme aucun thème est dans « Hors thème ». Cliquez un thème pour l'aperçu, ↗ pour sa page.`,
+    },
+    demandes: {
+      label: "Demandes",
+      title: "Demandes",
+      subtitle: `Toutes les demandes rédigées par ${BRAND.name} : jusqu'à deux par thème, une fonctionnalité et un bug (quand ses signalements viennent d'assez de comptes, règle du code), ou une par besoin isolé. Leur ordre se décide dans Priorisation. Cliquez une demande pour l'aperçu, ↗ pour sa page.`,
+    },
+    priorisation: {
+      label: "Priorisation",
+      title: "Priorisation",
+      subtitle: `Dans quel ordre construire. Le code classe les fonctionnalités (RICE, MoSCoW, valeur/effort) ; ${BRAND.name} juge l'Impact, et la taille quand le backlog n'en donne pas. Les bugs ne sont jamais classés : le code les trie par gravité. Cliquez une demande pour l'aperçu, ↗ pour sa page.`,
+    },
+    stories: {
+      label: "Stories",
+      title: "User stories",
+      subtitle: `Rédigées par ${BRAND.name} à partir d'une demande, vérifiées INVEST et estimées. Relisez, corrigez les mots, validez : rien ne part dans Plane sans votre validation.`,
+    },
+    reglages: {
+      label: "Réglages",
+      title: "Réglages",
+      subtitle:
+        "Le modèle qui répond et le stockage utilisé. Un changement s'applique tout de suite, sans redémarrage, jusqu'au prochain redémarrage de l'API.",
+    },
+    etat: {
+      label: "État du système",
+      title: "État du système",
+      subtitle: (seconds: number) =>
+        `Les services dont ${BRAND.name} dépend, vérifiés toutes les ${seconds} secondes. Si un écran ne répond plus, voyez ici quel service est en cause.`,
     },
   },
-  home: {
-    title: BRAND.tagline.fr,
-    intro:
-      `${BRAND.name} lit les retours clients de tous les canaux, propose des priorités et rédige les user stories. Chaque proposition garde ses preuves, et rien n'est écrit dans Plane sans votre validation.`,
-    step: (n: number) => `Étape ${n}`,
-    steps: {
-      comprendre: {
-        title: "Comprendre",
-        text: "Lire les e-mails, tickets et commentaires, et en tirer des thèmes chiffrés.",
-      },
-      arbitrer: { title: "Arbitrer", text: "Classer les besoins avec un score explicable, preuves à l'appui." },
-      formaliser: {
-        title: "Formaliser",
-        text: "Rédiger les user stories et les envoyer dans Plane, après votre validation.",
-      },
-    },
-    screens: "Les écrans",
-  },
-  news: {
-    label: "Depuis votre dernière visite",
-    window: (since: string, until: string) => `Du ${since} au ${until}`,
-    hint: "Votre dernière visite est fixée à 7 jours avant l'horloge de démo. Tout est compté par le code, sans modèle.",
-    feedback: "Nouveaux retours",
+  /* The Tableau de bord (TU.7): « what needs me today? ». Every number is the API's. */
+  dashboard: {
+    tagline: BRAND.tagline.fr, // the product's full line, above the title (the home's, ADR-048)
+    window: "Depuis votre dernière visite",
+    windowDates: (since: string, until: string) => `du ${since} au ${until}`,
+    windowHint: "Votre dernière visite est fixée à 7 jours avant l'horloge de démo. Tout est compté par le code, sans modèle.",
     accounts: (n: number) => `de ${plural(n, "compte", "comptes")}`,
-    unattributed: (n: number) => `${n} sans compte identifié`,
-    flagged: (n: number) => `${plural(n, "retour signalé", "retours signalés")} : instructions adressées à l'IA`,
-    topAccounts: "Les plus actifs",
-    seeFeedback: (n: number) => (n === 1 ? "Voir le retour" : `Voir les ${n} retours`),
-    seeLatest: (n: number) => `Voir les ${n} plus récents`,
-    feedbackTitle: "Nouveaux retours depuis votre dernière visite",
-    newThemes: "Nouveaux thèmes",
-    newThemesEmpty: "Aucun thème né depuis votre dernière visite.",
-    themeFacts: (size: number, date: string) => `${plural(size, "retour", "retours")}, le premier le ${date}`,
-    spikes: "En hausse",
-    spikesEmpty: "Aucun thème en hausse.",
-    spikeFacts: (recent: number, previous: number) =>
-      `${recent} retours ces 14 derniers jours, contre ${previous} les 14 jours d'avant`,
-    bugs: "Bugs S1 et S2",
-    bugsEmpty: "Aucun bug S1 ou S2.",
-    firstReport: (date: string) => `premier signalement le ${date}`,
-    newBug: "nouveau",
-    newReports: (n: number) => `${plural(n, "signalement", "signalements")} depuis votre visite`,
-    open: (label: string) => `Voir les retours : ${label}`,
-    agent: "Où en est l'agent",
-    agentHint: "Les totaux laissés par les derniers passages, horodatés par l'horloge réelle : la fenêtre ne les filtre pas.",
-    analysis: (run: number) => `Dernière analyse · run ${run}`,
-    analysisFacts: (themes: number, requests: number, bugs: number) =>
-      `${plural(themes, "thème", "thèmes")}, ${plural(requests, "demande", "demandes")}, ${plural(bugs, "bug", "bugs")}`,
-    noAnalysis: "Aucune analyse pour l'instant.",
-    prioritize: (run: number) => `Dernière priorisation · run ${run}`,
-    ranked: (n: number) => plural(n, "demande classée", "demandes classées"),
-    noPrioritize: "Aucune priorisation pour l'instant.",
-    finishedAt: (date: string) => `terminé le ${date}`,
-    stories: "User stories",
-    storyStatuses: {
-      pushed: (n: number) => `${n} dans Plane`,
-      approved: (n: number) => plural(n, "validée", "validées"),
-      draft: (n: number) => `${n} en relecture`,
-      rejected: (n: number) => plural(n, "rejetée", "rejetées"),
-    } satisfies Record<StoryCountStatus, (n: number) => string>,
+    tiles: {
+      label: "Les chiffres du jour",
+      feedback: "Nouveaux retours",
+      themes: "Thèmes",
+      bugs: "Bugs",
+      requests: "Demandes",
+      stories: "Stories",
+      rising: (n: number) => (n === 0 ? "aucun en hausse" : `${n} en hausse`),
+      blocking: (n: number) => (n === 0 ? "aucun bloquant" : plural(n, "bloquant", "bloquants")),
+      ranked: (n: number) => (n === 0 ? "aucune classée" : plural(n, "classée", "classées")),
+      toReview: (n: number) => (n === 0 ? "aucune à relire" : `${n} à relire`),
+    },
+    toDo: {
+      label: "À traiter",
+      hint: "Les bugs S1, les thèmes en hausse, les stories à relire, puis les bugs S2 : l'ordre est fixé par le code.",
+      empty: "Rien à traiter : aucun bug S1 ou S2, aucun thème en hausse, aucune story à relire.",
+      review: "À relire",
+      story: "Story",
+      versus: "contre",
+      risingHint: "Retours des 14 derniers jours, contre les 14 jours d'avant",
+      points: (n: number): string => (n > 1 ? "points" : "point"), // after the number, shown apart
+      hidden: (n: number) => plural(n, "autre bug S2", "autres bugs S2"),
+      allBugs: (n: number) => `Voir les ${plural(n, "bug", "bugs")}`,
+      allThemes: (n: number) => `les ${plural(n, "thème", "thèmes")}`,
+      allStories: (n: number) => `les ${plural(n, "story", "stories")}`,
+    },
+    rising: {
+      label: "Ce qui monte",
+      hint: "Les 14 derniers jours contre les 14 d'avant, la plus forte hausse en tête.",
+      empty: "Aucun thème n'a plus de retours que les 14 jours d'avant.",
+    },
+    speaking: {
+      label: "Qui parle",
+      hint: "Depuis votre dernière visite.",
+      channelsLabel: (shares: string) => `Nouveaux retours par canal : ${shares}`,
+      accounts: "Les plus actifs",
+      unattributed: (n: number) => `${n} sans compte identifié`,
+      flagged: (n: number) => `${plural(n, "retour signalé", "retours signalés")} : instructions adressées à l'IA`,
+      seeFeedback: (n: number) => (n === 1 ? "Voir le retour" : `Voir les ${n} retours`),
+      seeLatest: (n: number) => `Voir les ${n} plus récents`,
+      feedbackTitle: "Nouveaux retours depuis votre dernière visite",
+    },
+    rene: {
+      analysis: (run: number, at: string) => `dernière analyse : run ${run}${at ? `, le ${at}` : ""}`,
+      noAnalysis: "aucune analyse pour l'instant",
+      prioritize: (run: number, at: string) => `dernière priorisation : run ${run}${at ? `, le ${at}` : ""}`,
+      noPrioritize: "aucune priorisation pour l'instant",
+      model: (model: string) => `modèle ${model}`,
+    },
   },
   digest: {
     send: "Envoyer le digest",
@@ -147,7 +166,7 @@ export const fr = {
     title: (name: string) => `Ce que change la lentille « ${name} »`,
     noneTitle: "Sans lentille",
     none: "Chaque compte qui exprime le besoin compte pour 1 dans Reach.",
-    rule: "Une lentille ne change qu'une chose : dans Reach, chaque compte qui exprime le besoin compte pour le poids de son segment. Impact, Confidence et Effort ne bougent pas : un besoin monte ou descend seulement par les comptes qui le portent.",
+    rule: "Une lentille ne change qu'une chose : dans Reach, chaque compte qui exprime le besoin compte pour le poids de son segment. Impact, Confidence et Effort ne bougent pas : une demande monte ou descend seulement par les comptes qui la portent.",
     weights: "Poids dans Reach",
     weight: (w: string) => `× ${w}`,
     serves: "Objectifs servis",
@@ -159,9 +178,11 @@ export const fr = {
     retry: "Réessayer",
     technicalDetail: "Détail technique :",
     feedback: (id: number | string) => `retour #${id}`,
+    /* A request's id, named where no label says it: « #3 » alone could be a feedback, a request or a story. */
+    request: (id: number) => `demande #${id}`,
     channels: {
       email: "E-mail",
-      intake: "Ticket Plane",
+      intake: "Ticket Intake",
       comment: "Commentaire Plane",
       inapp: "In-app",
     } satisfies Record<Channel, string>,
@@ -176,7 +197,6 @@ export const fr = {
     },
   },
   themes: {
-    subtitle: "Les thèmes tirés des retours clients, du plus large au plus petit, avec la demande qui en découle.",
     count: (n: number) => plural(n, "thème", "thèmes"),
     empty: "Aucun thème pour l'instant : les retours n'ont pas encore été analysés.",
     size: (n: number) => plural(n, "retour", "retours"),
@@ -187,55 +207,84 @@ export const fr = {
     flagged: "Retour signalé",
     flaggedWhy:
       "Contient des instructions adressées à l'IA. Lu une fois comme donnée à l'extraction, qui l'a signalé ; jamais remontré à un modèle ensuite, jamais compté dans le score. Il reste compté dans le volume du thème.",
-    flaggedShow: "Voir le message",
     risingDetail: (recent: number, previous: number) =>
       `${plural(recent, "retour", "retours")} ces 14 derniers jours, contre ${previous} les 14 jours d'avant`,
-    userProblem: "Problème utilisateur",
-    request: "Demande",
     noRequest: "Aucune demande liée pour l'instant.",
+    builtFrom: (n: number, accounts: number) =>
+      `Créé à partir ${n === 1 ? "d'un retour" : `de ${n} retours`}, de ${plural(accounts, "compte", "comptes")}`,
+    requestFrom: (n: number) =>
+      n > 1 ? `Demandes produites par ${BRAND.name} à partir de ce thème` : `Demande produite par ${BRAND.name} à partir de ce thème`,
+    outside: (n: number) => `${plural(n, "demande hors thème", "demandes hors thème")} →`,
+    outsideHint: "Des demandes nées de retours trop isolés pour former un thème : l'onglet « Hors thème » les liste.",
     matched: (ref: string) => `Déjà au backlog : ${ref}`,
-    newNeed: "Besoin nouveau",
+    created: (ref: string) => `Au backlog : ${ref}`,
+    createdNoRef: (story: number) => `Au backlog via la story #${story}`,
+    newNeed: "Pas encore au backlog",
     bug: "Bug : part en triage",
     quotes: "Ce que disent les clients",
-    noQuotes: "Aucune citation à montrer.",
     weeks: (counts: number[]) =>
       `Retours par semaine sur les 8 dernières semaines, de la plus ancienne à la plus récente : ${counts.join(", ")}`,
     weeksCaption: "8 sem.",
     sentiment: {
       label: "Sentiment",
       sides: { negative: "négatif", neutral: "neutre", positive: "positif", unknown: "non analysé" },
+      sidesMany: { negative: "négatifs", neutral: "neutres", positive: "positifs", unknown: "non analysés" },
     },
+    // The numbers block (card, panel, page): one labelled row each, values computed by code.
+    countsRows: { volume: "Retours", channels: "Canaux", sentiment: "Sentiment" },
+    volume: (n: number, accounts: number) => `${n} ${n > 1 ? "retours" : "retour"} de ${plural(accounts, "compte", "comptes")}`,
     flaggedCount: (n: number) => plural(n, "retour signalé", "retours signalés"),
     seeAll: (n: number) => (n === 1 ? "Voir le retour" : `Voir les ${n} retours`),
     allFeedback: (n: number) => `Tous les retours (${n}), du plus récent au plus ancien`,
   },
-  summary: {
-    label: "Vue d'ensemble",
-    asOf: (date: string) => `Données au ${date}`,
-    feedback: "Retours clients",
-    themed: (n: number) => `dont ${n} dans un thème`,
-    themes: "Thèmes",
-    spikes: (n: number) => (n === 0 ? "aucun en hausse" : `${n} en hausse`),
-    bugs: "Bugs en triage",
-    blocking: (n: number) => (n === 0 ? "aucun bloquant" : plural(n, "bloquant", "bloquants")),
-    channels: "Par canal",
-    watch: "À regarder",
-    watchHint: "Les thèmes en hausse, puis les bugs S1 et S2, dans l'ordre de gravité.",
-    watchEmpty: "Rien d'urgent : aucun thème en hausse, aucun bug S1 ou S2.",
-    versus: "contre",
-    lastDays: "ces 14 derniers jours",
-    reports: (n: number): string => (n > 1 ? "signalements" : "signalement"), // after the number, shown apart
-    open: (label: string) => `Voir les retours : ${label}`,
+  /* Analyse (TU.7): « what did the assistant understand? ». */
+  analyse: {
+    tabs: { label: "Vue de l'analyse", themes: "Thèmes", outside: "Hors thème" },
+    outside: {
+      feedbackLabel: "Retours hors thème",
+      feedback: (n: number, total: number) =>
+        `${n} ${n > 1 ? "retours" : "retour"} sur ${total} ne ${n > 1 ? "sont" : "est"} dans aucun thème.`,
+      feedbackHint:
+        "Le code ne les a rapprochés d'aucun groupe : trop isolés, ou trop différents des autres. Ils restent dans le Flux ; certains portent à eux seuls une demande, ci-dessous.",
+      requestsLabel: "Demandes hors thème",
+      requestsHint: `Nées de retours trop isolés pour former un thème (« signal isolé ») : rédigées par ${BRAND.name} comme les autres, et classées avec elles dans Priorisation.`,
+      requestsEmpty: "Aucune demande hors thème.",
+    },
+  },
+  /* Demandes (TU.7): the catalogue of every request, « what needs exist? ». */
+  catalogue: {
+    kinds: { label: "Type de demande", all: "Toutes", feature: "Fonctionnalités", bug: "Bugs" },
+    search: "Rechercher dans les titres des demandes et les noms des thèmes",
+    searchPlaceholder: "Rechercher une demande…",
+    clearSearch: "Effacer la recherche",
+    count: (shown: number, total: number) =>
+      shown === total ? plural(total, "demande", "demandes") : `${shown} sur ${plural(total, "demande", "demandes")}`,
+    order: "Les plus de comptes d'abord, puis les plus de retours.",
+    columns: {
+      kind: "Type",
+      request: "Demande",
+      accounts: "Comptes",
+      evidence: "Retours",
+      backlog: "Backlog",
+      stories: "Stories",
+      rank: "Rang",
+    },
+    feature: "Fonctionnalité",
+    bug: "Bug",
+    theme: "Thème :",
+    inBacklog: (ref: string) => `Au backlog : ${ref}`,
+    stories: (n: number) => plural(n, "story", "stories"),
+    rankPrefix: "n°",
+    rankTitle: "Son rang dans le classement, sans lentille : ouvrir dans Priorisation",
+    notRanked: "Pas encore classée",
+    bugNotRanked: "Un bug n'est jamais classé : il est trié par gravité, dans Priorisation › Bugs",
+    empty: "Aucune demande pour l'instant : les retours n'ont pas encore été analysés.",
+    emptyFiltered: "Aucune demande ne correspond.",
   },
   feedback: {
-    label: "Retour",
-    title: (id: number) => `Retour #${id}`,
     open: (id: number) => `Ouvrir le retour #${id}`,
-    close: "Fermer",
-    back: "Revenir",
     notFound: "Ce retour est introuvable : il a peut-être été supprimé lors d'une réinitialisation.",
     empty: "Aucun retour à montrer.",
-    facts: "En bref",
     received: "Reçu le",
     channel: "Canal",
     kind: "Type",
@@ -252,7 +301,6 @@ export const fr = {
       praise: "Compliment",
       churn_risk: "Risque de départ",
     } satisfies Record<FeedbackKind, string>,
-    keyQuote: "Citation clé",
     text: "Message complet",
     truncated: "Message coupé à 4 000 caractères.",
     account: "Compte",
@@ -262,14 +310,25 @@ export const fr = {
     arr: "ARR",
     relayed: "Écrit par l'équipe Cadenza pour le compte du client : un retour relayé.",
     themes: "Thèmes",
-    requests: "Demande liée",
     none: "Aucun.",
     source: "Source",
     openSource: "Ouvrir dans l'outil d'origine",
     sourceUnchecked: "Lien vers l'outil d'origine pas encore disponible : voici la référence du message.",
-    reading: "Lecture de l'IA",
-    readingHint: "Ce que le modèle a lu dans ce message. Le texte du client, lui, reste tel quel.",
-    needs: "Besoins exprimés",
+    reading: `Lecture de ${BRAND.name}`,
+    readingBlock: {
+      hint: "Ce que le modèle a compris de ce retour.",
+      what: "Ce que c'est",
+      asked: "Ce qui est demandé",
+      quote: "La phrase clé",
+      use: "Sert au regroupement en thèmes et au rapprochement avec le backlog.",
+      urgency: (n: number) => `urgence ${n}/3`,
+      tone: (side: string) => `ton ${side}`,
+      asks: (need: string, more: number) => (more > 0 ? `demande : ${need} (+${more})` : `demande : ${need}`),
+      empty: "Lu, rien de saillant relevé.",
+      nothingAsked: "Aucune demande précise relevée.",
+      noQuote: "Aucune phrase retenue.",
+      quoteFlagged: "Pas de citation : ce retour est signalé, son message complet est plus haut.",
+    },
     notAnalysed: "Pas encore lu par l'IA : il le sera à la prochaine analyse.",
     route: "Où il a mené",
     theme: "Thème",
@@ -278,27 +337,21 @@ export const fr = {
     rankValue: (n: number) => `n° ${n}`,
     rice: "RICE",
     impact: "Impact",
-    notRanked: "Pas classée",
     bugApart: "Bug : classé à part, au triage",
-    openTheme: (label: string) => `Voir les retours du thème « ${label} »`,
     openWhy: "Pourquoi ce rang ?",
     openWhyLabel: (title: string) => `Pourquoi ce rang : ${title}`,
-    openRequest: (title: string) => `Ouvrir la demande « ${title} »`,
-    // The « demande » view of the sheet: a feature request, what Priorisation ranks and what becomes a story.
+    backlog: "Dans le backlog",
+    noBacklogRef: "Ne mène encore à aucun élément du backlog.",
+    via: {
+      request: "demande rapprochée de cet élément",
+      story: `story poussée par ${BRAND.name}`,
+      comment: "commentaire sous cet élément",
+      intake: "arrivé comme ticket Intake",
+    } satisfies Record<Via, string>,
+    showInBacklog: (ref: string) => `Voir ${ref} dans le backlog`,
+    unknownRef: "élément non lu",
     demande: {
-      label: "Demande",
       number: (id: number) => `#${id}`,
-      explain:
-        "Un besoin consolidé à partir des retours d'un thème ; c'est ce que la priorisation classe et ce qui devient une user story.",
-      notFound: "Cette demande est introuvable : elle a peut-être été remplacée lors d'une nouvelle analyse.",
-      ranking: "Au classement",
-      rankHint: "Classement par défaut (sans lentille, capacité du sprint).",
-      theme: "Thème d'origine",
-      evidence: (n: number) => `${plural(n, "retour", "retours")} à l'appui`,
-      evidenceNone: "Aucun retour cité : classez-la pour voir ses preuves.",
-      backlog: "Déjà au backlog",
-      backlogHint: "Cette demande correspond à un élément existant du backlog Plane.",
-      openRanking: "Voir dans Priorisation",
     },
   },
   triage: {
@@ -330,7 +383,7 @@ export const fr = {
       `Le simulateur joue des clients fictifs qui écrivent maintenant. ${BRAND.name} n'écrit rien dans Plane : il collecte puis analyse ces retours comme tous les autres.`,
     signal: "Signal",
     writes: (intake: number, inapp: number) =>
-      `${plural(intake, "ticket", "tickets")} dans Plane Intake, ${plural(inapp, "commentaire in-app", "commentaires in-app")}`,
+      `${plural(intake, "ticket Intake", "tickets Intake")} dans Plane, ${plural(inapp, "commentaire in-app", "commentaires in-app")}`,
     accounts: (names: string[]) => `Comptes : ${names.join(", ")}`,
     stepsTitle: "Ce qui va se passer",
     steps: [
@@ -387,8 +440,6 @@ export const fr = {
     lost: "Le suivi en direct de ce run n'est plus disponible. Rechargez la page dans quelques minutes.",
   },
   ranking: {
-    subtitle:
-      "Le classement RICE des demandes : le modèle juge l'Impact, le code compte et calcule tout le reste. Vos corrections reclassent aussitôt.",
     lens: "Lentille stratégique",
     lensNone: "Aucune (un compte = 1)",
     run: "Relancer l'analyse des priorités",
@@ -400,12 +451,12 @@ export const fr = {
     progress: {
       title: (id: number) => `Analyse des priorités · run #${id}`,
       steps: {
-        collect: "Collecte des demandes",
+        collect: "Chargement des demandes",
         impact: "Évaluation de l'impact",
         moscow: "Proposition MoSCoW",
         ranking: "Calcul du classement",
-        explain: "Explications",
-        save: "Enregistrement",
+        explain: "Explication des rangs",
+        save: "Enregistrement des scores",
       } satisfies Record<PrioritizeStep, string>,
       states: {
         waiting: "en attente",
@@ -515,8 +566,14 @@ export const fr = {
       invalid: "Valeur refusée : l'effort doit être un nombre de points entre 0 et 100.",
       notFound: "Cette demande n'existe plus : rechargez le classement.",
     },
-    excluded: "Bugs : en triage par gravité, jamais classés",
+    tabs: { label: "Vue des demandes", ranking: "Classement", bugs: "Bugs · triage" },
+    excluded:
+      "Les signalements de bug d'un thème forment une demande bug quand ils viennent d'assez de comptes, ou quand le thème ne contient qu'eux (règle du code). Un bug n'entre jamais dans le classement : le code le trie par gravité, du plus grave au moins grave.",
+    excludedEmpty: "Aucun bug en triage.",
     unscored: "Demandes non classées",
+    isolated: "signal isolé",
+    isolatedHint:
+      "Cette demande ne vient d'aucun thème : elle repose sur quelques retours, trop peu nombreux ou trop différents pour former un thème.",
     frameworks: {
       label: "Cadre de priorisation",
       rice: "RICE",
@@ -532,8 +589,6 @@ export const fr = {
     capacityInvalid: "Entre 0 et 500 points.",
     why: "Pourquoi ?",
     whyLabel: (title: string) => `Pourquoi ce rang : ${title}`,
-    whyTitle: (rank: number) => `Pourquoi le rang ${rank} ?`,
-    formula: "Le calcul",
     factorsTitle: "Les facteurs",
     formulaRice: "RICE = Reach × Impact × Confiance ÷ Effort",
     readOnly:
@@ -569,13 +624,10 @@ export const fr = {
     } as Record<string, string>,
   },
   stories: {
-    subtitle:
-      "Les stories rédigées par l'agent, avec ses contrôles (INVEST, estimation, preuves). Relisez, corrigez les mots, puis validez : c'est seulement là qu'une story part dans Plane.",
     newStory: "Nouvelle story",
     pick: "Demande",
     pickPlaceholder: "Choisir une demande…",
     bugOption: "bug, en triage : pas de story",
-    evidence: (n: number) => plural(n, "preuve", "preuves"),
     draft: "Rédiger la story",
     drafting: "Rédaction en cours…",
     draftHint:
@@ -734,8 +786,6 @@ export const fr = {
     },
   },
   settings: {
-    subtitle:
-      "Le modèle qui répond, le stockage utilisé et l'état des services. Un changement s'applique tout de suite, sans redémarrage ; il dure jusqu'au prochain redémarrage de l'API.",
     model: {
       title: "Modèle",
       hint: "Le modèle qui lit les retours, juge l'impact et rédige les stories.",
@@ -778,11 +828,6 @@ export const fr = {
     locked:
       "Mistral est verrouillé : il le restera tant que le masquage des données personnelles n'est pas en place. Le modèle actif n'a pas changé.",
   },
-  comingSoon: {
-    eyebrow: "À venir",
-    notBuilt: "Cet écran n'est pas encore construit.",
-    seeStatus: "Voir l'état du système",
-  },
   badge: {
     text: (value: string) => `Modèle : ${value}`,
     providers: { local: "Local", mistral: "Mistral", replay: "Rejeu" },
@@ -796,9 +841,6 @@ export const fr = {
     problems: { unreachable: "injoignable", misconfigured: "mal configuré", model_missing: "modèle absent" },
   },
   health: {
-    title: "État du système",
-    subtitle: (seconds: number) =>
-      `Les services dont ${BRAND.name} dépend, vérifiés automatiquement toutes les ${seconds} secondes.`,
     overall: {
       ok: { label: "Tout fonctionne", description: "Tous les services répondent normalement." },
       degraded: {
@@ -841,9 +883,9 @@ export const fr = {
     noDetails: "Détails indisponibles : l'API ne fournit pas encore le détail des vérifications service par service.",
   },
   ai: {
-    label: "IA",
-    written: "Écrit par l'IA",
-    details: (model: string | null) => `Écrit par l'IA${model ? ` (${model})` : ""} : voir le détail`,
+    label: BRAND.name,
+    written: `Écrit par ${BRAND.name}`,
+    details: (model: string | null) => `Écrit par ${BRAND.name}${model ? ` (${model})` : ""} : voir le détail`,
     title: "Écrit par le modèle",
     provider: "Fournisseur",
     model: "Modèle",
@@ -870,6 +912,35 @@ export const fr = {
     shortcut: (keys: string) => `Ouvrir ou réduire : ${keys}`,
     newConversation: "Nouvelle conversation",
     newConversationBusy: "Arrêtez la réponse en cours avant d'ouvrir une nouvelle conversation.",
+    /** The name, then the conversation's title, in the header: the whole title in its tooltip. */
+    titled: (title: string) => `${BRAND.name} · ${title}`,
+    history: {
+      open: "Conversations précédentes",
+      title: "Conversations",
+      close: "Fermer les conversations",
+      search: "Rechercher une conversation",
+      groups: { today: "Aujourd'hui", yesterday: "Hier", week: "Cette semaine", older: "Plus ancien" },
+      exchanges: (n: number) => (n === 1 ? "1 échange" : `${n} échanges`),
+      console: "console",
+      consoleTitle: "Commencée dans la console de développement",
+      current: "Conversation ouverte",
+      rename: "Renommer",
+      renameOf: (title: string) => `Renommer « ${title} »`,
+      removeOf: (title: string) => `Supprimer « ${title} »`,
+      renameField: "Titre de la conversation",
+      renameHint: "Entrée pour enregistrer, Échap pour annuler",
+      remove: "Supprimer",
+      confirm: "Supprimer cette conversation ? Son texte est effacé partout.",
+      confirmYes: "Supprimer",
+      cancel: "Annuler",
+      removeBusy: "Arrêtez la réponse en cours avant de supprimer cette conversation.",
+      empty: "Aucune conversation pour l'instant.",
+      noMatch: (q: string) => `Aucune conversation ne contient « ${q} ».`,
+      loading: "Chargement des conversations…",
+      failed: "Les conversations ne peuvent pas être chargées.",
+      actionFailed: "L'action a échoué :",
+      keys: "Flèches pour parcourir, Entrée pour ouvrir, Échap pour fermer",
+    },
     intro:
       "Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic.",
     log: `Conversation avec ${BRAND.name}`,
@@ -887,9 +958,9 @@ export const fr = {
     contextClear: (label: string) => `Ne plus envoyer « ${label} »`,
     pages: {
       accueil: "Accueil",
-      insights: "Insights",
-      priorisation: "Priorisation",
-      stories: "User stories",
+      insights: "Thèmes",
+      priorisation: "Demandes",
+      stories: "Stories",
       flux: "Flux",
       reglages: "Réglages",
       etat: "État du système",
@@ -900,7 +971,7 @@ export const fr = {
       request: (id: number, title: string | null) => (title ? `Demande #${id} — ${title}` : `Demande #${id}`),
       theme: (id: number, title: string | null) => (title ? `Thème — ${title}` : `Thème #${id}`),
       story: (id: number) => `Story #${id}`,
-    } satisfies Record<RefType, (id: number, title: string | null) => string>,
+    } satisfies Record<RecordType, (id: number, title: string | null) => string>,
     unread: "Nouvelle réponse",
     streaming: "Réponse en cours",
     minimise: "Réduire",
@@ -932,6 +1003,7 @@ export const fr = {
       search_feedback: "Recherche dans les retours",
       get_themes: "Lecture des thèmes",
       get_ranking: "Lecture du classement",
+      get_object: "Lecture d'une fiche",
       explain_item: "Explication d'un score",
       get_bug_triage: "Lecture du triage des bugs",
       draft_story: "Brouillon de story",
@@ -942,19 +1014,30 @@ export const fr = {
     toolArgs: "Paramètres",
     toolFound: "Trouvé",
     toolNothing: "Aucun élément.",
+    /** The chip of a read the code made before the model, for an object the PO named (ADR-054). */
+    foundByRene: `trouvé par ${BRAND.name}`,
+    foundByReneHint: `Tu as nommé cet objet : ${BRAND.name} l'a lu avant de réfléchir, le modèle part de cette fiche.`,
     sources: "Sources",
     refs: {
       feedback: (id: number) => `#${id}`,
       request: (id: number) => `Demande #${id}`,
       theme: (id: number) => `Thème ${id}`,
       story: (id: number) => `Story #${id}`,
+      backlog: (id: number) => `Backlog #${id}`,
+      account: (id: number) => `Compte #${id}`,
+      wiki: (id: number) => `Wiki #${id}`,
+      doc: (id: number) => `Doc #${id}`,
     } satisfies Record<RefType, (id: number) => string>,
     requestTag: "Demande",
     refTitles: {
       feedback: (id: number) => `Ouvrir le retour #${id}`,
-      request: (id: number) => `Ouvrir la demande #${id} : le besoin consolidé que la priorisation classe`,
+      request: (id: number) => `Ouvrir la demande #${id} : ce que le classement range`,
       theme: (id: number) => `Voir les retours du thème ${id}`,
       story: (id: number) => `Ouvrir la story #${id} dans l'éditeur`,
+      backlog: (id: number) => `Ouvrir l'élément ${id} du backlog dans Plane`,
+      account: (id: number) => `Compte #${id}`,
+      wiki: (id: number) => `Section #${id} du wiki`,
+      doc: (id: number) => `Section #${id} de la documentation`,
     } satisfies Record<RefType, (id: number) => string>,
     themeSheet: (id: number) => `Retours du thème ${id}`,
     /** The quiet line under the composer: the model that answers (a menu to switch it), the last answer's tokens. */
@@ -1014,7 +1097,7 @@ export const fr = {
         request: (id: number) => [`Pourquoi la demande ${id} est-elle à ce rang ?`, `Rédige une story pour la demande ${id}`],
         theme: (id: number) => [`Résume le thème ${id} et ses citations`, `Quels comptes parlent du thème ${id} ?`],
         story: (id: number) => [`Où en est la story #${id} ?`],
-      } satisfies Record<RefType, (id: number) => string[]>,
+      } satisfies Record<RecordType, (id: number) => string[]>,
     },
     story: {
       waiting:
@@ -1027,10 +1110,98 @@ export const fr = {
       loading: "Chargement de la story…",
     },
   },
+  /*
+   * The chain's objects at their own address (TU.3): a theme (/themes/[id]), a request (/demandes/[id]), the chain
+   * breadcrumb shown on every object view, and the evidence panel. Generated content stays French in both locales.
+   */
+  objects: {
+    // The side panel (TU.6): one for every object, its header « Thème #1 », ↗ to the page, ← back, ✕ close.
+    panel: {
+      kinds: PANEL_KINDS,
+      name: (kind: PanelKind, id: number) => `${PANEL_KINDS[kind]} #${id}`,
+      openPage: "Ouvrir la page dans un nouvel onglet",
+      openPageLabel: (name: string) => `Ouvrir la page de ${name} dans un nouvel onglet`,
+      copyRef: (ref: string) => `Copier la référence « ${ref} »`,
+      copied: "Référence copiée",
+      back: (name: string) => `Revenir à ${name}`,
+      close: "Fermer le panneau",
+      openTheme: (label: string) => `Ouvrir le thème « ${label} »`,
+      openRequest: (title: string) => `Ouvrir la demande « ${title} »`,
+    },
+    story: {
+      waiting: "En attente de votre validation, dans Stories.",
+      plane: "Dans Plane :",
+      sentence: "La story",
+      openInStories: "Ouvrir dans Stories",
+    },
+    chain: {
+      label: "Chaîne : retour, thème, demande, story, élément du backlog",
+      feedback: (id: number) => `Retour #${id}`,
+      theme: "Thème",
+      request: (id: number) => `Demande #${id}`,
+      story: (id: number) => `Story #${id}`,
+      planeOpen: (ref: string) => `Ouvrir ${ref} dans Plane`,
+      planeUnknown: "élément du backlog",
+    },
+    request: {
+      tag: "Demande",
+      title: "Demande",
+      notFound: "Cette demande est introuvable : elle a peut-être été remplacée lors d'une nouvelle analyse.",
+      bugKind: "Bug",
+      priority: "Priorité",
+      rank: (rank: number, of: number) => `n° ${rank} sur ${of}`,
+      lens: (name: string) => `Classement sous la lentille « ${name} ».`,
+      lensNone: "Classement par défaut : sans lentille, à la capacité du sprint.",
+      why: "Pourquoi ?",
+      whyLabel: (title: string) => `Pourquoi ce rang : ${title}`,
+      unranked: {
+        not_assessed:
+          "Pas encore classée : le modèle ne l'a pas encore évaluée, ou son évaluation a échoué au dernier passage.",
+        no_scorable_evidence:
+          "Pas classée : aucun de ses retours ne vient d'un compte client identifié, Reach ne peut rien compter.",
+        no_evidence: "Pas classée : aucune preuve analysée ne la soutient pour l'instant.",
+      } satisfies Record<UnrankedReason, string>,
+      bug: "Un bug n'entre jamais dans le classement : il est trié par gravité.",
+      bugsAside: (reports: number, accounts: number, min: number) =>
+        `${plural(reports, "signalement de bug", "signalements de bug")} parmi ses retours, de ${plural(accounts, "compte", "comptes")} : sous le seuil de ${min} comptes qui en ferait une demande bug à part, ${reports > 1 ? "ils restent" : "il reste"} ici, hors du score RICE.`,
+      backlog: "Backlog",
+      notInBacklog: "Pas encore au backlog",
+      inBacklog: "Élément du backlog",
+      inBacklogHint: "Le contrôle du backlog l'a rapprochée de cet élément existant de Plane.",
+      createdHint: (story: number) => `Créé dans Plane à partir de la story #${story}, après votre validation.`,
+      stories: "Stories",
+      noStory: "Aucune story pour cette demande.",
+      draft: "Rédiger la story",
+      draftHint: "Ouvre Stories avec cette demande choisie ; la rédaction démarre quand vous la lancez.",
+      bugNoStory: "Un bug part en triage, pas en user story.",
+    },
+    evidence: {
+      title: "Preuves",
+      hint: "Les retours qui justifient cette demande, du plus récent au plus ancien, avec la citation retenue pour chacun.",
+      range: (from: number, to: number, total: number) => `${from}–${to} sur ${total}`,
+      previous: "Précédents",
+      next: "Suivants",
+      empty: "Aucune preuve pour cette demande.",
+      flaggedHint: "Adressé à l'IA : sa citation n'est pas reprise ici.",
+      noAccount: "Sans compte identifié",
+      relayed: "relayé par l'équipe",
+      link: (n: number) => `${plural(n, "retour", "retours")} à l'appui`,
+      newest: (shown: number, total: number) => `les ${shown} plus récentes sur ${total}`,
+      seeAll: (n: number) => (n === 1 ? "Voir la preuve" : `Voir les ${n} preuves`),
+      linkLabel: (n: number, title: string) => `Voir les ${plural(n, "preuve", "preuves")} de « ${title} »`,
+    },
+    theme: {
+      tag: "Thème",
+      title: "Thème",
+      notFound: "Ce thème est introuvable : il a peut-être été remplacé lors d'une nouvelle analyse.",
+      problem: "Problème utilisateur",
+      facts: "En chiffres",
+      request: (n: number): string => (n > 1 ? "Ses demandes" : "Sa demande"),
+      flagged: "Retours signalés",
+      flaggedShow: "Voir le message",
+    },
+  },
   flux: {
-    title: "Flux",
-    subtitle:
-      "Ce que disent les clients, à gauche ; ce qui est dans le backlog Plane, à droite. Choisissez un retour pour voir à quels tickets il mène, un ticket pour ne garder que les retours derrière lui.",
     tabs: { label: "Colonne affichée", feed: "Retours", backlog: "Backlog Plane" },
     feed: {
       label: "Retours clients",
@@ -1056,41 +1227,22 @@ export const fr = {
       relayed: "relayé par l'équipe",
       unanalysed: `Pas encore lu par ${BRAND.name}`,
       flagged: "Signalé",
-      flaggedHint:
-        `Ce message contient des instructions adressées à l'IA. Il est affiché tel quel, comme du texte : il n'a rien changé au travail de ${BRAND.name}.`,
-      reading: `Lecture de ${BRAND.name}`,
       urgency: (n: number) => `urgence ${n}/3`,
-      needs: `Besoins lus par ${BRAND.name}`,
-      keyQuote: "Citation retenue",
-      text: "Message complet",
-      themes: "Thèmes",
-      request: "Demande",
-      backlog: "Dans le backlog",
-      none: "Aucun.",
-      noBacklogRef: "Ne mène encore à aucun ticket du backlog.",
-      via: {
-        request: "demande rapprochée de ce ticket",
-        story: `story poussée par ${BRAND.name}`,
-        comment: "commentaire sous ce ticket",
-        intake: "arrivé comme ce ticket",
-      } satisfies Record<Via, string>,
-      showInBacklog: (ref: string) => `Voir ${ref} dans le backlog`,
-      unknownRef: "ticket non lu",
       planePartial:
-        "Plane ne répond pas : les liens par commentaire et par ticket d'intake n'apparaissent pas pour l'instant.",
+        "Plane ne répond pas : les liens par commentaire et par ticket Intake n'apparaissent pas pour l'instant.",
     },
     backlog: {
       label: "Backlog Plane",
-      items: (n: number) => plural(n, "ticket", "tickets"),
+      items: (n: number) => plural(n, "élément", "éléments"),
       refresh: "Relire Plane",
       open: (ref: string) => `Ouvrir ${ref} dans Plane`,
       byRene: `par ${BRAND.name}`,
       byReneHint: (id: number) => `Story #${id} rédigée par ${BRAND.name}, validée par le PO, puis poussée dans Plane.`,
       feedbackCount: (n: number) =>
-        n === 0 ? "aucun retour derrière ce ticket" : `${plural(n, "retour", "retours")} derrière ce ticket`,
+        n === 0 ? "aucun retour derrière cet élément" : `${plural(n, "retour", "retours")} derrière cet élément`,
       select: (ref: string) => `Ne garder que les retours derrière ${ref}`,
       highlighted: "Lié au retour choisi",
-      empty: "Le projet Plane n'a aucun ticket pour l'instant.",
+      empty: "Le projet Plane n'a aucun élément pour l'instant.",
       unavailable:
         "Plane ne répond pas pour l'instant. Les retours restent consultables ; le backlog reviendra dès que Plane répondra.",
       noProject: "Le projet Plane attendu n'existe pas encore : il est créé au chargement des données de démonstration.",
@@ -1103,7 +1255,7 @@ export const fr = {
         cancelled: "Annulé",
       } satisfies Record<StateGroup, string>,
       requests: "Demandes liées",
-      noRequests: "Aucune demande liée : les retours viennent de commentaires ou de l'intake.",
+      noRequests: "Aucune demande liée : les retours viennent de commentaires ou de tickets Intake.",
       verdicts: {
         meme_besoin: "même besoin",
         couvre: "le couvre",
@@ -1120,8 +1272,8 @@ export const fr = {
       resize: "Largeur des colonnes",
       resizeHint:
         "Glisser pour régler la largeur, double-clic pour revenir à la répartition par défaut (flèches au clavier).",
-      linked: (n: number) => plural(n, "ticket lié", "tickets liés"),
-      columns: { ticket: "Ticket", title: "Titre", feedback: "Retours" },
+      linked: (n: number) => plural(n, "élément lié", "éléments liés"),
+      columns: { ticket: "Élément", title: "Titre", feedback: "Retours" },
     },
   },
 };

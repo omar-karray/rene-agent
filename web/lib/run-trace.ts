@@ -9,7 +9,20 @@ export type TraceEvent =
   | { type: "run"; at: number; run_id: number; graph: string; model?: string } // ingest has no model
   | { type: "node_start"; at: number; node: string }
   | { type: "node_end"; at: number; node: string; seconds: number; counts?: Record<string, number>; error?: string }
-  | { type: "llm_call"; at: number; node: string; seconds: number; ok: boolean }
+  | {
+      type: "llm_call";
+      at: number;
+      node: string;
+      seconds: number;
+      ok: boolean;
+      // Since TC.10 (absent from an older API): the call's number in the call log, its model, the tokens the provider
+      // reported (null: none reported, or the call failed), and whether it retried a refused structured answer.
+      seq?: number;
+      model?: string | null;
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+      retry?: boolean;
+    }
   | { type: "done"; at: number; report: Record<string, unknown> }
   | { type: "error"; at: number; detail: string };
 export type TraceEnd = Extract<TraceEvent, { type: "done" | "error" }>;
@@ -37,23 +50,23 @@ export type RunSummary = {
  * Steps that work through a list of items, with where their total comes from: an earlier node's `counts`. `done`
  * counts items from a node's `counts` too, summed over its runs; without it, the step's model calls count, capped at
  * the total (one call per item, two when an answer is retried: the count may reach the total a little early, the ✓
- * is the truth). Mirrors api/app/graphs/analyze.py and prioritize.py (`select_evidence` → `shown`, `score` →
- * `scores`: every scored request gets a MoSCoW proposal and, once ranked, a rationale).
+ * is the truth). Mirrors api/app/graphs/analyze.py and prioritize.py (`select_evidence` → `shown`, `score_rice`
+ * → `scores`: every scored request gets a MoSCoW proposal and, once ranked, a rationale).
  */
 type Count = readonly [node: string, key: string];
 type ItemSpec = { total: Count; done?: Count };
 export const ITEM_STEPS: Record<string, Record<string, ItemSpec>> = {
-  analyze: { extract: { total: ["load_unprocessed", "pending"], done: ["embed", "extracted"] } },
+  analyze: { read_feedback: { total: ["load_unread_feedback", "pending"], done: ["embed_feedback", "extracted"] } },
   prioritize: {
-    llm_assess: { total: ["select_evidence", "shown"] },
-    propose_moscow: { total: ["score", "scores"] },
-    explain: { total: ["score", "scores"] },
+    assess_impact: { total: ["select_evidence", "shown"] },
+    propose_moscow: { total: ["score_rice", "scores"] },
+    explain_ranks: { total: ["score_rice", "scores"] },
   },
 };
 
 /**
- * The PO's steps of the two runs Insights follows (TT.8, TS.4), over the graphs' nodes: ingest (api/app/graphs/
- * ingest.py, no model) and analyze (api/app/graphs/analyze.py). `read` holds `extract`, so it shows « 7/12 ».
+ * The PO's steps of the two runs the Analyse page follows (TT.8, TS.4), over the graphs' nodes: ingest (api/app/graphs/
+ * ingest.py, no model) and analyze (api/app/graphs/analyze.py). `read` holds `read_feedback`, so it shows « 7/12 ».
  */
 export const INGEST_STEPS = [
   {
@@ -63,18 +76,18 @@ export const INGEST_STEPS = [
       "fetch_plane_intake",
       "fetch_plane_comments",
       "fetch_storage_drops",
-      "normalize",
-      "dedupe",
-      "upsert",
+      "normalize_messages",
+      "drop_duplicates",
+      "save_feedback",
       "attribute_relayed",
-      "archive_raw",
+      "archive_payloads",
     ],
   },
 ] as const;
 export const ANALYZE_STEPS = [
-  { id: "read", nodes: ["load_unprocessed", "extract", "embed"] },
-  { id: "themes", nodes: ["assign_to_themes", "cluster", "name_themes", "save_themes"] },
-  { id: "match", nodes: ["gather_requests", "match_backlog"] },
+  { id: "read", nodes: ["load_unread_feedback", "read_feedback", "embed_feedback"] },
+  { id: "themes", nodes: ["assign_to_themes", "group_new_themes", "name_themes", "save_themes"] },
+  { id: "match", nodes: ["plan_requests", "match_to_backlog"] },
   { id: "write", nodes: ["write_requests", "save_requests"] },
 ] as const;
 export type AnalyzeStep = (typeof ANALYZE_STEPS)[number]["id"];

@@ -1,10 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { Database, Download, ListOrdered, LoaderCircle, Play, type LucideIcon } from "lucide-react";
+import { Database, LoaderCircle } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { RunProgress, type RunProgressText } from "@/components/run-progress";
+import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,94 +20,52 @@ import { summarize, useRunTrace, type TraceEvent } from "@/lib/run-trace";
 import { cn } from "@/lib/utils";
 import {
   api,
+  KNOWLEDGE_NODES,
+  RESET_NODES,
   SEED_TARGETS,
   type IngestReport,
+  type KnowledgeIndexStatus,
+  type KnowledgeReport,
+  type ResetReport,
+  type ResetScope,
   type RunStatus,
   type RunView,
   type SeedReport,
 } from "../_lib/api";
 import { ModelChip } from "../_components/ai";
-import { ago, highlights, runState } from "./run-format";
+import { isPipelineAction, PIPELINE, PIPELINE_BY_ID, STAGES, type ActionId, type PipelineAction, type Stage } from "./actions";
+import { Checks } from "./checks";
+import { LiveRun } from "./live-run-view";
+import { ResetDialog } from "./reset-dialog";
+import { ago, grouped, highlights, runState } from "./run-format";
 
 /*
- * The runner: the pipeline's actions in order, each with its last run and a Run button, then the live progress of
- * the one running. One at a time: the Mac mini runs one model, sequentially, so while anything runs (started here, on
- * a product screen, or elsewhere in the API) every button waits. The API refuses overlaps on its own too (409).
+ * The runner: René's two inputs, Feedback and Knowledge, then the steps built on them (`STAGES`, `actions.ts`),
+ * each action with its last run and a Run button, then the live
+ * progress of the one running (René at work, `live-run-view.tsx`), then the checks. One run at a time: the Mac mini runs one model, sequentially, and a
+ * reset clears what analysis and prioritize write, so while anything runs (started here, on a product screen, or
+ * elsewhere in the API) every Run button waits. The API refuses overlaps on its own too (409).
  */
 
-type ActionId = "seed" | "ingest" | "analyze" | "prioritize"; // also the run's graph name in the `run` table
-type Action = {
-  id: ActionId;
-  label: string;
-  blurb: string;
-  usesModel: boolean;
-  icon: LucideIcon;
-  start: () => Promise<{ run_id: number }>;
-  status: () => Promise<RunStatus>;
-};
-
-const ACTIONS: readonly Action[] = [
-  {
-    id: "seed",
-    label: "Load seed",
-    blurb: "The frozen Cadenza dataset into accounts, storage, Mailpit and Plane, like make seed. A re-run creates 0.",
-    usesModel: false,
-    icon: Database,
-    start: api.startSeed,
-    status: api.seedStatus,
-  },
-  {
-    id: "ingest",
-    label: "Ingest",
-    blurb: "The four channels (Mailpit, Plane intake and comments, in-app drops) into the feedback table. A re-run adds 0.",
-    usesModel: false,
-    icon: Download,
-    start: api.startIngest,
-    status: api.ingestStatus,
-  },
-  {
-    id: "analyze",
-    label: "Analyze",
-    blurb: "Read each new feedback (one call each), embed it, group what no theme holds and name the new groups.",
-    usesModel: true,
-    icon: Play,
-    start: api.startAnalysis,
-    status: api.analysisStatus,
-  },
-  {
-    id: "prioritize",
-    label: "Prioritize",
-    blurb: "Assess each request's Impact, score RICE in code, propose MoSCoW and explain the rank (about 3 calls each).",
-    usesModel: true,
-    icon: ListOrdered,
-    start: api.startPrioritize,
-    status: api.prioritizeStatus,
-  },
-];
-const ACTION = Object.fromEntries(ACTIONS.map((a) => [a.id, a])) as Record<ActionId, Action>;
-const isAction = (graph: string | undefined): graph is ActionId => graph !== undefined && graph in ACTION;
-
-const TEXT: RunProgressText = {
-  step: (node) => node,
-  states: { waiting: "waiting", running: "running", done: "done", failed: "failed", skipped: "not reached" },
-  calls: (count, failed) => `model calls ${count}${failed ? ` (${failed} failed)` : ""}`,
-  elapsed: (seconds) => `${seconds.toFixed(1)} s`,
-  duration: (seconds) => `${seconds.toFixed(1)} s`,
-  error: "Error:",
+/** The nodes of the runs that are not graphs, for the progress view; the graphs' come from `GET /console/graphs`. */
+const NODES: Partial<Record<ActionId, readonly string[]>> = {
+  seed: SEED_TARGETS,
+  reset: RESET_NODES,
+  knowledge: KNOWLEDGE_NODES,
 };
 
 /** Each action's `GET …/run`; one that cannot be read is left out (the others still tell what runs). */
 async function statuses(): Promise<Partial<Record<ActionId, RunStatus>>> {
-  const settled = await Promise.allSettled(ACTIONS.map((a) => a.status()));
+  const settled = await Promise.allSettled(PIPELINE.map((a) => a.status()));
   return Object.fromEntries(
-    ACTIONS.flatMap((a, i) => {
+    PIPELINE.flatMap((a, i) => {
       const result = settled[i];
       return result.status === "fulfilled" ? [[a.id, result.value]] : [];
     }),
   );
 }
 
-/** The active model, and why it cannot run now (then Analyze and Prioritize are refused here, before the API). */
+/** The active model, and why it cannot run now (then Analysis and Prioritize are refused here, before the API). */
 type ModelState = { provider: string; model: string; blocked: string | null };
 
 function modelState(llm: LlmHealth): ModelState {
@@ -170,15 +127,119 @@ function SeedResult({ report }: { report: SeedReport }) {
   );
 }
 
-function graphOf(events: TraceEvent[]): { graph?: string; model?: string } {
+function ResetResult({ report }: { report: ResetReport }) {
+  return (
+    <div className="space-y-1 text-xs tabular-nums">
+      <p>
+        Reset from <strong>{report.scope}</strong> in {report.seconds.toFixed(1)} s. Next: Analysis, then Prioritize.
+      </p>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono">
+        <li>
+          plane work items <span className="text-muted-foreground">−{report.plane_deleted.length}</span>
+        </li>
+        {Object.entries(report.cleared).map(([what, count]) => (
+          <li key={what}>
+            {what} <span className="text-muted-foreground">−{count}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function KnowledgeResult({ report }: { report: KnowledgeReport }) {
+  return (
+    <div className="space-y-1 text-xs tabular-nums">
+      <p>
+        <strong>{report.chunks}</strong> sections from {report.pages} pages in {report.seconds.toFixed(1)} s,{" "}
+        {report.embedded} embedded.
+      </p>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono">
+        <li>
+          added <span className="text-muted-foreground">+{report.added}</span>
+        </li>
+        <li>
+          updated <span className="text-muted-foreground">~{report.updated}</span>
+        </li>
+        <li>
+          removed <span className="text-muted-foreground">−{report.removed}</span>
+        </li>
+        <li>
+          unchanged <span className="text-muted-foreground">{report.unchanged}</span>
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+// ── the knowledge index's status (TU.4 B1.1) ───────────────────────────────────────────────────────
+
+function StateLine({ tone, title, children }: { tone: "ok" | "warn" | "bad" | "idle"; title?: string; children: ReactNode }) {
+  return (
+    <p className="flex min-w-0 items-baseline gap-1.5 text-xs tabular-nums" title={title}>
+      <span
+        aria-hidden
+        className={cn(
+          "inline-block size-2 shrink-0 rounded-full",
+          tone === "ok" && "bg-ok-dot",
+          tone === "warn" && "bg-warn-dot",
+          tone === "bad" && "bg-bad-dot",
+          tone === "idle" && "animate-pulse bg-muted-foreground/50",
+        )}
+      />
+      <span className={cn("min-w-0 truncate", tone === "bad" && "text-bad")}>{children}</span>
+    </p>
+  );
+}
+
+/** « up to date · 829 sections », or what a rebuild would do: read by the API from the sources' hashes, no model. */
+function KnowledgeState({ status, running }: { status: UseQueryResult<KnowledgeIndexStatus>; running: boolean }) {
+  const s = status.data;
+  if (!s) return <StateLine tone="idle">{status.error ? "status unknown: the API did not answer" : "status: checking…"}</StateLine>;
+  if (s.state === "unavailable" || s.index === null) {
+    return (
+      <StateLine tone="bad" title={s.detail ?? undefined}>
+        unavailable · {s.detail}
+      </StateLine>
+    );
+  }
+  const i = s.index;
+  if (s.state === "up_to_date") {
+    return (
+      <StateLine tone="ok">
+        <strong>up to date</strong> · {grouped(i.sections)} sections from {i.pages} pages
+      </StateLine>
+    );
+  }
+  const behind = [
+    i.stale > 0 && `${i.stale} stale`,
+    i.missing > 0 && `${grouped(i.missing)} missing`,
+    i.orphan > 0 && `${i.orphan} orphan`,
+  ].filter(Boolean);
+  return (
+    <StateLine tone="warn">
+      <strong>{behind.join(", ")}</strong> · {running ? "rebuilding" : "rebuild"}
+      <span className="text-muted-foreground"> · embeds {grouped(i.to_embed)}</span>
+    </StateLine>
+  );
+}
+
+/** The newer of two readings of an action's last run (the runs list may have pushed an old one out). */
+function newest(a: RunView | null | undefined, b: RunView | null | undefined): RunView | undefined {
+  if (!a) return b ?? undefined;
+  if (!b) return a;
+  return a.id >= b.id ? a : b;
+}
+
+function graphOf(events: TraceEvent[]): string | undefined {
   const first = events[0];
-  return first?.type === "run" ? { graph: first.graph, model: first.model } : {};
+  return first?.type === "run" ? first.graph : undefined;
 }
 
 /** A refusal in plain words: a 409 says another run is in the way. */
 function refusal(action: ActionId | undefined, error: Error): string {
   const status = error instanceof ApiError ? `HTTP ${error.status}: ` : "";
-  return `${action ? ACTION[action].label : "Run"} refused. ${status}${error.message}`;
+  return `${action ? PIPELINE_BY_ID[action].label : "Run"} refused. ${status}${error.message}`;
 }
 
 // ── one action ──────────────────────────────────────────────────────────────────────────────────────
@@ -193,9 +254,10 @@ function ActionCell({
   starting,
   disabled,
   onRun,
+  status,
 }: {
   index: number;
-  action: Action;
+  action: PipelineAction;
   last: RunView | undefined;
   now: number;
   model: ModelState | null;
@@ -203,6 +265,8 @@ function ActionCell({
   starting: boolean;
   disabled: boolean;
   onRun: () => void;
+  /** A status of what the action keeps up to date (the knowledge index), above its last run. */
+  status?: ReactNode;
 }) {
   const blocked = action.usesModel ? (model?.blocked ?? null) : null;
   const Icon = action.icon;
@@ -222,11 +286,12 @@ function ActionCell({
           title={blocked ?? undefined}
         >
           {running || starting ? <LoaderCircle className="animate-spin" aria-hidden /> : <Icon aria-hidden />}
-          {running ? "Running" : starting ? "Starting" : "Run"}
+          {running ? "Running" : starting ? "Starting" : (action.verb ?? "Run")}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">{action.blurb}</p>
       <div className="mt-auto space-y-1.5 pt-1">
+        {status}
         {action.usesModel ? (
           model ? (
             <ModelChip provider={model.provider} model={model.model} />
@@ -234,7 +299,7 @@ function ActionCell({
             <span className="text-[11px] text-muted-foreground">model: checking…</span>
           )
         ) : (
-          <span className="font-mono text-[11px] text-muted-foreground">no model</span>
+          <span className="font-mono text-[11px] text-muted-foreground">{action.engine ?? "no model"}</span>
         )}
         {blocked && <p className="text-xs text-bad">Refused here: {blocked}</p>}
         <p className="text-xs">
@@ -249,7 +314,10 @@ function ActionCell({
                 title={state}
               />
               <span className="font-mono">#{last.id}</span>{" "}
-              <span className="text-muted-foreground">{ago(last.started_at, now)}</span>
+              <span className="text-muted-foreground">
+                {ago(last.started_at, now)}
+                {last.seconds !== null && ` · ${last.seconds.toFixed(1)} s`}
+              </span>
               <span className={cn("block truncate text-muted-foreground", state === "failed" && "text-bad")} title={highlights(last)}>
                 {state === "running" ? "no end recorded yet" : highlights(last)}
               </span>
@@ -265,48 +333,93 @@ function ActionCell({
   );
 }
 
+/** One stage of the pipeline (`STAGES`): its name and one line, then its actions' cells. */
+function StageBlock({ stage, className, cells, children }: { stage: Stage; className?: string; cells?: string; children: ReactNode }) {
+  return (
+    <div className={cn("flex min-w-0 flex-col bg-background", className)} aria-label={stage.label} role="group">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 px-4 pt-3 pb-2">
+        <h3 className="font-mono text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{stage.label}</h3>
+        <p className="min-w-0 text-xs text-muted-foreground">{stage.blurb}</p>
+      </div>
+      <div className={cn("grid flex-1 gap-px border-t bg-border", cells)}>{children}</div>
+    </div>
+  );
+}
+
 // ── the runner ──────────────────────────────────────────────────────────────────────────────────────
+
+type Launch = { id: ActionId; scope: ResetScope };
 
 export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
   const queryClient = useQueryClient();
   const graphs = useQuery({ queryKey: ["graphs"], queryFn: api.graphs, staleTime: Infinity });
   const llm = useQuery({ queryKey: ["health", "llm"], queryFn: productApi.llmHealth, refetchInterval: 30_000 });
   const status = useQuery({ queryKey: ["runner", "status"], queryFn: statuses, refetchInterval: 5_000 });
+  // The index against its sources: cheap (hashes, no model), re-read when a run ends and every half minute.
+  const knowledge = useQuery({ queryKey: ["knowledge", "status"], queryFn: api.knowledgeIndex, refetchInterval: 30_000 });
   const [followed, setFollowed] = useState<number | null>(null);
-  const [confirmSeed, setConfirmSeed] = useState(false);
+  const [confirming, setConfirming] = useState<"seed" | "reset" | null>(null);
   const start = useMutation({
-    mutationFn: (id: ActionId) => ACTION[id].start(),
+    mutationFn: ({ id, scope }: Launch) => PIPELINE_BY_ID[id].start(scope),
     onSuccess: (r) => setFollowed(r.run_id),
   });
 
   // A run going on in the API (started here, on a product screen, before a reload) is followed first; once it ends,
   // the last run followed stays on show until the next one.
-  const runningNow = ACTIONS.find((a) => status.data?.[a.id]?.running);
+  const runningNow = PIPELINE.find((a) => status.data?.[a.id]?.running);
   const live = runningNow ? (status.data?.[runningNow.id]?.run_id ?? null) : null;
   const runId = live ?? followed;
   const trace = useRunTrace(runId, (id) => {
     setFollowed(id);
-    for (const queryKey of [["runs"], ["data"], ["runner", "status"]]) void queryClient.invalidateQueries({ queryKey });
+    for (const queryKey of [["runs"], ["data"], ["runner", "status"], ["knowledge", "status"]]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
   });
 
-  const traced = graphOf(trace.events);
-  const graph = traced.graph ?? runningNow?.id ?? start.variables;
-  const nodes = graph === "seed" ? SEED_TARGETS : graphs.data?.find((g) => g.name === graph)?.nodes;
+  const graph = graphOf(trace.events) ?? runningNow?.id ?? start.variables?.id;
+  const nodes = (isPipelineAction(graph) && NODES[graph]) || graphs.data?.find((g) => g.name === graph)?.nodes;
   const summary = summarize(trace.events, nodes?.map((node) => ({ id: node, nodes: [node] })));
   const following = runId !== null && summary.end === null && !trace.lost;
   const busy = start.isPending || following || runningNow !== undefined;
   const running = following ? graph : runningNow?.id;
   const model = llm.data ? modelState(llm.data) : null;
   const done = summary.end?.type === "done" ? summary.end.report : null;
+  const modelBusy = running === "analyze" || running === "prioritize";
 
-  const run = (id: ActionId) => (id === "seed" ? setConfirmSeed(true) : start.mutate(id));
+  const run = (action: PipelineAction) =>
+    action.confirm ? setConfirming(action.id === "seed" ? "seed" : "reset") : start.mutate({ id: action.id, scope: "grouping" });
+  const launch = (launched: Launch) => {
+    setConfirming(null);
+    start.mutate(launched);
+  };
+  const lastRun = (id: ActionId) => runs.data?.find((r) => r.graph === id);
+  const cell = (id: ActionId) => {
+    const action = PIPELINE_BY_ID[id];
+    const isKnowledge = id === "knowledge";
+    return (
+      <ActionCell
+        key={id}
+        index={PIPELINE.indexOf(action)}
+        action={action}
+        last={isKnowledge ? newest(knowledge.data?.last, lastRun(id)) : lastRun(id)}
+        now={runs.dataUpdatedAt}
+        model={model}
+        running={running === id}
+        starting={start.isPending && start.variables?.id === id}
+        disabled={busy}
+        onRun={() => run(action)}
+        status={isKnowledge ? <KnowledgeState status={knowledge} running={running === id} /> : undefined}
+      />
+    );
+  };
 
   return (
     <section className="overflow-hidden rounded-xl border bg-background" aria-label="Runner">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3">
         <h2 className="text-sm font-semibold">Runner</h2>
         <p className="text-xs text-muted-foreground">
-          The pipeline in order. One action at a time: the Mac mini runs one model, so the others wait.
+          René&apos;s two inputs, then what is built on them. One action at a time: the Mac mini runs one model, so the others
+          wait.
         </p>
         <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
           active model
@@ -314,26 +427,23 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
         </span>
       </header>
 
-      {/* Hairlines between the cells in any layout: the grid's 1 px gaps show the border colour behind them. */}
-      <div className="grid gap-px bg-border md:grid-cols-2 xl:grid-cols-4">
-        {ACTIONS.map((action, index) => (
-          <ActionCell
-            key={action.id}
-            index={index}
-            action={action}
-            last={runs.data?.find((r) => r.graph === action.id)}
-            now={runs.dataUpdatedAt}
-            model={model}
-            running={running === action.id}
-            starting={start.isPending && start.variables === action.id}
-            disabled={busy}
-            onRun={() => run(action.id)}
-          />
-        ))}
+      {/* Hairlines between the cells in any layout: the grid's 1 px gaps show the border colour behind them. The two
+          inputs side by side (three columns on a wide screen: Feedback's two cells, Knowledge's one), then the steps
+          built on them, in the same three columns. */}
+      <div className="grid gap-px bg-border xl:grid-cols-3">
+        <StageBlock stage={STAGES[0]} className="xl:col-span-2" cells="md:grid-cols-2">
+          {STAGES[0].actions.map(cell)}
+        </StageBlock>
+        <StageBlock stage={STAGES[1]}>{STAGES[1].actions.map(cell)}</StageBlock>
+      </div>
+      <div className="border-t">
+        <StageBlock stage={STAGES[2]} cells="md:grid-cols-2 xl:grid-cols-3">
+          {STAGES[2].actions.map(cell)}
+        </StageBlock>
       </div>
 
       <div className="space-y-3 border-t bg-muted/20 px-4 py-3">
-        {start.error && <p className="text-xs text-bad">{refusal(start.variables, start.error)}</p>}
+        {start.error && <p className="text-xs text-bad">{refusal(start.variables?.id, start.error)}</p>}
         {runId === null ? (
           <p className="text-xs text-muted-foreground">
             A run started here or on a product screen is followed live, node by node. Runs from <code className="font-mono">make</code> targets or
@@ -343,7 +453,7 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
           <>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono font-medium">
-                {isAction(graph) ? ACTION[graph].label : graph} #{runId}
+                {isPipelineAction(graph) ? PIPELINE_BY_ID[graph].label : graph} #{runId}
               </span>
               {following && <Badge className="animate-pulse text-[11px]">running</Badge>}
               {summary.end?.type === "done" && (
@@ -356,12 +466,11 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
                   failed
                 </Badge>
               )}
-              {traced.model && <ModelChip provider={null} model={traced.model} />}
               <Link href="/console/runs?tab=runs" className="ml-auto text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                 steps and calls in Runs
               </Link>
             </div>
-            <RunProgress summary={summary} elapsed={trace.elapsed} text={TEXT} mono />
+            <LiveRun runId={runId} events={trace.events} summary={summary} elapsed={trace.elapsed} />
             {trace.lost && (
               <p className="text-xs text-warn">
                 The live trace of run #{runId} is gone (the API restarted, or the run is too old): see the Runs tab.
@@ -369,11 +478,15 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
             )}
             {done && graph === "ingest" && <IngestResult report={done as IngestReport} />}
             {done && graph === "seed" && <SeedResult report={done as SeedReport} />}
+            {done && graph === "reset" && <ResetResult report={done as ResetReport} />}
+            {done && graph === "knowledge" && <KnowledgeResult report={done as KnowledgeReport} />}
           </>
         )}
       </div>
 
-      <Dialog open={confirmSeed} onOpenChange={setConfirmSeed}>
+      <Checks modelBusy={modelBusy} />
+
+      <Dialog open={confirming === "seed"} onOpenChange={(open) => setConfirming(open ? "seed" : null)}>
         <DialogContent closeLabel="Close">
           <DialogHeader>
             <DialogTitle>Load the seed dataset?</DialogTitle>
@@ -398,20 +511,21 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
             </li>
           </ul>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmSeed(false)}>
+            <Button variant="outline" onClick={() => setConfirming(null)}>
               Cancel
             </Button>
-            <Button
-              onClick={() => {
-                setConfirmSeed(false);
-                start.mutate("seed");
-              }}
-            >
+            <Button onClick={() => launch({ id: "seed", scope: "grouping" })}>
               <Database aria-hidden /> Load seed
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ResetDialog
+        open={confirming === "reset"}
+        onOpenChange={(open) => setConfirming(open ? "reset" : null)}
+        onConfirm={(scope) => launch({ id: "reset", scope })}
+      />
     </section>
   );
 }

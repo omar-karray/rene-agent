@@ -22,7 +22,7 @@ export const BRAND: { readonly name: string; readonly tagline: Line; readonly sh
   },
 };
 
-/** A page <title>: "Insights · René". */
+/** A page <title>: "Analyse · René". */
 export function pageTitle(screen: string): string {
   return `${screen} · ${BRAND.name}`;
 }

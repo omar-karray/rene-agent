@@ -1,0 +1,173 @@
+/**
+ * The Runs page's actions, in one typed registry (TC.9): the pipeline in order, then the checks. The runner draws
+ * its cells from it; nothing else lists them. A pipeline action is a background run recorded in the `run` table
+ * (its id is also the run's graph name) and followed live; a check is the same Python as its make target, run in
+ * copilot-api, answered at once as a pass/fail list.
+ *
+ * The pipeline reads as René's two inputs, then what is built on them (TU.4 B1.1): Feedback (Seed, Ingest) and
+ * Knowledge (the index of the wiki and the docs site), then Reset analysis → Analysis → Prioritize (`STAGES`).
+ */
+import {
+  Activity,
+  BookCheck,
+  Database,
+  Download,
+  Eraser,
+  HardDrive,
+  Library,
+  ListOrdered,
+  Network,
+  Play,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
+import { api, type CheckName, type ResetScope, type RunStatus } from "../_lib/api";
+
+export type ActionId = "seed" | "ingest" | "reset" | "analyze" | "prioritize" | "knowledge";
+
+export type PipelineAction = {
+  id: ActionId;
+  label: string;
+  blurb: string;
+  usesModel: boolean;
+  /** Writes over or erases something: the runner asks in a dialog first. */
+  confirm: boolean;
+  icon: LucideIcon;
+  start: (scope: ResetScope) => Promise<{ run_id: number }>; // only Reset reads the scope
+  status: () => Promise<RunStatus>;
+  /** The Run button's word, when « Run » says less than the action does. */
+  verb?: string;
+  /** What runs it, when not a chat model: shown instead of « no model ». */
+  engine?: string;
+};
+
+export const PIPELINE: readonly PipelineAction[] = [
+  {
+    id: "seed",
+    label: "Seed",
+    blurb: "The frozen Cadenza dataset into accounts, storage, Mailpit and Plane, like make seed. A re-run creates 0.",
+    usesModel: false,
+    confirm: true,
+    icon: Database,
+    start: () => api.startSeed(),
+    status: api.seedStatus,
+  },
+  {
+    id: "ingest",
+    label: "Ingest",
+    blurb: "The four channels (Mailpit, Plane intake and comments, in-app drops) into the feedback table. A re-run adds 0.",
+    usesModel: false,
+    confirm: false,
+    icon: Download,
+    start: () => api.startIngest(),
+    status: api.ingestStatus,
+  },
+  {
+    id: "knowledge",
+    label: "Knowledge index",
+    blurb: "The Cadenza wiki and the docs site, cut into sections; only new or changed ones are embedded, in process. Also refreshed at API start-up.",
+    usesModel: false,
+    confirm: false,
+    icon: Library,
+    start: () => api.startKnowledge(),
+    status: api.knowledgeStatus,
+    verb: "Rebuild",
+    engine: "no LLM · EmbeddingGemma, in process",
+  },
+  {
+    id: "reset",
+    label: "Reset analysis",
+    blurb: "Clear what René derived (themes, requests, scores, stories, his Plane items), keep the feedback, like make reanalyze.",
+    usesModel: false,
+    confirm: true,
+    icon: Eraser,
+    start: (scope) => api.startReset(scope),
+    status: api.resetStatus,
+  },
+  {
+    id: "analyze",
+    label: "Analysis",
+    blurb: "Read each new feedback (one call each), embed it, group what no theme holds and name the new groups.",
+    usesModel: true,
+    confirm: false,
+    icon: Play,
+    start: () => api.startAnalysis(),
+    status: api.analysisStatus,
+  },
+  {
+    id: "prioritize",
+    label: "Prioritize",
+    blurb: "Assess each request's Impact, score RICE in code, propose MoSCoW and explain the rank (about 3 calls each).",
+    usesModel: true,
+    confirm: false,
+    icon: ListOrdered,
+    start: () => api.startPrioritize(),
+    status: api.prioritizeStatus,
+  },
+];
+export const PIPELINE_BY_ID = Object.fromEntries(PIPELINE.map((a) => [a.id, a])) as Record<ActionId, PipelineAction>;
+export const isPipelineAction = (graph: string | undefined): graph is ActionId =>
+  graph !== undefined && graph in PIPELINE_BY_ID;
+
+/** How the runner groups the pipeline: René's two inputs side by side, then the steps built on them. */
+export type Stage = { id: "feedback" | "knowledge" | "derived"; label: string; blurb: string; actions: readonly ActionId[] };
+export const STAGES: readonly Stage[] = [
+  { id: "feedback", label: "Feedback", blurb: "René's first input: what customers write, from four channels.", actions: ["seed", "ingest"] },
+  { id: "knowledge", label: "Knowledge", blurb: "René's second input: what is written down.", actions: ["knowledge"] },
+  { id: "derived", label: "Built on them", blurb: "What René derives, disposable and re-runnable.", actions: ["reset", "analyze", "prioritize"] },
+];
+
+export type CheckAction = {
+  id: CheckName;
+  label: string;
+  blurb: string;
+  target: string; // the make target running the same code from the host
+  usesModel: boolean;
+  icon: LucideIcon;
+};
+
+export const CHECKS: readonly CheckAction[] = [
+  {
+    id: "model",
+    label: "Model",
+    blurb: "Every provider's health, then one real structured call on the active one (fictional text).",
+    target: "llm-check",
+    usesModel: true,
+    icon: Sparkles,
+  },
+  {
+    id: "connectors",
+    label: "Connectors",
+    blurb: "A read-only round of the Plane and Mailpit clients: projects, work items, intake, support mail.",
+    target: "connectors-check",
+    usesModel: false,
+    icon: Network,
+  },
+  {
+    id: "storage",
+    label: "Storage",
+    blurb: "Both backends' health, then a put, get, list, delete round trip on the active one.",
+    target: "storage-check",
+    usesModel: false,
+    icon: HardDrive,
+  },
+  {
+    id: "database",
+    label: "Database",
+    blurb: "Schema at head, the embedding model, vectors and the HNSW index, a checkpoint paused and resumed.",
+    target: "db-check",
+    usesModel: false,
+    icon: Activity,
+  },
+  {
+    id: "knowledge",
+    label: "Knowledge index",
+    blurb: "The wiki and docs site pages read now against the index: stale, missing and orphan sections, one full-text probe.",
+    target: "knowledge-check",
+    usesModel: false,
+    icon: BookCheck,
+  },
+];
+
+/** What only make does: the API runs in a container and never drives Docker. */
+export const MAKE_ONLY = ["up", "demo-bake", "demo-reset", "docs-deploy", "nuke"] as const;

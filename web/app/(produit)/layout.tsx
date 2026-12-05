@@ -6,12 +6,13 @@ import { ChatDockSpace, ChatProvider } from "./_components/chat/chat-context";
 import { ChatWindow } from "./_components/chat/chat-window";
 import { FeedbackSheetProvider } from "./_components/feedback-sheet";
 import { ModelBadge } from "./_components/model-badge";
-import { ConsoleLink, ProductNav, ScreensMenu } from "./_components/nav";
+import { ConsoleLink, ProductNav, ScreensMenu, SettingsLink } from "./_components/nav";
 import { Wordmark } from "./_components/wordmark";
 
 /**
  * The product shell, French by default (lib/i18n), light, dark or as the system says (lib/theme.ts). The top bar: the
- * wordmark, the screens (a menu below 1024 px), then the model chip, the language menu and the theme menu. One fixed
+ * wordmark, the chain's screens (a menu below 1024 px), then the model chip (it opens the system status), the
+ * settings gear, the language menu and the theme menu. One fixed
  * height (h-14), sticky, translucent with a blur over what scrolls under it, a hairline below.
  * René's window (⌘K: a pill bottom left, then docked on the left or floating) and the feedback sheet (right) live
  * here, above the pages: a turn keeps streaming while the PO changes page, and every screen opens « #123 » in the
@@ -34,6 +35,7 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
                 <ProductNav className="hidden min-w-0 lg:flex" />
                 <div className="ml-auto flex shrink-0 items-center gap-0.5">
                   <ModelBadge />
+                  <SettingsLink />
                   <span aria-hidden className="mx-1.5 h-4 w-px bg-border" />
                   <LocaleMenu />
                   <ThemeMenu />

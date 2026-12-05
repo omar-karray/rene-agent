@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AiText } from "../_components/ai";
 import { errorMessage } from "../_components/error-note";
+import { PanelLink } from "../_components/feedback-sheet";
 import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
 import { QuadrantChart } from "./quadrant-chart";
@@ -36,9 +37,39 @@ export type FrameworkShared = {
   moved: ReadonlySet<number>;
   onMoved: (ids: Set<number>) => void;
   onWhy: (item: RankingItem) => void;
+  /** Requests that come from no theme (`GET /requests`, `theme_id` null): tagged « signal isolé ». */
+  isolated: ReadonlySet<number>;
   locale: Locale;
   t: Dictionary;
 };
+
+/**
+ * A request's title (the model's) opening its side panel; « Pourquoi ? » beside it opens the same panel at its
+ * explanation. The panel's ↗ leads to the page, under the lens shown here.
+ */
+export function RequestLink({ id, title, t, className }: { id: number; title: string; t: Dictionary; className?: string }) {
+  return (
+    <PanelLink
+      to={{ kind: "request", id }}
+      aria-label={t.objects.panel.openRequest(title)}
+      className={cn(
+        "rounded underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
+        className,
+      )}
+    >
+      <AiText lang="fr">{title}</AiText>
+    </PanelLink>
+  );
+}
+
+/** « signal isolé »: a request no theme carries, its reason in the tooltip. */
+export function IsolatedTag({ t }: { t: Dictionary }) {
+  return (
+    <Badge variant="outline" title={t.ranking.isolatedHint} className="font-normal text-muted-foreground">
+      {t.ranking.isolated}
+    </Badge>
+  );
+}
 
 /**
  * The ranking in three frameworks, one tab each (T7.2). The order is always the API's: RICE is the ranking as
@@ -125,7 +156,7 @@ function RiceTable({ items, ...shared }: { items: RankingItem[] } & FrameworkSha
         </thead>
         <tbody className="divide-y">
           {items.map((item) => (
-            <RiceRow key={item.feature_request_id} item={item} {...shared} />
+            <RiceRow key={item.request_id} item={item} {...shared} />
           ))}
         </tbody>
       </table>
@@ -133,12 +164,12 @@ function RiceTable({ items, ...shared }: { items: RankingItem[] } & FrameworkSha
   );
 }
 
-function RiceRow({ item, scope, moved, onMoved, onWhy, locale, t }: { item: RankingItem } & FrameworkShared) {
+function RiceRow({ item, scope, moved, onMoved, onWhy, isolated, locale, t }: { item: RankingItem } & FrameworkShared) {
   const save = useOverride(scope, onMoved);
   const n = (value: number, digits = 1) => formatNumber(value, locale, digits);
   const o = item.overrides;
-  const wasMoved = moved.has(item.feature_request_id);
-  const commit = (patch: ScorePatch) => save.mutate({ featureId: item.feature_request_id, patch });
+  const wasMoved = moved.has(item.request_id);
+  const commit = (patch: ScorePatch) => save.mutate({ requestId: item.request_id, patch });
   return (
     <tr className={cn("align-middle transition-colors", wasMoved && "bg-warn-subtle/70")}>
       <td className="px-3 py-2.5 text-right">
@@ -147,9 +178,10 @@ function RiceRow({ item, scope, moved, onMoved, onWhy, locale, t }: { item: Rank
       </td>
       <td className="max-w-72 px-3 py-2.5">
         <p className="font-medium">
-          <AiText lang="fr">{item.title}</AiText>
+          <RequestLink id={item.request_id} title={item.title} t={t} />
         </p>
         {item.matched_ref && <p className="text-xs text-muted-foreground">{t.ranking.matched(item.matched_ref)}</p>}
+        {isolated.has(item.request_id) && <IsolatedTag t={t} />}
         {save.isError && (
           <p role="alert" className="text-xs text-bad">
             {errorMessage(save.error, t, { 404: t.ranking.override.notFound, 422: t.ranking.override.invalid })}
@@ -219,7 +251,7 @@ function RiceRow({ item, scope, moved, onMoved, onWhy, locale, t }: { item: Rank
         <Flags item={item} t={t} />
       </td>
       <td className="px-3 py-2.5 text-right">
-        <Button variant="ghost" size="sm" aria-haspopup="dialog" aria-label={t.ranking.whyLabel(item.title)} onClick={() => onWhy(item)}>
+        <Button variant="ghost" size="sm" aria-haspopup="dialog" data-panel-trigger="" aria-label={t.ranking.whyLabel(item.title)} onClick={() => onWhy(item)}>
           {t.ranking.why}
         </Button>
       </td>
@@ -352,7 +384,7 @@ function MoscowBoard({ ranking, onWhy, locale, t }: { ranking: Ranking } & Frame
               ) : (
                 <ul className="flex flex-col divide-y">
                   {items.map((item) => (
-                    <ItemLine key={item.feature_request_id} item={item} onWhy={onWhy} locale={locale} t={t}>
+                    <ItemLine key={item.request_id} item={item} onWhy={onWhy} locale={locale} t={t}>
                       <span className="text-xs text-muted-foreground">{t.ranking.moscowReasons[item.moscow.reason]}</span>
                     </ItemLine>
                   ))}
@@ -385,7 +417,7 @@ function ItemLine({
         <Num className="w-6 shrink-0 text-right text-xs text-muted-foreground">{item.rank}</Num>
         <div className="min-w-0">
           <p className="truncate text-sm font-medium" title={item.title}>
-            <AiText lang="fr">{item.title}</AiText>
+            <RequestLink id={item.request_id} title={item.title} t={t} />
           </p>
           <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
             <span>
@@ -398,7 +430,7 @@ function ItemLine({
           </p>
         </div>
       </div>
-      <Button variant="ghost" size="sm" aria-haspopup="dialog" aria-label={t.ranking.whyLabel(item.title)} onClick={() => onWhy(item)}>
+      <Button variant="ghost" size="sm" aria-haspopup="dialog" data-panel-trigger="" aria-label={t.ranking.whyLabel(item.title)} onClick={() => onWhy(item)}>
         {t.ranking.why}
       </Button>
     </li>
@@ -429,7 +461,7 @@ function ValueEffort({ ranking, onWhy, locale, t }: { ranking: Ranking } & Frame
               ) : (
                 <ul className="flex flex-col divide-y">
                   {items.map((item) => (
-                    <ItemLine key={item.feature_request_id} item={item} onWhy={onWhy} locale={locale} t={t}>
+                    <ItemLine key={item.request_id} item={item} onWhy={onWhy} locale={locale} t={t}>
                       <span>
                         {t.ranking.factors.value} <Num className="text-foreground">{formatNumber(item.value, locale, 2)}</Num>
                       </span>

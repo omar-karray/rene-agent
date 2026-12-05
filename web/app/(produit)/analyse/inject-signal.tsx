@@ -35,20 +35,20 @@ import { progressText, RunPanel, type RunOutcome } from "../_components/run-pane
 export type Fresh = { created: ReadonlySet<number>; joined: Readonly<Record<string, number>> };
 const NOTHING_FRESH: Fresh = { created: new Set(), joined: {} };
 
-/** The queries an analysis changes: Insights reloads them when one ends. */
-function reloadInsights(queryClient: QueryClient) {
-  for (const key of ["themes", "insights-summary", "triage", "features", "analysis-run"]) {
+/** The queries an analysis changes: the Thèmes page reloads them when one ends. */
+function reloadThemes(queryClient: QueryClient) {
+  for (const key of ["themes", "insights-summary", "triage", "requests", "analysis-run"]) {
     void queryClient.invalidateQueries({ queryKey: [key] });
   }
 }
 
 /**
- * The runs Insights follows (TT.8, TS.4). The injection chain this screen starts: the simulator writes the signal,
+ * The runs the Thèmes page follows (TT.8, TS.4). The injection chain this screen starts: the simulator writes the signal,
  * then the agent's own pipeline runs as for any feedback, `/ingest/run`, then `/analysis/run` once the ingest is
  * done. Or, without an injection, the analysis running when the page opened (started from the console, or before a
  * reload). Each run is followed by its live trace; the theme cards reload when the analysis ends.
  */
-export function useInsightsRuns() {
+export function useThemesRuns() {
   const queryClient = useQueryClient();
   const sim = useQuery({ queryKey: ["simulate"], queryFn: simulate.status });
   const analysisStatus = useQuery({ queryKey: ["analysis-run"], queryFn: simulate.analysisStatus });
@@ -90,7 +90,7 @@ export function useInsightsRuns() {
 
   const analysisRunId = analysisStarted ?? (analysisStatus.data?.running ? analysisStatus.data.run_id : null);
   const analysisTrace = useRunTrace(analysisRunId, (_, end: TraceEnd) => {
-    reloadInsights(queryClient);
+    reloadThemes(queryClient);
     const report = end.type === "done" ? analyzeReport(end.report) : null;
     if (report) setFresh({ created: new Set(report.themes), joined: report.joined });
   });
@@ -126,12 +126,12 @@ export function useInsightsRuns() {
   };
 }
 
-export type InsightsRuns = ReturnType<typeof useInsightsRuns>;
+export type ThemesRuns = ReturnType<typeof useThemesRuns>;
 
 // ── The button and its dialog ───────────────────────────────────────────────────────────────────────
 
 /** « Injecter un signal », labelled « Simulation »: hidden when the simulator is off (`SIMULATE_ENABLED=false`). */
-export function InjectSignal({ runs, t }: { runs: InsightsRuns; t: Dictionary }) {
+export function InjectSignal({ runs, t }: { runs: ThemesRuns; t: Dictionary }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const s = t.simulate;
@@ -239,7 +239,7 @@ function SignalChoice({
 // ── The run panel ───────────────────────────────────────────────────────────────────────────────────
 
 /** The injection chain, or an analysis run alone, in the shared run panel; a refused start in plain words. */
-export function InsightsRunPanel({ runs, locale, t }: { runs: InsightsRuns; locale: Locale; t: Dictionary }) {
+export function ThemesRunPanel({ runs, locale, t }: { runs: ThemesRuns; locale: Locale; t: Dictionary }) {
   const { chain, analysis, refused } = runs;
   const s = t.simulate;
   const a = t.analysisRun;

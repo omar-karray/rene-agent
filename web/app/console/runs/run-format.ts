@@ -28,6 +28,19 @@ export function highlights(run: RunView): string {
     if (s.stopped) parts.push("stopped: model unreachable");
     return parts.join(", ");
   }
+  if (run.graph === "reset") {
+    const cleared = (s.cleared ?? {}) as Stats;
+    const plane = Array.isArray(s.plane_deleted) ? s.plane_deleted.length : 0;
+    const parts = [`from ${typeof s.scope === "string" ? s.scope : "?"}`, `${num(cleared, "themes") ?? 0} themes`];
+    parts.push(`${num(cleared, "requests") ?? 0} requests`, `${plane} Plane items cleared`);
+    if (num(cleared, "readings") !== undefined) parts.push(`${num(cleared, "readings")} readings`);
+    return parts.join(", ");
+  }
+  if (run.graph === "knowledge") {
+    const parts = [`${num(s, "chunks") ?? 0} sections`, `+${num(s, "added") ?? 0}`, `~${num(s, "updated") ?? 0}`];
+    parts.push(`−${num(s, "removed") ?? 0}`, `${num(s, "embedded") ?? 0} embedded`);
+    return parts.join(", ");
+  }
   if (run.graph === "prioritize") {
     const parts = [`${num(s, "saved") ?? 0}/${num(s, "candidates") ?? 0} scored`, `${num(s, "explained") ?? 0} explained`];
     if (s.stopped) parts.push("stopped: model unreachable");
@@ -61,4 +74,61 @@ export function runState(run: RunView): RunState {
   const { error, failed } = run.stats;
   const seedFailed = run.graph === "seed" && Array.isArray(failed) && failed.length > 0;
   return typeof error === "string" || seedFailed ? "failed" : "done";
+}
+
+// ── the live run view (TC.10) ───────────────────────────────────────────────────────────────────────
+
+/** What René is doing, by run (seed and knowledge are not his graphs: read as work done for him). */
+const ACTIVITY: Record<string, string> = {
+  seed: "seeding",
+  ingest: "ingesting",
+  reset: "resetting",
+  analyze: "analysing",
+  prioritize: "prioritizing",
+  knowledge: "indexing knowledge",
+};
+
+export function activity(graph: string | null, end: "done" | "error" | null): string {
+  if (end === "done") return "finished";
+  if (end === "error") return "stopped on an error";
+  return (graph && ACTIVITY[graph]) || "working";
+}
+
+/** The verb of a step that works through items (`ITEM_STEPS`, lib/run-trace.ts): « reading 75 / 486 ». */
+const ITEM_VERBS: Record<string, string> = {
+  read_feedback: "reading",
+  assess_impact: "assessing",
+  propose_moscow: "proposing",
+  explain_ranks: "explaining",
+};
+export const itemVerb = (node: string): string => ITEM_VERBS[node] ?? "done";
+
+/** 2 901: thousands apart by a narrow space, as a terminal would print them. */
+export function grouped(n: number): string {
+  return Math.round(n)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+/** A run clock, from its start: 0:07, 12:03, 1:02:09. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${m}:${pad(r)}`;
+}
+
+/** Time left, rounded the way a person reads it: « 40 s left », « ~33 min left », « ~1 h 05 left ». */
+export function left(seconds: number): string {
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} s left`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `~${minutes} min left`;
+  return `~${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} left`;
+}
+
+/** A node's `counts` as the log prints them: « pending 486 · extracted 25 ». */
+export function countsText(counts: Record<string, number> | undefined): string {
+  return Object.entries(counts ?? {})
+    .map(([key, value]) => `${key} ${grouped(value)}`)
+    .join(" · ");
 }

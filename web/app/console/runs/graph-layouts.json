@@ -1,0 +1,103 @@
+{
+  "analyze": {
+    "width": 1100,
+    "height": 262,
+    "nodes": [
+      { "id": "load_unread_feedback", "x": 80, "y": 82 },
+      { "id": "read_feedback", "x": 235, "y": 82, "model": true },
+      { "id": "embed_feedback", "x": 390, "y": 82 },
+      { "id": "assign_to_themes", "x": 545, "y": 82 },
+      { "id": "group_new_themes", "x": 700, "y": 82 },
+      { "id": "name_themes", "x": 855, "y": 82, "model": true },
+      { "id": "save_themes", "x": 1010, "y": 82 },
+      { "id": "plan_requests", "x": 545, "y": 200 },
+      { "id": "match_to_backlog", "x": 700, "y": 200, "model": true },
+      { "id": "write_requests", "x": 855, "y": 200, "model": true },
+      { "id": "save_requests", "x": 1010, "y": 200 }
+    ],
+    "edges": [
+      { "from": "load_unread_feedback", "to": "read_feedback" },
+      { "from": "read_feedback", "to": "embed_feedback" },
+      { "from": "embed_feedback", "to": "read_feedback", "conditional": true, "via": [[312.5, 8]], "label": [312.5, 22] },
+      { "from": "embed_feedback", "to": "assign_to_themes", "conditional": true },
+      { "from": "embed_feedback", "to": "__end__", "conditional": true, "end": [428, 46] },
+      { "from": "assign_to_themes", "to": "group_new_themes" },
+      { "from": "group_new_themes", "to": "name_themes" },
+      { "from": "name_themes", "to": "save_themes" },
+      { "from": "save_themes", "to": "plan_requests", "conditional": true, "via": [[1072, 82], [1072, 152], [545, 152]] },
+      { "from": "save_themes", "to": "__end__", "conditional": true, "end": [1048, 46] },
+      { "from": "plan_requests", "to": "match_to_backlog" },
+      { "from": "match_to_backlog", "to": "write_requests", "conditional": true },
+      { "from": "match_to_backlog", "to": "__end__", "conditional": true, "end": [738, 168] },
+      { "from": "write_requests", "to": "save_requests" },
+      { "from": "save_requests", "to": "__end__", "end": [1072, 200] }
+    ]
+  },
+  "prioritize": {
+    "width": 1100,
+    "height": 136,
+    "nodes": [
+      { "id": "load_requests", "x": 70, "y": 66 },
+      { "id": "select_evidence", "x": 205, "y": 66 },
+      { "id": "assess_impact", "x": 340, "y": 66, "model": true },
+      { "id": "score_rice", "x": 475, "y": 66 },
+      { "id": "propose_moscow", "x": 610, "y": 66, "model": true },
+      { "id": "rank_requests", "x": 745, "y": 66 },
+      { "id": "explain_ranks", "x": 880, "y": 66, "model": true },
+      { "id": "save_scores", "x": 1015, "y": 66 }
+    ],
+    "edges": [
+      { "from": "load_requests", "to": "select_evidence" },
+      { "from": "select_evidence", "to": "assess_impact" },
+      { "from": "assess_impact", "to": "score_rice", "conditional": true },
+      { "from": "assess_impact", "to": "__end__", "conditional": true, "end": [378, 30] },
+      { "from": "score_rice", "to": "propose_moscow" },
+      { "from": "propose_moscow", "to": "rank_requests", "conditional": true },
+      { "from": "propose_moscow", "to": "__end__", "conditional": true, "end": [648, 30] },
+      { "from": "rank_requests", "to": "explain_ranks" },
+      { "from": "explain_ranks", "to": "save_scores", "conditional": true },
+      { "from": "explain_ranks", "to": "__end__", "conditional": true, "end": [918, 30] },
+      { "from": "save_scores", "to": "__end__", "end": [1075, 66] }
+    ]
+  },
+  "ingest": {
+    "width": 1100,
+    "height": 214,
+    "nodes": [
+      { "id": "fetch_mailpit", "x": 200, "y": 32, "label": "left" },
+      { "id": "fetch_plane_intake", "x": 200, "y": 82, "label": "left" },
+      { "id": "fetch_plane_comments", "x": 200, "y": 132, "label": "left" },
+      { "id": "fetch_storage_drops", "x": 200, "y": 182, "label": "left" },
+      { "id": "normalize_messages", "x": 390, "y": 107 },
+      { "id": "drop_duplicates", "x": 550, "y": 107 },
+      { "id": "save_feedback", "x": 710, "y": 107 },
+      { "id": "attribute_relayed", "x": 870, "y": 107 },
+      { "id": "archive_payloads", "x": 1015, "y": 107 }
+    ],
+    "edges": [
+      { "from": "fetch_mailpit", "to": "normalize_messages", "via": [[300, 107]] },
+      { "from": "fetch_plane_intake", "to": "normalize_messages", "via": [[300, 107]] },
+      { "from": "fetch_plane_comments", "to": "normalize_messages", "via": [[300, 107]] },
+      { "from": "fetch_storage_drops", "to": "normalize_messages", "via": [[300, 107]] },
+      { "from": "normalize_messages", "to": "drop_duplicates" },
+      { "from": "drop_duplicates", "to": "save_feedback" },
+      { "from": "save_feedback", "to": "attribute_relayed" },
+      { "from": "attribute_relayed", "to": "archive_payloads" },
+      { "from": "archive_payloads", "to": "__end__", "end": [1075, 107] }
+    ]
+  },
+  "knowledge": {
+    "width": 1100,
+    "height": 118,
+    "nodes": [
+      { "id": "read_sections", "x": 330, "y": 48 },
+      { "id": "embed_sections", "x": 550, "y": 48 },
+      { "id": "save_sections", "x": 770, "y": 48 }
+    ],
+    "edges": [
+      { "from": "read_sections", "to": "embed_sections" },
+      { "from": "embed_sections", "to": "save_sections" },
+      { "from": "save_sections", "to": "__end__", "end": [840, 48] }
+    ]
+  }
+}

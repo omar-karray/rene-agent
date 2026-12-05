@@ -26,7 +26,7 @@ export function StoryCard({ storyId }: { storyId: number }) {
     mutationFn: (action: Extract<StoryAction, "approve" | "reject">) => api.resumeStory(storyId, action),
     onSuccess: (outcome: StoryOutcome) => {
       queryClient.setQueryData<StoryView>(["story", storyId], (view) =>
-        view ? outcomeView(outcome, view.feature_request_id) : view,
+        view ? outcomeView(outcome, view.request_id) : view,
       );
       void queryClient.invalidateQueries({ queryKey: ["stories"] }); // the stories screen's list
     },

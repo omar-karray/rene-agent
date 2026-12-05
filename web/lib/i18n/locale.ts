@@ -85,6 +85,28 @@ export function formatTime(iso: string | null, locale: Locale): string | null {
   return date.toLocaleTimeString(INTL_LOCALE[locale], { hour: "2-digit", minute: "2-digit" });
 }
 
+/**
+ * How long ago, from `now`: « à l'instant » under a minute, then minutes, hours, « hier », days up to a week, then
+ * the date. Computed here from two instants, never by a model.
+ */
+export function formatAgo(iso: string, now: Date, locale: Locale): string {
+  const at = new Date(iso);
+  const seconds = Math.round((now.getTime() - at.getTime()) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(INTL_LOCALE[locale], { numeric: "auto" });
+  if (seconds < 60) return rtf.format(0, "second");
+  if (seconds < 3600) return rtf.format(-Math.floor(seconds / 60), "minute");
+  const days = calendarDaysBetween(at, now);
+  if (days === 0) return rtf.format(-Math.floor(seconds / 3600), "hour");
+  if (days < 7) return rtf.format(-days, "day");
+  return formatDate(iso, locale) ?? "";
+}
+
+/** Whole calendar days from `from` to `to` in the browser's time zone (yesterday 23:59 → today 00:01 is 1). */
+export function calendarDaysBetween(from: Date, to: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(to) - day(from)) / 86_400_000);
+}
+
 /** ISO 8601 → "12 nov. 2026" (fr) or "12 Nov 2026" (en), browser time zone; null when unreadable. */
 export function formatDate(iso: string | null, locale: Locale): string | null {
   if (!iso) return null;

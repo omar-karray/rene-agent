@@ -1,41 +1,78 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Copy, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, type FeedbackFilter } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
+import { requestPath, useRequestDetail, useStoryDetail, useThemeDetail } from "@/lib/objects";
 import type { FeedbackItem, GeneratedBy, Quote } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { AiChip } from "./ai";
+import type { Scope } from "../priorisation/use-ranking";
+import { AiChip, AiText } from "./ai";
 import { useChat, useChatSelection } from "./chat/chat-context";
-import { FeedbackFacts } from "./feedback-detail";
 import { ErrorNote } from "./error-note";
-import { RequestTitle, RequestView } from "./request-detail";
+import { FeedbackFacts, type FluxBacklog } from "./feedback-detail";
+import { RequestPanel } from "./request-detail";
+import { StoryPanel } from "./story-detail";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
+import { ThemePanel } from "./theme-detail";
+import { OnUrlSearch } from "./url-param";
 
 /*
- * The side sheet behind every « #123 » (T7.1): the PO opens a feedback where it is cited and sees the customer's
- * own words with their facts, without leaving the screen. One sheet per page, two levels at most: a list (a
- * theme's feedback, the evidence of a score) or a panel (« Pourquoi ? »), then one feedback, with « Revenir »
- * back to where it was opened from. A panel is a view of this same sheet, never a dialog inside a dialog.
+ * The side panel (T7.1, TU.3, TU.6): one panel for every object of the chain, so a list never sends the PO away from
+ * the page. A row, a title or an id opens the object here, at the right edge; ↗ « Ouvrir la page » goes to its full
+ * page (a theme, a request, a story) for deep work; ✕ or Esc closes it and gives the focus back to what opened it.
+ * A link inside the panel (the chain breadcrumb, a request's theme, a theme's feedback) replaces the panel's content,
+ * and ← walks the panel's own history back.
  *
- * The sheet is not modal, so René's window stays usable with it: the window sits above the sheet (docked on the
- * left, or floating wherever the PO put it), the sheet above the page. The sheet draws its own dimmed backdrop (a
- * click there still closes it) and leaves the window's clicks and Esc to the window; opening a view never moves,
- * reduces or hides the window. Docked, the sheet never slides under the panel.
+ * Every object view has an address on the page it opens over, one at a time: `?feedback=397`, `?theme=1`,
+ * `?request=1`, `?story=1`. Opening from the page adds one browser history entry (a row clicked while the panel is
+ * open replaces it), every step inside the panel adds one, so the browser's back and forward walk the same steps as
+ * ←; a reload or a shared link reopens the same view. On Stories, `?story=` is the page's own (the editor shows it):
+ * a story opened there is shown in the editor, not in the panel. A list (a theme's feedback opened from Accueil, a
+ * bug's reports) is a view without an address.
+ *
+ * The panel is not modal, so the page and René's window stay usable beside it: the list it was opened from keeps its
+ * selection, a click on another row switches the panel (rows are marked `data-panel-trigger`), a click elsewhere
+ * closes it; René's window sits above it and keeps its own clicks and Esc, and never covers it (chat-window.tsx reads
+ * `shown`). Tab and Shift+Tab loop inside the panel. A page can lend the panel its context (`usePanelPage`): Flux
+ * its backlog links, Priorisation the lens and trial capacity its ranking is shown under.
  */
+
+/** The objects with an address and a panel view, in the chain's order. */
+export const PANEL_OBJECTS = ["feedback", "theme", "request", "story"] as const;
+export type PanelObject = (typeof PANEL_OBJECTS)[number];
 
 export type SheetView =
   | { kind: "feedback"; id: number }
-  /** A feature request (« demande »): what Priorisation ranks and what becomes a story (request-detail.tsx). */
-  | { kind: "request"; id: number }
+  /** `focus: "feedback"`: scrolled to the theme's feedback list (« Voir les n retours »). */
+  | { kind: "theme"; id: number; focus?: "feedback" }
+  /** A feature request (« demande »). `focus: "why"`: scrolled to « Pourquoi ce rang ? ». */
+  | { kind: "request"; id: number; focus?: "why" }
+  | { kind: "story"; id: number }
   | {
       kind: "list";
       title: string;
@@ -44,52 +81,216 @@ export type SheetView =
       quotes?: Quote[];
       /** The title and description are the model's (a theme's name and problem): the run that wrote them. */
       by?: GeneratedBy | null;
-    }
-  | { kind: "panel"; title: string; description?: string; content: ReactNode };
+    };
 
-type SheetState = { view: SheetView; parent: SheetView | null } | null;
+/** What a page lends the panel while it is on screen. */
+export type PanelPage = {
+  /** Flux: a feedback's own backlog links (comments and Intake tickets included), shown in its panel. */
+  feedbackBacklog?: (feedbackId: number) => FluxBacklog | undefined;
+  /** Priorisation: the ranking the page shows (lens, trial capacity); a request's rank and « Pourquoi ? » follow it. */
+  ranking?: { scope: Scope; onMoved: (ids: Set<number>) => void };
+};
+
 type SheetApi = {
-  /** A fresh sheet on this view. */
+  /** A fresh panel on this view, from the page (or René's window): the focus comes back to the caller on close. */
   open: (view: SheetView) => void;
-  /** One level down from the open view (« Revenir » goes back to it); a fresh sheet when none is open. */
+  /** From inside the panel: this view replaces the content, ← comes back. A fresh panel when none is open. */
   push: (view: SheetView) => void;
   openFeedback: (id: number) => void;
-  /** A sheet is open: René's pill keeps to its left. */
+  /** Closes the panel; its address leaves the page's. */
+  close: () => void;
+  /** A panel is open: René's pill keeps to its left. */
   shown: boolean;
+  /** The view on screen (Flux keeps the row of the feedback shown selected). */
+  view: SheetView | null;
 };
 
 const SheetContext = createContext<SheetApi | null>(null);
+/** True inside the panel: links there push onto the panel's history instead of opening a fresh one. */
+const InPanelContext = createContext(false);
+const PanelPageContext = createContext<PanelPage | null>(null);
+const PanelPageSetter = createContext<((update: (page: PanelPage | null) => PanelPage | null) => void) | null>(null);
+
+/** The attribute that marks what opens the panel: a click there switches the panel instead of closing it. */
+export const PANEL_TRIGGER = "data-panel-trigger";
+
+const STORIES_PATH = "/stories";
+
+/** On Stories, `?story=` picks the story in the editor: the page's own parameter, never the panel's. */
+function pageOwns(pathname: string, kind: PanelObject): boolean {
+  return kind === "story" && pathname === STORIES_PATH;
+}
+
+/** A view's address (« theme:1 »); "" for a list, which has none. */
+function addressOf(view: SheetView | undefined): string {
+  return view && view.kind !== "list" ? `${view.kind}:${view.id}` : "";
+}
+
+function viewFromUrl(params: URLSearchParams, pathname: string): SheetView | null {
+  for (const kind of PANEL_OBJECTS) {
+    const value = params.get(kind);
+    if (!pageOwns(pathname, kind) && value !== null && /^\d+$/.test(value)) return { kind, id: Number(value) };
+  }
+  return null;
+}
+
+/** Writes the view's address into the page's (the other panel parameters removed), as a new entry or in place. */
+function writeAddress(view: SheetView | null, mode: "push" | "replace"): void {
+  const url = new URL(window.location.href);
+  for (const kind of PANEL_OBJECTS) if (!pageOwns(url.pathname, kind)) url.searchParams.delete(kind);
+  if (view && view.kind !== "list") url.searchParams.set(view.kind, String(view.id));
+  if (url.href === window.location.href) return;
+  // The Next.js router follows native history calls whose state is null (`useSearchParams` sees the new address).
+  if (mode === "push") window.history.pushState(null, "", url);
+  else window.history.replaceState(null, "", url);
+}
 
 /** Whether an event's target sits inside René's window (its root element). */
 function isInside(root: RefObject<HTMLElement | null> | undefined, target: EventTarget | null): boolean {
   return target instanceof Node && (root?.current?.contains(target) ?? false);
 }
 
+function isTrigger(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(`[${PANEL_TRIGGER}]`) !== null;
+}
+
+/**
+ * Whether an event's target is a link (the navigation, a tab, a « see all »). Closing the panel on its pointer-down
+ * rewrites the address before the click lands, and the click is lost: the PO needed a second one. A link is left to
+ * do its job in one click; leaving the page closes the panel anyway (`fromUrl`), and a link that stays on the page
+ * keeps it open beside the new view.
+ */
+function isLink(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("a[href]") !== null;
+}
+
 export function useFeedbackSheet(): SheetApi | null {
   return useContext(SheetContext);
 }
 
+/** Opens a view where the caller sits: fresh from the page, one step deeper from inside the panel. */
+export function useOpenPanel(): ((view: SheetView) => void) | null {
+  const sheet = useContext(SheetContext);
+  const inPanel = useContext(InPanelContext);
+  if (!sheet) return null;
+  return inPanel ? sheet.push : sheet.open;
+}
+
+/** Lends the panel the page's context while the page is on screen. `page` must be stable (memoised). */
+export function usePanelPage(page: PanelPage): void {
+  const set = useContext(PanelPageSetter);
+  useEffect(() => {
+    if (!set) return;
+    set(() => page);
+    return () => set((current) => (current === page ? null : current));
+  }, [set, page]);
+}
+
+export function usePanelPageContext(): PanelPage | null {
+  return useContext(PanelPageContext);
+}
+
+/** One step of the panel's history; `pushed`: it added a browser history entry, so ← is the browser's back. */
+type Entry = { view: SheetView; pushed: boolean };
+
 export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<SheetState>(null);
-  const shown = state !== null;
-  const api = useMemo<SheetApi>(
+  const router = useRouter();
+  const [stack, setStack] = useState<Entry[]>([]);
+  // The handlers and the address reader decide from the latest stack, not the last render's.
+  const stackRef = useRef<Entry[]>([]);
+  const commit = useCallback((next: Entry[]) => {
+    stackRef.current = next;
+    setStack(next);
+  }, []);
+  const [page, setPage] = useState<PanelPage | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
+  const pathnameRef = useRef<string | null>(null);
+
+  const top = stack.at(-1);
+  const shown = top !== undefined;
+
+  const show = useCallback(
+    (view: SheetView, deeper: boolean) => {
+      // Stories is the story's page: a story opened there goes to its editor.
+      if (view.kind === "story" && window.location.pathname === STORIES_PATH) {
+        commit([]);
+        router.push(`${STORIES_PATH}?story=${view.id}`);
+        return;
+      }
+      const current = stackRef.current;
+      const last = current.at(-1);
+      if (deeper && last) {
+        if (addressOf(view) === addressOf(last.view)) {
+          commit([...current.slice(0, -1), { ...last, view }]); // the same object, another focus
+          return;
+        }
+        commit([...current, { view, pushed: view.kind !== "list" }]);
+        if (view.kind !== "list") writeAddress(view, "push");
+        return;
+      }
+      // From the page: the focus comes back to what opened the panel (the row clicked, even while it was open).
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !contentRef.current?.contains(active)) returnTo.current = active;
+      commit([{ view, pushed: false }]);
+      writeAddress(view, last ? "replace" : "push");
+    },
+    [commit, router],
+  );
+
+  const close = useCallback(() => {
+    if (stackRef.current.length === 0) return;
+    commit([]);
+    writeAddress(null, "replace");
+  }, [commit]);
+
+  const back = useCallback(() => {
+    const current = stackRef.current;
+    const last = current.at(-1);
+    if (!last || current.length < 2) return;
+    if (last.pushed) {
+      window.history.back(); // the address reader pops the panel's history with the browser's
+      return;
+    }
+    const next = current.slice(0, -1);
+    commit(next);
+    writeAddress(next.at(-1)?.view ?? null, "replace");
+  }, [commit]);
+
+  // The address leads: on arrival (a reload, a shared link, René's links), on back and forward, on a new page.
+  const fromUrl = useCallback(
+    (params: URLSearchParams, pathname: string) => {
+      const wanted = viewFromUrl(params, pathname);
+      const current = stackRef.current;
+      const moved = pathnameRef.current !== null && pathnameRef.current !== pathname;
+      pathnameRef.current = pathname;
+      if (moved) {
+        commit(wanted ? [{ view: wanted, pushed: false }] : []);
+        return;
+      }
+      const key = addressOf(wanted ?? undefined);
+      if (addressOf(current.at(-1)?.view) === key) return; // the panel wrote it, or nothing changed
+      const below = current.at(-2);
+      if (below && addressOf(below.view) === key) commit(current.slice(0, -1)); // back
+      else if (!wanted) commit([]);
+      else if (current.length === 0) commit([{ view: wanted, pushed: false }]);
+      else commit([...current, { view: wanted, pushed: true }]); // forward
+    },
+    [commit],
+  );
+
+  const value = useMemo<SheetApi>(
     () => ({
       shown,
-      open: (view) => setState({ view, parent: null }),
-      push: (view) => setState((current) => ({ view, parent: current?.view ?? null })),
-      // From a list or a panel: one level down, « Revenir » goes back. From the page: a fresh sheet.
-      openFeedback: (id) =>
-        setState((current) => ({
-          view: { kind: "feedback", id },
-          parent: current && current.view.kind !== "feedback" ? current.view : null,
-        })),
+      view: top?.view ?? null,
+      open: (view) => show(view, false),
+      push: (view) => show(view, true),
+      openFeedback: (id) => show({ kind: "feedback", id }, false),
+      close,
     }),
-    [shown],
+    [shown, top, show, close],
   );
-  const back = useCallback(
-    () => setState((current) => (current?.parent ? { view: current.parent, parent: null } : current)),
-    [],
-  );
+
   const chat = useChat();
   const chatRoot = chat?.root;
   const inChat = (target: EventTarget | null) => isInside(chatRoot, target);
@@ -103,47 +304,77 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [chatRoot]);
-  // Docked, René's panel holds the left edge: the sheet keeps to the room beside it.
+  // Docked, René's panel holds the left edge: the side panel keeps to the room beside it.
   const dock = chat?.layout.kind === "docked" ? chat.layout.width : 0;
   return (
-    <SheetContext.Provider value={api}>
-      {children}
-      {shown && (
-        <div
-          aria-hidden
-          className="fixed inset-0 z-50 bg-black/10 duration-100 dark:bg-black/50 animate-in fade-in-0 supports-backdrop-filter:backdrop-blur-xs"
-        />
-      )}
-      <Sheet open={shown} onOpenChange={(next) => !next && setState(null)} modal={false}>
-        <SheetContent
-          side="right"
-          showCloseButton={false}
-          // The assistant's window stays usable beside the sheet: its clicks and its Esc are its own.
-          onPointerDownOutside={(e) => downInChat.current && e.preventDefault()}
-          onFocusOutside={(e) => inChat(e.target) && e.preventDefault()}
-          onEscapeKeyDown={(e) => inChat(document.activeElement) && e.preventDefault()}
-          style={dock ? { maxWidth: `min(36rem, calc(100vw - ${dock}px))` } : undefined}
-          className="w-full gap-0 p-0 data-[side=right]:sm:max-w-xl"
-        >
-          {state && <SheetBody view={state.view} onBack={state.parent ? back : null} />}
-        </SheetContent>
-      </Sheet>
+    <SheetContext.Provider value={value}>
+      <PanelPageSetter.Provider value={setPage}>
+        <OnUrlSearch onSearch={fromUrl} />
+        {children}
+        <Sheet open={shown} onOpenChange={(next) => !next && close()} modal={false}>
+          <SheetContent
+            ref={contentRef}
+            side="right"
+            showCloseButton={false}
+            // René's window, the rows that open the panel and links stay usable beside it: their clicks are their own.
+            onPointerDownOutside={(e) => (downInChat.current || isTrigger(e.target) || isLink(e.target)) && e.preventDefault()}
+            onFocusOutside={(e) => (inChat(e.target) || isTrigger(e.target) || isLink(e.target)) && e.preventDefault()}
+            onEscapeKeyDown={(e) => inChat(document.activeElement) && e.preventDefault()}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              if (returnTo.current?.isConnected) returnTo.current.focus();
+              returnTo.current = null;
+            }}
+            onKeyDown={loopFocus}
+            style={dock ? { maxWidth: `min(36rem, calc(100vw - ${dock}px))` } : undefined}
+            className="w-full gap-0 p-0 shadow-xl data-[side=right]:sm:max-w-xl"
+          >
+            {top && (
+              <PanelPageContext.Provider value={page}>
+                <InPanelContext.Provider value>
+                  <SheetBody view={top.view} below={stack.at(-2)?.view ?? null} onBack={back} onClose={close} />
+                </InPanelContext.Provider>
+              </PanelPageContext.Provider>
+            )}
+          </SheetContent>
+        </Sheet>
+      </PanelPageSetter.Provider>
     </SheetContext.Provider>
   );
 }
 
+const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Tab and Shift+Tab loop inside the panel (the page and René's window stay reachable by pointer and shortcut). */
+function loopFocus(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || event.defaultPrevented) return;
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.offsetParent !== null);
+  const first = items[0];
+  const last = items.at(-1);
+  if (!first || !last) return;
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || !items.includes(active as HTMLElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 /** A feedback id as a mono chip that opens it. Outside a provider it is plain text. */
 export function FeedbackRef({ id, className }: { id: number | string; className?: string }) {
-  const sheet = useFeedbackSheet();
+  const openPanel = useOpenPanel();
   const locale = useLocale();
   const n = Number(id);
-  if (!sheet || !Number.isInteger(n)) return <Num className={className}>#{id}</Num>;
+  if (!openPanel || !Number.isInteger(n)) return <Num className={className}>#{id}</Num>;
   return (
     <button
       type="button"
       aria-haspopup="dialog"
       aria-label={DICTIONARIES[locale].feedback.open(n)}
-      onClick={() => sheet.openFeedback(n)}
+      onClick={() => openPanel({ kind: "feedback", id: n })}
+      {...{ [PANEL_TRIGGER]: "" }}
       className={cn(
         "inline-flex items-center rounded border bg-muted/50 px-1 font-mono text-xs tabular-nums text-foreground",
         "transition-colors hover:border-foreground/40 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -168,147 +399,341 @@ export function FeedbackRefs({ ids, className }: { ids: readonly (number | strin
   );
 }
 
-// ── The sheet's body ────────────────────────────────────────────────────────────────────────────────
+/**
+ * A button that opens an object in the panel: fresh from the page, one step deeper from inside the panel. Outside a
+ * provider it renders its children plain.
+ */
+export function PanelLink({
+  to,
+  className,
+  children,
+  onClick,
+  ...props
+}: { to: SheetView } & Omit<ComponentProps<"button">, "type">) {
+  const openPanel = useOpenPanel();
+  if (!openPanel) return <span className={className}>{children}</span>;
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      {...props}
+      {...{ [PANEL_TRIGGER]: "" }}
+      onClick={(e) => {
+        onClick?.(e);
+        openPanel(to);
+      }}
+      className={cn("text-left", className)}
+    >
+      {children}
+    </button>
+  );
+}
 
-function SheetBody({ view, onBack }: { view: SheetView; onBack: (() => void) | null }) {
+/** A link to a page that closes the panel as it goes: an object page opened from inside the panel replaces it. */
+export function SheetLink({ onClick, ...props }: ComponentProps<typeof Link>) {
+  const sheet = useFeedbackSheet();
+  return (
+    <Link
+      {...props}
+      onClick={(e) => {
+        onClick?.(e);
+        sheet?.close();
+      }}
+    />
+  );
+}
+
+// ── The panel's body ────────────────────────────────────────────────────────────────────────────────
+
+/** A view's name in the header and in « Revenir à … »: « Thème #1 », or a list's title. */
+function viewName(view: SheetView, t: Dictionary): string {
+  return view.kind === "list" ? view.title : t.objects.panel.name(view.kind, view.id);
+}
+
+/** The full page of a view, when it has one (a feedback has none: the panel is its whole view). */
+function pageOf(view: SheetView, lens: string | null): string | null {
+  switch (view.kind) {
+    case "theme":
+      return `/analyse/themes/${view.id}`;
+    case "request":
+      return requestPath(view.id, lens);
+    case "story":
+      return `${STORIES_PATH}?story=${view.id}`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The name of what the panel shows, as the model wrote it (a theme's label, a request's or a story's title), read from
+ * the same queries as the panel's body, so it costs no extra request. Null for a feedback (it has no name) and while
+ * loading: the header then shows the reference alone (« Thème #1 »).
+ */
+function useViewTitle(view: SheetView, lens: string | null): string | null {
+  const theme = useThemeDetail(view.kind === "theme" ? view.id : null);
+  const request = useRequestDetail(view.kind === "request" ? view.id : null, lens);
+  const story = useStoryDetail(view.kind === "story" ? view.id : null);
+  if (view.kind === "theme") return theme.data?.label ?? null;
+  if (view.kind === "request") return request.data?.title ?? null;
+  if (view.kind === "story") return story.data?.story.title ?? null;
+  return null;
+}
+
+/** Copies an object's reference (« Thème #1 »), to paste into René's chat or a message; a check mark says it worked. */
+function CopyRef({ reference }: { reference: string }) {
+  const p = DICTIONARIES[useLocale()].objects.panel;
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const label = copied ? p.copied : p.copyRef(reference);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="size-5 text-muted-foreground"
+          aria-label={label}
+          onClick={() => void navigator.clipboard.writeText(reference).then(() => setCopied(true))}
+        >
+          {copied ? <Check className="size-3" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function SheetBody({
+  view,
+  below,
+  onBack,
+  onClose,
+}: {
+  view: SheetView;
+  below: SheetView | null;
+  onBack: () => void;
+  onClose: () => void;
+}) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
+  const p = t.objects.panel;
+  const page = usePanelPageContext();
   const heading = useRef<HTMLHeadingElement>(null);
-  const key = view.kind === "feedback" || view.kind === "request" ? `${view.kind}:${view.id}` : `${view.kind}:${view.title}`;
+  const key = `${addressOf(view)}:${view.kind === "list" ? view.title : ""}`;
   useEffect(() => heading.current?.focus(), [key]); // a new view: focus its title, so readers hear it
-  // What the PO opened becomes the assistant's context: a feedback, a request, or a theme's list.
-  const themeId = view.kind === "list" && "theme" in view.filter ? view.filter.theme : null;
+  // What the PO opened becomes René's context: a feedback, a theme, a request, a story.
+  const listTheme = view.kind === "list" && "theme" in view.filter ? view.filter.theme : null;
   useChatSelection("feedback", view.kind === "feedback" ? view.id : null);
+  useChatSelection("theme", view.kind === "theme" ? view.id : listTheme);
   useChatSelection("request", view.kind === "request" ? view.id : null);
-  useChatSelection("theme", themeId);
+  useChatSelection("story", view.kind === "story" ? view.id : null);
 
-  const title =
-    view.kind === "feedback"
-      ? t.feedback.title(view.id)
-      : view.kind === "request"
-        ? t.chat.refs.request(view.id)
-        : view.title;
-  const description = view.kind === "feedback" || view.kind === "request" ? undefined : view.description;
+  const name = viewName(view, t);
+  const lens = page?.ranking?.scope.lens ?? null;
+  const title = useViewTitle(view, lens);
+  const href = pageOf(view, lens);
   return (
     <>
-      <SheetHeader className="gap-2 border-b p-5 pr-14">
-        {onBack && (
-          <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={onBack}>
+      <SheetHeader className="flex-row items-center gap-1 border-b px-3 py-3">
+        {below && (
+          <HeaderButton label={p.back(viewName(below, t))} onClick={onBack}>
             <ArrowLeft aria-hidden />
-            {t.feedback.back}
-          </Button>
+          </HeaderButton>
         )}
-        <SheetTitle
-          ref={heading}
-          tabIndex={-1}
-          className="text-lg font-semibold outline-none"
-        >
-          {view.kind === "feedback" ? (
-            <>
-              {t.feedback.label} <Num>#{view.id}</Num>
-            </>
-          ) : view.kind === "request" ? (
-            <RequestTitle id={view.id} t={t} />
-          ) : (
-            title
+        <div className={cn("flex min-w-0 flex-1 items-center gap-2", !below && "pl-2")}>
+          <SheetTitle ref={heading} tabIndex={-1} className="line-clamp-2 min-w-0 text-base leading-snug font-semibold outline-none">
+            {view.kind === "list" ? name : title ? <AiText lang="fr">{title}</AiText> : name}
+          </SheetTitle>
+          {view.kind !== "list" && (
+            // The reference beside the name, and its copy button (to paste into René's chat).
+            <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+              {title && (
+                <span className="whitespace-nowrap">
+                  {p.kinds[view.kind]} <Num>#{view.id}</Num>
+                </span>
+              )}
+              <CopyRef reference={name} />
+            </span>
           )}
-        </SheetTitle>
-        {view.kind === "list" && view.by !== undefined && <AiChip by={view.by} className="w-fit" />}
-        {description ? (
-          <SheetDescription lang={view.kind === "list" && view.by !== undefined ? "fr" : undefined}>
-            {description}
-          </SheetDescription>
-        ) : (
-          <SheetDescription className="sr-only">{title}</SheetDescription>
+        </div>
+        <SheetDescription className="sr-only">{name}</SheetDescription>
+        {href && (
+          <HeaderButton label={p.openPage} labelFull={p.openPageLabel(name)} href={href} newTab>
+            <ArrowUpRight aria-hidden />
+          </HeaderButton>
         )}
-        <SheetClose asChild>
-          <Button variant="ghost" size="icon-sm" className="absolute top-4 right-4" aria-label={t.feedback.close}>
-            <X aria-hidden />
-          </Button>
-        </SheetClose>
+        <HeaderButton label={p.close} onClick={onClose}>
+          <X aria-hidden />
+        </HeaderButton>
       </SheetHeader>
-      <div className="flex-1 overflow-y-auto p-5">
+      <div className="scroll-thin flex-1 overflow-y-auto p-5">
         {view.kind === "feedback" ? (
           <FeedbackView id={view.id} locale={locale} t={t} />
+        ) : view.kind === "theme" ? (
+          <ThemePanel key={view.id} id={view.id} focus={view.focus ?? null} />
         ) : view.kind === "request" ? (
-          <RequestView id={view.id} locale={locale} t={t} />
-        ) : view.kind === "list" ? (
-          <ListView filter={view.filter} quotes={view.quotes} locale={locale} t={t} />
+          <RequestPanel key={view.id} id={view.id} focus={view.focus ?? null} />
+        ) : view.kind === "story" ? (
+          <StoryPanel key={view.id} id={view.id} />
         ) : (
-          view.content
+          <ListView view={view} locale={locale} t={t} />
         )}
       </div>
     </>
   );
 }
 
-function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictionary }) {
-  const query = useQuery({ queryKey: ["feedback", id], queryFn: () => api.feedback(id) });
-  if (query.isPending) return <Skeleton className="h-72 w-full rounded-lg" />;
-  if (query.isError) return <ErrorNote error={query.error} byStatus={{ 404: t.feedback.notFound }} />;
-  return <FeedbackFacts feedback={query.data} locale={locale} t={t} />;
+/** An icon button of the panel's header, its name in a tooltip and for screen readers; a link when `href` is set. */
+function HeaderButton({
+  label,
+  labelFull = label,
+  href,
+  newTab = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  labelFull?: string;
+  href?: string;
+  /** Open `href` in a new browser tab, the panel staying as it is. */
+  newTab?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {href && newTab ? (
+          <Button asChild variant="ghost" size="icon-sm" className="shrink-0">
+            <a href={href} target="_blank" rel="noopener noreferrer" aria-label={labelFull}>
+              {children}
+            </a>
+          </Button>
+        ) : href ? (
+          <Button asChild variant="ghost" size="icon-sm" className="shrink-0">
+            <SheetLink href={href} aria-label={labelFull}>
+              {children}
+            </SheetLink>
+          </Button>
+        ) : (
+          <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={labelFull} onClick={onClick}>
+            {children}
+          </Button>
+        )}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
-function ListView({
-  filter,
-  quotes,
-  locale,
-  t,
-}: {
-  filter: FeedbackFilter;
-  quotes?: Quote[];
-  locale: Locale;
-  t: Dictionary;
-}) {
-  const query = useQuery({ queryKey: ["feedback-list", filter], queryFn: () => api.feedbackList(filter) });
+function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictionary }) {
+  const sheet = useFeedbackSheet();
+  const page = usePanelPageContext();
+  const query = useQuery({ queryKey: ["feedback", id], queryFn: () => api.feedback(id) });
+  // On Flux, « Voir dans le backlog » closes the panel, which covers the backlog column, and shows the item there.
+  const flux = page?.feedbackBacklog?.(id);
+  const backlog = useMemo<FluxBacklog | undefined>(
+    () =>
+      flux && {
+        refs: flux.refs,
+        onShow: (workItemId) => {
+          sheet?.close();
+          flux.onShow(workItemId);
+        },
+      },
+    [flux, sheet],
+  );
+  if (query.isPending) return <Skeleton className="h-72 w-full rounded-lg" />;
+  if (query.isError) return <ErrorNote error={query.error} byStatus={{ 404: t.feedback.notFound }} />;
+  return <FeedbackFacts feedback={query.data} backlog={backlog} locale={locale} t={t} />;
+}
+
+function ListView({ view, locale, t }: { view: Extract<SheetView, { kind: "list" }>; locale: Locale; t: Dictionary }) {
   return (
     <div className="flex flex-col gap-6">
-      {quotes && quotes.length > 0 && (
-        <section aria-labelledby="list-quotes" className="flex flex-col gap-2">
-          <SectionLabel id="list-quotes">{t.themes.quotes}</SectionLabel>
-          <ul className="flex flex-col gap-2">
-            {quotes.map((q) => (
-              <li key={q.feedback_id} className="flex flex-col gap-1 border-l-2 border-foreground/20 pl-3 text-sm">
-                <q lang="fr">{q.text}</q>
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <FeedbackRef id={q.feedback_id} />
-                  {t.common.channels[q.channel]}
-                  {q.segment && ` · ${t.common.segments[q.segment]}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {(view.by !== undefined || view.description) && (
+        <div className="flex flex-col gap-2">
+          {view.by !== undefined && <AiChip by={view.by} className="w-fit" />}
+          {view.description && (
+            <p className="text-sm text-muted-foreground" lang={view.by !== undefined ? "fr" : undefined}>
+              {view.description}
+            </p>
+          )}
+        </div>
       )}
-      <section aria-labelledby="list-all" className="flex flex-col gap-2">
-        {query.isSuccess && <SectionLabel id="list-all">{t.themes.allFeedback(query.data.length)}</SectionLabel>}
-        {query.isPending ? (
-          <Skeleton className="h-64 w-full rounded-lg" />
-        ) : query.isError ? (
-          <ErrorNote error={query.error} />
-        ) : query.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t.feedback.empty}</p>
-        ) : (
-          <ul className="flex flex-col divide-y rounded-lg border">
-            {query.data.map((item) => (
-              <ListRow key={item.id} item={item} locale={locale} t={t} />
-            ))}
-          </ul>
-        )}
-      </section>
+      {view.quotes && view.quotes.length > 0 && <QuoteList quotes={view.quotes} t={t} />}
+      <FeedbackList filter={view.filter} locale={locale} t={t} />
     </div>
   );
 }
 
+/** A theme's quotes: the customers' own words (neutral, never violet), each with its feedback chip. */
+export function QuoteList({ quotes, t }: { quotes: readonly Quote[]; t: Dictionary }) {
+  const id = useId(); // the theme's page and its panel can be on screen together
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <SectionLabel id={id}>{t.themes.quotes}</SectionLabel>
+      <ul className="flex flex-col gap-2">
+        {quotes.map((q) => (
+          <li key={q.feedback_id} className="flex flex-col gap-1 border-l-2 border-foreground/20 pl-3 text-sm">
+            <q lang="fr">{q.text}</q>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              <FeedbackRef id={q.feedback_id} />
+              {t.common.channels[q.channel]}
+              {q.segment && ` · ${t.common.segments[q.segment]}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Every feedback of a filter (a theme's members, cited ids), newest first, each row opening it in the panel. */
+export function FeedbackList({
+  filter,
+  locale,
+  t,
+  id = "list-all",
+}: {
+  filter: FeedbackFilter;
+  locale: Locale;
+  t: Dictionary;
+  /** The section's anchor (the theme panel scrolls to it). */
+  id?: string;
+}) {
+  const query = useQuery({ queryKey: ["feedback-list", filter], queryFn: () => api.feedbackList(filter) });
+  return (
+    <section id={id} aria-labelledby={`${id}-label`} className="flex scroll-mt-4 flex-col gap-2">
+      {query.isSuccess && <SectionLabel id={`${id}-label`}>{t.themes.allFeedback(query.data.length)}</SectionLabel>}
+      {query.isPending ? (
+        <Skeleton className="h-64 w-full rounded-lg" />
+      ) : query.isError ? (
+        <ErrorNote error={query.error} />
+      ) : query.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t.feedback.empty}</p>
+      ) : (
+        <ul className="flex flex-col divide-y rounded-lg border">
+          {query.data.map((item) => (
+            <ListRow key={item.id} item={item} locale={locale} t={t} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function ListRow({ item, locale, t }: { item: FeedbackItem; locale: Locale; t: Dictionary }) {
-  const sheet = useFeedbackSheet();
   return (
     <li>
-      <button
-        type="button"
-        onClick={() => sheet?.openFeedback(item.id)}
+      <PanelLink
+        to={{ kind: "feedback", id: item.id }}
         aria-label={t.feedback.open(item.id)}
-        className="flex w-full flex-col gap-1 p-3 text-left transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex w-full flex-col gap-1 p-3 transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <Num className="text-foreground">#{item.id}</Num>
@@ -325,7 +750,7 @@ function ListRow({ item, locale, t }: { item: FeedbackItem; locale: Locale; t: D
         <span className="line-clamp-2 text-sm" lang="fr">
           {item.quote}
         </span>
-      </button>
+      </PanelLink>
     </li>
   );
 }

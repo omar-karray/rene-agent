@@ -17,6 +17,7 @@ import { DICTIONARIES } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import { useFeedbackSheet } from "../feedback-sheet";
 import { useChat, useViewport } from "./chat-context";
+import { ChatHistory, ChatTitle, HistoryButton, useThreadTitle } from "./chat-history";
 import { ChatThread } from "./chat-thread";
 import {
   clampDock,
@@ -90,6 +91,7 @@ export function ChatWindow() {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
   const [draft, setDraft] = useState("");
+  const [history, setHistory] = useState(false); // the conversations list, over the thread
   const [dragging, setDragging] = useState(false);
   const [pillSize, setPillSize] = useState<Size>(PILL_FALLBACK); // measured by the pill, kept while the window shows
   const sheetOpen = useFeedbackSheet()?.shown ?? false;
@@ -211,17 +213,43 @@ export function ChatWindow() {
             : "transition-[width,height,left,top] duration-200 ease-out motion-reduce:transition-none",
         )}
       >
-        <Header t={t} where={where} large={prefs.expanded} onNew={() => setDraft("")} onMove={startMove} onMoveKey={moveByKey} />
-        <ChatThread
-          assistant={assistant}
-          context={{ page, selection }}
-          draft={draft}
-          setDraft={setDraft}
-          onClearSelection={() => setSelection(null)}
-          announcement={chat.announcement}
-          composerRef={chat.composer}
-          frameKey={where.kind}
+        <Header
+          t={t}
+          where={where}
+          large={prefs.expanded}
+          history={history}
+          onHistory={() => setHistory(!history)}
+          onNew={() => {
+            setDraft("");
+            setHistory(false);
+          }}
+          onMove={startMove}
+          onMoveKey={moveByKey}
         />
+        {/* The thread stays mounted under the history list: its scroll and a running turn are kept. */}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <ChatThread
+            assistant={assistant}
+            context={{ page, selection }}
+            draft={draft}
+            setDraft={setDraft}
+            onClearSelection={() => setSelection(null)}
+            announcement={chat.announcement}
+            composerRef={chat.composer}
+            frameKey={where.kind}
+          />
+          {history && (
+            <ChatHistory
+              assistant={assistant}
+              onClose={() => {
+                setHistory(false);
+                chat.composer.current?.focus();
+              }}
+              onOpened={() => chat.composer.current?.focus()}
+              onCleared={() => setDraft("")}
+            />
+          )}
+        </div>
         {where.kind === "window" && (
           <>
             {HANDLES.map((h) => (
@@ -276,6 +304,8 @@ function Header({
   t,
   where,
   large,
+  history,
+  onHistory,
   onNew,
   onMove,
   onMoveKey,
@@ -283,6 +313,8 @@ function Header({
   t: Dictionary;
   where: Layout;
   large: boolean;
+  history: boolean;
+  onHistory: () => void;
   onNew: () => void;
   onMove: (e: PointerEvent<HTMLElement>) => void;
   onMoveKey: (e: KeyboardEvent<HTMLElement>) => void;
@@ -312,9 +344,9 @@ function Header({
           <GripVertical className="size-4" aria-hidden />
         </button>
       )}
-      <Sparkles className="size-4 text-ai" aria-hidden />
-      <h2 className="text-sm font-semibold">{t.chat.title}</h2>
-      <div className="ml-auto flex items-center">
+      <ChatTitle threadId={assistant.threadId} t={t} />
+      <div className="ml-auto flex shrink-0 items-center">
+        <HistoryButton open={history} onToggle={onHistory} t={t} />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -376,7 +408,8 @@ const DRAG_THRESHOLD = 4; // px a pointer travels before a press on the pill bec
 /**
  * The reduced state: one pill, bottom left until the PO drags it anywhere on screen (by the pill itself, or with the
  * arrow keys once focused; kept on screen and left of an open feedback sheet). Idle, it says « Demander à René » with
- * its shortcut; while a turn streams, « Réponse en cours… » with a pulsing violet dot; with an answer unread,
+ * its shortcut, or « René · <title> » once a conversation is going (the title cut to the pill's width, whole on hover),
+ * so the PO sees which conversation the pill reopens; while a turn streams, « Réponse en cours… » with a pulsing violet dot; with an answer unread,
  * « Nouvelle réponse » and a dot. A press that moves less than `DRAG_THRESHOLD` is a click: it opens the window.
  */
 function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (size: Size) => void }) {
@@ -387,6 +420,7 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
   const dragged = useRef(false);
   const [dragging, setDragging] = useState(false);
   const launcher = chat?.launcher;
+  const title = useThreadTitle(chat?.assistant.threadId ?? null);
   useLayoutEffect(() => {
     const el = launcher?.current;
     if (!el) return;
@@ -443,9 +477,9 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
       onKeyDown={moveByKey}
       aria-expanded={false}
       aria-controls="chat-window"
-      aria-label={[t.chat.open, state].filter(Boolean).join(" · ")}
+      aria-label={[t.chat.open, title, state].filter(Boolean).join(" · ")}
       aria-describedby="chat-pill-hint"
-      title={keys ? t.chat.shortcut(keys) : undefined}
+      title={[title && t.chat.titled(title), keys && t.chat.shortcut(keys)].filter(Boolean).join("\n") || undefined}
       style={at ? { left: at.x, top: at.y } : undefined}
       className={cn(
         "fixed z-[60] inline-flex h-10 touch-none items-center gap-2 rounded-full border bg-background pr-3 pl-3.5 text-sm font-medium select-none",
@@ -458,7 +492,19 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
       )}
     >
       <Sparkles className="size-4 text-ai" aria-hidden />
-      <span aria-live="off">{label}</span>
+      {!state && title ? (
+        <span aria-live="off" className="flex min-w-0 items-center gap-1.5">
+          <span className="shrink-0 font-semibold">{t.chat.title}</span>
+          <span aria-hidden className="shrink-0 text-muted-foreground">
+            ·
+          </span>
+          <span lang="fr" className="max-w-52 truncate font-normal text-foreground/80">
+            {title}
+          </span>
+        </span>
+      ) : (
+        <span aria-live="off">{label}</span>
+      )}
       {state ? (
         <span aria-hidden className={cn("size-2 rounded-full bg-ai", running && "animate-pulse")} />
       ) : (

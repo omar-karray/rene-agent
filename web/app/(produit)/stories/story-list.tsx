@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Dictionary } from "@/lib/i18n/fr";
 import type { StoryListItem, StoryStatus } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { PanelLink } from "../_components/feedback-sheet";
 import { SignalBadge, type Signal } from "../_components/status";
 import { Num } from "../_components/text";
 
@@ -145,7 +146,13 @@ function StoryRow({
         </button>
       </td>
       <td className="px-3 py-2 text-right">
-        <Num className="text-muted-foreground">#{story.feature_request_id}</Num>
+        <PanelLink
+          to={{ kind: "request", id: story.request_id }}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Num>{t.common.request(story.request_id)}</Num>
+        </PanelLink>
       </td>
       <td className="px-3 py-2">
         <span className="flex flex-wrap items-center gap-1">

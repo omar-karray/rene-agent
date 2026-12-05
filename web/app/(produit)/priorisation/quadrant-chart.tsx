@@ -38,7 +38,7 @@ export function QuadrantChart({
   t: Dictionary;
 }) {
   const data: Point[] = items.map((i) => ({
-    id: i.feature_request_id,
+    id: i.request_id,
     rank: i.rank,
     title: i.title,
     value: i.value,

@@ -1,20 +1,22 @@
 "use client";
 
-import { ArrowDown, MessageSquarePlus, Sparkles } from "lucide-react";
+import { ArrowDown, MessageSquarePlus } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { spoken } from "@/app/(produit)/_components/chat/chat-context";
+import { ChatHistory, ChatTitle, HistoryButton, useHistorySync } from "@/app/(produit)/_components/chat/chat-history";
 import { ChatThread } from "@/app/(produit)/_components/chat/chat-thread";
 import { FeedbackSheetProvider } from "@/app/(produit)/_components/feedback-sheet";
-import { useAssistant, type AssistantEvent, type Page, type PageContext, type RefType } from "@/lib/assistant";
+import { useAssistant, type AssistantEvent, type Page, type PageContext, type RecordType } from "@/lib/assistant";
 import { BRAND } from "@/lib/brand";
+import { DICTIONARIES } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import { CallsPanel } from "../runs/calls-panel";
 
 const THREAD_KEY = "po-copilot.console.assistant-thread"; // its own thread, apart from the product's
 const PAGES: readonly Page[] = ["accueil", "insights", "priorisation", "stories", "flux", "reglages", "etat"];
-const REF_TYPES: readonly RefType[] = ["feedback", "request", "theme", "story"];
+const RECORD_TYPES: readonly RecordType[] = ["feedback", "request", "theme", "story"]; // what a screen selects
 const MAX_EVENTS = 500;
 const STICK_PX = 32; // within this of the bottom, new events keep the list at the bottom
 /** The assistant's nodes that call the model (api/app/graphs/assistant.py). */
@@ -34,14 +36,20 @@ export function AssistantBench() {
   const locale = useLocale();
   const [events, setEvents] = useState<Received[]>([]);
   const [announcement, setAnnouncement] = useState("");
-  const onEvent = useCallback((event: AssistantEvent) => {
-    setEvents((all) => [...all, { event, at: Date.now() }].slice(-MAX_EVENTS));
-    if (event.type === "answer") setAnnouncement(spoken(event.text));
-  }, []);
-  const assistant = useAssistant(THREAD_KEY, onEvent);
+  const syncHistory = useHistorySync();
+  const onEvent = useCallback(
+    (event: AssistantEvent) => {
+      setEvents((all) => [...all, { event, at: Date.now() }].slice(-MAX_EVENTS));
+      syncHistory(event);
+      if (event.type === "answer") setAnnouncement(spoken(event.text));
+    },
+    [syncHistory],
+  );
+  const assistant = useAssistant(THREAD_KEY, onEvent, "console");
+  const [history, setHistory] = useState(false);
   const [draft, setDraft] = useState("");
   const [page, setPage] = useState<Page | "">("");
-  const [selType, setSelType] = useState<RefType | "">("");
+  const [selType, setSelType] = useState<RecordType | "">("");
   const [selId, setSelId] = useState("");
   const [node, setNode] = useState<(typeof CALL_NODES)[number] | null>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -52,12 +60,18 @@ export function AssistantBench() {
       ? null
       : { page, selection: selType !== "" && /^\d+$/.test(selId) ? { type: selType, id: Number(selId) } : null };
 
-  function newThread() {
-    assistant.reset();
-    setDraft("");
+  /** Another thread is current (new, opened from the history, or the current one deleted): its events start over. */
+  function forget() {
     setEvents([]);
     setNode(null);
     composer.current?.focus();
+  }
+
+  function newThread() {
+    assistant.reset();
+    setDraft("");
+    setHistory(false);
+    forget();
   }
 
   return (
@@ -74,24 +88,18 @@ export function AssistantBench() {
           className="flex h-[80dvh] min-h-0 flex-col overflow-hidden rounded-xl border bg-background lg:h-full"
         >
           <header className="flex items-center gap-2 border-b py-2 pr-2 pl-4">
-            <Sparkles className="size-4 shrink-0 text-ai" aria-hidden />
-            <h2 className="text-sm font-semibold">{BRAND.name}</h2>
+            <ChatTitle threadId={assistant.threadId} t={DICTIONARIES[locale]} />
             <span
               className="shrink-0 rounded border border-dashed px-1.5 py-0.5 font-mono text-[10px] leading-none whitespace-nowrap text-muted-foreground"
               title={`${BRAND.name} speaks the product language (the header switch on the product screens), as the PO sees it. ADR-025.`}
             >
               product · {locale}
             </span>
-            <code
-              className="min-w-0 truncate font-mono text-[11px] text-muted-foreground"
-              title={assistant.threadId ?? "Created on the first message"}
-            >
-              {assistant.threadId ?? "no thread yet"}
-            </code>
+            <HistoryButton open={history} onToggle={() => setHistory(!history)} t={DICTIONARIES[locale]} />
             <Button
               size="sm"
               variant="ghost"
-              className="ml-auto shrink-0"
+              className="shrink-0"
               disabled={assistant.running}
               title={assistant.running ? "Stop the running turn first" : "Start a new thread"}
               onClick={newThread}
@@ -99,7 +107,7 @@ export function AssistantBench() {
               <MessageSquarePlus aria-hidden /> New thread
             </Button>
           </header>
-          <div lang={locale} className="flex min-h-0 flex-1 flex-col">
+          <div lang={locale} className="relative flex min-h-0 flex-1 flex-col">
             <ChatThread
               assistant={assistant}
               context={context}
@@ -113,6 +121,20 @@ export function AssistantBench() {
               composerRef={composer}
               fixed
             />
+            {history && (
+              <ChatHistory
+                assistant={assistant}
+                onClose={() => {
+                  setHistory(false);
+                  composer.current?.focus();
+                }}
+                onOpened={forget}
+                onCleared={() => {
+                  setDraft("");
+                  forget();
+                }}
+              />
+            )}
           </div>
         </section>
 
@@ -125,6 +147,7 @@ export function AssistantBench() {
             selId={selId}
             setSelId={setSelId}
             context={context}
+            threadId={assistant.threadId}
           />
           <EventStream events={events} live={assistant.running} onClear={() => setEvents([])} />
           <section className="rounded-xl border bg-background" aria-label="Model calls">
@@ -179,14 +202,16 @@ function ContextControls({
   selId,
   setSelId,
   context,
+  threadId,
 }: {
   page: Page | "";
   setPage: (page: Page | "") => void;
-  selType: RefType | "";
-  setSelType: (type: RefType | "") => void;
+  selType: RecordType | "";
+  setSelType: (type: RecordType | "") => void;
   selId: string;
   setSelId: (id: string) => void;
   context: PageContext | null;
+  threadId: string | null;
 }) {
   return (
     <section className="rounded-xl border bg-background" aria-label="Page context">
@@ -207,10 +232,10 @@ function ContextControls({
             className={SELECT}
             value={selType}
             disabled={page === ""}
-            onChange={(e) => setSelType(e.target.value as RefType | "")}
+            onChange={(e) => setSelType(e.target.value as RecordType | "")}
           >
             <option value="">(none)</option>
-            {REF_TYPES.map((t) => (
+            {RECORD_TYPES.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
@@ -227,6 +252,9 @@ function ContextControls({
       </header>
       <p className="border-t bg-muted/20 px-4 py-2 font-mono text-[11px] break-all text-muted-foreground">
         {context ? JSON.stringify(context) : "no context sent: the home starters show"}
+        <span className="mt-0.5 block" title="The LangGraph thread (checkpoint) of this conversation">
+          thread {threadId ?? "none yet (created on the first message, origin console)"}
+        </span>
       </p>
     </section>
   );

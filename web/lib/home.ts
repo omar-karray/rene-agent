@@ -1,6 +1,6 @@
 /**
- * Home's « Depuis votre dernière visite » (TT.7) and the weekly digest (T8.3), as copilot-api answers them
- * (app/home_routes.py, app/domain/news.py). Every count, window and order is the API's.
+ * The Tableau de bord (TT.7, TU.7: tiles, « À traiter », « Qui parle », René's line) and the weekly digest (T8.3),
+ * as copilot-api answers them (app/home_routes.py, app/domain/news.py). Every count, window and order is the API's.
  */
 import { request } from "./api";
 import type { Channel, Segment, Severity } from "./product";
@@ -22,16 +22,16 @@ export type Arrivals = {
 export type NewTheme = {
   theme_id: number;
   label: string;
-  feature_request_id: number | null;
+  request_id: number | null;
   size: number;
   new_feedback: number;
   first_feedback_at: string;
 };
 
-export type Spike = { theme_id: number; label: string; feature_request_id: number | null; recent: number; previous: number };
+export type Spike = { theme_id: number; label: string; request_id: number | null; recent: number; previous: number };
 
 export type BugNews = {
-  feature_request_id: number;
+  request_id: number;
   title: string;
   theme_id: number | null;
   severity: Severity;

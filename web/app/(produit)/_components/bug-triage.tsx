@@ -10,13 +10,13 @@ import { FeedbackRefs } from "./feedback-sheet";
 import { SIGNAL_TEXT, SignalBadge } from "./status";
 
 /**
- * Bug triage (TT.4, signal #9, ADR-042), shown where a bug request appears: the Insights theme card and the bugs
- * Priorisation sets aside. `GET /triage` is the only source of a severity: both screens read it through this hook and
- * join it by `feature_request_id`.
+ * Bug triage (TT.4, signal #9, ADR-042), shown where a bug request appears: the theme card on Analyse and the bugs
+ * tab of Priorisation. `GET /triage` is the only source of a severity: both screens read it through this hook and
+ * join it by `request_id`.
  */
 export function useTriage(): Map<number, BugTriage> | undefined {
   const triage = useQuery({ queryKey: ["triage"], queryFn: api.triage });
-  return triage.data && new Map(triage.data.map((b) => [b.feature_request_id, b]));
+  return triage.data && new Map(triage.data.map((b) => [b.request_id, b]));
 }
 
 /** « Bug · S1 »: S1 solid red, S2 red outline, S3 neutral outline (status.tsx maps the colours). */

@@ -5,7 +5,14 @@ import { useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
 import { ArrowUp, Loader2, Square, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
-import { MAX_QUESTION_CHARS, type Assistant, type Live, type Page, type PageContext, type Ref } from "@/lib/assistant";
+import {
+  MAX_QUESTION_CHARS,
+  type Assistant,
+  type Live,
+  type Page,
+  type PageContext,
+  type Selection,
+} from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
@@ -251,7 +258,7 @@ function ContextLine({
   t,
 }: {
   page: Page;
-  selection: Ref | null;
+  selection: Selection | null;
   onClear?: () => void;
   t: Dictionary;
 }) {

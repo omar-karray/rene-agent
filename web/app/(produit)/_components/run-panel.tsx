@@ -32,7 +32,7 @@ export function progressText(words: RunWords, step: (id: string) => string, loca
 
 /**
  * A graph run followed live on a product screen (TT.8): its title, its steps with the model calls and the elapsed
- * time (`RunProgress`), then how it ended in the PO's words. Priorisation shows its prioritize runs in it, Insights
+ * time (`RunProgress`), then how it ended in the PO's words. Priorisation shows its prioritize runs in it, Analyse
  * its analysis runs and the injection chain. Presentational: the screen follows the run (`useRunTrace`).
  */
 export function RunPanel({

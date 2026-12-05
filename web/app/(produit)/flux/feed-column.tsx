@@ -24,8 +24,8 @@ type Props = {
   filters: FeedFilters;
   onFilters: Dispatch<SetStateAction<FeedFilters>>;
   selectedId: number | null;
-  onSelect: (item: FeedItem | null) => void;
-  onShowInBacklog: (workItemId: string) => void;
+  /** A row clicked: Flux opens it in the side panel and keeps it selected. */
+  onSelect: (item: FeedItem) => void;
   collapsible: boolean;
   collapsed: boolean;
   onToggle: () => void;
@@ -38,7 +38,6 @@ export function FeedColumn({
   onFilters,
   selectedId,
   onSelect,
-  onShowInBacklog,
   collapsible,
   collapsed,
   onToggle,
@@ -150,9 +149,8 @@ export function FeedColumn({
               <FeedRow
                 key={item.id}
                 item={item}
-                open={item.id === selectedId}
-                onToggle={() => onSelect(item.id === selectedId ? null : item)}
-                onShowInBacklog={onShowInBacklog}
+                selected={item.id === selectedId}
+                onOpen={() => onSelect(item)}
               />
             ))}
           </ul>

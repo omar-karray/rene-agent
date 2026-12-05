@@ -101,8 +101,8 @@ function isRetry(call: CallView): boolean {
   return call.prompts ? call.prompts.includes(RETRY_PROMPT) : call.messages.length > 1;
 }
 
-function CallRow({ call }: { call: CallView }) {
-  const [open, setOpen] = useState(false);
+function CallRow({ call, defaultOpen = false }: { call: CallView; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <li className="rounded-md border bg-background">
       <div className="flex items-center hover:bg-muted/50">
@@ -209,5 +209,21 @@ export function CallsPanel({ runId, node }: { runId: number; node: string }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** One call of a run, opened: a line of the live run view clicked (TC.10). Written when the call ended, so a line
+ * clicked as it appears may be a moment ahead of the log. */
+export function CallBySeq({ runId, seq }: { runId: number; seq: number }) {
+  const call = useQuery({ queryKey: ["call", runId, seq], queryFn: () => api.call(runId, seq) });
+  if (call.error) return <QueryError error={call.error} />;
+  if (call.data === undefined) return <Skeleton className="h-16" />;
+  if (call.data === null) {
+    return <p className="text-xs text-muted-foreground">Call #{seq} is not in the call log (its write failed, or this API predates TC.10).</p>;
+  }
+  return (
+    <ul>
+      <CallRow call={call.data} defaultOpen />
+    </ul>
   );
 }

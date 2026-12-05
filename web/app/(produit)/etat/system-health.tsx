@@ -22,8 +22,8 @@ export function SystemHealth() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t.health.title}</h1>
-        <p className="text-muted-foreground">{t.health.subtitle(REFRESH_MS / 1000)}</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t.screens.etat.title}</h1>
+        <p className="text-muted-foreground">{t.screens.etat.subtitle(REFRESH_MS / 1000)}</p>
       </div>
       <HealthBody locale={locale} t={t} />
     </div>

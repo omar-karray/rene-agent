@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, Menu } from "lucide-react";
+import { Check, Menu, Settings } from "lucide-react";
 import { HEADER_CONTROL } from "@/components/header-control";
 import { useT } from "@/components/locale";
 import {
@@ -13,29 +13,24 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { SCREENS } from "../_lib/screens";
+import { NAV, SYSTEM, isCurrent } from "../_lib/screens";
 
 /*
- * The screens, from one list (_lib/screens.ts). From 1024 px a row of links in the top bar; narrower, the same links
- * in a menu. Screens not built yet stay clickable (they open an "À venir" page) and carry a "bientôt" tag.
+ * The chain's screens, from one list (_lib/screens.ts): from 1024 px a row of links in the top bar; narrower, the
+ * same links in a menu. Settings is the gear beside the model chip, the system status is the chip itself.
  */
-
-function useActive() {
-  const pathname = usePathname();
-  return (href: string) => pathname.startsWith(href);
-}
 
 /**
  * The row of links. The active one is in full ink with a 2 px rule sitting on the bar's bottom hairline (no filled
  * pill: it reads the same in both themes); the others are grey and take a light tint under the pointer.
  */
 export function ProductNav({ className }: { className?: string }) {
-  const isActive = useActive();
+  const pathname = usePathname();
   const t = useT();
   return (
     <nav className={cn("h-full items-stretch", className)} aria-label={t.shell.nav}>
-      {SCREENS.map((s) => {
-        const active = isActive(s.href);
+      {NAV.map((s) => {
+        const active = isCurrent(pathname, s.href);
         return (
           <Link
             key={s.href}
@@ -51,7 +46,6 @@ export function ProductNav({ className }: { className?: string }) {
               )}
             >
               {t.screens[s.id].label}
-              {!s.ready && <span className="text-[0.65rem] font-normal text-muted-foreground">{t.shell.soon}</span>}
             </span>
             <span
               aria-hidden
@@ -69,7 +63,7 @@ export function ProductNav({ className }: { className?: string }) {
 
 /** Below 1024 px: the same screens in a menu behind one button, the current one checked. */
 export function ScreensMenu({ className }: { className?: string }) {
-  const isActive = useActive();
+  const pathname = usePathname();
   const t = useT();
   return (
     <DropdownMenu>
@@ -78,13 +72,12 @@ export function ScreensMenu({ className }: { className?: string }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-52">
         <DropdownMenuLabel>{t.shell.nav}</DropdownMenuLabel>
-        {SCREENS.map((s) => {
-          const active = isActive(s.href);
+        {NAV.map((s) => {
+          const active = isCurrent(pathname, s.href);
           return (
             <DropdownMenuItem key={s.href} asChild>
               <Link href={s.href} aria-current={active ? "page" : undefined} className={cn(active && "font-medium")}>
                 {t.screens[s.id].label}
-                {!s.ready && <span className="text-[0.65rem] text-muted-foreground">{t.shell.soon}</span>}
                 {active && <Check className="ml-auto" aria-hidden />}
               </Link>
             </DropdownMenuItem>
@@ -92,6 +85,24 @@ export function ScreensMenu({ className }: { className?: string }) {
         })}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The gear in the header: the settings page (model, storage). Its name is the page's, for screen readers too. */
+export function SettingsLink() {
+  const pathname = usePathname();
+  const t = useT();
+  const active = isCurrent(pathname, SYSTEM.reglages.href);
+  return (
+    <Link
+      href={SYSTEM.reglages.href}
+      aria-label={t.shell.settings}
+      title={t.shell.settings}
+      aria-current={active ? "page" : undefined}
+      className={cn(HEADER_CONTROL, "w-8 px-0", active && "bg-muted text-foreground")}
+    >
+      <Settings className="size-4" aria-hidden />
+    </Link>
   );
 }
 

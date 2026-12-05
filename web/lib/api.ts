@@ -5,11 +5,13 @@
 import { parseHealth, type ActiveLlm, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type {
   BugTriage,
-  Feature,
+  EvidencePage,
+  CustomerRequest,
   FeedbackDetail,
   FeedbackItem,
   InsightsSummary,
   Ranking,
+  RequestDetail,
   RunStatus,
   ScorePatch,
   StoryAction,
@@ -102,10 +104,18 @@ export const api = {
   setStorage: (backend: StorageBackend) =>
     request<{ active: StorageBackend }>("/storage/active", jsonBody("PUT", { backend })),
 
-  /** Every theme, largest first, with its counts, its feature request and up to three quotes. */
+  /** Every theme, largest first, with its counts, its requests (one per kind at most) and up to three quotes. */
   themes: () => request<Theme[]>("/themes"),
-  /** The feature requests (a `bug` one goes to triage, never to a story). */
-  features: () => request<Feature[]>("/features"),
+  /** The requests, both kinds (a `bug` one goes to triage, never to a story). */
+  requests: () => request<CustomerRequest[]>("/requests"),
+  /** One theme as the list shows it, for its own page; 404 when unknown. */
+  theme: (id: number) => request<Theme>(`/themes/${id}`),
+  /** One request with its theme, backlog match, rank (under `lens`) or severity, and stories; 404 when unknown. */
+  requestDetail: (id: number, lens: string | null) =>
+    request<RequestDetail>(`/requests/${id}${lens ? `?${new URLSearchParams({ lens })}` : ""}`),
+  /** One page of a request's evidence, newest first, each row with its stored quote, and the total. */
+  requestEvidence: (id: number, offset: number, limit: number) =>
+    request<EvidencePage>(`/requests/${id}/evidence?${new URLSearchParams({ offset: String(offset), limit: String(limit) })}`),
   /** Every bug request with its severity (S1–S3) and the facts behind it, most severe first. */
   triage: () => request<BugTriage[]>("/triage"),
   /** The counts above the theme cards and « À regarder », in the API's order. */
@@ -123,15 +133,15 @@ export const api = {
   /** The last prioritize run and whether it still runs: follow it at `/runs/{run_id}/trace`. */
   prioritizeStatus: () => request<RunStatus>("/prioritize/run"),
   /** The PO's override of one request; answers the whole new ranking under the same lens and capacity. */
-  overrideScore: (featureId: number, patch: ScorePatch, lens: string | null, capacity: number | null) =>
-    request<Ranking>(`/features/${featureId}/score${rankingQuery(lens, capacity)}`, jsonBody("PATCH", patch)),
+  overrideScore: (requestId: number, patch: ScorePatch, lens: string | null, capacity: number | null) =>
+    request<Ranking>(`/requests/${requestId}/score${rankingQuery(lens, capacity)}`, jsonBody("PATCH", patch)),
 
   /**
    * Drafts, critiques (INVEST) and estimates a story, then pauses for the PO's review: synchronous, 3 to 7 model
    * calls (about a minute). Nothing is written to Plane.
    */
-  draftStory: (featureRequestId: number) =>
-    request<StoryOutcome>("/stories/draft", jsonBody("POST", { feature_request_id: featureRequestId })),
+  draftStory: (requestId: number) =>
+    request<StoryOutcome>("/stories/draft", jsonBody("POST", { request_id: requestId })),
   /** The stories, newest first, optionally of one status; `waiting` says which wait for the PO. */
   stories: (status?: StoryStatus) =>
     request<StoryListItem[]>(status ? `/stories?status=${status}` : "/stories"),

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Check, Plus, RotateCcw, X } from "lucide-react";
+import { Check, ExternalLink, Plus, RotateCcw, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,8 @@ import {
 } from "@/lib/product";
 import { AiChip } from "../_components/ai";
 import { ErrorNote } from "../_components/error-note";
+import { PanelLink } from "../_components/feedback-sheet";
+import { StoryChain } from "../_components/story-detail";
 import { Num } from "../_components/text";
 import { StoryChecks } from "./story-checks";
 import { WorkingNote } from "./working-note";
@@ -41,7 +43,7 @@ export function StoryEditor({
 }: {
   view: StoryView;
   outcome: StoryOutcome | null;
-  onAnswer: (answer: StoryOutcome, featureRequestId: number) => void;
+  onAnswer: (answer: StoryOutcome, requestId: number) => void;
   t: Dictionary;
 }) {
   const s = t.stories;
@@ -49,7 +51,7 @@ export function StoryEditor({
   const resume = useMutation({
     mutationFn: ({ action, story }: { action: StoryAction; story?: UserStory }) =>
       api.resumeStory(view.story_id, action, story),
-    onSuccess: (answer) => onAnswer(answer, view.feature_request_id),
+    onSuccess: (answer) => onAnswer(answer, view.request_id),
   });
   const editable = view.waiting && !resume.isPending;
   const cleaned = clean(edits);
@@ -66,6 +68,7 @@ export function StoryEditor({
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="open-story">
+      <StoryChain view={view} />
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="open-story" className="text-lg font-semibold">
           {s.heading(view.story_id)}
@@ -73,9 +76,12 @@ export function StoryEditor({
         <Badge variant={view.status === "rejected" ? "destructive" : view.waiting ? "outline" : "secondary"}>
           {s.statuses[view.status]}
         </Badge>
-        <span className="text-sm text-muted-foreground">
-          {s.request} <Num>#{view.feature_request_id}</Num>
-        </span>
+        <PanelLink
+          to={{ kind: "request", id: view.request_id }}
+          className="rounded text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {s.request} <Num>#{view.request_id}</Num>
+        </PanelLink>
         {view.waiting && changed && <span className="text-xs text-warn">{s.edited}</span>}
       </div>
 
@@ -86,7 +92,7 @@ export function StoryEditor({
           {/* The words are the model's until the PO edits them: its chip, then the PO's own mark. */}
           <p className="-mb-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <AiChip by={view.generated_by} showRun />
-            {view.waiting && changed ? <span className="text-warn">{s.edited}</span> : t.ai.draft}
+            {view.waiting && (changed ? <span className="text-warn">{s.edited}</span> : t.ai.draft)}
           </p>
           <Field label={s.fields.title}>
             <Input value={edits.title} onChange={(e) => set("title", e.target.value)} disabled={!editable} lang="fr" />
@@ -236,11 +242,26 @@ function Outcome({ view, outcome, t }: { view: StoryView; outcome: StoryOutcome 
   const s = t.stories;
   if (view.waiting) return null;
   if (view.status === "rejected") return <p className="text-sm text-muted-foreground">{s.rejected}</p>;
-  // The readable ref (CAD-185) comes with the approval's answer; a reopened story only has Plane's internal id.
-  const ref = outcome?.plane_ref;
+  // The readable ref (CAD-185) comes with the story (read from Plane's snapshot) or with the approval's answer; Plane's
+  // internal id only while neither knows it yet (a push of the last minute, Plane unreachable).
+  const ref = view.plane_ref ?? outcome?.plane_ref ?? null;
+  const url = view.plane_url ?? null;
   return (
     <div className="flex flex-col gap-1 rounded-md border border-ok-line bg-ok-subtle px-3 py-2 text-sm text-ok">
-      {ref ? (
+      {ref && url ? (
+        <p className="font-medium">
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t.objects.chain.planeOpen(ref)}
+            className="inline-flex items-center gap-1 rounded underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {s.pushed(ref)}
+            <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        </p>
+      ) : ref ? (
         <p className="font-medium">{s.pushed(ref)}</p>
       ) : view.plane_issue_id ? (
         <p>{s.pushedId(view.plane_issue_id)}</p>
@@ -255,6 +276,7 @@ function Outcome({ view, outcome, t }: { view: StoryView; outcome: StoryOutcome 
     </div>
   );
 }
+
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (

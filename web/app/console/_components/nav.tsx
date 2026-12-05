@@ -32,6 +32,7 @@ const PRIMARY: readonly Section[] = [
 ];
 const MORE: readonly Section[] = [
   { href: "/console/review", label: "Dataset review" },
+  { href: "/console/generate", label: "Generate" }, // dev tool outside René: fictional feedback (TC.7)
   { href: "/console/tasks", label: "Tasks" },
   { href: "/console/journal", label: "Journal" },
   { href: "/console/docs", label: "Plan & docs" },

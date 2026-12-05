@@ -450,3 +450,49 @@ html.pane-resizing * {
     animation: none;
   }
 }
+
+/* The console's live graph (runs/live-graph-view.tsx): the running step's light (its sphere's tint and ring) breathes,
+   as in the docs' system film; each model call sends one pulse from its step; the edge just taken flows. No motion
+   when asked for less: the pulse is hidden there (the step's call counter tells the same) and the rest holds still. */
+@keyframes live-graph-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes live-graph-call {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+@keyframes live-graph-flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+.live-graph-breathe {
+  animation: live-graph-breathe 2.4s ease-in-out infinite;
+}
+.live-graph-call {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: live-graph-call 1.1s ease-out forwards;
+}
+.live-graph-flow {
+  stroke-dasharray: 5 2;
+  animation: live-graph-flow 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-graph-breathe,
+  .live-graph-call,
+  .live-graph-flow {
+    animation: none;
+  }
+  .live-graph-flow {
+    stroke-dasharray: none;
+  }
+}

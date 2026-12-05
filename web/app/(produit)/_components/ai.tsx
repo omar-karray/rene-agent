@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils";
  */
 
 /**
- * « ✦ IA · gemma-4 », optionally « · run #46 »: opens who wrote it (provider, full model id, prompts, run, date).
- * `by` null: the API cannot tell, the chip says « IA » alone, never a guessed model.
+ * « ✦ René · gemma-4 », optionally « · run #46 »: opens who wrote it (provider, full model id, prompts, run, date).
+ * `by` null: the API cannot tell, the chip says « René » alone, never a guessed model.
  */
 export function AiChip({
   by,

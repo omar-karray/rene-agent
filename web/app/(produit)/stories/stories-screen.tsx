@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useT } from "@/components/locale";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import { useStories, useStoryDetail } from "@/lib/objects";
 import { outcomeView, type StoryOutcome, type StoryView } from "@/lib/product";
 import { useChatSelection } from "../_components/chat/chat-context";
 import { ErrorNote } from "../_components/error-note";
@@ -24,10 +24,13 @@ export function StoriesScreen() {
   const queryClient = useQueryClient();
   const [picked, setPicked] = useState<number | null>(null);
   const [tab, setTab] = useState<StoryTab | null>(null);
+  // `?draft=3`: a request's « Rédiger la story »; the draft panel opens with it picked, nothing is drafted yet.
+  // (`?request=` is the side panel's address on every page.)
+  const [draftFor, setDraftFor] = useState<number | null>(null);
   // Plane's readable ref and the export key come with the decision's answer only (`GET /stories/{id}` has neither).
   const [outcome, setOutcome] = useState<StoryOutcome | null>(null);
 
-  const list = useQuery({ queryKey: ["stories"], queryFn: () => api.stories() });
+  const list = useStories();
   const firstWaiting = list.data?.find((s) => s.waiting)?.story_id ?? null;
   // Until the PO picks one, the newest waiting story. Every answer pins the story it is about (`show`), so approving
   // it does not jump to the next one.
@@ -35,16 +38,11 @@ export function StoriesScreen() {
   // Until the PO picks a tab: « En attente » when something waits, else « Toutes » (and its empty state).
   const shownTab: StoryTab = tab ?? (list.data && firstWaiting === null ? "all" : "waiting");
 
-  const story = useQuery({
-    queryKey: ["story", storyId],
-    queryFn: () => api.story(storyId as number),
-    enabled: storyId !== null,
-    retry: false,
-  });
+  const story = useStoryDetail(storyId);
   useChatSelection("story", storyId);
 
-  const show = (answer: StoryOutcome, featureRequestId: number) => {
-    queryClient.setQueryData<StoryView>(["story", answer.story_id], outcomeView(answer, featureRequestId));
+  const show = (answer: StoryOutcome, requestId: number) => {
+    queryClient.setQueryData<StoryView>(["story", answer.story_id], outcomeView(answer, requestId));
     void queryClient.invalidateQueries({ queryKey: ["stories"] });
     setOutcome(answer);
     setPicked(answer.story_id);
@@ -52,9 +50,17 @@ export function StoriesScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* `?story=12`: the assistant's « Ouvrir dans l'éditeur » */}
-      <OnUrlId name="story" onId={setPicked} />
-      <PageHeader title={t.screens.stories.label} subtitle={t.stories.subtitle} />
+      {/* `?story=12`: the assistant's « Ouvrir dans l'éditeur », a request's or a chain's link. Shown in « Toutes »,
+          the one tab sure to list it. */}
+      <OnUrlId
+        name="story"
+        onId={(id) => {
+          setPicked(id);
+          setTab("all");
+        }}
+      />
+      <OnUrlId name="draft" onId={setDraftFor} />
+      <PageHeader title={t.screens.stories.title} subtitle={t.screens.stories.subtitle} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="flex min-w-0 flex-col gap-2">
@@ -68,7 +74,7 @@ export function StoriesScreen() {
           />
           {list.isError && <ErrorNote error={list.error} />}
         </div>
-        <DraftPanel t={t} onDrafted={show} />
+        <DraftPanel key={draftFor ?? "none"} initial={draftFor} t={t} onDrafted={show} />
       </div>
 
       {storyId === null ? (

@@ -140,7 +140,7 @@ export function shortModel(model: string): string {
 // The tokens after a model's family name: its size, its quantization, its channel ("26b", "a4b", "qat", "latest").
 const MODEL_DETAIL = /^(\d+(\.\d+)?[bmk]|a\d+b|e\d+b|qat|latest|instruct|it|chat|gguf|mlx|fp\d+|q\d\w*|\d{4})$/i;
 
-/** `google/gemma-4-26b-a4b-qat` → `gemma-4`, `mistral-small-latest` → `mistral-small`: the « IA » chip's short name. */
+/** `google/gemma-4-26b-a4b-qat` → `gemma-4`, `mistral-small-latest` → `mistral-small`: the « René » chip's short name. */
 export function modelFamily(model: string): string {
   const tokens = shortModel(model).split(":")[0].split("-");
   const end = tokens.findIndex((token, i) => i > 0 && MODEL_DETAIL.test(token));

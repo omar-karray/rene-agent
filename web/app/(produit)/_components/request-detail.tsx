@@ -1,45 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Sparkles } from "lucide-react";
+import { useLocale } from "@/components/locale";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
-import type { Locale } from "@/lib/i18n/locale";
+import { DICTIONARIES, type Locale } from "@/lib/i18n/locale";
+import { useRequestDetail } from "@/lib/objects";
+import type { RankingItem, RequestDetail, StoryStatus } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { rankingKey } from "../priorisation/use-ranking";
-import { AiChip, AiText } from "./ai";
-import { themeView, useFeature, useThemes } from "./catalog";
+import { IsolatedTag } from "../priorisation/framework-tabs";
+import { useRanking } from "../priorisation/use-ranking";
+import { AiBlock, AiChip, AiText } from "./ai";
+import { SeverityBadge, TriageFacts } from "./bug-triage";
+import { ChainBreadcrumb, requestChain } from "./chain";
 import { ErrorNote } from "./error-note";
-import { NO_SCOPE, RequestScore } from "./feedback-detail";
-import { useFeedbackSheet } from "./feedback-sheet";
-import { Evidence, Rationale } from "./request-why";
+import { EvidencePreview } from "./evidence-panel";
+import { NO_SCOPE, PlaneRef } from "./feedback-detail";
+import { PanelLink, usePanelPageContext } from "./feedback-sheet";
+import { Evidence, Factors, Formula, PoDecision, Rationale } from "./request-why";
+import { SignalBadge, type Signal } from "./status";
 import { Num, SectionLabel } from "./text";
 
 /*
- * A « demande » in the side sheet: a feature request, the need the analysis consolidated from a theme's feedback,
- * the thing Priorisation ranks and that becomes a user story. Opened from a ref in René's answers or from a
- * feedback's « où il a mené », without leaving the page. In reading order: what a demande is (one quiet line), its
- * place in the ranking (rank and RICE computed, Impact judged), the model's explanation, its theme and its evidence
- * (both open in this same sheet, « Revenir » comes back), its backlog match, then the way to Priorisation. Its title
- * and the explanation are the model's (violet); every number is code's.
+ * A « demande » in the side panel (TU.6): a feature request, what the Priorisation page ranks and what becomes a user
+ * story, condensed from its page (/demandes/[id]). In reading order: the chain it sits in, what it is (its title and
+ * description are the model's, violet with the run that wrote them; a bug's severity, « signal isolé »), its
+ * priority (a feature's rank and RICE formula, all computed; or why it is not ranked; or a bug's severity facts),
+ * « Pourquoi ce rang ? » (the factors, the model's explanation, the ids it cited, the PO's MoSCoW ceiling and note),
+ * where it stands in the backlog, its stories, then its five newest pieces of evidence and a link to all of them on
+ * its page. On Priorisation, the rank follows the lens and trial capacity the page shows (`usePanelPage`).
  */
 
-/** The sheet's title for a request: the model's title, its number, the run that wrote it. */
-export function RequestTitle({ id, t }: { id: number; t: Dictionary }) {
-  const { feature } = useFeature(id);
-  const d = t.feedback.demande;
-  return (
-    <span className="flex flex-col gap-1.5">
-      <span className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
-        <RequestTag t={t} />
-        <Num>{d.number(id)}</Num>
-      </span>
-      {feature ? <AiText lang="fr">{feature.title}</AiText> : <span>{t.chat.refs.request(id)}</span>}
-    </span>
-  );
-}
+const STORY_SIGNAL: Record<StoryStatus, Signal> = { draft: "neutral", approved: "ok", pushed: "ok", rejected: "neutral" };
 
 /** The small neutral « Demande » tag, the same wherever a request is named. */
 export function RequestTag({ t, className }: { t: Dictionary; className?: string }) {
@@ -55,94 +50,215 @@ export function RequestTag({ t, className }: { t: Dictionary; className?: string
   );
 }
 
-export function RequestView({ id, locale, t }: { id: number; locale: Locale; t: Dictionary }) {
-  const d = t.feedback.demande;
-  const sheet = useFeedbackSheet();
-  const { feature, pending } = useFeature(id);
-  const ranking = useQuery({ queryKey: rankingKey(NO_SCOPE), queryFn: () => api.ranking(null, null) });
-  const themes = useThemes(feature?.theme_id != null);
-  if (pending) return <Skeleton className="h-72 w-full rounded-lg" />;
-  if (!feature) return <p className="text-sm text-muted-foreground">{d.notFound}</p>;
-  const item = ranking.data?.items.find((i) => i.feature_request_id === id) ?? null;
-  const theme = themes.data?.find((th) => th.id === feature.theme_id) ?? null;
+export function RequestPanel({ id, focus }: { id: number; focus: "why" | null }) {
+  const locale = useLocale();
+  const t = DICTIONARIES[locale];
+  const page = usePanelPageContext();
+  const scope = page?.ranking?.scope ?? NO_SCOPE;
+  const detail = useRequestDetail(id, scope.lens);
+  // On Priorisation, the ranking under the page's lens and trial capacity (already in the cache): an override made in
+  // the panel lands there first. Elsewhere, the request's own priority.
+  const scoped = useRanking(scope, page?.ranking !== undefined);
+  const why = useRef<HTMLElement>(null);
+  const ready = detail.isSuccess;
+  useEffect(() => {
+    if (ready && focus === "why") why.current?.scrollIntoView({ block: "start" });
+  }, [ready, focus]);
+
+  if (detail.isPending) return <Skeleton className="h-96 w-full rounded-lg" />;
+  if (detail.isError) return <ErrorNote error={detail.error} byStatus={{ 404: t.objects.request.notFound }} />;
+  const request = detail.data;
+  const priority = request.priority;
+  const item =
+    scoped.data?.items.find((i) => i.request_id === id) ??
+    (priority.state === "ranked" ? priority.item : undefined);
   return (
     <div className="flex flex-col gap-7">
-      <div className="flex flex-col gap-2">
-        <p className="text-xs leading-relaxed text-muted-foreground">{d.explain}</p>
-        {feature.generated_by !== undefined && <AiChip by={feature.generated_by} className="w-fit" />}
+      <div className="flex flex-col gap-4">
+        <ChainBreadcrumb steps={requestChain(request)} current="request" />
+        <RequestHeading request={request} t={t} />
       </div>
 
-      <section aria-labelledby="req-ranking" className="flex flex-col gap-2">
-        <SectionLabel id="req-ranking">{d.ranking}</SectionLabel>
-        {feature.kind === "bug" ? (
-          <p className="text-sm text-muted-foreground">{t.feedback.bugApart}</p>
-        ) : ranking.isPending ? (
-          <Skeleton className="h-12 w-full rounded-lg" />
-        ) : ranking.isError ? (
-          <ErrorNote error={ranking.error} />
-        ) : item ? (
+      <section aria-labelledby="panel-priority" className="flex flex-col gap-2">
+        <SectionLabel id="panel-priority">{t.objects.request.priority}</SectionLabel>
+        {item ? (
+          <RankFacts item={item} outOf={scoped.data?.items.length ?? (priority.state === "ranked" ? priority.out_of : null)} locale={locale} t={t} />
+        ) : priority.state === "triaged" ? (
+          // Its severity badge is in the heading: here, why it has no rank and the facts behind the severity.
           <div className="flex flex-col gap-2 rounded-lg border p-3">
-            <RequestScore item={item} locale={locale} t={t} />
-            <p className="text-[11px] text-muted-foreground">{d.rankHint}</p>
+            <p className="text-sm text-muted-foreground">{t.objects.request.bug}</p>
+            <TriageFacts bug={priority.triage} t={t} />
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t.feedback.notRanked}</p>
-        )}
+        ) : priority.state === "unranked" ? (
+          <p className="text-sm text-muted-foreground">{t.objects.request.unranked[priority.reason]}</p>
+        ) : null}
+        <BugsAside request={request} t={t} />
       </section>
 
-      {item && <Rationale item={item} t={t} />}
-
-      {feature.theme_id !== null && (
-        <section aria-labelledby="req-theme" className="flex flex-col gap-2">
-          <SectionLabel id="req-theme">{d.theme}</SectionLabel>
-          {theme ? (
-            <button
-              type="button"
-              onClick={() => sheet?.push(themeView(theme))}
-              aria-label={t.feedback.openTheme(theme.label)}
-              className="w-fit rounded text-left text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <AiText lang="fr">{theme.label}</AiText>
-            </button>
-          ) : (
-            <Skeleton className="h-5 w-48" />
-          )}
-        </section>
-      )}
-
-      {item ? (
-        <div className="flex flex-col gap-1">
+      {item && (
+        // « Pourquoi ce rang ? »: the model's explanation first (where « Pourquoi ? » lands), then the factors.
+        <section ref={why} aria-label={t.feedback.openWhy} className="flex scroll-mt-4 flex-col gap-5">
+          <Rationale item={item} t={t} />
+          <Factors item={item} locale={locale} t={t} />
           <Evidence item={item} t={t} />
-          <p className="text-xs text-muted-foreground">{d.evidence(feature.evidence_count)}</p>
-        </div>
-      ) : (
-        <section aria-labelledby="req-evidence" className="flex flex-col gap-2">
-          <SectionLabel id="req-evidence">{t.ranking.evidence.title}</SectionLabel>
-          <p className="text-sm text-muted-foreground">{d.evidenceNone}</p>
+          <PoDecision key={JSON.stringify(item.overrides)} item={item} scope={scope} onMoved={page?.ranking?.onMoved} t={t} />
         </section>
       )}
 
-      {feature.matched_ref && (
-        <section aria-labelledby="req-backlog" className="flex flex-col gap-1">
-          <SectionLabel id="req-backlog">{d.backlog}</SectionLabel>
-          <p className="flex items-center gap-2 text-sm">
-            <Num className="rounded border bg-muted/50 px-1.5 py-0.5 text-xs">{feature.matched_ref}</Num>
-            <span className="text-xs text-muted-foreground">{d.backlogHint}</span>
-          </p>
-        </section>
-      )}
+      <section aria-labelledby="panel-backlog" className="flex flex-col gap-2">
+        <SectionLabel id="panel-backlog">{t.objects.request.backlog}</SectionLabel>
+        <RequestBacklog request={request} t={t} />
+      </section>
 
-      {feature.kind !== "bug" && (
-        <div className="flex flex-wrap gap-4 border-t pt-4">
-          <Link
-            href={`/priorisation?request=${id}`}
-            className="inline-flex items-center gap-1 rounded text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {d.openRanking}
-            <ArrowUpRight className="size-3.5" aria-hidden />
-          </Link>
-        </div>
+      <section aria-labelledby="panel-stories" className="flex flex-col gap-2">
+        <SectionLabel id="panel-stories">{t.objects.request.stories}</SectionLabel>
+        <RequestStories request={request} t={t} />
+      </section>
+
+      <EvidencePreview requestId={request.id} title={request.title} />
+    </div>
+  );
+}
+
+/** The request's kind tags, then its description (the model's; the title is the panel's), with the run that wrote them. */
+function RequestHeading({ request, t }: { request: RequestDetail; t: Dictionary }) {
+  const triaged = request.priority.state === "triaged" ? request.priority.triage : null;
+  const tags = triaged || request.kind === "bug" || request.theme === null;
+  return (
+    <header className="flex flex-col gap-2">
+      {tags && (
+        <p className="flex flex-wrap items-center gap-2 text-xs">
+          {triaged ? (
+            <SeverityBadge bug={triaged} t={t} />
+          ) : (
+            request.kind === "bug" && <SignalBadge signal="S3">{t.objects.request.bugKind}</SignalBadge>
+          )}
+          {request.theme === null && <IsolatedTag t={t} />}
+        </p>
+      )}
+      {/* Written by the model (write_requests), French in both locales; the title is the panel's title. */}
+      <AiBlock>
+        <p className="text-sm text-muted-foreground">{request.description}</p>
+      </AiBlock>
+      <AiChip by={request.generated_by} showRun className="w-fit" />
+    </header>
+  );
+}
+
+/** A ranked request's rank, MoSCoW and RICE formula: all computed, Impact excepted (the model's, violet). */
+function RankFacts({
+  item,
+  outOf,
+  locale,
+  t,
+}: {
+  item: RankingItem;
+  outOf: number | null;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  const r = t.objects.request;
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border p-3">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <Num className="text-xl font-semibold">{outOf ? r.rank(item.rank, outOf) : t.feedback.rankValue(item.rank)}</Num>
+        <span className="text-sm">
+          <span className="text-muted-foreground">{t.ranking.columns.moscow} </span>
+          <span className="font-medium">{t.ranking.moscow[item.moscow.category]}</span>
+        </span>
+      </p>
+      <Formula item={item} locale={locale} t={t} />
+      {item.flags.length > 0 && (
+        <p className="flex flex-wrap gap-1">
+          {item.flags.map((f) => (
+            <SignalBadge
+              key={f}
+              signal={f === "single_account_pressure" || f === "suspicious_evidence_excluded" ? "attention" : "neutral"}
+            >
+              {t.ranking.flags[f] ?? f}
+            </SignalBadge>
+          ))}
+        </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Where the request stands in the backlog: matched with an existing item by the backlog check, or the item René
+ * created from one of its stories once the PO approved it (stories come newest first: the latest pushed one).
+ */
+/**
+ * The bug reports a feature request keeps (TU.8): its theme's bug reports came from fewer accounts than the line in
+ * strategy.yaml, so no bug request was made and they stay here as evidence, out of the RICE score. Code's counts.
+ */
+export function BugsAside({ request, t }: { request: RequestDetail; t: Dictionary }) {
+  const aside = request.bugs_aside;
+  if (!aside) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t.objects.request.bugsAside(aside.reports, aside.accounts, aside.min_accounts)}
+    </p>
+  );
+}
+
+export function RequestBacklog({ request, t }: { request: RequestDetail; t: Dictionary }) {
+  const r = t.objects.request;
+  const match = request.backlog_match;
+  const pushed = match ? undefined : request.stories.find((story) => story.plane);
+  const item = match ?? pushed?.plane;
+  if (!item) return <p className="text-sm text-muted-foreground">{r.notInBacklog}</p>;
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <p className="flex flex-wrap items-baseline gap-2">
+        <span className="text-muted-foreground">{r.inBacklog}</span>
+        <PlaneRef item={item} t={t} />
+      </p>
+      <p className="text-xs text-muted-foreground">{pushed ? r.createdHint(pushed.story_id) : r.inBacklogHint}</p>
+    </div>
+  );
+}
+
+/** The request's stories, each opening in the panel, with its status and its work item once pushed. */
+export function RequestStories({ request, t }: { request: RequestDetail; t: Dictionary }) {
+  const r = t.objects.request;
+  if (request.kind === "bug" && request.stories.length === 0) {
+    return <p className="text-sm text-muted-foreground">{r.bugNoStory}</p>;
+  }
+  if (request.stories.length === 0) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-sm text-muted-foreground">{r.noStory}</p>
+        {/* No write here: Stories opens with this request picked, the PO launches the draft there. */}
+        <Button asChild size="sm" className="w-fit">
+          <Link href={`/stories?draft=${request.id}`}>
+            <Sparkles aria-hidden />
+            {r.draft}
+          </Link>
+        </Button>
+        <p className="text-xs text-muted-foreground">{r.draftHint}</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="flex flex-col divide-y">
+      {request.stories.map((story) => (
+        <li key={story.story_id} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <PanelLink
+              to={{ kind: "story", id: story.story_id }}
+              className="rounded font-mono font-medium tabular-nums underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {t.objects.chain.story(story.story_id)}
+            </PanelLink>
+            <SignalBadge signal={STORY_SIGNAL[story.status]}>{t.stories.statusShort[story.status]}</SignalBadge>
+            {story.plane && <PlaneRef item={story.plane} t={t} className="text-xs" />}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            <AiText lang="fr">{story.title}</AiText>
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }

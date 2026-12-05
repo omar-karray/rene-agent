@@ -1,28 +1,32 @@
 "use client";
 
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ExternalLink } from "lucide-react";
-import { api } from "@/lib/api";
+import { useId, type ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatDateTime, formatEuros, formatNumber, type Locale } from "@/lib/i18n/locale";
-import type { FeedbackDetail, RankingItem } from "@/lib/product";
-import { rankingKey } from "../priorisation/use-ranking";
+import type { BacklogRef } from "@/lib/flux";
+import { useRequestDetail } from "@/lib/objects";
+import type { FeedbackDetail, RankingItem, WorkItemLink } from "@/lib/product";
+import { cn } from "@/lib/utils";
 import { AiChip, AiText, Computed } from "./ai";
-import { useFeedbackSheet } from "./feedback-sheet";
+import { SeverityBadge } from "./bug-triage";
+import { ChainBreadcrumb, requestChain, type ChainStep } from "./chain";
+import { PanelLink } from "./feedback-sheet";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
 
 /*
- * One feedback in the side sheet (T7.1), in reading order: the customer's own words first (data, neutral), then how
- * the AI read them (extraction: kind, urgency, sentiment, language, needs, key quote, the suspicious-instruction flag,
- * all violet with the run that wrote them), then where the feedback led: its theme (named by the model), the request
- * it backs (titled by the model) with that request's rank and RICE (computed by code, neutral) and its Impact level
- * (judged by the model), each a link to where it is explained. The account and the source close the sheet.
+ * One feedback, the same view wherever it opens: in the side panel, on every page (on Flux too, over the backlog
+ * column). In reading order: the chain it belongs to, the customer's own words (data, neutral), René's reading of
+ * them (extraction: a summary line put together by code from the fields, then what it is, what is asked, the key
+ * sentence; violet with the run that wrote it), where it led (its theme and its request, each opening in the panel,
+ * the request's rank or severity, the backlog items it reaches), the account, the source.
  */
 
-export const NO_SCOPE = { lens: null, capacity: null }; // the plain ranking, shared with Priorisation's cache
+export const NO_SCOPE = { lens: null, capacity: null }; // the plain ranking, shared with the Priorisation page's cache
+
+/** Flux's own links from a feedback to the backlog (comments and Intake tickets included), and how to show one. */
+export type FluxBacklog = { refs: BacklogRef[]; onShow: (workItemId: string) => void };
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -35,8 +39,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * A request's place in the ranking: its rank and RICE (code's, neutral, « calculé ») and its Impact level (the
- * model's judgment with its chip, or « fixé par la PO » once she overrode it). Shared by the feedback and the
- * request views of the sheet.
+ * model's judgment with its chip, or « fixé par la PO » once she overrode it).
  */
 export function RequestScore({ item, locale, t }: { item: RankingItem; locale: Locale; t: Dictionary }) {
   const ft = t.feedback;
@@ -65,13 +68,33 @@ export function RequestScore({ item, locale, t }: { item: RankingItem; locale: L
   );
 }
 
-export function FeedbackFacts({ feedback: f, locale, t }: { feedback: FeedbackDetail; locale: Locale; t: Dictionary }) {
+export function FeedbackFacts({
+  feedback: f,
+  backlog,
+  locale,
+  t,
+}: {
+  feedback: FeedbackDetail;
+  /** Flux's backlog links: shown as its own block, each ref showing the item in the backlog column. */
+  backlog?: FluxBacklog;
+  locale: Locale;
+  t: Dictionary;
+}) {
   const ft = t.feedback;
+  const ids = useId();
+  // The chain goes through the first theme and the first request; every one is listed under « Où il a mené ».
+  const first = f.requests[0] ?? null;
+  const request = useRequestDetail(first?.id ?? null);
+  const chain: ChainStep[] = [{ kind: "feedback", id: f.id }];
+  if (request.data) chain.push(...requestChain(request.data));
+  else if (f.themes[0]) chain.push({ kind: "theme", id: f.themes[0].id, label: f.themes[0].label });
   return (
     <div className="flex flex-col gap-7">
-      <section aria-labelledby="fb-text" className="flex flex-col gap-2">
+      <ChainBreadcrumb steps={chain} current="feedback" />
+
+      <section aria-labelledby={`${ids}-text`} className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
-          <SectionLabel id="fb-text">{ft.text}</SectionLabel>
+          <SectionLabel id={`${ids}-text`}>{ft.text}</SectionLabel>
           <span className="text-xs text-muted-foreground">
             {t.common.channels[f.channel]} · <Num>{formatDateTime(f.received_at, locale) ?? "—"}</Num>
           </span>
@@ -88,11 +111,11 @@ export function FeedbackFacts({ feedback: f, locale, t }: { feedback: FeedbackDe
         )}
       </section>
 
-      <AiReading f={f} locale={locale} t={t} />
-      <Route f={f} locale={locale} t={t} />
+      <AiReading f={f} id={`${ids}-reading`} locale={locale} t={t} />
+      <Route f={f} id={`${ids}-route`} backlog={backlog} locale={locale} t={t} />
 
-      <section aria-labelledby="fb-account" className="flex flex-col gap-2">
-        <SectionLabel id="fb-account">{ft.account}</SectionLabel>
+      <section aria-labelledby={`${ids}-account`} className="flex flex-col gap-2">
+        <SectionLabel id={`${ids}-account`}>{ft.account}</SectionLabel>
         {f.account ? (
           <div className="flex flex-col gap-2 rounded-lg border p-4">
             <p className="font-medium">
@@ -111,8 +134,8 @@ export function FeedbackFacts({ feedback: f, locale, t }: { feedback: FeedbackDe
         )}
       </section>
 
-      <section aria-labelledby="fb-source" className="flex flex-col gap-2">
-        <SectionLabel id="fb-source">{ft.source}</SectionLabel>
+      <section aria-labelledby={`${ids}-source`} className="flex flex-col gap-2">
+        <SectionLabel id={`${ids}-source`}>{ft.source}</SectionLabel>
         {f.source.url ? (
           <a
             href={f.source.url}
@@ -132,151 +155,271 @@ export function FeedbackFacts({ feedback: f, locale, t }: { feedback: FeedbackDe
   );
 }
 
-/** What extraction read in the text: the model's reading, framed in violet, with the run that wrote it. */
-function AiReading({ f, locale, t }: { f: FeedbackDetail; locale: Locale; t: Dictionary }) {
+/**
+ * What extraction read in the text: René's reading, framed in violet, with the run that wrote it. A summary line on
+ * top, put together by code from the reading's own fields (no model call), then three labelled groups: what it is,
+ * what is asked, the key sentence. Under it, what the reading is used for.
+ */
+function AiReading({ f, id, locale, t }: { f: FeedbackDetail; id: string; locale: Locale; t: Dictionary }) {
   const ft = t.feedback;
+  const r = ft.readingBlock;
   return (
-    <section aria-labelledby="fb-reading" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <SectionLabel id="fb-reading">{ft.reading}</SectionLabel>
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <SectionLabel id={id}>{ft.reading}</SectionLabel>
+          <p className="text-xs text-muted-foreground">{r.hint}</p>
+        </div>
         {f.analysed && <AiChip by={f.generated_by} showRun />}
       </div>
       {!f.analysed ? (
         <p className="text-sm text-muted-foreground">{ft.notAnalysed}</p>
       ) : (
-        <div className="flex flex-col gap-4 rounded-lg border border-ai/20 bg-ai-muted/40 p-4">
-          {f.suspicious_instruction && (
-            <div className="flex flex-col gap-1.5 rounded-md border border-warn-dot/50 bg-warn-subtle p-3">
-              <SignalBadge signal="attention" className="w-fit">
-                {t.themes.flagged}
-              </SignalBadge>
-              <p className="text-xs text-warn">{t.themes.flaggedWhy}</p>
-            </div>
-          )}
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-            <Fact label={ft.kind}>{f.kind ? ft.kinds[f.kind] : ft.unknown}</Fact>
-            <Fact label={ft.urgency}>{f.urgency ? <Num>{ft.urgencyValue(f.urgency)}</Num> : ft.unknown}</Fact>
-            <Fact label={ft.sentiment}>
-              {f.sentiment ? (
-                <>
-                  {t.themes.sentiment.sides[f.sentiment.side]}{" "}
-                  <Num className="text-muted-foreground">({formatNumber(f.sentiment.value, locale, 2)})</Num>
-                </>
+        <>
+          <div className="flex flex-col gap-4 rounded-lg border border-ai/20 bg-ai-muted/40 p-4">
+            {f.suspicious_instruction && (
+              <div className="flex flex-col gap-1.5 rounded-md border border-warn-dot/50 bg-warn-subtle p-3">
+                <SignalBadge signal="attention" className="w-fit">
+                  {t.themes.flagged}
+                </SignalBadge>
+                <p className="text-xs text-warn">{t.themes.flaggedWhy}</p>
+              </div>
+            )}
+            <p className="text-sm font-medium">{readingLine(f, t)}</p>
+            <ReadingGroup label={r.what}>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+                <Fact label={ft.kind}>{f.kind ? ft.kinds[f.kind] : ft.unknown}</Fact>
+                <Fact label={ft.urgency}>{f.urgency ? <Num>{ft.urgencyValue(f.urgency)}</Num> : ft.unknown}</Fact>
+                <Fact label={ft.sentiment}>
+                  {f.sentiment ? (
+                    <>
+                      {t.themes.sentiment.sides[f.sentiment.side]}{" "}
+                      <Num className="text-muted-foreground">({formatNumber(f.sentiment.value, locale, 2)})</Num>
+                    </>
+                  ) : (
+                    ft.unknown
+                  )}
+                </Fact>
+                <Fact label={ft.language}>{f.language ? <Num>{f.language}</Num> : ft.unknown}</Fact>
+              </dl>
+            </ReadingGroup>
+            <ReadingGroup label={r.asked}>
+              {f.needs.length > 0 ? (
+                <ul className="flex flex-col gap-1 text-sm" lang="fr">
+                  {f.needs.map((need) => (
+                    <li key={need} className="flex gap-2">
+                      <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-ai" />
+                      {need}
+                    </li>
+                  ))}
+                </ul>
               ) : (
-                ft.unknown
+                <p className="text-sm text-muted-foreground">{r.nothingAsked}</p>
               )}
-            </Fact>
-            <Fact label={ft.language}>{f.language ? <Num>{f.language}</Num> : ft.unknown}</Fact>
-          </dl>
-          {f.needs.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <p className="text-xs text-muted-foreground">{ft.needs}</p>
-              <ul className="flex flex-col gap-1 text-sm" lang="fr">
-                {f.needs.map((need) => (
-                  <li key={need} className="flex gap-2">
-                    <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-ai" />
-                    {need}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {/* The quote is the customer's words (neutral); the model only chose it. A flagged text has none shown. */}
-          {f.key_quote && !f.suspicious_instruction && (
-            <div className="flex flex-col gap-1">
-              <p className="text-xs text-muted-foreground">{ft.keyQuote}</p>
-              <blockquote className="border-l-2 border-foreground/25 pl-3 text-sm italic" lang="fr">
-                {f.key_quote}
-              </blockquote>
-            </div>
-          )}
-        </div>
+            </ReadingGroup>
+            {/* The quote is the customer's words (neutral); the model only chose it. A flagged text has none shown. */}
+            <ReadingGroup label={r.quote}>
+              {f.suspicious_instruction ? (
+                <p className="text-sm text-muted-foreground">{r.quoteFlagged}</p>
+              ) : f.key_quote ? (
+                <blockquote className="border-l-2 border-foreground/25 pl-3 text-sm italic" lang="fr">
+                  {f.key_quote}
+                </blockquote>
+              ) : (
+                <p className="text-sm text-muted-foreground">{r.noQuote}</p>
+              )}
+            </ReadingGroup>
+          </div>
+          <p className="text-xs text-muted-foreground">{r.use}</p>
+        </>
       )}
     </section>
   );
 }
 
-/** Where the feedback led: its theme and the request it backs, with that request's place in the ranking. */
-function Route({ f, locale, t }: { f: FeedbackDetail; locale: Locale; t: Dictionary }) {
-  const ft = t.feedback;
-  const sheet = useFeedbackSheet();
-  const themes = useQuery({ queryKey: ["themes"], queryFn: api.themes, enabled: f.themes.length > 0 });
-  const ranking = useQuery({
-    queryKey: rankingKey(NO_SCOPE),
-    queryFn: () => api.ranking(null, null),
-    enabled: f.requests.length > 0,
-  });
-  const ranked = new Map<number, RankingItem>(ranking.data?.items.map((item) => [item.feature_request_id, item]));
-  if (f.themes.length === 0 && f.requests.length === 0) return null;
+function ReadingGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section aria-labelledby="fb-route" className="flex flex-col gap-2">
-      <SectionLabel id="fb-route">{ft.route}</SectionLabel>
+    <div className="flex flex-col gap-1.5">
+      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * « Demande de fonctionnalité · urgence 2/3 · ton négatif — demande : Export PDF du Gantt complet »: the reading's
+ * own fields in one line, put together by code in the order of the groups below; a field left empty is left out.
+ */
+export function readingLine(f: FeedbackDetail, t: Dictionary): string {
+  const r = t.feedback.readingBlock;
+  const facts = [
+    f.kind ? t.feedback.kinds[f.kind] : null,
+    f.urgency ? r.urgency(f.urgency) : null,
+    f.sentiment ? r.tone(t.themes.sentiment.sides[f.sentiment.side]) : null,
+  ].filter((part): part is string => part !== null);
+  const [need, ...more] = f.needs;
+  const asks = need ? r.asks(need, more.length) : null;
+  return [facts.join(" · "), asks].filter(Boolean).join(" — ") || r.empty;
+}
+
+const LINK =
+  "w-fit rounded text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/**
+ * Where the feedback led: its themes and the requests it backs (each opening in the panel), each request with its
+ * rank or its severity, then the backlog items it reaches. On Flux, the feed's own links (comments and Intake tickets
+ * included) show the item in the backlog column; elsewhere, each request says its matched item and its pushed stories.
+ */
+function Route({
+  f,
+  id,
+  backlog,
+  locale,
+  t,
+}: {
+  f: FeedbackDetail;
+  id: string;
+  backlog: FluxBacklog | undefined;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  const ft = t.feedback;
+  if (f.themes.length === 0 && f.requests.length === 0 && !backlog) return null;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <SectionLabel id={id}>{ft.route}</SectionLabel>
       <ul className="flex flex-col divide-y rounded-lg border">
-        {f.themes.map((link) => {
-          const theme = themes.data?.find((x) => x.id === link.id);
-          return (
-            <li key={`t${link.id}`} className="flex items-start justify-between gap-3 p-3">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">{ft.theme}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    sheet?.open({
-                      kind: "list",
-                      title: link.label,
-                      description: theme?.user_problem,
-                      filter: { theme: link.id },
-                      quotes: theme?.quotes,
-                      by: theme?.generated_by,
-                    })
-                  }
-                  aria-label={ft.openTheme(link.label)}
-                  className="w-fit rounded text-left text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <AiText lang="fr">{link.label}</AiText>
-                </button>
-              </div>
-              {theme && <AiChip by={theme.generated_by} className="mt-4" />}
-            </li>
-          );
-        })}
-        {f.requests.map((request) => {
-          const item = ranked.get(request.id);
-          return (
-            <li key={`r${request.id}`} className="flex flex-col gap-2 p-3">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">{ft.request}</span>
-                {/* The request opens one level down in this same sheet, « Revenir » comes back here. */}
-                <button
-                  type="button"
-                  onClick={() => sheet?.push({ kind: "request", id: request.id })}
-                  aria-label={ft.openRequest(request.title)}
-                  className="w-fit rounded text-left text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <AiText lang="fr">{request.title}</AiText>
-                </button>
-              </div>
-              {request.kind === "bug" ? (
-                <p className="text-xs text-muted-foreground">{ft.bugApart}</p>
-              ) : item ? (
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <RequestScore item={item} locale={locale} t={t} />
-                  <Link
-                    href={`/priorisation?request=${request.id}`}
-                    aria-label={ft.openWhyLabel(request.title)}
-                    className="inline-flex items-center gap-1 rounded text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    {ft.openWhy}
-                    <ArrowUpRight className="size-3.5" aria-hidden />
-                  </Link>
-                </div>
-              ) : ranking.isSuccess ? (
-                <p className="text-xs text-muted-foreground">{ft.notRanked}</p>
-              ) : null}
-            </li>
-          );
-        })}
+        {f.themes.map((link) => (
+          <li key={`t${link.id}`} className="flex flex-col gap-0.5 p-3">
+            <span className="text-xs text-muted-foreground">{ft.theme}</span>
+            <PanelLink to={{ kind: "theme", id: link.id }} aria-label={t.objects.panel.openTheme(link.label)} className={LINK}>
+              <AiText lang="fr">{link.label}</AiText>
+            </PanelLink>
+          </li>
+        ))}
+        {f.requests.map((request) => (
+          <RequestRoute key={`r${request.id}`} id={request.id} title={request.title} withBacklog={!backlog} locale={locale} t={t} />
+        ))}
+        {backlog && <FluxBacklogRefs backlog={backlog} t={t} />}
       </ul>
     </section>
+  );
+}
+
+function RequestRoute({
+  id,
+  title,
+  withBacklog,
+  locale,
+  t,
+}: {
+  id: number;
+  title: string;
+  withBacklog: boolean;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  const ft = t.feedback;
+  const detail = useRequestDetail(id);
+  const priority = detail.data?.priority;
+  const pushed = detail.data?.stories.filter((s) => s.plane !== null) ?? [];
+  return (
+    <li className="flex flex-col gap-2 p-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-xs text-muted-foreground">{ft.request}</span>
+        <PanelLink to={{ kind: "request", id }} aria-label={t.objects.panel.openRequest(title)} className={LINK}>
+          <AiText lang="fr">{title}</AiText>
+        </PanelLink>
+      </div>
+      {priority?.state === "triaged" ? (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <SeverityBadge bug={priority.triage} t={t} />
+          {ft.bugApart}
+        </p>
+      ) : priority?.state === "ranked" ? (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <RequestScore item={priority.item} locale={locale} t={t} />
+          <PanelLink to={{ kind: "request", id, focus: "why" }} aria-label={ft.openWhyLabel(title)} className={LINK}>
+            {ft.openWhy}
+          </PanelLink>
+        </div>
+      ) : priority?.state === "unranked" ? (
+        <p className="text-xs text-muted-foreground">{t.objects.request.unranked[priority.reason]}</p>
+      ) : null}
+      {withBacklog && (detail.data?.backlog_match || pushed.length > 0) && (
+        <div className="flex flex-col gap-1 text-xs">
+          <span className="text-muted-foreground">{ft.backlog}</span>
+          <ul className="flex flex-col gap-1">
+            {detail.data?.backlog_match && (
+              <li className="flex flex-wrap items-baseline gap-x-2">
+                <PlaneRef item={detail.data.backlog_match} t={t} />
+                <span className="text-muted-foreground">{ft.via.request}</span>
+              </li>
+            )}
+            {pushed.map((s) => (
+              <li key={s.story_id} className="flex flex-wrap items-baseline gap-x-2">
+                {s.plane && <PlaneRef item={s.plane} t={t} />}
+                <span className="text-muted-foreground">{ft.via.story}</span>
+                <PanelLink to={{ kind: "story", id: s.story_id }} className="rounded font-mono underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+                  {t.objects.chain.story(s.story_id)}
+                </PanelLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** A work item's reference, linked to its page in Plane once known. */
+export function PlaneRef({ item, t, className }: { item: WorkItemLink; t: Dictionary; className?: string }) {
+  const label = item.ref ?? t.objects.chain.planeUnknown;
+  if (!item.url) return <Num className={className}>{label}</Num>;
+  return (
+    <a
+      href={item.url}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={t.objects.chain.planeOpen(label)}
+      className={cn(
+        "inline-flex items-center gap-1 rounded font-mono tabular-nums underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
+        className,
+      )}
+    >
+      {label}
+      <ExternalLink className="size-3" aria-hidden />
+    </a>
+  );
+}
+
+/** Flux's backlog links: each ref shows its item in the backlog column, with why the feedback leads there. */
+function FluxBacklogRefs({ backlog, t }: { backlog: FluxBacklog; t: Dictionary }) {
+  const ft = t.feedback;
+  return (
+    <li className="flex flex-col gap-1 p-3 text-sm">
+      <span className="text-xs text-muted-foreground">{ft.backlog}</span>
+      {backlog.refs.length === 0 ? (
+        <span className="text-muted-foreground">{ft.noBacklogRef}</span>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {backlog.refs.map((ref) => (
+            <li key={ref.id} className="flex flex-wrap items-baseline gap-x-2">
+              <button
+                type="button"
+                onClick={() => backlog.onShow(ref.id)}
+                aria-label={ft.showInBacklog(ref.ref ?? ft.unknownRef)}
+                title={ft.showInBacklog(ref.ref ?? ft.unknownRef)}
+                className="rounded font-mono text-xs underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {ref.ref ?? ft.unknownRef}
+              </button>
+              {ref.title && <span className="min-w-0 truncate">{ref.title}</span>}
+              <span className="text-xs text-muted-foreground">{ref.via.map((v) => ft.via[v]).join(" · ")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }

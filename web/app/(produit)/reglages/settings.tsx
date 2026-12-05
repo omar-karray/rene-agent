@@ -45,7 +45,7 @@ export function Settings() {
   const t = DICTIONARIES[locale];
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title={t.screens.reglages.label} subtitle={t.settings.subtitle} />
+      <PageHeader title={t.screens.reglages.title} subtitle={t.screens.reglages.subtitle} />
       <ModelSection locale={locale} t={t} />
       <StorageSection locale={locale} t={t} />
       <HealthSection t={t} />

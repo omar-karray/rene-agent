@@ -11,7 +11,7 @@ import { QueryError } from "../_components/status";
 import { CallsPanel } from "./calls-panel";
 import { duration, highlights, runState } from "./run-format";
 
-/** A run (and a node) to open on arrival: `/console/runs?run=61&node=extract` (`runHref`). */
+/** A run (and a node) to open on arrival: `/console/runs?run=61&node=read_feedback` (`runHref`). */
 export type LinkedRun = { run: number; node: string | null };
 
 function StepsTable({ runId, steps, openNode }: { runId: number; steps: StepStats[]; openNode: string | null }) {

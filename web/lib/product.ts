@@ -1,6 +1,6 @@
 /**
  * Types of the product read and write endpoints (T7.0), as copilot-api answers them:
- * `/themes`, `/features` (app/catalog_routes.py), `/triage` (app/triage_routes.py, TT.4), `/feedback`
+ * `/themes`, `/requests` (app/catalog_routes.py), `/triage` (app/triage_routes.py, TT.4), `/feedback`
  * (app/feedback_routes.py) and `/insights/summary` (app/insights_routes.py, T7.1), `/prioritize` (T5.3),
  * `/stories` (app/stories_routes.py).
  * The closed vocabularies are listed once here so the dictionaries (lib/i18n) can be typed against them.
@@ -14,11 +14,11 @@ export type Segment = (typeof SEGMENTS)[number];
 export type RequestKind = "feature" | "bug";
 export type RequestStatus = "new" | "matched" | "in_backlog";
 
-// ── Provenance (app/provenance.py): who wrote a text, for the « IA » chip ─────────────────────────────
+// ── Provenance (app/provenance.py): who wrote a text, for the « René » chip ─────────────────────────────
 
 /**
  * The run that wrote a text: its provider and model as the run recorded them, when it ended, and the prompt files
- * (`"name_theme"`, or a stored ref such as `"invest_critic v2"`). Null on a view: not knowable, the chip says « IA »
+ * (`"name_themes"`, or a stored ref such as `"invest_critic v2"`). Null on a view: not knowable, the chip says « René »
  * alone. `run_id` and `at` are null when the model is known but not the exact run (a frozen demo clock).
  */
 export type GeneratedBy = {
@@ -29,9 +29,10 @@ export type GeneratedBy = {
   prompts: string[];
 };
 
-// ── Themes and feature requests ─────────────────────────────────────────────────────────────────────
+// ── Themes and requests ─────────────────────────────────────────────────────────────────────────────
 
-export type FeatureLink = {
+/** A request as a theme lists it (`Theme.requests`). */
+export type RequestSummary = {
   id: number;
   title: string;
   kind: RequestKind;
@@ -57,15 +58,21 @@ export type Theme = {
   trend: { recent: number; previous: number; spike: boolean; weeks: number[] };
   /** Members per side of the scoring's neutral band; the four counts sum to `size`. */
   sentiment: Record<SentimentSide | "unknown", number>;
-  feature_request: FeatureLink | null;
+  /** At most one per kind, the feature request first (TU.8): a theme's asks, and its bug reports from enough accounts. */
+  requests: RequestSummary[];
   quotes: Quote[];
   /** Members flagged as instructions to an AI (TT.2, signal #7): whole text, counted in `size`, never scored. */
   flagged: Quote[];
-  /** The run that named it: label, summary and user problem (`name_theme`). */
+  /** The run that named it: label, summary and user problem (`name_themes`). */
   generated_by?: GeneratedBy | null;
 };
 
-export type Feature = {
+/** A theme's request of one kind, when it has one (TU.8: at most one feature and one bug request per theme). */
+export function themeRequest(theme: Pick<Theme, "requests">, kind: RequestKind): RequestSummary | undefined {
+  return theme.requests.find((r) => r.kind === kind);
+}
+
+export type CustomerRequest = {
   id: number;
   title: string;
   description: string;
@@ -73,6 +80,11 @@ export type Feature = {
   status: RequestStatus;
   theme_id: number | null;
   evidence_count: number;
+  /** Distinct accounts behind its evidence, counted by the API (TU.7). */
+  accounts: number;
+  /** Bug reports among its evidence and their distinct accounts (TU.8): a feature request's are set aside from RICE. */
+  bug_reports: number;
+  bug_accounts: number;
   matched_ref: string | null;
   generated_by?: GeneratedBy | null;
 };
@@ -113,16 +125,16 @@ export type FeedbackDetail = Omit<FeedbackItem, "quote"> & {
   /** The needs extraction read in it, as the model worded them; [] when not analysed. */
   needs: string[];
   analysed: boolean;
-  /** The extraction run (`extract_feedback`): kind, urgency, sentiment, key quote, needs and the flag are its reading. */
+  /** The extraction run (`read_feedback`): kind, urgency, sentiment, key quote, needs and the flag are its reading. */
   generated_by: GeneratedBy | null;
 };
 
-/** `GET /insights/summary`: the top of Insights, and « À regarder » in the API's order. */
+/** `GET /insights/summary`: the Tableau de bord tiles (TU.7; `watch` is no longer shown). */
 export type WatchItem = {
   kind: "spike" | "bug";
   label: string;
   theme_id: number | null;
-  feature_request_id: number | null;
+  request_id: number | null;
   severity: Severity | null;
   recent: number;
   previous: number;
@@ -148,10 +160,10 @@ export type Severity = (typeof SEVERITIES)[number];
 
 /**
  * `GET /triage`: one bug request, most severe first. Computed by the API on the demo clock; both screens join it by
- * `feature_request_id` and never compute a severity themselves.
+ * `request_id` and never compute a severity themselves.
  */
 export type BugTriage = {
-  feature_request_id: number;
+  request_id: number;
   title: string;
   theme_id: number | null;
   severity: Severity;
@@ -184,7 +196,7 @@ export type Overrides = {
 
 export type RankingItem = {
   rank: number;
-  feature_request_id: number;
+  request_id: number;
   title: string;
   matched_ref: string | null;
   reach: { value: number; accounts: number; by_segment: Partial<Record<Segment, number>>; weighted: boolean };
@@ -218,7 +230,61 @@ export type RankingItem = {
   generated_by?: GeneratedBy | null;
 };
 
-export type NotRanked = { feature_request_id: number; title: string; reason: string };
+export type NotRanked = { request_id: number; title: string; reason: string };
+
+// ── One request, as its page reads it (TU.3, app/request_routes.py, app/evidence_routes.py) ─────────
+
+/** A Plane work item: Plane's id, the reference the PO reads (CAD-12) and its page; both null until known. */
+export type WorkItemLink = { id: string; ref: string | null; url: string | null };
+
+/** Why a feature has no rank: the ranking's reasons, plus `no_evidence` (not even a candidate). */
+export type UnrankedReason = "not_assessed" | "no_scorable_evidence" | "no_evidence";
+
+/**
+ * A request's priority, one of three by kind, never two: a feature ranked (its item exactly as `GET /prioritize`
+ * shows it under the same lens), a feature not ranked and why, or a bug triaged (exactly as `GET /triage`).
+ */
+export type RequestPriority =
+  | { state: "ranked"; lens: string | null; out_of: number; item: RankingItem }
+  | { state: "unranked"; reason: UnrankedReason }
+  | { state: "triaged"; triage: BugTriage };
+
+export type StoryLink = { story_id: number; title: string; status: StoryStatus; plane: WorkItemLink | null };
+
+/** `GET /requests/{id}[?lens=]`: the request's row in `GET /requests` with its neighbours in the chain. */
+export type RequestDetail = CustomerRequest & {
+  theme: { id: number; label: string } | null;
+  backlog_match: WorkItemLink | null;
+  priority: RequestPriority;
+  /** Newest first. */
+  stories: StoryLink[];
+  /**
+   * A feature request's bug reports, too few accounts for a bug request of their own (`min_accounts`, the PO's line
+   * in strategy.yaml): kept as evidence, set aside from RICE (TU.8). Null for a bug request or when there are none.
+   */
+  bugs_aside?: { reports: number; accounts: number; min_accounts: number } | null;
+};
+
+/** One evidence row: the quote stored when the feedback became evidence; null when flagged (read it in the sheet). */
+export type EvidenceItem = {
+  feedback_id: number;
+  quote: string | null;
+  channel: Channel;
+  received_at: string;
+  kind: FeedbackKind | null;
+  account: { id: string; name: string; segment: Segment } | null;
+  internal_author: boolean;
+  suspicious_instruction: boolean;
+};
+
+/** `GET /requests/{id}/evidence?offset=&limit=`: one page, newest first, with the total. */
+export type EvidencePage = {
+  request_id: number;
+  items: EvidenceItem[];
+  total: number;
+  offset: number;
+  limit: number;
+};
 
 /** One committed category against its cumulative ceiling (Must ≤ 60 %, Must + Should ≤ 80 %, all ≤ 100 %). */
 export type MoscowBudget = { category: Moscow; points: number; committed_cumulative: number; limit: number };
@@ -241,16 +307,16 @@ export type Ranking = {
 };
 
 /**
- * The Priorisation screen's progress steps, in the PO's words (`ranking.progress.steps`), each with the `prioritize`
- * graph nodes it covers (api/app/graphs/prioritize.py), in graph order. `score` turns the model's Impact judgments
+ * The Priorisation page's progress steps, in the PO's words (`ranking.progress.steps`), each with the `prioritize`
+ * graph nodes it covers (api/app/graphs/prioritize.py), in graph order. `score_rice` turns the model's Impact judgments
  * into RICE in code: for the PO it is the end of the impact assessment, so it shares that step.
  */
 export const PRIORITIZE_STEPS = [
-  { id: "collect", nodes: ["collect_candidates", "select_evidence"] },
-  { id: "impact", nodes: ["llm_assess", "score"] },
+  { id: "collect", nodes: ["load_requests", "select_evidence"] },
+  { id: "impact", nodes: ["assess_impact", "score_rice"] },
   { id: "moscow", nodes: ["propose_moscow"] },
-  { id: "ranking", nodes: ["moscow"] },
-  { id: "explain", nodes: ["explain"] },
+  { id: "ranking", nodes: ["rank_requests"] },
+  { id: "explain", nodes: ["explain_ranks"] },
   { id: "save", nodes: ["save_scores"] },
 ] as const;
 export type PrioritizeStep = (typeof PRIORITIZE_STEPS)[number]["id"];
@@ -258,7 +324,7 @@ export type PrioritizeStep = (typeof PRIORITIZE_STEPS)[number]["id"];
 /** `GET /prioritize/run`: the last prioritize run of the API process, so a reloaded page can follow it again. */
 export type RunStatus = { run_id: number | null; running: boolean };
 
-/** `PATCH /features/{id}/score`: any subset; `null` clears the PO's value for that field. */
+/** `PATCH /requests/{id}/score`: any subset; `null` clears the PO's value for that field. */
 export type ScorePatch = Partial<Overrides>;
 
 // ── Stories (T6.4) ──────────────────────────────────────────────────────────────────────────────────
@@ -334,7 +400,7 @@ export type Estimate = {
 /** `GET /stories?status=`: a light row, newest first. `invest_passed` null: no verdict. */
 export type StoryListItem = {
   story_id: number;
-  feature_request_id: number;
+  request_id: number;
   title: string;
   status: StoryStatus;
   waiting: boolean;
@@ -348,7 +414,7 @@ export type StoryListItem = {
  */
 export type StoryView = {
   story_id: number;
-  feature_request_id: number;
+  request_id: number;
   status: StoryStatus;
   waiting: boolean;
   story: UserStory;
@@ -357,6 +423,9 @@ export type StoryView = {
   estimate: Estimate | null;
   estimate_failure: string | null;
   plane_issue_id: string | null;
+  /** Its work item's reference (CAD-185) and page; null when not pushed, or Plane cannot be read now. */
+  plane_ref?: string | null;
+  plane_url?: string | null;
   /** The run that drafted the current text, with the draft, revise, INVEST and estimate prompts. */
   generated_by?: GeneratedBy | null;
 };
@@ -365,7 +434,7 @@ export type StoryView = {
  * `POST /stories/draft` and `/stories/{id}/resume`: the view without the request id (the caller knows it), with the
  * run, and Plane's readable ref and the export key after an approval (`GET /stories/{id}` has neither).
  */
-export type StoryOutcome = Omit<StoryView, "feature_request_id"> & {
+export type StoryOutcome = Omit<StoryView, "request_id"> & {
   run_id: number;
   thread_id: string;
   plane_ref: string | null;
@@ -373,10 +442,10 @@ export type StoryOutcome = Omit<StoryView, "feature_request_id"> & {
 };
 
 /** The view an outcome stands for, once the request id it was drafted for is known. */
-export function outcomeView(outcome: StoryOutcome, featureRequestId: number): StoryView {
+export function outcomeView(outcome: StoryOutcome, requestId: number): StoryView {
   return {
     story_id: outcome.story_id,
-    feature_request_id: featureRequestId,
+    request_id: requestId,
     status: outcome.status,
     waiting: outcome.waiting,
     story: outcome.story,
@@ -385,6 +454,8 @@ export function outcomeView(outcome: StoryOutcome, featureRequestId: number): St
     estimate: outcome.estimate ?? null,
     estimate_failure: outcome.estimate_failure ?? null,
     plane_issue_id: outcome.plane_issue_id,
+    plane_ref: outcome.plane_ref,
+    plane_url: outcome.plane_url ?? null,
     generated_by: outcome.generated_by ?? null,
   };
 }

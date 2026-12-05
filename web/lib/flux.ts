@@ -84,7 +84,7 @@ function feedQuery(filters: FeedFilters, cursor: string | null): string {
 
 // ── GET /backlog ────────────────────────────────────────────────────────────────────────────────────
 
-/** The backlog check's judgement of a work item against a request (prompts/match_backlog.md v2). */
+/** The backlog check's judgement of a work item against a request (prompts/match_to_backlog.md v2). */
 export type MatchRelation = "meme_besoin" | "couvre" | "partiel" | "voisin" | "different";
 export type StateGroup = "backlog" | "unstarted" | "started" | "completed" | "cancelled";
 

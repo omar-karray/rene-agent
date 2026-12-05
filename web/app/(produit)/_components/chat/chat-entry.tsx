@@ -7,6 +7,7 @@ import {
   Check,
   ChevronRight,
   Copy,
+  FileSearch,
   FileText,
   HelpCircle,
   Layers,
@@ -30,11 +31,12 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   search_feedback: Search,
   get_themes: Layers,
   get_ranking: ListOrdered,
-  explain_item: HelpCircle,
+  get_object: FileSearch,
+  explain_item: HelpCircle, // replaced by get_object (ADR-054): kept for the chips of older conversations
   get_bug_triage: Bug,
   draft_story: FileText,
 };
-const REF_ORDER: readonly RefType[] = ["feedback", "theme", "request", "story"];
+const REF_ORDER: readonly RefType[] = ["feedback", "theme", "request", "story", "backlog", "account", "wiki", "doc"];
 const ANSWER_PROMPTS = ["assistant_system", "assistant_answer"]; // api/app/graphs/assistant.py
 
 function refsOf(summary: ToolSummary | null): Ref[] {
@@ -124,6 +126,11 @@ function ToolChip({ entry, locale }: { entry: Extract<ChatEntry, { kind: "tool" 
         >
           {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
           <span className="font-medium">{label}</span>
+          {entry.auto && (
+            <span title={t.chat.foundByReneHint} className="rounded border px-1 text-[10px] text-muted-foreground">
+              {t.chat.foundByRene}
+            </span>
+          )}
           <span className={cn("ml-auto text-muted-foreground", entry.error && "text-warn")}>
             {running
               ? t.chat.toolRunning

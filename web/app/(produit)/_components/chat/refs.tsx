@@ -6,18 +6,30 @@ import { useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useT } from "@/components/locale";
-import { parseRefHref, refKey, type Ref } from "@/lib/assistant";
+import { parseRefHref, REF_HREF, refKey, type Ref, type RefType } from "@/lib/assistant";
+import type { BacklogView } from "@/lib/flux";
 import type { Theme } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { themeView, useRefTitle } from "../catalog";
+import { themeView, useBacklogItem, useRefTitle } from "../catalog";
 import { useFeedbackSheet } from "../feedback-sheet";
 import { RequestTag } from "../request-detail";
 import { useChat } from "./chat-context";
 
 /**
+ * The refs that lead somewhere today. An account, a wiki or a docs section is named by the grammar (ADR-054) but has
+ * no page yet (lanes B2, B3): its chip is a plain label until then.
+ */
+const OPENABLE: ReadonlySet<RefType> = new Set<RefType>(["feedback", "request", "theme", "story", "backlog"]);
+
+export function opens(ref: Ref): boolean {
+  return OPENABLE.has(ref.type);
+}
+
+/**
  * Where a ref leads, without leaving the PO's flow: a feedback, a request and a theme open in the side sheet, beside
- * René's window (which stays where it is); a story opens the editor. On a phone the window is a bottom sheet over
- * the page: it steps down to its pill first, so what opens is seen.
+ * René's window (which stays where it is); a story opens the editor; a backlog item opens in Plane, in a new tab (Flux
+ * when the snapshot does not hold it). On a phone the window is a bottom sheet over the page: it steps down to its
+ * pill first, so what opens is seen.
  */
 export function useOpenRef(): (ref: Ref) => void {
   const sheet = useFeedbackSheet();
@@ -28,6 +40,12 @@ export function useOpenRef(): (ref: Ref) => void {
   // Stable while the panel streams: the answer's links are not redrawn on every token.
   return useCallback(
     (ref: Ref) => {
+      if (!opens(ref)) return;
+      if (ref.type === "backlog") {
+        const item = queryClient.getQueryData<BacklogView>(["backlog"])?.items.find((i) => i.sequence_id === ref.id);
+        if (item) return void window.open(item.url, "_blank", "noopener,noreferrer");
+        return router.push("/flux");
+      }
       yieldToPage?.();
       if (ref.type === "feedback") return sheet?.openFeedback(ref.id);
       if (ref.type === "request") return sheet?.open({ kind: "request", id: ref.id });
@@ -46,12 +64,14 @@ export function useOpenRef(): (ref: Ref) => void {
 
 /**
  * One ref as a chip: « #101 » for a feedback; a request as its title with a neutral « Demande » tag and its number
- * (the title from `GET /features`, never the model's words); a theme by its name when known.
+ * (the title from `GET /requests`, never the model's words); a theme by its name when known; a backlog item by its
+ * Plane reference (CAD-17, from `GET /backlog`). A ref with nowhere to go yet is a plain label.
  */
 export function RefChip({ value }: { value: Ref }) {
   const t = useT();
   const openRef = useOpenRef();
   const title = useRefTitle(value);
+  const item = useBacklogItem(value);
   const label =
     value.type === "request" ? (
       <>
@@ -67,9 +87,21 @@ export function RefChip({ value }: { value: Ref }) {
       <span className="min-w-0 truncate font-sans" lang="fr">
         {t.chat.contextItem.theme(value.id, title)}
       </span>
+    ) : item ? (
+      item.ref
     ) : (
       t.chat.refs[value.type](value.id)
     );
+  if (!opens(value)) {
+    return (
+      <span
+        title={t.chat.refTitles[value.type](value.id)}
+        className="inline-flex max-w-full items-center gap-1 rounded border bg-muted/50 px-1 font-mono text-xs tabular-nums text-muted-foreground"
+      >
+        {label}
+      </span>
+    );
+  }
   return (
     <button
       type="button"
@@ -114,7 +146,6 @@ function RequestLink({ value, fallback, onOpen }: { value: Ref; fallback: ReactN
   );
 }
 
-const REF_HREF = /^(fb|request|theme|story):\d+$/;
 /** Only ref targets survive: any other URL becomes empty, and its link is drawn as plain text. */
 const keepRefs = (url: string) => (REF_HREF.test(url) ? url : "");
 
@@ -130,7 +161,7 @@ export function AnswerMarkdown({ text, allowed }: { text: string; allowed: reado
     () => ({
       a: ({ href, children }: { href?: string; children?: ReactNode }) => {
         const ref = parseRefHref(href);
-        if (ref === null || !keys.has(refKey(ref))) return <>{children}</>;
+        if (ref === null || !keys.has(refKey(ref)) || !opens(ref)) return <>{children}</>;
         if (ref.type === "request") return <RequestLink value={ref} fallback={children} onOpen={() => openRef(ref)} />;
         return (
           <button

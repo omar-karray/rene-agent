@@ -13,6 +13,7 @@ import {
 import { useT } from "@/components/locale";
 import { NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
 import { cn } from "@/lib/utils";
+import { useFeedbackSheet, usePanelPage, type PanelPage } from "../_components/feedback-sheet";
 import { BacklogColumn } from "./backlog-column";
 import { Divider } from "./divider";
 import { FeedColumn } from "./feed-column";
@@ -21,11 +22,13 @@ import { useMediaQuery, useWorkspaceLayout, WIDE_QUERY, type PaneId } from "./wo
 /*
  * Flux (T7.6): « ce que disent les clients → ce qui est dans le backlog », on one screen. Left, every feedback
  * (GET /feed); right, the Plane backlog, read-only (GET /backlog). The two sides answer each other:
- * - a feedback chosen on the left expands inline and lights the work items it leads to on the right (the first
- *   scrolled into view; on a folded backlog, its rail counts them);
+ * - a feedback chosen on the left opens in the side panel, over the backlog column (`?feedback=`, the same view as on
+ *   every page, with Flux's own backlog links: « CAD-185 » there closes the panel and shows the item); its row stays
+ *   selected and lights the work items it leads to on the right (the first scrolled into view; on a folded backlog,
+ *   its rail counts them), so closing the panel shows where it led;
  * - a work item chosen on the right keeps only the feedback behind it on the left, under a dismissible chip (a
  *   folded feed unfolds to show the result).
- * Esc clears the chosen feedback, then the work-item filter.
+ * Esc closes the panel, then clears the chosen feedback, then the work-item filter.
  *
  * Layout (globals.css, « Flux workspace »):
  * - ≥ 1100 px, a two-pane workspace that fills the viewport: the document never scrolls, each pane does. A divider
@@ -33,7 +36,6 @@ import { useMediaQuery, useWorkspaceLayout, WIDE_QUERY, type PaneId } from "./wo
  * - 768–1099 px, the same full-height frame with one pane at a time under tabs.
  * - < 768 px (phones), tabs too, but the page scrolls as usual: one scroll for the thumb, the browser's bars can
  *   collapse, and the pane header sticks under the top bar.
- * The global feedback sheet is not used here: it would cover the Plane column.
  */
 
 type Tab = "feed" | "backlog";
@@ -65,6 +67,11 @@ export function FluxScreen() {
   const frame = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState<FeedFilters>(NO_FILTERS);
   const [selected, setSelected] = useState<FeedItem | null>(null);
+  const sheet = useFeedbackSheet();
+  // The row of the feedback the panel shows (back and forward included), else the last one opened (the panel closed).
+  const shownId = sheet?.view?.kind === "feedback" ? sheet.view.id : null;
+  const selectedId = shownId ?? selected?.id ?? null;
+  const current = selected?.id === selectedId ? selected : null;
   const [tab, setTab] = useState<Tab>("feed");
   const [scroll, setScroll] = useState<ScrollRequest | null>(null);
 
@@ -76,7 +83,7 @@ export function FluxScreen() {
   const collapsed = wide ? layout.collapsed : null;
   const split = preview ?? layout.split;
 
-  const highlighted = useMemo(() => new Set(selected?.backlog_refs.map((r) => r.id) ?? []), [selected]);
+  const highlighted = useMemo(() => new Set(current?.backlog_refs.map((r) => r.id) ?? []), [current]);
 
   const scrollTo = useCallback((id: string) => setScroll((s) => ({ id, n: (s?.n ?? 0) + 1 })), []);
 
@@ -96,13 +103,14 @@ export function FluxScreen() {
     [reveal],
   );
 
-  const selectFeedback = useCallback(
-    (item: FeedItem | null) => {
+  const openFeedback = useCallback(
+    (item: FeedItem) => {
       setSelected(item);
-      const first = item?.backlog_refs[0];
+      const first = item.backlog_refs[0];
       if (first) scrollTo(first.id);
+      sheet?.open({ kind: "feedback", id: item.id });
     },
-    [scrollTo],
+    [scrollTo, sheet],
   );
 
   const selectBacklogItem = useCallback(
@@ -123,6 +131,16 @@ export function FluxScreen() {
     },
     [scrollTo, revealPane],
   );
+
+  // The panel shows the feed's own backlog links for the feedback opened from its row (comments and Intake tickets
+  // included); « Voir dans le backlog » there closes the panel and shows the item.
+  const panelPage = useMemo<PanelPage>(
+    () => ({
+      feedbackBacklog: (id) => (current?.id === id ? { refs: current.backlog_refs, onShow: showInBacklog } : undefined),
+    }),
+    [current, showInBacklog],
+  );
+  usePanelPage(panelPage);
 
   // `[` folds or unfolds the feed, `]` the backlog: wide screens only, never while typing or with a modifier.
   useEffect(() => {
@@ -164,8 +182,8 @@ export function FluxScreen() {
     <div ref={root} className="flex flex-col gap-4 md:min-h-0 md:flex-1" onKeyDown={onKeyDown}>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="text-xl font-semibold tracking-tight">{t.flux.title}</h1>
-          <p className="max-w-4xl text-sm text-muted-foreground">{t.flux.subtitle}</p>
+          <h1 className="text-xl font-semibold tracking-tight">{t.screens.flux.title}</h1>
+          <p className="max-w-4xl text-sm text-muted-foreground">{t.screens.flux.subtitle}</p>
         </div>
         <div
           role="tablist"
@@ -216,9 +234,8 @@ export function FluxScreen() {
             id={FEED_ID}
             filters={filters}
             onFilters={setFilters}
-            selectedId={selected?.id ?? null}
-            onSelect={selectFeedback}
-            onShowInBacklog={showInBacklog}
+            selectedId={selectedId}
+            onSelect={openFeedback}
             collapsible={wide}
             collapsed={collapsed === "feed"}
             onToggle={() => togglePane("feed")}
