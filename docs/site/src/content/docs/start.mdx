@@ -48,7 +48,7 @@ Three verbs, three blocks, a human at the end of the chain.
 ```mermaid
 flowchart TD
   accTitle: The path of a customer feedback item
-  accDescr: Three channels feed the three blocks: e-mails from Mailpit, tickets from Plane Intake, comments from Plane and the app. Understand finds themes, trends and cited evidence; Prioritize ranks with RICE and MoSCoW, computed by the code; Formalize writes user stories with Gherkin criteria. The PO edits, approves or rejects; only then is a work item created in the Plane backlog, linked to its evidence.
+  accDescr: Three channels feed the three blocks: e-mails from Mailpit, tickets from Plane Intake, comments from Plane and the app. Understand finds themes, trends and cited evidence; Prioritize ranks with RICE and MoSCoW, computed by the code; Formalize writes user stories with Gherkin criteria. The PO edits, approves or rejects; only then is a backlog item created in Plane, linked to its evidence.
   subgraph channels [Channels]
     mail[E-mails<br/>Mailpit]
     tickets[Tickets<br/>Plane Intake]
@@ -64,7 +64,7 @@ flowchart TD
   subgraph human [Nothing in Plane without the PO]
     direction LR
     po[The PO reviews<br/>edits, approves or rejects]
-    plane[Plane backlog<br/>work item created, linked to its evidence]
+    plane[Plane backlog<br/>backlog item created, linked to its evidence]
     po --> plane
   end
   channels --> blocks --> human
@@ -121,8 +121,8 @@ tells the path in phases, the measured iterations, the dead ends and what is sti
 | [The Cadenza dataset](/foundations/dataset/) | Generated; human review of every text in progress |
 | [Spikes and measurements](/foundations/spikes/) | Done; the free-agent baseline is measured on [Evaluations](/foundations/evaluations/#a-free-agent-measured-the-baseline) |
 | [Understand](/product/understand/) | Partly: collection, extraction, themes (stable as new feedback arrives), rising themes, feature requests, backlog matching and bug triage by severity built and measured; tracking how long a bug stays open coming |
-| [Prioritize](/product/prioritize/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; the full screen coming |
-| [Formalize](/product/formalize/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; the full review screen coming |
+| [Prioritize](/product/prioritize/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; on screen in Priorisation (*Prioritization*), every request listed in Demandes (*Requests*), with a page per request; a deeper interface pass coming |
+| [Formalize](/product/formalize/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; reviewed on the Stories page, linked to its request and to Plane; a deeper interface pass coming |
 | [The Flux page](/product/flux/) | Built: every feedback item beside the Plane backlog, the links between them shown; the Plane link format to confirm by one click |
 | [Assistant](/product/assistant/) | Built: the chat window on every screen, docked or floating, six tools, answers checked by code, live-proven on the local model |
 | [Trust and security](/product/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |

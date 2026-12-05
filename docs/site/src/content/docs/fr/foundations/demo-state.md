@@ -40,9 +40,12 @@ se déclencher sur l'état restauré.
 3. **Remplacer** les deux bases, puis les volumes ; vider le cache et la file de Plane.
 4. **Redémarrer** et attendre que chaque service se déclare en bonne santé.
 5. **Comparer** les comptages de la sauvegarde avec ceux de la pile (retours, thèmes, demandes de fonctionnalités,
-   exécutions, stories, points de reprise de LangGraph avec leurs écritures et leurs blobs, éléments de travail
+   exécutions, stories, points de reprise de LangGraph avec leurs écritures et leurs blobs, sections de l'index de connaissances, éléments de travail
    Plane, messages, fichiers stockés), appeler l'API, l'application web, Plane et
-   Mailpit, et lire Plane et Mailpit par les connecteurs avec la propre clé d'API de René.
+   Mailpit, et lire Plane et Mailpit par les connecteurs avec la propre clé d'API de René. L'index de
+   connaissances est le seul comptage affiché sans être comparé : il suit les fichiers de la documentation, pas
+   la démo, et l'API redémarrée le remet en phase avec eux, par une
+   [reconstruction](/fr/product/knowledge/) qui reste hors du comptage des exécutions.
 
 Une sauvegarde porte un numéro de format, et une restauration refuse une sauvegarde d'un autre format. Le format 2
 compte aussi les écritures et les blobs des points de reprise de LangGraph, parce que l'état de référence contient
@@ -52,6 +55,22 @@ passerait avec les anciens comptages.
 Une sauvegarde s'écrit dans un nouveau dossier et ne remplace la précédente qu'une fois complète : une sauvegarde
 ratée ne détruit jamais la dernière bonne. La sauvegarde d'avant est conservée aussi. Une sauvegarde refuse de démarrer
 pendant une exécution de graphe, et refuse de se terminer si un comptage a bougé pendant qu'elle sauvegardait.
+
+## Restauration de démo et « Reset analysis »
+
+Deux remises à zéro, pour deux usages :
+
+| | `make demo-reset` | Reset analysis |
+|---|---|---|
+| Pour | Remettre la démo là où son script commence | Essayer de nouveau un modèle ou un prompt sur les mêmes retours |
+| Restaure ou efface | Tout l'état de référence : les deux bases, Mailpit, le stockage | Seulement ce que René a tiré des retours : thèmes, demandes, preuves, scores, stories, ses propres éléments de travail dans Plane ; les lectures aussi avec la portée `reading` |
+| Historique des exécutions | Ramené à celui de la sauvegarde | Gardé, pour comparer les exécutions suivantes aux précédentes |
+| Retours et comptes | Remis tels qu'ils ont été sauvegardés | Gardés tels quels |
+| Lancée depuis | `make` seulement : elle arrête et redémarre des conteneurs, et l'API ne pilote jamais Docker | La page Runs de la console développeur, ou `make reanalyze` |
+
+Reset analysis ne touche pas à la sauvegarde et ne change rien à son format. Un `make demo-reset` après elle ramène
+l'état de référence comme d'habitude. Voir [Repartir de zéro](/fr/product/pipeline/#repartir-de-zéro) pour ce que
+chaque portée efface et garde.
 
 ## Une story en attente du PO
 
@@ -77,7 +96,7 @@ pour toute date de démo du 2 au 6 décembre.
 
 Les heures des exécutions elles-mêmes ne sont pas du temps de démo : le début d'une exécution et sa durée sont un
 journal de ce qui s'est réellement passé, donc la base les horodate avec l'horloge réelle. La console affiche les
-vraies durées, l'écran Priorisation indique quand le classement a réellement été calculé, et une restauration sait
+vraies durées, la page Priorisation indique quand le classement a réellement été calculé, et une restauration sait
 distinguer une exécution en cours d'une exécution interrompue.
 
 ## Mesures

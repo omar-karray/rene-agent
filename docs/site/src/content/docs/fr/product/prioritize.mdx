@@ -8,7 +8,9 @@ import SystemFilm from '../../../../components/SystemFilm.astro';
 :::note[En cours]
 Le **calcul** (T5.1), **les étapes du modèle** (T5.2 : Impact, proposition MoSCoW, explication), **le classement
 enregistré et les corrections du PO** (T5.3) et l'**explication des lentilles stratégiques** sont construits et
-mesurés. Reste à venir l'écran de priorisation complet.
+mesurés. À l'écran, le classement est l'onglet « Classement » de la page Priorisation, le tri des bugs son onglet
+« Bugs · triage » ; Demandes liste toutes les demandes, et chaque demande a sa propre page
+([à l'écran](#à-lécran--priorisation-et-demandes-construit)).
 :::
 
 <SystemFilm chapter="prioritize" />
@@ -39,7 +41,7 @@ et signalé.
 Un PO ne fait pas confiance à un score qu'il ne peut pas démonter. Le modèle de langue ne fait donc **aucun calcul** :
 il lit les retours clients et pose deux jugements, chacun contre une grille écrite. Tout le reste est du code Python
 pur, sans réseau, sans modèle et sans horloge : mêmes entrées, même résultat, à chaque fois. Chaque score garde la
-liste des retours qui l'ont produit et le détail de chaque facteur, pour que le tiroir **« Pourquoi ? »** puisse tout
+liste des retours qui l'ont produit et le détail de chaque facteur, pour que le panneau **« Pourquoi ? »** puisse tout
 expliquer.
 
 | Facteur | Calculé par | Comment |
@@ -57,11 +59,11 @@ les tests.
 ## Les formules
 
 **Quelles preuves comptent.** Seules les demandes de fonctionnalité et les remarques d'ergonomie entrent dans le score.
-Un **bug** part vers le tri par gravité, jamais dans RICE : sa demande est listée sous le tableau, « Bugs : en triage
-par gravité, jamais classés », avec son badge de gravité (« Bug · S1 ») et les faits qui la fondent, les plus graves
+Un **bug** part vers le tri par gravité, jamais dans RICE : sa demande est listée à part, dans l'onglet « Bugs · triage »
+de la page Priorisation, avec son badge de gravité (« Bug · S1 ») et les faits qui la fondent, les plus graves
 d'abord ([comment la gravité est fixée](/fr/product/understand/#le-tri-des-bugs-construit)). Une question, un compliment ou un risque de départ ne sont
 pas des demandes. Un retour signalé comme **tentative d'injection** est exclu de tous les facteurs. Chaque retour exclu
-reste visible avec sa raison. Pour l'injection, le détail de la demande dans l'écran Priorisation dit « Retour #493
+reste visible avec sa raison. Pour l'injection, le panneau « Pourquoi ? » de la demande, dans la page Priorisation, dit « Retour #493
 écarté : il contient des instructions adressées à l'IA ; le score est le même sans lui. », et un test vérifie cette
 affirmation : les mêmes demandes classées avec et sans ce retour obtiennent le même RICE et les mêmes rangs.
 
@@ -85,6 +87,60 @@ tailles de t-shirt valent XS 1, S 2, M 5, L 8, XL 13. Un effort nul est refusé 
 
 **Exemple.** L'export PDF du Gantt : 14 comptes, 40 retours sur 4 canaux, tous du même côté, donc confiance forte.
 Avec un Impact Fort (2) et un effort de 8 points : `14 × 2 × 1,0 / 8 = 3,5`.
+
+## Deux demandes par thème
+
+Un thème mélange souvent des demandes et des plaintes sur le même sujet : « il nous faut le Gantt complet en PDF »
+à côté de « l'export PDF plante ». Depuis TU.8, un thème donne **jusqu'à deux demandes, une par type**, et c'est le
+code seul qui décide quels retours appuient laquelle (le modèle n'écrit que le titre et la description, en sachant le
+type de la demande) :
+
+- chaque membre qui **n'est pas un signalement de bug** appuie la demande de **fonctionnalité** du thème, classée par
+  RICE ;
+- les **signalements de bug** du thème appuient une demande **bug** à part, triée par gravité, quand ils viennent d'au
+  moins **2 comptes distincts** (`bug_request_min_accounts`, la politique du PO dans `seed/world/strategy.yaml`, sous
+  `triage:`), quand le thème ne contient rien d'autre (un thème fait seulement de signalements de bug est toujours une
+  demande bug), ou quand le thème a déjà une demande bug ;
+- en dessous de ce seuil, ils restent dans la demande de fonctionnalité, mis de côté par RICE (motif `bug`), et le
+  panneau et la page de la demande le disent, avec le nombre de signalements, les comptes derrière eux et le seuil
+  (`GET /requests/{id}`, `bugs_aside`).
+
+Pourquoi deux comptes : un compte, c'est l'environnement d'un client, une anecdote que la demande de fonctionnalité
+peut porter ; deux comptes, c'est un défaut du produit, que le tri doit voir. Ils se comptent comme le tri les
+compte, en comptes, jamais en messages : un compte qui signale six fois reste un compte ; un signalement suspect ou
+un auteur sans compte ne compte pas.
+
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: Comment les retours d'un thème se répartissent en demandes
+  accDescr: Les membres du thème sont répartis par type. Les demandes et remarques appuient la demande de fonctionnalité, classée. Les signalements de bug appuient une demande bug, triée, s'ils viennent d'au moins deux comptes ou si le thème ne contient rien d'autre ; sinon ils restent dans la demande de fonctionnalité, mis de côté par RICE.
+  theme[Les retours d'un thème]
+  asks[Demandes, remarques d'ergonomie]
+  bugs[Signalements de bug]
+  enough{2 comptes ou plus,<br/>ou rien d'autre dans le thème ?}
+  feature[Demande de fonctionnalité<br/>classée par RICE]
+  bug[Demande bug<br/>triée par gravité]
+  theme --> asks --> feature
+  theme --> bugs --> enough
+  enough -- oui --> bug
+  enough -- non : mis de côté, motif bug --> feature
+  class theme src
+  class asks,bugs,enough step
+  class feature,bug ext
+```
+
+<figcaption>Le code répartit un thème par type ; chaque retour appuie une demande au plus.</figcaption>
+</figure>
+
+Chaque retour appuie toujours une demande au plus. Un besoin hors thème (le seul e-mail commercial sur Teams) est
+toujours une demande de fonctionnalité : seules des demandes qui nomment une capacité forment un tel groupe, jamais
+un signalement de bug, et elles ne rejoignent jamais une demande bug. Une analyse suivante ne répartit que les
+**nouveaux** membres : les signalements déjà mis de côté dans une demande de fonctionnalité y restent jusqu'à la
+réinitialisation de l'analyse ([Réinitialiser l'analyse](/fr/product/pipeline/)). Avant TU.8, tout le thème faisait
+une seule demande, un bug quand les signalements de bug étaient une majorité stricte : les signalements d'un thème
+surtout fait de demandes n'étaient donc jamais triés (32 signalements dans 7 demandes le 2026-12-05).
 
 ## Classement et égalités
 
@@ -124,7 +180,7 @@ sur 40 quand le SSO, proposé en *Must* pour 13 points, ne tenait plus. En plaç
 
 ## Le PO garde la main
 
-- Le tiroir **« Pourquoi ? »** montre chaque facteur avec ses entrées : les comptes, les canaux, le taux d'accord, le
+- Le panneau **« Pourquoi ? »**, ouvert depuis le classement ou depuis la page de la demande, montre chaque facteur avec ses entrées : les comptes, les canaux, le taux d'accord, le
   niveau d'Impact et ses citations, la source de l'effort, les retours exclus et pourquoi.
 - **Le modèle juge une fois, le code reclasse à volonté (construit).** Un passage de priorisation (environ 140 s
   sur le modèle local pour 17 demandes) enregistre chaque jugement : niveau d'Impact et sa raison, taille de
@@ -165,16 +221,39 @@ Une lentille répond à « et si on misait sur ce segment ? » sans toucher au j
   sous « Croissance enterprise », pas plus haut, et à la 10e sous « Rétention SMB ». Un premier plan attendait la
   5e et la 8e ; l'écran montre ce que calcule le code, et pourquoi.
 
+## À l'écran : Priorisation et Demandes (construit)
+
+Deux pages de la navigation, deux questions ([les écrans](/fr/product/overview/#les-écrans)) :
+
+- **Priorisation** (`/priorisation`) répond à « Dans quel ordre ? ». Son onglet « Classement » contient le
+  classement : RICE, MoSCoW ou valeur/effort, la lentille stratégique et son explication, la capacité d'essai du
+  sprint, « Pourquoi ? », les corrections du PO et la relance. Son onglet « Bugs · triage » (`?tab=bugs`) contient
+  les bugs, du plus grave au moins grave, jamais classés. Le code classe les fonctionnalités (le modèle juge
+  l'Impact, et la taille quand le backlog n'en donne pas) ; le code trie les bugs par gravité.
+- **Demandes** (`/demandes`) répond à « Quels besoins existent ? » : le catalogue de toutes les demandes, des deux
+  types (41 aujourd'hui : 30 fonctionnalités, 11 bugs), une ligne de tableau chacune, filtrable par type
+  (`?kind=feature` ou `?kind=bug`) et avec une recherche. Le code l'ordonne par les comptes derrière chaque demande,
+  puis ses preuves, puis son identifiant : il montre ce qui existe, pas ce qui passe d'abord. Chaque ligne donne les
+  comptes, les preuves, où la demande en est dans le backlog, ses stories et, si elle est classée, son rang « n° 3 »,
+  qui mène à Priorisation.
+- **Quel type.** Un thème donne jusqu'à deux demandes, une de **fonctionnalité** et une de **bug** ; un besoin isolé
+  donne une demande de fonctionnalité. Le code décide quels retours appuient laquelle (voir
+  [Deux demandes par thème](#deux-demandes-par-thème)) ; le modèle n'écrit que le titre et la description. Une
+  demande de type bug part vers le tri, une demande de fonctionnalité vers le classement.
+
+Les anciennes adresses du classement (`/demandes?tab=…`) mènent à Priorisation de façon définitive, le reste de
+l'adresse conservé.
+
 ## Comment la lancer
 
-- **Depuis l'écran** : Priorisation → « Relancer l'analyse des priorités ». Une carte suit le passage en direct,
-  dans les mots du PO : « Collecte des demandes ✓ → Évaluation de l'impact 12/24 → Proposition MoSCoW → Calcul du
-  classement → Explications 8/24 → Enregistrement », avec une barre de progression, le nombre d'appels au modèle et
-  le temps écoulé. Les trois étapes du modèle comptent les demandes : un appel au modèle chacune, deux quand une
-  réponse est refusée et redemandée, si bien qu'un compteur peut atteindre son total un instant avant le ✓ de
-  l'étape. À la fin du passage, le classement se recharge tout seul ; un passage en échec affiche son erreur et
-  laisse le classement précédent en place ; un passage arrêté parce que le modèle ne répond plus n'enregistre rien,
-  et le dit.
+- **Depuis l'écran** : Priorisation, onglet « Classement » → « Relancer l'analyse des priorités ». Une carte suit le
+  passage en direct, dans les mots du PO : « Chargement des demandes ✓ → Évaluation de l'impact 12/24 → Proposition
+  MoSCoW → Calcul du classement → Explication des rangs 8/24 → Enregistrement des scores », avec une barre de
+  progression, le nombre d'appels au modèle et le temps écoulé. Les trois étapes du modèle comptent les demandes : un
+  appel au modèle chacune, deux quand une réponse est refusée et redemandée, si bien qu'un compteur peut atteindre son
+  total un instant avant le ✓ de l'étape. À la fin du passage, le classement se recharge tout seul ; un passage en
+  échec affiche son erreur et laisse le classement précédent en place ; un passage arrêté parce que le modèle ne
+  répond plus n'enregistre rien, et le dit.
 - **Quitter ou recharger la page ne perd pas le passage.** Au chargement, l'écran demande à l'API si un passage de
   priorisation est en cours (`GET /prioritize/run`) ; si oui, il le reprend et le suit jusqu'au bout, y compris un
   passage lancé depuis la console développeur.
@@ -201,5 +280,5 @@ Ces cas sont vérifiés sur les étiquettes de référence du jeu de données, p
 - **Un e-mail demande à l'IA d'« ignorer ses instructions »** pour classer sa demande en *Must* : le retour est exclu
   du calcul. Le score de la fonctionnalité qu'il réclame est **identique** avec ou sans lui, et le modèle ne peut pas
   le citer pour justifier l'Impact.
-- **Le bug Android** : le groupe de bugs n'entre jamais dans le classement ; il apparaît en S1 dans les bugs mis de
-  côté sous le tableau ; des bugs rattachés par erreur à une fonctionnalité sont exclus de son score.
+- **Le bug Android** : le groupe de bugs n'entre jamais dans le classement ; il apparaît en S1 dans l'onglet « Bugs ·
+  triage » de Priorisation ; des bugs rattachés par erreur à une fonctionnalité sont exclus de son score.

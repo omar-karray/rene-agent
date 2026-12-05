@@ -37,8 +37,10 @@ Plane's cache (valkey) is not saved: a reset empties it and restarts the service
 3. **Replace** both databases, then the volumes; empty Plane's cache and queue.
 4. **Restart** and wait until every service reports healthy.
 5. **Compare** the counts of the bake with the live ones (feedback, themes, feature requests, runs, stories,
-   LangGraph's checkpoints with their writes and blobs, Plane work items, messages, stored files), call the API, the web app, Plane and Mailpit, and read Plane and Mailpit through the
-   connectors with René's own API key.
+   LangGraph's checkpoints with their writes and blobs, sections of the knowledge index, Plane work items, messages, stored files), call the API, the web app, Plane and Mailpit, and read Plane and Mailpit through the
+   connectors with René's own API key. The knowledge index is the one count shown but not compared: it follows
+   the docs files rather than the demo, and the restarted API brings it in step with them, with one
+   [knowledge run](/product/knowledge/) that stays out of the run count.
 
 A bake carries a format number, and a reset refuses a bake of another format. Format 2 also counts LangGraph's
 checkpoint writes and blobs, because the golden state now holds a paused graph (below): a story waiting for the PO
@@ -47,6 +49,21 @@ lives there, and a reset that lost it would pass on the older counts.
 A bake is written to a new folder and only replaces the previous one once it is complete, so a failed bake never
 destroys the last good one. The bake before it is kept as well. A bake refuses to start while a graph run is in
 progress, and refuses to finish if a count moved while it was saving.
+
+## Demo reset and « Reset analysis »
+
+Two resets, for two jobs:
+
+| | `make demo-reset` | Reset analysis |
+|---|---|---|
+| For | Putting the demo back where its script starts | Trying a model or a prompt again on the same feedback |
+| Restores or clears | The whole golden state: both databases, Mailpit, storage | Only what René derived: themes, requests, evidence, scores, stories, his own work items in Plane; the readings too with the `reading` scope |
+| Run history | Rolled back to the bake | Kept, so the next runs can be compared with the earlier ones |
+| Feedback and accounts | Put back as baked | Kept as they are |
+| Started from | `make` only: it stops and restarts containers, and the API never drives Docker | The developer console's Runs page, or `make reanalyze` |
+
+Reset analysis does not touch the bake and changes nothing in its format. A `make demo-reset` after it brings back the
+golden state as usual. See [Starting over](/product/pipeline/#starting-over) for what each scope clears and keeps.
 
 ## A story waiting for the PO
 
@@ -71,7 +88,7 @@ is what keeps the spike stable: measured on the dataset, the Gantt PDF export is
 
 The times of the runs themselves are not demo time: when a run started and how long it took are a log of what
 really happened, so the database stamps them with the real clock. The console shows true durations, the
-Prioritization screen shows when the ranking was really scored, and a reset can tell a run in progress from a
+Priorisation (*Prioritization*) page shows when the ranking was really scored, and a reset can tell a run in progress from a
 crashed one.
 
 ## Measured

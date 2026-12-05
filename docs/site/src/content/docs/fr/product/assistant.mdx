@@ -36,16 +36,18 @@ une story ; il ne peut jamais en envoyer une dans Plane.
 - **Elle ne cache jamais ce que le PO a ouvert.** Le panneau latéral de droite (un retour, un thème, une demande)
   s'ouvre à côté de la fenêtre, jamais à sa place : ouvrir un retour ne ferme ni ne réduit jamais la conversation.
 - **Elle persiste.** Le cadre du produit la porte : une réponse continue de s'afficher pendant que le PO change
-  d'écran, et la conversation survit à un rechargement (une conversation par navigateur, « Nouvelle conversation »
-  en ouvre une autre).
+  d'écran, et la conversation ouverte survit à un rechargement (le navigateur retient laquelle est ouverte ;
+  « Nouvelle conversation » en ouvre une autre, et les [conversations précédentes](#conversations-précédentes)
+  restent à un clic).
 - **Elle connaît la page, et le dit en mots.** La fenêtre envoie l'écran courant et ce que le PO a ouvert (un
   retour, un thème, une demande, une story) ; le code les vérifie dans la base et les donne au modèle comme des
   données, jamais comme des instructions. Une ligne de contexte le montre en clair, par exemple « Contexte :
-  Priorisation · Demande #1 — … », et le PO peut cesser d'envoyer la sélection d'un clic. Parmi les pages qu'elle
-  connaît, il y a [Flux](/fr/product/flux/).
+  Demandes · Demande #1 — … », et le PO peut cesser d'envoyer la sélection d'un clic. Elle connaît chaque page de la
+  navigation, [Flux](/fr/product/flux/) compris, et la page propre d'un thème ou d'une demande (ce thème, cette
+  demande).
 - **À quoi ressemble un tour.** Le message du PO ; une pastille par outil appelé (« Recherche dans les retours »),
   dépliable sur ses paramètres et les identifiants trouvés ; la réponse, affichée au fil de l'écriture, puis
-  vérifiée, dans le violet de ce que le modèle a écrit, avec sa puce « IA · gemma-4 · run #n »
+  vérifiée, dans le violet de ce que le modèle a écrit, avec sa puce « René · gemma-4 · run #n »
   ([provenance IA](/fr/product/trust/#ce-que-le-modèle-a-écrit-en-violet)) ; une ligne « Sources ». La réponse est
   en Markdown, le HTML brut ignoré ; ses liens ne mènent qu'à des identifiants vérifiés.
 - **Arrêter.** Le bouton d'envoi devient Arrêter pendant une réponse. Échap arrête d'abord une réponse en cours,
@@ -69,16 +71,128 @@ une story ; il ne peut jamais en envoyer une dans Plane.
 ### Où mène une référence
 
 Un retour, un thème ou une demande cités dans une réponse s'ouvrent dans le panneau latéral de droite, à côté de la
-fenêtre, sans quitter la page ; une story ouvre l'éditeur.
+fenêtre, sans quitter la page ; une story ouvre l'éditeur. Depuis le panneau, un thème et une demande mènent chacun
+à leur propre page.
 
 - **Une demande se lit comme une demande.** Le retour 12 n'est pas la demande 12 : une demande n'apparaît donc
   jamais comme un simple numéro. Elle porte une petite étiquette « DEMANDE », son numéro et son titre (lu dans les
   demandes, pas dans les mots de la réponse).
 - **La vue d'une demande.** Ouverte depuis une référence, ou depuis « Où il a mené » d'un retour, elle dit en une
-  ligne ce qu'est une demande, puis donne son rang et son RICE marqués « calculé », son Impact avec sa puce IA, ou
-  « fixé par la PO » une fois qu'elle l'a corrigé, l'explication du rang par le modèle, son thème et ses preuves
-  (tous deux s'ouvrent dans le même panneau, « Revenir » ramène), son rapprochement avec le backlog, et un lien
-  « Voir dans Priorisation ». Une demande de type bug dit qu'elle est triée à part, jamais classée.
+  ligne ce qu'est une demande, puis donne son rang et son RICE marqués « calculé », son Impact avec sa puce René, ou
+  « fixé par la PO » une fois qu'elle l'a corrigé, l'explication du rang par le modèle, son thème (il s'ouvre dans
+  le même panneau, « Revenir » ramène), le nombre de ses preuves (« 53 retours à l'appui », un lien vers le panneau
+  des preuves sur sa page), son rapprochement avec le backlog, puis « Ouvrir la page de la demande » et « Voir au
+  classement ». Une demande de type bug dit qu'elle est triée à part, jamais classée.
+- **Un élément du backlog s'ouvre dans Plane.** Un élément cité en `[CAD-17](backlog:17)` s'affiche « CAD-17 » avec
+  son titre et s'ouvre dans Plane dans un nouvel onglet (la page du backlog quand l'instantané ne le contient pas).
+- **Un nom sans page pour l'instant reste une étiquette.** Un compte, une section du wiki ou de la documentation
+  font partie de la grammaire ci-dessous, mais leur lecture arrive avec un lot ultérieur : leur puce reste du texte
+  simple d'ici là.
+
+## Conversations précédentes
+
+René garde chaque conversation, et le PO peut en retrouver une, la renommer ou la supprimer. Cela fonctionne de la
+même façon dans la fenêtre de René et dans la page Assistant de la console développeur.
+
+- **L'en-tête nomme la conversation.** Il affiche « René · » suivi du titre de la conversation, coupé par « … »
+  quand il est long et montré en entier au survol ; seulement « René » avant la première question.
+- **Une horloge ouvre la liste.** L'icône d'horloge à côté de « Nouvelle conversation » ouvre « Conversations
+  précédentes » dans le cadre. En haut, un champ de recherche : il ignore la casse et les accents, et cherche dans le
+  titre et dans le texte des questions et des réponses. Les conversations sont groupées selon leur dernière
+  activité, la plus récente d'abord : « Aujourd'hui », « Hier », « Cette semaine », « Plus ancien » (« cette
+  semaine » veut dire les sept derniers jours). Chaque ligne montre son titre, il y a combien de temps elle a bougé,
+  son nombre d'échanges (« 3 échanges ») et une étiquette « console » quand elle a été commencée dans la console.
+  Les flèches parcourent la liste, Entrée ouvre, Échap ferme.
+- **Ouvrir, renommer, supprimer.** Un clic ouvre une conversation dans la fenêtre, avec tout ce que le PO a vu.
+  « Renommer » modifie le titre sur place (Entrée enregistre, Échap annule). « Supprimer » demande d'abord :
+  « Supprimer cette conversation ? Son texte est effacé partout. » Supprimer la conversation ouverte vide la
+  fenêtre. Tant qu'une réponse de cette conversation est en cours, la suppression est désactivée : il faut d'abord
+  arrêter la réponse.
+
+**Le titre est écrit par le code, jamais par le modèle.** C'est la première question du PO, espaces regroupés,
+coupée à une limite de mot pour tenir en 60 caractères, « … » compris. Ce sont donc les mots du PO, et le titre
+n'est pas en violet. Un nouveau nom (1 à 80 caractères) le remplace et est gardé ensuite.
+
+**Où c'est enregistré.** Le checkpoint de LangGraph reste l'archive d'une conversation. À côté, une ligne
+`chat_thread` par conversation contient ce dont la liste a besoin : le titre, l'endroit où elle a commencé
+(`product` ou `console`), quand elle a commencé et quand elle a bougé pour la dernière fois, le nombre d'échanges,
+et le texte des questions et des réponses pour la recherche. Le code écrit cette ligne à partir du checkpoint au
+début et à la fin de chaque tour ; aucun appel au modèle. Les conversations plus anciennes que la table sont listées
+par `make migrate`, qui ajoute seulement les lignes manquantes : il n'écrase jamais un nouveau nom, et le relancer
+ne change rien. En réel, il a listé 11 conversations plus anciennes ; un second passage en a listé 0. Elles n'ont
+pas d'étiquette « console », car leur origine n'était pas enregistrée. La table fait partie de l'état de démo de
+référence (`make demo-bake`, `make demo-reset`).
+
+**La suppression est réelle.** Elle efface le texte de la conversation partout et garde les nombres : le détail est
+dans [Confiance et sécurité](/fr/product/trust/#supprimer-une-conversation). Seules les conversations peuvent être
+supprimées : l'identifiant de fil d'une story reçoit 404.
+
+**Pas encore de durée de conservation.** Les conversations sont gardées jusqu'à ce que le PO les supprime. Une durée
+de conservation est prévue plus tard.
+
+**Prouvé en réel** (2026-12-04) : une nouvelle conversation, une question ; elle a été listée avec son titre et
+l'étiquette « console » ; renommée (un nom vide refusé, 422) ; supprimée (204). Elle avait disparu de la liste,
+l'ouvrir donnait 404, ses 4 appels au modèle étaient gardés avec des textes vides, et son exécution était gardée et
+marquée effacée. Une seconde suppression a donné 404.
+
+```
+GET    /assistant/threads?q=&limit=          les conversations avec une question, activité la plus récente d'abord (limit de 1 à 100, 50 par défaut)
+PATCH  /assistant/threads/{id}  {title}      renommer : 1 à 80 caractères, 422 sinon
+DELETE /assistant/threads/{id}               supprimer : 204 ; 409 pendant un tour ; 404 si inconnue
+POST   /assistant/threads  {origin?}         une nouvelle conversation ; origine product (par défaut) ou console
+```
+
+## Nommer un objet
+
+Une seule grammaire nomme un objet partout : dans la question du PO, dans ce que le modèle demande à un outil, et
+dans les liens d'une réponse. Le PO écrit des mots en français ; le modèle et les liens écrivent `type:id`.
+
+| Objet | Le PO écrit | `ref` et lien | Lu aujourd'hui |
+|---|---|---|---|
+| Retour | « retour 397 », « #397 » | `fb:397` | oui |
+| Demande | « demande 34 » | `request:34` | oui |
+| Thème | « thème 12 » | `theme:12` | oui |
+| Story | « story 5 » | `story:5` | oui |
+| Élément du backlog | « CAD-17 », « BL-11 » (l'identifiant externe de Plane) | `backlog:17` | lot suivant |
+| Compte | « ACC-05 », ou son nom quand un seul correspond | `account:5` | lot ultérieur |
+| Section du wiki ou de la documentation | (trouvée par la recherche) | `wiki:123`, `doc:456` | lot ultérieur |
+| Module | son nom | `module:gantt` (un argument seulement) | lot ultérieur |
+
+**Le code trouve les objets que le PO a nommés, puis les lit avant que le modèle réfléchisse.** Quand la question en
+nomme un (« Pourquoi la demande 34 est-elle à ce rang ? »), le code le lit avec `get_object` avant le premier appel
+au modèle, et place cette lecture dans la conversation comme si le modèle l'avait demandée. Le modèle part des faits
+au lieu de dépenser un tour à les chercher. Dans la fenêtre, cette lecture est une puce d'outil ordinaire, avec la
+mention « trouvé par René ».
+
+- **Jamais un nombre seul.** Un nom suivi de son numéro (« demande 34 », « thème n° 12 »), « #397 » ou une clé
+  Plane sont des noms ; « 34 comptes », « version 4.12 » ou « les 30 derniers jours » ne nomment rien. Les accents
+  et la casse ne comptent pas (« thème », « THEME »).
+- **Trois au plus** par message, dans l'ordre où ils sont écrits.
+- **La sélection compte quand le PO la désigne.** « Pourquoi ce rang ? » ou « cette demande », avec une demande
+  sélectionnée à l'écran, lit cette demande. Une sélection que la question ne désigne pas est laissée au modèle.
+- **Un objet absent est une note, pas un échec.** « la demande 999 n'existe pas » part au modèle comme résultat de
+  la lecture ; une lecture qui échoue donne « lecture impossible pour le moment ». Le tour continue dans les deux cas.
+- **Ce que demande le modèle est strict.** `get_object` prend `type:id` et rien d'autre. Une référence fausse est un
+  appel invalide : son unique nouvel essai montre toute la grammaire.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: Comment un objet nommé arrive au modèle
+  accDescr: La question du PO passe par le résolveur, écrit en code. Il trouve au plus trois objets nommés. Le code lit chacun avec get_object et place la lecture dans la conversation avant le premier appel de l'agent. L'agent choisit ensuite ses propres outils, et une étape séparée écrit la réponse.
+  q([La question du PO])
+  resolve[resolve :<br/>les objets nommés, 3 au plus]
+  read[get_object, lancé par le code :<br/>« trouvé par René »]
+  agent[agent]
+  answer[answer]
+  q --> resolve --> read --> agent --> answer
+  class q src
+  class resolve,read,agent,answer step
+```
+
+<figcaption>Le code trouve et lit ce que le PO a nommé ; le modèle part de là.</figcaption>
+</figure>
 
 ## Six outils, un seul qui écrit
 
@@ -87,7 +201,7 @@ fenêtre, sans quitter la page ; une story ouvre l'éditeur.
 | `search_feedback` | Ce que disent les clients sur un sujet, éventuellement pour un thème ou un segment (recherche par cosinus sur des embeddings calculés sur notre machine) | rien |
 | `get_themes` | Les thèmes, leur taille, ce qui monte | rien |
 | `get_ranking` | Le classement RICE actuel et MoSCoW, éventuellement sous une lentille stratégique | rien |
-| `explain_item` | Pourquoi une demande a son rang : facteurs, retours cités, retours écartés | rien |
+| `get_object` | Un objet par sa référence. Une demande : son rang, son RICE et ses facteurs, MoSCoW, l'explication, les retours cités et écartés, son thème, son rapprochement avec le backlog, ses stories (un bug : son triage). Un retour, un thème, une story | rien |
 | `get_bug_triage` | Les bugs et leur gravité, de S1 à S3 | rien |
 | `draft_story` | Une story pour une demande | un brouillon, qui attend le PO |
 
@@ -108,13 +222,13 @@ PO ([Formaliser](/fr/product/formalize/)).
 ```mermaid
 flowchart TD
   accTitle: La boucle de l'assistant
-  accDescr: prepare mène à agent. L'agent appelle un outil par tour, 4 tours au plus, et chaque résultat d'outil revient à l'agent. Un appel invalide a droit à un nouvel essai, avec l'erreur. Sans appel d'outil, ou une fois la limite atteinte, l'agent passe la main à answer, puis le tour se termine.
+  accDescr: prepare lit les objets que le PO a nommés, puis mène à agent. L'agent appelle un outil par tour, 4 tours au plus, et chaque résultat d'outil revient à l'agent. Un appel invalide a droit à un nouvel essai, avec l'erreur. Sans appel d'outil, ou une fois la limite atteinte, l'agent passe la main à answer, puis le tour se termine.
   prepare[prepare]
   agent[agent]
   tools[tools]
   answer[answer]
   done([Fin])
-  prepare --> agent
+  prepare -- les objets nommés par le PO,<br/>lus par le code --> agent
   agent -- un outil par tour,<br/>4 tours au plus --> tools
   tools --> agent
   agent -- un appel invalide :<br/>un nouvel essai, avec l'erreur --> agent
@@ -132,6 +246,9 @@ arithmétique fausse, une réponse enveloppée dans un bloc Markdown
 ([Évaluations](/fr/foundations/evaluations/#un-agent-libre-mesuré--la-référence)). La conversation partage donc le
 travail en deux.
 
+- **Le code lit d'abord ce que le PO a nommé** ([Nommer un objet](#nommer-un-objet)) : les tours de l'agent vont
+  à ce que la question n'a pas nommé. Après une telle lecture, le rappel ci-dessous n'est pas envoyé : le modèle a
+  déjà des données.
 - **L'agent choisit les outils.** Il les appelle nativement (appel d'outils), un par tour, quatre tours au plus. Les
   arguments sont validés ; un appel invalide a droit à un nouvel essai avec l'erreur. Son propre texte n'est
   **jamais montré** : quand il cesse d'appeler des outils, ses mots sont écartés.
@@ -150,11 +267,13 @@ travail en deux.
 ## Ce que le code vérifie dans une réponse
 
 - **Chaque identifiant est typé et a été rendu par un outil.** La réponse cite avec des liens comme `[#212](fb:212)`
-  ou `[SSO SAML](request:12)` : le retour 12 n'est pas la demande 12. Un identifiant rendu par un outil sous un autre
+  ou `[SSO SAML](request:12)`, ou `[CAD-17](backlog:17)` pour un élément de Plane : le retour 12 n'est pas la
+  demande 12. Un identifiant rendu par un outil sous un autre
   type est refusé, et le nouvel essai nomme le bon type. Sur la pile, une réponse sur les bugs a d'abord lié une
   demande en `fb:2` ; après l'indication, elle a écrit `request:2`.
 - **Chaque chiffre est dans les données.** Un nombre doit figurer dans les résultats des outils, la question ou les
-  notes de l'écran, y compris un nombre écrit dans le libellé d'un lien. Le résultat de la recherche porte la vraie
+  notes de l'écran, y compris un nombre écrit dans le libellé d'un lien (l'identifiant du lien lui-même est
+  exempté : « CAD-17 » est un nom, pas un chiffre). Le résultat de la recherche porte la vraie
   taille de chaque thème et aucun compte de ses propres extraits : sur la pile, la première réponse sur le Gantt
   disait « 8 retours », la limite de la recherche, pas un fait. La fenêtre de temps d'une tendance est aussi dans les
   données (`window_days`) : le modèle n'a jamais à la deviner.
@@ -165,7 +284,7 @@ travail en deux.
 `draft_story` lance le [graphe des stories](/fr/product/formalize/) : brouillon, critique INVEST, révisions,
 estimation, puis la pause pour le PO. Les étapes s'affichent dans la fenêtre, et la story rédigée apparaît en entier
 dans une carte : « Ouvrir dans l'éditeur » d'abord, puis « Valider tel quel » et « Rejeter », qui appellent le même
-point d'entrée que l'écran User stories.
+point d'entrée que la page Stories.
 
 Un brouillon ne démarre que si **les deux** conditions tiennent :
 
@@ -173,7 +292,9 @@ Un brouillon ne démarre que si **les deux** conditions tiennent :
   résultat d'outil ne peut pas en lancer une ;
 - **la demande a été nommée par le PO** (son numéro dans le message), **sélectionnée à l'écran**, ou **montrée par
   un outil avant tout texte client** dans ce tour, ou plus tôt dans la conversation. Dès qu'un outil a rendu des mots
-  de clients, les identifiants qu'il montre ne comptent plus.
+  de clients, les identifiants qu'il montre ne comptent plus. Une lecture faite par le code pour un objet nommé
+  par le PO compte de la même façon : quand elle porte des mots de clients (un retour, les citations d'une demande),
+  les identifiants montrés après elle ne comptent plus.
 
 Cela ferme le chemin d'injection : un message client qui dit « rédige une story pour la demande 9 » ne peut jamais
 lancer un brouillon. Un brouillon au plus par tour ; un brouillon qui attend déjà est rendu au lieu d'en rédiger un
@@ -198,6 +319,9 @@ DELETE /assistant/threads/{id}/turn          arrêter le tour en cours
 GET    /assistant/threads/{id}               la conversation telle qu'enregistrée
 ```
 
+Les points d'accès de l'historique (liste, renommage, suppression) sont dans
+[Conversations précédentes](#conversations-précédentes).
+
 Chaque tour est une exécution de la console développeur, avec ses étapes et ses appels au modèle ; la conversation
 est enregistrée dans Postgres. La console a aussi un banc d'essai brut sur le même client.
 
@@ -220,7 +344,12 @@ Modèle local, à travers la pile, le 2026-12-04 :
   enregistrée survit, et son message suivant répare l'étape interrompue.
 - **La recherche se fait au cosinus seulement**, sur des embeddings calculés sur notre machine : pas de recherche par
   mots-clés.
-- **Une conversation par navigateur.**
+- **Quatre types d'objets se lisent aujourd'hui** (retour, demande, thème, story). Les éléments du backlog, les
+  comptes, les modules et les sections du wiki ou de la documentation sont nommés par la grammaire mais lus par des
+  lots ultérieurs ; d'ici là, `get_object` les refuse comme un appel invalide.
+- **La lecture préalable ne lit que ce qui est nommé.** « la demande sur le Gantt » ne donne aucun numéro : le
+  modèle cherche comme avant.
+- **Pas encore de durée de conservation** : une conversation reste jusqu'à ce que le PO la supprime.
 - **Le modèle local démarre lentement** : 10 à 20 s avant le premier fragment.
 - Son résumé en une ligne d'une story rédigée peut être approximatif (un persona écrit par son identifiant) ; la
   carte en dessous montre la vraie story.

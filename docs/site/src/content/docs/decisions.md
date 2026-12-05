@@ -85,10 +85,10 @@ request and are not triaged, among them the MCP-server bug's 6; the PO cannot ov
 
 **ADR-047 · Strategy lenses explain, they do not distort; the news and the digest are written by code.**
 Owner decisions. A lens changes one thing, the Reach weight per segment, read from the strategy file with the
-objectives it serves; the Prioritization screen shows those weights and key results next to the ranking (`GET
+objectives it serves; the Demandes (*Requests*) page (TU.7: now Priorisation) shows those weights and key results next to the ranking (`GET
 /strategy`), and the wiki's lens page states the same numbers. No lens touches Impact, Confidence or Effort, and no
 ranking is tuned to a story: under « Croissance enterprise » SSO goes from 7th to 6th, not higher, and the screen says
-why. Home's « Depuis votre dernière visite » (`GET /home/since`) and the weekly digest (`POST /digest/send`, through
+why. Home's « Depuis votre dernière visite » (TU.7: now the Tableau de bord, *Dashboard*) (`GET /home/since`) and the weekly digest (`POST /digest/send`, through
 Mailpit, to a fictional `.test` address) are computed and written by code from the same news: counts, rising themes,
 S1/S2 bugs, the agent's last runs; no model call, no customer text in the mail, every value escaped. No time-saved
 figure: we cannot measure it. *Rejected:* a digest written by the model (nothing in it needs judgment, and code cannot
@@ -138,6 +138,21 @@ gets 409. *Trade-off:* the live view is in memory (an API restart ends a running
 survives), the search is cosine only, one conversation per browser, 10 to 20 s to the first token on the local
 model. *Rejected:* the prebuilt agent (above); free-text answers (nothing for code to check). *Revisit if* the
 fallback rate passes one answer in five, or a cloud provider is unlocked. See [The assistant](/product/assistant/).
+
+**ADR-054 · One reference grammar for René; code reads the objects the PO named before the model.**
+An object has one name everywhere: in the PO's question, in what the model asks a tool for, and in an answer's
+links. The model writes `type:id` (`fb:397`, `request:34`, `theme:12`, `story:5`, `backlog:17` for CAD-17, and
+`account:`, `wiki:`, `doc:` for the lanes to come); a wrong reference is an invalid call whose one retry shows the
+grammar. When the PO names an object (« demande 34 », « #397 », « CAD-17 »), code finds it, never from a bare
+number (« 34 comptes » names nothing), reads it with `get_object` before the model's first call, and puts that read
+in the conversation as if the model had asked; the window marks it « trouvé par René ». At most three per message;
+the screen's selection joins only when the question points at it (« pourquoi ce rang ? »). A missing object is a
+note, not a failure. `get_object` replaces `explain_item`: a request reads as its page does (one builder for both),
+rank and factors included, so « why this rank? » is one read. The tool count and the story-draft guard are
+unchanged. *Rejected:* one getter per type (seven tools to choose from); letting the model guess ids; the read as
+text in the PO's message (kept as the fallback if the local model's chat template refuses the synthetic call).
+*Revisit if* the objects layer of the [assistant evaluation](/foundations/evaluations/) falls below its baseline.
+See [Naming an object](/product/assistant/#naming-an-object).
 
 **ADR-033 · LangGraph Studio runs locally on the live graphs, without tracing.**
 A developer command starts LangGraph's development server inside the API container, with tracing and analytics off,
@@ -242,7 +257,7 @@ Live, on the local model: 11 themes, the 5 planted signals and the 6 organic the
 (measured, never better); k-means (needs the number of themes up front); letting the model group the items (not
 reproducible). *Trade-off:* the threshold is tuned on the dataset it is scored on.
 
-**ADR-037 · Feature requests: one per theme or remaining need; backlog matching by a code shortlist and a model judge.**
+**ADR-037 · Feature requests: one per theme or remaining need; backlog matching by a code shortlist and a model judge.** *(Amended by ADR-051: up to two requests per theme.)*
 A request is one per theme, backed by all its members (a bug when bugs are a strict majority, set aside for triage),
 or one per group of remaining items that name a need, so that a single voice, like the sales e-mail about Teams, is
 surfaced. Matching: code shortlists the 3 Plane work items closest to the request, above a cosine of 0.60 (none:
@@ -265,6 +280,22 @@ against 15 and 24 s. Kept for the guarantee that the right ticket is shown and f
 read. *Revisit if* per-request precision drops below 0.8 or a hint pulls an off-label comment. See
 [Evaluations](/foundations/evaluations/#backlog-matching-version-1-against-version-2).
 
+**ADR-051 · Requests in the standard PM vocabulary; up to two per theme, one feature and one bug.**
+The object René derives from feedback is a **request**, as PM tools call it (Linear's customer requests, Plane's work
+items, Productboard's features, Jira Product Discovery's ideas): the table `feature_request` became `request`, its
+columns `request_id`, the API `/requests` (list, page, evidence, score), the JSON fields `request_id` and a theme's
+`requests`. The code class is `CustomerRequest`, because a bare `Request` collides with the web framework's own.
+Not renamed: the **reading** kind `feature_request` of a feedback item (« Demande de fonctionnalité »), Plane's
+external source and story keys. And a theme may now hold one request per kind: its asks back the feature request; its
+bug reports back a bug request of their own when they come from at least 2 distinct accounts (`strategy.yaml`,
+`triage.bug_request_min_accounts`), or when the theme holds nothing else; below that line they stay with the feature
+request, set aside from RICE, and its page says so. Before, a theme was one request, a bug only when bug reports were a
+strict majority: on 2026-12-05, 32 bug reports sat in 7 feature requests, never triaged. *Rejected:* keeping the
+majority rule (it hides the defects inside a popular feature theme); one bug report is enough (one customer's
+environment becomes a triaged bug); splitting the theme-less groups too (they never hold a bug report). *Revisit if*
+the threshold leaves a real defect untriaged, or creates bug requests the PO closes as noise. See
+[Two requests per theme](/product/prioritize/#two-requests-per-theme).
+
 **ADR-022 · Demo clock and stable themes.** *(Implemented by ADR-041.)*
 A frozen "now" date drives every time-relative computation; themes have a stable identity and new feedback joins the
 existing themes. Without this, a live injection reshuffles the themes and the ranking, and the planted spike fades
@@ -280,6 +311,27 @@ Gantt PDF export is the only rising theme for every demo date from December 2 to
 threshold (one more number to explain), weekly windows (they miss the planted spike), a minimum of 5 (small themes
 spike by chance), trends stored by the graph (stale as soon as the clock or the data move). See
 [Understand](/product/understand/).
+
+**ADR-052 · A knowledge index over the two public sites, searched by meaning (hybrid measured and set aside), kept
+fresh by hash, one language per search.**
+René will search the Cadenza wiki and this docs site. The index reads exactly two folders, both published: the wiki's
+pages and this site's (English and French). Never the repository's internal documents, the dataset or the prompts:
+the code reads only inside those two folders, and a test proves the internal files cannot be reached. A page is cut
+by `##` section (above 350 words, at its `###` headings, then into whole paragraphs), one decision per chunk on this
+page; each chunk links to its heading on the public site, with the id the site gives it. One hash per chunk: only what
+changed is embedded again, a moved section is rewritten without a new vector, a removed one is deleted, in one
+transaction. Embeddings run in the stack, inside the API (no text leaves it), with the same model as the feedback;
+the direction is the self-hosted model server (the Mac mini today, any server we run tomorrow): the same model served
+there, then one full re-embedding of feedback and index, since vectors from another runtime are not interchangeable;
+ingest must then cope with the server being off. Never a cloud embedding API. *Measured live, 2026-12-05:* the first
+full build embedded 827 sections in 17 min 31 s on a laptop CPU; after a docs edit, 4 embedded in 10.4 s; with nothing
+changed, 0 in 0.1 s; 80 pages, 829 sections. On 19 gold queries, recall at 5 / mean reciprocal rank: by meaning
+(cosine) **100 % / 0.84**, full text 68 % / 0.58, hybrid (the two fused by Reciprocal Rank Fusion) 89 % / 0.73.
+*Decision, by the rule set before measuring:* hybrid does not beat meaning alone, so search is by cosine; full text
+on any of the question's words brings noise that pushes right sections out of the top five. The full-text column and
+the two other modes stay, free to keep, and the evaluation measures them again as the sources grow. *Rejected:*
+hybrid by default (measured lower), a reranker or a separate vector store (disproportionate for ~830 sections),
+indexing the internal documents. See [The knowledge index](/product/knowledge/).
 
 ## The simulated environment
 
@@ -304,11 +356,22 @@ demo goes through a simple API endpoint.
 hand-written texts, tagged as a simulation and dated minutes before the demo clock; a test on a recorded Plane
 refuses any other write. The agent's own writes to Plane still go only through an approved story's pause. The button
 and its dialog say « Simulation », the route can be switched off, a second click writes nothing, `make demo-reset`
-erases it, and a bake is never made after an injection. Insights chains injection, collection and analysis in one
+erases it, and a bake is never made after an injection. The Thèmes (*Themes*) page (TU.7: now Analyse) chains injection, collection and analysis in one
 live panel. *Live:* 12 written (8 Intake, 4 in-app), collection +12, one new theme « Mode hors ligne et
 synchronisation automatique » rising at 12 against 0, the Android theme untouched, 14 model calls, 53 s.
 *Rejected:* writing straight into our database (it would skip collection, the part the demo shows). *Revisit if* a
 signal needs a channel the simulator does not write (e-mail). See [Understand](/product/understand/).
+
+**ADR-050 · The feedback generator is a developer tool outside René, on the cloud model, fed only the canon.**
+To grow the data on demand, a separate small graph drafts fictional feedback from the canon (world, wiki, writing
+guide). Code plans every fact from a seed and derives the labels; the model writes only the words; code checks each
+draft, with one redraft, and keeps the planted signals and the live-demo theme out. It may use the cloud model
+because a guard in front of the client admits only canon text and the run's own answers, and still removes e-mail
+addresses and phone numbers; René's agent keeps refusing the cloud model until personal data is masked, which a test
+proves. The owner reviews each item, then loads the accepted ones through the same doors as the seed, and runs
+collection. *Live:* 3 runs of 5 items, 21 calls, about 4 US cents. *Rejected:* writing into the frozen set (its
+evaluations must not move under the demo). *Revisit if* the canon ever holds real customer text. See
+[The dataset](/foundations/dataset/#generating-more-feedback).
 
 **ADR-012 · BookStack as the product wiki.** *("Full" horizon.)*
 A solid REST API, a light install; it gives the agent the strategic context (OKRs, personas) to judge impact.
@@ -394,3 +457,28 @@ written into Plane and the weekly digest) and is written once per codebase, so c
 Technical identifiers keep the old name (service names, local addresses, the storage bucket, the key that marks a
 story in Plane): nobody reads them, and renaming the Plane key would let a story already sent be sent a second time.
 *Rejected:* a logo or a mascot (the interface stays sober).
+
+**ADR-049 · « Reset analysis » clears what René derived, his own Plane items included, as an operator's tool.**
+The feedback is the fixed input; what René derives from it (themes, requests, evidence, scores with the PO's
+overrides, stories, the stories he pushed to Plane) is rebuilt each time a model or a prompt is tried. The developer
+console's Runs page has a « Reset analysis » action and `make reanalyze` runs the same code, with two scopes: from
+grouping keeps René's reading of each feedback and its vector, from reading clears them too (a vector is made from the
+text and the need the reading found, so it goes with it). The feedback, the accounts, the run history and its model
+calls, and the chat threads are always kept. Plane goes first, and only for work items tagged with René's external
+source; if Plane cannot be read, the reset stops before the database. It is refused while a run goes on. It writes to
+Plane outside the PO's approval because it is not René writing to the backlog: it is reachable only from the console
+and `make`, never from René's graphs, his assistant or the product screens, and it is confirmed each time against a
+preview with counts. Story numbers keep counting after a reset, so a new story never reuses a deleted one's key in
+Plane. *Rejected:* `make demo-reset` (it rolls back the run history a comparison needs); the end-to-end check's wipe
+(it also empties the feedback and the run history); deleting the Plane items by hand (one left behind silently skews
+backlog matching). *Revisit if* the reset is wanted on a product screen. See
+[Starting over](/product/pipeline/#starting-over).
+
+**ADR-053 · Graph steps are named verb + object in the product's words, one name everywhere.**
+Each step of René's pipelines is named for what it does and to what: `read_feedback`, `group_new_themes`,
+`assess_impact`, `rank_requests`, `save_sections`; never a lone verb (`extract`, `score`) or a technique
+(`llm_assess`). A step is registered as its own function, so the name in the code is the name in the call log, the
+console, this site and the [film](/product/pipeline/); the product's French labels map these names, and a step's
+prompt file carries its name. Past runs were renamed by a migration, graph by graph, so the console reads one
+vocabulary. The story and assistant graphs keep their names: they were clear already, and a paused story or a saved
+conversation remembers its steps by name. *Rejected:* display labels over the old names (the code would keep them).

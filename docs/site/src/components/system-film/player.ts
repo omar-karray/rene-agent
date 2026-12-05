@@ -2,22 +2,28 @@
 // Animations, one animation per element spanning its whole chapter, so a chapter is a set of animations that
 // start, pause and seek together. The current chapter's progress bar is the clock: when it finishes, the next
 // chapter starts (and after the last, the first). A film of one chapter (on that chapter's page) fades out and
-// plays again. The step subtitles under the drawing carry the same cues and play with their chapter. Times are
-// already on the real clock (./scenes.ts, ./timing.ts). No library.
+// plays again. The step subtitles and the step marker under the drawing carry the same cues and play with their
+// chapter. Times are already on the real clock (./scenes.ts, ./timing.ts): the run travels eased into each node,
+// then the step dwells while its subtitle is read, its highlight breathing and the marker's dot filling. No library.
 //
 // It plays only when the stage is on screen and the tab is visible; the Pause button stops it for good (WCAG
 // 2.2.2). With `prefers-reduced-motion: reduce` nothing moves: a chapter is shown as its final frame, which is
 // the markup itself, and the chapter buttons still switch chapters.
 
-import { FX_DUR as DUR, RESTART_FADE } from './timing';
+import { BREATH, FX_DUR as DUR, RESTART_FADE } from './timing';
 
 const EASE = 'cubic-bezier(.25,.7,.25,1)';
+const MOVE_EASE = 'cubic-bezier(.45,0,.2,1)'; // the run travels smoothly and eases out into the next node
+const BREATHE_EASE = 'ease-in-out';
+const BREATHE_LOW = 0.45; // a lit highlight's opacity at the bottom of a breath
 const STATES: Record<string, [Keyframe, Keyframe]> = {
 	rise: [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }],
 	fade: [{ opacity: 0 }, { opacity: 1 }],
 	pop: [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1)' }],
 	grow: [{ opacity: 0, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)' }],
 	draw: [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+	fill: [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], // the step marker's dot, evenly over the dwell
+	drop: [{ opacity: 0, transform: 'translateY(-30px)' }, { opacity: 1, transform: 'translateY(0)' }], // falls into place (the landing's stack)
 };
 
 const num = (v: string | undefined, d: number) => (v === undefined || v === '' ? d : Number(v));
@@ -44,29 +50,26 @@ function frames(el: SVGElement | HTMLElement, len: number): Keyframe[] {
 		const last = steps[steps.length - 1];
 		push(0, { opacity: 0, transform: first.transform });
 		push(first.t - 0.05, { opacity: 0, transform: first.transform });
-		steps.forEach((s) => push(s.t, { opacity: 1, transform: s.transform, easing: 'ease-in-out' }));
+		steps.forEach((s) => push(s.t, { opacity: 1, transform: s.transform, easing: MOVE_EASE }));
 		const end = d.stay ? 1 : 0;
 		push(last.t + 0.15, { opacity: end, transform: last.transform });
 		push(len, { opacity: end, transform: last.transform });
 		return out;
 	}
-	if (fx === 'pulse') {
-		const dur = num(d.dur, DUR.pulse);
-		const n = num(d.n, 1);
-		push(0, { opacity: 0 });
-		for (let i = 0; i < n; i++) {
-			push(at + (i * dur) / n, { opacity: 0 });
-			push(at + ((i + 0.4) * dur) / n, { opacity: 1 });
-			push(at + ((i + 1) * dur) / n, { opacity: 0 });
-		}
-		push(len, { opacity: 0 });
-		return out;
-	}
 	const [from, to] = STATES[fx] ?? STATES.fade;
 	const shown: Keyframe = d.to ? { ...to, opacity: Number(d.to) } : to;
 	push(0, from);
-	push(at, { ...from, easing: EASE });
-	push(at + num(d.dur, DUR[fx] ?? 0.5), shown);
+	push(at, { ...from, easing: fx === 'fill' ? 'linear' : EASE });
+	const settled = at + num(d.dur, DUR[fx] ?? 0.5);
+	push(settled, d.breathe ? { ...shown, easing: BREATHE_EASE } : shown);
+	if (d.breathe) {
+		// A lit highlight breathes while its step is read: down and up again, one BREATH at a time, until it goes out.
+		const until = d.out === undefined ? len : Number(d.out);
+		for (let t = settled + BREATH / 2; t + BREATH / 2 <= until; t += BREATH) {
+			push(t, { ...shown, opacity: BREATHE_LOW, easing: BREATHE_EASE });
+			push(t + BREATH / 2, { ...shown, easing: BREATHE_EASE });
+		}
+	}
 	if (d.out !== undefined) {
 		const rest = { ...shown, opacity: num(d.rest, 0) };
 		push(Number(d.out), shown);
@@ -137,8 +140,8 @@ class Film {
 		const scene = this.scenes[i];
 		const len = Number(scene.dataset.length);
 		const opts: KeyframeAnimationOptions = { duration: len * 1000, fill: 'both' };
-		const subtitles = this.root.querySelectorAll<HTMLElement>(`[data-for-scene="${i}"] [data-fx]`);
-		for (const el of [scene, ...scene.querySelectorAll<SVGElement>('[data-fx]'), ...subtitles])
+		const band = this.root.querySelectorAll<HTMLElement>(`[data-for-scene="${i}"] [data-fx]`); // subtitles, marker
+		for (const el of [scene, ...scene.querySelectorAll<SVGElement>('[data-fx]'), ...band])
 			this.anims.push(el.animate(frames(el, len), opts));
 		this.clock = this.fills[i].animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], opts);
 		this.clock.onfinish = () => (this.scenes.length > 1 ? this.show((i + 1) % this.scenes.length) : this.restart());
@@ -149,8 +152,8 @@ class Film {
 	private restart() {
 		const out: KeyframeAnimationOptions = { duration: RESTART_FADE * 1000, fill: 'forwards' };
 		const fade = this.scenes[0].animate([{ opacity: 1 }, { opacity: 0 }], out);
-		const subtitles = this.root.querySelector<HTMLElement>('[data-for-scene="0"]');
-		if (subtitles) this.anims.push(subtitles.animate([{ opacity: 1 }, { opacity: 0 }], out));
+		for (const band of this.root.querySelectorAll<HTMLElement>('[data-for-scene="0"]'))
+			this.anims.push(band.animate([{ opacity: 1 }, { opacity: 0 }], out));
 		if (this.clock) this.anims.push(this.clock); // the full bar stays during the fade; show() cancels both
 		this.anims.push(fade);
 		this.clock = fade;

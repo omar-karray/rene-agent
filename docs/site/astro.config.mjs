@@ -95,7 +95,7 @@ export default defineConfig({
 					label: 'The approach',
 					translations: { fr: 'La démarche' },
 					items: [
-						{ label: 'Home', translations: { fr: 'Accueil' }, slug: 'index' },
+						{ label: 'Start here', translations: { fr: 'Commencer' }, slug: 'start' },
 						{ label: 'From problem to agent', translations: { fr: 'Du problème à l’agent' }, slug: 'approach/path' },
 						{ label: 'How AI was used and checked', translations: { fr: 'L’IA au travail, et son contrôle' }, slug: 'approach/ai' },
 					],
@@ -106,6 +106,7 @@ export default defineConfig({
 					items: [
 						{ label: 'Overview', translations: { fr: 'Vue d’ensemble' }, slug: 'product/overview' },
 						{ label: 'The pipeline, step by step', translations: { fr: 'Le pipeline, étape par étape' }, slug: 'product/pipeline' },
+						{ label: 'The knowledge index', translations: { fr: 'L’index de connaissances' }, slug: 'product/knowledge' },
 						{ label: 'Understand the feedback', translations: { fr: 'Comprendre les retours' }, slug: 'product/understand' },
 						{ label: 'Prioritize the requests', translations: { fr: 'Arbitrer les priorités' }, slug: 'product/prioritize' },
 						{ label: 'Formalize the stories', translations: { fr: 'Formaliser les stories' }, slug: 'product/formalize' },

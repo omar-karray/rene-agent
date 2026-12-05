@@ -142,8 +142,8 @@ A third wave covers what Cadenza shipped last, and what its customers say about 
   - the **quota request** (more requests per day in the plan) against the **API billing bug** (an invoice that
     breaks the documented rule): a request and a bug about the same option;
   - **Discord against the Slack duplicates**: no Slack and no duplicates in the Discord texts;
-  - **comments under the wrong ticket**: a request for MCP action tools posted under the read-tools item, and a
-    request to create tasks from Discord posted under the threads item: neither must be matched to the ticket it
+  - **comments under the wrong item**: a request for MCP action tools posted under the read-tools item, and a
+    request to create tasks from Discord posted under the threads item: neither must be matched to the item it
     sits under.
 - **The Gantt spike stays the only one.** No third-wave theme has more than 3 items in the last 14 days, and no
   union of sister themes spikes (checked by script). The Gantt PDF export is still 24 against 8; even a wrong merge
@@ -210,3 +210,93 @@ ground-truth label (theme, signal, expected outcome), which stays reserved for t
   date in our database.
 
 Measured on the stack with the first 273 items: the first load takes about ten seconds; the second, one second, creating nothing.
+
+## Generating more feedback
+
+The frozen set does not move under the demo. To grow the data on demand, a **feedback generator** drafts new,
+fictional Cadenza feedback. It is a developer tool, **outside René**: its own small graph, reached from the developer
+console's « Generate » page, and never imported by René's agent.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: The feedback generator drafts a batch
+  accDescr: The canon and the owner's settings feed a plan computed by code. The cloud model writes each item from its line of the plan; code checks it, with one redraft at most, and writes a batch file.
+  canon[Canon<br/>world, wiki, writing guide]
+  settings[Owner's settings<br/>count, mixes, seed]
+  plan[Plan<br/>by code, from the seed]
+  model[Cloud model<br/>writes the words]
+  checks[Checks<br/>one redraft at most]
+  batch[Batch file<br/>items and labels]
+  canon --> plan
+  settings --> plan --> model --> checks --> batch
+  class canon,batch src
+  class settings po
+  class plan,checks step
+  class model ext
+```
+
+<figcaption>Code decides every fact; the model writes the words; code checks them.</figcaption>
+</figure>
+
+**What it reads.** Only the canon: the world description (company, product, plans, accounts, people, backlog), the
+Cadenza wiki and the writing guide, plus the owner's settings (1 to 30 items, a channel and a kind mix or the
+dataset's, the share of new companies, focus modules, 0 to 5 injection attempts, a seed). It never reads René's
+database, the frozen feedback texts or their labels. Earlier batches are compared on the machine, for duplicates
+only.
+
+**What it never touches.** The wiki, the canon and what Cadenza does today. A customer may ask for what is missing;
+a bug is always a malfunction of a function the wiki documents; a request never asks for what the backlog already
+ships. The planted signals of the dataset and the live-demo theme are off limits, so the story the demo tells keeps
+its numbers. What it may invent: new companies (their size and plan fixed by code, their revenue computed, their
+addresses on `.test` domains), new people, needs and bugs.
+
+**Code plans, the model writes.** For every item, code draws from the seed the channel, the kind, the company (an
+existing customer or a new one), the module, the date (before the demo clock), the length, the sentiment, the urgency
+and which items carry an injection attempt, then derives the labels in the frozen set's format. The model writes the
+company names, the people, the subject and the text, the need in one sentence, and names the backlog item it matches,
+which code validates. Every draft is checked by code: subject by channel, length, French, `.test` addresses only, no
+link or phone number, no real brand or person, no reserved topic, the injection exactly where planned, no
+near-duplicate. A failed draft goes back once with the reasons; if it fails again it is dropped and reported.
+
+**What goes to the cloud, and why that is acceptable.** The generator runs on the cloud model (Mistral), while
+René's own agent still refuses it until personal data is masked. The difference is the input: the generator sends
+only fictional canon. A guard in front of the cloud client admits a text only if every piece of it comes from the
+canon files or from the model's own answers in the same run, sends only messages built from the generator's own
+prompts, and removes any e-mail address or phone number anyway. A test proves that René's graphs still refuse a
+cloud model without the masking step, generator loaded or not.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: From a batch to ingestion
+  accDescr: The owner reviews each item of a batch, then loads the accepted ones into Plane, Mailpit and storage, and runs ingestion from the Runs page as for any feedback.
+  batch[Batch file]
+  review[Owner reviews<br/>accept, edit, reject]
+  load[Load accepted]
+  tools[Plane, Mailpit, storage]
+  ingest[Ingestion<br/>from the Runs page]
+  batch --> review --> load --> tools --> ingest
+  class batch src
+  class review po
+  class load,ingest step
+  class tools ext
+```
+
+<figcaption>Nothing reaches René before the owner accepts it.</figcaption>
+</figure>
+
+**Review and load.** Each run writes one batch file (settings, seed, model and prompt versions, tokens, new
+companies, items with their labels, dropped items, review state). The owner accepts, edits or rejects each item in
+the console; an edit runs the checks again and shows what they find. « Load accepted » sends the accepted items
+through the same doors as `make seed`: new companies into the accounts table first, then an e-mail to the support
+inbox, a Plane Intake ticket or a comment under its backlog item, or an in-app drop, each tagged as generated, with
+ids that never collide. A second load writes nothing, and a load waits while a run is going on. The owner then runs
+ingestion from the Runs page, as for any feedback. Generated items carry no theme label: they are not part of the
+evaluations unless a batch is reviewed into the frozen set by hand.
+
+Measured on three live runs of 5 items: 21 model calls, about 86,000 input and 2,900 output tokens in all, about
+4 US cents. Each run taught something (a known limit described as a bug, a planted signal reused, a request for a
+feature already shipped), and each lesson became a rule in the prompt or a check in code.

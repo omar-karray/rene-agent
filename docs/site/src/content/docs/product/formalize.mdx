@@ -8,7 +8,7 @@ import SystemFilm from '../../../components/SystemFilm.astro';
 :::note[Built, screen still simple]
 The **draft**, the **INVEST critique** with its revisions, the **relative estimate**, the **PO's approval** and
 **sending to Plane** are built and checked on the running stack: a story drafted, critiqued and estimated in 58 to
-74 s on the local model, approved, exactly one work item created in Plane with its estimate. The « User stories »
+74 s on the local model, approved, exactly one backlog item created in Plane with its estimate. The « User stories »
 screen shows them all before the PO decides.
 :::
 
@@ -93,14 +93,14 @@ in code. The figures per prompt version are on [Evaluations](/foundations/evalua
 ```mermaid
 flowchart TD
   accTitle: From a request to Plane, through the PO
-  accDescr: A request becomes a draft. An INVEST critique reviews it; a revision goes back to the critique, 2 at most. The story is then estimated and the graph pauses for the PO. The PO approves it, edited or not, and it becomes a work item in Plane, then a Markdown export; or rejects it, and nothing leaves René; or regenerates it, which makes a new draft and a new pause.
+  accDescr: A request becomes a draft. An INVEST critique reviews it; a revision goes back to the critique, 2 at most. The story is then estimated and the graph pauses for the PO. The PO approves it, edited or not, and it becomes a backlog item in Plane, then a Markdown export; or rejects it, and nothing leaves René; or regenerates it, which makes a new draft and a new pause.
   request[Request]
   draft[Draft]
   critique[INVEST critique]
   revise[Revise<br/>2 at most]
   estimate[Estimate]
   review[The PO reviews<br/>the graph pauses]
-  plane[Work item in Plane]
+  plane[Backlog item in Plane]
   export[.md export]
   rejected[Nothing leaves René]
   request --> draft --> critique
@@ -125,15 +125,15 @@ flowchart TD
 - **The PO edits the words, not the evidence**: they can rewrite the title, the sentence, the criteria; the list of
   feedback items behind the story stays the one code set. A persona outside the six is refused, and the story keeps
   waiting.
-- **The estimate travels with the story.** The Plane work item's description carries one line written by code, for
+- **The estimate travels with the story.** The backlog item's description in Plane carries one line written by code, for
   example « Estimation : 8 points, relative aux stories de référence (plus grosse que BL-01, BL-02, BL-03, BL-04 ;
   plus petite que BL-05) » (*Estimate: 8 points, relative to the reference stories: bigger than…, smaller than…*).
   If the PO edited the text, the verdict and the estimate are marked as describing the drafted text.
 - **Approved points become the Effort.** Once a story is approved, its points replace the T-shirt size in RICE
   ([prioritize](/product/prioritize/#the-principle-the-model-reads-code-computes)). Live: the recurring-tasks request
   went from a size M to 8 points and from 3rd to 4th.
-- **One story, one work item**: the work item carries an external identifier (`po-copilot`, `story-<id>`). The agent
-  looks it up before creating, and Plane refuses a second work item with the same identifier: a resume after a crash
+- **One story, one backlog item**: the item carries an external identifier (`po-copilot`, `story-<id>`). The agent
+  looks it up before creating, and Plane refuses a second item with the same identifier: a resume after a crash
   never creates a duplicate. A story is decided only once.
 - **Export**: the story in Markdown, with its evidence and its Plane reference (`CAD-…`), is copied to storage
   (`exports/stories/`).
@@ -145,15 +145,23 @@ The API: `POST /stories/draft` (drafts and stops), `GET /stories/{id}`, `POST /s
 
 ## The review screen
 
-« User stories » lists the stories by tab (« En attente », « Envoyées », « Rejetées », « Toutes ») with their points
-and INVEST badge, and opens the newest waiting one. Next to the editable words, a « Contrôles » column shows each INVEST
+« User stories », the Stories page (`/stories`), lists the stories by tab (« En attente », « Envoyées », « Rejetées »,
+« Toutes ») with their points, INVEST badge and request, and opens the newest waiting one. Above the open story, the
+chain breadcrumb shows where it comes from and where it went: « Thème … › Demande #3 › Story #3 › CAD-… », each step
+a link ([the chain](/product/overview/#one-side-panel-one-page-per-object)). Next to the editable words, a « Contrôles » column shows each INVEST
 letter with its level and reason, the estimate with its rationale and its comparison to every reference story, the cost
 drivers, the suggested split above 13 points, and the evidence ids, each opening the feedback in the side sheet. As soon
 as the PO edits a word, the checks say they describe the drafted text. Drafting shows what runs and a timer: it takes
 about a minute on the local model. Then « Valider et envoyer dans Plane » (*Approve and send to Plane*), « Régénérer »
 (*Regenerate*) or « Rejeter » (*Reject*).
 
+A sent story shows « Envoyée dans Plane : CAD-185 » (*Sent to Plane: CAD-185*), a link that opens the item in
+Plane; the request's page lists its stories with the same reference. A story is reached from its request: « Rédiger
+la story » (*Draft the story*) on the request's page opens Stories with that request picked (`/stories?draft=3`),
+and `/stories?story=3` opens a story directly.
+
 ## Still planned
 
-- **A link to the work item in Plane** from a pushed story: the screen shows its reference (CAD-xx); the browse URL
-  waits for its format to be checked on the running instance (one place for Plane URLs, rule 8).
+- **The link to Plane, confirmed by one click**: the address follows Plane's own « copy link » format
+  (`…/browse/CAD-185/`) and lives in one place (rule 8); it was not yet opened by hand on the running instance
+  ([Flux](/product/flux/#the-link-to-plane-still-to-confirm)).

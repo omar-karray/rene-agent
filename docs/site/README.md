@@ -16,7 +16,52 @@ From this folder: `pnpm run build` (fails closed: `astro build && python3 ../../
 `pnpm run deploy:dry-run` (`wrangler deploy --dry-run`: reads `dist/`, uploads nothing).
 
 Content lives in `src/content/docs/` (one Markdown page per block, sidebar in `astro.config.mjs`); diagrams are
-Mermaid blocks in the pages, in one shared style (next section).
+Mermaid blocks in the pages, in one shared style (next section). The docs start at `/start/` (« Start here »,
+`start.mdx`); the root is the landing.
+
+## The landing (`/` and `/fr/`)
+
+René's front door, not a docs page: `src/pages/index.astro` and `src/pages/fr/index.astro`, both thin wrappers
+around `src/components/Landing.astro`. It is a standalone Astro page rather than Starlight's splash template,
+because the splash keeps Starlight's header (search, theme switch) and follows the light/dark switch, while the
+landing must stay black and carry nothing but the essentials. It is always black, with René's violet as its one
+accent: the product's AI colour in its dark variant (`--ai` #a898f5, tint #1e1a30, text on violet #15112b, from
+`web/app/globals.css`), so the page reads as the product, not as the documentation; IBM Plex Sans and Mono,
+vendored in `src/fonts/` (the same latin files as the app, OFL). It holds the name and the « copilote des
+Product Owners de Cadenza » line, one sentence on what René does, the two links (« Read the documentation → »
+to `/start/`, and GitHub) above the film so the way in is on the first screen, René's product film (next
+paragraph) at full width (up to 1200 px, its subtitles enlarged) set directly on the black, with no card or border
+around it (its inner frames keep their thin outlines), and the author line. It sets the few Starlight variables
+the film reads, with René's neutrals. The language switch is a single EN/FR link in the top corner.
+
+**The product film** (`<SystemFilm film="product" />`, owner's requests of 2026-12-05: « more product-focused and
+less technical, but still somehow technical », then « more minimal, more product-oriented: René is the LLM chip,
+under it a box for the stack, the e-mails and inboxes, and on the right the graph of each animation »). The landing
+tells René's story to a Product Owner in six short chapters, about 39 s, instead of the technical system film, on
+one steady composition: **René is the chip** (the model chip, labelled « René », « self-hosted LLM », centred and
+steady in every chapter, glowing violet whenever the model works); **under it, a box** « built with » the stack (LLM
+server, Postgres + pgvector, S3 storage, Plane), which drops in fast in the opening and then stays, a brick lighting
+when the story uses it; **on its left, the channels** (e-mails, Intake, comments, in-app) arriving into René; **to
+its right, the story**, one or two marks a step; and **on the right of the frame, the machine**: the chapter's real
+graph drawn with the spheres, model steps violet, code grey, the PO's gate white, the working node lit with its real
+name and the run's token on the edges. Chapters: *René, a model you host* (the chip, then the stack; on the right,
+its five graphs), *Every channel, one inbox* (the channels into René, each message kept once with its id, saved in
+Postgres; `ingest`, « no model »), *René understands* (René reads the need in each message; code groups them,
+René names the themes, one rising; `analyze`), *Ranked, with reasons* (René judges impact and effort, code
+computes RICE and the rank, René explains with the ids; `prioritize`), *A story, then your call* (René drafts the
+story with its evidence, stops at the PO's gate, `interrupt()`, and only once approved drops into Plane;
+`stories`) and *Ask René* (the PO's question, a tool reading Postgres, an answer citing ids that code checks;
+`assistant`). One short subtitle a step (8 words at most, or the build fails); « the model reads, code computes »
+is a colour (violet the model and what it writes, neutral code and its numbers), not a sentence. It shares the
+system film's engine: the same primitives (`scenes.ts` exports them, and `drawScene()` around one scene;
+`model()` takes an optional name, width and cue for René's mark, and the player a `drop` effect for the stack), cues,
+player and markup (a `film` prop on `SystemFilm.astro`, so play/pause, chapter buttons, the subtitle band and
+reduced motion are the same code); its scenes are `src/components/system-film/product-scenes.ts`, its words
+`product-text.ts` (English and French, reusing the system film's shared words), its pace `PACES.product` (0.45 s
+travel, 1.7 s per step; a subtitle is 8 words at most, or the build fails). Its palette is set on `.sf-product`
+(René's violet from the landing's `--ai`, neutrals, white for the PO), since it only ever plays on the black. Its
+anchor is `#rene-film`; the whole system film lives on « Start here » (`/start/#system-film`), where every single
+chapter's « See the whole system → » now leads.
 
 ## Diagrams
 
@@ -83,30 +128,42 @@ flowchart LR
 The site has **one animated synthesis of the whole system**, `src/components/SystemFilm.astro`: six chapters (the
 stack, the inputs, Understand, Prioritize, Formalize, the assistant), each with a play/pause button, a subtitle
 that explains each step as it fires, a caption that sums the chapter up, and a transcript. It is the only diagram on the site that is not Mermaid, by the owner's decision, and it stays the only
-one: every other diagram is a Mermaid block.
+one (the landing's product film is the same component, `film="product"`): every other diagram is a Mermaid block.
 
-- **Where it is.** The whole film, with clickable chapters, opens the Home's solution section (English and French).
+- **Where it is.** The whole film, with clickable chapters, opens the solution section of « Start here » (English
+  and French); the landing plays René's shorter product film instead (« The landing », above).
   Each chapter also stands alone on its own page, after the page's opening paragraph or note and before the
   detail, in both languages: `<SystemFilm chapter="stack" />` on `foundations/stack`, `inputs` on
   `product/pipeline`, `understand`, `prioritize`, `formalize` on their `product/` pages, `assistant` on
   `product/assistant`. A single chapter puts only its own drawing in the page, loops (it plays, holds its last
-  frame for a moment, fades out, plays again), and its caption links back to the Home film instead of to the page
-  it is on.
+  frame for a moment, fades out, plays again), and its caption links back to the whole film on « Start here »
+  instead of to the page it is on.
   These pages are `.mdx` so they can hold the component; their Mermaid diagrams stay and carry the detail.
 - **One step at a time, explained.** A chapter is a sequence of steps (a node is reached, a brick rises, a call
-  goes to the model). As each fires, its node lights and a subtitle under the drawing names it in mono, coloured
-  by what fires (indigo our code, green the model, amber the PO, grey infrastructure), with one short sentence
-  true to the code (about 14 words at most). The subtitle is hidden from screen readers and never `aria-live`:
-  the transcript lists every step, in order, in both languages.
-- **Paced by the text, strictly in sequence** (`src/components/system-film/timing.ts`, computed, never
-  hand-tuned). Each step stays on screen for its reading time, (words of its name and sentence) ÷ `READING_RATE`
-  (3 words a second), at least `MIN_STEP` (2 s); only then does the motion move on to the next node (`MOVE`,
-  0.6 s), so nothing reaches a node while the previous text is still being read. The scenes are drawn on a quick
-  authored clock; `STEPS` in `scenes.ts` gives the authored moment each step fires, and every cue is mapped
-  piecewise onto the real clock built from the reading times (the build-up before the first step is stretched by
-  `INTRO`; no effect lasts more than `DUR_CAP` times its authored length). After the last step's reading time the
-  chapter holds `HOLD` (1.5 s) and ends, exactly when its progress bar is full. French sentences are longer, so
-  French chapters are a little longer.
+  goes to the model). At each, its node lights (only the current node is lit) and a subtitle under the drawing
+  names it in mono, coloured by what fires (indigo our code, green the model, amber the PO, grey infrastructure),
+  with one short sentence true to the code. Under the subtitle, the step marker: one dot per step, past dots
+  full grey, the current one filling in its colour during the dwell, the next ones empty. The band is hidden from
+  screen readers and never `aria-live`: the transcript lists every step, « Step k of n », in both languages.
+- **An eased rhythm: travel, then dwell** (`src/components/system-film/timing.ts`, computed, never hand-tuned).
+  The run travels to the next node in `MOVE` (0.5 s at the reading pace), easing out into it; then the step
+  dwells for `DWELL` (2.8 s, the same for every step) while its subtitle is read. The motion never freezes: during a dwell the
+  step's own effects unfold gently (a beam to the model, a chip, a label, never longer than `DUR_CAP` × their
+  authored length) and the lit node breathes (`BREATH`, 1.75 s); nothing reaches the next node before the dwell
+  is over, and only the current node or brick is lit. Whatever leaves during a step (`out`: a beam, a
+  highlight) leaves when the run moves on, so it stays for the whole dwell. A subtitle is at most `MAX_WORDS`
+  words (10, the name excluded: shown from its node's arrival until the next one's, about 3.3 s at a brisk
+  3 words a second): a longer one fails the build.
+  The scenes are drawn on a quick authored clock; `STEPS` in `scenes.ts` gives the authored moment each step
+  fires, and every cue is mapped piecewise onto the real clock after drawing (the build-up before the first step
+  is stretched by `INTRO`). After the last dwell, `END` (1 s), and the chapter ends exactly when its progress
+  bar is full. Every chapter lasts the same in English and French. These are the reading pace (`PACES.read`:
+  0.5 s travel, 2.8 s dwell, the six chapters in about 3 min), used on the docs pages. An overview pace remains available (`<SystemFilm pace="overview" />`,
+  `PACES.overview`: an eased 0.3 s travel, 1 s per step, effects capped at 1.2 × their length, 0.5 s at the end;
+  the six chapters in about 74 s), where the subtitles act as labels; the landing used it until it got its own
+  product film.
+  In the Stack chapter each brick rises and
+  lights at its own step, in the subtitles' order, and Traefik's route to a service is drawn when it rises.
 - **Code, not an image.** Inline SVG drawn at build time, plus a small player on the Web Animations API: no video,
   GIF or image file, nothing in `public/`, no animation or 3D library. So it is text a reviewer can diff, it
   follows the light/dark switch live (the same `--dg-*` colours and `src`/`step`/`po`/`ext` meanings as the
@@ -125,10 +182,11 @@ one: every other diagram is a Mermaid block.
 - **Keep it true.** The bricks and nodes are the real names. When the stack or a graph changes, edit
   `src/components/system-film/scenes.ts` (what is drawn and when: services from `docker-compose.yml`, nodes from
   the `add_node` calls in `api/app/graphs/`, the assistant's tools from `assistant_tools.py`) and
-  `src/components/system-film/text.ts` (labels, step subtitles, captions and transcript, English and French;
-  labels three words at most). A new step needs its anchor and kind in `STEPS` (`scenes.ts`) and its words in
+  `src/components/system-film/text.ts` (labels, step subtitles of about ten words, captions and transcript,
+  English and French; labels three words at most). A new step needs its anchor and kind in `STEPS` (`scenes.ts`) and its words in
   `text.ts`, in the same order; the build fails if the counts differ. The player, `src/components/system-film/player.ts`, rarely needs a change. Then build and look at
-  every chapter, light and dark, on the Home and on its page, as for a Mermaid diagram.
+  every chapter, light and dark, on « Start here » and on its page, as for a Mermaid diagram (and the landing's
+  product film, if the change touches a graph it draws under the hood).
 
 ## Rules for content (AGENTS.md rule 14)
 

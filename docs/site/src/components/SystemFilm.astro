@@ -4,39 +4,68 @@
 // build time + a small player), never an image or a video.
 // - <SystemFilm />: the whole film, on the Home; <SystemFilm chapter="stack" />: one chapter alone, on its page
 //   (only that chapter's drawing is in the page), looping, with a link back to the whole film.
-// - Each step of a chapter is explained as it fires: a subtitle under the drawing, the step's name first; the
-//   caption under the player sums the chapter up. The transcript lists every step, so the subtitles themselves
-//   are hidden from assistive tech (they change every few seconds: never aria-live).
+// - Each step of a chapter is explained as it fires: a subtitle under the drawing, the step's name first, and
+//   under it the step marker, one dot per step, the current one filling while its subtitle is read. The caption under the
+//   player sums the chapter up. The transcript lists every step, so the band itself is hidden from assistive
+//   tech (it changes every few seconds: never aria-live).
 // - system-film/scenes.ts: what is drawn and when (keep it true to docker-compose.yml and api/app/graphs/);
-// - system-film/timing.ts: the pacing, derived from the step texts (each step stays its reading time);
+// - system-film/timing.ts: the pacing: an eased move into each node, then a dwell, the same for every step;
 // - system-film/text.ts: the words, English and French;
 // - system-film/player.ts: Web Animations, play/pause, chapters, reduced motion.
+// <SystemFilm film="product" />: the landing's short film instead, René's story for a Product Owner in six short
+// chapters, René's chip in the middle and each chapter's real graph on the right (system-film/product-scenes.ts,
+// product-text.ts): same markup, player and cues.
 import { buildScene, CHAPTERS, VIEW, type ChapterKey } from './system-film/scenes';
+import { PACES, type PaceName } from './system-film/timing';
 import { WORDS, type Lang } from './system-film/text';
 import { nextId } from './system-film/ids';
+import { buildProductScene, PRODUCT_CHAPTERS } from './system-film/product-scenes';
+import { PRODUCT_WORDS } from './system-film/product-text';
 
 interface Props {
 	lang?: Lang;
 	chapter?: ChapterKey;
+	/** `read` (the docs pages: every subtitle held long enough to read) or `overview` (the landing: the whole
+	 * system at a glance). */
+	pace?: PaceName;
+	/** The transcript disclosure (default: shown). The landing leaves it out: the film keeps its accessible name,
+	 * description and captions, and the docs pages carry the transcript. */
+	transcript?: boolean;
+	/** `system` (default): the whole system, chapter by chapter. `product`: the landing's short film, René's story for
+	 * a Product Owner (whole only, no `chapter`; drawn for the landing's black, at the product pace). */
+	film?: 'system' | 'product';
 }
 const locale = Astro.props.lang ?? Astro.locals.starlightRoute?.lang ?? Astro.currentLocale ?? 'en';
 const lang: Lang = String(locale).startsWith('fr') ? 'fr' : 'en';
-const t = WORDS[lang];
+const product = Astro.props.film === 'product';
+if (product && Astro.props.chapter !== undefined) throw new Error('SystemFilm: the product film is shown whole, without `chapter`');
+const words = WORDS[lang];
+const productWords = PRODUCT_WORDS[lang];
+// The product film keeps the player's words and brings its own title, description and chapters.
+const t = product ? { ...words, figure: productWords.figure, stage: productWords.stage, chapterList: productWords.chapterList } : words;
 const one = Astro.props.chapter === undefined ? -1 : CHAPTERS.indexOf(Astro.props.chapter);
 if (Astro.props.chapter !== undefined && one < 0) throw new Error(`SystemFilm: unknown chapter ${Astro.props.chapter}`);
 const single = one >= 0;
 const shown = single ? [t.chapterList[one]] : t.chapterList;
-const parts = single ? [buildScene(t, one, 0)] : CHAPTERS.map((_, i) => buildScene(t, i));
+const pace: PaceName = Astro.props.pace ?? (product ? 'product' : 'read');
+const withTranscript = Astro.props.transcript ?? true;
+const { DWELL } = PACES[pace];
+const parts = product
+	? PRODUCT_CHAPTERS.map((_, i) => buildProductScene(words, productWords, i, i, pace))
+	: single
+		? [buildScene(t, one, 0, pace)]
+		: CHAPTERS.map((_, i) => buildScene(t, i, i, pace));
 const scenes = parts.map((p) => p.svg).join('');
 const sec = (x: number) => String(Math.round(x * 100) / 100);
 // Unique per instance, so two films on one page never share an id.
-const id = `system-film-${single ? CHAPTERS[one] : 'all'}-${nextId()}`;
+const film = product ? 'rene-film' : 'system-film'; // the whole film's anchor: /#rene-film, /start/#system-film
+const id = `${film}-${single ? CHAPTERS[one] : 'all'}-${nextId()}`;
 const homeFilm = `${t.home}#system-film`;
 ---
 
 <figure
-	class:list={['sfilm', { 'sf-single': single }]}
-	id={single ? undefined : 'system-film'}
+	class:list={['sfilm', { 'sf-single': single, 'sf-product': product }]}
+	id={single ? undefined : film}
 	data-system-film
 	data-active="0"
 	data-play-label={t.playLabel}
@@ -54,23 +83,41 @@ const homeFilm = `${t.home}#system-film`;
 			<Fragment set:html={scenes} />
 		</svg>
 		<div class="sf-subs" aria-hidden="true">
-			{
-				parts.map((p, i) => (
-					<div class="sf-subs-scene" data-for-scene={i}>
-						{p.steps.map((s, k) => (
-							<p
-								class="sf-sub"
-								data-fx="fade"
-								data-at={sec(s.at)}
-								data-dur="0.3"
-								data-out={k + 1 < p.steps.length ? sec(s.at + s.read) : undefined}
-							>
-								<code class={`k-${s.kind}`}>{s.label}</code> {s.text}
-							</p>
-						))}
-					</div>
-				))
-			}
+			<div class="sf-lines">
+				{
+					parts.map((p, i) => (
+						<div class="sf-subs-scene" data-for-scene={i}>
+							{p.steps.map((s, k) => (
+								<p
+									class="sf-sub"
+									data-fx="fade"
+									data-at={sec(s.arrive)}
+									data-dur="0.25"
+									data-out={k + 1 < p.steps.length ? sec(s.arrive + DWELL) : undefined}
+								>
+									<code class={`k-${s.kind}`}>{s.label}</code> {s.text}
+								</p>
+							))}
+						</div>
+					))
+				}
+			</div>
+			<div class="sf-marks">
+				{
+					parts.map((p, i) => (
+						<div class="sf-pips" data-for-scene={i}>
+							{p.steps.map((s, k) => (
+								<span class={`sf-pip k-${s.kind}`}>
+									<span class="sf-pip-fill" data-fx="fill" data-at={sec(s.arrive)} data-dur={sec(DWELL)} />
+									{k + 1 < p.steps.length && (
+										<span class="sf-pip-done" data-fx="fade" data-at={sec(s.arrive + DWELL)} data-dur="0.25" />
+									)}
+								</span>
+							))}
+						</div>
+					))
+				}
+			</div>
 		</div>
 	</div>
 	<div class="sf-bar not-content">
@@ -115,7 +162,7 @@ const homeFilm = `${t.home}#system-film`;
 		}
 	</figcaption>
 	<p class="sf-still-note">{single ? t.stillOne : t.stillNote}</p>
-	<details class="sf-transcript">
+	{withTranscript && (<details class="sf-transcript">
 		<summary>{t.transcript}</summary>
 		{
 			single ? (
@@ -125,8 +172,9 @@ const homeFilm = `${t.home}#system-film`;
 					</p>
 					<p class="sf-steps-title">{t.stepsTitle}</p>
 					<ol class="sf-steps">
-						{shown[0].steps.map(([label, text]) => (
+						{shown[0].steps.map(([label, text], k, all) => (
 							<li>
+								<span class="sf-sr">{t.stepOf(k + 1, all.length)}: </span>
 								<code>{label}</code> {text}
 							</li>
 						))}
@@ -138,8 +186,9 @@ const homeFilm = `${t.home}#system-film`;
 						<li>
 							<strong>{c.title}.</strong> <Fragment set:html={c.transcript} /> <a href={c.href}>{c.link}</a>
 							<ol class="sf-steps" aria-label={`${c.title}: ${t.stepsTitle}`}>
-								{c.steps.map(([label, text]) => (
+								{c.steps.map(([label, text], k, all) => (
 									<li>
+										<span class="sf-sr">{t.stepOf(k + 1, all.length)}: </span>
 										<code>{label}</code> {text}
 									</li>
 								))}
@@ -149,7 +198,7 @@ const homeFilm = `${t.home}#system-film`;
 				</ol>
 			)
 		}
-	</details>
+	</details>)}
 </figure>
 
 <script>
@@ -159,6 +208,54 @@ const homeFilm = `${t.home}#system-film`;
 
 <style is:global>
 	/* Colours: the diagram vocabulary (custom.css, --dg-*), so the light/dark switch restyles the film live. */
+	/* The product film (film="product"), always on the landing's black: René's violet (the landing's --ai) for the
+	   model and what it writes, neutrals for code and the numbers it computes, white for the Product Owner. */
+	.sfilm.sf-product {
+		--dg-src-fill: #18181b;
+		--dg-src-stroke: #71717a;
+		--dg-src-text: #e4e4e7;
+		--dg-step-fill: #1c1c20;
+		--dg-step-stroke: #c4c4c8;
+		--dg-step-text: #ececee;
+		--dg-po-fill: #26262a;
+		--dg-po-stroke: #fafafa;
+		--dg-po-text: #fafafa;
+		--dg-ext-fill: var(--ai-muted, #1e1a30);
+		--dg-ext-stroke: var(--ai, #a898f5);
+		--dg-ext-text: #e4defd;
+	}
+	.sfilm.sf-product .card.ai {
+		stroke: var(--dg-ext-stroke);
+	}
+	.sfilm.sf-product .ai-dot {
+		fill: var(--dg-ext-stroke);
+	}
+	.sfilm.sf-product .bubble.a {
+		fill: var(--dg-ext-fill);
+		stroke: var(--dg-ext-stroke);
+	}
+	/* What René makes of a message (violet over the neutral line), the channels' small line, the stack's names, a
+	   request's title. */
+	.sfilm.sf-product .txt.ai {
+		stroke: var(--dg-ext-stroke);
+		stroke-opacity: 0.7;
+		transform-origin: left center;
+	}
+	.sfilm.sf-product .txt.thin {
+		stroke-width: 1.5;
+	}
+	.sfilm.sf-product .stack-t {
+		fill: var(--sl-color-gray-2);
+	}
+	.sfilm.sf-product .strong-t {
+		font-size: 12px;
+		font-weight: 500;
+	}
+	/* Its steps are named in product words, not code: the subtitle's name in the sans. */
+	.sfilm.sf-product .sf-sub code {
+		font-family: var(--__sl-font);
+		font-weight: 500;
+	}
 	.sfilm {
 		margin: 1.75rem 0;
 	}
@@ -237,6 +334,43 @@ const homeFilm = `${t.home}#system-film`;
 		fill-opacity: 0.3;
 		stroke: var(--s);
 		stroke-width: 2;
+	}
+	/* Graph nodes: spheres (scenes.ts, `sphere`), in the bricks' outline and tints; lit, a ring around. */
+	.sfilm .orb {
+		fill: var(--f);
+		stroke: var(--s);
+		stroke-width: 1.1;
+		vector-effect: non-scaling-stroke;
+	}
+	.sfilm .orb-shade {
+		fill: var(--s);
+		fill-opacity: 0.16;
+	}
+	/* Light theme: the fills are near white, so a sphere takes a little of its stroke colour to read as a volume. */
+	:root[data-theme='light'] .sfilm .orb {
+		fill: color-mix(in srgb, var(--f) 84%, var(--s));
+	}
+	:root[data-theme='light'] .sfilm .orb-shade {
+		fill-opacity: 0.24;
+	}
+	.sfilm .orb-eq {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1;
+		stroke-opacity: 0.55;
+		vector-effect: non-scaling-stroke;
+	}
+	/* The product film's PO gate (product-scenes.ts); the system film marks its gate with the lit ring alone. */
+	.sfilm .gate-ring {
+		fill: none;
+		stroke: var(--dg-po-stroke);
+		stroke-width: 2;
+	}
+	.sfilm .hl-ring {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1.75;
+		stroke-opacity: 0.8;
 	}
 	.sfilm .dim {
 		opacity: 0.6;
@@ -348,6 +482,23 @@ const homeFilm = `${t.home}#system-film`;
 	.sfilm .net.faint {
 		stroke-opacity: 0.45;
 	}
+	/* The model's pins; an embedding's matrix (flat: a vector has no depth). */
+	.sfilm .pin {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1.1;
+		stroke-linecap: round;
+		vector-effect: non-scaling-stroke;
+	}
+	.sfilm .mat {
+		fill: var(--dg-panel);
+		stroke: var(--s);
+		stroke-width: 1;
+		vector-effect: non-scaling-stroke;
+	}
+	.sfilm .cell {
+		fill: var(--s);
+	}
 	.sfilm .model-chip {
 		fill: var(--dg-panel);
 	}
@@ -446,11 +597,6 @@ const homeFilm = `${t.home}#system-film`;
 	.sfilm .po-badge {
 		fill: var(--dg-po-fill);
 		stroke: var(--dg-po-stroke);
-	}
-	.sfilm .gate-ring {
-		fill: none;
-		stroke: var(--dg-po-stroke);
-		stroke-width: 2;
 	}
 	.sfilm .mini-card {
 		fill: var(--dg-step-fill);
@@ -642,8 +788,7 @@ const homeFilm = `${t.home}#system-film`;
 	   same grid cell, so the band keeps the height of the longest one (no layout shift). Shown only while the
 	   film moves; still, the transcript lists the steps. */
 	.sfilm .sf-subs {
-		display: grid;
-		padding: 0.5rem 0.875rem 0.625rem;
+		padding: 0.5rem 0.875rem 0.5rem;
 		border-top: 1px solid var(--dg-hairline);
 		font-size: var(--sl-text-sm);
 		line-height: 1.4;
@@ -652,21 +797,61 @@ const homeFilm = `${t.home}#system-film`;
 	.sfilm:not(.is-anim) .sf-subs {
 		display: none;
 	}
+	.sfilm :is(.sf-lines, .sf-marks) {
+		display: grid;
+	}
 	.sfilm .sf-subs-scene {
 		display: contents;
+	}
+	.sfilm [data-for-scene] {
+		visibility: hidden;
+	}
+	.sfilm[data-active='0'] [data-for-scene='0'],
+	.sfilm[data-active='1'] [data-for-scene='1'],
+	.sfilm[data-active='2'] [data-for-scene='2'],
+	.sfilm[data-active='3'] [data-for-scene='3'],
+	.sfilm[data-active='4'] [data-for-scene='4'],
+	.sfilm[data-active='5'] [data-for-scene='5'] {
+		visibility: visible;
+	}
+	/* The step marker: one dot per step; past dots full grey, the current one filling in its kind's colour while
+	   its subtitle is read, the next ones empty. It shows where the chapter is and the time left on a step. */
+	.sfilm .sf-pips {
+		grid-area: 1 / 1;
+		display: flex;
+		gap: 0.375rem;
+		margin-top: 0.375rem;
+	}
+	.sfilm .sf-pip {
+		position: relative;
+		width: 0.5rem;
+		height: 0.5rem;
+		border: 1px solid var(--dg-line);
+		border-radius: 50%;
+		overflow: hidden;
+	}
+	.sfilm .sf-pip > span {
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+	}
+	.sfilm .sf-pip-fill {
+		background: var(--s);
+	}
+	.sfilm .sf-pip-done {
+		background: var(--dg-line);
 	}
 	.sfilm .sf-sub {
 		grid-area: 1 / 1;
 		margin: 0;
-		visibility: hidden;
 	}
-	.sfilm[data-active='0'] [data-for-scene='0'] .sf-sub,
-	.sfilm[data-active='1'] [data-for-scene='1'] .sf-sub,
-	.sfilm[data-active='2'] [data-for-scene='2'] .sf-sub,
-	.sfilm[data-active='3'] [data-for-scene='3'] .sf-sub,
-	.sfilm[data-active='4'] [data-for-scene='4'] .sf-sub,
-	.sfilm[data-active='5'] [data-for-scene='5'] .sf-sub {
-		visibility: visible;
+	.sfilm .sf-sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.sfilm .sf-sub code {
 		margin-inline-end: 0.25rem;

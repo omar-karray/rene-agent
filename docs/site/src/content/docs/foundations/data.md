@@ -4,7 +4,7 @@ description: Postgres and pgvector for feedback and themes, embeddings computed 
 ---
 
 Everything the agent knows is stored in **a single Postgres database**: customer feedback, its vectors, themes,
-feature requests, scores, stories, and the state of graphs waiting for approval. No separate vector database, no
+requests, scores, stories, and the state of graphs waiting for approval. No separate vector database, no
 message queue: for a few hundred feedback items, that would be complexity with no gain.
 
 ## The model
@@ -15,11 +15,12 @@ message queue: for a few hundred feedback items, that would be complexity with n
 | `feedback` | One customer message from one channel (e-mail, Plane intake, comment, in-app), its analysis and its vector |
 | `theme` | A group of feedback items, with a **stable identifier** and its centroid |
 | `feedback_theme` | Which feedback item belongs to which theme |
-| `feature_request` | A need extracted from the feedback, matched or not to the Plane backlog |
+| `request` | A request extracted from the feedback, of kind feature or bug (at most one of each per theme), matched or not to the Plane backlog |
 | `evidence` | The feedback items (and the quote) that justify each request |
 | `score` | A score in one framework (RICE, MoSCoW, value/effort), from the agent or corrected by the PO |
 | `story` | A user story and the LangGraph thread waiting for the PO's approval |
 | `run` | Each graph run: provider, model, counters |
+| `knowledge_chunk` | One section of the Cadenza wiki or of this site, with its vector and its full text ([knowledge index](#knowledge-index)) |
 
 Three guarantees are enforced **by the schema**, not only by the code:
 
@@ -52,6 +53,53 @@ Each feedback item becomes a vector of 768 numbers, computed **in the API contai
 Similarity search runs in Postgres with **pgvector**, cosine distance, and an **HNSW** index. HNSW rather than
 IVFFlat: it is correct even when created on an empty table (IVFFlat computes its lists from the rows present when it
 is created) and needs no tuning as the data grows.
+
+## Knowledge index
+
+The knowledge index is René's second input, next to the feedback: the Cadenza wiki and this site, cut into sections.
+Its own page, [The knowledge index](/product/knowledge/), says what is indexed and what never is, where its
+embeddings run and how it stays fresh. Here, how it is stored.
+
+**One table, `knowledge_chunk`, one row per section.** A section is known by its natural key: source (wiki or
+docs), language, page and anchor. A rebuild upserts on that key, so a section keeps its id across rebuilds and a
+citation stays valid. Each row holds the section's title, heading, text and public link, a fingerprint of what its
+vector is made of (only a changed section is embedded again), and its **vector**, from the same in-process model as
+the feedback's, so a customer message and a wiki section live in one vector space.
+
+**Searched by meaning.** A question becomes a vector and the closest sections of one site and one language come
+back, by cosine distance, through the same pgvector operators and HNSW index as the feedback. Before choosing, a
+word search and a combination of both were measured on 19 questions: meaning alone found the right section in the
+top five every time (100 %, against 68 % for words and 89 % for the combination), so search is by meaning alone.
+The words stay stored, in a full-text column Postgres computes itself from each row's text with that row's
+language (French or English stemming): it costs nothing and the evaluation measures it again as the sources grow.
+At about 830 rows, Postgres compares the question with every row of the site and language asked, exactly.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: How the knowledge index is stored and searched
+  accDescr: The Cadenza wiki and this site are cut into sections; only new or changed sections are embedded, inside the API, and stored in knowledge_chunk with their text. A question becomes a vector and the closest sections of one site and one language come back by cosine distance.
+  wiki[Cadenza wiki]
+  site[This site<br/>English and French]
+  cut[Cut into sections]
+  embed[Embed what changed<br/>inside the API]
+  table[knowledge_chunk<br/>vector and text]
+  question[A question<br/>one site, one language]
+  nearest[Closest sections<br/>by cosine distance]
+  wiki --> cut
+  site --> cut
+  cut --> embed --> table
+  question --> nearest
+  table --> nearest
+  class wiki,site,table,question src
+  class cut,embed,nearest step
+```
+
+<figcaption>Two public sources, one table, searched by meaning.</figcaption>
+</figure>
+
+The table is part of the [demo state](/foundations/demo-state/). The decision and its figures: [ADR-052](/decisions/).
 
 ## Graph pauses
 

@@ -8,7 +8,7 @@ import SystemFilm from '../../../../components/SystemFilm.astro';
 :::note[Construit, écran encore simple]
 Le **brouillon**, la **critique INVEST** et ses révisions, l'**estimation relative**, la **validation par le PO**
 et l'**envoi dans Plane** sont construits et vérifiés sur la pile : une story rédigée, critiquée et estimée en 58 à
-74 s sur le modèle local, validée, un seul work item créé dans Plane avec son estimation. L'écran « User stories »
+74 s sur le modèle local, validée, un seul élément du backlog créé dans Plane avec son estimation. L'écran « User stories »
 les montre tous avant que le PO décide.
 :::
 
@@ -96,14 +96,14 @@ chiffres par version du prompt sont sur [Évaluations](/fr/foundations/evaluatio
 ```mermaid
 flowchart TD
   accTitle: D'une demande à Plane, en passant par le PO
-  accDescr: Une demande devient un brouillon. Une critique INVEST le relit ; une révision revient à la critique, 2 au plus. La story est ensuite estimée et le graphe se met en pause pour le PO. Le PO la valide, modifiée ou non, et elle devient un work item dans Plane, puis un export Markdown ; ou la rejette, et rien ne sort de René ; ou la régénère, ce qui donne un nouveau brouillon et une nouvelle pause.
+  accDescr: Une demande devient un brouillon. Une critique INVEST le relit ; une révision revient à la critique, 2 au plus. La story est ensuite estimée et le graphe se met en pause pour le PO. Le PO la valide, modifiée ou non, et elle devient un élément du backlog dans Plane, puis un export Markdown ; ou la rejette, et rien ne sort de René ; ou la régénère, ce qui donne un nouveau brouillon et une nouvelle pause.
   request[Demande]
   draft[Brouillon]
   critique[Critique INVEST]
   revise[Révision<br/>2 au plus]
   estimate[Estimation]
   review[Le PO relit<br/>le graphe en pause]
-  plane[Work item dans Plane]
+  plane[Élément du backlog<br/>dans Plane]
   export[Export .md]
   rejected[Rien ne sort de René]
   request --> draft --> critique
@@ -128,15 +128,15 @@ flowchart TD
 - **Le PO modifie les mots, pas les preuves** : il peut réécrire le titre, la phrase, les critères ; la liste des
   retours qui fondent la story reste celle fixée par le code. Un persona hors des six est refusé, et la story
   attend toujours.
-- **L'estimation suit la story.** La description du work item Plane porte une ligne écrite par le code, par
+- **L'estimation suit la story.** La description de l'élément du backlog dans Plane porte une ligne écrite par le code, par
   exemple « Estimation : 8 points, relative aux stories de référence (plus grosse que BL-01, BL-02, BL-03, BL-04 ;
   plus petite que BL-05) ». Si le PO a modifié le texte, le verdict et l'estimation sont marqués comme décrivant le
   texte rédigé.
 - **Les points validés deviennent l'Effort.** Une fois la story validée, ses points remplacent la taille T-shirt
   dans RICE ([prioriser](/fr/product/prioritize/#le-principe--le-modèle-lit-le-code-calcule)). Sur la pile : la
   demande sur les tâches récurrentes est passée d'une taille M à 8 points, et du 3e au 4e rang.
-- **Une story, un work item** : le work item porte un identifiant externe (`po-copilot`, `story-<id>`). L'agent le
-  cherche avant de créer, et Plane refuse un second work item avec le même identifiant : une reprise après une
+- **Une story, un élément du backlog** : l'élément porte un identifiant externe (`po-copilot`, `story-<id>`).
+  L'agent le cherche avant de créer, et Plane refuse un second élément avec le même identifiant : une reprise après une
   panne ne crée jamais de doublon. Une story ne se décide qu'une fois.
 - **Export** : la story en Markdown, avec ses preuves et sa référence Plane (`CAD-…`), est copiée dans le stockage
   (`exports/stories/`).
@@ -148,15 +148,23 @@ L'API : `POST /stories/draft` (rédige et s'arrête), `GET /stories/{id}`, `POST
 
 ## L'écran de relecture
 
-« User stories » liste les stories par onglet (« En attente », « Envoyées », « Rejetées », « Toutes ») avec leurs points
-et leur badge INVEST, et ouvre la plus récente en attente. À côté des mots modifiables, une colonne « Contrôles » montre
+« User stories », la page Stories (`/stories`), liste les stories par onglet (« En attente », « Envoyées »,
+« Rejetées », « Toutes ») avec leurs points, leur badge INVEST et leur demande, et ouvre la plus récente en attente.
+Au-dessus de la story ouverte, le fil de la chaîne montre d'où elle vient et où elle est allée : « Thème … ›
+Demande #3 › Story #3 › CAD-… », chaque étape un lien ([la chaîne](/fr/product/overview/#un-panneau-latéral-une-page-par-objet)). À côté des mots modifiables, une colonne « Contrôles » montre
 chaque lettre INVEST avec son niveau et sa raison, l'estimation avec sa justification et sa comparaison à chaque story
 de référence, les facteurs de complexité, le découpage suggéré au-delà de 13 points, et les preuves, chacune ouvrant le
 retour dans le panneau latéral. Dès que le PO modifie un mot, les contrôles indiquent qu'ils décrivent le texte rédigé.
 La rédaction montre ce qui tourne et un chronomètre : environ une minute sur le modèle local. Puis « Valider et envoyer
 dans Plane », « Régénérer » ou « Rejeter ».
 
+Une story envoyée affiche « Envoyée dans Plane : CAD-185 », un lien qui ouvre l'élément dans Plane ; la page de la
+demande liste ses stories avec la même référence. On arrive à une story par sa demande : « Rédiger la story » sur la
+page de la demande ouvre Stories avec cette demande choisie (`/stories?draft=3`), et `/stories?story=3` ouvre
+directement une story.
+
 ## Encore prévu
 
-- **Un lien vers le work item dans Plane** depuis une story envoyée : l'écran montre sa référence (CAD-xx) ; l'URL de
-  navigation attend que son format soit vérifié sur l'instance (un seul endroit pour les URL Plane, règle 8).
+- **Le lien vers Plane, confirmé d'un clic** : l'adresse suit le format du « copier le lien » de Plane
+  (`…/browse/CAD-185/`) et vit à un seul endroit (règle 8) ; elle n'a pas encore été ouverte à la main sur l'instance
+  ([Flux](/fr/product/flux/#le-lien-vers-plane-encore-à-confirmer)).

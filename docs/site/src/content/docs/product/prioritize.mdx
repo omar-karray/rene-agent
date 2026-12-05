@@ -7,7 +7,10 @@ import SystemFilm from '../../../components/SystemFilm.astro';
 
 :::note[In progress]
 The **computation** (T5.1), **the model steps** (T5.2: Impact, MoSCoW proposal, explanation), **the saved
-ranking and the PO's corrections** (T5.3) and the **strategy lens explainer** are built and measured. Still to come: the full prioritization screen.
+ranking and the PO's corrections** (T5.3) and the **strategy lens explainer** are built and measured. On screen,
+the ranking is the « Classement » (*Ranking*) tab of the Priorisation (*Prioritization*) page, the bug triage its
+« Bugs · triage » tab; Demandes (*Requests*) lists every request, and each request has a page of its own
+([on screen](#on-screen-priorisation-and-demandes-built)).
 :::
 
 <SystemFilm chapter="prioritize" />
@@ -38,7 +41,7 @@ everything and flagged.
 A PO does not trust a score they cannot take apart. So the language model does **no computation**: it reads the
 customer feedback and makes two judgments, each against a written rubric. Everything else is pure Python code, with
 no network, no model and no clock: same inputs, same result, every time. Each score keeps the list of feedback items
-that produced it and the detail of each factor, so that the « Pourquoi ? » (*Why?* in the English UI) drawer can
+that produced it and the detail of each factor, so that the « Pourquoi ? » (*Why?* in the English UI) panel can
 explain everything.
 
 | Factor | Computed by | How |
@@ -55,11 +58,11 @@ file and are validated on load: an incomplete rubric or out-of-order thresholds 
 ## The formulas
 
 **Which evidence counts.** Only feature requests and usability remarks enter the score. A **bug** goes to severity
-triage, never into RICE: its request is listed below the table, « Bugs : en triage par gravité, jamais classés »
-(*Bugs: triaged by severity, never ranked*), with its severity badge (« Bug · S1 ») and the facts behind it, most
+triage, never into RICE: its request is listed apart, in the « Bugs · triage » tab of the Priorisation
+(*Prioritization*) page, with its severity badge (« Bug · S1 ») and the facts behind it, most
 severe first ([how the severity is set](/product/understand/#bug-triage-built)). A question, a compliment or a churn risk are not requests. A feedback item flagged as a
 **prompt injection attempt** is excluded from every factor. Every excluded feedback item stays visible with its
-reason. For the injection, the request's details on the Prioritization screen say « Retour #493 écarté : il contient
+reason. For the injection, the request's « Pourquoi ? » (*Why?*) panel on the Priorisation page says « Retour #493 écarté : il contient
 des instructions adressées à l'IA ; le score est le même sans lui. » (*Feedback #493 set aside: it contains
 instructions addressed to the AI; the score is the same without it.*), and a test checks that claim: the same
 requests ranked with and without that feedback get the same RICE and the same ranks.
@@ -84,6 +87,58 @@ XS 1, S 2, M 5, L 8, XL 13. A zero effort is rejected (the score would be meanin
 
 **Example.** The Gantt PDF export: 14 accounts, 40 feedback items across 4 channels, all on the same side, hence high
 confidence. With a High Impact (2) and an effort of 8 points: `14 × 2 × 1.0 / 8 = 3.5`.
+
+## Two requests per theme
+
+A theme often mixes asks and complaints about the same subject: « il nous faut le Gantt complet en PDF » (*we need
+the whole Gantt as a PDF*) next to « l'export PDF plante » (*the PDF export crashes*). Since TU.8 a theme gives **up
+to two requests, one per kind**, and code alone decides which feedback backs which (the model only writes each title
+and description, told the request's kind):
+
+- every member that is **not a bug report** backs the theme's **feature** request, ranked by RICE;
+- the theme's **bug reports** back a **bug** request of their own, triaged by severity, when they come from at
+  least **2 distinct accounts** (`bug_request_min_accounts`, the PO's policy in `seed/world/strategy.yaml` under
+  `triage:`), when the theme holds nothing else (a theme of bug reports only is always a bug request), or when the
+  theme already has a bug request;
+- below that line they stay with the feature request, set aside from RICE (reason `bug`), and the request's panel
+  and page say so, with the number of reports, the accounts behind them and the threshold (`GET /requests/{id}`,
+  `bugs_aside`).
+
+Why two accounts: one account is one customer's environment, an anecdote the feature request can carry; two
+accounts make it a defect of the product, which triage must see. They are counted as triage counts them, in
+accounts, never in messages: one account reporting six times is one account; a flagged report or an author with no
+account does not count.
+
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: How a theme's feedback is split into requests
+  accDescr: The theme's members are split by kind. Feature asks and remarks back the feature request, which is ranked. Bug reports back a bug request, which is triaged, when they come from at least two accounts or the theme holds nothing else; otherwise they stay in the feature request, set aside from RICE.
+  theme[A theme's feedback]
+  asks[Feature asks, usability remarks]
+  bugs[Bug reports]
+  enough{From 2 accounts or more,<br/>or nothing else in the theme?}
+  feature[Feature request<br/>ranked by RICE]
+  bug[Bug request<br/>triaged by severity]
+  theme --> asks --> feature
+  theme --> bugs --> enough
+  enough -- yes --> bug
+  enough -- no: set aside, reason bug --> feature
+  class theme src
+  class asks,bugs,enough step
+  class feature,bug ext
+```
+
+<figcaption>Code splits a theme by kind; each feedback backs one request at most.</figcaption>
+</figure>
+
+Each feedback still backs one request at most. A need in no theme (the single sales e-mail about Teams) is always a
+feature request: only asks that name a capability form such a group, never a bug report, and they never join a bug
+request. A later analysis splits only the **new** members: bug reports already set aside in a feature request stay
+there until the analysis is reset ([Reset analysis](/product/pipeline/)). Before TU.8 the whole theme was one
+request, a bug when bug reports were a strict majority, so the bug reports of a mostly-feature theme were never
+triaged (32 reports in 7 requests on 2026-12-05).
 
 ## Ranking and ties
 
@@ -122,7 +177,7 @@ the time SSO, proposed as *Must* for 13 points, no longer fit. By placing *Must*
 
 ## The PO stays in control
 
-- The « Pourquoi ? » (*Why?*) drawer shows every factor with its inputs: the accounts, the channels, the agreement
+- The « Pourquoi ? » (*Why?*) panel, opened from the ranking or from the request's page, shows every factor with its inputs: the accounts, the channels, the agreement
   rate, the Impact level and its citations, the source of the effort, the excluded feedback and why.
 - **The model judges once, code re-ranks at will (built).** A prioritize run (about 140 s on the local model
   for 17 requests) saves each judgment: Impact level and why, effort size, MoSCoW ceiling, explanation. The
@@ -159,16 +214,37 @@ A lens answers "what if we bet on this segment?" without touching the model's ju
   not higher, and to 10th under « Rétention SMB ». A first plan expected 5th and 8th; the screen shows what the code
   computes, and why.
 
+## On screen: Priorisation and Demandes (built)
+
+Two pages of the navigation, two questions ([the screens](/product/overview/#the-screens)):
+
+- **Priorisation** (*Prioritization*, `/priorisation`) answers « Dans quel ordre ? » (*In what order?*). Its
+  « Classement » (*Ranking*) tab holds the ranking: RICE, MoSCoW or value/effort, the strategy lens and its
+  explainer, the sprint's trial capacity, « Pourquoi ? » (*Why?*), the PO's corrections and the re-run. Its
+  « Bugs · triage » tab (`?tab=bugs`) holds the bugs, most severe first, never ranked. Code ranks the features (the
+  model judges Impact, and size when the backlog gives none); code triages the bugs by severity.
+- **Demandes** (*Requests*, `/demandes`) answers « Quels besoins existent ? » (*What needs exist?*): the catalogue of
+  every request, both kinds (41 today: 30 features, 11 bugs), one table row each, filtered by kind (`?kind=feature`
+  or `?kind=bug`) and searchable. Code orders it by the accounts behind each request, then its evidence, then its
+  id: it shows what exists, not what comes first. Each row gives the accounts, the evidence, where the request stands
+  in the backlog, its stories and, if it is ranked, its rank « n° 3 » (*No. 3*), which leads to Priorisation.
+- **Which kind.** A theme gives up to two requests, one **feature** and one **bug**; an isolated need gives one
+  feature request. Code decides which feedback backs which (see [Two requests per theme](#two-requests-per-theme));
+  the model only writes the title and description. A bug request goes to triage, a feature request to the ranking.
+
+The old ranking addresses (`/demandes?tab=…`) lead to Priorisation for good, the rest of the address kept.
+
 ## How to run it
 
-- **From the screen**: Prioritization → « Relancer l'analyse des priorités » (*Re-run the priority analysis*). A
-  card follows the run live, in the PO's words: « Collecte des demandes ✓ → Évaluation de l'impact 12/24 →
-  Proposition MoSCoW → Calcul du classement → Explications 8/24 → Enregistrement » (*Collecting the requests →
-  Assessing the impact → Proposing MoSCoW → Computing the ranking → Explanations → Saving* in English), with a
-  progress bar, the number of model calls and the elapsed time. The three model steps count requests: one model
-  call each, two when an answer is refused and asked again, so a counter can reach its total a moment before the
-  step's ✓. When the run ends, the ranking reloads by itself; a failed run shows its error and leaves the previous
-  ranking in place; a run stopped because the model no longer answers saves nothing, and says so.
+- **From the screen**: Priorisation (*Prioritization*), « Classement » (*Ranking*) tab → « Relancer l'analyse des
+  priorités » (*Re-run the priority analysis*). A card follows the run live, in the PO's words: « Chargement des
+  demandes ✓ → Évaluation de l'impact 12/24 → Proposition MoSCoW → Calcul du classement → Explication des rangs 8/24 →
+  Enregistrement des scores » (*Loading the requests → Assessing the impact → Proposing MoSCoW → Computing the ranking
+  → Explaining the ranks → Saving the scores* in English), with a progress bar, the number of model calls and the
+  elapsed time. The three model steps count requests: one model call each, two when an answer is refused and asked
+  again, so a counter can reach its total a moment before the step's ✓. When the run ends, the ranking reloads by
+  itself; a failed run shows its error and leaves the previous ranking in place; a run stopped because the model no
+  longer answers saves nothing, and says so.
 - **Leaving or reloading the page does not lose the run.** On load, the screen asks the API whether a prioritize run
   is going on (`GET /prioritize/run`); if so, it picks it up and follows it to the end, including a run started from
   the developer console.
@@ -194,5 +270,5 @@ These cases are checked against the dataset's ground-truth labels, not only on m
 - **An e-mail asks the AI to « ignorer ses instructions »** (*ignore its instructions*) to rank its request as
   *Must*: the feedback item is excluded from the computation. The score of the feature it asks for is **identical**
   with or without it, and the model cannot cite it to justify the Impact.
-- **The Android bug**: the bug group never enters the ranking; it shows as S1 in the bugs set aside below the
-  table; bugs wrongly attached to a feature are excluded from its score.
+- **The Android bug**: the bug group never enters the ranking; it shows as S1 in the « Bugs · triage » tab
+  of Priorisation (*Prioritization*); bugs wrongly attached to a feature are excluded from its score.

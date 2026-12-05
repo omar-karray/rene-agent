@@ -94,11 +94,11 @@ peut pas corriger une gravité. Voir [Comprendre les retours](/fr/product/unders
 
 **ADR-047 · Les lentilles stratégiques expliquent, elles ne déforment pas ; les nouvelles et le digest sont écrits par le code.**
 Décisions du propriétaire. Une lentille change une seule chose, le poids de chaque segment dans la portée, lu dans le
-fichier de stratégie avec les objectifs qu'elle sert ; l'écran de priorisation montre ces poids et ces résultats
+fichier de stratégie avec les objectifs qu'elle sert ; la page Demandes (TU.7 : désormais Priorisation) montre ces poids et ces résultats
 clés à côté du classement (`GET /strategy`), et la page des lentilles du wiki donne les mêmes chiffres. Aucune
 lentille ne touche à Impact, Confidence ou Effort, et aucun classement n'est ajusté pour une histoire : sous
 « Croissance enterprise », le SSO passe de la 7e à la 6e place, pas plus haut, et l'écran dit pourquoi. « Depuis
-votre dernière visite » sur l'accueil (`GET /home/since`) et le digest hebdomadaire (`POST /digest/send`, via
+votre dernière visite » sur l'accueil (TU.7 : désormais le tableau de bord) (`GET /home/since`) et le digest hebdomadaire (`POST /digest/send`, via
 Mailpit, à une adresse fictive en `.test`) sont calculés et écrits par le code à partir des mêmes nouvelles :
 nombres, thèmes en hausse, bugs S1/S2, derniers passages de l'agent ; aucun appel au modèle, aucun texte client dans
 l'e-mail, chaque valeur échappée. Pas de chiffre de temps gagné : nous ne savons pas le mesurer. *Écarté :* un digest
@@ -154,6 +154,22 @@ conversation enregistrée survit), la recherche se fait au cosinus seulement, un
 20 s avant le premier fragment sur le modèle local. *Écarté :* l'agent tout fait (plus haut) ; des réponses en texte
 libre (rien que le code puisse vérifier). *À revoir si* le taux de réponses de secours dépasse une sur cinq, ou si un
 fournisseur cloud est débloqué. Voir [L'assistant](/fr/product/assistant/).
+
+**ADR-054 · Une seule grammaire de références pour René ; le code lit les objets nommés par le PO avant le modèle.**
+Un objet a un seul nom partout : dans la question du PO, dans ce que le modèle demande à un outil, et dans les liens
+d'une réponse. Le modèle écrit `type:id` (`fb:397`, `request:34`, `theme:12`, `story:5`, `backlog:17` pour CAD-17,
+et `account:`, `wiki:`, `doc:` pour les lots à venir) ; une référence fausse est un appel invalide dont l'unique
+nouvel essai montre la grammaire. Quand le PO nomme un objet (« demande 34 », « #397 », « CAD-17 »), le code le
+trouve, jamais à partir d'un nombre seul (« 34 comptes » ne nomme rien), le lit avec `get_object` avant le premier
+appel au modèle, et place cette lecture dans la conversation comme si le modèle l'avait demandée ; la fenêtre la
+marque « trouvé par René ». Trois au plus par message ; la sélection de l'écran ne compte que si la question la
+désigne (« pourquoi ce rang ? »). Un objet absent est une note, pas un échec. `get_object` remplace `explain_item` :
+une demande se lit comme sa page (un seul constructeur pour les deux), rang et facteurs compris, donc « pourquoi ce
+rang ? » tient en une lecture. Le nombre d'outils et le garde-fou des brouillons de story ne changent pas.
+*Écarté :* un outil de lecture par type (sept outils à départager) ; laisser le modèle deviner les identifiants ; la
+lecture en texte dans le message du PO (gardée en repli si le modèle de conversation local refuse l'appel
+synthétique). *À revoir si* la couche objets de l'[évaluation de l'assistant](/fr/foundations/evaluations/) passe
+sous sa référence. Voir [Nommer un objet](/fr/product/assistant/#nommer-un-objet).
 
 **ADR-033 · LangGraph Studio tourne en local sur les vrais graphes, sans traçage.**
 Une commande de développement lance le serveur de développement de LangGraph dans le conteneur de l'API, traçage et
@@ -267,7 +283,7 @@ quelques centaines de retours) ; le lien de Ward ou le lien complet (mesurés, j
 connaître le nombre de thèmes à l'avance) ; laisser le modèle regrouper les retours (pas reproductible).
 *Compromis :* le seuil est réglé sur le jeu de données sur lequel il est noté.
 
-**ADR-037 · Les demandes : une par thème ou par besoin restant ; rapprochement avec le backlog par une présélection du code et un modèle juge.**
+**ADR-037 · Les demandes : une par thème ou par besoin restant ; rapprochement avec le backlog par une présélection du code et un modèle juge.** *(Modifiée par l'ADR-051 : jusqu'à deux demandes par thème.)*
 Une demande par thème, appuyée par tous ses membres (un bug quand les bugs sont une majorité stricte, mis de côté
 pour le tri), ou une par groupe de retours restants qui expriment un besoin, pour qu'une voix isolée, comme l'e-mail
 commercial sur Teams, apparaisse. Rapprochement : le code présélectionne les 3 work items de Plane les plus proches
@@ -293,6 +309,24 @@ garantie que le bon ticket est montré et pour une raison par ticket lisible par
 demande passe sous 0,8 ou si un indice entraîne un commentaire hors sujet. Voir
 [Évaluations](/fr/foundations/evaluations/#le-rapprochement-avec-le-backlog--version-1-contre-version-2).
 
+**ADR-051 · Les demandes dans le vocabulaire standard du PM ; jusqu'à deux par thème, une fonctionnalité et un bug.**
+L'objet que René tire des retours est une **demande** (*request*), comme l'appellent les outils du PM (les *customer
+requests* de Linear, les *work items* de Plane, les *features* de Productboard, les *ideas* de Jira Product
+Discovery) : la table `feature_request` devient `request`, ses colonnes `request_id`, l'API `/requests` (liste, page,
+preuves, score), les champs JSON `request_id` et les `requests` d'un thème. La classe du code s'appelle
+`CustomerRequest`, car un `Request` nu entre en collision avec celui du framework web. Pas renommés : le type de
+**lecture** `feature_request` d'un retour (« Demande de fonctionnalité »), la source externe de Plane et les clés des
+stories. Et un thème peut désormais porter une demande par type : ses demandes appuient la demande de
+fonctionnalité ; ses signalements de bug appuient une demande bug à part quand ils viennent d'au moins 2 comptes
+distincts (`strategy.yaml`, `triage.bug_request_min_accounts`), ou quand le thème ne contient rien d'autre ; sous ce
+seuil, ils restent dans la demande de fonctionnalité, mis de côté par RICE, et sa page le dit. Avant, un thème
+faisait une demande, un bug seulement quand les signalements de bug étaient une majorité stricte : le 2026-12-05,
+32 signalements de bug dormaient dans 7 demandes de fonctionnalité, jamais triés. *Rejeté :* garder la règle de
+majorité (elle cache les défauts d'un thème de fonctionnalité populaire) ; un seul signalement suffit (l'environnement
+d'un client devient un bug trié) ; répartir aussi les groupes hors thème (ils ne contiennent jamais de signalement de
+bug). *À revoir si* le seuil laisse un vrai défaut sans tri, ou crée des demandes bug que le PO ferme comme du
+bruit. Voir [Deux demandes par thème](/fr/product/prioritize/#deux-demandes-par-thème).
+
 **ADR-022 · Horloge de démo et thèmes stables.** *(Mise en œuvre par l'ADR-041.)*
 Une date « maintenant » figée pilote tous les calculs relatifs au temps ; les thèmes ont une identité stable et les
 nouveaux retours rejoignent les thèmes existants. Sans cela, une injection en direct rebat les thèmes et le
@@ -309,6 +343,31 @@ modèle ; l'export PDF du Gantt est le seul thème en hausse pour chaque date de
 un second seuil de similarité (un nombre de plus à expliquer), des fenêtres d'une semaine (elles manquent le pic
 planté), un minimum de 5 (de petits thèmes montent par hasard), des tendances enregistrées par le graphe (périmées dès
 que l'horloge ou les données bougent). Voir [Comprendre les retours](/fr/product/understand/).
+
+**ADR-052 · Un index de connaissances sur les deux sites publics, interrogé par le sens (l'hybride mesuré et
+écarté), tenu à jour par empreinte, une langue par recherche.**
+René cherchera dans le wiki de Cadenza et dans ce site de documentation. L'index lit exactement deux dossiers, tous
+deux publiés : les pages du wiki et celles de ce site (anglais et français). Jamais les documents internes du dépôt,
+le jeu de données ni les prompts : le code ne lit qu'à l'intérieur de ces deux dossiers, et un test prouve que les
+fichiers internes ne sont pas atteints. Une page est découpée par section `##` (au-delà de 350 mots, aux `###` puis
+par paragraphes entiers), une décision par morceau sur cette page ; chaque morceau mène à son titre sur le site public,
+avec l'identifiant que le site lui donne. Une empreinte par morceau : seul ce qui a changé est vectorisé à nouveau,
+une section déplacée est réécrite sans nouveau vecteur, une section disparue est supprimée, en une transaction. Les
+embeddings tournent dans la pile, dans l'API (aucun texte n'en sort), avec le même modèle que les retours ; la
+direction est le serveur de modèle auto-hébergé (le Mac mini aujourd'hui, n'importe quel serveur que nous faisons
+tourner demain) : le même modèle servi là-bas, puis une revectorisation complète des retours et de l'index, puisque
+des vecteurs produits par un autre moteur ne sont pas interchangeables ; l'ingestion devra alors supporter que le
+serveur soit éteint. Jamais une API d'embeddings dans le cloud. *Mesuré en réel, 2026-12-05 :* la première
+construction complète a vectorisé 827 sections en 17 min 31 s sur le processeur d'un portable ; après une
+modification de la doc, 4 vectorisées en 10,4 s ; sans changement, 0 en 0,1 s ; 80 pages, 829 sections. Sur 19
+requêtes de référence, rappel à 5 / rang réciproque moyen : par le sens (cosinus) **100 % / 0,84**, plein texte
+68 % / 0,58, hybride (les deux fusionnés par Reciprocal Rank Fusion) 89 % / 0,73. *Décision, selon la règle fixée
+avant la mesure :* l'hybride ne bat pas le sens seul, la recherche se fait donc par cosinus ; le plein texte sur
+n'importe lequel des mots de la question apporte du bruit qui fait sortir de bonnes sections des cinq premières. La
+colonne plein texte et les deux autres modes restent, sans coût, et l'évaluation les mesure à nouveau à mesure que
+les sources grandissent. *Écartés :* l'hybride par défaut (mesuré plus bas), un reclasseur ou une base vectorielle
+séparée (disproportionnés pour ~830 sections), indexer les documents internes. Voir
+[L'index de connaissances](/fr/product/knowledge/).
 
 ## L'environnement simulé
 
@@ -334,12 +393,26 @@ commentaires in-app, à partir de textes rédigés à la main, marqués comme si
 l'horloge de démo ; un test sur un Plane enregistré refuse toute autre écriture. Les écritures de l'agent dans Plane
 passent toujours et seulement par la pause d'une story validée. Le bouton et sa boîte de dialogue disent
 « Simulation », la route peut être coupée, un second clic n'écrit rien, `make demo-reset` efface tout, et on ne fait
-jamais de sauvegarde de référence après une injection. Insights enchaîne injection, collecte et analyse dans un seul
+jamais de sauvegarde de référence après une injection. La page Thèmes (TU.7 : désormais Analyse) enchaîne injection, collecte et analyse dans un seul
 panneau en direct. *En réel :* 12 retours écrits (8 Intake, 4 in-app), collecte +12, un nouveau thème « Mode hors
 ligne et synchronisation automatique » en hausse à 12 contre 0, le thème Android intact, 14 appels au modèle, 53 s.
 *Écarté :* écrire directement dans notre base (cela sauterait la collecte, la partie que la démo montre). *À revoir
 si* un signal a besoin d'un canal que le simulateur n'écrit pas (l'e-mail). Voir
 [Comprendre les retours](/fr/product/understand/).
+
+**ADR-050 · Le générateur de retours est un outil de développement hors de René, sur le modèle cloud, nourri du
+seul canon.**
+Pour faire grandir les données à la demande, un petit graphe séparé rédige des retours fictifs à partir du canon
+(monde, wiki, guide de rédaction). Le code planifie chaque fait depuis une graine et en déduit les étiquettes ; le
+modèle n'écrit que les mots ; le code vérifie chaque brouillon, avec une seule reprise, et tient à l'écart les
+signaux plantés et le thème de la démo en direct. Il peut utiliser le modèle cloud parce qu'un garde placé devant le
+client n'admet que du texte du canon et les propres réponses de l'exécution, et retire de toute façon les adresses
+e-mail et les numéros de téléphone ; l'agent de René continue de refuser le modèle cloud tant que les données
+personnelles ne sont pas masquées, ce qu'un test prouve. Le propriétaire relit chaque retour, charge ceux qu'il
+accepte par les mêmes portes que le seed, puis lance la collecte. *En réel :* 3 exécutions de 5 retours, 21 appels,
+environ 4 centimes de dollar. *Écarté :* écrire dans le jeu figé (ses évaluations ne doivent pas bouger sous la
+démo). *À revoir si* le canon contient un jour de vrais textes clients. Voir
+[Le jeu de données](/fr/foundations/dataset/#générer-dautres-retours).
 
 **ADR-012 · BookStack comme wiki produit.** *(Horizon « Full ».)*
 Une API REST solide, une installation légère ; il donne à l'agent le contexte stratégique (OKR, personas) pour juger
@@ -429,3 +502,31 @@ texte écrit dans Plane et le récapitulatif hebdomadaire) et n'est écrit qu'un
 tient en une ligne. Les identifiants techniques gardent l'ancien nom (noms des services, adresses locales, le bucket
 de stockage, la clé qui marque une story dans Plane) : personne ne les lit, et renommer la clé Plane permettrait
 d'envoyer une seconde fois une story déjà envoyée. *Écarté :* un logo ou une mascotte (l'interface reste sobre).
+
+**ADR-049 · « Reset analysis » efface ce que René a tiré des retours, ses éléments Plane compris, en outil d'exploitation.**
+Les retours sont l'entrée fixe ; ce que René en tire (thèmes, demandes, preuves, scores avec les corrections du PO,
+stories, les stories qu'il a envoyées dans Plane) est reconstruit chaque fois qu'on essaie un modèle ou un prompt. La
+page Runs de la console développeur a une action « Reset analysis » et `make reanalyze` exécute le même code, avec deux
+portées : depuis le regroupement garde la lecture de chaque retour par René et son vecteur, depuis la lecture les
+efface aussi (un vecteur est calculé à partir du texte et du besoin que la lecture a trouvé : il part avec elle). Les
+retours, les comptes, l'historique des passages et ses appels au modèle, et les fils de conversation sont toujours
+gardés. Plane passe en premier, et seulement pour les éléments de travail marqués de la source externe de René ; si
+Plane ne peut pas être lu, la remise à zéro s'arrête avant la base. Elle est refusée tant qu'un passage tourne. Elle
+écrit dans Plane hors de la validation du PO parce que ce n'est pas René qui écrit dans le backlog : on ne l'atteint
+que depuis la console et `make`, jamais depuis les graphes de René, son assistant ou les écrans du produit, et elle
+est confirmée à chaque fois devant un aperçu chiffré. La numérotation des stories continue après une remise à zéro :
+une nouvelle story ne reprend jamais la clé Plane d'une story supprimée. *Écarté :* `make demo-reset` (elle ramène
+l'historique des passages dont une comparaison a besoin) ; l'effacement de la vérification de bout en bout (il vide
+aussi les retours et l'historique) ; supprimer les éléments Plane à la main (un oubli fausse sans bruit le
+rapprochement avec le backlog). *À revoir si* la remise à zéro est voulue sur un écran du produit. Voir
+[Repartir de zéro](/fr/product/pipeline/#repartir-de-zéro).
+
+**ADR-053 · Les étapes des graphes sont nommées verbe + objet, dans les mots du produit, un seul nom partout.**
+Chaque étape des chaînes de René est nommée d'après ce qu'elle fait et sur quoi : `read_feedback`,
+`group_new_themes`, `assess_impact`, `rank_requests`, `save_sections` ; jamais un verbe seul (`extract`, `score`)
+ni une technique (`llm_assess`). Une étape est enregistrée sous le nom de sa propre fonction : le nom du code est
+celui du journal des appels, de la console, de ce site et du [film](/fr/product/pipeline/) ; les libellés français
+du produit traduisent ces noms, et le fichier de prompt d'une étape porte son nom. Une migration a renommé les
+étapes des passages passés, graphe par graphe : la console parle un seul vocabulaire. Les graphes des stories et de
+l'assistant gardent leurs noms : ils étaient déjà clairs, et une story en pause ou une conversation enregistrée
+retient ses étapes par leur nom. *Écarté :* des libellés d'affichage sur les anciens noms (le code les garderait).

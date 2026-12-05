@@ -1,64 +1,86 @@
-// Pacing of the system film, in one place (README.md, "Animation"). Derived from the step texts, never hand-tuned.
+// Pacing of the system film, in one place (README.md, "Animation"). Computed, never hand-tuned per chapter.
 //
-// Each chapter is a sequence of steps (a node fires, a brick rises, a call goes to the model…), each with a short
-// subtitle. The scenes are authored on a quick clock (./scenes.ts) where each step has an ANCHOR: the moment its
-// node is reached. The real clock is built from the texts, strictly in sequence:
-//   step k starts at R(k); its node lights and its subtitle shows for read(k) = max(MIN_STEP, words ÷ READING_RATE)
-//   seconds; only then does the motion move on to the next node (MOVE seconds), and step k+1 starts.
-// Every authored time is then mapped onto that real clock, piece by piece:
-//   [anchor k, anchor k+1 − hop] → [R(k), R(k) + read(k)]      what happens while step k is read
-//   [anchor k+1 − hop, anchor k+1] → [R(k) + read(k), R(k+1)]  the move to the next node
-// so nothing reaches a node while the previous text is still being read. Before the first step, the build-up is
-// stretched by INTRO; after the last, its own reading time, then a short HOLD, and the chapter ends (the progress
-// bar reaches its end exactly then).
+// A chapter is a sequence of steps (a node is reached, a brick rises, a call goes to the model…), each with a
+// short subtitle. Its rhythm: the run travels to the next node (MOVE, eased, easing out into the node); then the
+// step DWELLS while its subtitle is read, the same time for every step. The motion never freezes: during a dwell
+// the step's own effects unfold gently (a beam to the model, a chip, a label, at most DUR_CAP × their authored
+// length) and the lit node breathes; only then does the run move on. Nothing reaches the next node while a
+// subtitle is still being read.
+// The scenes are drawn on a quick authored clock (./scenes.ts) where each step has an ANCHOR, the moment its node
+// is reached. Every authored time is mapped onto the real clock, piece by piece:
+//   [anchor k − hop, anchor k] → the move into step k                (MOVE seconds)
+//   [anchor k, anchor k+1 − hop] → the dwell of step k               (DWELL seconds)
+// and something that leaves (`out`) during step k leaves when the run moves on, so a beam or a highlight stays
+// for the whole dwell. After the last dwell, END, and the chapter ends: its progress bar is full exactly then.
+//
+// Three paces share these rules. READ, on the docs pages: every subtitle is held long enough to be read, the six
+// chapters in about 3 min. OVERVIEW: the whole system at a glance, in about 75 s; same order and same eased travel,
+// shorter dwells, the subtitles then act as labels. PRODUCT, the landing's product film (./product-scenes.ts): six
+// short chapters, fourteen steps of a few words each, in about 39 s.
 
-export const READING_RATE = 3; // words per second
-export const MIN_STEP = 2; // seconds a step stays on screen, at least
-export const MOVE = 0.6; // seconds to move from one node to the next
-export const HOP = 0.3; // authored seconds before an anchor that belong to the move (the token's hop)
-export const INTRO = 1.4; // stretch of the build-up before the first step
-export const HOLD = 1.5; // seconds after the last step's reading time
-export const DUR_CAP = 1.8; // an effect never lasts more than 1.8 × its authored length
+export const HOP = 0.3; // authored seconds before an anchor that belong to the move
+export const BREATH = 1.75; // seconds: one slow breath of the lit node while it is lit (only when there is time)
+
+export interface Pace {
+	MOVE: number; // seconds to travel from one node to the next
+	DWELL: number; // seconds every step is held, its subtitle shown
+	INTRO: number; // stretch of the build-up before the first step
+	END: number; // seconds after the last dwell
+	DUR_CAP: number; // an effect never lasts more than DUR_CAP × its authored length
+}
+export const PACES = {
+	read: { MOVE: 0.5, DWELL: 2.8, INTRO: 1.2, END: 1.0, DUR_CAP: 1.8 },
+	overview: { MOVE: 0.3, DWELL: 1.0, INTRO: 0.6, END: 0.5, DUR_CAP: 1.2 },
+	// The landing's product film (./product-scenes.ts): fourteen steps in about 39 s, each subtitle (8 words at most)
+	// short enough to be read in its 2.15 s.
+	product: { MOVE: 0.45, DWELL: 1.7, INTRO: 0.8, END: 0.9, DUR_CAP: 1.5 },
+} satisfies Record<string, Pace>;
+export type PaceName = keyof typeof PACES;
+
+/** At most this many words in a subtitle (its name excluded), so it reads at the reading pace: shown from the
+ * node's arrival until the next one's, about 3.3 s, a brisk 3 words a second. */
+export const MAX_WORDS = 10;
 export const RESTART_FADE = 0.6; // seconds: a single chapter fades out before it plays again
 
 /** Default length of each effect, in authored seconds. */
-export const FX_DUR: Record<string, number> = { rise: 0.6, fade: 0.45, pop: 0.4, grow: 0.6, draw: 0.7, pulse: 1 };
+export const FX_DUR: Record<string, number> = { rise: 0.6, fade: 0.45, pop: 0.4, grow: 0.6, draw: 0.7, fill: 1, drop: 0.4 };
 
 /** Words, not punctuation: French puts a space before « : » and « ; », which are not read as words. */
-const words = (text: string) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
-
-/** Seconds a step's subtitle stays on screen. */
-export const readTime = (label: string, text: string) => Math.max(MIN_STEP, (words(label) + words(text)) / READING_RATE);
+export const words = (text: string) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
 export interface Clock {
-	/** Authored seconds → real seconds. */
+	/** Authored seconds → real seconds (piecewise linear, continuous). */
 	map: (t: number) => number;
-	/** Real start and reading time of each step. */
-	steps: { at: number; read: number }[];
+	/** Real moment something authored to leave at t leaves: when the run moves on from its step. */
+	out: (t: number) => number;
+	/** Real moments of each step: its node is reached and its dwell starts (`arrive`). */
+	steps: { arrive: number }[];
 	/** Real length of the chapter. */
 	length: number;
 }
 
 /**
- * The real clock of a chapter: `anchors` are the authored moments its steps fire (increasing), `reads` their
- * reading times, `end` the authored end of its last cue.
+ * The real clock of a chapter: `anchors` are the authored moments its steps fire (increasing), `end` the authored
+ * end of its last cue.
  */
-export function clock(anchors: number[], reads: number[], end: number): Clock {
-	const points: [number, number][] = [[0, 0]]; // (authored, real) breakpoints, piecewise linear between them
-	let real = anchors[0] * INTRO;
-	const steps: { at: number; read: number }[] = [];
+export function clock(anchors: number[], end: number, pace: Pace = PACES.read): Clock {
+	const { MOVE, DWELL, INTRO, END } = pace;
+	const hop = (k: number) => Math.min(HOP, (anchors[k] - (k ? anchors[k - 1] : 0)) / 2);
+	const points: [number, number][] = [[0, 0]]; // (authored, real) breakpoints
+	const moves: number[] = []; // real start of each step's move
+	const arrive: number[] = [];
+	let real = 0;
 	anchors.forEach((a, k) => {
+		const b = a - hop(k);
+		if (k === 0) real = b * INTRO;
+		points.push([b, real]);
+		moves.push(real);
+		real += MOVE;
 		points.push([a, real]);
-		steps.push({ at: real, read: reads[k] });
-		const next = anchors[k + 1];
-		if (next === undefined) {
-			points.push([Math.max(end, a + 0.1), real + reads[k]]);
-			real += reads[k];
-			return;
-		}
-		const hop = Math.min(HOP, (next - a) / 2);
-		points.push([next - hop, real + reads[k]]);
-		real += reads[k] + MOVE;
+		arrive.push(real);
+		real += DWELL;
+		const e = k + 1 < anchors.length ? anchors[k + 1] - hop(k + 1) : Math.max(end, a + 0.1);
+		points.push([e, real]);
 	});
 	const map = (t: number) => {
 		if (t <= 0) return 0;
@@ -69,5 +91,9 @@ export function clock(anchors: number[], reads: number[], end: number): Clock {
 		}
 		return points[points.length - 1][1]; // after the last cue: nothing moves any more
 	};
-	return { map, steps, length: real + HOLD };
+	const out = (t: number) => {
+		const k = anchors.findIndex((a) => a >= t);
+		return k < 0 ? real : moves[k];
+	};
+	return { map, out, steps: arrive.map((at) => ({ arrive: at })), length: real + END };
 }

@@ -29,18 +29,25 @@ The simplest way to explain René is a wall of post-its.
   ([bug triage](/product/understand/#bug-triage-built)).
 - **Stories: write up the top pile.** It becomes a user story, which the PO approves before it goes to Plane.
 
+**René's second input: the knowledge index.** Next to the post-its, René keeps the written reference: the Cadenza
+wiki (what the product does, its known limits, the release notes) and this site (his method and decisions), cut into
+sections and stored with their vectors. It is built from those two public sites only, never from customer text, and
+kept in step with them by itself. Nothing reads it yet: the assistant's search tools and the analysis come next. See
+[The knowledge index](/product/knowledge/).
+
 ## The steps
 
 | # | Step | Command | Button | What it does | Model call? |
 |---|---|---|---|---|---|
 | 0 | Stack | `make up`, then `make migrate` | none | Starts every service and brings the database schema up to date. On a new machine, `make setup` does both, plus the embedding model download and the Plane configuration | no |
-| 1 | Seed | `make seed` (`make seed T=plane` for one target) | none | Writes the fictional Cadenza data into the channels: the customer accounts, the e-mails in Mailpit, the Intake tickets and comments in Plane, the in-app comments in storage, and the backlog in Plane | no |
-| 2 | Ingest | `make ingest` | Developer console → *Graphs & runs* → *Run ingest* (same as `POST /ingest/run`, which runs it in the background) | Reads the four channels into the `feedback` table: removes duplicates, links each message to its customer account, archives the raw message | no |
-| 3 | Analyze | `make analyze` | Developer console → *Graphs & runs* → *Run analyze* | One model call per feedback item not read yet; embeddings computed in-process; new feedback joins the existing themes, then the rest is clustered, by code; the model names the new themes; feature requests written and matched to the backlog | yes |
-| 4 | Prioritize | `docker compose exec copilot-api python -m app.graphs.prioritize --run` | Prioritization screen → « Relancer l'analyse des priorités » (*Re-run the priority analysis*), or the console's *Run prioritize* | The model judges each request once; code computes everything else and saves the run | yes |
-| 5 | Adjust | none | Prioritization screen: change Impact, Effort or MoSCoW, with a note | Code re-ranks at once. An explanation that no longer matches the ranking is marked as out of date | no |
-| 6 | Story | none | User stories screen → pick a request → « Rédiger la story » (*Draft the story*) | The model drafts the story; the PO edits the words if needed | yes |
-| 7 | Push to Plane | none | User stories screen → « Valider et envoyer dans Plane » (*Approve and send to Plane*) | Creates the work item in Plane, on the PO's approval only. A second approval is refused | no |
+| 1 | Seed | `make seed` (`make seed T=plane` for one target) | Developer console → *Runs* → *Seed* (asks first) | Writes the fictional Cadenza data into the channels: the customer accounts, the e-mails in Mailpit, the Intake tickets and comments in Plane, the in-app comments in storage, and the backlog in Plane | no |
+| 2 | Ingest | `make ingest` | Developer console → *Runs* → *Ingest* (same as `POST /ingest/run`, which runs it in the background) | Reads the four channels into the `feedback` table: removes duplicates, links each message to its customer account, archives the raw message | no |
+| 2b | Knowledge index | `make knowledge-index`; also by itself at API start-up when the sites changed | Developer console → *Runs* → *Knowledge index* → *Rebuild* | Cuts the Cadenza wiki and this site into sections and embeds only the new or changed ones, inside the API | no (embeddings only, in process) |
+| 3 | Analyze | `make analyze` | Developer console → *Runs* → *Analysis* | One model call per feedback item not read yet; embeddings computed in-process; new feedback joins the existing themes, then the rest is clustered, by code; the model names the new themes; requests (per theme a feature and, from 2 accounts, a bug) written and matched to the backlog | yes |
+| 4 | Prioritize | `docker compose exec copilot-api python -m app.graphs.prioritize --run` | Priorisation (*Prioritization*) page, « Classement » tab → « Relancer l'analyse des priorités » (*Re-run the priority analysis*), or the console's *Prioritize* | The model judges each request once; code computes everything else and saves the run | yes |
+| 5 | Adjust | none | Priorisation (*Prioritization*) page: change Impact, Effort or MoSCoW, with a note | Code re-ranks at once. An explanation that no longer matches the ranking is marked as out of date | no |
+| 6 | Story | none | Stories page → pick a request → « Rédiger la story » (*Draft the story*), or the same button on the request's page | The model drafts the story; the PO edits the words if needed | yes |
+| 7 | Push to Plane | none | Stories page → « Valider et envoyer dans Plane » (*Approve and send to Plane*) | Creates the backlog item in Plane, on the PO's approval only. A second approval is refused | no |
 
 **Seeding exists only because the data is fictional.** Cadenza and its customers are invented, so someone has to
 put their messages into the channels. With a real client, the customers fill the channels themselves, by writing
@@ -50,18 +57,43 @@ The developer console is an internal page for whoever runs the stack; the PO wor
 
 ### Every button shows the run as it happens
 
-Ingest, analyze and prioritize all start in the background: the button gets the run's number at once and then
+Seed, ingest, the knowledge index, reset, analyze and prioritize all start in the background: the button gets the run's number at once and then
 follows the run live, step by step, until it ends. Each step is shown in order: waiting (grey), running (pulsing),
 done (✓ and its duration) or failed (red). Under the steps: a progress bar when the number of items is known (« 12/24 »
 requests assessed), the number of model calls, the elapsed time, and the error if the run fails.
 
-- **Developer console → *Graphs & runs* → *Live run***: *Run ingest*, *Run analyze* and *Run prioritize*, with the
-  graph's own node names. Only one run at a time from the card; a run the API refuses (one is already going) shows
-  its reason. When an ingest ends, one line gives what each channel added.
-- **Prioritization screen**: the same progress in the PO's words: « Collecte des demandes ✓ → Évaluation de l'impact
-  12/24 → Proposition MoSCoW → Calcul du classement → Explications → Enregistrement » (*Collecting the requests →
-  Assessing the impact → …* in English). The ranking reloads by itself when the run ends. A page reloaded, or opened
-  in the middle of a run, finds the run and keeps following it.
+- **Developer console → *Runs***: the runner shows René's two inputs side by side, *Feedback* (*Seed*, *Ingest*) and
+  *Knowledge* (the *Knowledge index*), then the steps built on them, *Reset analysis*, *Analysis*, *Prioritize*. Each
+  shows one line on what it does, its last run (when, how long, how it ended) and a *Run* button; *Seed* and *Reset
+  analysis* ask in a dialog first. The knowledge index also shows its status, read by the API from the sites'
+  fingerprints without loading a model: « up to date · 829 sections from 80 pages », or what a rebuild would do (« 2
+  stale, 1 missing · rebuild »). The run in progress is followed under the actions with the graph's own node names,
+  and its result stays on show until the next one. Every node is named verb + object in the product's words
+  (`read_feedback`, `group_new_themes`, `rank_requests`): one name in the code, the call log, this view and the
+  animation at the top of this page. One action at a time: while any run goes on, started here or on a product screen,
+  every *Run* button waits, and a run the API refuses shows its reason. When an ingest ends, one line gives what each
+  channel added.
+- **Priorisation (*Prioritization*) page**: the same progress in the PO's words: « Chargement des demandes ✓ →
+  Évaluation de l'impact 12/24 → Proposition MoSCoW → Calcul du classement → Explication des rangs → Enregistrement
+  des scores » (*Loading the requests → Assessing the impact → …* in English). The ranking reloads by itself when the
+  run ends. A page reloaded, or opened in the middle of a run, finds the run and keeps following it.
+
+**René at work, in the console.** The console's live view reads like a terminal. A header line says who works, on
+which model and doing what (« René · gemma-4-26b-a4b-qat · analysing »), then the counters: elapsed time, model
+calls, tokens in and out, mean time per call, retries and errors. Under it, the run's graph is drawn live in the
+system film's style: one flat tile per step, violet for the steps that call the model and grey for the steps of code
+alone. The running step is lit, each finished step shows its duration, and the edges the run took are drawn
+darker. The reading loop between `read_feedback` and `embed_feedback` shows « reading 125 / 361 », with its pace per
+minute and the time left at that pace. Each model call sends a pulse from its step: amber for a retry, red for a
+failed call. With reduced motion there is no pulse, and the call counter under the step shows the same thing.
+Clicking a step filters the log to that step's lines. Analysis, prioritize, ingest and the knowledge index each have
+a fixed hand layout, and a test fails if a layout and its graph drift apart. Other runs show one row per step with
+its progress or its duration. Under the graph, a live log in a
+monospace font prints one line per step that starts or ends and one per model call, for example `#83 read_feedback
+gemma-4-26b-a4b-qat 2.4 s 2 901→91 tok ok`. Failed calls and retries are marked. The log follows the newest line
+unless you scroll up. Clicking a call line opens that call's prompt and answer from the call log, by its number.
+Code computes every figure from the run's events, and a tab opened late shows the same view. Runs without model
+calls (seed, ingest, reset, knowledge index) show their steps and no call lines.
 
 The live view shows names and numbers only, never a customer's words. It is kept in the API's memory: a run started
 from the command line (`make ingest`, `make analyze`) has no live view and appears in the runs table when it ends.
@@ -70,12 +102,102 @@ from the command line (`make ingest`, `make analyze`) has no live view and appea
 
 | Option | Effect |
 |---|---|
-| `--run` | Ranks the feature requests and saves the model's judgments: this is what the Prioritization screen shows |
+| `--run` | Ranks the feature requests and saves the model's judgments: this is what the Priorisation (*Prioritization*) page shows |
 | `--dry-run` | Ranks without saving anything but the run log |
 | `--list` | Lists the candidates: no model call, no write |
 | `--lens <id>` | Weights the segments with a strategy lens: `croissance_enterprise` (Enterprise growth) or `retention_smb` (SMB retention). Used with `--run` or `--dry-run` |
 
 There is no `make` target for this step: the command above, or the button.
+
+## Starting over
+
+The feedback is the fixed input. Everything René derives from it (themes, requests, evidence, scores, stories) can
+be thrown away and rebuilt, and it is, each time a model or a prompt is tried: clear the analysis, run it again, and
+compare with the run before.
+
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: The loop for trying a model or a prompt
+  accDescr: The feedback stays fixed. Reset analysis clears what René derived, from grouping or from reading. Analysis then Prioritize rebuild it; the Runs page compares each with its previous run; whoever tunes changes the model or a prompt, then resets again.
+  feedback[Feedback<br/>the fixed input]
+  reset[Reset analysis<br/>from grouping or from reading]
+  analysis[Analysis]
+  prioritize[Prioritize]
+  compare[Compared with the previous run<br/>counts, cost, top 10]
+  tune[Tune the model or a prompt]
+  feedback --> reset --> analysis --> prioritize --> compare --> tune --> reset
+  class feedback src
+  class reset,analysis,prioritize,compare step
+  class tune po
+```
+
+<figcaption>The dataset never moves; only what René derives from it is rebuilt and compared.</figcaption>
+</figure>
+
+### « Reset analysis »: what goes, what stays
+
+*Reset analysis* is an action of the console's runner, and `make reanalyze` runs the same code. It has two scopes:
+
+| | From grouping (`grouping`, the default) | From reading (`reading`) |
+|---|---|---|
+| Clears | René's work items in Plane, scores (the PO's overrides too), stories and their paused threads, evidence, requests, the links between feedback and themes, themes | The same, plus René's reading of each feedback (kind, urgency, sentiment, key quote, language, needs, suspicious flag, when it was read) and its vector |
+| The next Analysis | Groups the kept readings again: no reading call, only naming and writing | Reads every feedback again: one model call each, then groups |
+
+The vectors go with the readings because a feedback's vector is made from its text and the need the reading found: a
+vector without its reading would be stale. **Always kept:** the feedback, the customer accounts, the run history and
+its model calls, the chat threads, and the Markdown copies of approved stories in storage.
+
+- **A preview first.** The dialog counts what each scope would clear and keep, changing nothing; the reset starts only
+  from its button.
+- **Plane first, and only René's items.** It deletes the work items tagged with René's external source (the stories
+  the PO approved), never the backlog, the Intake tickets or the comments. If Plane cannot be read, the reset stops
+  there, before the database: a pass that left René's stories in the backlog would match the new requests to them.
+  The database part is one transaction.
+- **Never during a run.** The API refuses a reset while any run goes on (HTTP 409), and refuses analysis and
+  prioritize while a reset runs. The reset is a run itself, in the history with its counts.
+- **From the command line**: `make reanalyze [SCOPE=grouping|reading] [FORCE=1]` prints the same preview, asks to type
+  `reanalyze` (unless `FORCE=1`), and refuses while the runs table shows a run under an hour old with no end.
+
+This writes to Plane without the PO's approval, as an operator's tool: it is reachable only from the console and
+`make`, never from René's graphs, his assistant or the product screens. Why this does not break the approval rule is
+in [ADR-049](/decisions/).
+
+### Compared with the previous run
+
+At the end of every Analysis and Prioritize run, code stores a short summary in the run's record:
+
+- **Analysis**: themes, requests by kind, bug requests by severity, feedback read, feedback read but in no theme.
+- **Prioritize**: the strategy lens, candidates, ranked, unscored, set aside (bugs), and the top 10 as titles with
+  their RICE and MoSCoW (René's ranking, before any change by the PO).
+- **Both**: model calls, retries (an answer refused and asked again), items that still failed after their retry,
+  seconds.
+
+The Runs page shows, for the latest run of each, every count before and after with the change, and the top 10 with
+what entered, left or moved. Every difference is computed by code. A reset gives new ids to the requests it rebuilds,
+so the ranking is matched by **title**, case and spacing aside, nothing fuzzier: a title written differently reads as
+one request leaving and another entering, and the page says so. A near match could pair two different needs without
+saying it. A run older than this summary, or one that failed, shows « no summary » and nothing is compared.
+
+## Checks
+
+The runner ends with five checks of the stack. Each runs, inside the API's container, the same Python as its `make`
+target, and answers in a few seconds with a pass/fail list:
+
+| Check | Same as | What it checks |
+|---|---|---|
+| Model | `make llm-check` | Every model provider's health, then one real structured call on the active one, on fictional text |
+| Connectors | `make connectors-check` | A read-only round of Plane and Mailpit |
+| Storage | `make storage-check` | Both storage backends' health, then a write, read, list, delete round trip on the active one |
+| Database | `make db-check` | The schema up to date, the embedding model, vectors written then rolled back, a paused graph resumed |
+| Knowledge index | `make knowledge-check` | The two sites read now against the index: fails on any stale, missing or orphaned section |
+
+A line about a provider or a backend that is not the active one is shown for information and does not fail the
+check. The model check waits while an analysis or a prioritize run uses the model.
+
+Commands that drive Docker stay in `make` only: `make up`, `make demo-bake`, `make demo-reset`, the docs deploy, and
+the full wipe. The API runs in a container and never drives Docker.
 
 ## Good to know
 
@@ -85,16 +207,20 @@ There is no `make` target for this step: the command above, or the button.
   analysis changes the requests being judged. The API refuses to start either one while the other runs; the
   command line does not check, so wait for the analysis to finish.
 - **One run of each kind at a time.** The API refuses a second ingest, analyze or prioritize run while the first
-  one goes on (HTTP 409), and the screens say why.
+  one goes on (HTTP 409), and the screens say why. A reset waits for every run to end, and holds the others while it
+  runs.
 - **Seed fills the channels, only ingest fills the feedback table.** Running analyze right after seed reads 0 items:
   run ingest in between.
 - **Steps 1 and 2 only matter when the data changes**: a new dataset, or new messages in the channels. The everyday
   loop is 3 → 4 → 5, then 6 → 7 for the request the PO picks.
+- **Step 2b looks after itself.** When the API starts, it compares the two sites with the index and rebuilds only if
+  a section changed; with nothing changed it does nothing and loads no model.
 - The PO is the one who writes to the backlog. Step 7 happens only when the PO approves: the story graph pauses (a
   LangGraph `interrupt()`) and waits for that decision. See [Trust and security](/product/trust/).
 
 :::note[Demo state]
 `make demo-reset` restores a known state of the whole stack in one command: see [Demo state](/foundations/demo-state/).
+It is not *Reset analysis*: it puts back the whole stack, run history included, and a comparison needs that history.
 :::
 
 ## Each step in detail
@@ -104,6 +230,7 @@ There is no `make` target for this step: the command above, or the button.
 | 0. Stack | [Stack and infrastructure](/foundations/stack/) |
 | 1. Seed | [The Cadenza dataset](/foundations/dataset/) |
 | 2. Ingest | [Understand the feedback](/product/understand/), and the [connectors](/foundations/connectors/) it reads through |
+| 2b. Knowledge index | [The knowledge index](/product/knowledge/) |
 | 3. Analyze | [Understand the feedback](/product/understand/) |
 | 4–5. Prioritize and adjust | [Prioritize the requests](/product/prioritize/) |
 | 6–7. Story and push | [Formalize the stories](/product/formalize/) |

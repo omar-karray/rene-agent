@@ -4,7 +4,7 @@ description: Postgres et pgvector pour les retours et les thèmes, des embedding
 ---
 
 Tout ce que l'agent sait est rangé dans **une seule base Postgres** : les retours clients, leurs vecteurs, les
-thèmes, les demandes de fonctionnalités, les scores, les stories, et l'état des graphes en attente de validation.
+thèmes, les demandes, les scores, les stories, et l'état des graphes en attente de validation.
 Pas de base vectorielle à part, pas de file de messages : pour quelques centaines de retours, ce serait de la
 complexité sans gain.
 
@@ -16,11 +16,12 @@ complexité sans gain.
 | `feedback` | Un message client d'un canal (e-mail, intake Plane, commentaire, in-app), son analyse et son vecteur |
 | `theme` | Un groupe de retours, avec un **identifiant stable** et son centroïde |
 | `feedback_theme` | Qui appartient à quel thème |
-| `feature_request` | Un besoin extrait des retours, rapproché ou non du backlog Plane |
+| `request` | Une demande extraite des retours, de type fonctionnalité ou bug (au plus une de chaque par thème), rapprochée ou non du backlog Plane |
 | `evidence` | Les retours (et la citation) qui justifient chaque demande |
 | `score` | Un score dans un cadre (RICE, MoSCoW, valeur/effort), de l'agent ou corrigé par le PO |
 | `story` | Une user story et le fil LangGraph qui attend la validation du PO |
 | `run` | Chaque exécution d'un graphe : fournisseur, modèle, compteurs |
+| `knowledge_chunk` | Une section du wiki de Cadenza ou de ce site, avec son vecteur et son texte intégral ([index de connaissances](#lindex-de-connaissances)) |
 
 Trois garanties sont portées **par le schéma**, pas seulement par le code :
 
@@ -53,6 +54,56 @@ modèle **`google/embeddinggemma-300m`** (multilingue, choisi après mesure lors
 La recherche de proximité se fait dans Postgres avec **pgvector**, distance cosinus, et un index **HNSW**. HNSW
 plutôt qu'IVFFlat : il est correct même créé sur une table vide (IVFFlat calcule ses listes sur les lignes
 présentes à sa création) et ne demande aucun réglage quand les données grandissent.
+
+## L'index de connaissances
+
+L'index de connaissances est la seconde entrée de René, à côté des retours : le wiki de Cadenza et ce site, découpés
+en sections. Sa propre page, [L'index de connaissances](/fr/product/knowledge/), dit ce qui est indexé et ce qui ne
+l'est jamais, où tournent ses embeddings et comment il reste à jour. Ici, comment il est stocké.
+
+**Une table, `knowledge_chunk`, une ligne par section.** Une section est connue par sa clé naturelle : source (wiki
+ou docs), langue, page et ancre. Une reconstruction écrit sur cette clé (upsert) : une section garde son identifiant
+d'une reconstruction à l'autre, et une citation reste valide. Chaque ligne garde le titre de la section, son titre de
+page, son texte et son lien public, une empreinte de ce dont son vecteur est fait (seule une section modifiée est
+vectorisée à nouveau), et son **vecteur**, calculé par le même modèle local que celui des retours : un message client
+et une section du wiki vivent dans un même espace de vecteurs.
+
+**Cherché par le sens.** Une question devient un vecteur, et les sections les plus proches d'un site et d'une langue
+reviennent, par distance cosinus, avec les mêmes opérateurs pgvector et le même index HNSW que les retours. Avant de
+choisir, une recherche par les mots et une combinaison des deux ont été mesurées sur 19 questions : le sens seul a
+trouvé la bonne section dans les cinq premières à chaque fois (100 %, contre 68 % pour les mots et 89 % pour la
+combinaison) ; la recherche se fait donc par le sens seul. Les mots restent stockés, dans une colonne plein texte que
+Postgres calcule lui-même à partir du texte de chaque ligne, dans la langue de la ligne (racinisation française ou
+anglaise) : elle ne coûte rien, et l'évaluation la mesure à nouveau à mesure que les sources grandissent. À environ
+830 lignes, Postgres compare la question à chaque ligne du site et de la langue demandés, exactement.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: Comment l'index de connaissances est stocké et interrogé
+  accDescr: Le wiki de Cadenza et ce site sont découpés en sections ; seules les sections nouvelles ou modifiées sont vectorisées, dans l'API, et stockées dans knowledge_chunk avec leur texte. Une question devient un vecteur, et les sections les plus proches d'un site et d'une langue reviennent par distance cosinus.
+  wiki[Wiki de Cadenza]
+  site[Ce site<br/>anglais et français]
+  cut[Découpage en sections]
+  embed[Vectorisation de ce qui a changé<br/>dans l'API]
+  table[knowledge_chunk<br/>vecteur et texte]
+  question[Une question<br/>un site, une langue]
+  nearest[Sections les plus proches<br/>par distance cosinus]
+  wiki --> cut
+  site --> cut
+  cut --> embed --> table
+  question --> nearest
+  table --> nearest
+  class wiki,site,table,question src
+  class cut,embed,nearest step
+```
+
+<figcaption>Deux sources publiques, une table, interrogée par le sens.</figcaption>
+</figure>
+
+La table fait partie de l'[état de démo](/fr/foundations/demo-state/). La décision et ses chiffres :
+[ADR-052](/fr/decisions/).
 
 ## Les pauses des graphes
 

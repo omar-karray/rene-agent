@@ -148,9 +148,9 @@ Une troisième vague couvre ce que Cadenza a livré en dernier, et ce qu'en dise
   - la **demande de quota** (plus de requêtes par jour dans l'offre) face au **bug de facturation de l'API** (une
     facture qui enfreint la règle documentée) : une demande et un bug sur la même option ;
   - **Discord face aux doublons Slack** : ni Slack ni doublon dans les textes Discord ;
-  - **des commentaires sous le mauvais ticket** : une demande d'outils d'action MCP postée sous l'élément des outils
+  - **des commentaires sous le mauvais élément** : une demande d'outils d'action MCP postée sous l'élément des outils
     de lecture, et une demande de création de tâches depuis Discord postée sous l'élément des fils : aucune ne doit
-    être rapprochée du ticket sous lequel elle se trouve.
+    être rapprochée de l'élément sous lequel elle se trouve.
 - **Le pic du Gantt reste le seul.** Aucun thème de la troisième vague n'a plus de 3 retours sur les 14 derniers
   jours, et aucune union de thèmes voisins ne fait de pic (vérifié par script). L'export PDF du Gantt reste à 24
   contre 8 ; même une fusion erronée avec un thème d'export le laisserait en pic (26 contre 11), avec des preuves
@@ -219,3 +219,99 @@ par Claude ; leur relecture humaine reste à faire.
   dans notre base.
 
 Mesuré sur la stack avec les 273 premiers retours : le premier chargement prend une dizaine de secondes ; le second, une seconde, sans rien créer.
+
+## Générer d'autres retours
+
+Le jeu figé ne bouge pas sous la démo. Pour faire grandir les données à la demande, un **générateur de retours**
+rédige de nouveaux retours fictifs de Cadenza. C'est un outil de développement, **hors de René** : son propre petit
+graphe, lancé depuis la page « Generate » de la console développeur, et jamais importé par l'agent de René.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: Le générateur de retours rédige un lot
+  accDescr: Le canon et les réglages du propriétaire alimentent un plan calculé par le code. Le modèle cloud rédige chaque retour à partir de sa ligne du plan ; le code le vérifie, avec une seule reprise au plus, et écrit un fichier de lot.
+  canon[Canon<br/>monde, wiki, guide de rédaction]
+  settings[Réglages du propriétaire<br/>nombre, mélanges, graine]
+  plan[Plan<br/>par le code, depuis la graine]
+  model[Modèle cloud<br/>écrit les mots]
+  checks[Vérifications<br/>une reprise au plus]
+  batch[Fichier de lot<br/>retours et étiquettes]
+  canon --> plan
+  settings --> plan --> model --> checks --> batch
+  class canon,batch src
+  class settings po
+  class plan,checks step
+  class model ext
+```
+
+<figcaption>Le code décide chaque fait, le modèle écrit les mots, le code les vérifie.</figcaption>
+</figure>
+
+**Ce qu'il lit.** Le canon seulement : la description du monde (entreprise, produit, offres, comptes, personnes,
+backlog), le wiki de Cadenza et le guide de rédaction, plus les réglages du propriétaire (1 à 30 retours, un mélange
+de canaux et de types ou celui du jeu, la part de nouvelles entreprises, des modules ciblés, 0 à 5 tentatives
+d'injection, une graine). Il ne lit jamais la base de René, ni les textes figés, ni leurs étiquettes. Les lots
+précédents sont comparés sur la machine, pour les doublons seulement.
+
+**Ce qu'il ne touche jamais.** Le wiki, le canon et ce que Cadenza fait aujourd'hui. Un client peut demander ce qui
+manque ; un bug est toujours le dysfonctionnement d'une fonction que le wiki documente ; une demande ne réclame
+jamais ce que le backlog a déjà livré. Les signaux plantés du jeu et le thème de la démo en direct sont exclus, pour
+que l'histoire racontée par la démo garde ses chiffres. Ce qu'il peut inventer : de nouvelles entreprises (taille et
+offre fixées par le code, revenu calculé, adresses sur des domaines `.test`), de nouvelles personnes, des besoins et
+des bugs.
+
+**Le code planifie, le modèle écrit.** Pour chaque retour, le code tire de la graine le canal, le type, l'entreprise
+(un client existant ou une nouvelle), le module, la date (avant l'horloge de démo), la longueur, le sentiment,
+l'urgence et les retours qui portent une tentative d'injection, puis en déduit les étiquettes au format du jeu figé.
+Le modèle écrit les noms d'entreprises, les personnes, l'objet et le texte, le besoin en une phrase, et nomme
+l'élément du backlog qui y répond, que le code valide. Chaque brouillon est vérifié par le code : objet selon le
+canal, longueur, français, adresses `.test` seulement, ni lien ni téléphone, aucune marque ni personne réelle, aucun
+sujet réservé, l'injection exactement là où elle est prévue, aucun quasi-doublon. Un brouillon refusé repart une
+fois avec les raisons ; s'il échoue encore, il est écarté et signalé.
+
+**Ce qui part dans le cloud, et pourquoi c'est acceptable.** Le générateur tourne sur le modèle cloud (Mistral),
+alors que l'agent de René le refuse toujours tant que les données personnelles ne sont pas masquées. La différence
+tient à l'entrée : le générateur n'envoie que du canon fictif. Un garde placé devant le client cloud n'admet un texte
+que si chacun de ses morceaux vient des fichiers du canon ou des propres réponses du modèle dans la même exécution,
+n'envoie que des messages construits à partir des prompts du générateur, et retire de toute façon les adresses
+e-mail et les numéros de téléphone. Un test prouve que les graphes de René refusent toujours un modèle cloud sans
+l'étape de masquage, générateur chargé ou non.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: D'un lot à l'ingestion
+  accDescr: Le propriétaire relit chaque retour d'un lot, charge ceux qu'il accepte dans Plane, Mailpit et le stockage, puis lance l'ingestion depuis la page Runs comme pour tout retour.
+  batch[Fichier de lot]
+  review[Le propriétaire relit<br/>accepte, modifie, rejette]
+  load[Charger les acceptés]
+  tools[Plane, Mailpit, stockage]
+  ingest[Ingestion<br/>depuis la page Runs]
+  batch --> review --> load --> tools --> ingest
+  class batch src
+  class review po
+  class load,ingest step
+  class tools ext
+```
+
+<figcaption>Rien n'atteint René avant que le propriétaire l'accepte.</figcaption>
+</figure>
+
+**Relecture et chargement.** Chaque exécution écrit un fichier de lot (réglages, graine, modèle et versions des
+prompts, jetons, nouvelles entreprises, retours et leurs étiquettes, retours écartés, état de la relecture). Le
+propriétaire accepte, modifie ou rejette chaque retour dans la console ; une modification relance les vérifications
+et affiche ce qu'elles trouvent. « Load accepted » envoie les retours acceptés par les mêmes portes que
+`make seed` : les nouvelles entreprises d'abord dans la table des comptes, puis un e-mail à la boîte support, un
+ticket Intake ou un commentaire sous son élément du backlog dans Plane, ou un dépôt in-app, chacun marqué comme
+généré, avec des identifiants qui ne se chevauchent jamais. Un second chargement n'écrit rien, et un chargement
+attend qu'une exécution en cours se termine. Le propriétaire lance ensuite l'ingestion depuis la page Runs, comme
+pour tout retour. Les retours générés ne portent aucune étiquette de thème : ils n'entrent dans les évaluations que
+si un lot est relu à la main pour rejoindre le jeu figé.
+
+Mesuré sur trois exécutions réelles de 5 retours : 21 appels au modèle, environ 86 000 jetons en entrée et 2 900 en
+sortie au total, environ 4 centimes de dollar. Chaque exécution a appris quelque chose (une limite connue décrite
+comme un bug, un signal planté repris, une demande pour une fonction déjà livrée), et chaque leçon est devenue une
+règle du prompt ou une vérification du code.

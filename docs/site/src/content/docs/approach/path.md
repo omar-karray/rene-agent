@@ -18,7 +18,7 @@ page comes from a journal entry, a recorded decision or the evaluation report.
 
 ## Starting point
 
-The [four hypotheses](/#the-problem) on the home page are where the project starts. They are **not validated
+The [four hypotheses](/start/#the-problem) on the « Start here » page are where the project starts. They are **not validated
 yet**: the plan calls for a conversation with a real PO, and it has not happened.
 
 Our reading of how they shaped the design (a reading, not a record):

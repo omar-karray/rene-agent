@@ -18,7 +18,7 @@ projet. Chaque chiffre de cette page vient d'une entrée du journal, d'une déci
 
 ## Le point de départ
 
-Les [quatre hypothèses](/fr/#le-problème) de la page d'accueil sont le point de départ du projet. Elles **ne sont pas
+Les [quatre hypothèses](/fr/start/#le-problème) de la page « Commencer » sont le point de départ du projet. Elles **ne sont pas
 encore validées** : le plan prévoit une conversation avec un vrai PO, et elle n'a pas eu lieu.
 
 Notre lecture de la façon dont elles ont orienté la conception (une lecture, pas un fait consigné) :
