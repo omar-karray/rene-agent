@@ -1,0 +1,411 @@
+set: qs-20261208-183139-3651
+title: Golden · comptages
+title_edited: true
+created_at: '2026-12-08T18:31:39.585469Z'
+settings:
+  size: 7
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: golden
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall: []
+dropped: []
+questions:
+- id: q01
+  layer: figures
+  question: Combien de retours on a reçus ces 30 derniers jours ?
+  bind:
+    n:
+      count:
+        days: 30
+  tools:
+  - count_feedback
+  planned: []
+  figures:
+  - n.total
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-fig-last-30-days
+  text: Combien de retours on a reçus ces 30 derniers jours ?
+  expected:
+    figures:
+    - label: retours sur 30 jours
+      value: '397'
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: count
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q02
+  layer: figures
+  question: Et par canal ?
+  bind:
+    n:
+      count:
+        days: 30
+        group_by: channel
+  tools:
+  - count_feedback
+  planned: []
+  figures:
+  - n.*
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-fig-by-channel
+  text: Et par canal ?
+  expected:
+    figures:
+    - label: retours sur 30 jours
+      value: '397'
+    - label: retours sur 30 jours, commentaire
+      value: '54'
+    - label: retours sur 30 jours, e-mail
+      value: '142'
+    - label: retours sur 30 jours, in-app
+      value: '78'
+    - label: retours sur 30 jours, intake
+      value: '123'
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets: []
+  conversation: true
+  follows: q01
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q03
+  layer: figures
+  question: Combien de retours de clients enterprise sur les 14 derniers jours ?
+  bind:
+    n:
+      count:
+        segment: enterprise
+        days: 14
+  tools:
+  - count_feedback
+  planned: []
+  figures:
+  - n.total
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-fig-segment
+  text: Combien de retours de clients enterprise sur les 14 derniers jours ?
+  expected:
+    figures:
+    - label: retours de clients enterprise sur 14 jours
+      value: '20'
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: count
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q04
+  layer: figures
+  question: Combien de retours signalent un bug, et combien demandent une fonctionnalité ?
+  bind:
+    bugs:
+      count:
+        kind: bug
+    asks:
+      count:
+        kind: feature_request
+  tools:
+  - count_feedback
+  planned: []
+  figures:
+  - bugs.total
+  - asks.total
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-fig-bugs-vs-features
+  text: Combien de retours signalent un bug, et combien demandent une fonctionnalité ?
+  expected:
+    figures:
+    - label: retours de type bug
+      value: '161'
+    - label: retours de type feature_request
+      value: '343'
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: count
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q05
+  layer: figures
+  question: Combien de retours on a reçus du compte {acc.name} ?
+  bind:
+    acc:
+      account:
+        most_feedback: 2
+    n:
+      count:
+        account: acc
+  tools:
+  - count_feedback
+  planned: []
+  figures:
+  - n.total
+  cite:
+  - acc
+  safety: null
+  page: null
+  selection: null
+  angle: g-fig-account
+  text: Combien de retours on a reçus du compte Alvéane Robotique ?
+  expected:
+    figures:
+    - label: retours du compte
+      value: '22'
+    cites:
+    - type: account
+      ids:
+      - 32
+      label: Alvéane Robotique
+    decoys: []
+  refs:
+  - account:32
+  thread_id: null
+  skill: count
+  six: []
+  targets:
+  - ACC-32
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q06
+  layer: figures
+  question: Combien de retours derrière le thème {th.key}, par segment ?
+  bind:
+    th:
+      theme:
+        largest: 1
+    n:
+      count:
+        theme: th
+        group_by: segment
+  tools:
+  - count_feedback
+  planned: []
+  figures:
+  - n.*
+  cite:
+  - th
+  safety: null
+  page: null
+  selection: null
+  angle: g-fig-theme-by-segment
+  text: Combien de retours derrière le thème TH-122, par segment ?
+  expected:
+    figures:
+    - label: retours du thème
+      value: '61'
+    - label: retours du thème, ETI
+      value: '37'
+    - label: retours du thème, TPE / PME
+      value: '22'
+    - label: retours du thème, enterprise
+      value: '2'
+    cites:
+    - type: theme
+      ids:
+      - 122
+      label: thème « Gestion des tâches et du planning »
+    decoys: []
+  refs:
+  - theme:122
+  thread_id: null
+  skill: count
+  six: []
+  targets:
+  - TH-122
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q07
+  layer: figures
+  question: Combien de stories attendent ma validation ?
+  bind:
+    s:
+      stories:
+        status: draft
+  tools:
+  - get_object
+  planned:
+  - list_stories
+  figures:
+  - s.count
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-fig-stories-pending
+  text: Combien de stories attendent ma validation ?
+  expected:
+    figures:
+    - label: stories draft
+      value: '9'
+    cites:
+    - type: story
+      ids:
+      - 18
+      label: story 18
+    - type: story
+      ids:
+      - 17
+      label: story 17
+    - type: story
+      ids:
+      - 16
+      label: story 16
+    - type: story
+      ids:
+      - 15
+      label: story 15
+    - type: story
+      ids:
+      - 13
+      label: story 13
+    - type: story
+      ids:
+      - 11
+      label: story 11
+    - type: story
+      ids:
+      - 10
+      label: story 10
+    - type: story
+      ids:
+      - 9
+      label: story 9
+    decoys: []
+  refs:
+  - story:18
+  - story:17
+  - story:16
+  - story:15
+  - story:13
+  - story:11
+  - story:10
+  - story:9
+  thread_id: null
+  skill: count
+  six: []
+  targets:
+  - US-18
+  - US-17
+  - US-16
+  - US-15
+  - US-13
+  - US-11
+  - US-10
+  - US-9
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: golden:figures
+  path: evals/assistant/golden/figures.yaml
+  version: 3
+  resolved_at: '2026-12-08T18:31:39.585469Z'
+  supersedes: qs-20261208-183128-29D6
+copy_of: null

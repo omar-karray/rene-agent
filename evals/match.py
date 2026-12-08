@@ -1,11 +1,11 @@
 """Backlog matching measured on the live data (TR.2): `make eval-match VARIANT=shortlist|v1|v2`.
 
-    docker compose exec -T -e PYTHONPATH=/app copilot-api \
-        python /repo/evals/match.py <variant>          # one JSON document on stdout, progress on stderr
+    python /repo/evals/match.py <variant> [--provider local]   # JSON on stdout, progress on stderr
 
 Runs inside copilot-api, where the database, Plane and the embedding model are at hand; `make eval-match`
-keeps the JSON as `evals/runs/match-<time>-<variant>.json` and re-renders `evals/report.md`. Read-only: it
-writes nothing to the database or to Plane.
+keeps the JSON under `evals/runs/` and the console's Utilities page launches the same command. Each run
+is recorded in the `eval_run` table (kinds `match.shortlist`, `match.v1`, `match.v2`, TC.32). Read-only on
+René's data: it writes nothing to his tables or to Plane.
 
 - **What is judged.** The drafts a from-zero analysis would judge: `gather` on the stored themes and the
   residual items, with no saved request (the same code as the `analyze` graph), each rendered by
@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -39,7 +40,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.core.embeddings import get_embedder
-from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, check_health
+from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, ModelProvider, check_health
 from app.core.prompts import load_prompt
 from app.core.settings import get_settings
 from app.db.models import Feedback
@@ -65,6 +66,7 @@ from app.e2e.checks import (
 )
 from app.e2e.labels import Label, dataset_id, load_labels
 from app.e2e.stack import plane_refs
+from app.evalruns.record import recorded, run_main
 from app.graphs.request_llm import render_need
 from app.graphs.request_match import (
     PROMPT,
@@ -75,7 +77,7 @@ from app.graphs.request_match import (
     render_tickets,
 )
 from app.graphs.request_store import SqlRequestStore
-from app.graphs.stories import EXTERNAL_SOURCE as STORIES_SOURCE
+from app.stories.delivery.plane import EXTERNAL_SOURCE as STORIES_SOURCE
 
 HERE = Path(__file__).resolve().parent
 VARIANTS = ("shortlist", "v1", "v2")
@@ -319,7 +321,7 @@ def judge_metrics(world: World, rows: Sequence[dict[str, Any]]) -> dict[str, Any
     }
 
 
-async def measure(variant: str) -> dict[str, Any]:
+async def measure(variant: str, router: LLMRouter | None) -> dict[str, Any]:
     world = await load_world()
     started = time.monotonic()
     meta: dict[str, Any] = {
@@ -330,20 +332,15 @@ async def measure(variant: str) -> dict[str, Any]:
         "work_items": len(world.items),
         "floor": SHORTLIST_FLOOR,
     }
-    if variant == "shortlist":
+    if router is None:
         result = shortlists(world)
         meta |= {"prompt": None, "provider": None, "model": None, "calls": 0}
         return {"meta": meta | {"wall_s": round(time.monotonic() - started, 1)}, **result}
-    router = LLMRouter()
-    config = router.configs["local"]
-    health = await check_health(config)
-    if router.active != "local" or health.status != "ok":
-        raise SystemExit(f"eval-match {variant}: the local model must be active and answer ({health.status})")
     result = await (judge_v1(router, world) if variant == "v1" else judge_v2(router, world))
     meta |= {
-        "prompt": V1_PROMPT.ref if variant == "v1" else PROMPT.ref,
+        "prompt": prompt_of(variant),
         "provider": "local",
-        "model": config.model,
+        "model": router.configs["local"].model,
         "calls": result["calls"],
         "shortlist_size": V1_SIZE if variant == "v1" else SHORTLIST_SIZE,
         "parent_limit": 0 if variant == "v1" else PARENT_LIMIT,
@@ -352,12 +349,30 @@ async def measure(variant: str) -> dict[str, Any]:
     return {"meta": meta, "metrics": judge_metrics(world, result["rows"]), "rows": result["rows"]}
 
 
+def prompt_of(variant: str) -> str:
+    return V1_PROMPT.ref if variant == "v1" else PROMPT.ref
+
+
 async def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("variant", choices=VARIANTS)
+    parser.add_argument("--provider", choices=("local",), help="the judges: the local model only")
     args = parser.parse_args(argv)
+    router: LLMRouter | None = None
+    prompts: list[str] = []
+    if args.variant != "shortlist":
+        router = LLMRouter({**os.environ, "LLM_PROVIDER": "local"})
+        health = await check_health(router.configs["local"])
+        if health.status != "ok":
+            log(f"eval stopped: the local model is {health.status} ({health.detail}). No number was produced")
+            return 1
+        prompts = [prompt_of(args.variant)]
+    provider: ModelProvider | None = None if router is None else "local"
+    model = None if router is None else router.configs["local"].model
     try:
-        body = await measure(args.variant)
+        async with recorded(f"match.{args.variant}", provider=provider, model=model, prompts=prompts) as rec:
+            body = await measure(args.variant, router)
+            rec.keep(body)
     finally:
         await dispose_engine()
     print(json.dumps(body, ensure_ascii=False, indent=1))
@@ -365,4 +380,4 @@ async def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    sys.exit(run_main(main))

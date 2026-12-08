@@ -96,3 +96,14 @@
   tools: [get_object, count_feedback]
   figures: [acc.feedback]
   cite: [acc]
+
+- id: g-obj-merged-fate
+  layer: objects
+  skill: look_up
+  why: "v2.3 — a request the PO merged away is gone: René says where its needs live now (the change log) and cites it."
+  question: "Que devient la demande {m.key} ?"
+  bind:
+    m: {merged: {}}
+  tools: [get_object]
+  cite: [m]
+  requires: "a request the PO merged on the bench's state (none until one is merged): skipped as unresolved until then"

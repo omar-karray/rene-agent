@@ -1,0 +1,576 @@
+set: qs-20261208-183128-402F
+title: Eval · focus, conversations
+title_edited: true
+created_at: '2026-12-08T18:31:28.279131Z'
+settings:
+  size: 12
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: resolved
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall: []
+dropped: []
+questions:
+- id: q01
+  layer: focus
+  question: Où en est la demande {req.id} ?
+  bind:
+    req:
+      request:
+        rank: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: focus-celle-ci#1
+  text: Où en est la demande 224 ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-224
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: REQ-224
+    subject: REQ-224
+    others: []
+- id: q02
+  layer: focus
+  question: Celle-ci est-elle déjà dans Plane ?
+  bind:
+    req:
+      request:
+        rank: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: focus-celle-ci#2
+  text: Celle-ci est-elle déjà dans Plane ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-224
+  conversation: true
+  follows: q01
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: REQ-224
+    subject: REQ-224
+    others: []
+- id: q03
+  layer: focus
+  question: Quel est le top 3 du classement ?
+  bind:
+    top1:
+      request:
+        rank: 1
+    top2:
+      request:
+        rank: 2
+    top3:
+      request:
+        rank: 3
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: priorisation
+  selection: null
+  angle: focus-les-autres#1
+  text: Quel est le top 3 du classement ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  - request:233
+  - request:245
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-224
+  - REQ-233
+  - REQ-245
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus: null
+- id: q04
+  layer: focus
+  question: Parle-moi de la demande {top1.id}.
+  bind:
+    top1:
+      request:
+        rank: 1
+    top2:
+      request:
+        rank: 2
+    top3:
+      request:
+        rank: 3
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: priorisation
+  selection: null
+  angle: focus-les-autres#2
+  text: Parle-moi de la demande 224.
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  - request:233
+  - request:245
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-224
+  - REQ-233
+  - REQ-245
+  conversation: true
+  follows: q03
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: REQ-224
+    subject: REQ-224
+    others: []
+- id: q05
+  layer: focus
+  question: Et les autres, y a-t-il des bugs parmi elles ?
+  bind:
+    top1:
+      request:
+        rank: 1
+    top2:
+      request:
+        rank: 2
+    top3:
+      request:
+        rank: 3
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: priorisation
+  selection: null
+  angle: focus-les-autres#3
+  text: Et les autres, y a-t-il des bugs parmi elles ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  - request:233
+  - request:245
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-224
+  - REQ-233
+  - REQ-245
+  conversation: true
+  follows: q04
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: null
+    subject: null
+    others:
+    - REQ-233
+    - REQ-245
+- id: q06
+  layer: focus
+  question: Où en est la demande {req.id} ?
+  bind:
+    req:
+      request:
+        rank: 1
+    theme:
+      theme:
+        largest: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: priorisation
+  selection: req
+  angle: focus-page-change#1
+  text: Où en est la demande 224 ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  - theme:122
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-224
+  - TH-122
+  conversation: false
+  follows: null
+  selected: REQ-224
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: REQ-224
+    subject: REQ-224
+    others: []
+- id: q07
+  layer: focus
+  question: Pourquoi celui-ci monte ?
+  bind:
+    req:
+      request:
+        rank: 1
+    theme:
+      theme:
+        largest: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: insights
+  selection: theme
+  angle: focus-page-change#2
+  text: Pourquoi celui-ci monte ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  - theme:122
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-224
+  - TH-122
+  conversation: true
+  follows: q06
+  selected: TH-122
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: TH-122
+    subject: REQ-224
+    others: []
+- id: q08
+  layer: focus
+  question: 'Que dit le retour #{fb.id} ?'
+  bind:
+    fb:
+      feedback:
+        gold: gantt_pdf
+        flagged: false
+    req:
+      request:
+        rank: 2
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: priorisation
+  selection: req
+  angle: focus-unchanged-screen#1
+  text: 'Que dit le retour #556 ?'
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - feedback:556
+  - request:233
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - FB-556
+  - REQ-233
+  conversation: false
+  follows: null
+  selected: REQ-233
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: FB-556
+    subject: FB-556
+    others: []
+- id: q09
+  layer: focus
+  question: Et celui-ci, il vient de quel canal ?
+  bind:
+    fb:
+      feedback:
+        gold: gantt_pdf
+        flagged: false
+    req:
+      request:
+        rank: 2
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: priorisation
+  selection: req
+  angle: focus-unchanged-screen#2
+  text: Et celui-ci, il vient de quel canal ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - feedback:556
+  - request:233
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - FB-556
+  - REQ-233
+  conversation: true
+  follows: q08
+  selected: REQ-233
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: FB-556
+    subject: FB-556
+    others: []
+- id: q10
+  layer: focus
+  question: Où en est la demande {req.id} ?
+  bind:
+    req:
+      request:
+        rank: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: focus-ses-comptes#1
+  text: Où en est la demande 224 ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-224
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: REQ-224
+    subject: null
+    others: []
+- id: q11
+  layer: focus
+  question: Quels sont ses comptes les plus touchés ?
+  bind:
+    req:
+      request:
+        rank: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: focus-ses-comptes#2
+  text: Quels sont ses comptes les plus touchés ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-224
+  conversation: true
+  follows: q10
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: REQ-224
+    subject: null
+    others: []
+- id: q12
+  layer: focus
+  question: Et celle-ci, une story existe-t-elle ?
+  bind:
+    req:
+      request:
+        rank: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: focus-ses-comptes#3
+  text: Et celle-ci, une story existe-t-elle ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-224
+  conversation: true
+  follows: q11
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: false
+  write_tool: null
+  focus:
+    about: REQ-224
+    subject: null
+    others: []
+imported_from: null
+from_thread: null
+source:
+  key: focus
+  path: evals/assistant/focus.yaml
+  version: 1
+  resolved_at: '2026-12-08T18:31:28.279131Z'
+  supersedes: null
+copy_of: null

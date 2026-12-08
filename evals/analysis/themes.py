@@ -1,15 +1,14 @@
 """The themes of analysis v2 measured on the live data, no model call (ADR-069, plan §5.4 and §6).
 
-    docker compose exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/analysis/themes.py score
-    docker compose exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/analysis/themes.py sweep
-                                                        # one JSON document on stdout, progress on stderr
+    python /repo/evals/analysis/themes.py score     # in copilot-api: JSON on stdout, progress on stderr
+    python /repo/evals/analysis/themes.py sweep
     cd api && PYTHONPATH=. uv run python ../evals/analysis/themes.py report ../evals/runs/<file>.json
                                                         # on the host: its section of evals/analysis/report.md
 
 `make eval-analysis` (score) and `make sweep-themes` (sweep) run the first two inside copilot-api, where the
-database and Plane are at hand, keep the JSON as `evals/runs/analysis-themes-<time>.json` /
-`analysis-themes-sweep-<time>.json`, then render it on the host. Read-only: nothing is written to the database
-or to Plane.
+database and Plane are at hand, keep the JSON under `evals/runs/`, then render it on the host. The console's
+Utilities page launches the same command. Each run is recorded in the `eval_run` table (kinds
+`analysis.themes`, `analysis.sweep`, TC.32); nothing else is written to the database or to Plane.
 
 - **What is read.** Every request with a centroid (analysis v2's), with the feedback behind its needs and its
   theme; each feedback traced back to its dataset id (`e2e/labels.dataset_id`, Plane's seed tags for intake
@@ -25,7 +24,6 @@ or to Plane.
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 import sys
 from collections import defaultdict
@@ -287,14 +285,21 @@ def with_section(report: str, section: str) -> str:
 
 
 async def run(measure: str, over: Sequence[float]) -> dict[str, Any]:  # pragma: no cover - live
+    """The measure on the live data, recorded as `analysis.themes` or `analysis.sweep` (TC.32)."""
     from app.db.session import dispose_engine
+    from app.evalruns.record import recorded
 
-    try:
-        world = await load_world()
-    finally:
-        await dispose_engine()
-    body = measure_themes(world) if measure == "score" else measure_sweep(world, over)
-    return {"at": datetime.now(UTC).isoformat(timespec="seconds"), **body}
+    kind = "analysis.themes" if measure == "score" else "analysis.sweep"
+    params = {"start": over[0], "stop": over[-1], "points": len(over)} if over else {}
+    async with recorded(kind, params=params) as rec:
+        try:
+            world = await load_world()
+        finally:
+            await dispose_engine()
+        body = measure_themes(world) if measure == "score" else measure_sweep(world, over)
+        body = {"at": datetime.now(UTC).isoformat(timespec="seconds"), **body}
+        rec.keep(body)
+    return body
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -316,9 +321,13 @@ def main(argv: list[str] | None = None) -> int:
         print(section)
         return 0
     over = distances(args.start, args.stop, args.step) if args.command == "sweep" else []
-    body = asyncio.run(run(args.command, over))
-    print(json.dumps(body, ensure_ascii=False, indent=1))
-    return 0
+    from app.evalruns.record import run_main  # pragma: no cover - live
+
+    async def measured() -> int:  # pragma: no cover - live
+        print(json.dumps(await run(args.command, over), ensure_ascii=False, indent=1))
+        return 0
+
+    return run_main(measured)  # pragma: no cover - live
 
 
 if __name__ == "__main__":

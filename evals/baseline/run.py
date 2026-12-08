@@ -50,10 +50,10 @@ from app.core.llm import LLMRouter, chat_model, check_health
 from app.core.prompts import load_prompt
 from app.core.settings import get_settings
 from app.domain.insight import FeedbackInsight
-from app.domain.scoring import ImpactLevel, MoSCoW
 from app.domain.vocabulary import Channel
 from app.graphs.analyze_extract import PROMPT as EXTRACT_PROMPT
 from app.graphs.analyze_extract import FeedbackItem, extract_insights
+from app.prioritization.rules.scoring import ImpactLevel, MoSCoW
 from app.seed.world import Module, load_world
 
 PROMPT = load_prompt("baseline_agent")

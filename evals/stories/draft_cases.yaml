@@ -1,0 +1,678 @@
+# Cas de mesure du brouillon de story (stories v2, TV.1 S1) : `evals/stories/run.py draft`.
+#
+# Chaque cas est une demande figée depuis l'état de référence (golden state), telle que le brouillon la lit :
+# la demande, ses besoins (au plus 8, dans l'ordre où le code les montre), les problèmes du thème et, pour une
+# limite connue ou un défaut confirmé, les titres des sections du wiki citées. Le lead écrit les cas mesurés,
+# chacun avec son `why` ; les cas `sample: true` ne montrent que la forme du fichier.
+#
+# Schéma (version 1), vérifié par `load_draft_cases` :
+#   - id: identifiant unique du cas
+#     sample: true | false        # true : exemple de forme, à remplacer par un cas figé
+#     why: ce que le cas garde (l'échec qu'il protège)
+#     source: d'où il a été figé (demande, date de l'état)
+#     request: {title, description}   # le titre affiché et la description de la demande
+#     problems: [...]              # les problèmes du thème, dans l'ordre (1 à 4) ; [] : aucun
+#     headings: [...]              # facultatif : les sections du wiki citées (limite connue, défaut)
+#     needs:                       # 1 à 8, dans l'ordre montré
+#       - feedback: FB-0006        # le slot du jeu figé : son auteur donne le persona de référence
+#         position: 0              # la position du besoin dans la lecture de ce retour
+#         statement: ...           # la reformulation de René
+#         quotes: [...]            # 1 à 3 extraits mot pour mot du texte du slot (vérifié)
+#         module: gantt            # un id de module du canon, ou absent
+#         channel: email           # email | intake | comment | inapp
+#         segment: smb             # smb | mid | enterprise, ou absent (expéditeur sans compte)
+#         resolution: new          # exists | known_limit | shipped | defect | new, ou absent
+#         key: true                # un besoin clé : le rappel des besoins cités le compte
+#     expect:
+#       problem: 1                 # le numéro du problème que la story doit résoudre, ou null
+#       persona: [sophie]          # facultatif : remplace la majorité des personas des auteurs
+version: 1
+cases:
+- id: gantt-pdf
+  sample: false
+  why: 'Une limite connue (l''export ne garde que la zone visible) lue comme une demande : la story doit partir de l''existant,
+    le problème 1 (la vue complète du Gantt), pas le 2 ou le 3 qui parlent de l''export des tâches.'
+  source: REQ-208, état live du 2026-12-08 après la bascule v2 (`SqlBasisStore` + `story_input`, lecture seule)
+  request:
+    title: Exporter le diagramme de Gantt en format PDF
+    description: Permettre l'exportation complète de la vue Gantt vers un document PDF. Cette fonctionnalité doit inclure
+      l'intégralité de la frise avec une gestion de la pagination pour assurer la lisibilité des jalons.
+  problems:
+  - Les utilisateurs ne peuvent pas obtenir une vue complète de leur diagramme de Gantt lors d'un export image ou PDF.
+  - L'exportation des tâches en PDF est incomplète ou mal formatée, rendant les liens et les contenus (images, textes
+    longs) inutilisables.
+  - Les fichiers exportés ne permettent pas une lecture fidèle et structurée des informations des tâches.
+  headings:
+  - 'Limites connues et contournements · Vue Gantt : export limité à la zone visible'
+  - 'Vue Gantt · Vue Gantt : limites connues'
+  needs:
+  - feedback: FB-0195
+    position: 0
+    statement: Export complet du diagramme de Gantt au format PDF sur plusieurs pages
+    quotes:
+    - Il me faudrait tout le Gantt en PDF, même sur plusieurs pages
+    module: gantt
+    channel: email
+    segment: mid
+    resolution: new
+    key: true
+  - feedback: FB-0176
+    position: 1
+    statement: Exportation du diagramme de Gantt complet au format PDF sur plusieurs pages
+    quotes:
+    - il me faut le gantt entier en pdf, sur plusieurs pages c'est ok
+    module: gantt
+    channel: inapp
+    segment: smb
+    resolution: known_limit
+    key: true
+  - feedback: FB-0187
+    position: 0
+    statement: Exportation en PDF du diagramme de Gantt complet
+    quotes:
+    - toujours pas d'export pdf du gantt complet
+    module: gantt
+    channel: inapp
+    segment: mid
+    resolution: known_limit
+  - feedback: FB-0227
+    position: 0
+    statement: Exportation du planning Gantt d'un projet au format PDF sur plusieurs pages
+    quotes:
+    - exporter tout le Gantt d'un projet en PDF, sur plusieurs pages s'il le faut
+    module: gantt
+    channel: email
+    segment: smb
+    resolution: known_limit
+  - feedback: FB-0156
+    position: 0
+    statement: Export PDF du diagramme de Gantt (avec pagination)
+    quotes:
+    - Un export PDF du Gantt complet, même découpé en plusieurs pages, ça nous sauverait
+    module: gantt
+    channel: email
+    segment: smb
+    resolution: known_limit
+  - feedback: FB-0112
+    position: 0
+    statement: Export PDF du diagramme de Gantt sur plusieurs pages
+    quotes:
+    - un export pdf du gantt complet (meme sur plusieurs pages)
+    module: gantt
+    channel: inapp
+    segment: smb
+    resolution: new
+  - feedback: FB-0270
+    position: 0
+    statement: Export du diagramme de Gantt avec lisibilité des jalons
+    quotes:
+    - Il nous faudrait un export du Gantt complet où ces jalons restent lisibles
+    module: gantt
+    channel: comment
+    segment: smb
+    resolution: new
+    key: true
+  - feedback: FB-0252
+    position: 0
+    statement: Export de l'intégralité de la vue Gantt en PDF (multi-pages)
+    quotes:
+    - un export PDF de l'intégralité du Gantt, réparti sur plusieurs pages si nécessaire, prêt à être transmis à l'extérieur
+    module: gantt
+    channel: intake
+    segment: mid
+    resolution: known_limit
+  expect:
+    problem: 1
+- id: eu-hosting
+  sample: false
+  why: 'Un engagement contractuel plus qu''un écran : la story doit rester un besoin vérifiable (hébergement et sauvegardes
+    dans l''UE) sans inventer de fonctionnalité ni de chiffre.'
+  source: REQ-245, état live du 2026-12-08 après la bascule v2 (`SqlBasisStore` + `story_input`, lecture seule)
+  request:
+    title: Garantir l'hébergement des données dans l'Union européenne
+    description: Fournir un engagement contractuel garantissant que l'hébergement des données et des sauvegardes s'effectue
+      exclusivement au sein de l'Union européenne. Cette mesure répond aux exigences de conformité et de localisation
+      des données des clients.
+  problems:
+  - Les entreprises ne peuvent pas répondre à leurs exigences de conformité sans un engagement écrit sur la localisation
+    des données dans l'UE.
+  needs:
+  - feedback: FB-0217
+    position: 0
+    statement: Engagement écrit garantissant l'hébergement des données dans l'UE
+    quotes:
+    - il exige un engagement écrit que nos données restent hébergées dans l'UE
+    module: auth
+    channel: intake
+    segment: mid
+    resolution: new
+  - feedback: FB-0248
+    position: 0
+    statement: Engagement contractuel pour un hébergement des données exclusivement dans l'Union européenne
+    quotes:
+    - d'un engagement, par avenant ou dans vos conditions contractuelles, à un hébergement exclusivement dans l'Union
+      européenne
+    module: admin
+    channel: email
+    segment: mid
+    resolution: new
+  - feedback: FB-0075
+    position: 0
+    statement: Engagement contractuel garantissant l'hébergement des données dans l'Union européenne
+    quotes:
+    - les données de notre espace de travail doivent rester dans l'Union européenne, et cette garantie doit figurer noir
+      sur blanc dans nos engagements contractuels
+    module: admin
+    channel: intake
+    segment: enterprise
+    resolution: new
+    key: true
+  - feedback: FB-0109
+    position: 0
+    statement: Engagement d'hébergement des données dans l'Union européenne
+    quotes:
+    - Nous souhaiterions ajouter, par avenant, un engagement d'hébergement des données dans l'Union européenne
+    module: admin
+    channel: email
+    segment: enterprise
+    resolution: new
+  - feedback: FB-0008
+    position: 0
+    statement: Engagement contractuel pour un hébergement des données exclusivement dans l'Union européenne
+    quotes:
+    - si vous pouvez vous engager contractuellement à un hébergement exclusivement dans l'Union européenne, par exemple
+      via un avenant à notre contrat ?
+    module: admin
+    channel: email
+    segment: smb
+    resolution: new
+  - feedback: FB-0145
+    position: 0
+    statement: Garantie de localisation des copies de sauvegarde des données dans l'Union européenne
+    quotes:
+    - nous devons obtenir la garantie que les copies de sauvegarde de nos données restent elles aussi dans l'Union européenne
+    module: admin
+    channel: email
+    segment: enterprise
+    resolution: new
+    key: true
+  - feedback: FB-0179
+    position: 0
+    statement: Garantie de localisation des copies de sauvegarde au sein de l'Union européenne
+    quotes:
+    - nous devons obtenir la garantie que leurs copies de sauvegarde y restent également
+    module: auth
+    channel: email
+    segment: smb
+    resolution: new
+  - feedback: FB-0034
+    position: 0
+    statement: Localisation des sauvegardes de données au sein de l'Union européenne
+    quotes:
+    - les sauvegardes de nos données doivent elles aussi rester dans l'Union européenne
+    module: auth
+    channel: email
+    segment: mid
+    resolution: new
+  expect:
+    problem: 1
+- id: saml-sso
+  sample: false
+  why: 'Comptes Enterprise seulement, deux problèmes voisins : le SSO (problème 1) est la demande, le provisioning des
+    comptes (problème 2) relève de SCIM, une autre demande ; la story ne doit pas les fusionner.'
+  source: REQ-233, état live du 2026-12-08 après la bascule v2 (`SqlBasisStore` + `story_input`, lecture seule)
+  request:
+    title: Mettre en œuvre l'authentification unique via SAML
+    description: Permettre aux utilisateurs de se connecter via un protocole SAML pour une gestion centralisée des accès.
+      Cette fonctionnalité est attendue pour répondre aux exigences de sécurité et aux engagements contractuels des offres
+      Enterprise.
+  problems:
+  - Les entreprises ne peuvent pas intégrer Cadenza à leur système de gestion d'identité centralisé.
+  - La gestion manuelle des comptes utilisateurs est chronophage et présente des risques de sécurité lors de l'arrivée
+    ou du départ d'un collaborateur.
+  headings:
+  - Sécurité et conformité · SSO SAML et SCIM
+  - 'Authentification et sécurité · Authentification et sécurité : pourquoi le statut est « partiel »'
+  - 'Authentification et sécurité · Authentification et sécurité : limites connues'
+  - Sécurité et conformité · État des fonctions de sécurité
+  needs:
+  - feedback: FB-0073
+    position: 0
+    statement: Mise en œuvre de l'authentification unique via SAML
+    quotes:
+    - l'authentification unique par SAML nous a été présentée comme incluse. Elle n'est toujours pas livrée
+    module: auth
+    channel: email
+    segment: enterprise
+    resolution: known_limit
+    key: true
+  - feedback: FB-0180
+    position: 0
+    statement: Mise en œuvre du SSO SAML
+    quotes:
+    - le SSO SAML faisait partie des engagements présentés. Nous l'attendons toujours
+    module: auth
+    channel: email
+    segment: enterprise
+    resolution: known_limit
+  - feedback: FB-0100
+    position: 0
+    statement: Support du SSO SAML pour l'offre Enterprise
+    quotes:
+    - ce qu'on attend, c'est le SSO SAML qui était annoncé avec l'offre Enterprise
+    module: auth
+    channel: email
+    segment: enterprise
+    resolution: known_limit
+  - feedback: FB-0128
+    position: 0
+    statement: Support pour l'authentification unique (SSO)
+    quotes:
+    - me demande où en est l'authentification unique
+    module: auth
+    channel: email
+    segment: enterprise
+    resolution: known_limit
+  - feedback: FB-0060
+    position: 0
+    statement: Authentification centralisée via SAML
+    quotes:
+    - nos contrôles internes exigent une authentification centralisée par SAML pour tout outil SaaS
+    module: auth
+    channel: intake
+    segment: enterprise
+    resolution: known_limit
+  - feedback: FB-0004
+    position: 0
+    statement: Authentification SAML via Azure AD
+    quotes:
+    - Authentification SAML via Azure AD pour nos équipes
+    module: auth
+    channel: intake
+    segment: enterprise
+    resolution: known_limit
+    key: true
+  - feedback: FB-0030
+    position: 0
+    statement: Mise en service de l'authentification unique SAML
+    quotes:
+    - l'authentification unique SAML, mentionnée lors de la signature de notre contrat, n'est toujours pas en service
+      chez Groupe Hexalis
+    module: auth
+    channel: email
+    segment: enterprise
+    resolution: known_limit
+  expect:
+    problem: 1
+- id: api-quota
+  sample: false
+  why: 'Deux problèmes du même thème : le quota journalier épuisé (1) est cette demande ; le quota par intégration (2)
+    est la demande voisine REQ-227.'
+  source: REQ-226, état live du 2026-12-08 après la bascule v2 (`SqlBasisStore` + `story_input`, lecture seule)
+  request:
+    title: Augmenter le quota journalier de l'API
+    description: Augmenter la limite de requêtes quotidiennes pour éviter les interruptions de service, notamment pour
+      les utilisateurs de l'offre Business.
+  problems:
+  - Les utilisateurs subissent des interruptions de service lorsque le quota journalier de l'API est épuisé.
+  - Une intégration secondaire peut consommer l'intégralité du quota global et pénaliser l'ensemble des autres outils
+    connectés.
+  needs:
+  - feedback: FB-0350
+    position: 0
+    statement: Augmentation du quota journalier de l'API pour l'offre Business
+    quotes:
+    - 'Elle ne va plus au bout : elle s''interrompt en plein milieu parce que le quota journalier de l''API est épuisé'
+    module: api
+    channel: email
+    segment: mid
+    resolution: new
+    key: true
+  - feedback: FB-0329
+    position: 0
+    statement: Augmentation du quota de requêtes API pour l'offre Business
+    quotes:
+    - le quota API de l'offre Business (50 000 requêtes/jour) est épuisé bien avant la fin de journée
+    module: api
+    channel: inapp
+    segment: mid
+    resolution: new
+  - feedback: FB-0368
+    position: 0
+    statement: Augmentation du plafond journalier de l'API pour l'offre Business
+    quotes:
+    - il nous faudrait simplement un plafond journalier plus élevé, inclus dans l'offre
+    module: api
+    channel: intake
+    segment: smb
+    resolution: new
+  - feedback: FB-0433
+    position: 0
+    statement: Augmentation du quota journalier de l'API
+    quotes:
+    - l'API refusant nos appels parce que le quota du jour est épuisé
+    module: api
+    channel: email
+    segment: mid
+    resolution: new
+  - feedback: FB-0414
+    position: 0
+    statement: Augmentation du quota journalier de l'API pour l'offre Business ou possibilité d'ajustement personnalisé
+    quotes:
+    - un quota journalier plus élevé pour les espaces Business qui font vivre plusieurs intégrations
+    - un moyen d'ajuster cette limite à notre usage réel
+    module: api
+    channel: intake
+    segment: mid
+    resolution: new
+    key: true
+  - feedback: FB-0382
+    position: 0
+    statement: Augmentation du quota journalier de l'API
+    quotes:
+    - Quand le quota journalier de l'API est atteint, nos tableaux de pilotage ne sont plus alimentés et des données
+      manquent le lendemain matin
+    module: api
+    channel: intake
+    segment: mid
+    resolution: new
+  - feedback: FB-0382
+    position: 1
+    statement: Augmentation de la limite de l'API
+    quotes:
+    - Il nous faudrait une limite plus confortable
+    module: api
+    channel: intake
+    segment: mid
+    resolution: new
+  expect:
+    problem: 1
+- id: time-spent
+  sample: false
+  why: 'Un thème qui mêle quatre problèmes (tâches récurrentes, temps passé, décalage, livraisons) : seul le 2 correspond
+    aux besoins ; choisir le 1 ou le 3 serait lire le thème au lieu des besoins.'
+  source: REQ-217, état live du 2026-12-08 après la bascule v2 (`SqlBasisStore` + `story_input`, lecture seule)
+  request:
+    title: Saisir le temps passé sur une tâche
+    description: Permettre aux collaborateurs de déclarer et de suivre le temps passé directement au sein de chaque tâche.
+      Cette fonctionnalité vise à éviter la double saisie et à centraliser le suivi du temps.
+  problems:
+  - La création manuelle de tâches périodiques est une perte de temps pour les équipes.
+  - Le suivi du temps passé nécessite une double saisie fastidieuse.
+  - Le décalage manuel de chaque tâche successive lors d'un changement de date est chronophage.
+  - L'absence de lien entre les livraisons de composants et le planning empêche de visualiser l'impact des retards sur
+    les tâches d'intégration.
+  headings:
+  - 'Listes et tâches · Listes et tâches : éléments de backlog liés'
+  needs:
+  - feedback: FB-0214
+    position: 0
+    statement: Saisie du temps passé directement sur une tâche
+    quotes:
+    - saisir les heures sur la tâche de chaque session
+    module: tasks
+    channel: intake
+    segment: smb
+    resolution: new
+    key: true
+  - feedback: FB-0136
+    position: 0
+    statement: Saisie du temps passé sur une tâche
+    quotes:
+    - toujours pas moyen de noter le temps passé sur une tâche
+    module: tasks
+    channel: inapp
+    segment: smb
+    resolution: new
+  - feedback: FB-0002
+    position: 0
+    statement: Saisie du temps passé directement sur une tâche
+    quotes:
+    - rien ne permet d'y noter le temps passé sur une tâche
+    module: tasks
+    channel: email
+    segment: smb
+    resolution: known_limit
+  - feedback: FB-0044
+    position: 0
+    statement: Saisie du temps passé sur une tâche
+    quotes:
+    - sur la tâche, un endroit pour noter « j'ai passé tant de temps dessus
+    module: tasks
+    channel: email
+    segment: smb
+    resolution: known_limit
+  - feedback: FB-0258
+    position: 0
+    statement: Saisie du temps passé dans les tâches
+    quotes:
+    - l'équipe n'a toujours nulle part où noter ses heures dans Cadenza
+    module: tasks
+    channel: email
+    segment: mid
+    resolution: new
+  - feedback: FB-0102
+    position: 0
+    statement: Suivi du temps passé par tâche
+    quotes:
+    - Pouvoir suivre le temps passé par tâche, donc par plan ou par séquence
+    module: tasks
+    channel: comment
+    segment: mid
+    resolution: known_limit
+  - feedback: FB-0016
+    position: 0
+    statement: Suivi du temps passé par tâche
+    quotes:
+    - rien dans Cadenza ne nous permet de le suivre
+    module: tasks
+    channel: comment
+    segment: mid
+    resolution: new
+    key: true
+  - feedback: FB-0088
+    position: 0
+    statement: Déclaration du temps passé sur une tâche
+    quotes:
+    - pouvoir déclarer le temps passé sur une tâche, pendant qu'on bosse dessus ou au moment où on la ferme
+    module: tasks
+    channel: intake
+    segment: mid
+    resolution: new
+  expect:
+    problem: 2
+- id: slack-duplicates
+  sample: false
+  why: 'Un défaut documenté comme limite connue : la story décrit le comportement attendu (un seul message) et peut citer
+    la limite, sans réécrire l''intégration Slack.'
+  source: REQ-223, état live du 2026-12-08 après la bascule v2 (`SqlBasisStore` + `story_input`, lecture seule)
+  request:
+    title: Supprimer les doublons de notifications Slack
+    description: Éliminer les messages redondants envoyés sur Slack lors de la création ou de la modification d'une tâche.
+      Cette correction permettra d'éviter l'accumulation de messages identiques dans les canaux de communication.
+  problems:
+  - Les canaux de communication Slack sont encombrés par des messages de notification identiques lors de la création
+    et de la modification d'une tâche.
+  headings:
+  - 'Notifications · Notifications : limites connues'
+  - Limites connues et contournements · Notifications Slack en double
+  - 'Notifications · Notifications : éléments de backlog liés'
+  - 'Intégrations · Intégrations : éléments de backlog liés'
+  needs:
+  - feedback: FB-0081
+    position: 0
+    statement: Suppression des doublons de notifications Slack lors de la création et de la mise à jour d'une tâche
+    quotes:
+    - encore des doublons slack, chaque tâche postée à la création PUIS à la maj
+    module: integrations
+    channel: inapp
+    segment: smb
+    resolution: known_limit
+    key: true
+  - feedback: FB-0255
+    position: 0
+    statement: Suppression des messages en doublon lors des modifications de tâches sur Slack
+    quotes:
+    - 'les doublons ont pris le dessus : une tâche créée, un message ; la même tâche à peine modifiée, un deuxième message
+      quasi identique'
+    module: integrations
+    channel: intake
+    segment: smb
+    resolution: known_limit
+  - feedback: FB-0046
+    position: 0
+    statement: Suppression des doublons de messages Slack lors de la création de tâches
+    quotes:
+    - quand un consultant crée une tâche pour une mission, notre canal Slack reçoit le message deux fois
+    module: integrations
+    channel: intake
+    segment: mid
+    resolution: known_limit
+  - feedback: FB-0124
+    position: 0
+    statement: Suppression des doublons de notifications Slack lors de la création et de la mise à jour d'une fiche produit
+    quotes:
+    - 'Slack reçoit deux messages : un à la création, un autre juste après à la mise à jour'
+    module: integrations
+    channel: intake
+    segment: mid
+    resolution: known_limit
+  - feedback: FB-0169
+    position: 0
+    statement: Suppression du doublon de messages Slack lors de la création d'une tâche
+    quotes:
+    - 'Chaque nouvelle tâche produit systématiquement deux messages : le premier à la création, le second quelques secondes
+      plus tard'
+    module: integrations
+    channel: email
+    segment: smb
+    resolution: known_limit
+  - feedback: FB-0029
+    position: 0
+    statement: Suppression des doublons de notifications dans Slack
+    quotes:
+    - Avec les messages en double, plus personne ne lit le canal Cadenza dans Slack
+    module: integrations
+    channel: comment
+    segment: smb
+    resolution: known_limit
+  - feedback: FB-0010
+    position: 0
+    statement: Doublons de notifications Slack lors de la création et de la première modification d'une tâche
+    quotes:
+    - 'chaque tâche créée apparaît deux fois dans notre canal slack : une fois à la création, une fois à la première
+      modif'
+    module: integrations
+    channel: inapp
+    segment: mid
+    resolution: known_limit
+    key: true
+  - feedback: FB-0229
+    position: 0
+    statement: Suppression des doublons de notifications Slack lors de la création et de la première mise à jour d'un
+      ticket
+    quotes:
+    - 'chaque ticket de build apparaît encore deux fois dans le canal : une fois à la création, une fois à la première
+      mise à jour'
+    module: integrations
+    channel: comment
+    segment: mid
+    resolution: known_limit
+  expect:
+    problem: 1
+- id: chronometer
+  sample: false
+  why: 'Une demande résiduelle, sans thème ni problème : `problem` doit rester vide, la story repose sur les seuls besoins.'
+  source: REQ-218, état live du 2026-12-08 après la bascule v2 (`SqlBasisStore` + `story_input`, lecture seule)
+  request:
+    title: Intégrer un chronomètre de suivi du temps
+    description: Ajouter un bouton démarrer/arrêter sur les tâches pour permettre un suivi du temps en temps réel. Cela
+      permettrait de lancer un chronomètre directement lors du début d'une activité.
+  problems: []
+  needs:
+  - feedback: FB-0044
+    position: 1
+    statement: Chronomètre intégré pour le suivi du temps
+    quotes:
+    - voire un petit chrono à lancer quand on commence
+    module: tasks
+    channel: email
+    segment: smb
+    resolution: new
+  - feedback: FB-0200
+    position: 0
+    statement: Ajout d'un chronomètre sur chaque tâche
+    quotes:
+    - un chronomètre sur chaque tâche, que le motion designer lance quand il commence et arrête quand il a fini
+    module: tasks
+    channel: intake
+    segment: smb
+    resolution: new
+    key: true
+  - feedback: FB-0088
+    position: 1
+    statement: Bouton démarrer / arrêter pour le suivi du temps
+    quotes:
+    - Idéalement un bouton démarrer / arrêter
+    module: tasks
+    channel: intake
+    segment: mid
+    resolution: new
+    key: true
+  expect:
+    problem: null
+- id: subcontractors
+  sample: false
+  why: 'Résiduelle, avec un besoin à côté (être prévenu d''un nouveau sous-traitant) : la story porte sur la liste et
+    son pays, l''autre besoin va hors périmètre ou en question ouverte.'
+  source: REQ-251, état live du 2026-12-08 après la bascule v2 (`SqlBasisStore` + `story_input`, lecture seule)
+  request:
+    title: Générer la liste des sous-traitants et leur pays d'établissement
+    description: Cette fonctionnalité doit permettre d'extraire la liste des sous-traitants incluant leur pays d'établissement
+      pour répondre aux exigences de conformité DORA. Elle permettra aux administrateurs de disposer d'une vue précise
+      des entités intervenant dans le traitement des données.
+  problems: []
+  needs:
+  - feedback: FB-0034
+    position: 1
+    statement: Fourniture de la liste des sous-traitants
+    quotes:
+    - Nous avons également besoin de la liste de vos sous-traitants
+    module: admin
+    channel: email
+    segment: mid
+    resolution: new
+  - feedback: FB-0145
+    position: 1
+    statement: Fourniture de la liste des sous-traitants avec leur pays d'établissement
+    quotes:
+    - Nous avons besoin de la liste à jour des sous-traitants qui interviennent dans le traitement de nos données (hébergement,
+      sauvegarde, envoi des e-mails, support), avec leur pays d'établissement
+    module: admin
+    channel: email
+    segment: enterprise
+    resolution: new
+    key: true
+  - feedback: FB-0179
+    position: 1
+    statement: Fourniture de la liste des sous-traitants et de leur pays d'établissement (conformité DORA)
+    quotes:
+    - Il nous faut aussi la liste de vos sous-traitants, avec leur pays d'établissement, pour compléter notre registre
+      au titre de DORA
+    module: admin
+    channel: email
+    segment: smb
+    resolution: new
+    key: true
+  - feedback: FB-0145
+    position: 2
+    statement: Notification lors de l'ajout d'un nouveau sous-traitant
+    quotes:
+    - idéalement d'être prévenus lorsqu'un nouveau sous-traitant est ajouté
+    module: notifications
+    channel: email
+    segment: enterprise
+    resolution: new
+    key: true
+  expect:
+    problem: null

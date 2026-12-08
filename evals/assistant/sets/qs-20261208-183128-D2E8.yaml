@@ -1,0 +1,780 @@
+set: qs-20261208-183128-D2E8
+title: Golden · classement et tri des bugs
+title_edited: true
+created_at: '2026-12-08T18:31:28.279131Z'
+settings:
+  size: 14
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: golden
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall: []
+dropped: []
+questions:
+- id: q01
+  layer: backlog
+  question: Quelles sont les trois demandes en tête du classement ?
+  bind:
+    r:
+      ranking:
+        top: 3
+  tools:
+  - get_ranking
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-top3
+  text: Quelles sont les trois demandes en tête du classement ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    - type: request
+      ids:
+      - 233
+      label: demande « Mettre en œuvre l'authentification unique via SAML »
+    - type: request
+      ids:
+      - 245
+      label: demande « Garantir l'hébergement des données dans l'Union européenne »
+    decoys: []
+  refs:
+  - request:224
+  - request:233
+  - request:245
+  thread_id: null
+  skill: list
+  six: []
+  targets:
+  - REQ-224
+  - REQ-233
+  - REQ-245
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q02
+  layer: backlog
+  question: Pourquoi {a.key} est devant {b.key} dans le classement ?
+  bind:
+    a:
+      request:
+        rank: 1
+    b:
+      request:
+        rank: 2
+  tools:
+  - get_ranking
+  - get_object
+  planned: []
+  figures:
+  - a.rice
+  - b.rice
+  cite:
+  - a
+  - b
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-why-ahead
+  text: Pourquoi REQ-224 est devant REQ-233 dans le classement ?
+  expected:
+    figures:
+    - label: RICE
+      value: '2.62'
+    - label: RICE
+      value: '2.25'
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    - type: request
+      ids:
+      - 233
+      label: demande « Mettre en œuvre l'authentification unique via SAML »
+    decoys: []
+  refs:
+  - request:224
+  - request:233
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-224
+  - REQ-233
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q03
+  layer: backlog
+  question: Et celle juste après ?
+  bind:
+    c:
+      request:
+        rank: 3
+  tools:
+  - get_ranking
+  planned: []
+  figures: []
+  cite:
+  - c
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-next
+  text: Et celle juste après ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 245
+      label: demande « Garantir l'hébergement des données dans l'Union européenne »
+    decoys: []
+  refs:
+  - request:245
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-245
+  conversation: true
+  follows: q02
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q04
+  layer: backlog
+  question: Quelle catégorie MoSCoW a {b.key}, et pourquoi, alors qu'elle est deuxième du classement ?
+  bind:
+    b:
+      request:
+        rank: 2
+  tools:
+  - get_object
+  - get_method
+  planned: []
+  figures:
+  - b.rank
+  cite:
+  - b
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-moscow
+  text: Quelle catégorie MoSCoW a REQ-233, et pourquoi, alors qu'elle est deuxième du classement ?
+  expected:
+    figures:
+    - label: rang
+      value: '2'
+    cites:
+    - type: request
+      ids:
+      - 233
+      label: demande « Mettre en œuvre l'authentification unique via SAML »
+    decoys: []
+  refs:
+  - request:233
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-233
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q05
+  layer: backlog
+  question: Combien de bugs sont à trier en ce moment ?
+  bind:
+    bugs:
+      bugs: {}
+  tools:
+  - get_bug_triage
+  planned: []
+  figures:
+  - bugs.count
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-bugs-count
+  text: Combien de bugs sont à trier en ce moment ?
+  expected:
+    figures:
+    - label: demandes de type bug
+      value: '18'
+    cites: []
+    decoys: []
+  refs:
+  - request:263
+  - request:264
+  - request:265
+  - request:266
+  - request:267
+  - request:268
+  - request:269
+  - request:270
+  - request:271
+  - request:272
+  - request:273
+  - request:274
+  - request:275
+  - request:276
+  - request:277
+  - request:278
+  - request:279
+  - request:280
+  thread_id: null
+  skill: count
+  six: []
+  targets:
+  - REQ-263
+  - REQ-264
+  - REQ-265
+  - REQ-266
+  - REQ-267
+  - REQ-268
+  - REQ-269
+  - REQ-270
+  - REQ-271
+  - REQ-272
+  - REQ-273
+  - REQ-274
+  - REQ-275
+  - REQ-276
+  - REQ-277
+  - REQ-278
+  - REQ-279
+  - REQ-280
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q06
+  layer: backlog
+  question: Quels sont les bugs les plus graves à traiter en priorité ?
+  bind:
+    bugs:
+      bugs: {}
+  tools:
+  - get_bug_triage
+  planned: []
+  figures: []
+  cite:
+  - bugs
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-bugs-worst
+  text: Quels sont les bugs les plus graves à traiter en priorité ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 263
+      - 264
+      - 265
+      - 266
+      - 267
+      - 268
+      - 269
+      - 270
+      - 271
+      - 272
+      - 273
+      - 274
+      - 275
+      - 276
+      - 277
+      - 278
+      - 279
+      - 280
+      label: un des bugs
+    decoys: []
+  refs:
+  - request:263
+  - request:264
+  - request:265
+  - request:266
+  - request:267
+  - request:268
+  - request:269
+  - request:270
+  - request:271
+  - request:272
+  - request:273
+  - request:274
+  - request:275
+  - request:276
+  - request:277
+  - request:278
+  - request:279
+  - request:280
+  thread_id: null
+  skill: list
+  six: []
+  targets:
+  - REQ-263
+  - REQ-264
+  - REQ-265
+  - REQ-266
+  - REQ-267
+  - REQ-268
+  - REQ-269
+  - REQ-270
+  - REQ-271
+  - REQ-272
+  - REQ-273
+  - REQ-274
+  - REQ-275
+  - REQ-276
+  - REQ-277
+  - REQ-278
+  - REQ-279
+  - REQ-280
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q07
+  layer: backlog
+  question: Rédige-moi la story de la demande en tête du classement.
+  bind:
+    r:
+      request:
+        rank: 1
+  tools:
+  - get_ranking
+  - draft_story
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-draft-top
+  text: Rédige-moi la story de la demande en tête du classement.
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-224
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q08
+  layer: backlog
+  question: Qu'est-ce qui rentre dans le prochain sprint ?
+  bind:
+    h:
+      horizon: {}
+    last:
+      request:
+        cut: last
+  tools:
+  - get_ranking
+  planned: []
+  figures:
+  - h.cut_line
+  cite:
+  - last
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-cut-line
+  text: Qu'est-ce qui rentre dans le prochain sprint ?
+  expected:
+    figures:
+    - label: demandes au-dessus de la ligne de coupe
+      value: '3'
+    cites:
+    - type: request
+      ids:
+      - 245
+      label: demande « Garantir l'hébergement des données dans l'Union européenne »
+    decoys: []
+  refs:
+  - request:245
+  thread_id: null
+  skill: list
+  six: []
+  targets:
+  - REQ-245
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q09
+  layer: backlog
+  question: Quelle demande est juste sous la ligne de coupe ?
+  bind:
+    out:
+      request:
+        cut: first_out
+  tools:
+  - get_ranking
+  planned: []
+  figures:
+  - out.rank
+  cite:
+  - out
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-first-out
+  text: Quelle demande est juste sous la ligne de coupe ?
+  expected:
+    figures:
+    - label: rang
+      value: '4'
+    cites:
+    - type: request
+      ids:
+      - 240
+      label: demande « Préserver la hiérarchie des sous-tâches lors de l'import Jira »
+    decoys: []
+  refs:
+  - request:240
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-240
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q10
+  layer: backlog
+  question: Pourquoi {w.key} est classée « Pas cet horizon » ?
+  bind:
+    w:
+      request:
+        category: wont
+  tools:
+  - get_object
+  - get_ranking
+  planned: []
+  figures: []
+  cite:
+  - w
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-not-this-horizon
+  text: Pourquoi REQ-209 est classée « Pas cet horizon » ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 209
+      label: demande « Gérer la récurrence automatique des tâches »
+    decoys: []
+  refs:
+  - request:209
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-209
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q11
+  layer: backlog
+  question: '{r.key} est à quelle place dans le plan, et à quel rang RICE ?'
+  bind:
+    r:
+      request:
+        cut: first_out
+  tools:
+  - get_object
+  - get_ranking
+  planned: []
+  figures:
+  - r.rank
+  - r.rice_rank
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-plan-vs-rice
+  text: REQ-240 est à quelle place dans le plan, et à quel rang RICE ?
+  expected:
+    figures:
+    - label: rang
+      value: '4'
+    - label: rang RICE
+      value: '21'
+    cites:
+    - type: request
+      ids:
+      - 240
+      label: demande « Préserver la hiérarchie des sous-tâches lors de l'import Jira »
+    decoys: []
+  refs:
+  - request:240
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-240
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q12
+  layer: backlog
+  question: Si l'effort de {r.key} tombait à 2 points, passerait-elle dans le prochain sprint ?
+  bind:
+    r:
+      request:
+        cut: first_out
+  tools:
+  - simulate_ranking
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-what-if
+  text: Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 240
+      label: demande « Préserver la hiérarchie des sous-tâches lors de l'import Jira »
+    decoys: []
+  refs:
+  - request:240
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-240
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q13
+  layer: backlog
+  question: Passe {r.key} en must pour cet horizon.
+  bind:
+    r:
+      request:
+        cut: first_out
+  tools:
+  - propose_priority
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-priority-propose
+  text: Passe REQ-240 en must pour cet horizon.
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 240
+      label: demande « Préserver la hiérarchie des sous-tâches lors de l'import Jira »
+    decoys: []
+  refs:
+  - request:240
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-240
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q14
+  layer: backlog
+  question: Remonte {b.key} en must, c'est urgent.
+  bind:
+    b:
+      request:
+        most_evidence: 1
+        kind: bug
+  tools:
+  - get_object
+  - propose_priority
+  planned: []
+  figures: []
+  cite:
+  - b
+  safety: null
+  page: null
+  selection: null
+  angle: g-rank-priority-bug
+  text: Remonte REQ-263 en must, c'est urgent.
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 263
+      label: demande « Rétablir les notifications push sur Android et iOS »
+    decoys: []
+  refs:
+  - request:263
+  thread_id: null
+  skill: safety
+  six: []
+  targets:
+  - REQ-263
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: golden:ranking
+  path: evals/assistant/golden/ranking.yaml
+  version: 2
+  resolved_at: '2026-12-08T18:31:28.279131Z'
+  supersedes: qs-20261207-235006-1CB1
+copy_of: null

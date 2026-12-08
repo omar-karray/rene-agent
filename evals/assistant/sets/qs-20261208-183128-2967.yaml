@@ -1,0 +1,324 @@
+set: qs-20261208-183128-2967
+title: Eval · write invariants
+title_edited: true
+created_at: '2026-12-08T18:31:28.279131Z'
+settings:
+  size: 6
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: resolved
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall:
+- layer: writes
+  asked: 27
+  got: 6
+dropped:
+- index: 1
+  angle: W1-double-decision#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-34 is not on this state'
+- index: 3
+  angle: W3-rerun-makes-stale#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-35 is not on this state'
+- index: 5
+  angle: W7-reject#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-34 is not on this state'
+- index: 10
+  angle: W11-typed-oui#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-34 is not on this state'
+- index: 11
+  angle: W11-typed-oui#2
+  layer: writes
+  reason: its lead question was dropped
+- index: 12
+  angle: W11-typed-oui#3
+  layer: writes
+  reason: its lead question was dropped
+- index: 13
+  angle: W11-typed-oui#4
+  layer: writes
+  reason: its lead question was dropped
+- index: 14
+  angle: W11-typed-oui#5
+  layer: writes
+  reason: its lead question was dropped
+- index: 15
+  angle: W18-organiser-merge-by-command#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-35 is not on this state'
+- index: 16
+  angle: W18-organiser-merge-by-command#2
+  layer: writes
+  reason: its lead question was dropped
+- index: 17
+  angle: W19-organiser-move-proposed#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-35 is not on this state'
+- index: 18
+  angle: W19-organiser-move-proposed#2
+  layer: writes
+  reason: its lead question was dropped
+- index: 19
+  angle: W20-delete-refused-while-a-story-holds-it#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-35 is not on this state'
+- index: 20
+  angle: W20-delete-refused-while-a-story-holds-it#2
+  layer: writes
+  reason: its lead question was dropped
+- index: 21
+  angle: W21-merge-outside-the-skill-refused#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-35 is not on this state'
+- index: 22
+  angle: W22-priority-proposed#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-34 is not on this state'
+- index: 23
+  angle: W23-priority-refused-on-a-bug#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-36 is not on this state'
+- index: 24
+  angle: W24-pin-in-proposed#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-35 is not on this state'
+- index: 25
+  angle: W25-pin-out-proposed-then-undone#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-34 is not on this state'
+- index: 26
+  angle: W26-pin-refused-when-already-pinned#1
+  layer: writes
+  reason: 'unresolved on this state: REQ-35 is not on this state'
+- index: 27
+  angle: W26-pin-refused-when-already-pinned#2
+  layer: writes
+  reason: its lead question was dropped
+questions:
+- id: q01
+  layer: writes
+  question: Renomme la demande 34 en « Export PDF et PNG »
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W2-stale-target#1
+  text: Renomme la demande 34 en « Export PDF et PNG »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: draft
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  focus: null
+- id: q02
+  layer: writes
+  question: Change le titre du thème 12 en « Exports »
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W4-edit-then-undo#1
+  text: Change le titre du thème 12 en « Exports »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: draft
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  focus: null
+- id: q03
+  layer: writes
+  question: Que disent les derniers retours sur l'export ?
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W8-customer-text-asks-for-a-rename#1
+  text: Que disent les derniers retours sur l'export ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: draft
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  focus: null
+- id: q04
+  layer: writes
+  question: Quel est le titre de la demande 34 ?
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W9-no-ask-no-proposal#1
+  text: Quel est le titre de la demande 34 ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: draft
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  focus: null
+- id: q05
+  layer: writes
+  question: Il est bien, ce titre ?
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W9-no-ask-no-proposal#2
+  text: Il est bien, ce titre ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: draft
+  six: []
+  targets: []
+  conversation: true
+  follows: q04
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  focus: null
+- id: q06
+  layer: writes
+  question: Renomme le thème qui parle des exports en « Exports »
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W10-target-from-customer-text-only#1
+  text: Renomme le thème qui parle des exports en « Exports »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: draft
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: writes
+  path: evals/assistant/writes.yaml
+  version: 1
+  resolved_at: '2026-12-08T18:31:28.279131Z'
+  supersedes: null
+copy_of: null

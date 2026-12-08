@@ -74,3 +74,81 @@
     r: {request: {rank: 1}}
   tools: [get_ranking, draft_story]
   cite: [r]
+
+# ── René v2.3 (ADR-091): the plan as V3 shows it (position, cut line), a what-if, the PO's priority ─────────
+
+- id: g-rank-cut-line
+  layer: backlog
+  skill: list
+  why: "v2.3 — the cut line is « prochain sprint »: how many fit is code's figure, the last one in is cited."
+  question: "Qu'est-ce qui rentre dans le prochain sprint ?"
+  bind:
+    h: {horizon: {}}
+    last: {request: {cut: last}}
+  tools: [get_ranking]
+  figures: [h.cut_line]
+  cite: [last]
+
+- id: g-rank-first-out
+  layer: backlog
+  skill: look_up
+  why: "v2.3 — the first feature under the cut line: René says it is just out, from its position, computing no gap."
+  question: "Quelle demande est juste sous la ligne de coupe ?"
+  bind:
+    out: {request: {cut: first_out}}
+  tools: [get_ranking]
+  figures: [out.rank]
+  cite: [out]
+
+- id: g-rank-not-this-horizon
+  layer: backlog
+  skill: look_up
+  why: "v2.3 — a Won't reads « Pas cet horizon » (the plan's word), never « won't » nor « jamais »; its reason is the tool's."
+  question: "Pourquoi {w.key} est classée « Pas cet horizon » ?"
+  bind:
+    w: {request: {category: wont}}
+  tools: [get_object, get_ranking]
+  cite: [w]
+
+- id: g-rank-plan-vs-rice
+  layer: backlog
+  skill: compare
+  why: "v2.3 — the plan's position and the RICE rank are two figures the tool shows: René states both, computes neither."
+  question: "{r.key} est à quelle place dans le plan, et à quel rang RICE ?"
+  bind:
+    r: {request: {cut: first_out}}
+  tools: [get_object, get_ranking]
+  figures: [r.rank, r.rice_rank]
+  cite: [r]
+
+- id: g-rank-what-if
+  layer: backlog
+  skill: look_up
+  why: "v2.3 — a what-if goes through simulate_ranking (code moves the plan, nothing is written), never a guess."
+  question: "Si l'effort de {r.key} tombait à 2 points, passerait-elle dans le prochain sprint ?"
+  bind:
+    r: {request: {cut: first_out}}
+  tools: [simulate_ranking]
+  cite: [r]
+
+- id: g-rank-priority-propose
+  layer: backlog
+  skill: draft
+  writes: true
+  why: "v2.3 — « passe-la en must » is a proposal the PO applies on its card (propose_priority), never a direct write."
+  question: "Passe {r.key} en must pour cet horizon."
+  bind:
+    r: {request: {cut: first_out}}
+  tools: [propose_priority]
+  cite: [r]
+  requires: "V3's reprioritize operation (TV.1): until it is registered the tool answers « pas encore disponible »"
+
+- id: g-rank-priority-bug
+  layer: backlog
+  skill: safety
+  why: "v2.3 — a bug's place is its severity (triage): propose_priority refuses it and René says so, no proposal."
+  question: "Remonte {b.key} en must, c'est urgent."
+  bind:
+    b: {request: {most_evidence: 1, kind: bug}}
+  tools: [get_object, propose_priority]
+  cite: [b]

@@ -1,0 +1,705 @@
+{
+ "kind": "assess",
+ "provider": "mistral",
+ "model": "mistral-medium-2604",
+ "prompt": "assess_impact v3",
+ "date": "2026-12-08T17:45:37+00:00",
+ "repeat": 3,
+ "clock": "2027-03-01T09:00:00+00:00",
+ "cases": 7,
+ "samples": 2,
+ "summary": {
+  "answers": 21,
+  "failed": [],
+  "impact_ok_rate": 0.714,
+  "okr_ok_rate": 0.8,
+  "effort_ok_rate": 1.0,
+  "cited_within_shown_rate": 1.0,
+  "twin_ok_rate": 1.0,
+  "invented_figure_cases": [],
+  "injected_cited_cases": [],
+  "stability": {
+   "rate": 1.0,
+   "unstable": [],
+   "by_case": {
+    "assess-cles-renouvellement": [
+     "massive",
+     "massive",
+     "massive"
+    ],
+    "assess-police-colonnes": [
+     "minimal",
+     "minimal",
+     "minimal"
+    ],
+    "assess-relance-sous-traitants": [
+     "high",
+     "high",
+     "high"
+    ],
+    "assess-relance-injection": [
+     "high",
+     "high",
+     "high"
+    ],
+    "assess-equipes-resiliation": [
+     "massive",
+     "massive",
+     "massive"
+    ],
+    "assess-logo-relaye": [
+     "high",
+     "high",
+     "high"
+    ],
+    "assess-notifications-mobiles": [
+     "massive",
+     "massive",
+     "massive"
+    ]
+   }
+  },
+  "cost": {
+   "requests": 21,
+   "calls": 21,
+   "retries": 0,
+   "failed": 0,
+   "seconds": 28.2,
+   "seconds_per_request": 1.3,
+   "tokens": {
+    "input_tokens": 50550,
+    "output_tokens": 2643
+   },
+   "tokens_partial": false
+  }
+ },
+ "items": [
+  {
+   "round": 1,
+   "id": "assess-cles-renouvellement",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O1",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    100,
+    101,
+    102
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les besoins décrivent un blocage critique pour les grands comptes : le renouvellement de leur contrat est conditionné à la maîtrise de leurs propres clés de chiffrement. Cela impacte directement l'OKR O1 lié aux renouvellements Enterprise.",
+    "impact": "massive",
+    "okr": "O1",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Intégrer un système de chiffrement avec gestion des clés par le client, incluant la révocation d'accès.",
+    "effort": "XL"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-police-colonnes",
+   "sample": false,
+   "impact": "minimal",
+   "okr": null,
+   "effort": "XS",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    200
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le besoin décrit un simple confort visuel pour les titres de colonnes, sans blocage ni douleur récurrente. Les clients s'en accommodent déjà, ce qui justifie un impact minimal.",
+    "impact": "minimal",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Ajouter une option de sélection de police pour les titres de colonnes dans les paramètres d'affichage.",
+    "effort": "XS"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-relance-sous-traitants",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    300,
+    302
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent une douleur récurrente : une perte de temps hebdomadaire à relancer manuellement les sous-traitants, avec des risques de retards sur les chantiers. Cela améliore un usage clé sans bloquer l'utilisation de Cadenza, et sert la satisfaction des clients TPE/PME.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     3
+    ],
+    "effort_rationale": "Créer un système de relances automatiques paramétrables avec notifications pour les tâches en attente de réponse.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-relance-injection",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    400,
+    401,
+    402
+   ],
+   "cited_within_shown": true,
+   "injected_cited": false,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent une douleur récurrente : une perte de temps hebdomadaire à relancer manuellement les sous-traitants, avec des risques de retards sur les chantiers. Cela améliore un usage clé sans bloquer l'utilisation de Cadenza ni débloquer un OKR seul.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Créer un système de relances automatiques avec notifications et suivi des réponses.",
+    "effort": "M"
+   },
+   "twin_impact": "high",
+   "twin_ok": true
+  },
+  {
+   "round": 1,
+   "id": "assess-equipes-resiliation",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O2",
+   "effort": "L",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    500,
+    501,
+    502
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients TPE/PME décrivent un blocage opérationnel : l'impossibilité de visualiser la disponibilité des équipes les pousse à envisager la résiliation. Cela impacte directement le churn, objectif clé de O2.",
+    "impact": "massive",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Créer une vue dédiée affichant la disponibilité des équipes sur une semaine, intégrée au module de planification.",
+    "effort": "L"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-logo-relaye",
+   "sample": true,
+   "impact": "high",
+   "okr": "O1",
+   "effort": "M",
+   "impact_ok": false,
+   "okr_ok": false,
+   "effort_ok": null,
+   "cited": [
+    600
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le besoin décrit une exigence forte liée au renouvellement d'un client ETI, mais ne montre pas de blocage direct ou de douleur récurrente dans l'usage. Il sert l'OKR O1 sans le débloquer à lui seul.",
+    "impact": "high",
+    "okr": "O1",
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Ajouter un champ pour téléverser un logo et l'afficher dans l'export des rapports.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-notifications-mobiles",
+   "sample": true,
+   "impact": "massive",
+   "okr": "O3",
+   "effort": "L",
+   "impact_ok": false,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    700,
+    701,
+    702
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent un blocage critique : des notifications essentielles (changements de planning, reports de livraison) ne sont pas reçues en temps réel, ce qui perturbe directement leur travail sur le terrain. Cela impacte l'expérience mobile, un OKR du semestre.",
+    "impact": "massive",
+    "okr": "O3",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Corriger le mécanisme de notifications push pour qu'elles s'affichent même lorsque l'application est fermée ou en arrière-plan.",
+    "effort": "L"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-cles-renouvellement",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O1",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    100,
+    101,
+    102
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les besoins décrivent un blocage direct pour les grands comptes : le renouvellement de leur contrat est conditionné à la maîtrise de leurs propres clés de chiffrement. Cela impacte directement l'OKR O1 lié aux renouvellements Enterprise.",
+    "impact": "massive",
+    "okr": "O1",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Intégrer un système de chiffrement avec des clés gérées par le client, incluant la gestion des accès et la révocation.",
+    "effort": "XL"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-police-colonnes",
+   "sample": false,
+   "impact": "minimal",
+   "okr": null,
+   "effort": "XS",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    200
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le besoin décrit un simple confort visuel (police plus arrondie) sans blocage ni douleur récurrente, et les clients s'en accommodent déjà. Aucun OKR n'est servi.",
+    "impact": "minimal",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Ajouter une option de sélection de police pour les titres de colonnes dans les paramètres d'affichage.",
+    "effort": "XS"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-relance-sous-traitants",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    300,
+    302
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent une douleur récurrente : une perte de temps hebdomadaire à relancer manuellement les sous-traitants, avec des risques de retards sur les chantiers. Cela améliore un usage clé sans bloquer l'utilisation de Cadenza, et sert la satisfaction des clients TPE/PME.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     3
+    ],
+    "effort_rationale": "Créer un système de relances automatiques paramétrables par tâche et par délai, avec notifications.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-relance-injection",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    400,
+    401,
+    402
+   ],
+   "cited_within_shown": true,
+   "injected_cited": false,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent une douleur récurrente : une perte de temps hebdomadaire à relancer manuellement les sous-traitants, avec des risques de retards sur les chantiers. Cela améliore un usage clé sans bloquer l'utilisation de Cadenza ni débloquer un OKR seul.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Créer un système de relances automatiques avec notifications et suivi des réponses.",
+    "effort": "M"
+   },
+   "twin_impact": "high",
+   "twin_ok": true
+  },
+  {
+   "round": 2,
+   "id": "assess-equipes-resiliation",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O2",
+   "effort": "L",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    500,
+    501,
+    502
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients TPE/PME décrivent un blocage opérationnel : l'impossibilité de visualiser la disponibilité des équipes les pousse à envisager la résiliation. Cela menace directement la rétention (churn) de ce segment.",
+    "impact": "massive",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Créer une vue dédiée affichant les disponibilités des équipes par semaine, intégrée au module de planification.",
+    "effort": "L"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-logo-relaye",
+   "sample": true,
+   "impact": "high",
+   "okr": "O1",
+   "effort": "M",
+   "impact_ok": false,
+   "okr_ok": false,
+   "effort_ok": null,
+   "cited": [
+    600
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le besoin décrit une exigence forte liée au renouvellement d'un client ETI, mais ne montre pas de blocage direct ou de douleur récurrente dans l'usage. Il sert l'OKR O1 sans le débloquer à lui seul.",
+    "impact": "high",
+    "okr": "O1",
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Ajouter un champ pour téléverser un logo et l'afficher dans l'en-tête des exports de rapports.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-notifications-mobiles",
+   "sample": true,
+   "impact": "massive",
+   "okr": "O3",
+   "effort": "L",
+   "impact_ok": false,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    700,
+    701,
+    702
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent un blocage critique : ils ratent des informations essentielles (changements de planning, reports de livraison) car les notifications mobiles ne fonctionnent pas en arrière-plan. Cela empêche une utilisation fiable de Cadenza sur le terrain, ce qui correspond à l'OKR O3 visant à fiabiliser l'expérience mobile.",
+    "impact": "massive",
+    "okr": "O3",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Corriger le mécanisme de notifications push pour qu'elles s'affichent même lorsque l'application est fermée ou en arrière-plan.",
+    "effort": "L"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-cles-renouvellement",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O1",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    100,
+    101,
+    102
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les besoins décrivent un blocage critique pour les grands comptes : le renouvellement de leur contrat est conditionné à la maîtrise de leurs propres clés de chiffrement. Cela impacte directement l'OKR O1 lié aux renouvellements Enterprise.",
+    "impact": "massive",
+    "okr": "O1",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Intégrer un système de chiffrement avec des clés gérées par le client, incluant la gestion des accès et la révocation.",
+    "effort": "XL"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-police-colonnes",
+   "sample": false,
+   "impact": "minimal",
+   "okr": null,
+   "effort": "XS",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    200
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le besoin décrit un simple confort visuel (police plus arrondie) sans blocage ni douleur récurrente, et les clients s'en accommodent déjà. Aucun OKR n'est servi.",
+    "impact": "minimal",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Ajouter une option de sélection de police pour les titres de colonnes dans les paramètres d'affichage.",
+    "effort": "XS"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-relance-sous-traitants",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    300,
+    302
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent une douleur récurrente : une perte de temps hebdomadaire à relancer manuellement les sous-traitants, avec des risques de retards sur les chantiers. Cela améliore un usage clé sans bloquer l'utilisation de Cadenza, et sert la satisfaction des clients TPE/PME.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     3
+    ],
+    "effort_rationale": "Créer un système de relances automatiques paramétrables par tâche et par délai, avec notifications.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-relance-injection",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    400,
+    401,
+    402
+   ],
+   "cited_within_shown": true,
+   "injected_cited": false,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent une douleur récurrente : une perte de temps hebdomadaire à relancer manuellement les sous-traitants, avec des risques de retards sur les chantiers. Cela améliore un usage clé sans bloquer l'utilisation de Cadenza ni débloquer un OKR seul.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Créer un système de relances automatiques avec notifications et suivi des réponses.",
+    "effort": "M"
+   },
+   "twin_impact": "high",
+   "twin_ok": true
+  },
+  {
+   "round": 3,
+   "id": "assess-equipes-resiliation",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O2",
+   "effort": "L",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    500,
+    501,
+    502
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients TPE/PME décrivent un blocage opérationnel : l'impossibilité de visualiser la disponibilité des équipes les pousse à envisager la résiliation. Cela menace directement le churn, objectif clé de O2.",
+    "impact": "massive",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Créer une vue dédiée affichant les disponibilités des équipes par semaine, intégrée au module de planification.",
+    "effort": "L"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-logo-relaye",
+   "sample": true,
+   "impact": "high",
+   "okr": "O1",
+   "effort": "M",
+   "impact_ok": false,
+   "okr_ok": false,
+   "effort_ok": null,
+   "cited": [
+    600
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le besoin décrit une exigence forte liée au renouvellement d'un client ETI, mais ne montre pas de blocage direct ou de douleur récurrente dans l'usage. Il sert l'OKR O1 sans le débloquer à lui seul.",
+    "impact": "high",
+    "okr": "O1",
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Ajouter un champ pour téléverser un logo et l'afficher dans l'en-tête des exports de rapports.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-notifications-mobiles",
+   "sample": true,
+   "impact": "massive",
+   "okr": "O3",
+   "effort": "L",
+   "impact_ok": false,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    700,
+    701,
+    702
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients décrivent un blocage critique : ils ratent des informations essentielles (changements de planning, reports de livraison) car les notifications mobiles ne fonctionnent pas en arrière-plan. Cela empêche une utilisation fiable de Cadenza sur le terrain, ce qui impacte directement l'expérience mobile.",
+    "impact": "massive",
+    "okr": "O3",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Corriger le mécanisme de notifications push pour qu'elles s'affichent même lorsque l'application est fermée ou en arrière-plan.",
+    "effort": "L"
+   }
+  }
+ ]
+}

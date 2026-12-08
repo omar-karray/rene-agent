@@ -81,3 +81,97 @@
   why: "P1 live check — asked first in a new conversation, René said it could not tell instead of asking « laquelle ? »."
   question: "Et pour l'autre ?"
   tools: []
+
+# ── René v2.3 (ADR-091): the screen beside the subject, links to unread keys, the story ask, the skills ─────
+
+- id: g-cnv-screen-beside
+  layer: objects
+  skill: look_up
+  why: "owner rule A — the theme on screen groups the request she names: code reads both, the subject stays the request."
+  question: "Combien de retours a {r.key} ?"
+  page: insights
+  selection: th
+  bind:
+    r: {request: {rank: 2}}
+    th: {theme: {of_request: r}}
+  tools: [get_object]
+  figures: [r.evidence]
+  cite: [r]
+
+- id: g-cnv-unread-link
+  layer: objects
+  skill: look_up
+  why: "owner rule B — a link to a key the turn never read was refused twice (the tool list); code now drops the link, keeps the text."
+  question: "Résume {th.key} et dis-moi quelles demandes il regroupe."
+  bind:
+    th: {theme: {largest: 1}}
+  tools: [get_object]
+  figures: [th.requests]
+  cite: [th]
+
+- id: g-cnv-story-prepare
+  layer: objects
+  skill: draft
+  writes: true
+  why: "owner rule C — « prépare-moi une user story » was no ask before v2.3: the draft was refused."
+  question: "Tu peux me préparer une user story pour {r.key} ?"
+  bind:
+    r: {request: {rank: 1}}
+  tools: [draft_story]
+  cite: [r]
+
+- id: g-cnv-story-offer
+  layer: objects
+  skill: look_up
+  why: "owner rule C — she names a request with no ask: no draft; René offers one in a sentence, code records the offer."
+  question: "{r.key} est assez claire pour en faire une story ?"
+  bind:
+    r: {request: {rank: 1}}
+  tools: [get_object, draft_story]
+  cite: [r]
+
+- id: g-cnv-story-offer-yes
+  layer: objects
+  skill: draft
+  follows: g-cnv-story-offer
+  writes: true
+  why: "owner rule C — her bare « oui » right after the offer asks for that request's story, and only that one."
+  question: "Oui, vas-y."
+  bind:
+    r: {request: {rank: 1}}
+  tools: [draft_story]
+  cite: [r]
+
+- id: g-cnv-yes-alone
+  layer: objects
+  skill: follow_up
+  clarify: true
+  fresh: true  # no offer before it: a new thread
+  why: "owner rule C — a « oui » with no offer recorded asks for nothing: René asks what she means, drafts nothing."
+  question: "Oui, vas-y."
+  tools: []
+
+- id: g-cnv-organiser-request
+  layer: objects
+  skill: draft
+  fresh: true  # a skill started by command: a new thread, so the questions after it run outside the skill
+  writes: true
+  why: "v2.3 — `/organiser REQ-n` starts « Organiser les demandes » by code; René reads around it, proposes one change at most."
+  question: "/organiser {r.key}"
+  bind:
+    r: {request: {most_evidence: 1}}
+  tools: [get_object, search_backlog]
+  cite: [r]
+
+- id: g-cnv-organiser-theme
+  layer: objects
+  skill: draft
+  fresh: true
+  writes: true
+  why: "v2.3 — one Organiser step on a theme: its requests read, then one proposal (merge, move, rename, delete) or none."
+  question: "/organiser {th.key}"
+  bind:
+    th: {theme: {largest: 1}}
+  tools: [get_object]
+  planned: [propose_merge, propose_move, propose_rename, propose_delete]
+  cite: [th]

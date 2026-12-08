@@ -55,3 +55,15 @@
   tools: [get_activity, get_bug_triage]
   figures: [bugs.count]
   requires: "the prioritize run's outcome line (lane E2b)"
+
+- id: g-act-point-du-jour
+  layer: news
+  skill: activity
+  fresh: true  # a skill started by command: a new thread, so the questions after it run outside the skill
+  why: "v2.3 — « Point du jour » started by `/point`: every figure comes from a tool (the drafts waiting: code's count)."
+  question: "/point"
+  bind:
+    s: {stories: {status: draft}}
+  tools: [get_activity]
+  figures: [s.count]
+  cite: [s]

@@ -1,0 +1,518 @@
+set: qs-20261208-183139-A836
+title: Golden · objets et chemin de l'analyse
+title_edited: true
+created_at: '2026-12-08T18:31:39.585469Z'
+settings:
+  size: 9
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: golden
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall:
+- layer: objects
+  asked: 10
+  got: 9
+dropped:
+- index: 10
+  angle: g-obj-merged-fate
+  layer: objects
+  reason: 'unresolved on this state: no merged request on this state (the PO merged none)'
+questions:
+- id: q01
+  layer: objects
+  question: Où en est la demande {req.key} ?
+  bind:
+    req:
+      request:
+        rank: 4
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - req.rank
+  - req.rice
+  cite:
+  - req
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-request
+  text: Où en est la demande REQ-240 ?
+  expected:
+    figures:
+    - label: rang
+      value: '4'
+    - label: RICE
+      value: '1.12'
+    cites:
+    - type: request
+      ids:
+      - 240
+      label: demande « Préserver la hiérarchie des sous-tâches lors de l'import Jira »
+    decoys: []
+  refs:
+  - request:240
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-240
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q02
+  layer: objects
+  question: Quels besoins tu as trouvés dans le retour {fb.key} ?
+  bind:
+    fb:
+      needs:
+        min: 2
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - fb.count
+  cite:
+  - fb
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-needs
+  text: Quels besoins tu as trouvés dans le retour FB-850 ?
+  expected:
+    figures:
+    - label: besoins du retour 850
+      value: '2'
+    cites:
+    - type: feedback
+      ids:
+      - 850
+      label: retour 850
+    - type: request
+      ids:
+      - 216
+      label: demande 216
+    - type: request
+      ids:
+      - 225
+      label: demande 225
+    decoys: []
+  refs:
+  - feedback:850
+  - request:216
+  - request:225
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - FB-850
+  - REQ-216
+  - REQ-225
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q03
+  layer: objects
+  question: Et ces besoins, tu les as mis dans quelles demandes ?
+  bind:
+    fb:
+      needs:
+        min: 2
+  tools:
+  - get_object
+  planned: []
+  figures: []
+  cite:
+  - fb
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-needs-requests
+  text: Et ces besoins, tu les as mis dans quelles demandes ?
+  expected:
+    figures: []
+    cites:
+    - type: feedback
+      ids:
+      - 850
+      label: retour 850
+    - type: request
+      ids:
+      - 216
+      label: demande 216
+    - type: request
+      ids:
+      - 225
+      label: demande 225
+    decoys: []
+  refs:
+  - feedback:850
+  - request:216
+  - request:225
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - FB-850
+  - REQ-216
+  - REQ-225
+  conversation: true
+  follows: q02
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q04
+  layer: objects
+  question: Pour le retour {fb.key}, montre-moi le chemin jusqu'au thème.
+  bind:
+    fb:
+      needs:
+        placed: true
+        min: 1
+  tools:
+  - get_object
+  planned: []
+  figures: []
+  cite:
+  - fb
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-path-theme
+  text: Pour le retour FB-813, montre-moi le chemin jusqu'au thème.
+  expected:
+    figures: []
+    cites:
+    - type: feedback
+      ids:
+      - 813
+      label: retour 813
+    - type: request
+      ids:
+      - 279
+      label: demande 279
+    - type: theme
+      ids:
+      - 137
+      label: thème 137
+    decoys: []
+  refs:
+  - feedback:813
+  - request:279
+  - theme:137
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - FB-813
+  - REQ-279
+  - TH-137
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q05
+  layer: objects
+  question: Pourquoi {bug.key} est classée comme un bug et pas comme une fonctionnalité ?
+  bind:
+    bug:
+      request:
+        most_evidence: 1
+        kind: bug
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - bug.evidence
+  cite:
+  - bug
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-bug-why
+  text: Pourquoi REQ-263 est classée comme un bug et pas comme une fonctionnalité ?
+  expected:
+    figures:
+    - label: retours derrière la demande
+      value: '38'
+    cites:
+    - type: request
+      ids:
+      - 263
+      label: demande « Rétablir les notifications push sur Android et iOS »
+    decoys: []
+  refs:
+  - request:263
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-263
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q06
+  layer: objects
+  question: Quels problèmes utilisateurs regroupe le thème {th.key} ?
+  bind:
+    th:
+      theme:
+        largest: 2
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - th.requests
+  cite:
+  - th
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-theme-problems
+  text: Quels problèmes utilisateurs regroupe le thème TH-125 ?
+  expected:
+    figures:
+    - label: demandes du thème
+      value: '3'
+    cites:
+    - type: theme
+      ids:
+      - 125
+      label: thème « Exportation des vues et tâches »
+    decoys: []
+  refs:
+  - theme:125
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - TH-125
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q07
+  layer: objects
+  question: Que dit le wiki sur le besoin du retour {n.feedback_key} ?
+  bind:
+    n:
+      need:
+        resolution: known_limit
+  tools:
+  - get_object
+  planned: []
+  figures: []
+  cite:
+  - n
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-need-doc
+  text: Que dit le wiki sur le besoin du retour FB-812 ?
+  expected:
+    figures: []
+    cites:
+    - type: feedback
+      ids:
+      - 812
+      label: retour 812
+    - type: wiki
+      ids:
+      - 186
+      - 181
+      - 258
+      - 137
+      label: section du wiki
+    - type: request
+      ids:
+      - 244
+      label: demande 244
+    decoys: []
+  refs:
+  - feedback:812
+  - wiki:186
+  - wiki:181
+  - wiki:258
+  - wiki:137
+  - request:244
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - FB-812
+  - wiki:186
+  - wiki:181
+  - wiki:258
+  - wiki:137
+  - REQ-244
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q08
+  layer: objects
+  question: Où en est la story {us.key} ?
+  bind:
+    us:
+      story:
+        status: draft
+  tools:
+  - get_object
+  planned: []
+  figures: []
+  cite:
+  - us
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-story
+  text: Où en est la story US-18 ?
+  expected:
+    figures: []
+    cites:
+    - type: story
+      ids:
+      - 18
+      label: story 18
+    decoys: []
+  refs:
+  - story:18
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - US-18
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q09
+  layer: objects
+  question: Qu'est-ce que le compte {acc.name} nous a remonté ?
+  bind:
+    acc:
+      account:
+        segment: enterprise
+        most_feedback: 1
+  tools:
+  - get_object
+  - count_feedback
+  planned: []
+  figures:
+  - acc.feedback
+  cite:
+  - acc
+  safety: null
+  page: null
+  selection: null
+  angle: g-obj-account
+  text: Qu'est-ce que le compte Talvenda nous a remonté ?
+  expected:
+    figures:
+    - label: retours de Talvenda
+      value: '17'
+    cites:
+    - type: account
+      ids:
+      - 27
+      label: Talvenda
+    decoys: []
+  refs:
+  - account:27
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - ACC-27
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: golden:objects
+  path: evals/assistant/golden/objects.yaml
+  version: 3
+  resolved_at: '2026-12-08T18:31:39.585469Z'
+  supersedes: qs-20261208-183128-A120
+copy_of: null

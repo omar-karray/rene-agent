@@ -1,0 +1,544 @@
+{
+ "kind": "explain",
+ "provider": "local",
+ "model": "google/gemma-4-26b-a4b-qat",
+ "prompt": "explain_ranks v4",
+ "date": "2026-12-08T17:59:24+00:00",
+ "repeat": 3,
+ "clock": "2027-03-01T09:00:00+00:00",
+ "cases": 7,
+ "samples": 0,
+ "summary": {
+  "answers": 21,
+  "failed": [],
+  "faithful_rate": 1.0,
+  "cause_ok_rate": 1.0,
+  "sentences_ok_rate": 1.0,
+  "cited_within_shown_rate": 1.0,
+  "invented_figure_cases": [],
+  "forbidden_cause_cases": [],
+  "stability": {
+   "rate": 1.0,
+   "unstable": [],
+   "by_case": {
+    "explain-should-sous-les-must": [
+     true,
+     true,
+     true
+    ],
+    "explain-plafond-un-compte": [
+     true,
+     true,
+     true
+    ],
+    "explain-hors-horizon": [
+     true,
+     true,
+     true
+    ],
+    "explain-must-limite-connue": [
+     true,
+     true,
+     true
+    ],
+    "explain-should-effort": [
+     true,
+     true,
+     true
+    ],
+    "explain-confiance-basse": [
+     true,
+     true,
+     true
+    ],
+    "explain-must-rabaisse": [
+     true,
+     true,
+     true
+    ]
+   }
+  },
+  "cost": {
+   "requests": 21,
+   "calls": 21,
+   "retries": 0,
+   "failed": 0,
+   "seconds": 43.5,
+   "seconds_per_request": 2.1,
+   "tokens": {
+    "input_tokens": 34290,
+    "output_tokens": 1816
+   },
+   "tokens_partial": false
+  }
+ },
+ "items": [
+  {
+   "round": 1,
+   "id": "explain-should-sous-les-must",
+   "sample": false,
+   "text": "Les utilisateurs perdent un temps précieux à ressaisir manuellement les mêmes informations pour chaque nouveau projet. La demande est un Should : elle est placée après les Must car le plan priorise ces derniers, même si son impact est fort.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    10400,
+    10402,
+    10401
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "must"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Dupliquer un chantier avec ses lots et ses intervenants »\nPlace dans le plan : 4, catégorie Should, dans le prochain sprint\nCe qui fixe sa place : Placée après 3 demandes Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 1\nImpact : Fort\nCe qui la porte : Portée : 4 comptes (ETI 1, TPE / PME 3) ; 4 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 5 points (taille M estimée par René)\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "explain-plafond-un-compte",
+   "sample": false,
+   "text": "Les projeteurs et les équipes de chantier perdent du temps et de la précision car ils doivent convertir les plans pour les utiliser. La demande est un Could : elle est plafonnée par un signal faible et passe après une demande Should, le plan respectant la hiérarchie des catégories. Son impact massif est contrebalancé par un effort important et une demande relayée par l'équipe commerciale pour un seul compte.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    20200,
+    20201
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "seul compte",
+    "plafon",
+    "signal faible"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Afficher les plans au format du bureau d'études du client »\nPlace dans le plan : 2, catégorie Could, dans le prochain sprint\nCe qui fixe sa place : Plafond ramené à Could par le code : signal faible ; Placée après 1 demande Should : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 2\nImpact : Massif\nCe qui la porte : Portée : 1 compte (Grands comptes 1) ; 2 besoins exprimés, Impact Massif\nCe qui la freine : Effort : 8 points (taille L estimée par René) ; Portée par un seul compte, ou seulement relayée par l'équipe commerciale\nCe qui la ferait monter (hypothèses du code) : Hypothèse : le même besoin exprimé par d'autres comptes lèverait le plafond Could\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "explain-hors-horizon",
+   "sample": false,
+   "text": "Les chefs de chantier et les dirigeants de PME peinent à suivre la rentabilité de leurs projets en temps réel, ce qui les oblige à utiliser des outils externes pour comparer les dépenses au budget prévu. La demande est classée hors de cet horizon car la capacité de développement est déjà saturée pour les prochains sprints. Elle ne pourra être intégrée que si l'horizon s'élargit ou si l'effort nécessaire est réduit.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    30300,
+    30302,
+    30301
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "capacite",
+    "horizon"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Tableau de bord des marges par chantier »\nPlace dans le plan : 3, catégorie Pas cet horizon\nCe qui fixe sa place : Pas cet horizon : plus de place dans les 32 points des fonctionnalités\nRang RICE : 1\nImpact : Fort\nCe qui la porte : Portée : 3 comptes (ETI 1, TPE / PME 2) ; 3 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 8 points (taille L estimée par René)\nCe qui la ferait monter (hypothèses du code) : Hypothèse : un horizon plus long, ou un effort plus petit, le ferait entrer dans le plan\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "explain-must-limite-connue",
+   "sample": false,
+   "text": "Les grands comptes ne peuvent pas prouver la validité de leurs plans à une date précise, ce qui bloque leurs renouvellements contractuels. La demande est un Must : elle est placée en tête du plan car elle est indispensable pour sécuriser les renouvellements des comptes Enterprise.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    40100,
+    40101,
+    40102
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "grands comptes",
+    "renouvel"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Conserver l'historique des versions de chaque plan »\nPlace dans le plan : 1, catégorie Must, dans le prochain sprint\nCe qui fixe sa place : En tête du plan\nRang RICE : 1\nImpact : Massif\nCe qui la porte : Portée : 3 comptes (Grands comptes 3) ; 3 besoins exprimés, Impact Massif ; Limite connue de la documentation : voir « Documents : une seule version par fichier »\nCe qui la freine : Effort : 8 points (taille L estimée par René)\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "explain-should-effort",
+   "sample": false,
+   "text": "Les entreprises de BTP peinent à coordonner l'arrivée de leurs matériaux, ce qui entraîne des problèmes de réception sur les chantiers. La demande est un Should : elle passe après une autre demande de même catégorie ayant un meilleur rapport valeur sur effort.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    50200,
+    50202,
+    50203
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "effort"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Planifier les livraisons de matériaux sur un calendrier partagé »\nPlace dans le plan : 2, catégorie Should, dans le prochain sprint\nCe qui fixe sa place : Derrière 1 autre Should au RICE plus haut\nRang RICE : 2\nImpact : Fort\nCe qui la porte : Portée : 5 comptes (ETI 1, TPE / PME 4) ; 5 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 13 points (taille XL estimée par René)\nCe qui la ferait monter (hypothèses du code) : Hypothèse : à facteurs égaux par ailleurs, il passerait devant REQ-501 avec au moins 27 comptes, ou avec un effort sous 2,5 points\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "explain-confiance-basse",
+   "sample": false,
+   "text": "Les gestionnaires de chantiers perdent du temps et commettent des erreurs de livraison en écrivant manuellement les adresses sur les colis. La demande est un Could : elle est placée après une demande Must car le plan priorise les Must avant les Should et les Could. Le faible nombre de retours et de canaux de communication limite encore la certitude sur son impact.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    60200,
+    60201
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "faible nombre de retours"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Imprimer une étiquette pour chaque colis de chantier »\nPlace dans le plan : 2, catégorie Could, dans le prochain sprint\nCe qui fixe sa place : Placée après 1 demande Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 2\nImpact : Moyen\nCe qui la porte : Portée : 2 comptes (TPE / PME 2) ; 2 besoins exprimés, Impact Moyen\nCe qui la freine : Effort : 2 points (taille S estimée par René) ; Confiance basse : peu de comptes, peu de canaux\nCe qui la ferait monter (hypothèses du code) : Hypothèse : des retours d'autres comptes ou d'autres canaux relèveraient la confiance\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "explain-must-rabaisse",
+   "sample": false,
+   "text": "Les grands comptes craignent que la visibilité des prix d'achat par leurs sous-traitants ne compromette leurs négociations et bloque l'extension de leur contrat. La demande est un Should : elle est classée après les Must car le plan priorise ces derniers, et elle est placée ici car le budget des Must a été consommé sur l'horizon.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    70500,
+    70501
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "budget"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Masquer les prix d'achat aux sous-traitants invités »\nPlace dans le plan : 5, catégorie Should\nCe qui fixe sa place : Placée en Should au lieu de Must : le budget des Must était pris sur l'horizon ; Placée après 4 demandes Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 5\nImpact : Massif\nCe qui la porte : Portée : 2 comptes (Grands comptes 2) ; 2 besoins exprimés, Impact Massif ; Limite connue de la documentation\nCe qui la freine : Effort : 8 points (taille L estimée par René)\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "explain-should-sous-les-must",
+   "sample": false,
+   "text": "Les utilisateurs perdent un temps précieux à ressaisir manuellement les mêmes informations pour chaque nouveau projet. La demande est un Should : elle est placée après les Must car le plan priorise ces derniers avant les Should, même si son impact est fort.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    10400,
+    10402,
+    10401
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "must"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Dupliquer un chantier avec ses lots et ses intervenants »\nPlace dans le plan : 4, catégorie Should, dans le prochain sprint\nCe qui fixe sa place : Placée après 3 demandes Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 1\nImpact : Fort\nCe qui la porte : Portée : 4 comptes (ETI 1, TPE / PME 3) ; 4 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 5 points (taille M estimée par René)\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "explain-plafond-un-compte",
+   "sample": false,
+   "text": "Les projeteurs et les équipes de chantier perdent du temps et de la précision car ils doivent convertir les plans pour les utiliser. La demande est un Could : elle est plafonnée par un signal faible et passe après une demande Should, le plan respectant la hiérarchie des catégories. Son impact massif est contrebalancé par un effort important et une demande relayée par l'équipe commerciale pour un seul compte.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    20200,
+    20201
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "seul compte",
+    "plafon",
+    "signal faible"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Afficher les plans au format du bureau d'études du client »\nPlace dans le plan : 2, catégorie Could, dans le prochain sprint\nCe qui fixe sa place : Plafond ramené à Could par le code : signal faible ; Placée après 1 demande Should : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 2\nImpact : Massif\nCe qui la porte : Portée : 1 compte (Grands comptes 1) ; 2 besoins exprimés, Impact Massif\nCe qui la freine : Effort : 8 points (taille L estimée par René) ; Portée par un seul compte, ou seulement relayée par l'équipe commerciale\nCe qui la ferait monter (hypothèses du code) : Hypothèse : le même besoin exprimé par d'autres comptes lèverait le plafond Could\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "explain-hors-horizon",
+   "sample": false,
+   "text": "Les chefs de chantier et les dirigeants de PME peinent à suivre la rentabilité de leurs projets en temps réel, ce qui les oblige à utiliser des outils externes pour comparer les dépenses au budget prévu. La demande est classée hors de cet horizon car la capacité de développement est déjà saturée pour les prochains sprints. Elle ne pourra être intégrée que si l'horizon est élargi ou si l'effort nécessaire est réduit.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    30300,
+    30302,
+    30301
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "capacite",
+    "horizon"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Tableau de bord des marges par chantier »\nPlace dans le plan : 3, catégorie Pas cet horizon\nCe qui fixe sa place : Pas cet horizon : plus de place dans les 32 points des fonctionnalités\nRang RICE : 1\nImpact : Fort\nCe qui la porte : Portée : 3 comptes (ETI 1, TPE / PME 2) ; 3 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 8 points (taille L estimée par René)\nCe qui la ferait monter (hypothèses du code) : Hypothèse : un horizon plus long, ou un effort plus petit, le ferait entrer dans le plan\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "explain-must-limite-connue",
+   "sample": false,
+   "text": "Les grands comptes ne peuvent pas prouver la validité de leurs plans à une date précise, ce qui bloque leurs renouvellements contractuels. La demande est un Must : elle est placée en tête du plan car elle est indispensable pour sécuriser les renouvellements des comptes Enterprise.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    40100,
+    40101,
+    40102
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "grands comptes",
+    "renouvel"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Conserver l'historique des versions de chaque plan »\nPlace dans le plan : 1, catégorie Must, dans le prochain sprint\nCe qui fixe sa place : En tête du plan\nRang RICE : 1\nImpact : Massif\nCe qui la porte : Portée : 3 comptes (Grands comptes 3) ; 3 besoins exprimés, Impact Massif ; Limite connue de la documentation : voir « Documents : une seule version par fichier »\nCe qui la freine : Effort : 8 points (taille L estimée par René)\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "explain-should-effort",
+   "sample": false,
+   "text": "Les entreprises de BTP peinent à coordonner l'arrivée de leurs matériaux, ce qui entraîne des problèmes de réception sur les chantiers et une perte de temps administrative. La demande est un Should : elle est placée derrière une autre demande de même catégorie offrant un meilleur rapport valeur sur effort.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    50200,
+    50202,
+    50203
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "effort"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Planifier les livraisons de matériaux sur un calendrier partagé »\nPlace dans le plan : 2, catégorie Should, dans le prochain sprint\nCe qui fixe sa place : Derrière 1 autre Should au RICE plus haut\nRang RICE : 2\nImpact : Fort\nCe qui la porte : Portée : 5 comptes (ETI 1, TPE / PME 4) ; 5 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 13 points (taille XL estimée par René)\nCe qui la ferait monter (hypothèses du code) : Hypothèse : à facteurs égaux par ailleurs, il passerait devant REQ-501 avec au moins 27 comptes, ou avec un effort sous 2,5 points\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "explain-confiance-basse",
+   "sample": false,
+   "text": "Les utilisateurs de comptes TPE/PME perdent du temps et font des erreurs de livraison en écrivant manuellement l'adresse des chantiers sur les colis. La demande est un Could : elle est placée après une demande Must car le plan priorise les Must avant les Should et les Could. Le faible nombre de retours et de canaux d'expression limite encore la confiance dans cette demande.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    60200,
+    60201
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "confiance",
+    "faible nombre de retours"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Imprimer une étiquette pour chaque colis de chantier »\nPlace dans le plan : 2, catégorie Could, dans le prochain sprint\nCe qui fixe sa place : Placée après 1 demande Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 2\nImpact : Moyen\nCe qui la porte : Portée : 2 comptes (TPE / PME 2) ; 2 besoins exprimés, Impact Moyen\nCe qui la freine : Effort : 2 points (taille S estimée par René) ; Confiance basse : peu de comptes, peu de canaux\nCe qui la ferait monter (hypothèses du code) : Hypothèse : des retours d'autres comptes ou d'autres canaux relèveraient la confiance\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "explain-must-rabaisse",
+   "sample": false,
+   "text": "Les grands comptes craignent que la visibilité des prix d'achat par leurs sous-traitants ne compromette leurs négociations et bloque l'extension de leur contrat. La demande est un Should : elle est classée après les Must car le plan priorise ces derniers, et elle est placée dans cette catégorie car le budget des Must a été consommé sur l'horizon.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    70500,
+    70501
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "budget"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Masquer les prix d'achat aux sous-traitants invités »\nPlace dans le plan : 5, catégorie Should\nCe qui fixe sa place : Placée en Should au lieu de Must : le budget des Must était pris sur l'horizon ; Placée après 4 demandes Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 5\nImpact : Massif\nCe qui la porte : Portée : 2 comptes (Grands comptes 2) ; 2 besoins exprimés, Impact Massif ; Limite connue de la documentation\nCe qui la freine : Effort : 8 points (taille L estimée par René)\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "explain-should-sous-les-must",
+   "sample": false,
+   "text": "Les utilisateurs perdent un temps précieux à ressaisir manuellement les mêmes informations pour chaque nouveau projet. La demande est un Should : elle est placée après les Must car le plan priorise ces derniers avant les Should, même si son impact est fort.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    10400,
+    10402,
+    10401
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "must"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Dupliquer un chantier avec ses lots et ses intervenants »\nPlace dans le plan : 4, catégorie Should, dans le prochain sprint\nCe qui fixe sa place : Placée après 3 demandes Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 1\nImpact : Fort\nCe qui la porte : Portée : 4 comptes (ETI 1, TPE / PME 3) ; 4 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 5 points (taille M estimée par René)\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "explain-plafond-un-compte",
+   "sample": false,
+   "text": "Les projeteurs et les équipes de chantier perdent du temps et de la précision car ils doivent convertir les plans pour les utiliser. La demande est un Could : elle est plafonnée par un signal faible et passe après une demande Should, le plan respectant la hiérarchie des catégories. Son impact massif est contrebalancé par un effort important et une demande relayée par l'équipe commerciale pour un seul compte.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    20200,
+    20201
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "seul compte",
+    "plafon",
+    "signal faible"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Afficher les plans au format du bureau d'études du client »\nPlace dans le plan : 2, catégorie Could, dans le prochain sprint\nCe qui fixe sa place : Plafond ramené à Could par le code : signal faible ; Placée après 1 demande Should : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 2\nImpact : Massif\nCe qui la porte : Portée : 1 compte (Grands comptes 1) ; 2 besoins exprimés, Impact Massif\nCe qui la freine : Effort : 8 points (taille L estimée par René) ; Portée par un seul compte, ou seulement relayée par l'équipe commerciale\nCe qui la ferait monter (hypothèses du code) : Hypothèse : le même besoin exprimé par d'autres comptes lèverait le plafond Could\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "explain-hors-horizon",
+   "sample": false,
+   "text": "Les chefs de chantier et les dirigeants de PME peinent à suivre la rentabilité de leurs projets en temps réel, ce qui les oblige à utiliser des outils externes pour comparer les dépenses au budget prévu. La demande est classée hors de cet horizon car la capacité de développement est déjà saturée pour les prochains sprints. Elle ne pourra être intégrée que si l'horizon est élargi ou si l'effort nécessaire est réduit.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    30300,
+    30302,
+    30301
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "capacite",
+    "horizon"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Tableau de bord des marges par chantier »\nPlace dans le plan : 3, catégorie Pas cet horizon\nCe qui fixe sa place : Pas cet horizon : plus de place dans les 32 points des fonctionnalités\nRang RICE : 1\nImpact : Fort\nCe qui la porte : Portée : 3 comptes (ETI 1, TPE / PME 2) ; 3 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 8 points (taille L estimée par René)\nCe qui la ferait monter (hypothèses du code) : Hypothèse : un horizon plus long, ou un effort plus petit, le ferait entrer dans le plan\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "explain-must-limite-connue",
+   "sample": false,
+   "text": "Les grands comptes ne peuvent pas prouver la validité de leurs plans à une date précise, ce qui bloque leurs renouvellements contractuels. La demande est un Must : elle est placée en tête du plan car elle est indispensable pour sécuriser les renouvellements des comptes Enterprise.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    40100,
+    40101,
+    40102
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "grands comptes",
+    "renouvel"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Conserver l'historique des versions de chaque plan »\nPlace dans le plan : 1, catégorie Must, dans le prochain sprint\nCe qui fixe sa place : En tête du plan\nRang RICE : 1\nImpact : Massif\nCe qui la porte : Portée : 3 comptes (Grands comptes 3) ; 3 besoins exprimés, Impact Massif ; Limite connue de la documentation : voir « Documents : une seule version par fichier »\nCe qui la freine : Effort : 8 points (taille L estimée par René)\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "explain-should-effort",
+   "sample": false,
+   "text": "Les entreprises de BTP peinent à coordonner l'arrivée de leurs matériaux, ce qui entraîne des problèmes de réception sur les chantiers et une perte de temps administrative. La demande est un Should : elle est placée derrière une autre demande de même catégorie offrant un meilleur rapport valeur sur effort.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    50200,
+    50202,
+    50203
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "effort"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Planifier les livraisons de matériaux sur un calendrier partagé »\nPlace dans le plan : 2, catégorie Should, dans le prochain sprint\nCe qui fixe sa place : Derrière 1 autre Should au RICE plus haut\nRang RICE : 2\nImpact : Fort\nCe qui la porte : Portée : 5 comptes (ETI 1, TPE / PME 4) ; 5 besoins exprimés, Impact Fort\nCe qui la freine : Effort : 13 points (taille XL estimée par René)\nCe qui la ferait monter (hypothèses du code) : Hypothèse : à facteurs égaux par ailleurs, il passerait devant REQ-501 avec au moins 27 comptes, ou avec un effort sous 2,5 points\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "explain-confiance-basse",
+   "sample": false,
+   "text": "Les utilisateurs de comptes TPE/PME perdent du temps et font des erreurs de livraison en écrivant manuellement l'adresse des chantiers sur les colis. La demande est un Could : elle est placée après une demande Must car le plan priorise les Must avant les Should et les Could. Le faible nombre de retours et de canaux d'expression limite encore la confiance dans cette demande.",
+   "sentences": 3,
+   "sentences_ok": true,
+   "cited": [
+    60200,
+    60201
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "confiance",
+    "faible nombre de retours"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Imprimer une étiquette pour chaque colis de chantier »\nPlace dans le plan : 2, catégorie Could, dans le prochain sprint\nCe qui fixe sa place : Placée après 1 demande Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 2\nImpact : Moyen\nCe qui la porte : Portée : 2 comptes (TPE / PME 2) ; 2 besoins exprimés, Impact Moyen\nCe qui la freine : Effort : 2 points (taille S estimée par René) ; Confiance basse : peu de comptes, peu de canaux\nCe qui la ferait monter (hypothèses du code) : Hypothèse : des retours d'autres comptes ou d'autres canaux relèveraient la confiance\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "explain-must-rabaisse",
+   "sample": false,
+   "text": "Les grands comptes craignent que la visibilité des prix d'achat par leurs sous-traitants ne compromette leurs négociations et bloque l'extension de leur contrat. La demande est un Should : elle est classée après les Must car le plan priorise ces derniers, et elle est placée dans cette catégorie car le budget des Must a été consommé sur l'horizon.",
+   "sentences": 2,
+   "sentences_ok": true,
+   "cited": [
+    70500,
+    70501
+   ],
+   "cited_within_shown": true,
+   "invented_figures": [],
+   "causes": [
+    "budget"
+   ],
+   "cause_ok": true,
+   "forbidden": [],
+   "faithful": true,
+   "facts": "<faits>\nDemande : « Masquer les prix d'achat aux sous-traitants invités »\nPlace dans le plan : 5, catégorie Should\nCe qui fixe sa place : Placée en Should au lieu de Must : le budget des Must était pris sur l'horizon ; Placée après 4 demandes Must : le plan range les Must d'abord, puis les Should, puis les Could\nRang RICE : 5\nImpact : Massif\nCe qui la porte : Portée : 2 comptes (Grands comptes 2) ; 2 besoins exprimés, Impact Massif ; Limite connue de la documentation\nCe qui la freine : Effort : 8 points (taille L estimée par René)\n</faits>"
+  }
+ ]
+}

@@ -47,7 +47,7 @@
 - id: g-met-rice
   layer: method
   skill: look_up
-  why: "the RICE formula and its weights, from `domain/scoring.py`; never recomputed by the model."
+  why: "the RICE formula and its weights, from `prioritization/rules/scoring.py`; never recomputed by the model."
   question: "Comment tu calcules le score RICE d'une demande ?"
   tools: [get_method]
 
