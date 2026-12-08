@@ -42,6 +42,7 @@ HUMAN_KEYS = {
     "MISTRAL_API_KEY",
     "MISTRAL_MODEL",
     "MISTRAL_MODELS",
+    "MISTRAL_LAB_MODELS",
     "DEMO_NOW",
 }
 # Keys whose empty value means a default (ADR-078): the embeddings use the self-hosted LLM's server and key.
