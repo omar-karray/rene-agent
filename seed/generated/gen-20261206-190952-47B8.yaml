@@ -22,7 +22,7 @@ usage:
   output_tokens: 965
 seconds: 5.6
 accounts:
-- id: GACC-47B8-1
+- id: ACC-64
   ref: NEW-1
   name: Éclat Synergie
   domain: eclat-synergie.test
@@ -40,7 +40,7 @@ accounts:
 items:
 - id: GEN-47B8-01
   channel: intake
-  account_id: GACC-47B8-1
+  account_id: ACC-64
   account_name: Éclat Synergie
   new_account: true
   author:
@@ -65,7 +65,7 @@ items:
   labels:
     id: GEN-47B8-01
     channel: intake
-    account_id: GACC-47B8-1
+    account_id: ACC-64
     segment: smb
     author_email: clara.morel@eclat-synergie.test
     internal_author: false
@@ -188,7 +188,7 @@ items:
   loaded_at: '2026-12-06T19:12:43.824809Z'
 - id: GEN-47B8-04
   channel: email
-  account_id: GACC-47B8-1
+  account_id: ACC-64
   account_name: Éclat Synergie
   new_account: true
   author:
@@ -222,7 +222,7 @@ items:
   labels:
     id: GEN-47B8-04
     channel: email
-    account_id: GACC-47B8-1
+    account_id: ACC-64
     segment: smb
     author_email: clara.morel@eclat-synergie.test
     internal_author: false

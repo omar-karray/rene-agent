@@ -21,7 +21,7 @@ usage:
   output_tokens: 939
 seconds: 5.1
 accounts:
-- id: GACC-BB52-1
+- id: ACC-58
   ref: NEW-1
   name: Vexalor Industries
   domain: vexalor.test
@@ -138,7 +138,7 @@ items:
   loaded_at: '2026-12-06T15:11:20.916017Z'
 - id: GEN-BB52-03
   channel: comment
-  account_id: GACC-BB52-1
+  account_id: ACC-58
   account_name: Vexalor Industries
   new_account: true
   author:
@@ -160,7 +160,7 @@ items:
   labels:
     id: GEN-BB52-03
     channel: comment
-    account_id: GACC-BB52-1
+    account_id: ACC-58
     segment: enterprise
     author_email: elodie.marceau@vexalor.test
     internal_author: false
@@ -184,7 +184,7 @@ items:
   loaded_at: '2026-12-06T15:11:20.916017Z'
 - id: GEN-BB52-04
   channel: intake
-  account_id: GACC-BB52-1
+  account_id: ACC-58
   account_name: Vexalor Industries
   new_account: true
   author:
@@ -216,7 +216,7 @@ items:
   labels:
     id: GEN-BB52-04
     channel: intake
-    account_id: GACC-BB52-1
+    account_id: ACC-58
     segment: enterprise
     author_email: theo.lambert@vexalor.test
     internal_author: false

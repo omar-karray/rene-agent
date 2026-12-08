@@ -21,7 +21,7 @@ usage:
   output_tokens: 1033
 seconds: 5.6
 accounts:
-- id: GACC-4BCC-1
+- id: ACC-65
   ref: NEW-1
   name: Valmora Solutions
   domain: valmora-solutions.test
@@ -88,7 +88,7 @@ items:
   loaded_at: '2026-12-06T23:57:09.852240Z'
 - id: GEN-4BCC-02
   channel: intake
-  account_id: GACC-4BCC-1
+  account_id: ACC-65
   account_name: Valmora Solutions
   new_account: true
   author:
@@ -113,7 +113,7 @@ items:
   labels:
     id: GEN-4BCC-02
     channel: intake
-    account_id: GACC-4BCC-1
+    account_id: ACC-65
     segment: mid
     author_email: elodie.marceau@valmora-solutions.test
     internal_author: false
@@ -137,7 +137,7 @@ items:
   loaded_at: '2026-12-06T23:57:09.852240Z'
 - id: GEN-4BCC-03
   channel: email
-  account_id: GACC-4BCC-1
+  account_id: ACC-65
   account_name: Valmora Solutions
   new_account: true
   author:
@@ -165,7 +165,7 @@ items:
   labels:
     id: GEN-4BCC-03
     channel: email
-    account_id: GACC-4BCC-1
+    account_id: ACC-65
     segment: mid
     author_email: theo.lambert@valmora-solutions.test
     internal_author: false

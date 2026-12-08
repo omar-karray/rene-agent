@@ -26,7 +26,7 @@ usage:
   output_tokens: 836
 seconds: 4.4
 accounts:
-- id: GACC-B820-1
+- id: ACC-57
   ref: NEW-1
   name: Éclaireur Solutions
   domain: eclaireur-solutions.test
@@ -93,7 +93,7 @@ items:
   loaded_at: '2026-12-05T21:01:46.574085Z'
 - id: GEN-B820-02
   channel: inapp
-  account_id: GACC-B820-1
+  account_id: ACC-57
   account_name: Éclaireur Solutions
   new_account: true
   author:
@@ -114,7 +114,7 @@ items:
   labels:
     id: GEN-B820-02
     channel: inapp
-    account_id: GACC-B820-1
+    account_id: ACC-57
     segment: smb
     author_email: camille.moreau@eclaireur-solutions.test
     internal_author: false
@@ -187,7 +187,7 @@ items:
   loaded_at: '2026-12-05T21:01:46.574085Z'
 - id: GEN-B820-04
   channel: email
-  account_id: GACC-B820-1
+  account_id: ACC-57
   account_name: Éclaireur Solutions
   new_account: true
   author:
@@ -215,7 +215,7 @@ items:
   labels:
     id: GEN-B820-04
     channel: email
-    account_id: GACC-B820-1
+    account_id: ACC-57
     segment: smb
     author_email: thomas.leroy@eclaireur-solutions.test
     internal_author: false

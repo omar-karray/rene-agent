@@ -41,6 +41,7 @@ from app.core.llm import (
     LLMUnavailable,
     ModelProvider,
     check_health,
+    local_env,
 )
 from app.core.pii_sources import file_pseudonymizer
 from app.domain.estimation import FIBONACCI
@@ -158,7 +159,9 @@ def eval_env(provider: str) -> dict[str, str]:
                 key, _, value = line.partition("=")
                 env[key.strip()] = value.strip().strip("'\"")
     env |= os.environ
-    env["LMSTUDIO_URL"] = env.get("LMSTUDIO_URL", "").replace("host.docker.internal", "127.0.0.1")
+    # the containers' view of the host, rewritten under the canonical name (`local_env` also reads
+    # `LMSTUDIO_URL`)
+    env["LOCAL_LLM_URL"] = local_env(env, "URL").replace("host.docker.internal", "127.0.0.1")
     env["LLM_PROVIDER"] = provider
     env["LLM_RECORD"] = "false"
     return env

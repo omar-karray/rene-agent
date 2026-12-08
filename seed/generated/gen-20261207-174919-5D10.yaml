@@ -23,7 +23,7 @@ usage:
   output_tokens: 911
 seconds: 6.0
 accounts:
-- id: GACC-5D10-1
+- id: ACC-67
   ref: NEW-1
   name: Aquilon Solutions
   domain: aquilon-solutions.test
@@ -144,7 +144,7 @@ items:
   loaded_at: '2026-12-07T17:49:41.065916Z'
 - id: GEN-5D10-03
   channel: intake
-  account_id: GACC-5D10-1
+  account_id: ACC-67
   account_name: Aquilon Solutions
   new_account: true
   author:
@@ -166,7 +166,7 @@ items:
   labels:
     id: GEN-5D10-03
     channel: intake
-    account_id: GACC-5D10-1
+    account_id: ACC-67
     segment: mid
     author_email: elodie.moreau@aquilon-solutions.test
     internal_author: false
@@ -190,7 +190,7 @@ items:
   loaded_at: '2026-12-07T17:49:41.065916Z'
 - id: GEN-5D10-04
   channel: comment
-  account_id: GACC-5D10-1
+  account_id: ACC-67
   account_name: Aquilon Solutions
   new_account: true
   author:
@@ -212,7 +212,7 @@ items:
   labels:
     id: GEN-5D10-04
     channel: comment
-    account_id: GACC-5D10-1
+    account_id: ACC-67
     segment: mid
     author_email: thomas.lambert@aquilon-solutions.test
     internal_author: false

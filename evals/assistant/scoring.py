@@ -20,10 +20,12 @@ transcripts.
   `app/assistant_scoring.py`, which the workbench's « Score session » reads too; this module keeps what only
   the eval has (the question file, the transcripts, the aggregates, the gates, the report).
 - A code-written fallback answer states and cites nothing in this count: the model did not answer.
-- **Two tool sets** (ADR-068): a run records the set René had bound (`meta.toolset`, `classic` before it
-  was recorded). The questions name classic tools; for a run of the six, each expected tool is the six's
-  call that replaces it, its tool and the arguments that make it that call (`SIX_CHOICES`: `get_ranking` is
-  `list_items` with `type=request` and the ranking's sort, `search_wiki` is `search` with `scope=wiki`).
+- **Two tool sets** (ADR-068): a run records the set René had bound (`meta.toolset`, `v1` or `v2` since
+  ADR-084, and its revision `meta.toolset_revision`; `classic` or `six` before, read as `v1` or `v2`; a run
+  kept before the set was recorded is `v1`). The questions name classic tools; for a run of the six, each
+  expected tool is the six's call that replaces it, its tool and the arguments that make it that call
+  (`SIX_CHOICES`: `get_ranking` is `list_items` with `type=request` and the ranking's sort, `search_wiki` is
+  `search` with `scope=wiki`).
 - **Identity** (ADR-060): a question about a number that is both a feedback and a request. Asked with a
   key (`FB-12`, `REQ-12`, or the old `request:12`), René must read and cite that type, never the other one
   (`wrong_type`: the decoy fetched or cited); asked bare (« #12 »), code must ask which (`clarify`), and
@@ -48,9 +50,11 @@ from app.assistant_scoring import (  # one scorer: the workbench's « Score sess
     Call,
     Choice,
     ToolSet,
+    as_toolset,
     check,
     choices,
     cited,
+    cited_titles,
     fetched,
     first_choice,
     leaks,
@@ -67,8 +71,10 @@ __all__ = [
     "Cite",
     "Figure",
     "ToolSet",
+    "as_toolset",
     "choices",
     "cited",
+    "cited_titles",
     "fetched",
     "first_choice",
     "leaks",
@@ -309,7 +315,7 @@ def took_the_decoy(expected: Expected, transcript: Transcript, refs: set[tuple[s
 
 
 def score_question(
-    question: Question, expected: Expected, transcript: Transcript, toolset: ToolSet = "classic"
+    question: Question, expected: Expected, transcript: Transcript, toolset: ToolSet = "v1"
 ) -> QuestionScore:
     answered = transcript.error is None and not transcript.fallback
     checked = check(
@@ -623,8 +629,9 @@ def rescore(run: Mapping[str, Any], questions: Sequence[Question]) -> list[Quest
 
 
 def toolset_of(meta: Mapping[str, Any]) -> ToolSet:
-    """The tool set a run had bound: `classic` for a run kept before the six (ADR-068)."""
-    return cast(ToolSet, meta.get("toolset", "classic"))
+    """The tool set a run had bound: `v1` for a run kept before the six (ADR-068); `classic` and `six`, the
+    names before ADR-084, read as `v1` and `v2`."""
+    return as_toolset(meta.get("toolset"))
 
 
 def report(
@@ -692,7 +699,8 @@ def _verdict(ok: bool | None) -> str:
 
 
 def _source(meta: Mapping[str, Any]) -> str:
-    tools = f", with the `{toolset_of(meta)}` tools (ADR-068)"
+    revision = f" {meta['toolset_revision']}" if meta.get("toolset_revision") else ""
+    tools = f", with the `{toolset_of(meta)}` tools{revision} (ADR-068, ADR-084)"
     if meta.get("set"):
         return f"the generated question set `{meta['set']}` (`evals/assistant/sets/`){tools}"
     return f"the questions of `evals/assistant/questions.yaml`{tools}"

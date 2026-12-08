@@ -23,7 +23,7 @@ usage:
   output_tokens: 467
 seconds: 3.0
 accounts:
-- id: GACC-6755-1
+- id: ACC-69
   ref: NEW-1
   name: Stratéva
   domain: strateva.test
@@ -44,7 +44,7 @@ accounts:
 items:
 - id: GEN-6755-01
   channel: intake
-  account_id: GACC-6755-1
+  account_id: ACC-69
   account_name: Stratéva
   new_account: true
   author:
@@ -69,7 +69,7 @@ items:
   labels:
     id: GEN-6755-01
     channel: intake
-    account_id: GACC-6755-1
+    account_id: ACC-69
     segment: mid
     author_email: elodie.marceau@strateva.test
     internal_author: false

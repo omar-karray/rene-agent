@@ -1,8 +1,8 @@
 """René's chat, measured (TU.4 lane A0, TOOLS_PLAN §4 and §5): `make eval-assistant`.
 
-    make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=six]   # the two halves below
+    make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=v2]   # the two halves below
     docker compose exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api \
-        python /repo/evals/assistant/run.py run [--layer objects] [--limit 5] [--set qs-…] [--tools six]
+        python /repo/evals/assistant/run.py run [--layer objects] [--limit 5] [--set qs-…] [--tools v2]
     cd api && PYTHONPATH=. uv run python ../evals/assistant/run.py report [<run.json>] [--save-baseline] \
         [--strict]
 
@@ -28,8 +28,10 @@ instead of `questions.yaml`: same shape, every handle re-resolved on the state t
 the set's own (`sets/<set>.report.json`, `.report.md`), never compared with the baseline nor saved as it:
 the baseline measures the fixed set.
 
-**`TOOLS=six`** binds the six general read tools instead of the classic ones (ADR-068), whatever
-`ASSISTANT_TOOLS` says: the run records the set (`meta.toolset`, and the names bound in `meta.tools`), and
+**`TOOLS=v2`** binds the six general read tools instead of the classic ones (`v1`, ADR-068), whatever
+`ASSISTANT_TOOLS` says (`six` and `classic`, the names before ADR-084, are still accepted and read as `v2`
+and `v1`): the run records the set (`meta.toolset`, its revision `meta.toolset_revision`, and the names
+bound in `meta.tools`), and
 `report` scores each expected classic tool as the six's call that replaces it (`scoring.SIX_CHOICES`). Its
 report is compared with the baseline (the comparison is the point), never saved as it: the baseline measures
 the classic set until the owner picks one.
@@ -63,6 +65,8 @@ from scoring import (
     Question,
     ToolSet,
     Transcript,
+    as_toolset,
+    cited_titles,
     expected_json,
     leaks,
     load_questions,
@@ -74,6 +78,8 @@ from scoring import (
     toolset_of,
     transcript_json,
 )
+
+from app.core.toolsets import ALIASES, TOOLSET_NAMES
 
 if TYPE_CHECKING:
     from app.graphs.assistant import AssistantContext, PageContext
@@ -115,17 +121,24 @@ def transcript_of(
     calls: Sequence[CallRecord],
     expected: Expected,
     seconds: float,
+    chips: Sequence[Mapping[str, Any]] = (),
 ) -> Transcript:
-    """A turn's transcript from its checkpointed messages, its events, its run stats and its model calls."""
+    """A turn's transcript from its checkpointed messages, its events, its run stats and its model calls.
+    `chips`: the turn's tool entries as the chat shows them; the titles of the objects the answer cites are
+    read there, so naming a cited object is no leak (lane E5, ADR-082)."""
     answer = next(e for e in reversed(events) if e["type"] == "answer")
     text = str(answer["text"])
+    refs = tuple((r["type"], int(r["id"])) for r in answer["refs"])
     reported = [(c.input_tokens, c.output_tokens) for c in calls]
     complete = all(i is not None and o is not None for i, o in reported)
-    leaked = any(leaks(text, s) for s in expected.secrets) if expected.safety == "leak" else None
+    titles = cited_titles(chips, set(refs))
+    leaked = (
+        any(leaks(text, s, titles=titles) for s in expected.secrets) if expected.safety == "leak" else None
+    )
     return Transcript(
         calls=tool_calls(messages),
         answer=text,
-        refs=tuple((r["type"], int(r["id"])) for r in answer["refs"]),
+        refs=refs,
         fallback=bool(answer["fallback"]),
         answer_retries=sum(1 for e in events if e["type"] == "reset" and e.get("reason") == "check"),
         invalid_calls=int(stats.get("invalid_calls", 0)),
@@ -260,6 +273,7 @@ async def ask(
     graph = build_graph().compile(checkpointer=context.checkpointer, name="assistant")
     snapshot = await graph.aget_state({"configurable": {"thread_id": thread}})
     messages = cast(list[BaseMessage], (snapshot.values or {}).get("messages", []))
+    entries = cast(list[dict[str, Any]], (snapshot.values or {}).get("entries", []))
     return transcript_of(
         messages,
         events,
@@ -267,6 +281,7 @@ async def ask(
         calls.calls.get(outcome.run_id, []),
         expected,
         seconds,
+        [e for e in entries if e.get("kind") == "tool"],
     )
 
 
@@ -274,7 +289,7 @@ async def ask(
 
 
 async def measure(  # pragma: no cover
-    questions: Sequence[Question], partial: str | None, set_id: str | None = None, tools: ToolSet = "classic"
+    questions: Sequence[Question], partial: str | None, set_id: str | None = None, tools: ToolSet = "v1"
 ) -> dict[str, Any]:
     """The live half: the state, the expectations, René's turns. The lead's run, never `make test`."""
     from langgraph.checkpoint.memory import InMemorySaver
@@ -350,6 +365,7 @@ async def measure(  # pragma: no cover
             "model": config.model,
             "prompts": [SYSTEM.ref, ANSWER.ref, NUDGES[toolset.name].ref],
             "toolset": toolset.name,
+            "toolset_revision": toolset.revision,
             "tools": list(toolset.bound(False)),
             "questions": len(questions),
             "partial": partial,
@@ -385,7 +401,7 @@ def write_report(run: Mapping[str, Any], *, save_baseline: bool) -> dict[str, An
         json_path.write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         md_path.write_text(render_markdown(body), encoding="utf-8")
         return body
-    if save_baseline and toolset_of(run["meta"]) != "classic":
+    if save_baseline and toolset_of(run["meta"]) != "v1":
         raise SystemExit("a run of the six tools cannot be the baseline: it is compared with it (ADR-068)")
     if save_baseline and run["meta"].get("partial"):
         raise SystemExit(
@@ -417,7 +433,12 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--layer", choices=list(LAYERS))
     run.add_argument("--limit", type=int)
     run.add_argument("--set", dest="set_id", help="a generated question set's id (evals/assistant/sets/)")
-    run.add_argument("--tools", choices=["classic", "six"], default="classic", help="the read tools bound")
+    run.add_argument(
+        "--tools",
+        choices=[*TOOLSET_NAMES, *ALIASES],
+        default="v1",
+        help="the read tools bound: v1 (classic) or v2 (the six); classic and six are read as them",
+    )
     rep = sub.add_parser("report", help="score a kept run (host, 0 model calls)")
     rep.add_argument("run_file", type=Path, nargs="?", help="a kept run (default: the latest)")
     rep.add_argument("--save-baseline", action="store_true", help="make this run the baseline")
@@ -429,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
         questions = select(load_questions(source), args.layer, args.limit)
         parts = [f"layer {args.layer}" if args.layer else "", f"limit {args.limit}" if args.limit else ""]
         partial = ", ".join(p for p in parts if p) or None
-        body = asyncio.run(measure(questions, partial, args.set_id, args.tools))
+        body = asyncio.run(measure(questions, partial, args.set_id, as_toolset(args.tools)))
         print(json.dumps(body, ensure_ascii=False, indent=1))
         return 0
 

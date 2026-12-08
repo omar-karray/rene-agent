@@ -26,11 +26,12 @@ by code against seed/labels.json; and the multi-need cases (`evals/analysis/case
   database, so the lexicon is the seed files (`core/pii_sources.file_pseudonymizer`): the gold sample is the
   frozen dataset, whose authors and accounts those files hold.
 
-- Grounding (ADR-059) runs on the host too, against the wiki held in memory (`retrieval/memory_index.py`:
-  the sources cut as the indexer cuts them, embedded by the self-hosted model server at `LMSTUDIO_URL`), so it
-  measures what the stack retrieves without the stack's database. `--cases` grounds every case's needs after
-  reading them, one call per case (`grounding/judge.py`); `--grounding` scores retrieval alone on the gold
-  pairs of `evals/analysis/grounding.yaml` (recall@k, MRR, the floor), with no model call.
+- Grounding (ADR-059) runs on the host too, against the wiki held in memory (`retrieval/memory_index.py`: the
+  sources cut as the indexer cuts them, embedded by the self-hosted model server at `LOCAL_LLM_URL` or
+  `EMBEDDINGS_URL`), so it measures what the stack retrieves without the stack's database. `--cases` grounds
+  every case's needs after reading them, one call per case (`grounding/judge.py`); `--grounding` scores
+  retrieval alone on the gold pairs of `evals/analysis/grounding.yaml` (recall@k, MRR, the floor), with no
+  model call.
 
 Writes `evals/runs/<timestamp>_<provider>_<prompt>_n<N>_b1.json` (every item: gold, answer, call),
 `evals/runs/cases-<timestamp>.json` or `evals/runs/grounding-<timestamp>.json`, then
@@ -51,8 +52,8 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Collection, Sequence
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -84,8 +85,8 @@ from app.analysis.reading.check import Reading, checked
 from app.analysis.reading.read import PROMPT, ReadBatch, ReadCall, read_items
 from app.analysis.reading.select import UnreadFeedback
 from app.core.clock import now
-from app.core.embeddings import Embedder, EmbeddingError, ServerEmbedder
-from app.core.llm import LLMRouter, LLMUnavailable, ModelProvider, ProviderConfig, check_health
+from app.core.embeddings import Embedder, EmbeddingError, ServerEmbedder, server_config
+from app.core.llm import LLMRouter, LLMUnavailable, ModelProvider, check_health, local_env
 from app.core.pii_sources import file_pseudonymizer
 from app.core.settings import Settings
 from app.domain.vocabulary import FEEDBACK_KINDS, Channel, FeedbackKind
@@ -370,10 +371,19 @@ def eval_env(provider: str) -> dict[str, str]:
     """`.env`, overridden by the process environment, then the eval's own settings. `.env` holds the
     containers' view of the host (`host.docker.internal`); this script runs on the host itself."""
     env = {**read_dotenv(ROOT / ".env"), **os.environ}
-    env["LMSTUDIO_URL"] = env.get("LMSTUDIO_URL", "").replace("host.docker.internal", "127.0.0.1")
+    env |= host_urls(env)
     env["LLM_PROVIDER"] = provider
     env["LLM_RECORD"] = "false"
     return env
+
+
+def host_urls(env: Mapping[str, str]) -> dict[str, str]:
+    """The self-hosted servers' URLs as the host reaches them: `.env` holds the containers' view
+    (`host.docker.internal`). Written under the canonical names (`local_env` reads `LOCAL_LLM_URL` or its
+    legacy `LMSTUDIO_URL`), so the rewrite applies whichever name `.env` uses; an unset `EMBEDDINGS_URL` stays
+    unset."""
+    urls = {"LOCAL_LLM_URL": local_env(env, "URL"), "EMBEDDINGS_URL": env.get("EMBEDDINGS_URL", "")}
+    return {key: url.replace("host.docker.internal", "127.0.0.1") for key, url in urls.items() if url}
 
 
 def eval_settings(env: dict[str, str]) -> Settings:
@@ -383,8 +393,10 @@ def eval_settings(env: dict[str, str]) -> Settings:
 
 
 def eval_embedder(env: dict[str, str], settings: Settings) -> Embedder:
-    """The self-hosted model server's EmbeddingGemma, reached from the host (`eval_env`'s `LMSTUDIO_URL`)."""
-    return ServerEmbedder(replace(ProviderConfig.from_env("local", env), model=settings.embeddings_model))
+    """The self-hosted model server's EmbeddingGemma, reached from the host (`eval_env`'s `host_urls`): its
+    own server (`EMBEDDINGS_URL`) or the `local` provider's, as the API reads it
+    (`embeddings.server_config`)."""
+    return ServerEmbedder(server_config(settings, env))
 
 
 def wiki_index(embedder: Embedder, settings: Settings) -> tuple[MemoryChunkQueries, KnowledgeSearch]:

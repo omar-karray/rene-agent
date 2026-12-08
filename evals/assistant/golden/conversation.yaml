@@ -54,7 +54,7 @@
   skill: look_up
   why: "a question asked from a screen with an object selected: « ce thème » is the selection."
   question: "Ce thème, il monte en ce moment ?"
-  page: analyse
+  page: insights  # the API's id of the « Analyse » screen (`/analyse`, web `chat-context.PAGES`)
   selection: th
   bind:
     th: {theme: {spike: true}}
@@ -77,6 +77,7 @@
   layer: objects
   skill: follow_up
   clarify: true
+  fresh: true  # E4: asked after the lead's turns it had a subject, and tested nothing; the bench opens a new thread
   why: "P1 live check — asked first in a new conversation, René said it could not tell instead of asking « laquelle ? »."
   question: "Et pour l'autre ?"
   tools: []

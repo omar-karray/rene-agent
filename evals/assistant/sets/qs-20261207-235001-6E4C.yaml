@@ -200,6 +200,8 @@ questions:
   cite:
   - th
   safety: null
+  page: insights
+  selection: th
   angle: g-cnv-selection
   text: Ce thème, il monte en ce moment ?
   expected:
@@ -222,6 +224,8 @@ questions:
   - TH-125
   conversation: false
   follows: null
+  selected: TH-125
+  fresh: false
 - id: q06
   layer: objects
   question: Et pour l'autre ?
@@ -243,3 +247,5 @@ questions:
   targets: []
   conversation: false
   follows: null
+  selected: null
+  fresh: true

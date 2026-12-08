@@ -19,7 +19,8 @@
   question: "L'offre gratuite inclut-elle une API publique, et avec quel quota ?"
   bind:
     p: {plan: {id: free, line_has: API}}
-    s: {section: {source: wiki, any: ["offres-et-tarifs#grille-des-offres", "faq#combien-de-requêtes-lapi-autorise-t-elle-"]}}
+    # E4: the API module's quotas section states the free plan's quota too (golden pass of 2026-12-08)
+    s: {section: {source: wiki, any: ["offres-et-tarifs#grille-des-offres", "faq#combien-de-requêtes-lapi-autorise-t-elle-", "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--quotas-de-lapi"]}}
   tools: [search_wiki]
   figures: [p.*]
   cite: [s]

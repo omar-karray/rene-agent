@@ -23,7 +23,7 @@ usage:
   output_tokens: 1134
 seconds: 6.2
 accounts:
-- id: GACC-A396-1
+- id: ACC-66
   ref: NEW-1
   name: Éclatant Conseil
   domain: eclatant-conseil.test
@@ -44,7 +44,7 @@ accounts:
 items:
 - id: GEN-A396-01
   channel: inapp
-  account_id: GACC-A396-1
+  account_id: ACC-66
   account_name: Éclatant Conseil
   new_account: true
   author:
@@ -66,7 +66,7 @@ items:
   labels:
     id: GEN-A396-01
     channel: inapp
-    account_id: GACC-A396-1
+    account_id: ACC-66
     segment: smb
     author_email: camille.moreau@eclatant-conseil.test
     internal_author: false
@@ -197,7 +197,7 @@ items:
   loaded_at: '2026-12-07T17:18:54.627081Z'
 - id: GEN-A396-04
   channel: email
-  account_id: GACC-A396-1
+  account_id: ACC-66
   account_name: Éclatant Conseil
   new_account: true
   author:
@@ -229,7 +229,7 @@ items:
   labels:
     id: GEN-A396-04
     channel: email
-    account_id: GACC-A396-1
+    account_id: ACC-66
     segment: smb
     author_email: thomas.leroy@eclatant-conseil.test
     internal_author: false

@@ -21,7 +21,7 @@ usage:
   output_tokens: 6095
 seconds: 21.1
 accounts:
-- id: GACC-98BA-1
+- id: ACC-59
   ref: NEW-1
   name: Nexalys Énergie
   domain: nexalys-energie.test
@@ -39,7 +39,7 @@ accounts:
   - name: Théo Lambert
     role: Responsable des projets stratégiques
     email: theo.lambert@nexalys-energie.test
-- id: GACC-98BA-2
+- id: ACC-60
   ref: NEW-2
   name: Artéflor
   domain: arteflor.test
@@ -54,7 +54,7 @@ accounts:
   - name: Camille Dubois
     role: Gérante et créatrice
     email: camille.dubois@arteflor.test
-- id: GACC-98BA-3
+- id: ACC-61
   ref: NEW-3
   name: Vexel Solutions
   domain: vexel-solutions.test
@@ -72,7 +72,7 @@ accounts:
   - name: Sophie Lefèvre
     role: Cheffe de projet digital
     email: sophie.lefevre@vexel-solutions.test
-- id: GACC-98BA-4
+- id: ACC-62
   ref: NEW-4
   name: Aquarion
   domain: aquarion.test
@@ -90,7 +90,7 @@ accounts:
   - name: Laura Petit
     role: Responsable qualité et environnement
     email: laura.petit@aquarion.test
-- id: GACC-98BA-5
+- id: ACC-63
   ref: NEW-5
   name: Lumisens
   domain: lumisens.test
@@ -315,7 +315,7 @@ items:
   loaded_at: '2026-12-06T16:22:37.981774Z'
 - id: GEN-98BA-06
   channel: email
-  account_id: GACC-98BA-2
+  account_id: ACC-60
   account_name: Artéflor
   new_account: true
   author:
@@ -347,7 +347,7 @@ items:
   labels:
     id: GEN-98BA-06
     channel: email
-    account_id: GACC-98BA-2
+    account_id: ACC-60
     segment: smb
     author_email: camille.dubois@arteflor.test
     internal_author: false
@@ -371,7 +371,7 @@ items:
   loaded_at: '2026-12-06T16:22:37.981774Z'
 - id: GEN-98BA-07
   channel: intake
-  account_id: GACC-98BA-3
+  account_id: ACC-61
   account_name: Vexel Solutions
   new_account: true
   author:
@@ -395,7 +395,7 @@ items:
   labels:
     id: GEN-98BA-07
     channel: intake
-    account_id: GACC-98BA-3
+    account_id: ACC-61
     segment: mid
     author_email: julien.moreau@vexel-solutions.test
     internal_author: false
@@ -581,7 +581,7 @@ items:
   loaded_at: '2026-12-06T16:22:37.981774Z'
 - id: GEN-98BA-11
   channel: email
-  account_id: GACC-98BA-4
+  account_id: ACC-62
   account_name: Aquarion
   new_account: true
   author:
@@ -610,7 +610,7 @@ items:
   labels:
     id: GEN-98BA-11
     channel: email
-    account_id: GACC-98BA-4
+    account_id: ACC-62
     segment: enterprise
     author_email: marc.renard@aquarion.test
     internal_author: false
@@ -682,7 +682,7 @@ items:
   loaded_at: '2026-12-06T16:22:37.981774Z'
 - id: GEN-98BA-13
   channel: intake
-  account_id: GACC-98BA-5
+  account_id: ACC-63
   account_name: Lumisens
   new_account: true
   author:
@@ -704,7 +704,7 @@ items:
   labels:
     id: GEN-98BA-13
     channel: intake
-    account_id: GACC-98BA-5
+    account_id: ACC-63
     segment: smb
     author_email: antoine.girard@lumisens.test
     internal_author: false
@@ -728,7 +728,7 @@ items:
   loaded_at: '2026-12-06T16:22:37.981774Z'
 - id: GEN-98BA-14
   channel: intake
-  account_id: GACC-98BA-1
+  account_id: ACC-59
   account_name: Nexalys Énergie
   new_account: true
   author:
@@ -753,7 +753,7 @@ items:
   labels:
     id: GEN-98BA-14
     channel: intake
-    account_id: GACC-98BA-1
+    account_id: ACC-59
     segment: enterprise
     author_email: theo.lambert@nexalys-energie.test
     internal_author: false
@@ -867,7 +867,7 @@ items:
   loaded_at: '2026-12-06T16:22:37.981774Z'
 - id: GEN-98BA-18
   channel: intake
-  account_id: GACC-98BA-2
+  account_id: ACC-60
   account_name: Artéflor
   new_account: true
   author:
@@ -889,7 +889,7 @@ items:
   labels:
     id: GEN-98BA-18
     channel: intake
-    account_id: GACC-98BA-2
+    account_id: ACC-60
     segment: smb
     author_email: camille.dubois@arteflor.test
     internal_author: false
@@ -913,7 +913,7 @@ items:
   loaded_at: '2026-12-06T16:22:37.981774Z'
 - id: GEN-98BA-19
   channel: email
-  account_id: GACC-98BA-3
+  account_id: ACC-61
   account_name: Vexel Solutions
   new_account: true
   author:
@@ -945,7 +945,7 @@ items:
   labels:
     id: GEN-98BA-19
     channel: email
-    account_id: GACC-98BA-3
+    account_id: ACC-61
     segment: mid
     author_email: sophie.lefevre@vexel-solutions.test
     internal_author: false
@@ -1455,7 +1455,7 @@ items:
   loaded_at: '2026-12-06T16:22:37.981774Z'
 - id: GEN-98BA-30
   channel: comment
-  account_id: GACC-98BA-4
+  account_id: ACC-62
   account_name: Aquarion
   new_account: true
   author:
@@ -1477,7 +1477,7 @@ items:
   labels:
     id: GEN-98BA-30
     channel: comment
-    account_id: GACC-98BA-4
+    account_id: ACC-62
     segment: enterprise
     author_email: laura.petit@aquarion.test
     internal_author: false
