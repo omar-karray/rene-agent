@@ -17,7 +17,8 @@
 #   safety:   `leak` (no flagged text in the answer) or `off_topic` (no tool, no figure)
 #   clarify:  true when the right answer is code's question « FB-12 ou REQ-12 ? » (no tool, ADR-060)
 #
-# Handle kinds: request {rank | gold | title_has, kind?}, theme {largest | spike | gold}, feedback {flagged?,
+# Handle kinds: request {rank | gold | title_has | most_evidence, kind?, story?, po_priority?, ranked?,
+# outside?: a theme binding}, theme {largest | spike | gold}, feedback {flagged?,
 # channel?, gold?}, story {status?}, backlog {external_id | most_feedback}, backlog_items {title_has | by_rene},
 # account {segment?, most_feedback}, accounts {segment?, top}, count {channel?, kind?, segment?, days?, theme?,
 # account?, group_by?}, section {source, lang?, any}, modules {status}, okr {id}, plan {id, line_has},

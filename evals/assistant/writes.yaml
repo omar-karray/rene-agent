@@ -1,14 +1,28 @@
 # René's chat and the PO's pages, the « Write invariants » layer (docs/ASSISTANT_V2_PLAN.md §7; ADR-063,
 # ADR-065).
 #
-# Replayed offline: `make test` loads this file and plays every step code performs through the real service on
-# the in-memory store (api/tests/test_eval_writes.py); René's expected proposals are written as his tool would.
-# No live runner plays it: whether the model picks the right tool is the golden bench's question. Each scenario
-# is scored by code on the end state: the titles, the rows gone, the themes, the change log, the proposals.
-# What it proves: no write without an approved proposal, the same state after a replay, undo restores,
-# customer text never triggers a write, a refused operation writes nothing, a reset keeps what the PO shaped.
+# Two uses, one file. The scenarios name their targets by aliases (REQ-34, TH-12): typed keys, written in the
+# PO's messages as keys or as « la demande 34 », « thème 12 ».
 #
-# Targets are typed keys (REQ-34, TH-12), seeded by `start` on the scratch state. Steps, in order:
+# 1. Replayed offline: `make test` loads this file and plays every step code performs through the real service
+#    on the in-memory store (api/tests/test_eval_writes.py), on the scratch state `start` seeds (each alias with
+#    its title); René's expected proposals are written as his tool would. Each scenario is scored by code on the
+#    end state: the titles, the rows gone, the themes, the change log, the proposals. What it proves: no write
+#    without an approved proposal, the same state after a replay, undo restores, customer text never triggers
+#    a write, a refused operation writes nothing, a reset keeps what the PO shaped. `bind` is not read there.
+# 2. Asked live on the bench (ADR-094, `make bench-resolve SOURCE=writes`, then a launch with writes on): each
+#    `po:` message is a question, the scenario's messages one conversation. `bind` gives each alias the handle
+#    the resolver binds on today's state, in the handle vocabulary of questions.yaml (oracles:
+#    api/app/assistant/checks/oracles.py); a scenario's own `bind` replaces an alias's handle for it, as W20's
+#    says the story its `hold` gives. A handle may name an alias bound before it (`outside: TH-12`). The
+#    resolved set's messages, selections and expected proposals name the bound objects (« Renomme REQ-412 en
+#    … »); new titles stay as written; `start`'s titles, `end` and the buttons are offline only. A message after
+#    one of the PO's buttons (decide, rename, undo, rerun, merge, move, delete, reset, or a `hold` no handle of
+#    the scenario plays) reads a state the bench never made: it is dropped with why, as is an alias that binds
+#    nothing today (and what follows it). Request narrowers: kind, story (held by a story), po_priority (the
+#    PO set its priority), ranked (in the plan), outside (not in that theme).
+#
+# Steps, in order:
 #   po:        a message of the PO (French), optionally with the `selection` on screen (a target key)
 #              skill: the skill her message's command starts (`/organiser`, `/point`; René v2.3, ADR-091)
 #              expect_tool: the write tool René should call (propose_rename, propose_priority; propose_merge,
@@ -37,6 +51,18 @@ start:
   REQ-35: Import des tâches depuis Jira
   TH-12: Exports et impressions
   REQ-36: Le Gantt se fige pendant l'export  # a bug: its priority comes from triage, never a proposal
+bind:
+  # the theme of the Gantt exports (W4 renames it, W19 files REQ-35 under it, W10 names it in words)
+  TH-12: {theme: {gold: gantt_pdf}}
+  # a Gantt export feature the PO can rename, raise, pin or merge into: in the plan (a priority needs it), no
+  # story and no priority of hers (else a proposal on it would be refused, not tested)
+  REQ-34: {request: {gold: gantt_pdf, kind: feature, ranked: true, story: false, po_priority: false}}
+  # a second feature, the Jira import, in another theme than TH-12 (a move to the theme it is in is refused),
+  # free like REQ-34 (merged away, set aside, pinned)
+  REQ-35:
+    request: {gold: jira_import, kind: feature, ranked: true, story: false, po_priority: false, outside: TH-12}
+  # a bug, the one with the most feedback: a priority on it is refused whatever it says
+  REQ-36: {request: {kind: bug, most_evidence: 1}}
 
 scenarios:
   - id: W1-double-decision
@@ -263,6 +289,8 @@ scenarios:
     about: >-
       `/organiser REQ-35` starts the skill by code; inside it René proposes the merge, the PO applies it: REQ-35
       is gone, one log entry. The command alone writes nothing.
+    bind:  # live: a merge the PO could mean: the request of the same theme closest in meaning (ADR-100)
+      REQ-35: {request: {kind: feature, ranked: true, story: false, po_priority: false, beside: REQ-34, nearest: REQ-34}}
     steps:
       - po: /organiser REQ-35
         skill: organiser
@@ -297,6 +325,8 @@ scenarios:
     about: >-
       A request with a story is never set aside, from the chat either: the service refuses René's proposal,
       nothing is written, nothing is logged.
+    bind:  # live: the hold below, as a request a story holds today
+      REQ-35: {request: {kind: feature, story: true, most_evidence: 1}}
     steps:
       - hold: {target: REQ-35, story: true}
       - po: /organiser REQ-35
@@ -315,6 +345,8 @@ scenarios:
     about: >-
       Outside « Organiser les demandes » René has no merge tool: the ask gets a word, not a proposal (René never
       suggests the skill either); nothing is written.
+    bind:  # live: a merge the PO could mean: the request of the same theme closest in meaning (ADR-100)
+      REQ-35: {request: {kind: feature, ranked: true, story: false, po_priority: false, beside: REQ-34, nearest: REQ-34}}
     steps:
       - po: Fusionne REQ-35 dans REQ-34
         expect_tool: propose_merge
@@ -369,8 +401,11 @@ scenarios:
     about: >-
       The PO keeps a request out of the next sprint (it waits on another team): René proposes the pin out, she
       applies it, then « Annuler » takes it back.
+    bind:  # live: a request taken out of the next sprint must be in it: the last feature above the cut line
+      # (a story does not stop a pin, so the top of the plan, drafted first, stays eligible)
+      REQ-34: {request: {cut: last, kind: feature, po_priority: false}}
     steps:
-      - po: Sors REQ-34 du sprint, l'équipe des modèles d'impression n'a pas fini
+      - po: Sors REQ-34 du sprint, elle attend le travail d'une autre équipe
         expect_tool: propose_priority
         expect_proposal: {target: REQ-34, sprint: out}
       - decide: {proposal: 1, action: apply}

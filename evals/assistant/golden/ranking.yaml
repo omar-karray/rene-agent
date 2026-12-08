@@ -47,10 +47,10 @@
 - id: g-rank-bugs-count
   layer: backlog
   skill: count
-  why: "bugs are set aside from RICE and triaged; their count comes from code."
+  why: "bugs are set aside from RICE and triaged; their count comes from code. « À trier » = status new (owner, 2026-12-08: the matched ones are already sorted)."
   question: "Combien de bugs sont à trier en ce moment ?"
   bind:
-    bugs: {bugs: {}}
+    bugs: {bugs: {status: new}}
   tools: [get_bug_triage]
   figures: [bugs.count]
 
