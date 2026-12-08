@@ -139,6 +139,9 @@ class Delivery(_Model):
     sprint_length_days: int
     sprint_capacity_points: int
     squads: int
+    # The plan's span (TV.1): MoSCoW fills `horizon_sprints * sprint_capacity_points`, less the bug share.
+    horizon_sprints: int = Field(ge=1)
+    bug_reserve: float = Field(ge=0, lt=1)
 
 
 class Strategy(_Model):

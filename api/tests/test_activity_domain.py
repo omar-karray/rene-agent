@@ -45,6 +45,8 @@ ONE_OF_EACH = [
     event(7, "change.applied", "rene", refs=("REQ-34",), operation="rename"),
     event(8, "change.undone", "po", refs=("TH-3",), operation="rename"),
     event(9, "story.approved", "po", refs=("US-7", "REQ-34")),
+    event(15, "story.drafted", "pipeline", refs=("US-8", "REQ-35")),
+    event(16, "story.rejected", "po", refs=("US-8", "REQ-35")),
     event(10, "story.pushed", "po", refs=("US-7", "REQ-34"), plane_issue_id="w-1"),
     event(11, "backlog.changed", "system", added=2, removed=0, moved=1),
     event(12, "settings.changed", "po", setting="model", graph="analyze"),
@@ -65,6 +67,8 @@ def test_every_type_makes_one_fact() -> None:
         ["renommage appliqué (proposé par René) : REQ-34"],
         ["renommage annulé : TH-3"],
         ["story US-7 validée par la PO (REQ-34)"],
+        ["story US-8 rédigée par René (REQ-35)"],
+        ["story US-8 rejetée par la PO (REQ-35)"],
         ["story US-7 envoyée dans Plane (REQ-34)"],
         ["backlog Plane modifié : 2 éléments ajoutés ; 1 élément a changé d'état"],
         ["réglage : modèle de l'analyse changé"],
@@ -130,13 +134,14 @@ def test_the_pos_actions_are_grouped_and_a_setting_tells_its_latest_value() -> N
         event(5, "ranking.updated", "po", refs=("REQ-1",), override=["impact"]),
         event(4, "change.applied", "po", refs=("REQ-5",), operation="rename"),
         event(3, "change.applied", "rene", refs=("TH-3",), operation="rename"),
-        event(2, "settings.changed", "po", setting="replay", on=True),
-        event(1, "settings.changed", "po", setting="replay", on=False),
+        event(2, "settings.changed", "po", setting="model", graph="analyze", provider="mistral"),
+        event(1, "settings.changed", "po", setting="model", graph="analyze", provider="local"),
     ) == [
         "classement ajusté par la PO : REQ-2, REQ-1",
         "2 changements appliqués : REQ-5, TH-3",
-        "réglage : mode rejeu activé",
+        "réglage : modèle de l'analyse changé",
     ]
+    assert lines_of(event(1, "settings.changed", "po", setting="other")) == ["réglage changé"]
 
 
 def test_many_keys_are_cut_after_four() -> None:

@@ -512,22 +512,30 @@ def _change_line(events: Sequence[Event]) -> str:
     return f"{operation} {done}{by} : {keys}"
 
 
+# What happened to a story, and by whom or where: « rédigée par René », « envoyée dans Plane ».
+STORY_DONE: dict[str, tuple[str, str]] = {
+    "story.drafted": ("rédigée", "par René"),
+    "story.rejected": ("rejetée", "par la PO"),
+    "story.approved": ("validée", "par la PO"),
+    "story.pushed": ("envoyée", "dans Plane"),
+}
+
+
 def _story_line(events: Sequence[Event]) -> str:
     """Stories of one type: « story US-7 validée par la PO (REQ-34) », « stories US-7, US-9 envoyées dans
     Plane »."""
     stories = _stories(events)
     requests = [r for r in _refs(events) if r not in stories]
-    pushed = events[0].type == "story.pushed"
-    done = ("envoyée" if pushed else "validée") + ("s" if len(stories) > 1 else "")
-    where = "dans Plane" if pushed else "par la PO"
+    done, where = STORY_DONE[events[0].type]
+    done += "s" if len(stories) > 1 else ""
     noun = "stories" if len(stories) > 1 else "story"
     return f"{noun} {_keys(stories)} {done} {where}" + (f" ({_keys(requests)})" if requests else "")
 
 
 def _settings_line(event: Event) -> str:
-    if event.data.get("setting") == "replay":
-        return "réglage : mode rejeu " + ("activé" if event.data.get("on") else "désactivé")
     graph = str(event.data.get("graph", ""))
+    if not graph:
+        return "réglage changé"
     return f"réglage : modèle {SETTING_GRAPHS.get(graph, f'de {graph}')} changé"
 
 
@@ -569,7 +577,7 @@ def _event_fact(kind: str, events: Sequence[Event], person: str | None) -> Fact:
         results = (plural(ranked, "demande classée", "demandes classées"),) if ranked else ()
     elif kind in ("change.applied", "change.undone"):
         head = _change_line(events)
-    elif kind in ("story.approved", "story.pushed"):
+    elif kind in STORY_DONE:
         head = _story_line(events)
     elif kind == "backlog.changed":
         summed = {key: sum(_count(e.data, key) for e in events) for key, _, _ in BACKLOG_COUNTS}

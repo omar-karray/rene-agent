@@ -43,6 +43,8 @@ delivery:
   sprint_length_days: 14
   sprint_capacity_points: 40      # deux équipes, vélocité moyenne observée
   squads: 2
+  horizon_sprints: 3              # le plan couvre 3 sprints : 120 points (TV.1)
+  bug_reserve: 0.2                # 20 % de la capacité réservés aux bugs ; un bug S1 passe toujours
 
 # Règles de scoring (T5.1), lues par api/app/domain/scoring.py. Le modèle choisit un niveau d'Impact avec la
 # grille ci-dessous et propose une catégorie MoSCoW ; le code calcule tout le reste (règle 1 : le LLM lit et écrit,

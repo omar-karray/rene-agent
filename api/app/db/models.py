@@ -192,6 +192,7 @@ class ChangeOperation(StrEnum):
     DELETE = "delete"
     PLACE = "place"
     REANALYSE = "reanalyse"
+    REPRIORITIZE = "reprioritize"  # a PO override of a ranking (TV.1, `app/prioritization/overrides/`)
 
 
 class ProposalStatus(StrEnum):
@@ -214,8 +215,7 @@ class ChangeVia(StrEnum):
 
 
 class AssignedProvider(StrEnum):
-    """Mirrors `core.llm.ModelProvider`: the providers a graph can be assigned (ADR-062). `replay` is not one:
-    it stays a global demo switch over every graph."""
+    """Mirrors `core.llm.ModelProvider`: the providers a graph can be assigned (ADR-062)."""
 
     LOCAL = "local"  # the self-hosted model server (the Mac mini today)
     MISTRAL = "mistral"  # the cloud API, always through the PII masking (ADR-058)
@@ -262,10 +262,12 @@ class ActivityType(StrEnum):
     RANKING_UPDATED = "ranking.updated"
     CHANGE_APPLIED = "change.applied"  # a `change_log` entry (ADR-063)
     CHANGE_UNDONE = "change.undone"
+    STORY_DRAFTED = "story.drafted"
+    STORY_REJECTED = "story.rejected"
     STORY_APPROVED = "story.approved"
     STORY_PUSHED = "story.pushed"
     BACKLOG_CHANGED = "backlog.changed"  # a diff of the Plane snapshot
-    SETTINGS_CHANGED = "settings.changed"  # a model per graph, the replay switch (the console)
+    SETTINGS_CHANGED = "settings.changed"  # a model per graph (the console)
     BATCH_LOADED = "batch.loaded"  # a generated batch loaded into the channels (TC.13)
     ANALYSIS_RESET = "analysis.reset"
 
@@ -535,6 +537,11 @@ class Score(Base):
     model: Mapped[str | None] = mapped_column(String(100))
     run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id"), index=True)  # agent rows: their run
     details: Mapped[dict[str, Any] | None]  # agent: the model's judgment; po: the override (see docstring)
+    # Agent rows (TV.1): the hash of what the model judged (title, description, the request's open
+    # needs), so a run re-judges only what changed; and the facts at run time (needs, accounts, Reach,
+    # Confidence, RICE, rank, category, horizon), so code tells when a rationale no longer matches.
+    fingerprint: Mapped[str | None] = mapped_column(String(64))
+    facts: Mapped[dict[str, Any] | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -554,11 +561,19 @@ class Story(Base):
     )
     plane_issue_id: Mapped[str | None] = mapped_column(String(64))
     thread_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # TV.1: the run that wrote the current text, and the batch run that started it, if any.
+    drafted_run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id", ondelete="SET NULL"))
+    batch_run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id", ondelete="SET NULL"))
+    # What the draft read: the needs, the theme problem it solves, the ranking run and rank it came from.
+    basis: Mapped[dict[str, Any] | None]
+    push_error: Mapped[str | None] = mapped_column(Text)  # the last failed push to Plane; cleared on success
+    # The story this one was split from (splitting a large story into sub-stories, a later phase).
+    parent_story_id: Mapped[int | None] = mapped_column(ForeignKey("story.id", ondelete="SET NULL"))
 
 
 class ChatThread(Base):
     """One conversation with the assistant, as the history lists it (0010): a projection, by code, of what its
-    LangGraph checkpoint holds (`app/assistant_threads.py`), written at the start and the end of each turn.
+    LangGraph checkpoint holds (`app/assistant/threads.py`), written at the start and the end of each turn.
 
     The checkpoint stays the record of the conversation; this row only makes it findable: its title (the first
     question, cut by code, or the PO's rename), where it was started, when it last moved, its number of

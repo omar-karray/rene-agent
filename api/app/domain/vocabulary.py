@@ -20,7 +20,7 @@ NeedKind = Literal["feature", "bug"]
 Resolution = Literal["exists", "known_limit", "shipped", "defect", "new"]
 # A change to the analysis René proposes and the PO decides (René v2 P3, ADR-063, `docs/ASSISTANT_V2_PLAN.md`
 # §5.4). P3 applies `rename` only; the other operations come with their phase (P6, P7).
-ChangeOperation = Literal["rename", "merge", "move", "delete", "place", "reanalyse"]
+ChangeOperation = Literal["rename", "merge", "move", "delete", "place", "reanalyse", "reprioritize"]
 # A proposal waits for the PO, then is applied, rejected, or stale (its target changed since it was proposed).
 ProposalStatus = Literal["waiting", "applied", "rejected", "stale"]
 # Who made a change, and through what: the PO (on a screen, or by accepting René's proposal in the chat), René
@@ -40,6 +40,8 @@ ActivityType = Literal[
     "ranking.updated",
     "change.applied",
     "change.undone",
+    "story.drafted",
+    "story.rejected",
     "story.approved",
     "story.pushed",
     "backlog.changed",
