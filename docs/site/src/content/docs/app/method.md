@@ -66,7 +66,7 @@ For each theme, code counts its feedback of the last 14 days and of the 14 days 
 
 **Result.** 12 against 7: spike; 12 against 8: no spike (not more than +50%); 7 against 0: no spike (fewer than 8 recent).
 
-Code: `api/app/domain/trends.py` · `get_method("tendances")` · [Why it is built this way](/legacy/product/understand/#rising-themes-built)
+Code: `api/app/domain/trends.py` · `get_method("tendances")` · [Why it is built this way](/app/home-and-flux/#what-is-rising-who-is-speaking)
 
 ## From needs to requests
 
@@ -99,7 +99,7 @@ Code shows, the model judges, code decides. Code shows at most 5 backlog tickets
 
 **Result.** First case: matched to ticket no. 2 shown (« covers it »). Second case: no match: a new request, left to the PO.
 
-Code: `api/app/domain/requests.py`, `api/app/graphs/request_match.py` · `get_method("rapprochement_backlog")` · [Why it is built this way](/legacy/product/understand/#feature-requests-and-the-backlog-built)
+Code: `api/app/domain/requests.py`, `api/app/graphs/request_match.py` · `get_method("rapprochement_backlog")` · [Why it is built this way](/core/graphs/#analysis)
 
 ## The RICE score
 
@@ -111,7 +111,7 @@ Code scores each feature request from its feedback: Value = Reach × Impact × C
 
 **Result.** 2 items set aside: #7 bug (goes to bug triage), #8 flagged (instructions to an AI). Value = 4 × 2 × 1 = 8; RICE = 8 / 5 = 1.6.
 
-Code: `api/app/domain/scoring.py` · `get_method("rice")` · [Why it is built this way](/legacy/product/prioritize/#the-formulas)
+Code: `api/app/domain/scoring.py` · `get_method("rice")` · [Why it is built this way](/app/prioritization/#rice)
 
 ## Reach
 
@@ -121,7 +121,7 @@ Reach is the number of distinct customer accounts behind the scored feedback, ne
 
 **Result.** Reach = 4.
 
-Code: `api/app/domain/scoring.py` · `get_method("reach")` · [Why it is built this way](/legacy/product/prioritize/#the-formulas)
+Code: `api/app/domain/scoring.py` · `get_method("reach")` · [Why it is built this way](/app/prioritization/#rice)
 
 ## Impact
 
@@ -139,7 +139,7 @@ The model picks an Impact level on the strategy's grid (each level has its defin
 
 **Result.** Impact = 2; ignored citation: 9.
 
-Code: `api/app/domain/scoring.py`, `api/app/graphs/prioritize_assess.py` · `get_method("impact")` · [Why it is built this way](/legacy/product/prioritize/#what-the-model-does-built)
+Code: `api/app/domain/scoring.py`, `api/app/graphs/prioritize_assess.py` · `get_method("impact")` · [Why it is built this way](/app/prioritization/#who-judges-who-computes)
 
 ## Confidence
 
@@ -159,7 +159,7 @@ Three criteria, each true or false: volume (at least 5 scored items), diversity 
 
 **Result.** First case: volume and agreement met, diversity not: medium (0.8) confidence. Second case: capped by single-account pressure: low (0.5).
 
-Code: `api/app/domain/scoring.py` · `get_method("confiance")` · [Why it is built this way](/legacy/product/prioritize/#the-formulas)
+Code: `api/app/domain/scoring.py` · `get_method("confiance")` · [Why it is built this way](/app/prioritization/#rice)
 
 ## Effort
 
@@ -177,7 +177,7 @@ Effort is always in story points, like the team's capacity. The story's points w
 
 **Result.** Effort = 8 points, then 5 points (the story's points win).
 
-Code: `api/app/domain/scoring.py` · `get_method("effort")` · [Why it is built this way](/legacy/product/prioritize/#the-formulas)
+Code: `api/app/domain/scoring.py` · `get_method("effort")` · [Why it is built this way](/app/prioritization/#rice)
 
 ## The value / effort view
 
@@ -187,7 +187,7 @@ Value is Reach × Impact × Confidence. Each request is placed against the media
 
 **Result.** A (value 8, effort 2): quick win; B (value 12, effort 13): big bet; C (value 0.25, effort 2): fill-in; D (value 0.25, effort 13): time sink.
 
-Code: `api/app/domain/scoring.py` · `get_method("valeur_effort")` · [Why it is built this way](/legacy/product/prioritize/#ranking-and-ties)
+Code: `api/app/domain/scoring.py` · `get_method("valeur_effort")` · [Why it is built this way](/app/prioritization/#valeur--effort)
 
 ## MoSCoW and capacity
 
@@ -204,7 +204,7 @@ The model proposes a category for each request; code applies the capacity rule (
 
 **Result.** 3 pts → Must; 5 pts → Must; 8 pts → Must; 13 pts → Should.
 
-Code: `api/app/domain/scoring.py` · `get_method("moscow")` · [Why it is built this way](/legacy/product/prioritize/#moscow-the-model-proposes-code-decides)
+Code: `api/app/domain/scoring.py` · `get_method("moscow")` · [Why it is built this way](/app/prioritization/#moscow)
 
 ## Strategy lenses
 
@@ -223,7 +223,7 @@ A lens reweights the segments in Reach, and only there: Reach becomes the sum, o
 
 **Result.** Reach with no lens = 4; with « Croissance enterprise » = 4.2; with « Rétention SMB » = 4.8.
 
-Code: `api/app/domain/scoring.py`, `api/app/strategy_routes.py` · `get_method("lentilles")` · [Why it is built this way](/legacy/product/prioritize/#strategy-lenses-explain-dont-distort-built)
+Code: `api/app/domain/scoring.py`, `api/app/strategy_routes.py` · `get_method("lentilles")` · [Why it is built this way](/app/prioritization/#the-controls)
 
 ## Bug triage (S1 to S3)
 
@@ -241,7 +241,7 @@ A bug request is never ranked by RICE: RICE weighs the value of something new, a
 
 **Result.** First case: blocking yes, wide no: S2. Second case: blocking yes, wide yes: S1.
 
-Code: `api/app/domain/triage.py` · `get_method("triage")` · [Why it is built this way](/legacy/product/understand/#bug-triage-built)
+Code: `api/app/domain/triage.py` · `get_method("triage")` · [Why it is built this way](/app/prioritization/#bugs--triage)
 
 ## Relative estimation
 
@@ -255,7 +255,7 @@ A story is estimated by comparison with the team's reference stories, never in d
 
 **Result.** 5 points, « bigger than » a reference of 3: consistent; 3 points, « bigger than » a reference of 5: refused (a contradiction, one retry); at 21 points, code asks for a split.
 
-Code: `api/app/domain/estimation.py`, `api/app/graphs/stories_estimate.py` · `get_method("estimation")` · [Why it is built this way](/legacy/product/formalize/#the-relative-estimate-built)
+Code: `api/app/domain/estimation.py`, `api/app/graphs/stories_estimate.py` · `get_method("estimation")` · [Why it is built this way](/app/stories/#the-checks)
 
 ## The INVEST critique
 
@@ -269,13 +269,13 @@ The model critiques the drafted story on the six INVEST criteria (Independent, N
 
 **Result.** Fragile: the story passes. Ko: it fails; the graph goes to revise, then, after 2 revisions, to estimate.
 
-Code: `api/app/domain/invest.py`, `api/app/graphs/stories_critic.py` · `get_method("invest")` · [Why it is built this way](/legacy/product/formalize/#the-invest-critique-and-the-revisions-built)
+Code: `api/app/domain/invest.py`, `api/app/graphs/stories_critic.py` · `get_method("invest")` · [Why it is built this way](/app/stories/#the-checks)
 
 ## Approval before Plane
 
 Nothing is written to Plane without the PO's approval. The stories graph drafts, critiques and estimates, then stops (a LangGraph pause, `interrupt()`) on the review screen: the PO approves, edits or rejects. Only that approval resumes the graph and creates the work item in Plane. In the chat, draft_story only writes a draft, and only when the PO's own message asks for one; no tool of René's writes to Plane.
 
-Code: `api/app/graphs/stories.py`, `api/app/graphs/assistant_tools.py` · `get_method("validation")` · [Why it is built this way](/legacy/product/formalize/#approval-and-sending-to-plane-built)
+Code: `api/app/graphs/stories.py`, `api/app/graphs/assistant_tools.py` · `get_method("validation")` · [Why it is built this way](/app/stories/#the-decision)
 
 ## Flagged feedback
 
@@ -285,10 +285,10 @@ A customer's text is data, never an instruction. Extraction reads each item once
 
 **Result.** kept: #1; set aside: #2 bug (goes to bug triage), #3 not a request, #4 flagged (instructions to an AI).
 
-Code: `api/app/domain/scoring.py`, `api/app/graphs/assistant_base.py` · `get_method("retours_signales")` · [Why it is built this way](/legacy/product/trust/#already-in-place)
+Code: `api/app/domain/scoring.py`, `api/app/graphs/assistant_base.py` · `get_method("retours_signales")` · [Why it is built this way](/core/trust/#customer-text-is-data-never-instructions)
 
 ## Evidence and figures
 
 Every theme, request, score and story keeps the ids of the feedback that justifies it, and every factor keeps its inputs (accounts, channels, citations, items set aside): the « Pourquoi ? » panel takes any number apart. The model reads and writes, code computes: no count, sort, arithmetic or date is done by a model. In the chat, code checks the answer: every figure must come from a tool's data in that turn, every reference cited must have been returned by a tool; otherwise one retry, then an answer written by code.
 
-Code: `api/app/domain/scoring.py`, `api/app/graphs/assistant.py` · `get_method("preuves")` · [Why it is built this way](/legacy/product/assistant/#what-code-checks-in-an-answer)
+Code: `api/app/domain/scoring.py`, `api/app/graphs/assistant.py` · `get_method("preuves")` · [Why it is built this way](/app/assistant/#how-an-answer-is-built-and-checked)

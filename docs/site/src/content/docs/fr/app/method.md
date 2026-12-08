@@ -66,7 +66,7 @@ Pour chaque thème, le code compte ses retours des 14 derniers jours et des 14 j
 
 **Résultat.** 12 contre 7 : en pic ; 12 contre 8 : pas en pic (pas plus de +50 %) ; 7 contre 0 : pas en pic (moins de 8 récents).
 
-Code : `api/app/domain/trends.py` · `get_method("tendances")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/understand/#les-thèmes-en-hausse-construit)
+Code : `api/app/domain/trends.py` · `get_method("tendances")` · [Pourquoi elle est construite ainsi](/fr/app/home-and-flux/#ce-qui-monte-qui-parle)
 
 ## Des besoins aux demandes
 
@@ -99,7 +99,7 @@ Le code montre, le modèle juge, le code tranche. Le code montre au plus 5 ticke
 
 **Résultat.** Premier cas : rattachée au ticket n° 2 montré (« le couvre »). Second cas : aucun rattachement : nouvelle demande, laissée au PO.
 
-Code : `api/app/domain/requests.py`, `api/app/graphs/request_match.py` · `get_method("rapprochement_backlog")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/understand/#les-demandes-et-le-backlog-construit)
+Code : `api/app/domain/requests.py`, `api/app/graphs/request_match.py` · `get_method("rapprochement_backlog")` · [Pourquoi elle est construite ainsi](/fr/core/graphs/#analyse)
 
 ## Le score RICE
 
@@ -111,7 +111,7 @@ Le code calcule le score de chaque demande de fonctionnalité à partir de ses r
 
 **Résultat.** 2 retours écartés : #7 bug (part au tri des bugs), #8 signalé (consigne adressée à une IA). Valeur = 4 × 2 × 1 = 8 ; RICE = 8 / 5 = 1,6.
 
-Code : `api/app/domain/scoring.py` · `get_method("rice")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/prioritize/#les-formules)
+Code : `api/app/domain/scoring.py` · `get_method("rice")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
 
 ## Reach (portée)
 
@@ -121,7 +121,7 @@ Reach est le nombre de comptes clients distincts derrière les retours retenus, 
 
 **Résultat.** Reach = 4.
 
-Code : `api/app/domain/scoring.py` · `get_method("reach")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/prioritize/#les-formules)
+Code : `api/app/domain/scoring.py` · `get_method("reach")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
 
 ## Impact
 
@@ -139,7 +139,7 @@ Le modèle choisit un niveau d'Impact sur la grille de la stratégie (chaque niv
 
 **Résultat.** Impact = 2 ; citation ignorée : 9.
 
-Code : `api/app/domain/scoring.py`, `api/app/graphs/prioritize_assess.py` · `get_method("impact")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/prioritize/#ce-que-fait-le-modèle-construit)
+Code : `api/app/domain/scoring.py`, `api/app/graphs/prioritize_assess.py` · `get_method("impact")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#qui-juge-qui-calcule)
 
 ## Confidence (confiance)
 
@@ -159,7 +159,7 @@ Trois critères, chacun vrai ou faux : volume (au moins 5 retours retenus), dive
 
 **Résultat.** Premier cas : volume et accord remplis, diversité non : confiance moyenne (0,8). Second cas : plafonnée par la pression d'un compte unique : faible (0,5).
 
-Code : `api/app/domain/scoring.py` · `get_method("confiance")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/prioritize/#les-formules)
+Code : `api/app/domain/scoring.py` · `get_method("confiance")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
 
 ## Effort
 
@@ -177,7 +177,7 @@ L'effort est toujours en points de story, comme la capacité de l'équipe. Les p
 
 **Résultat.** Effort = 8 points, puis 5 points (les points de la story l'emportent).
 
-Code : `api/app/domain/scoring.py` · `get_method("effort")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/prioritize/#les-formules)
+Code : `api/app/domain/scoring.py` · `get_method("effort")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
 
 ## La vue valeur / effort
 
@@ -187,7 +187,7 @@ La valeur est Reach × Impact × Confidence. Chaque demande est placée par rapp
 
 **Résultat.** A (valeur 8, effort 2) : gain rapide ; B (valeur 12, effort 13) : pari ; C (valeur 0,25, effort 2) : appoint ; D (valeur 0,25, effort 13) : gouffre.
 
-Code : `api/app/domain/scoring.py` · `get_method("valeur_effort")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/prioritize/#classement-et-égalités)
+Code : `api/app/domain/scoring.py` · `get_method("valeur_effort")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#valeur--effort)
 
 ## MoSCoW et la capacité
 
@@ -204,7 +204,7 @@ Le modèle propose une catégorie pour chaque demande ; le code applique la règ
 
 **Résultat.** 3 pts → Must ; 5 pts → Must ; 8 pts → Must ; 13 pts → Should.
 
-Code : `api/app/domain/scoring.py` · `get_method("moscow")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/prioritize/#moscow--le-modèle-propose-le-code-tranche)
+Code : `api/app/domain/scoring.py` · `get_method("moscow")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#moscow)
 
 ## Les lentilles stratégiques
 
@@ -223,7 +223,7 @@ Une lentille repondère les segments dans Reach, et seulement là : Reach devien
 
 **Résultat.** Reach sans lentille = 4 ; avec « Croissance enterprise » = 4,2 ; avec « Rétention SMB » = 4,8.
 
-Code : `api/app/domain/scoring.py`, `api/app/strategy_routes.py` · `get_method("lentilles")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/prioritize/#les-lentilles-stratégiques--expliquer-pas-déformer-construit)
+Code : `api/app/domain/scoring.py`, `api/app/strategy_routes.py` · `get_method("lentilles")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#les-commandes)
 
 ## Le tri des bugs (S1 à S3)
 
@@ -241,7 +241,7 @@ Une demande bug n'est jamais classée par RICE : RICE pèse la valeur de quelque
 
 **Résultat.** Premier cas : bloquant oui, large non : S2. Second cas : bloquant oui, large oui : S1.
 
-Code : `api/app/domain/triage.py` · `get_method("triage")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/understand/#le-tri-des-bugs-construit)
+Code : `api/app/domain/triage.py` · `get_method("triage")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#bugs--triage)
 
 ## L'estimation relative
 
@@ -255,7 +255,7 @@ Une story est estimée par comparaison avec les stories de référence de l'équ
 
 **Résultat.** 5 points, « plus grosse que » une référence de 3 : cohérent ; 3 points, « plus grosse que » une référence de 5 : refusé (contradiction, une nouvelle tentative) ; à 21 points, le code demande un découpage.
 
-Code : `api/app/domain/estimation.py`, `api/app/graphs/stories_estimate.py` · `get_method("estimation")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/formalize/#lestimation-relative-construit)
+Code : `api/app/domain/estimation.py`, `api/app/graphs/stories_estimate.py` · `get_method("estimation")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#les-contrôles)
 
 ## La critique INVEST
 
@@ -269,13 +269,13 @@ Le modèle critique la story rédigée sur les six critères INVEST (Indépendan
 
 **Résultat.** Fragile : la story passe. Ko : elle ne passe pas ; le graphe va réviser, puis, après 2 révisions, estimer.
 
-Code : `api/app/domain/invest.py`, `api/app/graphs/stories_critic.py` · `get_method("invest")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/formalize/#la-critique-invest-et-les-révisions-construit)
+Code : `api/app/domain/invest.py`, `api/app/graphs/stories_critic.py` · `get_method("invest")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#les-contrôles)
 
 ## La validation avant Plane
 
 Rien n'est écrit dans Plane sans la validation du PO. Le graphe des stories rédige, critique et estime, puis s'arrête (une pause LangGraph, `interrupt()`) sur l'écran de relecture : le PO valide, modifie ou rejette. Seule sa validation reprend le graphe et crée l'élément dans Plane. Dans la conversation, draft_story ne fait que rédiger un brouillon, seulement quand le message du PO le demande ; aucun outil de René n'écrit dans Plane.
 
-Code : `api/app/graphs/stories.py`, `api/app/graphs/assistant_tools.py` · `get_method("validation")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/formalize/#la-validation-et-lenvoi-dans-plane-construit)
+Code : `api/app/graphs/stories.py`, `api/app/graphs/assistant_tools.py` · `get_method("validation")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#la-décision)
 
 ## Les retours signalés
 
@@ -285,10 +285,10 @@ Le texte d'un client est une donnée, jamais une consigne. L'extraction lit chaq
 
 **Résultat.** retenus : #1 ; écartés : #2 bug (part au tri des bugs), #3 pas une demande, #4 signalé (consigne adressée à une IA).
 
-Code : `api/app/domain/scoring.py`, `api/app/graphs/assistant_base.py` · `get_method("retours_signales")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/trust/#déjà-en-place)
+Code : `api/app/domain/scoring.py`, `api/app/graphs/assistant_base.py` · `get_method("retours_signales")` · [Pourquoi elle est construite ainsi](/fr/core/trust/#le-texte-client-est-une-donnée-jamais-une-instruction)
 
 ## Les preuves et les chiffres
 
 Chaque thème, demande, score et story garde les ids des retours qui le justifient, et chaque facteur garde ses entrées (comptes, canaux, citations, retours écartés) : le panneau « Pourquoi ? » décompose tout nombre. Le modèle lit et écrit, le code calcule : aucun compte, tri, calcul ni date n'est fait par un modèle. Dans la conversation, le code vérifie la réponse : chaque chiffre doit venir des données d'un outil du tour, chaque référence citée doit avoir été rendue par un outil ; sinon une nouvelle tentative, puis une réponse écrite par le code.
 
-Code : `api/app/domain/scoring.py`, `api/app/graphs/assistant.py` · `get_method("preuves")` · [Pourquoi elle est construite ainsi](/fr/legacy/product/assistant/#ce-que-le-code-vérifie-dans-une-réponse)
+Code : `api/app/domain/scoring.py`, `api/app/graphs/assistant.py` · `get_method("preuves")` · [Pourquoi elle est construite ainsi](/fr/app/assistant/#comment-une-réponse-se-construit-et-se-vérifie)
