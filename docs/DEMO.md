@@ -14,11 +14,10 @@ Grading: business understanding 20 · approach 20 · presentation 20 · technica
 - [ ] `SIM_ENABLED=false`: simulation frozen. Only deliberate `inject_signal` runs during the demo
 - [ ] Mac mini LM Studio: reachable from the laptop (LAN or Tailscale), model loaded, sleep and idle unload off, one warm-up call per graph
 - [ ] Mistral key valid, toggle tested once
-- [ ] Replay mode recorded for the golden path (`LLM_PROVIDER=replay`), last-resort fallback
 - [ ] Backup video of the full demo on the desktop
 - [ ] Browser: one window, tabs in order (copilot, plane, mail, wiki, prefect), zoom 125 %, bookmarks bar hidden, notifications off
 - [ ] Claude Desktop (or another MCP client) connected to `http://copilot.localhost/mcp`
-- [ ] Laptop on power, screen mirroring tested. **Network is required** for the LLM (Mac mini, Mistral); storage is local (silo): venue wifi tested, phone hotspot ready; offline = replay + `local` storage (runtime switch in Réglages)
+- [ ] Laptop on power, screen mirroring tested. **Network is required** for the LLM (Mac mini, Mistral); storage is local (silo): venue wifi tested, phone hotspot ready; offline = no model: keep the backup video ready; `local` storage (runtime switch in the console, Pipeline › Utilities)
 
 ## 2. Demo script (10 min, timed)
 
@@ -37,7 +36,7 @@ Grading: business understanding 20 · approach 20 · presentation 20 · technica
 | 9:45 | Mailpit | Weekly digest email | "Feedback comes in by email; decisions go out by email." |
 
 **Fallbacks** (all runtime switches, PLAN §6): Mac mini stalls → Mistral toggle (1 click). Venue network down → phone
-hotspot. Both fail → replay mode + `local` storage. Total failure → backup video, then continue on slides.
+hotspot. Both fail → the screens show what is already analysed (rankings, themes, stories stay readable), `local` storage. Total failure → backup video, then continue on slides.
 
 ## 3. Architecture (5 min) and approach (5 min)
 

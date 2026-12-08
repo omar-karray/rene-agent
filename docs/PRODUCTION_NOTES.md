@@ -14,6 +14,11 @@ provider »).
     builds. All offline: no model server, no secrets.
   - CD on merge to main: images built, tagged and pushed to a registry; then on the server: pull, migrate,
     restart through compose, health check.
+- **2026-12-08 · Tests in CI: a test-quality pass (« TQ pass ») first.**
+  - 3,451 tests today: too many for a fast CI, and some test behaviour that no longer exists or repeat each other.
+  - A TQ pass, after the deploy (not now, time): keep straightforward, useful tests of the code as written today;
+    remove stale and redundant ones; keep the guards that matter (domain logic, the model contracts, security gates).
+  - Until then, the first CI runs the tests after the deploy, not as a gate before it.
 - **2026-12-07 · One login for the whole demo stack.**
   - One sign-in gets the demo visitor into everything: the product (web), Plane, and the other tools behind Traefik
     (the developer console, Mailpit, BookStack, Prefect, as relevant).
