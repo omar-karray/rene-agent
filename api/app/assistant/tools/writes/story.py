@@ -11,10 +11,8 @@ through the stories graph's own `interrupt()`, resumed by the PO (hard rule 4).
 import re
 from typing import Any
 
-from pydantic import Field
-
 from app.assistant.refs import ObjectRef
-from app.assistant.tools.args import RequestKey, StrictArgs
+from app.assistant.tools.args import RequestKey, StrictArgs, request_field
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.ports import StoryCard
 from app.assistant.tools.readers.objects import story_view
@@ -75,7 +73,7 @@ class NotAsked(ToolError):
 
 
 class DraftStoryArgs(StrictArgs):
-    request: RequestKey = Field(description="clé de la demande à formaliser, REQ-<n>")
+    request: RequestKey = request_field("clé de la demande à formaliser, REQ-<n>")
 
 
 def _card_data(card: StoryCard, existing: bool) -> dict[str, Any]:

@@ -117,15 +117,16 @@ def tool_view(
 
 
 def answer_view(
-    state: AssistantState, demo_now: datetime, budget: ContextBudget
+    state: AssistantState, demo_now: datetime, budget: ContextBudget, *, skill: Skill | None = None
 ) -> tuple[list[BaseMessage], Report]:
-    """The answer's view and its budget report: the instructions, the earlier exchanges as question and
-    answer, then this turn's question with every tool result it got (delimited), the screen and the focus. No
-    tool-call messages: this call binds no tool."""
+    """The answer's view and its budget report: the instructions (with the method of the skill the PO
+    started, if any: how its answer is written, ADR-099), the earlier exchanges as question and answer, then
+    this turn's question with every tool result it got (delimited), the screen and the focus. No tool-call
+    messages: this call binds no tool."""
     messages = state.get("messages", [])
     results, results_cut = turn_data(messages, budget)
     data = "\n\n".join(str(m.content) for m in results) or NO_TOOL
-    system = ANSWER.render_system(demo_now=date_text(demo_now))
+    system = ANSWER.render_system(demo_now=date_text(demo_now), competence_active=active_text(skill))
     history, history_cut = earlier(messages, budget.history)
     screen, focus, activity = _volatile(state)
     user = ANSWER.render_user(

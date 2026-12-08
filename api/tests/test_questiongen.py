@@ -297,6 +297,11 @@ def test_the_analysis_objects_are_resolved_by_code() -> None:
     top = resolve_all({"top": {"ranking": {"top": 3}}}, facts)["top"]
     assert [c.ids for c in top.cites] == [(20,), (22,)]  # two ranked requests
     assert resolve_all({"b": {"bugs": {}}}, facts)["b"].cites[0].ids == (21,)
+    sorted_out = replace(facts, requests=tuple(replace(r, status="new") for r in facts.requests))
+    to_sort = resolve_all({"b": {"bugs": {"status": "new"}}}, sorted_out)["b"].figures["count"]
+    assert (to_sort.label, to_sort.value) == ("bugs à trier", 1)  # owner, 2026-12-08: « à trier » = new
+    with pytest.raises(oracles.Unresolved):  # status not read: no bug is known to be still to sort
+        resolve_all({"b": {"bugs": {"status": "new"}}}, facts)
     run = resolve_all({"run": {"run": {"graph": "analyze"}}}, facts)["run"]
     assert run.fields["id"] == "RUN-90" and run.cites[0].names == ("RUN-90",)
     with pytest.raises(oracles.Unresolved):

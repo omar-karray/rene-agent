@@ -154,7 +154,8 @@ V2_TOOLS: dict[str, Tool] = {
                 "Pour les retours, le compte de la page Flux et les comptes clients distincts ; sujet : "
                 "ceux dont le texte contient ce mot, avec les thèmes et demandes où ils sont. days "
                 "seulement si la question nomme une période, sinon rien (tout l'historique ; periode dit "
-                "sur quoi porte le total). Le tri des bugs : type=request, kind=bug, sans status. Garde le "
+                "sur quoi porte le total). Les bugs à trier : type=request, kind=bug, status=new (un bug "
+                "matched est déjà rapproché du backlog, donc trié) ; tous les bugs : sans status. Garde le "
                 "filtre d'une question précédente seulement si la question la prolonge ; la PO voit les "
                 "filtres utilisés. Pour "
                 "« combien de tickets ces 10 derniers jours ? », « combien de demandes sont déjà au "
@@ -173,7 +174,8 @@ V2_TOOLS: dict[str, Tool] = {
                 "Cadenza, l'entreprise : son produit, ses modules et leurs limites, offres, OKR, notes de "
                 "version, FAQ ; il décrit, il ne compte rien), docs (la documentation de René, donc la "
                 "tienne : comment marchent son application et sa console, écrans, boutons, actions, "
-                "réglages ; ses pages de méthode, le pourquoi en prose). Pour « des "
+                "réglages ; ses pages de méthode, le pourquoi en prose ; « ta doc », « comment tu as "
+                "documenté »). Pour « des "
                 "clients parlent-ils de raccourcis clavier ? », « le wiki dit-il quelque chose de la "
                 "signature électronique ? ». Une section se lit en entier avec get_items.",
                 SearchArgs,
@@ -204,7 +206,9 @@ V2_TOOLS: dict[str, Tool] = {
                 "impact_level, effort_points ou moscow), une lentille ou un autre horizon en sprints. "
                 "Le code "
                 "rend la ligne de coupe avant et après et les seules demandes qui changent de place. Pour "
-                "« et si REQ-<n> passait en Must ? », « que changerait un horizon de 2 sprints ? ».",
+                "« et si REQ-<n> passait en Must ? », « si son effort tombait à <x> points, entrerait-elle "
+                "dans le prochain sprint ? », « que changerait un horizon de 2 sprints ? ». Le seul outil "
+                "d'une supposition : ni get_method, ni un calcul.",
                 SimulateRankingArgs,
             ),
             simulate_ranking,
@@ -228,8 +232,12 @@ V2_TOOLS: dict[str, Tool] = {
 # Revisions (`stats.toolset_revision`): v2.0, the six tools of ADR-068; v2.1, the adjustments of ADR-082;
 # v2.2, one object read by its key is v1's object and `detail` is gone (ADR-084); v2.3, the plan (TV.1:
 # position, RICE rank, cut line, « Pas cet horizon »), `simulate_ranking`, a theme's every problem, a removed
-# request's fate, `propose_priority` with writes, and the skills (ADR-091).
-V2_REVISION = "v2.3"
+# request's fate, `propose_priority` with writes, and the skills (ADR-091); v2.4, ADR-099's fixes: the cut
+# line's neighbours, a feedback's path to its theme, the search's relevance note, `simulate_ranking`'s and
+# `search`'s words for a supposition and for « ta doc »; v2.5, a what-if's first round offers
+# `simulate_ranking` alone, and « les bugs à trier » are the new ones (`count_items`, owner 2026-12-08); v2.6,
+# a tool on one request reads `ref` as `request`, and a refused call is told in French (ADR-100).
+V2_REVISION = "v2.6"
 V2 = ToolSet(
     "v2",
     V2_REVISION,

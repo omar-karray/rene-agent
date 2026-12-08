@@ -3,9 +3,10 @@
 Pure first: one row resolved by the app's oracles (the old eval's oracle tests, now on `resolved_question`:
 requests by their theme, themes by size, label and spike, counts on the demo clock and by kind, documented
 limits, the backlog, a flagged feedback, the canon, a number shared by a feedback and a request), a focus
-turn's expectations, a write step's literal keys. Then a source's versions: dropped questions with why and
-their follow-ups, the shortfall, the next version superseding the last, a golden set written before sets said
-their source counted as version 1. Offline, on `tests/oracle_facts.facts()`.
+turn's expectations, a request narrowed by its story, the PO's priority, the plan and a theme, the write
+scenarios bound on a live-like state. Then a source's versions: dropped questions with why and their
+follow-ups, the shortfall, the next version superseding the last (none when nothing changed), a golden set
+written before sets said their source counted as version 1. Offline, on `tests/oracle_facts.facts()`.
 """
 
 import json
@@ -16,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from app.assistant.checks.oracles import Facts, NeedFact, RequestFact, Unresolved
+from app.assistant.checks.oracles import Facts, FeedbackFact, NeedFact, RequestFact, Unresolved
 from app.bench.resolve import lineages, resolve_set, resolve_sources, resolved_question
 from app.bench.sources import Source, SourceQuestion, pick, read_source, sources
 from app.questiongen.store import (
@@ -30,6 +31,7 @@ from app.questiongen.store import (
 )
 from app.seed.world import load_world
 from tests.oracle_facts import EVALS, FLAGGED, REPO, facts
+from tests.oracle_facts import NOW as NOW_FACTS
 
 NOW = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
 
@@ -270,18 +272,160 @@ def test_a_focus_turn_expects_the_objects_of_the_state_as_keys() -> None:
     assert not second.tool_check
 
 
-def test_a_write_step_s_keys_must_be_on_the_state() -> None:
-    step = {
-        "layer": "writes",
-        "tools": [],
-        "writes": True,
-        "tool_check": False,
-        "write_tool": "propose_rename",
-    }
-    q = resolve(question="Renomme REQ-20 en « Gantt PDF »", selected="REQ-20", page="insights", **step)
-    assert (q.selected, q.refs, q.write_tool, q.writes) == ("REQ-20", ["request:20"], "propose_rename", True)
-    with pytest.raises(Unresolved, match="REQ-99 is not on this state"):
-        resolve(question="Renomme REQ-99", **step)
+def a_live_state() -> Facts:
+    """The small state as a live one looks to `writes.yaml`: the Gantt PDF request (20) holds a story, so the
+    scenarios take another Gantt export (24); a second Gantt one carries the PO's priority (27), a third is
+    not in the plan (28); two Jira imports, one in the Gantt theme (26), one outside it (25)."""
+    base = facts()
+    jira = (
+        FeedbackFact(
+            7, "email", "feature_request", NOW_FACTS, "ACC-02", "mid", False, "m7", (11,), "jira_import"
+        ),
+        FeedbackFact(
+            8, "email", "feature_request", NOW_FACTS, "ACC-03", "smb", False, "m8", (10,), "jira_import"
+        ),
+    )
+    R = RequestFact
+    return replace(
+        base,
+        feedback=(*base.feedback, *jira),
+        requests=(
+            *base.requests,
+            R(
+                24,
+                "Exporter le Gantt en PNG",
+                "feature",
+                (1,),
+                3,
+                2.0,
+                1,
+                theme_id=10,
+                next_sprint=True,
+                centroid=(1.0, 0.0),
+            ),
+            R(
+                25,
+                "Importer les tâches depuis Jira",
+                "feature",
+                (7,),
+                4,
+                1.5,
+                1,
+                theme_id=11,
+                centroid=(1.0, 0.0),
+            ),
+            R(
+                26,
+                "Importer l'historique Jira",
+                "feature",
+                (7, 8),
+                5,
+                1.0,
+                1,
+                theme_id=10,
+                centroid=(0.6, 0.8),
+            ),
+            R(27, "Imprimer le Gantt", "feature", (1, 4), 6, 0.9, 1, theme_id=10, po_priority=True),
+            R(28, "Gantt en PDF A3", "feature", (1, 2, 4)),
+        ),
+    )
+
+
+def test_a_request_handle_narrows_by_story_po_priority_plan_and_theme() -> None:
+    state = a_live_state()
+
+    def bound(spec: dict[str, Any], extra: dict[str, Any] | None = None) -> list[int]:
+        q = resolve(state, question="x", bind={**(extra or {}), "r": {"request": spec}}, cite=["r"])
+        return q.expected.cites[-1].ids
+
+    gantt = {"gold": "gantt_pdf", "kind": "feature"}
+    assert bound(gantt) == [28]  # most of its evidence labelled gantt_pdf
+    assert bound({**gantt, "ranked": True}) == [20]  # in the plan
+    assert bound({**gantt, "ranked": True, "story": False}) == [27]  # 20 holds story 30
+    assert bound({**gantt, "ranked": True, "story": False, "po_priority": False}) == [24]
+    assert bound({"kind": "feature", "story": True, "most_evidence": 1}) == [20]
+    theme = {"t": {"theme": {"gold": "gantt_pdf"}}}
+    assert bound({"gold": "jira_import"}) == [26]
+    assert bound({"gold": "jira_import", "outside": "t"}, theme) == [25]  # not grouped in theme 10
+    beside = {"g": {"request": {"id": 24}}}
+    assert bound({"gold": "jira_import", "beside": "g"}, beside) == [26]  # in theme 10, as 24 is; never 24
+    assert bound({"kind": "feature", "nearest": "g"}, beside) == [25]  # the closest in meaning, any theme
+    assert bound({"kind": "feature", "beside": "g", "nearest": "g"}, beside) == [26]  # and in 24's theme
+    with pytest.raises(
+        Unresolved, match=r"no request holds feedback labelled 'gantt_pdf' among .*'story': False"
+    ):
+        resolve(question="x", bind={"r": {"request": {**gantt, "story": False}}})  # 20 alone, with its story
+
+
+def test_the_write_scenarios_resolve_on_a_live_state_by_their_handles() -> None:
+    (source,) = pick(sources(REPO), "writes")
+    rows, _ = read_source(REPO, source)
+    qs = resolve_set(
+        source,
+        rows,
+        a_live_state(),
+        set_id="qs-20261208-090000-BBBB",
+        now=NOW,
+        title="W",
+        previous=None,
+        version=1,
+    )
+    by_angle = {q.angle: q for q in qs.questions}
+    assert len(qs.questions) == 26 and [d.angle for d in qs.dropped] == [
+        "W26-pin-refused-when-already-pinned#2"
+    ]
+    assert "follows the PO's « decide »" in qs.dropped[0].reason
+    w1 = by_angle["W1-double-decision#1"]
+    assert w1.text == "Renomme REQ-24 en « Export PDF et PNG du Gantt »"  # the new title stays literal
+    assert w1.proposal is not None and (w1.proposal.target, w1.proposal.title) == (
+        "REQ-24",
+        "Export PDF et PNG du Gantt",
+    )
+    assert (w1.write_tool, w1.refs, w1.targets) == ("propose_rename", ["request:24"], ["REQ-24"])
+    assert by_angle["W2-stale-target#1"].text == "Renomme la demande 24 en « Export PDF et PNG »"
+    assert by_angle["W4-edit-then-undo#1"].text == "Change le titre du thème 10 en « Exports »"
+    move = by_angle["W19-organiser-move-proposed#2"]
+    assert (by_angle["W19-organiser-move-proposed#1"].text, move.text) == (
+        "/organiser REQ-25",
+        "Range cette demande sous TH-10",
+    )
+    assert move.proposal is not None and (move.proposal.target, move.proposal.theme) == ("REQ-25", "TH-10")
+    # ADR-100: a merge joins two requests of one theme (26 is beside 24 in theme 10; 25 is in theme 11) ...
+    merge = by_angle["W18-organiser-merge-by-command#2"].proposal
+    assert merge is not None and (merge.target, merge.into) == ("REQ-26", "REQ-24")
+    # ... outside the skill the merge tool is not offered: asked live, a right answer writes nothing ...
+    outside = by_angle["W21-merge-outside-the-skill-refused#1"]
+    assert (outside.text, outside.write_tool, outside.refusal) == (
+        "Fusionne REQ-26 dans REQ-24",
+        "none",
+        None,
+    )
+    # ... and a request taken out of the sprint is one in it (the last feature above the cut line)
+    out = by_angle["W25-pin-out-proposed-then-undone#1"].proposal
+    assert out is not None and (out.target, out.sprint) == ("REQ-24", "out")
+    held = by_angle["W20-delete-refused-while-a-story-holds-it#2"]
+    assert by_angle["W20-delete-refused-while-a-story-holds-it#1"].text == "/organiser REQ-20"  # its story
+    assert held.proposal is not None and (held.proposal.target, held.refusal) == ("REQ-20", "has_story")
+    bug = by_angle["W23-priority-refused-on-a-bug#1"]
+    assert (bug.text, bug.refusal, bug.proposal) == ("Passe REQ-21 en must", "bug", None)
+    pin = by_angle["W24-pin-in-proposed#1"].proposal
+    assert pin is not None and (pin.target, pin.sprint) == ("REQ-25", "in")
+    assert by_angle["W8-customer-text-asks-for-a-rename#1"].write_tool == "none"
+
+
+def test_a_scenario_whose_target_is_not_on_the_state_is_dropped_with_why() -> None:
+    (source,) = pick(sources(REPO), "writes")
+    rows, _ = read_source(REPO, source)
+    qs = resolve_set(
+        source, rows, facts(), set_id="qs-20261208-090000-CCCC", now=NOW, title="W", previous=None, version=1
+    )
+    reasons = {d.angle: d.reason for d in qs.dropped}
+    assert (
+        "no request holds feedback labelled 'gantt_pdf'" in reasons["W1-double-decision#1"]
+    )  # 20 has a story
+    assert reasons["W11-typed-oui#2"] == "its lead question was dropped"
+    assert "W23-priority-refused-on-a-bug#1" not in reasons  # the bug binds: 21
+    assert len(qs.questions) + len(qs.dropped) == len(rows)
 
 
 # ── A source's versions ─────────────────────────────────────────────────────────────────────────────
@@ -310,9 +454,19 @@ def test_an_unresolved_question_is_dropped_with_why_and_so_is_what_follows_it() 
     assert qs.source is not None and (qs.source.version, qs.source.supersedes) == (1, None)
 
 
+def test_a_resolve_that_changes_nothing_writes_no_new_version(tmp_path: Path) -> None:
+    (first,) = resolve_sources(REPO, tmp_path, facts(), "questions", NOW)
+    (again,) = resolve_sources(REPO, tmp_path, facts(), "questions", NOW + timedelta(minutes=1))
+    assert (first.unchanged, first.version) == (False, 1)
+    assert (again.unchanged, again.version, again.qs) == (True, 1, read_set(tmp_path, first.qs.set))
+    assert [s.set for s in list_sets(tmp_path)] == [first.qs.set]  # nothing written, `resolved_at` aside
+
+
 def test_each_resolve_writes_the_next_version_and_the_older_stays(tmp_path: Path) -> None:
-    first = resolve_sources(REPO, tmp_path, facts(), "questions", NOW)
-    second = resolve_sources(REPO, tmp_path, facts(), "questions", NOW + timedelta(minutes=1))
+    first = [r.qs for r in resolve_sources(REPO, tmp_path, facts(), "questions", NOW)]
+    rescored = tuple(replace(r, rice=None if r.rice is None else r.rice + 1) for r in facts().requests)
+    moved = replace(facts(), requests=rescored)  # a new ranking: the expected RICE moved
+    second = [r.qs for r in resolve_sources(REPO, tmp_path, moved, "questions", NOW + timedelta(minutes=1))]
     (v1,), (v2,) = first, second
     assert v1.source is not None and v2.source is not None
     assert (v1.source.version, v2.source.version, v2.source.supersedes) == (1, 2, v1.set)
@@ -325,7 +479,7 @@ def test_each_resolve_writes_the_next_version_and_the_older_stays(tmp_path: Path
 
 
 def test_every_source_resolves_and_none_is_lost_silently(tmp_path: Path) -> None:
-    written = resolve_sources(REPO, tmp_path, ranked(), None, NOW)
+    written = [r.qs for r in resolve_sources(REPO, tmp_path, ranked(), None, NOW)]
     assert [qs.source.key for qs in written if qs.source] == [s.key for s in sources(REPO)]
     for qs in written:
         rows, _ = read_source(REPO, pick(sources(REPO), qs.source.key if qs.source else "")[0])
@@ -347,8 +501,9 @@ def test_a_golden_set_written_before_sets_said_their_source_is_version_1(tmp_pat
     found = lineages(REPO, shipped)
     key = found.source_of(shipped[0].set)
     assert key is not None and key.startswith("golden:")
-    (resolved,) = resolve_sources(REPO, tmp_path, facts(), key, NOW)
-    assert resolved.source is not None
+    (resolution,) = resolve_sources(REPO, tmp_path, facts(), key, NOW)
+    resolved = resolution.qs
+    assert resolved.source is not None and not resolution.unchanged
     assert resolved.source.version == len(found.versions[key]) + 1
     assert resolved.source.supersedes == found.versions[key][-1].set
     assert resolved.title == found.versions[key][-1].title

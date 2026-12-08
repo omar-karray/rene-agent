@@ -302,6 +302,44 @@ def test_an_invented_figure_twice_gives_the_code_written_answer() -> None:
     assert chat.runs.runs[outcome.run_id]["stats"]["fallback"] is True
 
 
+def test_a_fallback_keeps_why_each_attempt_was_refused() -> None:
+    """Owner, 2026-12-08: Gemma fell back on « le RICE de REQ-224 multiplié par deux » and on a what-if, and
+    nothing said why. Each refused attempt's reasons now ride the answer and the run's stats."""
+    chat = Chat(
+        tool_call("search_feedback", query="Gantt"),
+        STOP,
+        answer_json("Il y a 57 retours sur le Gantt."),
+        answer_json("Environ 60 retours."),
+    )
+    outcome = chat.ask("Quels retours sur le Gantt ?")
+
+    (answer,) = chat.answers()
+    first, last = answer["refused"]
+    assert "57" in first and "60" in last  # the invented figure each attempt was refused for
+    assert chat.runs.runs[outcome.run_id]["stats"]["refused"] == [first, last]
+
+
+def test_a_retry_that_passes_keeps_what_the_first_attempt_was_refused_for() -> None:
+    chat = Chat(
+        tool_call("search_feedback", query="Gantt"),
+        STOP,
+        answer_json("Il y a 57 retours sur le Gantt."),
+        answer_json("Des clients sont bloqués : [FB-101](FB-101)."),
+    )
+    outcome = chat.ask("Quels retours sur le Gantt ?")
+
+    (answer,) = chat.answers()
+    assert answer["fallback"] is False and len(answer["refused"]) == 1 and "57" in answer["refused"][0]
+    assert chat.runs.runs[outcome.run_id]["stats"]["refused"] == answer["refused"]
+
+
+def test_an_answer_passed_at_once_records_no_refusal() -> None:
+    chat = Chat(tool_call("search_feedback", query="Gantt"), STOP, answer_json("Voir [FB-101](FB-101)."))
+    outcome = chat.ask("Quels retours sur le Gantt ?")
+    assert "refused" not in chat.answers()[0]
+    assert chat.runs.runs[outcome.run_id]["stats"]["refused"] == []
+
+
 def stored_answer(chat: Chat) -> dict[str, Any]:
     """The last answer as the thread's reload shows it, in the live event's shape."""
     view = asyncio.run(read_thread(chat.context(), THREAD))
@@ -514,7 +552,14 @@ def test_an_invalid_call_gets_one_retry_with_the_error_then_the_answer() -> None
         refusal.content
     )
     assert "tool_call" not in chat.kinds()  # nothing ran
-    assert chat.runs.runs[outcome.run_id]["stats"]["invalid_calls"] == 2
+    stats = chat.runs.runs[outcome.run_id]["stats"]
+    assert stats["invalid_calls"] == 2
+    # each refused call kept with its arguments and why (ADR-100): the bench names it, never « no tool »
+    assert [(c["name"], c["args"]) for c in stats["refused_calls"]] == [
+        ("search_feedback", {"query": ""}),
+        ("get_ranking", {"top": "beaucoup"}),
+    ]
+    assert all(c["error"].startswith("arguments invalides pour ") for c in stats["refused_calls"])
     assert len(chat.model.tools) == 2
 
 
@@ -715,7 +760,8 @@ def test_a_named_object_is_fetched_by_code_as_a_call_and_its_result_before_the_m
         "auto": True,
     }
     assert call["id"].startswith("pre-") and result["id"] == call["id"] and result["auto"] is True
-    assert result["summary"]["ids"] == {"request": [11], "theme": [1], "feedback": [101, 208, 102]}
+    # REQ-12: the first request under the cut line, named beside its position (ADR-099)
+    assert result["summary"]["ids"] == {"request": [11, 12], "theme": [1], "feedback": [101, 208, 102]}
     assert result["summary"]["labels"]["request:11"] == "Export Gantt PDF"  # the chip's words, read by code
 
     # The model's first view holds the pair, as if it had called the tool itself.

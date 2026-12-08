@@ -28,6 +28,15 @@ def get_llm_router() -> LLMRouter:
 Router = Annotated[LLMRouter, Depends(get_llm_router)]
 
 
+def get_lab_router(llm: Router) -> LLMRouter:
+    """The process's router for a lab job (TC.30): the generators and the question workbench may also choose
+    the lab's models (`MISTRAL_LAB_MODELS`). A view: same clients, same gates."""
+    return llm.for_scope("lab")
+
+
+LabRouter = Annotated[LLMRouter, Depends(get_lab_router)]
+
+
 @router.get("/health/llm")
 async def llm_health(llm: Router) -> dict[str, Any]:
     """Reachability of each provider (`GET /models`, no customer text), its default and allowed models, and

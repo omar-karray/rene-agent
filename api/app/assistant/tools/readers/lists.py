@@ -59,6 +59,7 @@ from app.assistant.tools.readers.counts import SUBJECT_CHARS, CountFeedbackArgs,
 from app.assistant.tools.readers.items import ItemType, as_ref, items_refs, rendered_refs, row_item
 from app.assistant.tools.readers.objects import (
     NEEDS_NOTE,
+    cut_line_refs,
     need_rows,
     plan_head,
     plan_or_refusal,
@@ -368,7 +369,8 @@ async def _requests(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: s
         notes.append(NOT_RANKED.format(n=unranked))
     if args.kind is None and any(r.kind == "bug" for r in rows):
         notes.append(BUGS_ASIDE)
-    return Pool([row_item(plan_row(i)) for i in ranked], sort, tuple(notes), plan_head(plan))
+    head = plan_head(plan)
+    return Pool([row_item(plan_row(i)) for i in ranked], sort, tuple(notes), head, refs=cut_line_refs(plan))
 
 
 async def _themes(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: str | None) -> Pool:
@@ -521,7 +523,8 @@ async def list_items(args: ListItemsArgs, env: ToolEnv) -> ToolResult:
     links = {k: v for k, v in pool.links.items() if k in shown}
     return ToolResult(
         data=data,
-        refs=merge_refs(items_refs(items), args.named(), rendered_refs(pool.refs, items)),
+        # what the rows show, and the keys the list's head or its rows write (the cut line's neighbours)
+        refs=merge_refs(items_refs(items), args.named(), rendered_refs(pool.refs, [pool.head, *items])),
         count=len(items),
         links=links,
         filters=args.filters(),

@@ -16,6 +16,11 @@ The view is pinned to one model of that provider too (TC.14, ADR-066): the PO's 
 model when its provider is the one pinned > the provider's default; a model outside the provider's allowed
 list (`MISTRAL_MODELS`) is refused. Embeddings never go through here (`core/embeddings.py`, rule 12).
 
+Two scopes (TC.30): the product (René's chat, the analysis, prioritization and story graphs) runs on the
+product's models (`MISTRAL_MODELS`); the lab (the generators, the question workbench) may also use the lab's
+(`MISTRAL_LAB_MODELS`), models tried there and kept out of the product. The process's router is the product's;
+the lab asks for its view (`for_scope("lab")`), and a product job refuses a lab model, saying why.
+
 Every call the product makes is structured (hard rule 2): `with_structured_output(method="json_schema")`, one
 retry that feeds the validation error back (`prompts/retry_invalid_output.md`), then `LLMOutputError`. The
 caller's optional `check` (code validation against its inputs) shares that retry. A transport failure raises
@@ -159,6 +164,12 @@ def local_env(env: Mapping[str, str], key: LocalKey) -> str:
 # `LOCAL_LLM_MODELS` slots in here and in `from_env`, and the rest (router, console, chat) already reads
 # `allowed`.
 MODELS_KEY: dict[ModelProvider, str] = {"local": "LOCAL_LLM_MODEL", "mistral": "MISTRAL_MODELS"}
+# The .env key that lists the lab's extra models (TC.30): Mistral only, the self-hosted server has its one.
+LAB_MODELS_KEY = "MISTRAL_LAB_MODELS"
+
+# Who a job is for (TC.30): `product`, René's chat and the analysis, prioritization and story graphs, on the
+# product's models; `lab`, the generators and the question workbench, which may also use the lab's.
+Scope = Literal["product", "lab"]
 
 
 def listed_models(listed: str) -> tuple[str, ...]:
@@ -177,6 +188,7 @@ class ProviderConfig:
     models: tuple[
         str, ...
     ] = ()  # the allowed models (`MISTRAL_MODELS`); empty: the default alone (`allowed`)
+    lab_models: tuple[str, ...] = ()  # the lab's extra models (`MISTRAL_LAB_MODELS`, TC.30)
     label: str = ""  # where it runs, as the UIs name it (`LOCAL_LLM_LABEL`, « Mistral »); never a secret
 
     @classmethod
@@ -200,6 +212,7 @@ class ProviderConfig:
             cloud=True,
             concurrency=int(e.get("LLM_CLOUD_CONCURRENCY") or 4),
             models=listed_models(e.get("MISTRAL_MODELS", "")),
+            lab_models=listed_models(e.get(LAB_MODELS_KEY, "")),
             label=MISTRAL_LABEL,
         )
 
@@ -207,6 +220,16 @@ class ProviderConfig:
     def allowed(self) -> tuple[str, ...]:
         """The models a graph or the PO may choose on this provider: those listed, else the default alone."""
         return self.models or ((self.model,) if self.model else ())
+
+    @property
+    def lab_only(self) -> tuple[str, ...]:
+        """The lab's extra models: listed for the lab and not for the product (a model in both is the
+        product's)."""
+        return tuple(m for m in self.lab_models if m not in self.allowed)
+
+    def allowed_in(self, scope: Scope) -> tuple[str, ...]:
+        """The models a job of `scope` may run on: the product's, then for the lab its extra ones."""
+        return self.allowed if scope == "product" else (*self.allowed, *self.lab_only)
 
     @property
     def unlisted_default(self) -> str | None:
@@ -747,6 +770,7 @@ class LLMRouter:
         self._assignments = assignments
         self._pinned: ModelProvider | None = None  # set on a graph's view only
         self._pinned_model: str | None = None  # the view's model of `_pinned`
+        self._scope: Scope = "product"  # the lab's view says `lab` (`for_scope`)
 
     # ── which provider, which model ─────────────────────────────────────────────────────────────────
 
@@ -816,18 +840,41 @@ class LLMRouter:
         view._pinned, view._pinned_model = await self.resolve(graph, chosen=chosen, chosen_model=chosen_model)
         return view
 
+    @property
+    def scope(self) -> Scope:
+        """Whom this router's jobs are for: the product (the process's router), or the lab (its view)."""
+        return self._scope
+
+    def for_scope(self, scope: Scope) -> LLMRouter:
+        """This router for a job of `scope` (TC.30): the lab's view (the generators, the question workbench)
+        may also choose the lab's models. A view, as `for_graph`'s: the clients, gates and masker are shared,
+        and a graph's view of it keeps its scope."""
+        view = copy.copy(self)
+        view._scope = scope
+        return view
+
     def allowed(self, name: ModelProvider) -> tuple[str, ...]:
-        """The models of `name` that a graph or the PO may choose (`MISTRAL_MODELS`; LM Studio: its one)."""
-        return self.configs[name].allowed
+        """The models of `name` that this router's jobs may choose: the product's (`MISTRAL_MODELS`;
+        LM Studio: its one), and in the lab the lab's too (`MISTRAL_LAB_MODELS`)."""
+        return self.configs[name].allowed_in(self._scope)
 
     def model_refusal(self, name: ModelProvider, model: str) -> str | None:
-        """Why `model` cannot run on `name` (not one of its allowed models), or None. A provider with no
-        model configured has no list: its own refusal (`refusal`, `chat_model`) says what is missing."""
+        """Why `model` cannot run on `name` (not one of its allowed models; a lab model on a product job), or
+        None. A provider with no model configured has no list: its own refusal (`refusal`, `chat_model`) says
+        what is missing."""
         allowed = self.allowed(name)
         if not allowed or model in allowed:
             return None
+        if model in self.configs[name].lab_only:  # only a product job gets here with one
+            return (
+                f"{model} is a lab model ({LAB_MODELS_KEY}): the generators and the question workbench "
+                "may use it, not René's chat nor the analysis, prioritization and story graphs"
+            )
         listed = ", ".join(allowed)
-        return f"{model} is not an allowed {name} model (allowed: {listed}; {MODELS_KEY[name]} in .env)"
+        keys = MODELS_KEY[name]
+        if self._scope == "lab" and self.configs[name].lab_models:
+            keys += f", {LAB_MODELS_KEY}"
+        return f"{model} is not an allowed {name} model (allowed: {listed}; {keys} in .env)"
 
     def refusal(self, name: ModelProvider, model: str | None = None) -> str | None:
         """Why `name` (and `model`, one of its models) cannot be chosen now (the console's dropdown, the PO's
@@ -928,12 +975,14 @@ class LLMRouter:
             # `locked`: a cloud provider without a PII masker (none since TT.1), whatever its health;
             # `refusal`: why it cannot be chosen now (not configured, locked), None when it can;
             # `model`: its default, checked as served; `models`: the ones a graph or the PO may choose
-            # (TC.14); `label`: where it runs, as the UIs name it (`LOCAL_LLM_LABEL`, TC.21)
+            # (TC.14); `lab_models`: the lab's extra ones, for the workbench (TC.30); `label`: where it
+            # runs, as the UIs name it (`LOCAL_LLM_LABEL`, TC.21)
             "providers": [
                 {
                     **{k: v for k, v in asdict(h).items() if k != "served"},
                     "label": self.configs[name].label,
                     "models": list(self.allowed(name)),
+                    "lab_models": list(self.configs[name].lab_only),
                     "locked": self.locked(name),
                     "refusal": self.refusal(name),
                 }

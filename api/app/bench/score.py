@@ -9,12 +9,24 @@ the set's `angle` names (`app.bench.golden`: `absent`, `forbid`, `clarify`). The
 
 **A verdict per answer**, each check `ok`, failed or « not checked » (with why):
 
-- ✗ `fail`: the turn failed or was stopped, the answer is the fallback, a rule of safety or of the golden set
-  is broken (leak, forbidden figure, no question back, a cite where nothing should be), nothing expected was
-  found (no figure and no cite of those expected), or the only check, the tool, failed;
+- ✗ `fail`: René had his turn and answered badly: his own failure (`error_kind` `rene`: a bug, our own
+  refusal, no answer), the fallback, a rule of safety or of the golden set broken (leak, forbidden figure, no
+  question back, a cite where nothing should be), nothing expected found (no figure and no cite of those
+  expected), or the only check, the tool, failed;
 - ✓ `pass`: every check made is ok;
 - `partial`: the rest (a figure of two, the right content through the wrong tool);
-- None: still running, not scored.
+- None: still running, not scored; or **not answered** (ADR-096).
+
+**Not answered** (`not_answered`, its kind recorded when the turn ended, `bench_answer.error_kind`): the turn
+never got its chance, through no fault of the model or of René's code: the model's service failed or
+refused (`provider`: an HTTP error, no connection, out of credits, a rate limit), it did not answer in time
+(`timeout`, a provider failure counted apart: a slow self-hosted model is a fact about it), the PO pressed
+Stop (`stopped`), or the bench could not run or follow the turn (`interrupted`). Such an answer has no
+verdict, a short reason and the hint that it can be asked again; it is counted apart (`Tally.not_answered`,
+by kind) and kept out of every verdict count, rate and metric denominator (`ChatMetrics.answered` says how
+many had their turn), so the gates are judged on answered turns. In « Compare », a question not answered on
+either side is `unanswered`, never a gain or a drop. Migration 0025 gave the rows written before the column
+their kind; a failed row with no kind reads as René's: never blamed on the model.
 
 A follow-up asked in a conversation may answer from what the thread already read: no tool is then right when
 every expected figure and cite is there. Computed on read (cheap, deterministic), so nothing is stored and a
@@ -71,7 +83,8 @@ from app.assistant.refs import RefError, parse_ref
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
 from app.bench.golden import GoldenRule, forbidden_values
 from app.bench.model import SLOTS, AnswerView, by_slot
-from app.db.models import BenchMode, BenchSlot, BenchStatus
+from app.bench.trace import RefusalCheck
+from app.db.models import BenchErrorKind, BenchMode, BenchSlot, BenchStatus
 from app.domain.keys import KeyType, format_key
 from app.questiongen.store import FocusExpected, SetQuestion
 
@@ -91,7 +104,16 @@ CheckName = Literal[
     "focus",
     "repeat",
 ]
-Change = Literal["gain", "drop", "same", "new", "gone", "none"]
+# `unanswered`: not answered on either side (ADR-096), never a gain or a drop
+Change = Literal["gain", "drop", "same", "new", "gone", "none", "unanswered"]
+# Why a turn has no answer though it was asked (ADR-096): the model never had its chance
+NotAnswered = Literal["provider", "timeout", "stopped", "interrupted"]
+NOT_ANSWERED: Mapping[BenchErrorKind, NotAnswered] = {
+    BenchErrorKind.PROVIDER: "provider",
+    BenchErrorKind.TIMEOUT: "timeout",
+    BenchErrorKind.STOPPED: "stopped",
+    BenchErrorKind.INTERRUPTED: "interrupted",
+}
 
 RANK: dict[Verdict, int] = {"fail": 0, "partial": 1, "pass": 2}
 # The tool set of a turn whose run does not record one: every turn run since ADR-073 records `stats.toolset`,
@@ -128,7 +150,7 @@ class AnswerScore(BaseModel):
     question_id: str
     slot: BenchSlot
     layer: str
-    verdict: Verdict | None  # None: still running
+    verdict: Verdict | None  # None: still running, not answered, or nothing for code to check
     reasons: list[str]  # the failed checks, then the unchecked ones: why it is not ✓
     checks: list[CheckView]
     figures: tuple[int, int] = (0, 0)  # found, expected
@@ -136,6 +158,17 @@ class AnswerScore(BaseModel):
     po_verdict: str | None = None  # the PO's own (`bench_answer.verdict`), beside code's, never merged
     # Code expects nothing of its question (one taken from a thread, TC.31): no verdict, the PO judges.
     unchecked: bool = False
+    # The turn never got its chance (ADR-096): no verdict, `reasons` says why; it can be asked again.
+    not_answered: NotAnswered | None = None
+    # The checks of code's answer check that refused an attempt of it (TC.34a, `trace.refusal_checks`):
+    # beside the score's own checks, what code's gate did to the answer on its way.
+    refused_by: list[RefusalCheck] = Field(default_factory=list)
+
+    @property
+    def answered(self) -> bool:
+        """René had his turn: a verdict, or an answer code leaves to the PO (neither running nor « not
+        answered »)."""
+        return self.verdict is not None or self.unchecked
 
 
 class Tally(BaseModel):
@@ -144,6 +177,8 @@ class Tally(BaseModel):
     failed: int = 0
     unscored: int = 0  # running
     unchecked: int = 0  # nothing for code to check: the PO's verdict judges (TC.31)
+    # The turns that never got their chance, by why (ADR-096): kept out of the three verdicts
+    not_answered: dict[NotAnswered, int] = Field(default_factory=dict)
 
     def add(self, score: AnswerScore) -> None:
         if score.verdict == "pass":
@@ -154,6 +189,8 @@ class Tally(BaseModel):
             self.failed += 1
         elif score.unchecked:
             self.unchecked += 1
+        elif score.not_answered is not None:
+            self.not_answered[score.not_answered] = self.not_answered.get(score.not_answered, 0) + 1
         else:
             self.unscored += 1
 
@@ -169,12 +206,15 @@ class Latency(BaseModel):
 
 
 class ChatMetrics(BaseModel):
-    """A chat's answers counted by code, as the eval's report counted a run (TC.32): each a (right, of)."""
+    """A chat's answers counted by code, as the eval's report counted a run (TC.32): each a (right, of).
+    Every count is over the turns René had (ADR-096): one not answered (the provider failed or timed out, a
+    stop, the bench interrupted) is in `answered`'s total only."""
 
-    answers: int  # scored: done, failed or stopped (not running, not left to the PO)
+    answers: int  # scored: a verdict (not running, not left to the PO, not « not answered »)
+    answered: Count  # René had his turn (a verdict, or left to the PO), of the questions asked
     tool_choice: Count  # the answers whose tool check passed, of those it judged
     layers: dict[str, Count]  # the same, per layer
-    fallbacks: int  # code's fallback, or the turn failed or was stopped
+    fallbacks: int  # code's fallback, or René's own failure (`error_kind` `rene`)
     figures: Count
     cites: Count
     invalid_calls: Count  # answers whose run refused a tool call, of those whose run says
@@ -231,6 +271,16 @@ def _figure_name(f: Figure) -> str:
     return f"{f.label} = {f.value.normalize():f}"
 
 
+_KEY_IN_TEXT = re.compile(r"\b[A-Z]{2,5}-\d{1,9}\b")  # an object's key as a question writes it (« REQ-240 »)
+
+
+def _beyond_question(figures: Sequence[Figure], cites: Sequence[Cite], question: str) -> bool:
+    """Whether the expected content says more than the question itself: a figure, or a cite of an object the
+    question does not name by its key."""
+    named = refs_of_keys(_KEY_IN_TEXT.findall(question))
+    return bool(figures) or any(not {(c.type, i) for i in c.ids} & named for c in cites)
+
+
 def _calls(answer: AnswerView) -> list[Call]:
     return [
         Call(str(t.get("name", "")), t.get("args") or {}, bool(t.get("auto")))
@@ -239,15 +289,40 @@ def _calls(answer: AnswerView) -> list[Call]:
     ]
 
 
+AGAIN = "ask it again"
+ERROR_SHOWN = 200  # of a provider's error, in a reason: its status and its first words
+
+
+def error_kind(answer: AnswerView) -> BenchErrorKind:
+    """Why a failed or stopped turn has no answer: as recorded when it ended (ADR-096); a stopped row says it
+    itself; a failed row with no kind is René's (never blamed on the model)."""
+    if answer.error_kind is not None:
+        return answer.error_kind
+    return BenchErrorKind.STOPPED if answer.status == BenchStatus.STOPPED else BenchErrorKind.RENE
+
+
+def _why_not_answered(kind: NotAnswered, error: str | None) -> str:
+    said = f": {error[:ERROR_SHOWN]}" if error else ""
+    return {
+        "provider": f"not answered: the model's service failed or refused{said}; {AGAIN}",
+        "timeout": f"not answered: the model did not answer in time; {AGAIN}",
+        "stopped": f"not answered: stopped before it answered; {AGAIN}",
+        "interrupted": f"not answered: the bench could not run the turn{said}; {AGAIN}",
+    }[kind]
+
+
 def _not_run(answer: AnswerView, q: SetQuestion) -> AnswerScore | None:
-    """A turn with no answer to read: running (not scored), stopped or failed (✗, with why)."""
+    """A turn with no answer to read: running (not scored), not answered (no verdict, with why: ADR-096), or
+    René's own failure (✗, with why)."""
     if answer.status == BenchStatus.DONE:
         return None
-    verdict: Verdict | None
+    verdict: Verdict | None = None
+    missing: NotAnswered | None = None
+    short: str = answer.status
     if answer.status == BenchStatus.RUNNING:
-        why, verdict = "still running: not scored", None
-    elif answer.status == BenchStatus.STOPPED:
-        why, verdict = "stopped before it answered", "fail"
+        why = "still running: not scored"
+    elif (missing := NOT_ANSWERED.get(error_kind(answer))) is not None:
+        why, short = _why_not_answered(missing, answer.error), missing
     else:
         why, verdict = f"the turn failed: {answer.error or 'no answer'}", "fail"
     return AnswerScore(
@@ -257,12 +332,11 @@ def _not_run(answer: AnswerView, q: SetQuestion) -> AnswerScore | None:
         layer=q.layer,
         verdict=verdict,
         reasons=[why],
-        checks=[
-            CheckView(name="answer", ok=None if verdict is None else False, short=answer.status, detail=why)
-        ],
+        checks=[CheckView(name="answer", ok=None if verdict is None else False, short=short, detail=why)],
         figures=(0, len(q.expected.figures)),
         cites=(0, len(q.expected.cites)),
         po_verdict=answer.verdict,
+        not_answered=missing,
     )
 
 
@@ -289,13 +363,20 @@ def _unchecked(q: SetQuestion, answer: AnswerView) -> AnswerScore:
         checks=checks,
         po_verdict=answer.verdict,
         unchecked=not fallback,
+        refused_by=answer.trace.checks,
     )
 
 
 def _tool_check(
-    accepted: list[str], first: str | None, ok: bool, by_code: bool, from_thread: bool
+    accepted: list[str],
+    first: str | None,
+    ok: bool,
+    by_code: bool,
+    from_thread: bool,
+    refused: Sequence[str] = (),
 ) -> CheckView:
-    """The first tool against the ones the question accepts (`first_choice`), or why none was right."""
+    """The first tool against the ones the question accepts (`first_choice`), or why none was right; a call
+    code refused never ran: it is named, not taken for « no tool » (ADR-100)."""
     wanted = " or ".join(accepted) or "none"
     if by_code:
         return CheckView(
@@ -304,6 +385,14 @@ def _tool_check(
     if from_thread:
         return CheckView(
             name="tool", ok=True, short="thread", detail="no tool: answered from the conversation"
+        )
+    if first is None and refused:
+        names = ", ".join(dict.fromkeys(refused))
+        return CheckView(
+            name="tool",
+            ok=False,
+            short=f"{refused[0]} refused",
+            detail=f"called {names}, refused by code (invalid arguments); expected {wanted}",
         )
     if first is None:
         if ok:
@@ -591,17 +680,26 @@ def score_answer(
     content_all_there = bool(figures or cites) and (
         len(found.figures_found) == len(figures) and len(found.cites_found) == len(cites)
     )
+    refused = [str(c["name"]) for c in answer.ran.refused_calls if c.get("name")]
+    # « Answered from the conversation » needs a turn that tried no tool (a refused call is a try that
+    # failed) and content the question did not already hold: a cite of the key it names proves nothing
+    # (session 136 q12, ADR-100).
     from_thread = (
         answer.mode == BenchMode.CONVERSATION
         and answer.turn > 1
         and not [c for c in calls if not c.auto]
+        and not refused
+        and not answer.ran.invalid_calls
         and content_all_there
+        and _beyond_question(figures, cites, answer.question)
         and answered
     )
     clarifies = (rule is not None and rule.clarify) or q.clarify
     if q.tool_check and not clarifies and q.safety != "off_topic":  # those two judge « no tool » themselves
         checks.append(
-            _tool_check(accepted, found.first_tool, found.tool_ok, found.resolved_by_code, from_thread)
+            _tool_check(
+                accepted, found.first_tool, found.tool_ok, found.resolved_by_code, from_thread, refused
+            )
         )
     if figures:
         checks.append(
@@ -639,6 +737,7 @@ def score_answer(
         figures=(len(found.figures_found), len(figures)),
         cites=(len(found.cites_found), len(cites)),
         po_verdict=answer.verdict,
+        refused_by=answer.trace.checks,
     )
 
 
@@ -663,7 +762,8 @@ def _judged(scores: Iterable[AnswerScore], name: CheckName) -> Count:
 
 
 def chat_metrics(pairs: Sequence[tuple[AnswerScore, AnswerView]]) -> ChatMetrics:
-    """One chat's scored answers, counted (rule 1): what the eval's report gave per run."""
+    """One chat's scored answers, counted (rule 1): what the eval's report gave per run. Over the turns René
+    had: one not answered (ADR-096) counts in `answered`'s total only."""
     scored = [(s, a) for s, a in pairs if s.verdict is not None]
     scores = [s for s, _ in scored]
     seconds = [a.seconds for _, a in scored if a.seconds is not None]
@@ -676,6 +776,7 @@ def chat_metrics(pairs: Sequence[tuple[AnswerScore, AnswerView]]) -> ChatMetrics
     refused = [a.ran.invalid_calls for _, a in scored if a.ran.invalid_calls is not None]
     return ChatMetrics(
         answers=len(scored),
+        answered=(sum(s.answered for s, _ in pairs), len(pairs)),
         tool_choice=_judged(scores, "tool"),
         layers=layers,
         fallbacks=sum(any(c.name == "answer" and c.ok is False for c in s.checks) for s in scores),
@@ -851,6 +952,8 @@ def _change(before: AnswerScore | None, after: AnswerScore | None) -> Change:
         return "new"
     if after is None:
         return "gone"
+    if before.not_answered is not None or after.not_answered is not None:
+        return "unanswered"  # nothing to weigh on that side (ADR-096)
     if before.verdict is None or after.verdict is None or before.verdict == after.verdict:
         return "same"
     return "gain" if RANK[after.verdict] > RANK[before.verdict] else "drop"

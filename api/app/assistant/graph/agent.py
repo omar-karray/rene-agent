@@ -1,10 +1,15 @@
 """The `agent` node: one model call with the bound tools (`LLMRouter.tool_turn`, native tool calling).
 
 The set's tools are bound (inside a skill the PO started, the skill's alone, ADR-091), never `tool_choice`
-(LM Studio ignores it). Only the first call of a message is kept, validated with the tool's Pydantic
-model; an unknown tool or invalid arguments get one retry per turn through an error tool message. A
-message with no tool call ends the loop and its text is never shown (rule 2); with nothing read yet this
-turn, the model is reminded once which tool answers what.
+(LM Studio ignores it). A message code reads as a what-if (`hints.asks_what_if`, her words only) is offered
+`simulate_ranking` alone in its first round, when that tool is bound: a small model otherwise reads the
+method and computes the move itself, which the answer check refuses (golden 2026-12-08, ADR-099 amended);
+its other tools come back once a round has run. Only the first call of a message is kept, validated with
+the tool's Pydantic model; an unknown tool or invalid arguments get one retry per turn through an error tool
+message, in French, naming the field missing or unknown and the fields accepted (`args.invalid_args`); each
+refused call is kept for the run's stats (`refused_calls`, ADR-100). A message with no tool call ends the
+loop and its text is never shown (rule 2); with nothing read yet this turn, the model is reminded once which
+tool answers what.
 """
 
 from collections.abc import Mapping
@@ -16,13 +21,26 @@ from pydantic import ValidationError
 
 from app.assistant.graph.binding import active_skill, bound_tools
 from app.assistant.graph.events import status
+from app.assistant.graph.hints import asks_what_if
 from app.assistant.graph.state import AssistantState, Context
+from app.assistant.tools.args import invalid_args
 from app.assistant.tools.tool import Tool, render_result
 from app.assistant.views import log_budget, tool_view
 
 MAX_ROUNDS = 4  # tool rounds per message; then the answer is written with what was found
 MAX_INVALID = 1  # invalid tool calls retried per message
 MAX_TOOL_TURNS = MAX_ROUNDS + MAX_INVALID + 1  # model calls in tool turns per message, whatever happens
+
+
+WHAT_IF_TOOL = "simulate_ranking"
+
+
+def steered(bound: Mapping[str, Tool], state: AssistantState) -> Mapping[str, Tool]:
+    """The tools offered this round: `simulate_ranking` alone in the first round of a what-if, when bound
+    (a skill without it keeps its own); else every bound tool."""
+    if state.get("rounds", 0) == 0 and WHAT_IF_TOOL in bound and asks_what_if(state.get("question", "")):
+        return {WHAT_IF_TOOL: bound[WHAT_IF_TOOL]}
+    return bound
 
 
 def _call_error(call: Mapping[str, Any], bound: Mapping[str, Tool]) -> str | None:
@@ -33,7 +51,7 @@ def _call_error(call: Mapping[str, Any], bound: Mapping[str, Tool]) -> str | Non
     try:
         tool.spec.args.model_validate(call["args"])
     except ValidationError as e:
-        return f"arguments invalides pour {call['name']} : {e}"[:600]
+        return f"arguments invalides pour {call['name']} : {invalid_args(tool.spec.args, e)}"[:600]
     return None
 
 
@@ -44,13 +62,14 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
         return {"next": "answer"}
     await status(ctx, "thinking")
     skill = active_skill(state, ctx.toolset)  # inside a skill, its tools alone (ADR-091)
-    bound = bound_tools(ctx.toolset, ctx.writes, skill)
+    bound = steered(bound_tools(ctx.toolset, ctx.writes, skill), state)
     view, report = tool_view(
         state, ctx.demo_now, ctx.budget, writes=ctx.writes, toolset=ctx.toolset, skill=skill
     )
     log_budget(report, ctx.run_id)
     turn = await ctx.router.tool_turn(view, tuple(t.spec for t in bound.values()))
     counted: AssistantState = {
+        **({"steered": WHAT_IF_TOOL} if len(bound) == 1 and WHAT_IF_TOOL in bound else {}),
         "tool_turns": state.get("tool_turns", 0) + 1,
         "spent": [*state.get("spent", []), turn.tokens],
         "budget_log": [*state.get("budget_log", []), report],
@@ -80,9 +99,11 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
         artifact={"data": {}, "refs": {}, "count": 0},
     )
     invalid = state.get("invalid", 0) + 1
+    kept = {"name": call["name"], "args": call["args"], "error": error}  # the run's record (ADR-100)
     return {
         **counted,
         "messages": [asked, refused],
         "invalid": invalid,
+        "refused_calls": [*state.get("refused_calls", []), kept],
         "next": "agent" if invalid <= MAX_INVALID else "answer",
     }

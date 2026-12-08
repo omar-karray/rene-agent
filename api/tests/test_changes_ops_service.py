@@ -127,6 +127,36 @@ def test_an_undo_is_refused_once_a_need_it_would_move_back_was_placed_elsewhere(
     assert [(h.operation, h.undo.refused) for h in history] == [("place", None), ("merge", "changed_since")]
 
 
+def test_withdrawing_a_bench_thread_undoes_its_changes_closes_its_proposals_and_lifts_its_marks() -> None:
+    memory = store()
+    changes = Changes(memory)
+    merge = run(changes.propose(MergeArgs(absorbed=35, into=34), thread_id=THREAD))
+    run(changes.decide(merge.id, Decision(action="apply")))
+    move = run(changes.propose(MoveArgs(request=36, theme=12), thread_id=THREAD))  # left waiting
+    withdrawn = run(changes.withdraw_thread(THREAD))
+    assert ids(memory) == [34, 35, 36] and memory.tables.requests.needs_of(35) == [3]
+    assert (withdrawn.refused, withdrawn.closed, withdrawn.released) == ({}, [move.id], ["REQ-34", "REQ-35"])
+    undo = memory.entries[-1]
+    assert (undo.undoes_id, undo.actor, undo.via) == (withdrawn.undone[0], "pipeline", "run")
+    assert run(changes.proposal(move.id)).status == "rejected"
+    assert memory.tables.requests.row(34).po_kept_at is None
+    assert run(changes.withdraw_thread(THREAD)).undone == []  # once: nothing left to take back
+
+
+def test_withdrawing_keeps_the_mark_a_change_outside_the_thread_set_and_what_a_later_change_rests_on() -> (
+    None
+):
+    memory = store()
+    changes = Changes(memory)
+    run(changes.apply_now(MoveArgs(request=35, theme=13)))  # the PO's own change: REQ-35 kept
+    merge = run(changes.propose(MergeArgs(absorbed=36, into=34), thread_id=THREAD))
+    merged = run(changes.decide(merge.id, Decision(action="apply"))).entry_id
+    run(changes.apply_now(PlaceArgs(need=4, request=35)))  # rests on the merge: it cannot be undone
+    withdrawn = run(changes.withdraw_thread(THREAD))
+    assert (withdrawn.undone, withdrawn.refused) == ([], {merged: "changed_since"})
+    assert withdrawn.released == [] and memory.tables.requests.row(35).po_kept_at is not None
+
+
 def test_not_a_request_sets_its_needs_aside_until_undone() -> None:
     memory = store()
     changes = Changes(memory)

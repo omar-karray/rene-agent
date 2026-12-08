@@ -92,6 +92,9 @@ V2_CHOICES: dict[str, tuple[Choice, ...]] = {
         _v2("list_items", type="request", sort="severity"),
         # how many bugs the triage holds: its count, as `count_items` describes it (ADR-082)
         _v2("count_items", type="request", kind="bug", status=None),
+        # the bugs still to sort (owner, 2026-12-08: a `matched` bug is already sorted): status `new`
+        _v2("count_items", type="request", kind="bug", status="new"),
+        _v2("list_items", type="request", kind="bug", status="new"),
     ),
     "get_themes": (_v2("list_items", type="theme"),),
     "list_accounts": (_v2("list_items", type="account"),),

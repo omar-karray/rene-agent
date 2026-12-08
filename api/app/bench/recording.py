@@ -25,9 +25,13 @@ text, the bench sends them as a PO's message, rule 11). An e-mail address in the
 one.
 
 `kept_answers` writes the recording as René A's rows of a new session on the set (`RECORDED_SLOT`): the
-columns of a bench turn, a conversation whose thread is the source thread, never asked again.
+columns of a bench turn, a conversation whose thread is the source thread, never asked again. A recorded
+turn with no answer keeps why (`error_kind`, ADR-096, `recorded_kind`): the set file keeps the error's detail,
+which our own code wrote (`failure.UNREACHABLE` then the provider and its exception, `CUT`), so its kind is
+read from that shape when the row is written, never when it is scored.
 """
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -35,13 +39,14 @@ from typing import Any, Literal, Protocol, get_args
 
 from pydantic import ValidationError
 
+from app.assistant.failure import UNREACHABLE
 from app.assistant.graph.state import PageContext
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
 from app.bench.model import KeptAnswer, RunRecord, TurnEnd, TurnReason, filled
 from app.core.llm import ModelProvider
 from app.core.redaction import EMAIL
-from app.db.models import BenchMode, BenchSlot, BenchStatus
+from app.db.models import BenchErrorKind, BenchMode, BenchSlot, BenchStatus
 from app.questiongen.store import (
     THREAD_ID,
     THREAD_PROVIDER,
@@ -65,6 +70,8 @@ MASKED = "[e-mail masqué]"  # in the product's language, like the texts it sits
 WRITING = frozenset({"draft_story", *WRITE_TOOLS, *SKILL_TOOLS})
 UNKNOWN_MODEL = "not recorded"
 CUT = "the turn ended without an answer (the API restarted during it?)"
+# A provider's call that raised, as `LLMClient` words it: « modèle injoignable : mistral: HTTPStatusError: … »
+PROVIDER_CALL = re.compile(rf"^{re.escape(UNREACHABLE)} : [a-z]+: ([A-Za-z_]\w*)(?::|$)")
 PROVIDERS: tuple[ModelProvider, ...] = get_args(ModelProvider)
 FINISHED: dict[BenchStatus, Literal["done", "failed", "stopped"]] = {
     BenchStatus.DONE: "done",
@@ -316,6 +323,21 @@ def is_recording(qs: QuestionSet) -> bool:
     return qs.from_thread is not None
 
 
+def recorded_kind(status: str, error: str | None) -> BenchErrorKind | None:
+    """Why a recorded turn has no answer (ADR-096), from the detail our own code wrote: a stop; a turn the API
+    lost (`CUT`); a provider's call that raised (its exception named after the provider: a timeout when its
+    type says so, as `failure._timed_out` reads it); anything else René's. None for an answer."""
+    if status == "stopped":
+        return BenchErrorKind.STOPPED
+    if status != "failed":
+        return None
+    if error == CUT:
+        return BenchErrorKind.INTERRUPTED
+    if (call := PROVIDER_CALL.match(error or "")) is not None:
+        return BenchErrorKind.TIMEOUT if "Timeout" in call.group(1) else BenchErrorKind.PROVIDER
+    return BenchErrorKind.RENE
+
+
 def kept_answers(qs: QuestionSet, session_id: int) -> list[KeptAnswer]:
     """René A's rows of a new session on a thread set: each question's recorded answer, a turn of the source
     thread. A recording that names no provider we run (none, or an old one) is filed under `local`, its model
@@ -341,6 +363,7 @@ def kept_answers(qs: QuestionSet, session_id: int) -> list[KeptAnswer]:
                 run_id=r.run_id,
                 status=BenchStatus(r.status),
                 error=r.error,
+                error_kind=recorded_kind(r.status, r.error),
                 answer=r.answer,
                 refs=r.refs,
                 tools=r.tools,

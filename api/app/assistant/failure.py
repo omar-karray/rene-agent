@@ -15,10 +15,15 @@ named by its `ProviderConfig.label` (`LOCAL_LLM_LABEL`, « Mistral »), never by
 - anything else (our own refusal, a bug): « La réponse n'a pas pu être produite. »
 
 A provider's failure is retryable (the PO may try again, or switch model); any other failure is not, and
-its detail is its exception's type alone (its message may hold anything)."""
+its detail is its exception's type alone (its message may hold anything).
+
+`cause` says whom the line blames, as the line does (ADR-096): `timeout`, `provider` (the service failed or
+refused), or `internal` (our own refusal before anything was sent, a bug). The workbench records it, so a turn
+the model's service never answered is « not answered », never a fail of the model."""
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Literal
 
 import httpx
 
@@ -29,6 +34,8 @@ OTHER = "La réponse n'a pas pu être produite."
 UNREACHABLE = "modèle injoignable"  # the detail's prefix for a provider's failure
 MAX_DETAIL = 500  # the provider's string is already cut at 300 (`LLMClient`); this bounds any other
 
+FailureCause = Literal["timeout", "provider", "internal"]
+
 
 @dataclass(frozen=True)
 class TurnFailure:
@@ -37,6 +44,7 @@ class TurnFailure:
     summary: str  # the PO's line, in French
     detail: str  # technical: the provider's error string, or the exception's type
     retryable: bool
+    cause: FailureCause = "internal"  # whom the line blames: the model's time, its service, or our side
 
 
 def describe_failure(error: BaseException, provider: ProviderConfig) -> TurnFailure:
@@ -44,23 +52,26 @@ def describe_failure(error: BaseException, provider: ProviderConfig) -> TurnFail
     if not isinstance(error, LLMUnavailable):
         return TurnFailure(summary=OTHER, detail=type(error).__name__, retryable=False)
     detail = f"{UNREACHABLE} : {error}"[:MAX_DETAIL]
-    return TurnFailure(summary=_summary(error, provider), detail=detail, retryable=True)
+    summary, cause = _summary(error, provider)
+    return TurnFailure(summary=summary, detail=detail, retryable=True, cause=cause)
 
 
-def _summary(error: LLMUnavailable, provider: ProviderConfig) -> str:
-    """The PO's line for a provider's failure: a timeout, the service down, a refusal, or anything else."""
+def _summary(error: LLMUnavailable, provider: ProviderConfig) -> tuple[str, FailureCause]:
+    """The PO's line for a provider's failure and whom it blames: a timeout, the service down, a refusal, or
+    anything else (ours)."""
     causes = list(_causes(error))
     if any(_timed_out(c) for c in causes):
-        return TIMEOUT
+        return TIMEOUT, "timeout"
     if not causes:  # no cause: our own code refused (no key, a model not allowed)
-        return OTHER
+        return OTHER, "internal"
     status = next((s for s in map(_status, causes) if s is not None), None)
     who = _who(provider)
     if (status is not None and status >= 500) or (status is None and any(map(_unreachable, causes))):
-        return f"{who} ne répond pas pour le moment{f' (erreur {status} de son service)' if status else ''}."
+        line = f"{who} ne répond pas pour le moment{f' (erreur {status} de son service)' if status else ''}."
+        return line, "provider"
     if status is not None and status >= 400:
-        return f"{who} a refusé la demande (erreur {status})."
-    return OTHER
+        return f"{who} a refusé la demande (erreur {status}).", "provider"
+    return OTHER, "internal"
 
 
 def _who(provider: ProviderConfig) -> str:

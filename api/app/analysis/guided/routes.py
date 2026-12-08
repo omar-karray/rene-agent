@@ -1,0 +1,123 @@
+"""The guided analysis's endpoints (P7, G10): what the Flux panel « Analyser avec René » reads and posts.
+
+- `GET /analysis/guided`: the session as the panel shows it (`GuidedView`): `idle` with the unread count, a
+  proposal `waiting`, `paused` (with why), or `done`.
+- `POST /analysis/guided/start`: the PO's button. Starts a session over the unread feedback and runs it to its
+  first proposal (synchronous, like a story draft: a step is one feedback's reading, grounding and writing on
+  the model, a few at most when they leave nothing to propose). A session that waits is answered as it is.
+- `POST /analysis/guided/decision {proposal_id, action, title?}`: Appliquer (`apply`), Modifier (`edit`, a
+  new request's title), Ignorer (`reject`), Passer (`skip`: the rest of this feedback), Arrêter (`stop`). The
+  answer to a proposal that is not the one on screen resumes nothing (a double click applies once). 404 for an
+  unknown proposal, 422 for an edit refused (an operation with no title, a title empty, too long or
+  unchanged).
+- `POST /analysis/guided/resume`: « Reprendre » a paused session where it stopped.
+
+409 while a step runs, and while another run that uses the model or rewrites the analysis goes on (an
+analysis, a prioritization, a story batch, a reset): the same rule as `POST /analysis/run`.
+"""
+
+from collections.abc import Callable, Coroutine
+from dataclasses import replace
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.analysis.context import AnalysisContext, SqlRunStore, live_context
+from app.analysis.guided import session
+from app.analysis.guided.graph import GRAPH_NAME, GuidedContext, GuidedDecision
+from app.analysis.guided.session import Busy, GuidedView
+from app.changes.ops.base import EditRefused
+from app.changes.service import Changes, ProposalNotFound
+from app.changes.store import SqlChangeStore
+from app.core.settings import Settings, get_settings
+from app.db.checkpointer import shared_checkpointer
+from app.db.session import get_sessionmaker
+from app.domain.changes import TitleRefused
+from app.graph_runs import (
+    GraphRunner,
+    get_analysis_runner,
+    get_batch_runner,
+    get_prioritize_runner,
+    get_reset_runner,
+)
+from app.llm_routes import Router
+
+router = APIRouter(tags=["analysis"])
+
+
+def get_analysis_factory(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Callable[..., AnalysisContext]:
+    """The analysis stages' live dependencies, their runs named after the guided analysis (the tests override
+    this with fakes)."""
+
+    def make(llm: Router) -> AnalysisContext:
+        live = live_context(settings, llm, log_call=lambda line: None)
+        return replace(live, runs=SqlRunStore(get_sessionmaker(), graph=GRAPH_NAME))
+
+    return make
+
+
+async def get_guided_context(
+    llm: Router, make: Annotated[Callable[..., AnalysisContext], Depends(get_analysis_factory)]
+) -> GuidedContext:
+    return GuidedContext(
+        analysis=make(llm),
+        changes=Changes(SqlChangeStore(get_sessionmaker())),
+        checkpointer=await shared_checkpointer(),
+    )
+
+
+Guided = Annotated[GuidedContext, Depends(get_guided_context)]
+
+
+def refuse_while_busy(
+    analysis: Annotated[GraphRunner, Depends(get_analysis_runner)],
+    prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
+    reset: Annotated[GraphRunner, Depends(get_reset_runner)],
+    batch: Annotated[GraphRunner, Depends(get_batch_runner)],
+) -> None:
+    """A step reads and places on the one model, from the requests another run rewrites: one at a time."""
+    for runner, what in ((analysis, "an analysis"), (prioritize, "a prioritize run"), (reset, "a reset")):
+        if runner.busy:
+            raise HTTPException(status_code=409, detail=f"{what} is running: continue once it is done")
+    if batch.busy:
+        raise HTTPException(status_code=409, detail="a story batch is drafting: continue once it is done")
+
+
+Free = Depends(refuse_while_busy)
+
+
+async def _stepped(step: Coroutine[Any, Any, GuidedView]) -> GuidedView:
+    try:
+        return await step
+    except Busy as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+
+
+@router.get("/analysis/guided")
+async def guided_view(ctx: Guided) -> GuidedView:
+    return await session.session_view(ctx)
+
+
+@router.post("/analysis/guided/start", dependencies=[Free])
+async def guided_start(ctx: Guided) -> GuidedView:
+    """The PO's « Analyser avec René »: the first proposal, or the session that already waits."""
+    return await _stepped(session.start(ctx))
+
+
+@router.post("/analysis/guided/decision", dependencies=[Free])
+async def guided_decision(decision: GuidedDecision, ctx: Guided) -> GuidedView:
+    try:
+        return await _stepped(session.decide(ctx, decision))
+    except ProposalNotFound as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except EditRefused as e:
+        raise HTTPException(status_code=422, detail=f"not_editable: {e}") from e
+    except TitleRefused as e:
+        raise HTTPException(status_code=422, detail=f"{e.problem}: {e}") from e
+
+
+@router.post("/analysis/guided/resume", dependencies=[Free])
+async def guided_resume(ctx: Guided) -> GuidedView:
+    return await _stepped(session.resume(ctx))

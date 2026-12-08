@@ -98,6 +98,8 @@ class AssistantState(TypedDict, total=False):
     writable: dict[str, list[int]]  # what a write may name in this turn, by type (`ToolEnv.writable`)
     customer_read: bool  # a tool of this turn returned customer words: later ids do not join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`views.NUDGE`)
+    steered: str | None  # the tool offered alone in a first round (a what-if: `simulate_ranking`), or None
+    refused_calls: list[dict[str, Any]]  # this turn's tool calls code refused: name, args, why (ADR-100)
     prefetched: bool  # code read what the PO named (not context only, `CONTEXT_TYPES`): no no-tool reminder
     spent: list[Tokens | None]  # each model call of this turn, in order: its tokens (None: not reported)
     pending: dict[str, Any] | None  # the validated tool call `tools` runs

@@ -185,29 +185,124 @@ def test_a_wrong_focus_script_is_refused_plainly(turns: list[dict[str, Any]], er
         focus_rows(raw, "focus.yaml")
 
 
-def test_each_po_message_of_a_write_scenario_is_a_question_that_writes() -> None:
-    rows = writes_rows(
+# The live handles of a small `writes.yaml`: the theme first, the request whose handle names it after.
+HANDLES: dict[str, Any] = {
+    "TH-12": {"theme": {"gold": "gantt_pdf"}},
+    "REQ-34": {"request": {"gold": "gantt_pdf", "kind": "feature"}},
+    "REQ-35": {"request": {"title_has": ["jira"], "outside": "TH-12"}},
+}
+
+
+def write_rows(*scenarios: dict[str, Any], handles: dict[str, Any] | None = None) -> list[Any]:
+    raw = {"bind": HANDLES if handles is None else handles, "scenarios": list(scenarios)}
+    return writes_rows(raw, "w.yaml")
+
+
+def test_each_po_message_of_a_write_scenario_is_a_question_that_writes_on_its_aliases_bound() -> None:
+    rows = write_rows(
         {
-            "scenarios": [
+            "id": "W1",
+            "steps": [
                 {
-                    "id": "W1",
-                    "steps": [
-                        {"po": "Renomme REQ-34 en « Export Gantt »", "selection": "REQ-34"},
-                        {"button": "accept"},
-                        {"po": "Et encore ?", "expect_tool": "none"},
-                    ],
-                }
-            ]
-        },
-        "writes.yaml",
+                    "po": "Renomme REQ-34 en « Export Gantt »",
+                    "selection": "REQ-34",
+                    "expect_tool": "propose_rename",
+                    "expect_proposal": {"target": "REQ-34", "title": "Export Gantt"},
+                },
+                {"po": "Et le titre de la demande 34 ?", "expect_tool": "none"},
+            ],
+        }
     )
     assert [(r.id, r.follows, r.fresh, r.writes, r.tool_check) for r in rows] == [
         ("W1#1", None, True, True, False),
         ("W1#2", "W1#1", False, True, False),
     ]
-    assert (rows[0].selected, rows[0].page, rows[1].write_tool) == ("REQ-34", "insights", "none")
-    real = rows_of("writes")
-    assert real and all(r.writes for r in real)
+    first, second = rows
+    # the alias stays the scenario's name for its target; the question shows the object bound on the state
+    assert first.question == "Renomme {REQ_34.key} en « Export Gantt »"
+    assert second.question == "Et le titre de la demande {REQ_34.id} ?"
+    assert first.bind == second.bind == {"REQ_34": HANDLES["REQ-34"]}
+    assert (first.selection, first.page, second.write_tool) == ("REQ_34", "insights", "none")
+    assert first.proposal is not None
+    assert (first.proposal.target, first.proposal.title) == ("REQ_34", "Export Gantt")
+    assert first.unplayed is None and second.unplayed is None
+
+
+def test_a_handle_naming_another_alias_binds_it_first() -> None:
+    organise, move = write_rows(
+        {
+            "id": "W19",
+            "steps": [
+                {"po": "/organiser REQ-35", "skill": "organiser", "expect_tool": "none"},
+                {
+                    "po": "Range cette demande sous TH-12",
+                    "expect_tool": "propose_move",
+                    "expect_proposal": {"target": "REQ-35", "theme": "TH-12"},
+                },
+            ],
+        }
+    )
+    assert list(organise.bind) == ["TH_12", "REQ_35"]
+    assert organise.bind["REQ_35"] == {"request": {"title_has": ["jira"], "outside": "TH_12"}}
+    assert move.question == "Range cette demande sous {TH_12.key}"
+    assert move.proposal is not None
+    assert (move.proposal.target, move.proposal.theme) == ("REQ_35", "TH_12")
+    with pytest.raises(SourceError, match="REQ-35's handle names TH-12, which must come before it"):
+        write_rows(
+            {"id": "W", "steps": [{"po": "/organiser REQ-35"}]},
+            handles={"REQ-35": HANDLES["REQ-35"], "TH-12": HANDLES["TH-12"]},
+        )
+
+
+def test_a_message_after_a_step_the_bench_does_not_play_is_marked() -> None:
+    """The bench asks the PO's messages only: a message after her button (an Apply, a rename on the page)
+    reads a state the bench never made; a `hold` is played by the scenario's own handle for its target."""
+    held = {"request": {"kind": "feature", "story": True, "most_evidence": 1}}
+    rows = write_rows(
+        {"id": "Wd", "steps": [{"po": "Passe REQ-34 en must"}, {"decide": {}}, {"po": "Et encore ?"}]},
+        {"id": "Wh", "steps": [{"hold": {"target": "REQ-35"}}, {"po": "/organiser REQ-35"}]},
+        {
+            "id": "Wb",
+            "bind": {"REQ-35": held},
+            "steps": [{"hold": {"target": "REQ-35"}}, {"po": "/organiser REQ-35"}],
+        },
+    )
+    assert [(r.id, r.unplayed) for r in rows] == [
+        ("Wd#1", None),
+        ("Wd#2", "decide"),
+        ("Wh#1", "hold"),
+        ("Wb#1", None),
+    ]
+    assert rows[-1].bind == {"REQ_35": held}  # the scenario's handle replaces the file's, and needs no theme
+
+
+@pytest.mark.parametrize(
+    ("step", "error"),
+    [
+        ({"po": "Renomme REQ-99 en « X »", "selection": "REQ-99"}, "REQ-99 has no live handle"),
+        ({"po": "Fusionne", "expect_proposal": {"target": "REQ-34", "into": "REQ-98"}}, "REQ-98 has no live"),
+        ({"po": "Renomme REQ-34", "expect_proposal": {"target": "REQ-34", "titel": "X"}}, "titel"),
+    ],
+)
+def test_a_write_scenario_naming_an_object_with_no_handle_is_refused(
+    step: dict[str, Any], error: str
+) -> None:
+    with pytest.raises(SourceError, match=error):
+        write_rows({"id": "W", "steps": [step]})
+
+
+def test_the_real_scenarios_name_their_targets_by_handles_only() -> None:
+    raw = yaml.safe_load((EVALS / "writes.yaml").read_text(encoding="utf-8"))
+    assert set(raw["bind"]) == set(raw["start"])  # each alias of the scratch state has its live handle
+    rows = rows_of("writes")
+    assert len(rows) == 27 and all(r.writes and not r.tool_check for r in rows)
+    for r in rows:
+        assert not ID_LITERAL.search(r.question), r.id  # « REQ-34 », « la demande 34 »: bound, never literal
+        assert _ids_in(r.bind) == [], r.id
+    # the one message that reads a state only the PO's Apply makes (W26: the pin already held)
+    assert [(r.id, r.unplayed) for r in rows if r.unplayed] == [
+        ("W26-pin-refused-when-already-pinned#2", "decide")
+    ]
 
 
 def test_a_golden_file_names_itself_by_its_first_comment_line(tmp_path: Path) -> None:

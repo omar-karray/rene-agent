@@ -208,6 +208,7 @@ def preview_for(request: PreviewRequest) -> PreviewView:
         else []
     )
     return PreviewView(
+        request=request,
         lens=request.lens,
         horizon=HORIZON,
         cut_line_before=1,

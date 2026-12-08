@@ -16,7 +16,7 @@ guards are in `writes/proposal.py`.
 from pydantic import Field
 
 from app.assistant.refs import ObjectRef
-from app.assistant.tools.args import CompactArgs, RequestKey, ThemeKey
+from app.assistant.tools.args import CompactArgs, RequestKey, ThemeKey, request_field
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.writes.proposal import ORGANISE, REFUSED, card_data, check_named, port_for
@@ -35,12 +35,12 @@ class ProposeMergeArgs(CompactArgs):
 
 
 class ProposeMoveArgs(CompactArgs):
-    request: RequestKey = Field(description="la demande à déplacer, REQ-<n>")
+    request: RequestKey = request_field("la demande à déplacer, REQ-<n>")
     theme: ThemeKey = Field(description="le thème où elle va, TH-<n>")
 
 
 class ProposeDeleteArgs(CompactArgs):
-    request: RequestKey = Field(description="la demande qui n'en est pas une, REQ-<n>")
+    request: RequestKey = request_field("la demande qui n'en est pas une, REQ-<n>")
 
 
 async def _propose(env: ToolEnv, args: OperationArgs, operation: str, named: list[ObjectRef]) -> ToolResult:

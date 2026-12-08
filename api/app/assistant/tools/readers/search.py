@@ -60,8 +60,8 @@ class SearchArgs(CompactArgs):
     query: str = Field(min_length=1, max_length=200, description="les mots du sujet, en français")
     scope: Scope = Field(
         description="feedback (par le sens), request, theme, backlog (Plane), wiki (le wiki interne de "
-        "Cadenza : produit, offres, OKR, modules), docs (la documentation de René, la tienne : app, console, "
-        "méthode)"
+        "Cadenza : produit, offres, OKR, modules ; « le wiki »), docs (la documentation de René, la tienne : "
+        "app, console, méthode ; « ta doc »)"
     )
     theme: ThemeKey | None = Field(None, description="feedback : seulement ce thème, clé TH-<n>")
     segment: Segment | None = Field(None, description="feedback : seulement ce segment")

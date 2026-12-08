@@ -120,8 +120,9 @@ def test_a_set_whose_every_question_writes_needs_the_opt_in(tmp_path: Path) -> N
 
 
 def two_versions(directory: Path) -> tuple[str, str]:
-    v1 = resolve_sources(REPO, directory, facts(), "questions", T0)[0].set
-    v2 = resolve_sources(REPO, directory, facts(), "questions", T0.replace(minute=5))[0].set
+    v1 = resolve_sources(REPO, directory, facts(), "questions", T0)[0].qs.set
+    reset = facts(stories=())  # the state moved: a second version
+    v2 = resolve_sources(REPO, directory, reset, "questions", T0.replace(minute=5))[0].qs.set
     return v1, v2
 
 
@@ -187,6 +188,8 @@ def test_resolve_then_run_launches_waits_and_prints_the_score_and_the_bundle(
 ) -> None:
     assert cli.main(["resolve", "--source", "questions"], client=bench.client) == 0
     assert "questions v1:" in capsys.readouterr().err
+    assert cli.main(["resolve", "--source", "questions"], client=bench.client) == 0
+    assert "questions unchanged (v1)" in capsys.readouterr().err  # the same state: nothing written
 
     code = cli.main(["run", "--set", "questions", "--limit", "2", "--poll", "0.01"], client=bench.client)
     out = capsys.readouterr()

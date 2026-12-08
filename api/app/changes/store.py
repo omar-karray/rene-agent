@@ -121,6 +121,10 @@ class ChangeTx(Protocol):
         """The keep mark (`po_kept_at`), set once: a row already kept keeps its first mark."""
         ...
 
+    async def unkeep(self, target: Target) -> None:
+        """The keep mark lifted (the bench's tidy-up, `Changes.withdraw_thread`); none on a row gone."""
+        ...
+
     async def set_theme(self, request_id: int, theme_id: int | None) -> None:
         """A theme deleted since (by a reset) leaves the request unthemed."""
         ...
@@ -128,6 +132,12 @@ class ChangeTx(Protocol):
     async def set_needs(self, need_ids: Collection[int], request_id: int | None, excluded: bool) -> None: ...
 
     async def delete_request(self, request_id: int) -> None: ...
+
+    async def reserve_request_id(self) -> int:
+        """A request id never given before, for a request proposed before it exists (P7's `create`): the
+        table's own sequence, so a run's next request never takes it. An id never used is a gap, nothing
+        else."""
+        ...
 
     async def insert_request(self, row: RequestRow) -> None:
         """The row back with its id; a theme deleted since leaves it unthemed."""
@@ -169,6 +179,10 @@ class ChangeTx(Protocol):
 
     async def entries_of(self, target: Target) -> list[EntryRow]:
         """Every entry that names the target, newest first."""
+        ...
+
+    async def entries_in(self, thread_id: str) -> list[EntryRow]:
+        """The entries a thread's proposals wrote, newest first (an undo is logged with no thread)."""
         ...
 
     async def undoers(self, entry_ids: Collection[int]) -> dict[int, int]:
@@ -344,6 +358,12 @@ class SqlChangeTx:
             .values({columns.kept.key: func.now()})
         )
 
+    async def unkeep(self, target: Target) -> None:
+        columns = COLUMNS[target.type]
+        await self._session.execute(
+            update(columns.table).where(columns.id == target.id).values({columns.kept.key: None})
+        )
+
     async def set_theme(self, request_id: int, theme_id: int | None) -> None:
         await self._touch([request_id])
         if theme_id is not None:
@@ -371,6 +391,13 @@ class SqlChangeTx:
     async def delete_request(self, request_id: int) -> None:
         await self._touch([request_id])
         await self._session.execute(delete(CustomerRequest).where(CustomerRequest.id == request_id))
+
+    async def reserve_request_id(self) -> int:
+        reserved = await self._session.scalar(
+            select(func.nextval(func.pg_get_serial_sequence("request", "id")))
+        )
+        assert reserved is not None
+        return int(reserved)
 
     async def insert_request(self, row: RequestRow) -> None:
         await self._session.execute(
@@ -491,6 +518,10 @@ class SqlChangeTx:
         query = (
             select(ChangeLog).where(ChangeLog.targets.contains([target.key])).order_by(ChangeLog.id.desc())
         )
+        return [_entry(row) for row in await self._session.scalars(query)]
+
+    async def entries_in(self, thread_id: str) -> list[EntryRow]:
+        query = select(ChangeLog).where(ChangeLog.thread_id == thread_id).order_by(ChangeLog.id.desc())
         return [_entry(row) for row in await self._session.scalars(query)]
 
     async def undoers(self, entry_ids: Collection[int]) -> dict[int, int]:

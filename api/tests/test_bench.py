@@ -50,13 +50,30 @@ from app.bench.model import (
     threads_of,
 )
 from app.bench.report import ERASED, NO_RUN, RUN_GONE, as_markdown, build
-from app.bench.routes import get_bench_runner, get_bench_store, get_bench_turns, get_run_reader
-from app.bench.runner import Asked, BenchRunner, Conversation, Job, Ports, TurnRefused, lane_of
+from app.bench.routes import (
+    _jobs,
+    get_bench_runner,
+    get_bench_store,
+    get_bench_turns,
+    get_bench_withdraw,
+    get_run_reader,
+)
+from app.bench.runner import (
+    WRITES_LANE,
+    Asked,
+    BenchRunner,
+    Conversation,
+    Job,
+    Ports,
+    TurnRefused,
+    Withdraw,
+    lane_of,
+)
 from app.bench.store import CallRecord, RunCalls, answers_query
 from app.bench.turns import message_of
 from app.console_reset import DELETED, KEPT_ROWS, READING_ROWS
 from app.core.llm import LLMRouter
-from app.db.models import Base, BenchAnswer, BenchMode, BenchSlot, BenchStatus, BenchVerdict
+from app.db.models import Base, BenchAnswer, BenchErrorKind, BenchMode, BenchSlot, BenchStatus, BenchVerdict
 from app.llm_routes import get_llm_router
 from app.main import app
 from app.questiongen.routes import get_sets_dir
@@ -256,7 +273,13 @@ class MemoryBench:
             and (a.question_id, a.slot) not in pending
         ]
         for a in orphans:
-            self.answers_[a.id] = a.model_copy(update={"status": BenchStatus.FAILED, "error": error})
+            self.answers_[a.id] = a.model_copy(
+                update={
+                    "status": BenchStatus.FAILED,
+                    "error": error,
+                    "error_kind": BenchErrorKind.INTERRUPTED,
+                }
+            )
         return len(orphans)
 
     async def calls(self, run_ids: Iterable[int]) -> tuple[dict[int, RunCalls], dict[str, str]]:
@@ -374,6 +397,15 @@ class FakeTurns:
     def stop(self, thread_id: str) -> None:
         self.stopped.append(thread_id)
         self._stops[thread_id].set()
+
+
+def recorder(into: list[str]) -> Withdraw:
+    """The bench's tidy-up, recorded: the threads taken back, in order."""
+
+    async def withdraw(thread_id: str) -> None:
+        into.append(thread_id)
+
+    return withdraw
 
 
 def job(qid: str, slot: BenchSlot, choice: ModelChoice, session_id: int = 1) -> Job:
@@ -595,6 +627,7 @@ def bench_client(
         or question_set(question("q01", "Combien de retours au thème 72 ?"), question("q02", "Et le 73 ?")),
     )
     store, runner, fake = MemoryBench(), BenchRunner(), turns or FakeTurns()
+    withdrawn: list[str] = []
     scripted = Chat().model
     app.dependency_overrides.update(
         {
@@ -602,6 +635,7 @@ def bench_client(
             get_bench_store: lambda: store,
             get_bench_runner: lambda: runner,
             get_bench_turns: lambda: fake,
+            get_bench_withdraw: lambda: recorder(withdrawn),
             get_llm_router: lambda: LLMRouter(BENCH_ENV, models={"local": scripted, "mistral": scripted}),
         }
     )
@@ -723,6 +757,7 @@ def test_a_running_answer_no_turn_follows_is_written_failed_when_read(bench: Ben
     )
     latest = bench.detail(sid)["questions"][0]["chats"]["a"]["latest"]
     assert (latest["status"], latest["error"]) == ("failed", INTERRUPTED)
+    assert latest["error_kind"] == "interrupted"  # not answered (ADR-096): the API stopped, not the model
 
 
 def test_a_model_that_cannot_answer_is_refused_before_anything_is_queued(bench: Bench) -> None:
@@ -889,6 +924,7 @@ def test_a_bench_question_is_a_real_turn_of_a_fresh_console_thread(tmp_path: Pat
                 get_bench_store: lambda: store,
                 get_bench_runner: lambda: runner,
                 get_run_reader: lambda: RunsOf(chat.runs),
+                get_bench_withdraw: lambda: recorder([]),
             }
         )
         bench = Bench(client, store, FakeTurns(), runner)
@@ -1137,6 +1173,59 @@ def test_a_conversation_never_runs_two_turns_at_once_even_when_its_model_changes
     assert [r.turn for r in rows_of(store)] == [1, 2, 3]
 
 
+def test_each_thread_is_taken_back_once_its_last_turn_in_the_lane_ends() -> None:
+    """ADR-100: asked alone, each thread is taken back after its turn; a scenario's thread once, after its
+    last step, never between its steps (a later step reads what the « oui » before it applied)."""
+    a, withdrawn = Conversation(), []
+
+    async def scenario() -> MemoryBench:
+        runner, store = BenchRunner(), MemoryBench()
+        steps = [in_conversation(q, A, LOCAL, a) for q in ("w01", "w02", "w03")]
+        runner.enqueue(
+            [job("q01", B, LOCAL), *steps, job("q02", B, LOCAL)],
+            Ports(store, FakeTurns(), recorder(withdrawn)),
+        )
+        await runner.idle()
+        return store
+
+    store = asyncio.run(scenario())
+    by_question = {r.question_id: r.thread_id for r in store.answers_.values()}
+    assert withdrawn == [by_question["q01"], a.thread_id, by_question["q02"]]
+
+
+def test_a_stopped_scenario_s_thread_is_taken_back_after_its_running_turn() -> None:
+    a, withdrawn = Conversation(), []
+
+    async def scenario() -> None:
+        runner, turns = BenchRunner(), FakeTurns(delay=5)
+        steps = [in_conversation(q, A, LOCAL, a) for q in ("w01", "w02", "w03")]
+        runner.enqueue(steps, Ports(MemoryBench(), turns, recorder(withdrawn)))
+        await turns.until_started(1)
+        runner.stop(1)
+        await runner.idle()
+
+    asyncio.run(scenario())
+    assert withdrawn == [a.thread_id]
+
+
+def test_a_failed_take_back_is_logged_and_the_lane_goes_on() -> None:
+    async def broken(thread_id: str) -> None:
+        raise RuntimeError("database down")
+
+    store = asyncio.run(
+        _run_all_with([job(q, A, LOCAL) for q in ("q01", "q02")], Ports(MemoryBench(), FakeTurns(), broken))
+    )
+    assert sorted(r.status for r in store.answers_.values()) == [BenchStatus.DONE, BenchStatus.DONE]
+
+
+async def _run_all_with(jobs: list[Job], ports: Ports) -> MemoryBench:
+    runner = BenchRunner()
+    runner.enqueue(jobs, ports)
+    await runner.idle()
+    assert isinstance(ports.store, MemoryBench)
+    return ports.store
+
+
 def test_a_conversation_turn_is_filled_from_its_own_entries_only() -> None:
     entries = answered_entries("Premier.", turn=1) + answered_entries("Second.", turn=2)[:2]  # no answer yet
     second = filled(TurnEnd(reason="answered", entries=entries), 2)
@@ -1198,9 +1287,9 @@ def test_launch_all_with_one_model_and_two_tool_sets_names_the_session_by_both(b
     latest = {s: detail["questions"][0]["chats"][s]["latest"] for s in "ab"}
     assert {s: (a["toolset"], a["toolset_revision"]) for s, a in latest.items()} == {
         "a": ("v1", "v1.0"),
-        "b": ("v2", "v2.3"),
+        "b": ("v2", "v2.6"),
     }
-    assert detail["session"]["name"] == "A mistral-medium-test · v1.0 · B mistral-medium-test · v2.3"
+    assert detail["session"]["name"] == "A mistral-medium-test · v1.0 · B mistral-medium-test · v2.6"
     bad = {"a": {**medium, "tools": "nine"}}
     assert _ask_all(bench, sid, bad, "alone").status_code == 422
 
@@ -1320,6 +1409,7 @@ def test_a_conversation_asks_its_questions_as_turns_of_one_real_thread(tmp_path:
                 get_bench_store: lambda: store,
                 get_bench_runner: lambda: runner,
                 get_run_reader: lambda: RunsOf(chat.runs),
+                get_bench_withdraw: lambda: recorder([]),
             }
         )
         bench = Bench(client, store, FakeTurns(), runner)
@@ -1410,12 +1500,63 @@ def test_a_fresh_question_opens_a_new_thread_in_a_conversation_run_and_the_other
         assert (rows["q01"].turn, rows["q02"].turn) == (1, 2)
         assert rows["q01"].thread_id == rows["q02"].thread_id
         assert rows["q03"].thread_id != rows["q01"].thread_id  # never the previous question's thread
-        assert (rows["q03"].turn, rows["q03"].mode) == (1, BenchMode.ALONE)
+        assert (rows["q03"].turn, rows["q03"].mode) == (1, BenchMode.CONVERSATION)  # a new conversation
         # and asked again by hand in conversation mode, it still opens its own thread
         assert _ask(bench, sid, "q03", "a", "conversation").status_code == 202
         bench.settle(sid)
         again = rows_of(bench.store, A)[-1]
         assert again.turn == 1 and again.thread_id not in {r.thread_id for r in rows.values()}
+
+
+def test_a_scenario_s_steps_stay_in_the_thread_its_fresh_first_step_opened(tmp_path: Path) -> None:
+    """Writes W18 to W20 (session 134): `/organiser REQ-35` opened its thread, the next step went back to the
+    chat's main conversation and the skill was gone. A question that follows a fresh one continues its
+    thread; one that does not is asked where the questions before the fresh one were (ADR-100)."""
+    lead = question("q01", "Parle-moi du thème 72.")
+    start = question("q02", "/organiser REQ-35").model_copy(update={"fresh": True})
+    step = question("q03", "C'est le même besoin que REQ-34").model_copy(update={"follows": "q02"})
+    after = question("q04", "Et ses retours ?")
+    for bench in bench_client(tmp_path, qs=question_set(lead, start, step, after)):
+        sid = bench.session()
+        assert _ask_all(bench, sid, {"a": {"provider": "local"}}).status_code == 202
+        bench.settle(sid)
+        rows = {r.question_id: r for r in rows_of(bench.store, A)}
+        assert rows["q03"].thread_id == rows["q02"].thread_id and rows["q03"].turn == 2
+        assert rows["q02"].thread_id != rows["q01"].thread_id
+        assert rows["q04"].thread_id == rows["q01"].thread_id and rows["q04"].turn == 2
+
+
+def test_a_writes_launch_on_two_chats_runs_each_scenario_whole_in_one_lane() -> None:
+    """ADR-100: René A's scenario runs, and is taken back, before René B's starts on the same rows; the
+    questions that write share one lane, so a local turn and a Mistral turn never run at once."""
+    w1 = question("w1", "/organiser REQ-35").model_copy(update={"fresh": True, "writes": True})
+    w2 = question("w2", "oui").model_copy(update={"follows": "w1", "writes": True})
+    w3 = question("w3", "/organiser REQ-36").model_copy(update={"fresh": True, "writes": True})
+    w4 = question("w4", "oui").model_copy(update={"follows": "w3", "writes": True})
+    turns, withdrawn = FakeTurns(delay=0.01), []
+
+    async def scenario() -> list[Job]:
+        runner, store = BenchRunner(), MemoryBench()
+        chats = {A: LOCAL, B: MISTRAL}
+        jobs = await _jobs(store, runner, 1, [w1, w2, w3, w4], chats, CONVERSATION)
+        runner.enqueue(jobs, Ports(store, turns, recorder(withdrawn)))
+        await runner.idle()
+        return jobs
+
+    jobs = asyncio.run(scenario())
+    assert [(j.question_id, j.slot) for j in jobs] == [
+        ("w1", A), ("w2", A), ("w1", B), ("w2", B), ("w3", A), ("w4", A), ("w3", B), ("w4", B)
+    ]  # fmt: skip
+    assert {j.lane for j in jobs} == {WRITES_LANE} and turns.peak_total == 1
+    assert len(withdrawn) == 4  # each scenario's thread in each chat, as it ends
+
+
+def test_a_launch_that_does_not_write_keeps_a_lane_per_provider() -> None:
+    q1, q2 = question("q01", "Combien ?"), question("q02", "Et le 73 ?")
+    jobs = asyncio.run(_jobs(MemoryBench(), BenchRunner(), 1, [q1, q2], {A: LOCAL, B: MISTRAL}, CONVERSATION))
+    assert [(j.question_id, j.slot, j.lane) for j in jobs] == [
+        ("q01", A, None), ("q01", B, None), ("q02", A, None), ("q02", B, None)
+    ]  # fmt: skip
 
 
 def test_a_question_asked_from_a_screen_is_sent_with_its_page_and_selection(tmp_path: Path) -> None:

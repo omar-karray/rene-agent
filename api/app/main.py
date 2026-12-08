@@ -20,6 +20,7 @@ from fastapi.responses import StreamingResponse
 from app import __version__
 from app.activity.scope import current_user
 from app.activity_routes import router as activity_router
+from app.analysis.guided.routes import router as guided_router
 from app.analysis_routes import router as analysis_router
 from app.assistant.routes import router as assistant_router
 from app.backlog_routes import router as backlog_router
@@ -128,6 +129,7 @@ app.include_router(llm_router)
 app.include_router(storage_router)
 app.include_router(system_router)
 app.include_router(analysis_router)
+app.include_router(guided_router)  # « Analyser avec René »: the guided analysis, the Flux panel's (P7)
 app.include_router(console_graphs_router)
 app.include_router(console_models_router)  # one model per graph (ADR-062)
 app.include_router(console_providers_router)  # each provider's .env keys, read-only, and a test (ADR-078)

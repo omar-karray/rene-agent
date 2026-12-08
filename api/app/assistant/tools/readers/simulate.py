@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import Field
 
 from app.assistant.refs import ObjectRef
-from app.assistant.tools.args import CompactArgs, RequestKey
+from app.assistant.tools.args import CompactArgs, RequestKey, request_field
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.objects import CATEGORY_LABEL, plan_or_refusal, unknown_lens
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
@@ -37,7 +37,7 @@ NOTHING_MOVES = "ce changement ne déplace aucune demande dans le plan"
 
 
 class HypotheticalChange(CompactArgs):
-    request: RequestKey = Field(description="la demande, REQ-<n>")
+    request: RequestKey = request_field("la demande, REQ-<n>")
     impact_level: ImpactLevel | None = Field(None, description="un autre niveau d'Impact")
     effort_points: float | None = Field(None, gt=0, le=100, description="un autre Effort, en points")
     moscow: MoSCoW | None = Field(None, description="un autre plafond MoSCoW")

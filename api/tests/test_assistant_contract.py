@@ -49,7 +49,7 @@ from app.assistant.memory.budget import ContextBudget
 from app.assistant.memory.focus import EMPTY, MAX_WORKING_SET, Card, Focus, FollowUp, render_focus
 from app.assistant.memory.history import HISTORY_EXCHANGES
 from app.assistant.refs import MAX_PREFETCH, Known, ObjectRef, RecordType, writes_external
-from app.assistant.skills.registry import SKILLS, catalogue
+from app.assistant.skills.registry import SKILLS, active_text, catalogue
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import ChatProposals
 from app.assistant.tools.ports import AccountActivity, CustomerAccount
@@ -290,7 +290,7 @@ def prompts_contract(toolset: ToolSet) -> dict[str, Any]:
             activite=NOTHING,
         ),
         "nudge": NUDGE.render_user(lecteurs=toolset.readers()),
-        "answer_system": ANSWER.render_system(demo_now=day),
+        "answer_system": ANSWER.render_system(demo_now=day, competence_active=active_text(None)),
         "answer_user": ANSWER.render_user(
             question="Quels retours sur le Gantt ?",
             donnees='<donnees_outil nom="x">\n{}\n</donnees_outil>',
@@ -303,6 +303,8 @@ def prompts_contract(toolset: ToolSet) -> dict[str, Any]:
         "skills": {
             name: {
                 "system": system_text(DEMO_NOW, toolset, skill),
+                # ADR-099: the answer call reads the skill's method too
+                "answer_system": ANSWER.render_system(demo_now=day, competence_active=active_text(skill)),
                 "nudge": NUDGE.render_user(lecteurs=toolset.readers(toolset.bound(True, skill.tools))),
             }
             for name, skill in SKILLS.items()

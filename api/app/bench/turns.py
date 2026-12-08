@@ -22,11 +22,11 @@ from app.assistant.graph.state import AssistantContext, PageContext
 from app.assistant.hub import AssistantHub
 from app.assistant.routes import Message, NewThreadBody, create_thread, start_turn
 from app.assistant.threads import ThreadStore, thread_runs
-from app.bench.model import ModelChoice, RunRecord, TurnEnd, TurnReason, next_turn
+from app.bench.model import ModelChoice, RunRecord, TurnEnd, TurnReason, kind_of_cause, next_turn
 from app.bench.recording import ThreadRead, ThreadRun
 from app.bench.runner import Asked, TurnRefused
 from app.core.llm import LLMRouter
-from app.db.models import Run
+from app.db.models import BenchErrorKind, Run
 
 LOST = "the turn's events were lost (the API restarted?)"
 GONE = "the conversation's thread is gone (deleted from René's history): start a new conversation"
@@ -74,7 +74,11 @@ class LiveTurns:
         self, text: str, context: PageContext | None, choice: ModelChoice, thread_id: str | None
     ) -> Asked:
         """The turn's place is read from the thread's checkpoint: the record matches the thread even when the
-        PO also wrote in it from René's history."""
+        PO also wrote in it from René's history. Our own refusal of the chosen model (not configured, not
+        allowed, masking off) is René's failure (ADR-096), told before a thread is opened; any other refusal
+        (the thread gone or busy, the run row not opened) is the bench's: `interrupted`."""
+        if (why := self.llm.refusal(choice.provider, choice.model)) is not None:
+            raise TurnRefused(f"the chosen model cannot answer: {why}", BenchErrorKind.RENE)
         if thread_id is None:
             thread_id = (
                 await create_thread(self.hub, self.threads, NewThreadBody(origin="console"))
@@ -99,20 +103,24 @@ class LiveTurns:
 
     async def wait(self, asked: Asked) -> TurnEnd:
         """Follows the turn's events to `done` (the chat's own stream, from its first event), then reads the
-        thread back from its checkpoint and the run from its row."""
+        thread back from its checkpoint and the run from its row. A failure's kind is whom its `error` event
+        blames (`cause`, ADR-096); a stream that ended without `done` lost the turn: `interrupted`."""
         reason: TurnReason | None = None
         error: str | None = None
+        kind: BenchErrorKind | None = None
         async for event in self.hub.subscribe(asked.thread_id):
             if event is None:  # a heartbeat
                 continue
             if event["type"] == "error":
                 error = str(event.get("detail") or "") or None
+                kind = kind_of_cause(event.get("cause"))
             elif event["type"] == "done":
                 reason = event["reason"]
         if reason is None:  # the stream ended without `done`: this process no longer holds the turn
-            reason, error = "failed", LOST
+            reason, error, kind = "failed", LOST, BenchErrorKind.INTERRUPTED
         entries = await read_entries(self.ctx.checkpointer, asked.thread_id)
-        return TurnEnd(reason=reason, error=error, entries=entries, run=await self.runs.run(asked.run_id))
+        run = await self.runs.run(asked.run_id)
+        return TurnEnd(reason=reason, error=error, error_kind=kind, entries=entries, run=run)
 
     def stop(self, thread_id: str) -> None:
         self.hub.stop(thread_id)

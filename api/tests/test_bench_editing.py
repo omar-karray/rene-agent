@@ -138,7 +138,7 @@ def test_a_question_another_follows_or_the_last_one_cannot_be_removed() -> None:
 
 def test_the_lead_s_sets_refuse_every_edit(tmp_path: Path) -> None:
     golden = two().model_copy(update={"provider": GOLDEN_PROVIDER})
-    (resolved,) = resolve_sources(REPO, tmp_path, facts(), "questions", T0)
+    resolved = resolve_sources(REPO, tmp_path, facts(), "questions", T0)[0].qs
     for qs, why in ((golden, "golden set: read-only"), (resolved, "version 1 of questions, resolved")):
         for change in (
             lambda s: edit_question(s, "q01", QuestionEdit(text="?")),
@@ -159,9 +159,9 @@ class Busy(GraphRunner):
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[tuple[TestClient, Path, dict[str, Any]]]:
     async def read() -> Facts:
-        return facts()
+        return knobs["state"]  # type: ignore[no-any-return]
 
-    knobs: dict[str, Any] = {"runners": []}
+    knobs: dict[str, Any] = {"runners": [], "state": facts()}
     write_set(tmp_path, two())
     app.dependency_overrides.update(
         {
@@ -181,14 +181,22 @@ def client(tmp_path: Path) -> Iterator[tuple[TestClient, Path, dict[str, Any]]]:
 def test_resolve_writes_each_source_s_next_version_and_the_list_shows_the_latest(
     client: tuple[TestClient, Path, dict[str, Any]],
 ) -> None:
-    http, directory, _ = client
+    http, directory, knobs = client
     first = http.post("/console/question-sets/resolve", json={"source": "questions"})
     assert first.status_code == 201, first.text
     (made,) = first.json()
-    assert (made["source"], made["version"], made["supersedes"]) == ("questions", 1, None)
+    assert (made["source"], made["version"], made["supersedes"], made["unchanged"]) == (
+        "questions",
+        1,
+        None,
+        False,
+    )
     assert made["set"]["read_only"] and made["set"]["questions"] + len(made["dropped"]) == 38
+    same = http.post("/console/question-sets/resolve", json={"source": "questions"}).json()[0]
+    assert (same["unchanged"], same["version"], same["set"]["set"]) == (True, 1, made["set"]["set"])
+    knobs["state"] = facts(runs={"analyze": 91, "prioritize": 47}, stories=())  # a reset: no story left
     again = http.post("/console/question-sets/resolve", json={"source": "questions"}).json()[0]
-    assert (again["version"], again["supersedes"]) == (2, made["set"]["set"])
+    assert (again["version"], again["supersedes"], again["unchanged"]) == (2, made["set"]["set"], False)
 
     listed = {s["set"]: s for s in http.get("/console/question-sets/sets").json()}
     assert listed[made["set"]["set"]]["superseded"] and not listed[again["set"]["set"]]["superseded"]

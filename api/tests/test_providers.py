@@ -177,7 +177,8 @@ LIVE_ENV = {
     "LMSTUDIO_API_KEY": "tok-local-SECRET",
     "LMSTUDIO_MODEL": CHAT,
     "MISTRAL_API_KEY": "mist-SECRET-key",
-    "MISTRAL_MODELS": "mistral-medium-2604,mistral-small-2603",
+    "MISTRAL_MODELS": "mistral-medium-2604",
+    "MISTRAL_LAB_MODELS": "mistral-small-2603",  # the lab's only (TC.30)
     "EMBEDDINGS_API_KEY": "embed-SECRET",
 }
 
@@ -219,8 +220,9 @@ def test_the_panel_says_which_keys_are_set_never_their_values(panel: Any) -> Non
         True,
         "https://api.mistral.ai/v1",
     )
-    assert mistral["models"] == ["mistral-medium-2604", "mistral-small-2603"]
-    assert {k["name"]: k["set"] for k in mistral["keys"]}["MISTRAL_API_KEY"] is True
+    assert (mistral["models"], mistral["lab_models"]) == (["mistral-medium-2604"], ["mistral-small-2603"])
+    mistral_keys = {k["name"]: k["set"] for k in mistral["keys"]}
+    assert mistral_keys["MISTRAL_API_KEY"] is True and mistral_keys["MISTRAL_LAB_MODELS"] is True
     assert mistral["refusal"] is None and mistral["configured"]
     embeddings = body["embeddings"]
     assert (embeddings["backend"], embeddings["model"], embeddings["server"]) == ("server", EMBED, "local")
@@ -248,7 +250,7 @@ def test_the_check_lists_what_the_server_serves_and_the_embedding_model(panel: A
     assert (body["id"], body["status"], body["detail"]) == ("local", "ok", "")
     assert body["latency_ms"] is not None
     assert body["served"] == sorted([EMBED, CHAT, "other"])
-    assert body["models"] == [{"model": CHAT, "default": True, "served": True}]
+    assert body["models"] == [{"model": CHAT, "default": True, "lab": False, "served": True}]
     assert body["embeddings"] == {
         "model": EMBED, "server": "local", "status": "ok", "latency_ms": body["latency_ms"], "detail": "",
         "served": True,
@@ -262,9 +264,9 @@ def test_the_check_says_which_allowed_model_is_missing(panel: Any) -> None:
     body = client.post("/console/providers/mistral/check").json()
 
     assert (body["status"], body["embeddings"]) == ("ok", None)
-    assert body["models"] == [
-        {"model": "mistral-medium-2604", "default": True, "served": True},
-        {"model": "mistral-small-2603", "default": False, "served": False},
+    assert body["models"] == [  # the product's, then the lab's (TC.30)
+        {"model": "mistral-medium-2604", "default": True, "lab": False, "served": True},
+        {"model": "mistral-small-2603", "default": False, "lab": True, "served": False},
     ]
 
 

@@ -45,11 +45,13 @@ class RunStore(Protocol):
 
 
 class SqlRunStore:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], graph: str = RUN_GRAPH) -> None:
+        """`graph`: the name its `run` rows carry (`analyze`, or the guided analysis's own)."""
         self._sessions = sessions
+        self._graph = graph
 
     async def start_run(self, provider: str, model: str) -> int:
-        return await runs.start_run(self._sessions, RUN_GRAPH, provider, model)
+        return await runs.start_run(self._sessions, self._graph, provider, model)
 
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
         await runs.finish_run(self._sessions, run_id, stats)

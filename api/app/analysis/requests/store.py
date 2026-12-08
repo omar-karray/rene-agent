@@ -4,8 +4,9 @@
 
 Reads: the **open** needs (a vector, no request, not set aside by the PO (« Pas une demande », ADR-065), and a
 grounding resolution that asks for something to build or fix: `vocabulary.REQUESTABLE`; a need not grounded
-yet waits), each with what its feedback adds (flag,
-account, Plane comment id); and the saved requests with their needs' vectors. Writes, in one transaction:
+yet waits), each with what its feedback adds (flag, account, Plane comment id), all of them or only some, by
+id or by feedback (`place.py`, the guided analysis); and the saved requests with their needs' vectors.
+Writes, in one transaction:
 the new requests (centroid, kind, backlog check), each need's `request_id`, the backlog checks of saved
 requests that had none, the centroids of the requests that grew, and the `evidence` rows of every request
 touched, derived from its needs (`evidence.derived_evidence`). The last two are module functions the PO's
@@ -16,7 +17,7 @@ what is read and what the update requires), so a re-run with nothing new groups,
 """
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -68,9 +69,12 @@ class SavedRequest:
 
 
 class RequestStore(Protocol):
-    async def open_needs(self) -> list[OpenNeed]:
+    async def open_needs(
+        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = ()
+    ) -> list[OpenNeed]:
         """Needs with a vector, no request, not set aside by the PO, and a requestable resolution, by id
-        (flagged ones included: code places them)."""
+        (flagged ones included: code places them). `ids`, `feedback_ids`: only these needs, only the needs of
+        these feedback (the guided analysis places one feedback at a time, ADR-065); empty: no such filter."""
         ...
 
     async def saved_requests(self) -> list[SavedRequest]:
@@ -121,7 +125,9 @@ class SqlRequestStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def open_needs(self) -> list[OpenNeed]:
+    async def open_needs(
+        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = ()
+    ) -> list[OpenNeed]:
         query = (
             select(
                 FeedbackNeed.id,
@@ -146,6 +152,10 @@ class SqlRequestStore:
             )
             .order_by(FeedbackNeed.id)
         )
+        if ids:
+            query = query.where(FeedbackNeed.id.in_(sorted(ids)))
+        if feedback_ids:
+            query = query.where(FeedbackNeed.feedback_id.in_(sorted(feedback_ids)))
         async with self._sessions() as session:
             rows = (await session.execute(query)).tuples().all()
         return [

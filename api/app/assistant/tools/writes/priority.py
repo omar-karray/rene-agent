@@ -23,7 +23,7 @@ import re
 from pydantic import Field
 
 from app.assistant.refs import ObjectRef
-from app.assistant.tools.args import CompactArgs, RequestKey
+from app.assistant.tools.args import CompactArgs, RequestKey, request_field
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.objects import CATEGORY_LABEL, plan_or_refusal
 from app.assistant.tools.readers.simulate import preview_data
@@ -58,7 +58,7 @@ def asks_to_reprioritize(text: str) -> bool:
 
 
 class ProposePriorityArgs(CompactArgs):
-    request: RequestKey = Field(description="la demande, REQ-<n>")
+    request: RequestKey = request_field("la demande, REQ-<n>")
     impact_level: ImpactLevel | None = Field(None, description="le niveau d'Impact proposé")
     effort_points: float | None = Field(None, gt=0, le=100, description="l'Effort proposé, en points")
     moscow: MoSCoW | None = Field(None, description="le plafond MoSCoW proposé")

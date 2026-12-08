@@ -26,6 +26,7 @@ from app.assistant.graph.state import AssistantContext, PageContext
 from app.assistant.memory.budget import ContextBudget, estimate_tokens
 from app.assistant.memory.results import ABRIDGED_NOTE
 from app.assistant.refs import ObjectRef
+from app.assistant.skills.registry import SKILLS, active_text
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.knowledge import keys_in_sections
 from app.assistant.tools.readers.objects import fetch_object
@@ -311,8 +312,11 @@ def test_a_search_s_section_cites_what_exists_and_never_offers_a_missing_key() -
 def test_no_prompt_and_no_tool_spec_a_model_reads_holds_a_realistic_key() -> None:
     blocks = {"question": "q", "contexte": "c", "focus": "f", "activite": "a"}
     read = {
-        "assistant_answer": ANSWER.render_system(demo_now="2026-12-04")
-        + ANSWER.render_user(donnees="d", **blocks),
+        f"assistant_answer ({skill.name if skill else 'aucune'})": ANSWER.render_system(
+            demo_now="2026-12-04", competence_active=active_text(skill)
+        )
+        + ANSWER.render_user(donnees="d", **blocks)
+        for skill in (None, *SKILLS.values())
     }
     for toolset in (V1, V2):
         read[f"assistant_nudge ({toolset.name})"] = NUDGE.render_user(lecteurs=toolset.readers())

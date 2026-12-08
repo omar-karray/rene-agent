@@ -24,7 +24,9 @@ several objects the PO named in the same turn.
 - « à l'écran », « la sélection », « affiché » point at the screen;
 - a possessive (« ses clients », « son thème ») points, the same order, at the object on screen, else the
   subject, unless the PO named an object;
-- « les autres », « le reste » are the working set without the subject.
+- « les autres », « le reste » are the working set without the subject;
+- « l'autre » (ADR-099), when the PO named nothing, is the one object of the working set (or the screen)
+  besides the subject; with none or several, code asks which (`FollowUp.which_other`), naming them.
 
 The screen's selection is a hint, never the subject by itself: the web sends it until the PO dismisses it,
 and code reads it when the PO points at it. `prepare` reads what a follow-up points at with `get_object`,
@@ -143,9 +145,12 @@ NO_FOCUS = Focus()  # nothing named yet: a new thread, or a focus the PO emptied
 class FollowUp:
     """What the PO's pointing words resolved to, by code, for this turn."""
 
-    refs: tuple[ObjectRef, ...] = ()  # what « celui-ci », « ce retour », « ses … » point at
+    refs: tuple[ObjectRef, ...] = ()  # what « celui-ci », « ce retour », « ses … », « l'autre » point at
     others: tuple[ObjectRef, ...] = ()  # « les autres »
     words: tuple[str, ...] = ()  # the PO's words that pointed at `refs` (folded)
+    # « l'autre » that names no single object (none, or several in the working set): code asks which, with
+    # these candidates (empty: nothing in the conversation to choose from). None: nothing to ask.
+    which_other: tuple[ObjectRef, ...] | None = None
 
 
 def start_turn(focus: Focus, *, named: Sequence[ObjectRef]) -> Focus:
@@ -202,6 +207,12 @@ _PRONOUN = re.compile(r"\b(celui|celle)[-\s]ci\b")
 _SCREEN = re.compile(r"\ba\s+l'?\s*ecran\b|\bselection(?:nee?s?)?\b|\baffiche(?:e|s|es)?\b")
 _POSSESSIVE = re.compile(r"\b(?:ses|son|sa)\s+\w+")
 _OTHERS = re.compile(r"\bles\s+autres\b|\ble\s+reste\b|\bles\s+suivant(?:e)?s\b")
+# « l'autre » (« et pour l'autre ? », « l'autre demande »), one object; never « l'un et l'autre », nor an
+# idiom (« l'autre jour », « de l'autre côté »). Folded, apostrophes plain.
+_OTHER = re.compile(r"(?<!\bl'un\s(?:et|ou|ni)\s)\bl'\s*autre\b(?:\s+(\w+))?")
+_NOT_AN_OBJECT = frozenset(
+    {"jour", "jours", "fois", "semaine", "mois", "an", "annee", "matin", "soir", "cote", "part", "bout"}
+)
 
 
 def _gendered(word: str) -> frozenset[ObjectType]:
@@ -249,10 +260,42 @@ def follow_up(question: str, focus: Focus, screen: ObjectRef | None, named: Sequ
     elif not named and (possessive := _POSSESSIVE.search(text)) and (owner := screen or focus.primary):
         refs.append(owner)
         words.append(possessive.group(0))
+    which_other: tuple[ObjectRef, ...] | None = None
+    if not named and not refs and (other := _the_other(text)) is not None:
+        said, types = other
+        candidates = tuple(
+            dict.fromkeys(
+                r
+                for r in (*focus.others(), *([screen] if screen is not None else []))
+                if r != focus.primary and r.type in types
+            )
+        )
+        if len(candidates) == 1:
+            refs.append(candidates[0])
+            words.append(said)
+        else:
+            which_other = candidates[:MAX_OTHER_CANDIDATES]
     others: tuple[ObjectRef, ...] = ()
     if _OTHERS.search(text):
         others = tuple(r for r in focus.others() if r not in named and r not in refs)
-    return FollowUp(refs=tuple(refs), others=others, words=tuple(words))
+    return FollowUp(refs=tuple(refs), others=others, words=tuple(words), which_other=which_other)
+
+
+MAX_OTHER_CANDIDATES = 5  # the candidates code's question names for « l'autre »
+TYPOGRAPHIC_APOSTROPHE = chr(0x2019)  # the curly apostrophe of « l'autre » a phone keyboard types
+
+
+def _the_other(text: str) -> tuple[str, frozenset[ObjectType]] | None:
+    """« l'autre » in the folded message, with the types its noun allows (« l'autre demande »: a request;
+    no noun: any type); None when it is absent or an idiom (« l'autre jour »)."""
+    found = _OTHER.search(text.replace(TYPOGRAPHIC_APOSTROPHE, "'"))
+    if found is None:
+        return None
+    noun = found.group(1)
+    if noun in _NOT_AN_OBJECT:
+        return None
+    typed = next((types for pattern, types in _NOUN_TYPES if noun and re.fullmatch(pattern, noun)), None)
+    return ("l'autre" if typed is None else f"l'autre {noun}"), typed or ALL_TYPES
 
 
 # ── Cards: from the data a tool returned ────────────────────────────────────────────────────────────

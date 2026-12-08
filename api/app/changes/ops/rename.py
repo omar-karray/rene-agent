@@ -98,6 +98,10 @@ class Rename(Defaults):
     def edited(self, args: RenameArgs, title: str) -> RenameArgs:
         return args.model_copy(update={"title": title})
 
+    def edit_naming(self, args: RenameArgs, expected: dict[str, Any]) -> Naming:
+        """The target's two texts when René proposed (P3's `expected`)."""
+        return Naming.of(expected[Target.parse(args.target).key])
+
     def detail(self, before: dict[str, Any], after: dict[str, Any], *, undo: bool) -> ChangeDetail:
         (key, was), *_ = before.items()
         return ChangeDetail(before=Naming.of(was).shown, after=Naming.of(after[key]).shown)

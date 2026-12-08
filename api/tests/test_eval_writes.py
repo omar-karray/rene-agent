@@ -1,13 +1,15 @@
 """The « Write invariants » scenarios (`evals/assistant/writes.yaml`, ASSISTANT_V2_PLAN §7, ADR-063, ADR-065),
 replayed offline through the real service.
 
-No live runner plays them against René (the golden bench measures whether the model picks the right tool;
-live runs are the owner's call). Here the file is loaded against its schema, its references are checked (keys,
-proposal and entry numbers, refusal reasons), and every expected end state is checked against the rules
+Live, the bench asks their PO messages only, on the objects their aliases' handles bind
+(`app.bench.sources`, ADR-094; the owner's call, writes on). Here the file is loaded against its schema, its
+references are checked (keys, proposal and entry numbers, refusal reasons), and every expected end state is
+checked against the rules
 themselves: the steps code performs (decisions, renames, merges, moves, « Pas une demande », undos, reruns,
 resets, a typed « oui ») run on the real `Changes` service over the in-memory store, and the proposals René is
 expected to make are written as his tool would. A scenario whose end state the rules contradict fails here,
-before anyone runs it live.
+before anyone runs it live. The replay seeds the scratch state (`start`, each alias with its title); the
+aliases' live handles (`bind`) are the bench's, read here only to check each alias has one.
 """
 
 import asyncio
@@ -179,9 +181,13 @@ class End(_Strict):
     proposals: dict[int, ProposalStatus]
 
 
+Handle = dict[str, dict[str, Any]]  # the live bench's (`app.bench.sources`), ignored by this replay
+
+
 class Scenario(_Strict):
     id: str
     about: str
+    bind: dict[str, Handle] = {}  # the scenario's own live handles, over the file's
     steps: list[Step] = Field(min_length=1)
     end: End
 
@@ -189,7 +195,8 @@ class Scenario(_Strict):
 class WriteSet(_Strict):
     version: Literal[1]
     layer: Literal["write_invariants"]
-    start: dict[str, str]
+    start: dict[str, str]  # the scratch state this replay seeds: each alias with its title
+    bind: dict[str, Handle]  # each alias's live handle
     scenarios: list[Scenario] = Field(min_length=1)
 
 
@@ -205,7 +212,9 @@ def test_the_file_holds_unique_scenarios_on_known_targets() -> None:
     assert len(ids) == len(set(ids))
     for key in SET.start:
         Target.parse(key)
+    assert set(SET.bind) == set(SET.start)  # each alias also binds live
     for scenario in SET.scenarios:
+        assert set(scenario.bind) <= set(SET.start), scenario.id
         named = [s.rename.target for s in scenario.steps if isinstance(s, Rename)]
         named += [s.rerun.target for s in scenario.steps if isinstance(s, Rerun)]
         for po in [s for s in scenario.steps if isinstance(s, Po) and s.expect_proposal]:

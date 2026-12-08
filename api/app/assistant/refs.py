@@ -354,3 +354,20 @@ def ask_which(ambiguous: Sequence[Sequence[ObjectRef]]) -> str:
         return f"Le numéro {group[0].id} désigne plusieurs objets : {_choices(group)} ? {ASK_KEY}"
     lines = [f"- {group[0].id} : {_choices(group)} ?" for group in ambiguous]
     return "\n".join(["Ces numéros désignent plusieurs objets :", *lines, ASK_KEY])
+
+
+NO_OTHER = (
+    "De quel autre objet parlez-vous ? Rien dans notre conversation ne le désigne encore : écrivez sa clé ou "
+    "sélectionnez-le à l'écran."
+)
+
+
+def ask_other(candidates: Sequence[ObjectRef]) -> str:
+    """The question code asks when « l'autre » names no single object (ADR-099): the candidates by key, or,
+    with none, how to name it. No model call."""
+    if not candidates:
+        return NO_OTHER
+    if len(candidates) == 1:  # the caller resolves a single candidate; kept total for a direct call
+        (only,) = candidates
+        return f"Vous parlez de [{only}]({only}) ({KINDS[only.type].article} {KINDS[only.type].label}) ?"
+    return f"Lequel de ces objets voulez-vous dire : {_choices(candidates)} ? {ASK_KEY}"

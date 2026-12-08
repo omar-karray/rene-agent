@@ -127,6 +127,11 @@ class MemoryTx:
         if found is not None and found.po_kept_at is None:
             found.po_kept_at = self.t.now()
 
+    async def unkeep(self, target: Target) -> None:
+        found = self._stored(target.id) if target.type == "request" else self._theme(target.id)
+        if found is not None:
+            found.po_kept_at = None
+
     async def set_theme(self, request_id: int, theme_id: int | None) -> None:
         if theme_id is None or self._theme(theme_id) is None:
             self._themes.theme_of.pop(request_id, None)
@@ -156,6 +161,9 @@ class MemoryTx:
 
     async def set_priority(self, request_id: int, override: Override) -> None:
         self.t.overrides[request_id] = override
+
+    async def reserve_request_id(self) -> int:
+        return self._requests.next_id()
 
     async def insert_request(self, row: RequestRow) -> None:
         match = None if row.backlog_match is None else BacklogMatch.model_validate(row.backlog_match)
@@ -245,6 +253,9 @@ class MemoryTx:
 
     async def entries_of(self, target: Target) -> list[EntryRow]:
         return sorted((e for e in self.t.entries.values() if target.key in e.targets), key=lambda e: -e.id)
+
+    async def entries_in(self, thread_id: str) -> list[EntryRow]:
+        return sorted((e for e in self.t.entries.values() if e.thread_id == thread_id), key=lambda e: -e.id)
 
     async def undoers(self, entry_ids: Collection[int]) -> dict[int, int]:
         return {e.undoes_id: e.id for e in self.t.entries.values() if e.undoes_id in entry_ids}

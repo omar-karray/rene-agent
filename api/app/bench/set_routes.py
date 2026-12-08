@@ -5,8 +5,9 @@ copies the owner edits. Beside the generator's routes, under the same `/console/
   `focus.yaml`, `writes.yaml`) with their versions, oldest first: the latest is what the workbench opens.
 - `POST /console/question-sets/resolve {source?}` → 201: each source named (none: all; a key,
   `golden:ranking`; a kind, `golden`) resolved on the live state, read once, and written as its next version
-  (`resolve.py`). No model call. 409 while a pipeline run changes the state it would read; 422 for an unknown
-  source or a source file that does not parse (nothing written).
+  (`resolve.py`), or `unchanged` at its latest version when that already holds the same. No model call. 409
+  while a pipeline run changes the state it would read; 422 for an unknown source or a source file that does
+  not parse (nothing written).
 - `POST /console/question-sets/sets/{set}/duplicate` → 201: a copy of any set, the owner's to edit.
 - `PUT /console/question-sets/sets/{set}/questions/{question}/content {text, expected?}`: a question's words
   and expected facts.
@@ -147,6 +148,7 @@ class ResolvedSet(BaseModel):
     supersedes: str | None
     dropped: list[Dropped]  # the questions this state could not resolve, each with why
     shortfall: list[Shortfall]
+    unchanged: bool  # the latest version already held this resolution: nothing written, `set` is that version
 
 
 @router.post("/resolve", status_code=201)
@@ -161,20 +163,20 @@ async def resolve(
     if running := busy_graph(runners):
         raise HTTPException(status_code=409, detail=f"a {running} run changes the state: resolve after it")
     try:
-        written = resolve_sources(repo, directory, await read_facts(), body.source, datetime.now(UTC))
+        resolved = resolve_sources(repo, directory, await read_facts(), body.source, datetime.now(UTC))
     except SourceError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     return [
         ResolvedSet(
-            set=summary(qs),
-            source=qs.source.key,
-            version=qs.source.version,
-            supersedes=qs.source.supersedes,
-            dropped=qs.dropped,
-            shortfall=qs.shortfall,
+            set=summary(r.qs),
+            source=r.key,
+            version=r.version,
+            supersedes=r.qs.source.supersedes if r.qs.source else None,
+            dropped=r.qs.dropped,
+            shortfall=r.qs.shortfall,
+            unchanged=r.unchanged,
         )
-        for qs in written
-        if qs.source is not None
+        for r in resolved
     ]
 
 

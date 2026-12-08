@@ -389,7 +389,9 @@ def test_the_skills_examples_are_invented_never_copied_from_the_seed_or_the_benc
         p.read_text(encoding="utf-8", errors="ignore")
         for folder in ("seed", "evals")
         for p in (ROOT / folder).rglob("*")
-        if p.is_file() and p.suffix in (".yaml", ".yml", ".json", ".md", ".jsonl")
+        if p.is_file()
+        and p.suffix in (".yaml", ".yml", ".json", ".md", ".jsonl")
+        and "runs" not in p.parts  # the bench's exports record the skill's text itself, never read as data
     )
     assert not [e for e in examples if e.strip() in corpus]
 
@@ -416,7 +418,7 @@ def test_a_command_starts_the_skill_binds_its_tools_and_the_next_turn_keeps_it()
     focus = asyncio.run(read_focus(chat.saver, THREAD))
     assert focus.skill == "point"
     assert [t["function"]["name"] for t in chat.model.tools[0]] == list(SKILLS["point"].tools)
-    assert "« Point du jour » (/point, version 1)" in chat.system_seen(0)
+    assert "« Point du jour » (/point, version 2)" in chat.system_seen(0)
     assert "la PO a lancé la compétence « Point du jour »" in chat.screen_seen(0)
     chat.ask("Et ensuite ?")
     assert [t["function"]["name"] for t in chat.model.tools[2]] == list(SKILLS["point"].tools)

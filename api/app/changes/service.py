@@ -6,7 +6,10 @@ Two ways in, the same rules:
   written), confirms, and `apply_now` applies it at once, actor `po`, via `screen`;
 - in the chat: René's tool writes a proposal and nothing else (`propose`, `propose_rename`); the `changes`
   graph waits at its `interrupt()`; the PO's decision (`POST /proposals/{id}/decision`, or a typed « oui »)
-  resumes it and `decide` applies it, actor `rene`, via `chat`. The model never applies anything.
+  resumes it and `decide` applies it, actor `rene`, via `chat`. The model never applies anything;
+- in the guided analysis (P7, `app/analysis/guided/`): each placement is a proposal too (`propose` for a
+  need into a saved request, `propose_new_request` for a request René wrote), decided on the Flux panel:
+  `decide` with actor `rene`, via `screen`.
 
 Each method is one transaction (`ChangeStore.transaction`):
 - the rows an operation reads are loaded under a row lock, with each need's request and each request's theme
@@ -16,7 +19,9 @@ Each method is one transaction (`ChangeStore.transaction`):
   locked, and `change_log.proposal_id` is unique). Rows that changed since the proposal make it `stale`;
 - `undo` applies an entry's inverse with no model call, once, while its rows are as it left them; it writes an
   entry of its own (`undoes_id`). Refused otherwise, with the reason (`UndoRefused`);
-- each entry records its activity event (`change.applied`, `change.undone`) in the same transaction (ADR-064).
+- each entry records its activity event (`change.applied`, `change.undone`) in the same transaction (ADR-064);
+- `withdraw_thread` takes back what a workbench thread wrote (ADR-100): its changes undone, its waiting
+  proposals closed, the keep marks it alone set lifted: the next scenario reads the data the first one read.
 
 `fate` tells what became of a request that no longer exists: merged into another (the latest merge not undone,
 followed to the request that exists now) or set aside (« Pas une demande »). Redirects are read from the log;
@@ -35,6 +40,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.changes.ops import operation
 from app.changes.ops.base import OperationArgs
+from app.changes.ops.create import CreateArgs
 from app.changes.ops.rename import RenameArgs
 from app.changes.store import (
     AlreadyLogged,
@@ -52,7 +58,6 @@ from app.domain.changes import (
     InsertRequest,
     Inverse,
     Keep,
-    Naming,
     OperationRefused,
     Refusal,
     SetNeeds,
@@ -60,6 +65,7 @@ from app.domain.changes import (
     SetPriority,
     SetTheme,
     Target,
+    TargetKeyError,
     TargetType,
     UndoRefusal,
     World,
@@ -69,8 +75,16 @@ from app.domain.changes import (
     undo_refusal,
 )
 from app.domain.changes import TargetNotFound as TargetNotFound  # René's tool reads it from here
-from app.domain.vocabulary import ActivityType, ChangeActor, ChangeOperation, ChangeVia, ProposalStatus
+from app.domain.vocabulary import (
+    ActivityType,
+    ChangeActor,
+    ChangeOperation,
+    ChangeVia,
+    NeedKind,
+    ProposalStatus,
+)
 
+THREAD_PROPOSALS = 500  # a bench thread's proposals, far more than a scenario writes
 PROPOSALS_SCANNED = 20  # a thread's recent proposals, looked at for one already waiting with the same content
 FATE_HOPS = 10  # merges followed at most, from a request to the one that holds its needs now
 
@@ -90,6 +104,18 @@ class UndoRefused(RuntimeError):
 
 
 # ── What the PO decides ─────────────────────────────────────────────────────────────────────────────
+
+
+class NewRequest(BaseModel):
+    """A request René wrote, to propose (`propose_new_request`): `ops/create.CreateArgs` but its id."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: NeedKind
+    title: str
+    description: str
+    needs: tuple[int, ...]
+    run: int | None = None
 
 
 class Decision(BaseModel):
@@ -172,6 +198,16 @@ class Preview(BaseModel):
     detail: ChangeDetail | None = None
     refused: Refusal | None = None
     reason: str | None = None  # the refusal in plain words (English, for the logs and the console)
+
+
+class Withdrawn(BaseModel):
+    """What `withdraw_thread` did, for the bench's log: entries undone (newest first), those it could not
+    undo and why, proposals closed, targets whose keep mark it lifted."""
+
+    undone: list[int]
+    refused: dict[int, UndoRefusal]
+    closed: list[int]
+    released: list[str]
 
 
 class Fate(BaseModel):
@@ -293,11 +329,59 @@ async def _execute(tx: ChangeTx, writes: Iterable[Write], refresh: Iterable[int]
     await tx.refresh(sorted(set(refresh)))
 
 
+async def _propose(
+    tx: ChangeTx, args: OperationArgs, thread_id: str | None, annex: Mapping[str, Any] | None
+) -> ProposalView:
+    """A proposal written `waiting`, or the same one still waiting in this thread (same targets, same
+    arguments, the rows unchanged)."""
+    op = operation(args.operation)
+    world = await _load(tx, op.reads(args), lock=False)
+    draft = op.proposal(args, world)
+    if annex is not None:
+        draft = replace(draft, diff={**draft.diff, "annex": dict(annex)})
+    for row in await tx.proposals_in(thread_id, PROPOSALS_SCANNED) if thread_id else []:
+        if row.status == "waiting" and (row.operation, row.targets, row.payload, row.expected) == (
+            op.name,
+            draft.targets,
+            draft.payload,
+            draft.expected,
+        ):
+            return proposal_view(row, None)
+    row = await tx.add_proposal(
+        NewProposal(
+            thread_id=thread_id,
+            operation=op.name,
+            targets=draft.targets,
+            payload=draft.payload,
+            expected=draft.expected,
+            diff=draft.diff,
+        )
+    )
+    return proposal_view(row, None)
+
+
 async def _log(tx: ChangeTx, new: NewEntry) -> EntryRow:
     """The entry, and its activity event in the same transaction."""
     entry = await tx.add_entry(new)
     await tx.record(change_event(entry))
     return entry
+
+
+async def _release(tx: ChangeTx, keys: Iterable[str]) -> list[str]:
+    """Lifts the keep mark from each target no change still standing names: every entry of it is an undo or
+    was undone. Keys that are not targets (a need's) are skipped."""
+    released = []
+    for key in sorted(keys):
+        try:
+            target = Target.parse(key)
+        except TargetKeyError:
+            continue
+        entries = await tx.entries_of(target)
+        undone = await tx.undoers([e.id for e in entries])
+        if all(e.undoes_id is not None or e.id in undone for e in entries):
+            await tx.unkeep(target)
+            released.append(key)
+    return released
 
 
 # ── The service ─────────────────────────────────────────────────────────────────────────────────────
@@ -356,31 +440,18 @@ class Changes:
         (same targets, same arguments, the rows unchanged) is returned rather than written twice. `annex`:
         what the caller computed beside the diff, kept with it (a reprioritize's moves). Raises
         `TargetNotFound`, `OperationRefused`, `TitleRefused`."""
-        op = operation(args.operation)
         async with self._store.transaction() as tx:
-            world = await _load(tx, op.reads(args), lock=False)
-            draft = op.proposal(args, world)
-            if annex is not None:
-                draft = replace(draft, diff={**draft.diff, "annex": dict(annex)})
-            for row in await tx.proposals_in(thread_id, PROPOSALS_SCANNED) if thread_id else []:
-                if row.status == "waiting" and (row.operation, row.targets, row.payload, row.expected) == (
-                    op.name,
-                    draft.targets,
-                    draft.payload,
-                    draft.expected,
-                ):
-                    return proposal_view(row, None)
-            row = await tx.add_proposal(
-                NewProposal(
-                    thread_id=thread_id,
-                    operation=op.name,
-                    targets=draft.targets,
-                    payload=draft.payload,
-                    expected=draft.expected,
-                    diff=draft.diff,
-                )
-            )
-            return proposal_view(row, None)
+            return await _propose(tx, args, thread_id, annex)
+
+    async def propose_new_request(
+        self, new: NewRequest, *, thread_id: str | None, annex: Mapping[str, Any] | None = None
+    ) -> ProposalView:
+        """A new request René wrote (the guided analysis, P7): its id reserved now, so the proposal and the
+        log name it before it exists, then proposed like any operation (`ops/create.py`). Raises
+        `TargetNotFound`, `OperationRefused` (`not_open`)."""
+        async with self._store.transaction() as tx:
+            args = CreateArgs(request=await tx.reserve_request_id(), **new.model_dump())
+            return await _propose(tx, args, thread_id, annex)
 
     async def propose_rename(self, target: Target, title: str, *, thread_id: str | None) -> ProposalView:
         """René's `propose_rename` tool."""
@@ -396,9 +467,9 @@ class Changes:
             raise ProposalNotFound(f"proposal {proposal_id} does not exist")
         if decision.title is not None and row.status == "waiting":
             op = operation(row.operation)
-            op.edited(op.args_of(row.payload, row.targets), decision.title)  # EditRefused: not a rename
-            target = _target(row.targets)
-            clean_title(decision.title, target, Naming.of(row.expected[target.key]))
+            args = op.args_of(row.payload, row.targets)
+            op.edited(args, decision.title)  # EditRefused: an operation with no title (only rename, create)
+            clean_title(decision.title, _target(row.targets), op.edit_naming(args, row.expected))
 
     async def decide(
         self, proposal_id: int, decision: Decision, *, actor: ChangeActor = "rene", via: ChangeVia = "chat"
@@ -416,9 +487,8 @@ class Changes:
                 op = operation(row.operation)
                 args = op.args_of(row.payload, row.targets)
                 if decision.title is not None:  # the PO's edit, checked against the card she saw
-                    target = _target(row.targets)
-                    title = clean_title(decision.title, target, Naming.of(row.expected[target.key]))
-                    args = op.edited(args, title)
+                    seen = op.edit_naming(args, row.expected)
+                    args = op.edited(args, clean_title(decision.title, _target(row.targets), seen))
                 world = await _load(tx, op.reads(args), lock=True)
                 if not op.is_current(row.expected, world):
                     return proposal_view(await tx.close_proposal(row.id, "stale"), None)
@@ -460,9 +530,11 @@ class Changes:
 
     # Undo, history, fate ───────────────────────────────────────────────────────────────────────────
 
-    async def undo(self, entry_id: int, *, via: ChangeVia = "screen") -> ChangeView:
+    async def undo(
+        self, entry_id: int, *, actor: ChangeActor = "po", via: ChangeVia = "screen"
+    ) -> ChangeView:
         """The PO's « Annuler »: the entry's inverse, applied by code, once, while its rows are as it left
-        them. Raises `UndoRefused` with the reason otherwise."""
+        them. Raises `UndoRefused` with the reason otherwise. `actor` `pipeline`: the bench's tidy-up."""
         try:
             async with self._store.transaction() as tx:
                 entry = await tx.entry(entry_id, lock=True)
@@ -479,7 +551,7 @@ class Changes:
                 undo = await _log(
                     tx,
                     NewEntry(
-                        actor="po",
+                        actor=actor,
                         via=via,
                         operation=entry.operation,
                         targets=entry.targets,
@@ -492,6 +564,35 @@ class Changes:
                 return change_view(undo, None, "not_undoable")
         except AlreadyLogged as e:  # undone by another process meanwhile
             raise UndoRefused("already_undone") from e
+
+    async def withdraw_thread(self, thread_id: str) -> Withdrawn:
+        """Takes back what a workbench thread wrote (ADR-100), so a scenario never leaves its changes to the
+        next: its entries undone newest first, each through `undo` (logged, actor `pipeline`, via `run`); its
+        waiting proposals closed `rejected` (nobody accepted them); then the keep mark lifted from each target
+        it touched that no change still standing names. The PO's own undo leaves the mark (`domain/changes`:
+        another change may rest on it); here every change of the target is read first. An entry that cannot be
+        undone (a later change rests on it) stays, with its reason."""
+        async with self._store.transaction() as tx:
+            entries = await tx.entries_in(thread_id)
+            done = await tx.undoers([e.id for e in entries])
+        undone: list[int] = []
+        refused: dict[int, UndoRefusal] = {}
+        for entry in entries:
+            if entry.id in done:
+                continue
+            try:
+                await self.undo(entry.id, actor="pipeline", via="run")
+                undone.append(entry.id)
+            except UndoRefused as e:
+                refused[entry.id] = e.reason
+        async with self._store.transaction() as tx:
+            waiting = [
+                p.id for p in await tx.proposals_in(thread_id, THREAD_PROPOSALS) if p.status == "waiting"
+            ]
+            for proposal_id in waiting:
+                await tx.close_proposal(proposal_id, "rejected")
+            released = await _release(tx, {key for e in entries if e.id not in refused for key in e.targets})
+        return Withdrawn(undone=undone, refused=refused, closed=waiting, released=released)
 
     async def _refusals(self, tx: ChangeTx, entries: list[EntryRow]) -> dict[int, UndoRefusal | None]:
         undone = await tx.undoers([e.id for e in entries])

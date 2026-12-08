@@ -93,6 +93,13 @@ DOCS_NOTE = (
     "viennent de get_object, get_ranking et get_bug_triage"
 )
 ENGLISH_NOTE = "sections en anglais : la documentation française n'est pas indexée"
+# A search by meaning always returns its nearest sections, even when none answers (ADR-099): the golden pass
+# saw both models cite neighbouring sections for a policy the wiki does not hold.
+RELEVANCE_NOTE = (
+    "les sections les plus proches par le sens, pas forcément celles qui répondent : cite une section "
+    "seulement pour ce qu'elle dit du sujet ; si aucune n'en traite, dis que {where} n'en parle pas et n'en "
+    "cite aucune"
+)
 ADDRESS_GONE = "[e-mail retiré]"
 _ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")  # « support@… »; a lone « @ » (mentions) stays
 SEED_KEY = re.compile(r"\bBL-(\d{1,9})\b")  # the seed's backlog key as our pages write it (« BL-30 »)
@@ -270,8 +277,10 @@ async def _search(
     data: dict[str, Any] = {"items": [{**row, "texte": text} for row, text in zip(rows, texts, strict=True)]}
     if not hits:
         data["note"] = NOTHING_FOUND.format(where=WHERE[source])
-    elif source == "docs":
-        data["note"] = DOCS_NOTE
+    else:
+        data["note_pertinence"] = RELEVANCE_NOTE.format(where=WHERE[source])
+        if source == "docs":
+            data["note"] = DOCS_NOTE
     if hits and hits[0].lang != FRENCH:
         data["langue"] = hits[0].lang
         data["note_langue"] = ENGLISH_NOTE

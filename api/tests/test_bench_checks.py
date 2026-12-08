@@ -23,8 +23,9 @@ from app.bench.score import (
     repeated,
     score_answer,
 )
+from app.db.models import BenchErrorKind
 from app.questiongen.store import FocusExpected, SetQuestion
-from tests.test_bench_score import answer, by_name, q
+from tests.test_bench_score import answer, by_name, failed, q
 
 REQ, THEME = "REQ-11", "TH-1"
 
@@ -222,3 +223,25 @@ def test_a_gate_with_nothing_to_judge_says_so() -> None:
     empty = {g.name: g for g in gates(chat_metrics([]))}
     assert empty["Tool choice, overall"].ok is None and empty["Tool choice, overall"].value == "n/a"
     assert empty["Identity: no wrong type, a question exactly when the number is ambiguous"].ok is None
+
+
+# ── Not answered (ADR-096): out of every denominator ────────────────────────────────────────────────
+
+
+def test_a_turn_not_answered_is_out_of_every_count_but_answered_s_total() -> None:
+    pairs = scored(4, 3)
+    lost = failed(BenchErrorKind.PROVIDER, answer_id=90).model_copy(update={"seconds": 0.2})
+    timed_out = failed(BenchErrorKind.TIMEOUT, answer_id=91).model_copy(update={"seconds": 120.0})
+    both = pairs + [(score_answer(q(), a), a) for a in (lost, timed_out)]
+    m, alone = chat_metrics(both), chat_metrics(pairs)
+    assert m.answered == (4, 6) and alone.answered == (4, 4)
+    assert m.answers == 4 and m.tool_choice == alone.tool_choice == (3, 4) and m.fallbacks == 0
+    assert m.seconds == alone.seconds  # a provider's 0.2 s refusal or a 120 s timeout is no latency of René's
+    assert (m.input_tokens, m.figures, m.cites) == (alone.input_tokens, alone.figures, alone.cites)
+    assert {g.name: g.value for g in gates(m)} == {g.name: g.value for g in gates(alone)}
+
+
+def test_rene_s_own_failure_counts_as_a_fallback_in_the_gate() -> None:
+    own = failed(BenchErrorKind.RENE, answer_id=90)
+    m = chat_metrics([*scored(4, 4), (score_answer(q(), own), own)])
+    assert m.answered == (5, 5) and m.fallbacks == 1 and m.tool_choice == (4, 4)

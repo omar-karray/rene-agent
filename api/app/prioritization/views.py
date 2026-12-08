@@ -260,6 +260,8 @@ class MoveView(BaseModel):
 
 
 class PreviewView(BaseModel):
+    # The what-if it answers, as asked: René's simulation in the chat opens on the screen with it (TU.12)
+    request: PreviewRequest
     lens: str | None
     horizon: HorizonView
     cut_line_before: int

@@ -191,6 +191,22 @@ async def test_a_preview_answers_the_moves_and_writes_nothing() -> None:
     assert (await ranking.preview(ctx, PreviewRequest())).moves == []
 
 
+async def test_a_preview_carries_the_what_if_it_answers() -> None:
+    """René's simulation opens on the screen with the very request he ran (TU.12, « Voir sur le plan »)."""
+    ctx = setup()
+    await run_prioritization(ctx)
+    asked = PreviewRequest(lens=None, horizon_sprints=2, changes=[ChangeInput(request_id=3, moscow="must")])
+    seen = await ranking.preview(ctx, asked)
+    assert seen.request == asked
+    assert seen.model_dump(mode="json")["request"]["changes"][0] == {
+        "request_id": 3,
+        "impact_level": None,
+        "effort_points": None,
+        "moscow": "must",
+        "sprint": None,
+    }
+
+
 async def test_a_horizon_alone_previews_the_moves_of_the_longer_or_shorter_span() -> None:
     ctx = setup()
     await run_prioritization(ctx)

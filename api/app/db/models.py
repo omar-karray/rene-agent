@@ -193,6 +193,7 @@ class ChangeOperation(StrEnum):
     PLACE = "place"
     REANALYSE = "reanalyse"
     REPRIORITIZE = "reprioritize"  # a PO override of a ranking (TV.1, `app/prioritization/overrides/`)
+    CREATE = "create"  # a new request René wrote in the guided analysis, the PO's to accept (P7, 0026)
 
 
 class ProposalStatus(StrEnum):
@@ -241,6 +242,19 @@ class BenchStatus(StrEnum):
     DONE = "done"
     FAILED = "failed"  # the turn ended on an error (`error` says which)
     STOPPED = "stopped"  # the PO stopped it
+
+
+class BenchErrorKind(StrEnum):
+    """Why a workbench turn ended with no answer (ADR-096), written when it ends, never guessed on read. All
+    but `rene` mean the turn never got its chance: « not answered », kept out of code's verdict counts."""
+
+    PROVIDER = "provider"  # the model's service failed or refused (an HTTP error, no connection, no credits)
+    TIMEOUT = "timeout"  # the model did not answer in time: a provider failure, counted apart
+    STOPPED = "stopped"  # the PO pressed Stop
+    INTERRUPTED = (
+        "interrupted"  # the bench could not run or follow the turn (the API restarted, a thread gone)
+    )
+    RENE = "rene"  # René's own failure (a bug, our own refusal, no answer): a fail, as any wrong answer
 
 
 class BenchVerdict(StrEnum):
@@ -801,6 +815,8 @@ class BenchAnswer(Base):
     input_tokens: Mapped[int | None]
     output_tokens: Mapped[int | None]
     error: Mapped[str | None] = mapped_column(Text)
+    # Why a failed or stopped turn has no answer (ADR-096); None while running or answered
+    error_kind: Mapped[BenchErrorKind | None] = mapped_column(choice(BenchErrorKind, "error_kind"))
     verdict: Mapped[BenchVerdict | None] = mapped_column(choice(BenchVerdict, "verdict"))
     comment: Mapped[str | None] = mapped_column(Text)
     asked_at: Mapped[datetime] = mapped_column(server_default=func.now())

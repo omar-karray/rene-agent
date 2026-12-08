@@ -285,8 +285,10 @@ def test_a_bare_number_is_settled_by_the_focus_before_the_whole_thread() -> None
 
 
 def test_a_question_code_asks_leaves_the_focus_as_it_was() -> None:
-    chat = FocusChat(STOP, answer_json("[Export Gantt PDF](REQ-11) est 1re."), data=Collide())
-    chat.ask("Où en est la demande 11 ?")
+    # a theme, not a request: a request's priority names the plan's cut-line neighbours (REQ-12 among them),
+    # and a number the thread has shown is settled without a question (ADR-099)
+    chat = FocusChat(STOP, answer_json("[Export Gantt en PDF](TH-1) monte."), data=Collide())
+    chat.ask("Où en est le thème 1 ?")
     before = chat.focus()
 
     chat.ask("c'est quoi le 12 ?")  # FB-12 or REQ-12, neither in the conversation: code asks

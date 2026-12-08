@@ -1,0 +1,65 @@
+"""The guided analysis's queue and what it keeps of each feedback, pure (no I/O, no model).
+
+- **The queue**: the feedback never read when the session starts, oldest first (by id: the order ingest saved
+  them). It is fixed for the session: a feedback that arrives meanwhile waits for the next session or the
+  automated run. A feedback whose reading the PO froze is not unread (`reading/store.py`), so never queued.
+- **The tally**: what the PO decided over the session, by outcome. Every decision counts once.
+- **The notes**: what a feedback leaves besides proposals, said to the PO rather than hidden: its reading
+  failed (it stays unread), nothing in it asks for a request (praise, a question the documentation answers),
+  it is flagged (a suspicious instruction: no model ever writes from its words, rule 11, so its needs that
+  join no saved request stay open, as the automated run leaves them), a request code completed after the
+  model's retry failed.
+"""
+
+from collections.abc import Mapping, Sequence
+from typing import Literal, get_args
+
+from pydantic import BaseModel
+
+from app.analysis.reading.select import UnreadFeedback
+from app.analysis.requests.place import Placement
+
+# What became of one proposal: applied as proposed, applied with the PO's own title, ignored, stale (the
+# analysis changed under it, nothing applied), or passed over with the rest of its feedback.
+Outcome = Literal["applied", "edited", "rejected", "stale", "skipped"]
+OUTCOMES: tuple[Outcome, ...] = get_args(Outcome)
+
+Note = Literal["read_failed", "nothing_to_place", "flagged", "flagged_only", "recovered"]
+NOTES: tuple[Note, ...] = get_args(Note)
+
+
+def queue_of(unread: Sequence[UnreadFeedback]) -> list[int]:
+    """The session's queue: the unread feedback's ids, oldest first, each once."""
+    return sorted({item.id for item in unread})
+
+
+class Progress(BaseModel):
+    total: int  # feedback queued when the session started
+    taken: int  # of them, taken so far (the current one included)
+    left: int  # not taken yet
+
+
+def progress(queue: Sequence[int], cursor: int) -> Progress:
+    taken = min(cursor, len(queue))
+    return Progress(total=len(queue), taken=taken, left=len(queue) - taken)
+
+
+def counted(tally: Mapping[str, int], outcome: Outcome, n: int = 1) -> dict[str, int]:
+    """The tally with `n` more of `outcome`; every outcome present, zero or more."""
+    return {o: tally.get(o, 0) + (n if o == outcome else 0) for o in OUTCOMES}
+
+
+def notes_of(placement: Placement, *, read_failed: bool, proposals: int) -> list[Note]:
+    """What the PO is told about a feedback besides its proposals, in a fixed order."""
+    notes: list[Note] = []
+    if read_failed:
+        notes.append("read_failed")
+    if any(n.suspicious for n in placement.needs):
+        notes.append("flagged")
+    if placement.writing.flagged_only:
+        notes.append("flagged_only")
+    if any(r.recovered for r in placement.writing.written):
+        notes.append("recovered")
+    if proposals == 0 and not read_failed and not placement.writing.flagged_only:
+        notes.append("nothing_to_place")
+    return notes

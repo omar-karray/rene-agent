@@ -16,9 +16,15 @@ conversations back from its answers: the conversation is the thread, its answers
 A session on a set taken from one of René's threads (TC.31, ADR-093) holds René A's answers from the start:
 the recording (`KeptAnswer`), written when the session opens, a turn each of the source thread.
 
+A turn that ends with no answer records why (`error_kind`, ADR-096), where its end is known: `filled` reads it
+from the turn's end (the `error` event's `cause`, which `failure.describe_failure` wrote; a stop), the runner
+for a turn it could not start or read back, the store for a turn the API lost. Only `rene` (René's own
+failure) is a fail of the turn; the others are « not answered »: the model never had its chance.
+
 What else the run row says of an answer (`RunFacts`: the prompt versions it sent, code's question back, the
-calls refused, the focus after the turn) is read from it like the tool set, never copied (TC.32): the score
-reads it, a session lists its prompt versions (rule 6: a prompt delta is read there).
+calls refused, the focus after the turn, each answer attempt refused) is read from it like the tool set, never
+copied (TC.32): the score reads it, a session lists its prompt versions (rule 6: a prompt delta is read
+there), and the answer's trace (`trace.py`, TC.34a) is computed from it with the tool chips.
 """
 
 from collections import Counter
@@ -28,11 +34,13 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
 
+from app.assistant.failure import FailureCause
 from app.assistant.graph.state import MAX_QUESTION_CHARS
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.sets.names import ToolSetChoice, stored_toolset
+from app.bench.trace import RunFacts, Trace, trace_of
 from app.core.llm import ModelProvider
-from app.db.models import BenchMode, BenchSlot, BenchStatus, BenchVerdict
+from app.db.models import BenchErrorKind, BenchMode, BenchSlot, BenchStatus, BenchVerdict
 
 SLOTS: tuple[BenchSlot, ...] = (BenchSlot.A, BenchSlot.B)
 TurnReason = Literal["answered", "stopped", "failed"]  # the chat's `done{reason}`
@@ -43,6 +51,18 @@ TOOLSET_SEP = " · "  # between a model and its tool set in a session's name
 INTERRUPTED = "interrupted: the API stopped during the turn"
 NO_ANSWER = "the turn ended without an answer"
 NOTE_CHARS = 4000
+# Whom a failed turn's `error` event blames (`failure.describe_failure`) → why the bench row has no answer
+KIND_OF_CAUSE: Mapping[FailureCause, BenchErrorKind] = {
+    "provider": BenchErrorKind.PROVIDER,
+    "timeout": BenchErrorKind.TIMEOUT,
+    "internal": BenchErrorKind.RENE,
+}
+
+
+def kind_of_cause(cause: object) -> BenchErrorKind:
+    """A failed turn's `error` event `cause` as the row's kind; an event that names none (an older process),
+    or one this version does not know, is René's: never blamed on the model."""
+    return next((k for c, k in KIND_OF_CAUSE.items() if c == cause), BenchErrorKind.RENE)
 
 
 class _Strict(BaseModel):
@@ -142,18 +162,6 @@ class NoteView(Notes):
     updated_at: datetime
 
 
-class RunFacts(BaseModel):
-    """What an answer's run row says beyond the answer's own row (`run.stats`, read joined): the prompt files
-    its model calls sent with their versions (rule 6, ADR-075), whether code asked the PO back (`clarified`,
-    ADR-060), the tool calls refused, René's focus after the turn (ADR-061: `primary`, `working_set`). Empty
-    when the run is gone, or older than the key."""
-
-    prompts: dict[str, str] = Field(default_factory=dict)
-    clarified: bool | None = None
-    invalid_calls: int | None = None
-    focus: dict[str, Any] | None = None
-
-
 class AnswerView(BaseModel):
     """One answer of René, as stored (`bench_answer`)."""
 
@@ -179,10 +187,19 @@ class AnswerView(BaseModel):
     verdict: BenchVerdict | None
     comment: str | None
     asked_at: datetime
+    # Why a failed or stopped turn has no answer (ADR-096); None while running or answered
+    error_kind: BenchErrorKind | None = None
     # Read from its run row (`run.stats.toolset`, ADR-073; an old name read as today's); None: it does not say
     toolset: StoredToolSet = None
     toolset_revision: str | None = None  # `run.stats.toolset_revision` (ADR-084); None: a run before it
     ran: RunFacts = Field(default_factory=RunFacts)  # the rest its run row says (TC.32)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def trace(self) -> Trace:
+        """What René did on his way to this answer and what code refused (TC.34a), read from its chips and
+        its run: computed on read, so a change of the grouping rereads every past answer."""
+        return trace_of(self.tools, self.ran, self.question, self.answer)
 
 
 class Judgement(_Strict):
@@ -207,6 +224,7 @@ class NewAnswer(BaseModel):
     run_id: int | None = None
     status: BenchStatus = BenchStatus.RUNNING
     error: str | None = None
+    error_kind: BenchErrorKind | None = None  # a refused turn's (ADR-096)
 
 
 class KeptAnswer(NewAnswer):
@@ -234,14 +252,15 @@ class AnswerFill(BaseModel):
     input_tokens: int | None = None
     output_tokens: int | None = None
     error: str | None = None
+    error_kind: BenchErrorKind | None = None  # why it has no answer (ADR-096)
     # The run's tool set and its revision: shown at once, never written to `bench_answer` (the store reads
     # them from the run row)
     toolset: StoredToolSet = None
     toolset_revision: str | None = None
 
     @classmethod
-    def failed(cls, error: str) -> "AnswerFill":
-        return cls(status=BenchStatus.FAILED, error=error[:500])
+    def failed(cls, error: str, kind: BenchErrorKind) -> "AnswerFill":
+        return cls(status=BenchStatus.FAILED, error=error[:500], error_kind=kind)
 
 
 # ── A finished turn → its answer ────────────────────────────────────────────────────────────────────
@@ -256,10 +275,14 @@ class RunRecord(BaseModel):
 
 
 class TurnEnd(BaseModel):
-    """How a turn ended (`done{reason}`, the `error` event's detail), what its thread holds, and its run."""
+    """How a turn ended (`done{reason}`, the `error` event's detail and whom it blames), what its thread
+    holds, and its run."""
 
     reason: TurnReason
     error: str | None = None
+    # A failed turn's kind: the `error` event's `cause` (`kind_of_cause`), or the bench's own (it lost the
+    # turn's events); None: nothing said whom to blame (René's, as `filled` reads it)
+    error_kind: BenchErrorKind | None = None
     entries: list[dict[str, Any]] = Field(default_factory=list)
     run: RunRecord | None = None
 
@@ -281,7 +304,8 @@ def filled(end: TurnEnd, turn: int) -> AnswerFill:
     """The row of a finished turn (`turn`: its place in its thread): the answer and its typed refs, the tool
     chips, the tokens the turn reported, the run's time and model, all read from that turn's entries only (a
     conversation's thread holds the earlier ones too). A stop keeps the tools that ran; a failure keeps its
-    reason."""
+    reason and whom it blames (`error_kind`, ADR-096): a stop is `stopped`, a failure the kind its end
+    carries, a turn that ended with neither an answer nor a kind René's."""
     entries = [e for e in end.entries if e.get("turn", 0) == turn]
     answer = next((e for e in reversed(entries) if e.get("kind") == "answer"), None)
     run = end.run or RunRecord(provider=None, model=None)
@@ -297,9 +321,12 @@ def filled(end: TurnEnd, turn: int) -> AnswerFill:
         seconds=seconds if isinstance(seconds, int | float) else None,
     )
     if end.reason == "stopped":
-        return ran.model_copy(update={"status": BenchStatus.STOPPED, "error": STOPPED})
+        return ran.model_copy(
+            update={"status": BenchStatus.STOPPED, "error": STOPPED, "error_kind": BenchErrorKind.STOPPED}
+        )
     if end.reason == "failed" or answer is None:
-        return ran.model_copy(update={"error": (end.error or NO_ANSWER)[:500]})
+        kind = (end.error_kind if end.reason == "failed" else None) or BenchErrorKind.RENE
+        return ran.model_copy(update={"error": (end.error or NO_ANSWER)[:500], "error_kind": kind})
     usage = answer.get("usage") or {}
     return ran.model_copy(
         update={

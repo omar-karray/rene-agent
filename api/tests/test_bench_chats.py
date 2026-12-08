@@ -91,6 +91,19 @@ def test_the_menu_offers_every_model_once_and_keeps_a_choice_no_longer_listed() 
     assert run(f"m.modelOptions({js(PROVIDERS)}, {js(gone)})")[-1] == gone
 
 
+def test_the_menu_offers_the_labs_models_after_the_products() -> None:
+    """TC.30: small left the product (`models`) for the lab (`lab_models`); the workbench is the lab."""
+    lab = [
+        PROVIDERS[0],
+        {**PROVIDERS[1], "models": ["mistral-medium-2604"], "lab_models": ["mistral-small-2603"]},
+    ]
+    assert run(f"m.modelOptions({js(lab)}, null)") == [
+        LOCAL,
+        {"provider": "mistral", "model": None, "tools": None},
+        SMALL,
+    ]
+
+
 @pytest.mark.parametrize(
     ("choice", "value"),
     [(None, ""), (LOCAL, "local:"), (SMALL, "mistral:mistral-small-2603")],

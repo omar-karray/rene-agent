@@ -8,9 +8,10 @@ An operation is one module of `app/changes/ops/` holding one `Operation` object:
 - `change(args, world)`: the checks, the writes, what the log keeps and the inverse (`domain.changes.
   ChangeDraft`); raises `TargetNotFound`, `OperationRefused` or `TitleRefused`;
 - `detail(before, after, undo)`: what a history line or a card shows of an entry;
-- `args_of`, `proposal`, `is_current`, `edited`, `undo_log`: a stored proposal's arguments, René's proposal
-  and its staleness, the PO's « Modifier », and what an undo logs; the defaults below fit every operation but
-  rename, which keeps P3's shapes.
+- `args_of`, `proposal`, `is_current`, `edited`, `edit_naming`, `undo_log`: a stored proposal's arguments,
+  René's proposal and its staleness, the PO's « Modifier » and the texts it replaces, and what an undo logs;
+  the defaults below fit every operation but rename, which keeps P3's shapes, and create (P7), whose title the
+  PO may edit too.
 
 Adding an operation is one module and one line in `ops/__init__.py`.
 """
@@ -19,7 +20,7 @@ from typing import Any, ClassVar, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
-from app.domain.changes import ChangeDetail, ChangeDraft, ProposalDraft, World
+from app.domain.changes import ChangeDetail, ChangeDraft, Naming, ProposalDraft, World
 from app.domain.vocabulary import ChangeOperation
 
 
@@ -55,6 +56,11 @@ class Operation(Protocol):
     def is_current(self, expected: dict[str, Any], world: World) -> bool: ...
 
     def edited(self, args: Any, title: str) -> Any: ...
+
+    def edit_naming(self, args: Any, expected: dict[str, Any]) -> Naming:
+        """The texts « Modifier » replaces, as the card showed them: the PO's title is checked against
+        them (`domain.changes.clean_title`)."""
+        ...
 
     def undo_log(
         self, before: dict[str, Any], after: dict[str, Any], world: World
@@ -102,6 +108,9 @@ class Defaults:
         return facts_of(world) == expected
 
     def edited(self, args: Any, title: str) -> Any:
+        raise EditRefused(f"{self.name} has no title to edit")
+
+    def edit_naming(self, args: Any, expected: dict[str, Any]) -> Naming:
         raise EditRefused(f"{self.name} has no title to edit")
 
     def undo_log(

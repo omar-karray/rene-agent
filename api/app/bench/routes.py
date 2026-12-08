@@ -33,6 +33,12 @@
   calls (`cli.py`), so a run from the terminal is a session here.
 - `GET /console/bench/history?set_id=`: the sessions of the set and of every other version of its source,
   newest first, each with its set, version, models, prompt versions (rule 6) and code's totals per chat.
+- `GET /console/bench/results?sessions=<id,id,…>`: one bench pass across sets, model against model (ADR-096,
+  `results.py`): the sessions given, or by default the latest session of each golden area set of its latest
+  version; grouped by the model that answered, per area and layer, why it missed, speed and cost, the gates
+  on the whole pass, completeness, and the trend over the golden source's versions. 404 for an unknown
+  session, 422 for a list that is not ids. Rows a stopped API left `running` in the sessions read are written
+  `failed` (`interrupted`) first.
 - `POST /console/bench/thread-sets {thread_id}` → 201: one of René's threads as a question set (TC.31,
   ADR-093, `recording.py`): the PO's messages in order, René's recorded answers, provider `thread`; no model
   call. 404 for an unknown thread, 409 while a turn of it runs, 422 for a thread with no message of the PO or
@@ -45,12 +51,15 @@ only.
 
 **A question that writes** (`writes`: a draft, a proposal; TC.32) is asked only while `ASSISTANT_WRITES` is
 on: one by hand (`ask`), or every one with the launch's opt-in (`writes: true`); otherwise « launch all »
-skips them and says how many (`skipped`), and a set of nothing else is refused (409) with why.
+skips them and says how many (`skipped`), and a set of nothing else is refused (409) with why. What a
+thread applied is taken back when it ends (`runner.py`, ADR-100): the next scenario reads the data the first
+one read.
 
 The turns run in this API process (`runner.py`): a closed tab never stops a « launch all ».
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -63,7 +72,7 @@ from app.assistant.dependencies import Ctx, Threads
 from app.assistant.graph.state import PageContext
 from app.assistant.hub import Hub
 from app.assistant.refs import RefError, parse_ref
-from app.bench.golden import GOLDEN, read_rules
+from app.bench.golden import GOLDEN, GoldenRule, read_rules
 from app.bench.model import (
     INTERRUPTED,
     SLOTS,
@@ -93,16 +102,20 @@ from app.bench.recording import (
     valid_thread_id,
 )
 from app.bench.report import as_markdown, build
-from app.bench.resolve import Lineages, lineages
-from app.bench.runner import BenchRunner, Conversation, Job, Ports, Turns, lane_of
+from app.bench.resolve import Lineages, lineages, version_of
+from app.bench.results import Results, Selection, SessionInput, SessionRef, area_of, results, trend
+from app.bench.runner import WRITES_LANE, BenchRunner, Conversation, Job, Ports, Turns, Withdraw, lane_of
 from app.bench.score import UNRECORDED_TOOLSET, Comparison, SessionScore, Tally, compare, score_session
+from app.bench.sources import GOLDEN_PREFIX
 from app.bench.store import BenchStore, FlaggedTexts, SqlBenchStore, SqlFlaggedTexts
 from app.bench.turns import LiveThreads, LiveTurns, RunReader, SqlRunReader
+from app.changes.service import Changes
+from app.changes.store import SqlChangeStore
 from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.db.models import BenchMode, BenchSlot
 from app.db.session import get_sessionmaker
-from app.llm_routes import get_llm_router
+from app.llm_routes import get_lab_router
 from app.questiongen.graph import state_read
 from app.questiongen.routes import FactsReader, get_facts_reader, get_sets_dir
 from app.questiongen.store import (
@@ -152,11 +165,25 @@ def get_flagged_texts() -> FlaggedTexts:
 def get_bench_turns(
     hub: Hub,
     ctx: Ctx,
-    llm: Annotated[LLMRouter, Depends(get_llm_router)],
+    llm: Annotated[LLMRouter, Depends(get_lab_router)],
     threads: Threads,
     runs: Annotated[RunReader, Depends(get_run_reader)],
 ) -> Turns:
-    return LiveTurns(hub=hub, ctx=ctx, llm=llm, threads=threads, runs=runs)
+    # A lab job (TC.30): its turns run on the lab's router, which may also choose the lab's models
+    return LiveTurns(hub=hub, ctx=replace(ctx, router=llm), llm=llm, threads=threads, runs=runs)
+
+
+def get_bench_withdraw() -> Withdraw:
+    """Takes a bench thread back when it ends (ADR-100, `runner`): its changes undone, proposals closed."""
+    return Changes(SqlChangeStore(get_sessionmaker())).withdraw_thread
+
+
+def get_bench_ports(
+    store: Annotated[BenchStore, Depends(get_bench_store)],
+    turns: Annotated[Turns, Depends(get_bench_turns)],
+    withdraw: Annotated[Withdraw, Depends(get_bench_withdraw)],
+) -> Ports:
+    return Ports(store, turns, withdraw)
 
 
 def get_thread_reader(hub: Hub, ctx: Ctx, threads: Threads) -> ThreadReader:
@@ -166,8 +193,8 @@ def get_thread_reader(hub: Hub, ctx: Ctx, threads: Threads) -> ThreadReader:
 Store = Annotated[BenchStore, Depends(get_bench_store)]
 Runner = Annotated[BenchRunner, Depends(get_bench_runner)]
 DirDep = Annotated[Path, Depends(get_sets_dir)]
-LLM = Annotated[LLMRouter, Depends(get_llm_router)]
-TurnsDep = Annotated[Turns, Depends(get_bench_turns)]
+LLM = Annotated[LLMRouter, Depends(get_lab_router)]
+PortsDep = Annotated[Ports, Depends(get_bench_ports)]
 GoldenDep = Annotated[Path, Depends(get_golden_dir)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 FlaggedDep = Annotated[FlaggedTexts, Depends(get_flagged_texts)]
@@ -417,11 +444,21 @@ def _context_of(q: SetQuestion) -> PageContext | None:
     return q.screen()
 
 
-def _conversation_of(q: SetQuestion, current: Conversation | None) -> Conversation | None:
-    """Where a question goes in a conversation run: the chat's current conversation, except a `fresh` one,
-    asked alone in a fresh thread, as the first turn of a new conversation (lane E4, ADR-079: « et pour
-    l'autre ? » asked after four turns on a request had a subject, so it could not test that René asks)."""
-    return None if q.fresh else current
+def _conversation_of(
+    q: SetQuestion, current: Conversation | None, opened: Mapping[str, Conversation]
+) -> Conversation | None:
+    """Where a question goes in a conversation run. A `fresh` one opens a new conversation, its own thread
+    (lane E4, ADR-079: « et pour l'autre ? » asked after four turns on a request had a subject, so it could
+    not test that René asks). A question that `follows` one asked in the same launch continues the
+    conversation that one ran in (`opened`), so a scenario's steps stay in the thread its first step opened:
+    a skill a command starts keeps its next steps (writes W18 to W20 ran outside `/organiser`, session 134,
+    ADR-100). Any other goes to the chat's current conversation, so the questions after a fresh one that do
+    not follow it are asked where they were before it."""
+    if q.fresh:
+        return Conversation()
+    if q.follows is not None and q.follows in opened:
+        return opened[q.follows]
+    return current
 
 
 def _check_recording(qs: QuestionSet, slots: Iterable[BenchSlot], mode: BenchMode) -> None:
@@ -448,21 +485,46 @@ def _check_models(llm: LLMRouter, choices: list[ModelChoice]) -> None:
 
 
 async def _conversations(
-    store: BenchStore, runner: BenchRunner, session_id: int, chats: dict[BenchSlot, ModelChoice]
+    store: BenchStore,
+    runner: BenchRunner,
+    session_id: int,
+    chats: dict[BenchSlot, ModelChoice],
+    shared: bool,
 ) -> dict[BenchSlot, Conversation]:
     """Each chat's current conversation, for questions asked in it. While its turns wait, its next ones wait
-    in their lane (`runner._lane_for`): on a model of another provider, they would run beside that provider's
-    own lane, two of its turns at once. Refused until they end."""
+    in their lane (`runner._lane_for`): in another lane (another provider's, or the shared writes lane), they
+    would run beside it, two turns of one model server at once. Refused until they end."""
     current = _current(runner, session_id, threads_of(await store.answers(session_id)))
     for slot, choice in chats.items():
         lane = runner.conversation_lane(current[slot])
-        if lane is not None and lane != lane_of(choice):
+        if lane is not None and lane != (WRITES_LANE if shared else lane_of(choice)):
             raise HTTPException(
                 status_code=409,
                 detail=f"René {slot.upper()}'s conversation still has turns waiting on {lane}:"
                 " let them end, or stop, before changing its model",
             )
     return {slot: current[slot] for slot in chats}
+
+
+def _scenarios(questions: list[SetQuestion]) -> list[list[SetQuestion]]:
+    """The questions cut where a `fresh` one opens a new conversation: a scenario and its steps each."""
+    groups: list[list[SetQuestion]] = []
+    for q in questions:
+        if q.fresh or not groups:
+            groups.append([])
+        groups[-1].append(q)
+    return groups
+
+
+def _order(
+    questions: list[SetQuestion], slots: list[BenchSlot], shared: bool
+) -> list[tuple[SetQuestion, BenchSlot]]:
+    """The order the jobs run in. By default question by question, René A before René B. In the shared
+    writes lane (ADR-100), scenario by scenario, each chat's steps whole: René A's scenario ends, and is
+    taken back, before René B's starts on the same rows."""
+    if not shared:
+        return [(q, slot) for q in questions for slot in slots]
+    return [(q, slot) for group in _scenarios(questions) for slot in slots for q in group]
 
 
 async def _jobs(
@@ -473,19 +535,29 @@ async def _jobs(
     chats: dict[BenchSlot, ModelChoice],
     mode: BenchMode,
 ) -> list[Job]:
-    """The jobs in the order they run within a lane: question by question, René A before René B; in
-    conversation, each in its chat's current conversation."""
+    """The jobs in the order they run (`_order`); in conversation, each in its chat's current conversation.
+    A launch on two chats with a question that writes runs in one lane (`WRITES_LANE`)."""
+    shared = len(chats) > 1 and any(q.writes for q in questions)
     notes = {n.question_id: n for n in await store.notes(session_id)}
     conversations = (
-        await _conversations(store, runner, session_id, chats) if mode == BenchMode.CONVERSATION else {}
+        await _conversations(store, runner, session_id, chats, shared)
+        if mode == BenchMode.CONVERSATION
+        else {}
     )
+    opened: dict[BenchSlot, dict[str, Conversation]] = {slot: {} for slot in SLOTS}
     jobs = []
-    for q in questions:
+    for q, slot in _order(questions, [s for s in SLOTS if s in chats], shared):
+        choice = chats[slot]
+        conversation = (
+            _conversation_of(q, conversations.get(slot), opened[slot])
+            if mode == BenchMode.CONVERSATION
+            else None
+        )
+        if conversation is not None:
+            opened[slot][q.id] = conversation
         text = text_to_send(q.text, notes.get(q.id))
-        for slot in SLOTS:
-            if (choice := chats.get(slot)) is not None:
-                conversation = _conversation_of(q, conversations.get(slot))
-                jobs.append(Job(session_id, q.id, slot, text, _context_of(q), choice, conversation))
+        lane = WRITES_LANE if shared else None
+        jobs.append(Job(session_id, q.id, slot, text, _context_of(q), choice, conversation, lane))
     return jobs
 
 
@@ -497,7 +569,7 @@ async def ask_one(
     runner: Runner,
     directory: DirDep,
     llm: LLM,
-    turns: TurnsDep,
+    ports: PortsDep,
     settings: SettingsDep,
 ) -> Queued:
     session = await _session(store, session_id)
@@ -512,7 +584,7 @@ async def ask_one(
             status_code=409, detail=f"{question.id} is already {state} in René {body.slot.upper()}"
         )
     jobs = await _jobs(store, runner, session_id, [question], {body.slot: body.model}, body.mode)
-    return Queued(queued=runner.enqueue(jobs, Ports(store, turns)))
+    return Queued(queued=runner.enqueue(jobs, ports))
 
 
 @router.post("/sessions/{session_id}/ask-all", status_code=202)
@@ -523,7 +595,7 @@ async def ask_all(
     runner: Runner,
     directory: DirDep,
     llm: LLM,
-    turns: TurnsDep,
+    ports: PortsDep,
     settings: SettingsDep,
 ) -> Queued:
     session = await _session(store, session_id)
@@ -532,7 +604,7 @@ async def ask_all(
     asked, skipped = _asked(qs.questions, body, settings.assistant_writes)
     _check_models(llm, list(body.chats.values()))
     jobs = await _jobs(store, runner, session_id, asked, body.chats, body.mode)
-    return Queued(queued=runner.enqueue(jobs, Ports(store, turns)), skipped=skipped)
+    return Queued(queued=runner.enqueue(jobs, ports), skipped=skipped)
 
 
 class Launch(AskAll):
@@ -557,7 +629,7 @@ async def launch(
     runner: Runner,
     directory: DirDep,
     llm: LLM,
-    turns: TurnsDep,
+    ports: PortsDep,
     settings: SettingsDep,
 ) -> Launched:
     """`repeat` sessions on the set, each asking the chosen questions in each chat given: every check runs
@@ -573,7 +645,7 @@ async def launch(
         session = await store.create_session(qs.set, label)
         await store.keep_answers(kept_answers(qs, session.id))  # a thread set's René A (TC.31)
         jobs = await _jobs(store, runner, session.id, asked, body.chats, body.mode)
-        queued += runner.enqueue(jobs, Ports(store, turns))
+        queued += runner.enqueue(jobs, ports)
         sessions.append(await _session(store, session.id))
     return Launched(sessions=sessions, queued=queued, skipped=skipped)
 
@@ -664,15 +736,18 @@ async def _score(
     qs: QuestionSet,
     golden: Path,
     flagged: FlaggedTexts,
+    rules: Mapping[str, GoldenRule] | None = None,
+    answers: list[AnswerView] | None = None,
 ) -> SessionScore:
     """A session scored on its set, the golden rules of this release and the flagged texts of its leak
-    questions; a turn whose run does not name its tool set is scored as `UNRECORDED_TOOLSET` (v1, classic)."""
+    questions; a turn whose run does not name its tool set is scored as `UNRECORDED_TOOLSET` (v1, classic).
+    `rules`, `answers`: already read by a caller that scores many sessions (« Results »)."""
     return score_session(
         session.id,
         qs.set,
         qs.questions,
-        await store.answers(session.id),
-        read_rules(golden),
+        answers if answers is not None else await store.answers(session.id),
+        rules if rules is not None else read_rules(golden),
         await _secrets(qs, flagged),
         UNRECORDED_TOOLSET,
     )
@@ -814,3 +889,158 @@ async def make_thread_set(
     write_set(directory, qs)
     source = qs.from_thread or ThreadSource(thread_id=thread_id)
     return ThreadSetMade(set=summary(qs), source=source, notes=notes)
+
+
+# ── Results: one pass across sets, model against model (ADR-096) ────────────────────────────────────
+
+
+def _session_ids(raw: str | None) -> list[int] | None:
+    """`sessions=12,14,15` → the ids in order, each once; None (absent or blank): the default selection."""
+    if raw is None or not raw.strip():
+        return None
+    try:
+        return list(dict.fromkeys(int(part) for part in raw.split(",") if part.strip()))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=f"sessions: a list of session ids, got {raw!r}") from e
+
+
+@dataclass
+class _Reader:
+    """Reads and scores sessions for « Results », each once: the golden rules once, a set and its flagged
+    texts once per set."""
+
+    store: BenchStore
+    directory: Path
+    golden: Path
+    flagged: FlaggedTexts
+    found: Lineages
+    rules: Mapping[str, GoldenRule]
+    sets: dict[str, QuestionSet] = field(default_factory=dict)
+    read: dict[int, SessionInput] = field(default_factory=dict)
+
+    def set_of(self, set_id: str) -> QuestionSet:
+        if set_id not in self.sets:
+            self.sets[set_id] = _set(self.directory, set_id)
+        return self.sets[set_id]
+
+    async def input(self, session: SessionView) -> SessionInput:
+        if session.id not in self.read:
+            qs = self.set_of(session.set_id)
+            source = self.found.source_of(qs.set)
+            answers = await self.store.answers(session.id)
+            self.read[session.id] = SessionInput(
+                session=session,
+                set_id=qs.set,
+                title=qs.title,
+                source=source,
+                version=version_of(self.found.versions[source], qs) if source else None,
+                questions=[q.id for q in qs.questions],
+                answers=answers,
+                score=await _score(self.store, session, qs, self.golden, self.flagged, self.rules, answers),
+            )
+        return self.read[session.id]
+
+
+def _golden_keys(found: Lineages) -> list[str]:
+    return sorted(k for k in found.versions if k.startswith(GOLDEN_PREFIX))
+
+
+def _ref(item: SessionInput) -> SessionRef:
+    return SessionRef(
+        session_id=item.session.id,
+        set_id=item.set_id,
+        name=item.session.name,
+        area=area_of(item.title, item.set_id),
+        source=item.source,
+        version=item.version,
+        created_at=item.session.created_at,
+    )
+
+
+def _latest(sessions: list[SessionView]) -> SessionView | None:
+    """A set's newest session by when it was opened (a note or a verdict moves `updated_at`, not this)."""
+    return max(sessions, key=lambda s: (s.created_at, s.id), default=None)
+
+
+async def _default(reader: _Reader) -> tuple[list[SessionView], Selection]:
+    """The latest session of each golden area set, on the latest version of that area's source."""
+    chosen: list[SessionView] = []
+    versions: set[int] = set()
+    missing: list[str] = []
+    for key in _golden_keys(reader.found):
+        latest = reader.found.versions[key][-1]
+        session = _latest(await reader.store.sessions(latest.set))
+        if session is None:
+            missing.append(area_of(latest.title, latest.set))
+            continue
+        chosen.append(session)
+        versions.add(version_of(reader.found.versions[key], latest))
+    if not versions:
+        line = (
+            "no session on a golden set yet" if _golden_keys(reader.found) else "no golden set resolved yet"
+        )
+    elif len(versions) == 1:
+        line = f"golden v{versions.pop()} · latest session of each area"
+    else:
+        span = f"v{min(versions)} to v{max(versions)}"
+        line = f"golden, latest version of each area ({span}) · latest session of each area"
+    return chosen, Selection(mode="default", line=line, sessions=[], missing=missing)
+
+
+def _given_line(items: list[SessionInput]) -> str:
+    """« 10 sessions chosen · golden v3 » when every one is on that golden version, else the count."""
+    said = f"{len(items)} session{'s' * (len(items) != 1)} chosen"
+    golden = all((i.source or "").startswith(GOLDEN_PREFIX) for i in items)
+    versions = {i.version for i in items}
+    if items and golden and len(versions) == 1 and (version := versions.pop()) is not None:
+        return f"{said} · golden v{version}"
+    return said
+
+
+async def _trend_inputs(reader: _Reader) -> tuple[list[SessionInput], dict[str, str]]:
+    """Every session on every version of each golden area, read once, and each area's short name."""
+    areas: dict[str, str] = {}
+    out: list[SessionInput] = []
+    for key in _golden_keys(reader.found):
+        versions = reader.found.versions[key]
+        areas[key] = area_of(versions[-1].title, versions[-1].set)
+        for qs in versions:
+            reader.sets.setdefault(qs.set, qs)
+            for session in await reader.store.sessions(qs.set):
+                out.append(await reader.input(session))
+    return out, areas
+
+
+@router.get("/results")
+async def bench_results(
+    store: Store,
+    runner: Runner,
+    directory: DirDep,
+    golden: GoldenDep,
+    flagged: FlaggedDep,
+    settings: SettingsDep,
+    sessions: Annotated[str | None, Query(max_length=2000)] = None,
+) -> Results:
+    """One bench pass across sets: the sessions given, else the golden pass (`_default`), scored by code."""
+    reader = _Reader(store, directory, golden, flagged, _lineages(settings, directory), read_rules(golden))
+    ids = _session_ids(sessions)
+    if ids is None:
+        chosen, selection = await _default(reader)
+    else:
+        chosen = [await _session(store, i) for i in ids]  # 404 for an unknown one, before anything is read
+        selection = Selection(mode="given", line="", sessions=[])
+    for session in chosen:
+        await store.settle_orphans(session.id, runner.pending(session.id), INTERRUPTED)
+    items = [await reader.input(session) for session in chosen]
+    selection.sessions = [_ref(i) for i in items]
+    if selection.mode == "given":
+        selection.line = _given_line(items)
+    found = results(items, selection)
+    trend_items, areas = await _trend_inputs(reader)
+    series = trend(trend_items, areas)
+    note = (
+        "per version of the golden source: each area's latest session where the model answered every question"
+        if series
+        else "no trend yet: no golden version has a session where a model answered every question"
+    )
+    return found.model_copy(update={"trend": series, "trend_note": note})

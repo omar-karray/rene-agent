@@ -60,7 +60,7 @@ from app.graph_runs import (
     get_prioritize_runner,
     get_reset_runner,
 )
-from app.llm_routes import get_llm_router
+from app.llm_routes import get_lab_router
 from app.questiongen.graph import STEPS, QuestionGenContext, QuestionLLM, Step, generate_set
 from app.questiongen.store import (
     IMPORT_BYTES,
@@ -205,7 +205,7 @@ def get_pipeline_runners() -> list[GraphRunner]:
 
 DirDep = Annotated[Path, Depends(get_sets_dir)]
 JobDep = Annotated[SetJob, Depends(get_set_job)]
-RouterDep = Annotated[LLMRouter, Depends(get_llm_router)]
+RouterDep = Annotated[LLMRouter, Depends(get_lab_router)]  # a lab job (TC.30)
 
 
 # ── Options and generation ──────────────────────────────────────────────────────────────────────────

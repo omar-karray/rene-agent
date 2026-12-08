@@ -6,8 +6,9 @@ on first. Deleting a session deletes its notes and answers by the foreign keys' 
 runs and their model calls belong to the console's history. An answer's tool set (ADR-073) has no column:
 it is read from its run row (`run.stats.toolset`, with its revision `run.stats.toolset_revision`, ADR-084),
 joined, so a session compares tool sets without a migration; an old name (`classic`, `six`) is read as
-today's (`v1`, `v2`), the row never rewritten. The same join reads the rest the score needs (`RunFacts`: the
-prompt versions, code's question back, the calls refused, the focus; TC.32), so the record stays one.
+today's (`v1`, `v2`), the row never rewritten. The same join reads the rest the score and the answer's trace
+need (`RunFacts`: the prompt versions, code's question back, the calls refused, the focus, TC.32; the refused
+attempts, the steered round, the links, TC.34a), so the record stays one.
 """
 
 from collections.abc import Collection, Iterable, Sequence
@@ -27,14 +28,15 @@ from app.bench.model import (
     NewAnswer,
     Notes,
     NoteView,
-    RunFacts,
     SessionView,
     edited_text,
     model_and_tools,
     prompt_refs,
 )
+from app.bench.trace import RunFacts
 from app.db.models import (
     BenchAnswer,
+    BenchErrorKind,
     BenchQuestion,
     BenchSession,
     BenchSlot,
@@ -97,7 +99,8 @@ class BenchStore(Protocol):
     async def judge(self, session_id: int, answer_id: int, judgement: Judgement) -> AnswerView | None: ...
     async def settle_orphans(self, session_id: int, pending: Collection[tuple[str, str]], error: str) -> int:
         """Answers left `running` that no turn of this process follows (`pending`: its (question, slot) keys),
-        written `failed` with `error`: the API stopped during their turn. Returns how many."""
+        written `failed` with `error`, kind `interrupted` (ADR-096: not answered, the API stopped during their
+        turn). Returns how many."""
         ...
 
     async def calls(self, run_ids: Iterable[int]) -> tuple[dict[int, RunCalls], dict[str, str]]:
@@ -108,15 +111,25 @@ class BenchStore(Protocol):
 RUN_TOOLSET = Run.stats["toolset"].astext  # the tool set an answer's run answered with (ADR-073)
 RUN_REVISION = Run.stats["toolset_revision"].astext  # and that set's revision (ADR-084)
 RUN_PROMPTS = Run.stats["prompts"]  # the prompt files its calls sent, with their versions (ADR-075)
-# What the score reads besides (TC.32), each a JSON value or null: code asked back, calls refused, the focus.
-RUN_FACTS = (
-    RUN_TOOLSET,
-    RUN_REVISION,
-    RUN_PROMPTS,
-    Run.stats["clarified"],
-    Run.stats["invalid_calls"],
-    Run.stats["focus"],
+# The run's stats an answer reads besides (`RunFacts`), in this order, each a JSON value or null: the prompts,
+# code asked back, calls refused (counted), the focus (TC.32); the calls refused, named (ADR-100); and the
+# rest of the answer's trace (TC.34a): each attempt's refusal and the steered tool (ADR-099), the links
+# dropped (ADR-091) and reworded (ADR-079), the tool rounds and model calls, the fallback.
+RUN_STATS = (
+    "prompts",
+    "clarified",
+    "invalid_calls",
+    "focus",
+    "refused_calls",
+    "refused",
+    "steered",
+    "dropped_links",
+    "reworded",
+    "rounds",
+    "tool_turns",
+    "fallback",
 )
+RUN_FACTS = (RUN_TOOLSET, RUN_REVISION, *(Run.stats[key] for key in RUN_STATS))
 
 
 def answers_query(*where: Any) -> Select[Any]:
@@ -129,14 +142,10 @@ def answers_query(*where: Any) -> Select[Any]:
     )
 
 
-def run_facts(prompts: Any = None, clarified: Any = None, invalid: Any = None, focus: Any = None) -> RunFacts:
-    """The run's stats as the score reads them; a value of another shape (an older run) reads as none."""
-    return RunFacts(
-        prompts={str(k): str(v) for k, v in prompts.items()} if isinstance(prompts, dict) else {},
-        clarified=clarified if isinstance(clarified, bool) else None,
-        invalid_calls=invalid if isinstance(invalid, int) and not isinstance(invalid, bool) else None,
-        focus=focus if isinstance(focus, dict) else None,
-    )
+def run_facts(*values: Any) -> RunFacts:
+    """The run's stats as the answer reads them, given in `RUN_STATS`' order (fewer: the rest read as none,
+    as do the values of an older run's shape: `RunFacts`' readers)."""
+    return RunFacts.model_validate(dict(zip(RUN_STATS, values, strict=False)))
 
 
 def _view(row: BenchAnswer, toolset: Any = None, revision: Any = None, *facts: Any) -> AnswerView:
@@ -334,7 +343,7 @@ class SqlBenchStore:
                 await session.execute(
                     update(BenchAnswer)
                     .where(BenchAnswer.id.in_(orphans))
-                    .values(status=BenchStatus.FAILED, error=error)
+                    .values(status=BenchStatus.FAILED, error=error, error_kind=BenchErrorKind.INTERRUPTED)
                 )
             return len(orphans)
 

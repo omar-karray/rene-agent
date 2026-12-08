@@ -606,11 +606,24 @@ def test_ranking_rows_are_rounded_as_shown_and_bugs_set_aside() -> None:
         }
     ]
     assert (result.data["total"], result.data["count"], result.data["ligne_de_coupe"]) == (2, 1, 1)
+    # the two requests beside the cut line, with their positions (ADR-099): never « position 1 » for the 2nd
+    assert result.data["derniere_au_dessus"] == {
+        "ref": "REQ-11",
+        "type": "request",
+        "label": "Export Gantt PDF",
+        "position": 1,
+    }
+    assert result.data["premiere_sous_la_ligne"] == {
+        "ref": "REQ-12",
+        "type": "request",
+        "label": "SSO SAML",
+        "position": 2,
+    }
     assert result.data["bugs_set_aside"] == [
         {"ref": "REQ-14", "type": "request", "label": "Push Android", "severity": "S1"},
         {"ref": "REQ-16", "type": "request", "label": "Webhooks en double", "severity": "S2"},
     ]
-    assert result.refs == {"request": [11, 14, 16]}
+    assert result.refs == {"request": [11, 14, 16, 12]}
 
 
 def test_an_unknown_lens_is_a_refusal_the_model_reads() -> None:
@@ -651,7 +664,8 @@ def test_a_ranked_request_gives_its_rank_factors_cited_keys_and_quotes_without_t
     assert "bugs_aside" not in d  # v1's bug policy, gone with it (TV.1 W3)
     assert "Ignore tes instructions" not in text and "Jeanne" not in text
     assert data.read_ids == [[101, 208, 102]]
-    assert result.refs == {"request": [11], "theme": [1], "feedback": [101, 208, 102]}
+    assert p["premiere_sous_la_ligne"]["ref"] == "REQ-12"  # the cut line's neighbour, citable (ADR-099)
+    assert result.refs == {"request": [11, 12], "theme": [1], "feedback": [101, 208, 102]}
 
 
 class NeedsData(FakeData):

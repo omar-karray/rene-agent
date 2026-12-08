@@ -9,6 +9,8 @@
 - resolves what the PO's words point at (the focus, ADR-061) and prefetches it (`prefetch`), with the
   screen's object when it is about what she named (`on_screen_about`, never the subject);
 - reads her short « oui » as the story René offered on the turn before (`offered_draft`, owner rule C);
+- notes what her words ask that a small model misroutes: a what-if, a computation, René's own docs
+  (`hints`, ADR-099); asks back, by code, when « l'autre » names no single object;
 - decides what a write may name this turn (`writable`), and what the answer may cite (`seen`);
 - tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064).
 """
@@ -21,7 +23,8 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from app.assistant.answers.answer import wire
-from app.assistant.graph.binding import SKILL_SETS
+from app.assistant.graph.binding import SKILL_SETS, active_skill, bound_tools
+from app.assistant.graph.hints import turn_hints
 from app.assistant.graph.prefetch import prefetch
 from app.assistant.graph.proposals import proposals
 from app.assistant.graph.state import (
@@ -50,6 +53,7 @@ from app.assistant.refs import (
     Named,
     ObjectRef,
     Refs,
+    ask_other,
     ask_which,
     pick,
     resolve,
@@ -138,6 +142,11 @@ async def settle(
 def _asked(ambiguous: Sequence[Sequence[ObjectRef]]) -> dict[str, Any]:
     """The question code asks instead of guessing, and its candidates as the chat's refs."""
     return {"text": ask_which(ambiguous), "refs": [wire(r).model_dump() for g in ambiguous for r in g]}
+
+
+def _asked_other(candidates: Sequence[ObjectRef]) -> dict[str, Any]:
+    """The question code asks when « l'autre » names no single object (ADR-099), its candidates as refs."""
+    return {"text": ask_other(candidates), "refs": [wire(r).model_dump() for r in candidates]}
 
 
 def _aware(awareness: Awareness) -> AssistantState:
@@ -249,6 +258,9 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     confirmed = offered if offered is not None and not decided and confirms(question) else None
     if confirmed is not None:
         notes.append(f"la PO a confirmé le brouillon de story proposé pour {ObjectRef('request', confirmed)}")
+    # What her own words ask that a small model misroutes (ADR-099): a what-if, a computation, René's docs.
+    bound = bound_tools(ctx.toolset, ctx.writes, active_skill({"focus": before.to_state()}, ctx.toolset))
+    notes += turn_hints(question, bound, ctx.toolset.prompt_slots.get("recherche_docs", "search_docs"))
     on_screen = cast(dict[str, list[int]], seen)
     in_focus_before: dict[str, list[int]] = {
         t: [int(r.id) for r in before.refs() if r.type == t] for t in RECORD_TYPES
@@ -257,10 +269,21 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     shown = merge_seen(state.get("seen"), on_screen)
     objects, ambiguous, unknown = await settle(ctx.tools.data, named, (about, shown))
     notes += unknown
-    if ambiguous:  # code asks which: nothing is read, no model is called, the focus and the mark stay
+    # The focus (ADR-061): what the PO's words point at (« celle-ci », « ce rang », « ses comptes »,
+    # « l'autre »), resolved by code (a key in the message, the object on screen, the subject), is read like
+    # what they named; only what they named becomes the subject.
+    follow = follow_up(question, before, selected, objects)
+    asked = (
+        _asked(ambiguous)
+        if ambiguous
+        else None
+        if follow.which_other is None
+        else _asked_other(follow.which_other)
+    )
+    if asked is not None:  # code asks which: nothing is read, no model is called, the focus and the mark stay
         block, cut = render_focus(before, FollowUp(), limit=ctx.budget.focus)
         return {
-            **_turn_start(state, turn, notes, seen, ambiguous),
+            **_turn_start(state, turn, notes, seen, asked),
             "messages": [*_dangling(state.get("messages", [])), HumanMessage(question)],
             "entries": [entry, *decided],
             "focus": before.to_state(),  # a skill her command started holds for the next message
@@ -269,10 +292,6 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
             "named": [],
             "writable": {},
         }
-    # The focus (ADR-061): what the PO's words point at (« celle-ci », « ce rang », « ses comptes »),
-    # resolved by code (a key in the message, the object on screen, the subject), is read like what they
-    # named; only what they named becomes the subject.
-    follow = follow_up(question, before, selected, objects)
     pointed = list(dict.fromkeys([*objects, *follow.refs]))[:MAX_PREFETCH]
     # The screen's object about what she named (or the reverse) is read too, never made the subject (owner
     # rule A): « que se passe-t-il avec Spart AI ? » with REQ-264, a Spart AI bug, on screen.
@@ -293,7 +312,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         ctx.tools.activity, state.get("activity_mark"), ctx.tools.thread_id, new_thread=turn == 1
     )
     return {
-        **_turn_start(state, turn, notes, seen, ambiguous),
+        **_turn_start(state, turn, notes, seen, None),
         **_aware(awareness),
         "messages": [*_dangling(state.get("messages", [])), HumanMessage(question), *fetched],
         "entries": [entry, *decided, *chips],
@@ -325,7 +344,7 @@ def user_entry(turn: int, question: str, page: PageContext | None, at: datetime)
 
 
 def _turn_start(
-    state: AssistantState, turn: int, notes: list[str], seen: Refs, ambiguous: Sequence[Sequence[ObjectRef]]
+    state: AssistantState, turn: int, notes: list[str], seen: Refs, asked: dict[str, Any] | None
 ) -> AssistantState:
     """What every turn starts with: its notes, its counters at zero, the question code asks (if any)."""
     return {
@@ -342,8 +361,10 @@ def _turn_start(
         "confirmed_draft": None,
         "customer_read": False,
         "nudged": False,
+        "steered": None,
+        "refused_calls": [],
         "prefetched": False,
         "spent": [],
         "pending": None,
-        "clarify": _asked(ambiguous) if ambiguous else None,
+        "clarify": asked,
     }

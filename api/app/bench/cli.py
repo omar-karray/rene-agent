@@ -12,7 +12,8 @@ never agreed. It is gone; its checks live in `score.py`.
 
 - **`resolve`** posts `/console/question-sets/resolve`: each lead source resolved on today's state, written as
   its next version (`resolve.py`), refused while a pipeline run changes the state (the API knows its runs; a
-  separate process would not). It prints what was written, dropped and short.
+  separate process would not). It prints what was written, dropped and short, or « unchanged (vN) » for a
+  source whose latest version already holds the same.
 - **`run`** picks the set (a lead source: the latest version of each of its sets; `qs-…`: that set), then
   launches it (`POST /console/bench/launch`): `MODELS` are the chats, René A then René B (one or two); on a
   thread set René A is the recording, so each model replays it alone in René B. `MODE=auto` asks in
@@ -241,6 +242,9 @@ def resolve(client: httpx.Client, source: str | None, err: TextIO) -> int:
     written = _ok(client.post(f"{SETS}/resolve", json={"source": source}))
     for r in written:
         s = r["set"]
+        if r["unchanged"]:
+            print(f"{r['source']} unchanged (v{r['version']}): {s['set']}, nothing written", file=err)
+            continue
         was = f", supersedes {r['supersedes']}" if r["supersedes"] else ""
         print(f"{r['source']} v{r['version']}: {s['set']}, {s['questions']} question(s){was}", file=err)
         for d in r["dropped"]:

@@ -1,8 +1,8 @@
 """The PO's changes to the analysis (ADR-063, ADR-065): the rules every operation shares, pure (no I/O, no
 model).
 
-Each operation (rename, merge, move, delete, place) is one module of `app/changes/ops/`, with its own checks,
-diff and inverse; what they all share is here.
+Each operation (rename, merge, move, delete, place, and P7's create) is one module of `app/changes/ops/`,
+with its own checks, diff and inverse; what they all share is here.
 
 **Targets.** What a change names is written as its typed key (D1): `REQ-34` (a request), `TH-12` (a theme). A
 need has no key of its own: the change log names it `need:5` inside an entry, never as a target.
@@ -122,9 +122,17 @@ UndoRefusal = Literal["not_undoable", "already_undone", "target_gone", "changed_
 # Why an operation cannot apply: the same request on both sides, a request into the theme it is in, the last
 # need of a request (merge or delete it instead), a story or a PO priority on a request that would disappear
 # (merge, delete: the story and the PO's decision would lose their request; TV.1's S5 guard); a priority on a
-# bug (`is_bug`: bugs are triaged by severity, never ranked) or equal to the current one (`same_priority`).
+# bug (`is_bug`: bugs are triaged by severity, never ranked) or equal to the current one (`same_priority`); a
+# new request made of needs that are no longer open (`not_open`: placed or set aside since, P7's `create`).
 Refusal = Literal[
-    "same_request", "same_theme", "last_need", "has_story", "has_po_priority", "is_bug", "same_priority"
+    "same_request",
+    "same_theme",
+    "last_need",
+    "has_story",
+    "has_po_priority",
+    "is_bug",
+    "same_priority",
+    "not_open",
 ]
 REFUSALS: tuple[Refusal, ...] = get_args(Refusal)
 
@@ -175,8 +183,10 @@ class RequestRow(_Frozen):
     status: str
     backlog_match: dict[str, Any] | None
     first_run_id: int | None
-    po_title: str | None
-    po_kept_at: datetime | None
+    # The PO's: None for a request made by a proposal (P7's `create`), whose own title and keep mark are
+    # written by `SetOwn` and `Keep` like any other change's.
+    po_title: str | None = None
+    po_kept_at: datetime | None = None
 
 
 class RequestState(_Frozen):
@@ -197,11 +207,14 @@ class RequestState(_Frozen):
         return request_key(self.row.id)
 
     def facts(self) -> dict[str, Any]:
+        """What a proposal saw and an undo expects: its own title, theme, needs, PO priority and stories (an
+        undo that would delete the request is refused once a story rests on it, P7's `create`)."""
         return {
             "own": self.row.po_title,
             "theme": self.row.theme_id,
             "needs": list(self.need_ids),
             "priority": self.override.model_dump(mode="json"),
+            "stories": self.stories,
         }
 
 

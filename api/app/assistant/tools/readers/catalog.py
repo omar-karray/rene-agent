@@ -9,6 +9,7 @@ from pydantic import Field, field_validator
 from app.assistant.tools.args import StrictArgs, clamp
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.objects import (
+    cut_line_refs,
     plan_head,
     plan_or_refusal,
     plan_row,
@@ -72,6 +73,7 @@ async def get_ranking(args: GetRankingArgs, env: ToolEnv) -> ToolResult:
     refs = merge_refs(
         {"request": [i.request_id for i in shown]},
         {"request": [b.request_id for b in plan.bugs]},
+        cut_line_refs(plan),  # the two features beside the cut line, which the head names
     )
     return ToolResult(data=data, refs=refs, count=len(shown))
 

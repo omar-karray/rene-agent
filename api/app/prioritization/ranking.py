@@ -577,6 +577,7 @@ async def preview(context: PrioritizationContext, request: PreviewRequest) -> Pr
         context, hypothetical, lens=request.lens, horizon_sprints=request.horizon_sprints
     )
     return PreviewView(
+        request=request,
         lens=request.lens,
         horizon=horizon_view(after.horizon, world.strategy.delivery.horizon_sprints),
         cut_line_before=before.cut_line,

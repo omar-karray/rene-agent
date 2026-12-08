@@ -141,6 +141,9 @@ async def run_turn(
             prompts=prompts_sent(state),
             skill=skill_sent(state, context.toolset),  # the skill whose method the agent read (ADR-091)
             dropped_links=final.get("dropped_links", []),  # links to unread refs code removed (ADR-091, B)
+            refused=final.get("refused", []),  # each refused attempt's reasons: why a fallback fell back
+            steered=state.get("steered"),  # the tool offered alone in the first round (a what-if, ADR-099)
+            refused_calls=state.get("refused_calls", []),  # each call code refused, and why (ADR-100)
         ),
     )
     return TurnOutcome(run_id=run_id, thread_id=thread_id, turn=turn, answer=final)
@@ -168,6 +171,7 @@ async def _fail(
             "detail": failure.detail,
             "summary": failure.summary,
             "retryable": failure.retryable,
+            "cause": failure.cause,  # whom it blames: the workbench records it (ADR-096)
         }
     )
 

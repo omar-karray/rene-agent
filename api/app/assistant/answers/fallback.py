@@ -5,6 +5,10 @@ turn's objects, with no model call: what she named, the object on her screen, wh
 suis pas sûr de ce que vous cherchez à propos de Spart AI : ce qu'en dit la documentation, les demandes qui le
 concernent, ou le bug REQ-264 ? » What the tools returned is still kept, one line per call, folded under the
 question in the chat (`tool_lines`). A turn with no object asks her to rephrase.
+
+One case is no question (ADR-099): the PO asked René to compute (« multiplié par deux ») and the model's
+answer was refused for a figure no data gave. Code then says René does not compute and gives the figures it
+read on the turn's objects (`figures_read`), so the turn ends with the facts, not with a vague question.
 """
 
 from collections.abc import Mapping, Sequence
@@ -115,6 +119,37 @@ def clarifying_question(
     text = f"{CLARIFY} à propos de {_about(subject, focus.card(subject).label)} : {_choices(options)} ?"
     refs = [str(r) for r in objects if r.type in REF_TYPES and r.id in citable.get(r.type, ())]
     return Answer(reponse=text, refs=refs[:MAX_REFS])
+
+
+NO_COMPUTATION = (
+    "Je ne fais pas ce calcul : René ne calcule rien lui-même, ses chiffres sont ceux que le code a "
+    "calculés. Voici ce que j'ai lu :"
+)
+
+
+def _is_figure(value: object) -> bool:
+    """A card's fact that is a figure (a position, a RICE, a count), not a word nor a flag."""
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def figures_read(state: AssistantState, citable: Mapping[str, Sequence[int]]) -> Answer | None:
+    """Code's answer when the PO asked René to compute and the model's answer was refused for a figure no
+    data gave (ADR-099): it says René does not compute, then gives the figures code read on the turn's
+    objects (their cards in the focus: a position, a RICE, a count), each object linked by its key. None when
+    no object of the turn has a figure to give (then the question of `clarifying_question`)."""
+    focus = focus_of(state)
+    lines: list[str] = []
+    shown: list[ObjectRef] = []
+    for ref in turn_objects(state):
+        card = focus.card(ref)
+        figures = [f"{k} {v}" for k, v in card.facts if _is_figure(v)]
+        if not figures or ref.type not in REF_TYPES or ref.id not in citable.get(ref.type, ()):
+            continue
+        lines.append(f"- [{card.label or ref}]({ref}) : {' · '.join(figures)}")
+        shown.append(ref)
+    if not lines:
+        return None
+    return Answer(reponse="\n".join([NO_COMPUTATION, *lines]), refs=[str(r) for r in shown][:MAX_REFS])
 
 
 def fallback_details(state: AssistantState) -> dict[str, Any]:

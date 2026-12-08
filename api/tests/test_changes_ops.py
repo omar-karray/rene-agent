@@ -98,12 +98,13 @@ def as_after(change_inverse: dict[str, Any] | None) -> Inverse:
 
 
 def test_each_operation_is_one_module_named_in_the_vocabulary() -> None:
-    assert list(OPERATIONS) == ["rename", "merge", "move", "delete", "place", "reprioritize"]
+    assert list(OPERATIONS) == ["rename", "merge", "move", "delete", "place", "reprioritize", "create"]
     assert set(OPERATIONS) <= set(CHANGE_OPERATIONS)
     for name, op in OPERATIONS.items():
         assert op.name == name and op.Args.model_fields["operation"].default == name
     body = get_args(get_args(OperationBody)[0])
-    assert {arg.model_fields["operation"].default for arg in body} == set(OPERATIONS)
+    # `create` is proposed only (the guided analysis, P7): no page applies a request René wrote directly.
+    assert {arg.model_fields["operation"].default for arg in body} == set(OPERATIONS) - {"create"}
 
 
 def test_every_write_reads_back_from_its_json() -> None:

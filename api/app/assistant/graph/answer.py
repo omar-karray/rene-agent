@@ -8,7 +8,7 @@ Every model call of the turn keeps the tokens its provider reported; after the m
 them (null when any call reported none). A fallback is code's: no `usage`.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import aclosing
 
 from langchain_core.messages import BaseMessage
@@ -16,8 +16,10 @@ from langchain_core.messages import BaseMessage
 from app.assistant.answers.answer import Answer
 from app.assistant.answers.check import AnswerCheck
 from app.assistant.answers.evidence import allowed_figures, citable, key_labels, section_names
-from app.assistant.answers.fallback import clarifying_question, fallback_details, turn_objects
+from app.assistant.answers.fallback import clarifying_question, fallback_details, figures_read, turn_objects
+from app.assistant.graph.binding import active_skill
 from app.assistant.graph.events import say, status
+from app.assistant.graph.hints import asks_to_compute
 from app.assistant.graph.state import AssistantContext, AssistantState, Context
 from app.assistant.views import answer_view, log_budget
 from app.core.llm import Final, LLMOutputError, Partial, Retry, Structured, Tokens, total_tokens
@@ -39,11 +41,16 @@ def turn_usage(spent: Sequence[Tokens | None], window: int | None = None) -> dic
 
 
 async def _streamed(
-    ctx: AssistantContext, view: Sequence[BaseMessage], checker: AnswerCheck, spent: list[Tokens | None]
+    ctx: AssistantContext,
+    view: Sequence[BaseMessage],
+    checker: AnswerCheck,
+    spent: list[Tokens | None],
+    refused: list[str],
 ) -> tuple[Structured[Answer] | None, str]:
     """Streams the structured answer to the PO as monotonic prefixes of `reponse`, resets the PO's view when
-    the check refuses the first attempt, and appends each attempt's tokens to `spent`. Returns the checked
-    result (None when both attempts were refused) and the text the PO last saw."""
+    the check refuses the first attempt, appends each attempt's tokens to `spent` and each refused attempt's
+    reasons to `refused` (the schema's or the check's, as the retry fed them back). Returns the checked result
+    (None when both attempts were refused) and the text the PO last saw."""
     sent = ""
     result: Structured[Answer] | None = None
     stream = ctx.router.stream_structured(Answer, view, check=checker)
@@ -56,6 +63,7 @@ async def _streamed(
                         await ctx.emit({"type": "token", "text": text[len(sent) :]})
                         sent = text
                 elif isinstance(event, Retry):
+                    refused.append(event.error)
                     sent = ""
                     checker.last = True  # the stream resumes into the last attempt only after this event
                     spent.append(event.tokens)
@@ -64,7 +72,8 @@ async def _streamed(
                 elif isinstance(event, Final):
                     result = event.result
                     spent.append(result.tokens)
-    except LLMOutputError:
+    except LLMOutputError as e:  # the last attempt refused too: its reasons end the message
+        refused.append(str(e))
         result = None
     return result, sent
 
@@ -75,6 +84,18 @@ async def _bugs(ctx: AssistantContext, state: AssistantState) -> frozenset[int]:
     return frozenset([i for i in requests if await ctx.tools.data.request_kind(i) == "bug"])
 
 
+async def _fallback(
+    ctx: AssistantContext, state: AssistantState, checker: AnswerCheck, seen: Mapping[str, Sequence[int]]
+) -> Answer:
+    """Code's answer when both attempts were refused: the figures read when the PO asked René to compute and
+    the refusal was a figure no data gave (ADR-099), else the short question of owner rule B."""
+    refused = checker.refused
+    computed = refused is not None and bool(refused.invented) and asks_to_compute(state["question"])
+    if computed and (read := figures_read(state, seen)) is not None:
+        return read
+    return clarifying_question(state, await _bugs(ctx, state), seen)
+
+
 async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     """The `answer` node: the checked answer (or code's fallback), sent to the PO with the turn's usage."""
     ctx = runtime.context
@@ -83,12 +104,13 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     allowed = allowed_figures(state, ctx.demo_now, ctx.budget)
     await status(ctx, "answering")
     spent = list(state.get("spent", []))
-    view, report = answer_view(state, ctx.demo_now, ctx.budget)
+    view, report = answer_view(state, ctx.demo_now, ctx.budget, skill=active_skill(state, ctx.toolset))
     log_budget(report, ctx.run_id)
     # A drafted story's card is the story: the answer only introduces it.
     checker = AnswerCheck(seen, allowed, sections, story_shown=state.get("drafted", False))
-    result, sent = await _streamed(ctx, view, checker, spent)
-    final = result.value if result is not None else clarifying_question(state, await _bugs(ctx, state), seen)
+    refused: list[str] = []
+    result, sent = await _streamed(ctx, view, checker, spent, refused)
+    final = result.value if result is not None else await _fallback(ctx, state, checker, seen)
     # « Nom(ACC-05) » made the link it means, by code, once the check passed (a fallback is code's own text)
     if result is not None:
         final = final.model_copy(update={"reponse": linked_names(final.reponse, key_labels(state))})
@@ -105,6 +127,8 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
         **({"reworded": checker.reworded} if result is not None and checker.reworded else {}),
         # the links to refs the turn never read, removed by code before the check (owner rule B): provenance
         **({"dropped_links": checker.dropped} if result is not None and checker.dropped else {}),
+        # why each attempt was refused: why a fallback fell back, or what a passed retry fixed (run stats)
+        **({"refused": refused} if refused else {}),
         # a fallback is a question; what the tools returned stays folded under it
         **(fallback_details(state) if result is None else {}),
     }

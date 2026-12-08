@@ -101,8 +101,10 @@ CATEGORY_LABEL: dict[str, str] = {
 }
 PLAN_NOTE = (
     "position : l'ordre du plan (MoSCoW, puis RICE dans chaque catégorie) ; rice_rank : le rang par le seul "
-    "RICE ; prochain_sprint : au-dessus de la ligne de coupe ; « Pas cet horizon » (wont) : hors de la "
-    "capacité de l'horizon, pas rejetée"
+    "RICE ; prochain_sprint : au-dessus de la ligne de coupe ; ligne_de_coupe : combien de demandes, depuis "
+    "le haut, tiennent dans le prochain sprint (un nombre de demandes, pas une position) ; "
+    "derniere_au_dessus et premiere_sous_la_ligne : les deux demandes qui bordent la ligne, avec leur "
+    "position ; « Pas cet horizon » (wont) : hors de la capacité de l'horizon, pas rejetée"
 )
 # Said only when the PO pinned something (ADR-092), so a plan without pins reads as before.
 PINS_NOTE = (
@@ -160,9 +162,38 @@ def plan_head(plan: PlanView) -> dict[str, Any]:
             "prochain_sprint_points": round(h.next_sprint_points, 1),
         },
         "ligne_de_coupe": plan.cut_line,  # the features above it, from the top: « prochain sprint »
+        **cut_line_sides(plan),
         "plan_note": PLAN_NOTE,
         **pins,
     }
+
+
+def _beside_the_line(plan: PlanView) -> tuple[FeatureItem | None, FeatureItem | None]:
+    """The last feature above the cut line and the first below it (`cut_line` counts the features above,
+    from the top of `features`); None where the plan holds none."""
+    line = plan.cut_line
+    above = plan.features[line - 1] if 0 < line <= len(plan.features) else None
+    below = plan.features[line] if 0 <= line < len(plan.features) else None
+    return above, below
+
+
+def cut_line_sides(plan: PlanView) -> dict[str, Any]:
+    """The two features that border the cut line, each with its position (ADR-099): a model read
+    `ligne_de_coupe: 3` as « position 3 » for the request just below it, which is 4th."""
+    sides: dict[str, Any] = {}
+    names = ("derniere_au_dessus", "premiere_sous_la_ligne")
+    for name, item in zip(names, _beside_the_line(plan), strict=True):
+        if item is not None:
+            sides[name] = {
+                **keyed("request", item.request_id, model_text(item.title, 120)),
+                "position": item.position,
+            }
+    return sides
+
+
+def cut_line_refs(plan: PlanView) -> Refs:
+    """The keys `cut_line_sides` shows: citable once a plan read renders them."""
+    return {"request": [i.request_id for i in _beside_the_line(plan) if i is not None]}
 
 
 def bug_lane_row(plan: PlanView, request_id: int) -> dict[str, Any] | None:
@@ -289,6 +320,7 @@ def _ranked(plan: PlanView, item: FeatureItem) -> dict[str, Any]:
         "rice_rank": item.rice_rank,
         "prochain_sprint": item.next_sprint,
         "ligne_de_coupe": plan.cut_line,
+        **cut_line_sides(plan),
         "rice": round(item.rice, 2),
         "value": round(item.value, 2),
         "quadrant": item.quadrant,
@@ -367,6 +399,7 @@ async def _priority(
             ]
         },
         {"story": list(item.effort.story_ids)},
+        cut_line_refs(plan),
     )
     return _ranked(plan, item), refs, item
 
@@ -556,6 +589,7 @@ async def fetch_feedback(ref: ObjectRef, env: ToolEnv, lens: str | None) -> Tool
     row = rows[0]
     themes, requests = await env.data.feedback_links(feedback_id)
     needs = await env.data.feedback_needs(feedback_id)
+    paths, path_themes = await theme_paths(env, row.id, [t.id for t in themes], [r.id for r in requests])
     account = row.account
     data = {
         **keyed("feedback", row.id, feedback_label(row)),
@@ -567,6 +601,8 @@ async def fetch_feedback(ref: ObjectRef, env: ToolEnv, lens: str | None) -> Tool
         "relaye_par_equipe": row.internal_author,
         "themes": [keyed("theme", t.id, model_text(t.label, 120)) for t in themes],
         "requests": [{**keyed("request", r.id, model_text(r.title, 120)), "kind": r.kind} for r in requests],
+        # the feedback → request → theme path, by code (ADR-099): models wrote FB → TH, skipping the request
+        "chemin_vers_le_theme": paths,
         "besoins": [need_view(n) for n in needs],
         **customer_text(row.key_quote, row.suspicious),
     }
@@ -577,12 +613,35 @@ async def fetch_feedback(ref: ObjectRef, env: ToolEnv, lens: str | None) -> Tool
     refs = merge_refs(
         {"feedback": [row.id]},
         {"theme": [t.id for t in themes]},
+        {"theme": path_themes},
         {"request": [r.id for r in requests]},
         {"wiki": [s.id for n in needs for s in n.cited]},
         reasons,
         plane_refs,
     )
     return ToolResult(data=data, refs=refs, count=1, links=links)
+
+
+async def theme_paths(
+    env: ToolEnv, feedback_id: int, theme_ids: Sequence[int], request_ids: Sequence[int]
+) -> tuple[list[str], list[int]]:
+    """How a feedback reaches its themes, one path per line, written by code (ADR-099): through each of its
+    requests to that request's theme (« FB-<n> → REQ-<m> → TH-<k> »), a request with no theme ending at
+    itself, then a theme of the feedback no request leads to, reached directly. The themes' request lists
+    (`themes()`, the Analyse rows) say which theme groups a request. Returns the paths and the themes they
+    reach (citable: the path names them)."""
+    theme_of = {r.id: t.id for t in await env.data.themes() for r in t.requests} if request_ids else {}
+    start = ObjectRef("feedback", feedback_id)
+    paths: list[str] = []
+    reached: list[int] = []
+    for request_id in request_ids:
+        steps = [start, ObjectRef("request", request_id)]
+        if (theme_id := theme_of.get(request_id)) is not None:
+            steps.append(ObjectRef("theme", theme_id))
+            reached.append(theme_id)
+        paths.append(" → ".join(map(str, steps)))
+    paths += [f"{start} → {ObjectRef('theme', t)}" for t in theme_ids if t not in reached]
+    return paths, list(dict.fromkeys(reached))
 
 
 def need_view(need: GroundedNeedView) -> dict[str, Any]:

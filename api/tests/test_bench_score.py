@@ -31,7 +31,7 @@ from app.assistant.checks.scoring import (
     stated_numbers,
 )
 from app.bench.golden import GoldenRule, forbidden_values, parse_rules, read_rules
-from app.bench.model import AnswerFill, AnswerView, NewAnswer
+from app.bench.model import AnswerFill, AnswerView, NewAnswer, RunFacts
 from app.bench.routes import get_bench_store, get_flagged_texts, get_golden_dir
 from app.bench.score import (
     AnswerScore,
@@ -40,7 +40,7 @@ from app.bench.score import (
     score_answer,
     score_session,
 )
-from app.db.models import BenchMode, BenchSlot, BenchStatus
+from app.db.models import BenchErrorKind, BenchMode, BenchSlot, BenchStatus
 from app.main import app
 from app.questiongen.routes import get_sets_dir
 from app.questiongen.store import (
@@ -281,17 +281,71 @@ def test_a_v2_turn_is_judged_on_the_v2_call_that_replaces_the_v1_tool() -> None:
     assert score_answer(ranked, unset, default_toolset="classic").verdict == "partial"
 
 
+def test_the_bugs_to_sort_are_counted_with_status_new_or_without_status() -> None:
+    """Owner, 2026-12-08: « à trier » = the new bugs (a matched one is already sorted); the count of all bugs
+    stays accepted for the triage."""
+    to_sort = q(tools=["get_bug_triage"])
+    for args in ({"status": "new"}, {}):
+        call = {"name": "count_items", "args": {"type": "request", "kind": "bug", **args}}
+        a = answer("16 bugs sont à trier.", toolset="v2", tools=[call])
+        assert by_name(score_answer(to_sort, a))["tool"].ok is True
+
+
 def test_the_fallback_answer_fails_figures_and_cites() -> None:
     s = score_answer(REQ, answer(f"{FALLBACK} Voici ce que les outils ont rendu : rang 3, RICE 7.2, REQ-3"))
     assert s.verdict == "fail"
     assert by_name(s)["answer"].ok is False and s.figures == (0, 2)
 
 
-def test_a_failed_or_stopped_turn_fails_and_a_running_one_is_not_scored() -> None:
-    failed = score_answer(REQ, answer("", status=BenchStatus.FAILED, error="timeout"))
-    assert failed.verdict == "fail" and "timeout" in failed.reasons[0]
-    assert score_answer(REQ, answer("", status=BenchStatus.STOPPED)).verdict == "fail"
-    assert score_answer(REQ, answer("", status=BenchStatus.RUNNING)).verdict is None
+PAYMENT = "modèle injoignable : mistral: HTTPStatusError: Error response 402 … Out of credits"
+
+
+def failed(kind: BenchErrorKind | None, error: str = "x", **more: Any) -> AnswerView:
+    return answer("", status=BenchStatus.FAILED, error=error, **more).model_copy(update={"error_kind": kind})
+
+
+def test_rene_s_own_failure_fails_and_a_running_turn_is_not_scored() -> None:
+    own = score_answer(REQ, failed(BenchErrorKind.RENE, "RuntimeError"))
+    assert own.verdict == "fail" and own.not_answered is None and "RuntimeError" in own.reasons[0]
+    assert by_name(own)["answer"].ok is False
+    # a failed row with no kind (never written so since migration 0025) is René's: never blamed on the model
+    assert score_answer(REQ, failed(None, "timeout")).verdict == "fail"
+    running = score_answer(REQ, answer("", status=BenchStatus.RUNNING))
+    assert running.verdict is None and running.not_answered is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "said"),
+    [
+        (BenchErrorKind.PROVIDER, "the model's service failed or refused: " + PAYMENT),
+        (BenchErrorKind.TIMEOUT, "the model did not answer in time"),
+        (BenchErrorKind.INTERRUPTED, "the bench could not run the turn: " + PAYMENT),
+    ],
+)
+def test_a_turn_that_never_got_its_chance_is_not_answered_with_why(kind: BenchErrorKind, said: str) -> None:
+    score = score_answer(REQ, failed(kind, PAYMENT))
+    assert score.verdict is None and score.not_answered == kind.value and not score.unchecked
+    assert score.reasons == [f"not answered: {said}; ask it again"]
+    assert by_name(score)["answer"].ok is None and by_name(score)["answer"].short == kind.value
+
+
+def test_a_stop_is_not_answered_whether_or_not_its_row_says_the_kind() -> None:
+    stopped = answer("", status=BenchStatus.STOPPED, error="stopped by the PO")
+    for row in (stopped, stopped.model_copy(update={"error_kind": BenchErrorKind.STOPPED})):
+        score = score_answer(REQ, row)
+        assert (score.verdict, score.not_answered) == (None, "stopped")
+
+
+def test_not_answered_is_counted_apart_by_kind_and_out_of_the_verdicts() -> None:
+    tally = Tally()
+    for kind in (
+        BenchErrorKind.PROVIDER,
+        BenchErrorKind.PROVIDER,
+        BenchErrorKind.TIMEOUT,
+        BenchErrorKind.RENE,
+    ):
+        tally.add(score_answer(REQ, failed(kind)))
+    assert tally == Tally(failed=1, not_answered={"provider": 2, "timeout": 1})
 
 
 def test_a_module_or_an_account_is_cited_by_its_name_in_the_text() -> None:
@@ -328,6 +382,39 @@ def test_a_follow_up_in_a_conversation_may_answer_from_the_thread_without_a_tool
     assert score_answer(follow, asked).verdict == "pass"
     wrong = asked.model_copy(update={"answer": "Aucune idée.", "refs": []})
     assert score_answer(follow, wrong).verdict == "fail"
+
+
+def test_a_cite_the_question_names_does_not_prove_an_answer_from_the_thread() -> None:
+    # Session 136 q12: the what-if cited REQ-240, the key its question names, and said the tool failed.
+    what_if = q(tools=["simulate_ranking"], cites=[("request", [240], "demande")], conversation=True)
+    asked = answer(
+        "L'outil de simulation a rencontré une erreur pour [la demande](REQ-240).",
+        refs=["REQ-240"],
+        tools=[],
+        mode=BenchMode.CONVERSATION,
+        turn=12,
+    ).model_copy(update={"question": "Si l'effort de REQ-240 tombait à 2 points, passerait-elle ?"})
+    tool = by_name(score_answer(what_if, asked))["tool"]
+    assert tool.ok is False and tool.short == "none"
+
+
+def test_a_call_code_refused_is_named_and_never_read_as_an_answer_from_the_thread() -> None:
+    follow = q(tools=["simulate_ranking"], figures=[("position", "4")], conversation=True)
+    refused = RunFacts(
+        invalid_calls=2,
+        refused_calls=[{"name": "simulate_ranking", "args": {"changes": []}, "error": "champ manquant"}] * 2,
+    )
+    asked = answer("Elle est en position 4.", tools=[], mode=BenchMode.CONVERSATION, turn=3).model_copy(
+        update={"ran": refused}
+    )
+    tool = by_name(score_answer(follow, asked))["tool"]
+    assert tool.ok is False and tool.short == "simulate_ranking refused"
+    assert (
+        tool.detail
+        == "called simulate_ranking, refused by code (invalid arguments); expected simulate_ranking"
+    )
+    clean = asked.model_copy(update={"ran": RunFacts()})
+    assert by_name(score_answer(follow, clean))["tool"].short == "thread"  # the same turn, nothing refused
 
 
 # ── The golden rules ────────────────────────────────────────────────────────────────────────────────
@@ -507,6 +594,20 @@ def test_two_sessions_compared_mark_gains_drops_and_what_changed() -> None:
     assert first.chats[B].change == "none"
     assert diff.totals[A].gains == 1 and diff.totals[A].drops == 1
     assert diff.totals[A].before.passed == 1 and diff.totals[A].after.passed == 1
+
+
+def test_a_question_not_answered_on_either_side_is_unanswered_never_a_gain_or_a_drop() -> None:
+    out_of_credits = failed(BenchErrorKind.PROVIDER, answer_id=1)
+    right = answer("rang 3 [REQ-3](REQ-3)", answer_id=2, refs=["REQ-3"])
+    wrong = answer("rien", answer_id=3)
+    lost = score_session(1, SET_ID, QS[:1], [out_of_credits], {}, {})
+    good = score_session(2, SET_ID, QS[:1], [right], {}, {})
+    bad = score_session(3, SET_ID, QS[:1], [wrong], {}, {})
+    for before, after in ((lost, good), (bad, lost), (lost, lost)):
+        diff = compare(before, after, QS[:1])
+        assert diff.questions[0].chats[A].change == "unanswered"
+        assert (diff.totals[A].gains, diff.totals[A].drops) == (0, 0)
+    assert compare(lost, good, QS[:1]).totals[A].before.not_answered == {"provider": 1}
 
 
 # ── The routes ──────────────────────────────────────────────────────────────────────────────────────

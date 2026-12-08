@@ -90,10 +90,16 @@ class Refused(ValueError):
     holds the section links whose only fault is their words (`wording_error`), so the answer node can tell an
     answer code may mend (`wording_only`) from one it may not."""
 
-    def __init__(self, reasons: Sequence[str], worded: Sequence[tuple[str, ObjectRef]] = ()) -> None:
+    def __init__(
+        self,
+        reasons: Sequence[str],
+        worded: Sequence[tuple[str, ObjectRef]] = (),
+        invented: Sequence[str] = (),
+    ) -> None:
         super().__init__(" ; ".join(reasons))
         self.reasons = list(reasons)
         self.worded = list(worded)
+        self.invented = list(invented)  # the figures no data gave (a computed one among them, ADR-099)
 
     @property
     def wording_only(self) -> bool:
@@ -106,6 +112,15 @@ STORY_FORM = re.compile(r"\ben\s+tant\s+qu[e']|\b[ée]tant\s+donn[ée]", re.I)
 STORY_SHOWN = (
     "la story rédigée s'affiche en entier sous ta réponse, lue par le code : ne la réécris pas (ni « en tant "
     "que », ni ses critères) ; présente-la en une ou deux phrases, par sa clé et sa demande"
+)
+
+
+# The retry's words for a figure no data gave (ADR-099): a model asked to compute writes its result again
+# unless told what to write instead.
+NO_COMPUTING = (
+    "si la PO demande un calcul (multiplier, additionner, un écart, une moyenne), ne le fais pas et n'écris "
+    "aucun résultat : donne les chiffres tels que les outils les rendent et dis en une phrase que René ne "
+    "calcule pas lui-même"
 )
 
 
@@ -173,12 +188,12 @@ def check_answer(
     if invented:
         errors.append(
             f"chiffres absents des données : {', '.join(invented)} ; recopie les chiffres des outils, ne "
-            "calcule pas, et écris les références seulement par leur clé"
+            f"calcule pas, et écris les références seulement par leur clé ; {NO_COMPUTING}"
         )
     if story_shown and STORY_FORM.search(answer.reponse):
         errors.append(STORY_SHOWN)
     if errors:
-        raise Refused(errors, worded)
+        raise Refused(errors, worded, invented)
     return answer.model_copy(update={"refs": [str(r) for r in dict.fromkeys(cited)]})
 
 
@@ -236,6 +251,7 @@ class AnswerCheck:
     dropped: list[str] = field(
         default_factory=list
     )  # the links to unread refs code removed (`unlink_unread`)
+    refused: Refused | None = None  # the last refusal: what code's own answer reads when both fail (ADR-099)
 
     def _check(self, answer: Answer) -> Answer:
         """`check_answer` with this turn's evidence."""
@@ -246,6 +262,7 @@ class AnswerCheck:
         try:
             return self._check(answer)
         except Refused as refused:
+            self.refused = refused
             if not (self.last and refused.wording_only):
                 raise
             text = reword_links(answer.reponse, refused.worded, self.sections)

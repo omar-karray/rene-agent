@@ -75,6 +75,27 @@ def test_a_refusal_of_our_own_code_says_the_generic_line() -> None:
     )
 
 
+# ── Whom it blames (ADR-096): what the workbench records ────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("error", "cause"),
+    [
+        (unavailable(status(503, UNREACHABLE_BACKEND)), "provider"),  # the service down
+        (unavailable(status(402, "Out of credits")), "provider"),  # a refusal: no credits
+        (unavailable(status(429)), "provider"),  # a rate limit
+        (unavailable(httpx.ConnectError("refused")), "provider"),  # no connection
+        (unavailable(httpx.ReadTimeout("slow")), "timeout"),
+        (unavailable(TimeoutError()), "timeout"),
+        (LLMUnavailable("mistral-large is not an allowed mistral model"), "internal"),  # our own refusal
+        (unavailable(ValueError("bad json")), "internal"),  # the line blames no one: ours
+        (RuntimeError("a bug"), "internal"),
+    ],
+)
+def test_the_cause_blames_whom_the_line_blames(error: BaseException, cause: str) -> None:
+    assert describe_failure(error, MISTRAL).cause == cause
+
+
 def test_any_other_failure_is_not_retryable_and_names_its_type_only() -> None:
     failure = describe_failure(RuntimeError("secret://do-not-show"), MISTRAL)
 
@@ -113,7 +134,8 @@ def test_a_lost_model_leaves_the_question_and_the_error_in_the_thread() -> None:
     assert "unreachable_backend" in error["detail"]
     # the live event says the same, with the turn it belongs to
     sent = next(e for e in chat.events if e["type"] == "error")
-    assert sent == {k: error[k] for k in ("turn", "detail", "summary", "retryable")} | {"type": "error"}
+    expected = {k: error[k] for k in ("turn", "detail", "summary", "retryable")}
+    assert sent == expected | {"type": "error", "cause": "provider"}  # the bench records the cause (ADR-096)
 
 
 class BrokenData(FakeData):

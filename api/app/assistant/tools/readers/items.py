@@ -88,6 +88,9 @@ PLURALS: dict[ObjectType, str] = {
     "doc": "sections de la documentation",
 }
 TO_READ = frozenset({"autres_sections"})  # a view's sections to read next: shown, not related, not citable
+# Fields that name an object beside the view's own without tying it to it: the plan's cut-line neighbours
+# (ADR-099), shown and citable, but no relation to count or expand.
+NOT_RELATED = TO_READ | {"derniere_au_dessus", "premiere_sous_la_ligne"}
 MISSING_NOTE = "aucun objet ne répond à ces clés : ne les redemande pas"
 REDIRECTED_NOTE = "objets fusionnés depuis : lus à leur nouvelle clé"
 
@@ -236,12 +239,22 @@ def sample_size(related: ObjectType, count: int, shown: int) -> str:
     return f"{head} ; {SAMPLE_REST}"
 
 
+def _related_part(data: object) -> object:
+    """A view without its `NOT_RELATED` fields, at any depth."""
+    if isinstance(data, Mapping):
+        return {k: _related_part(v) for k, v in data.items() if k not in NOT_RELATED}
+    if isinstance(data, list):
+        return [_related_part(v) for v in data]
+    return data
+
+
 def relations(view: Mapping[str, Any], own: ObjectRef | None, kind: str) -> dict[str, dict[str, Any]]:
     """The objects a view is tied to, by type: their count and their first keys (the module's docstring); when
     the keys shown are fewer than the count, `taille` says so (`sample_size`). A field of sections to read
-    next (`TO_READ`) is no relation: its keys are not cited before they are read (ADR-075)."""
+    next (`TO_READ`) is no relation: its keys are not cited before they are read (ADR-075); nor, at any
+    depth, are the plan's cut-line neighbours (`NOT_RELATED`, ADR-099)."""
     found: dict[ObjectType, list[ObjectRef]] = {}
-    for key in keys_in({k: v for k, v in view.items() if k != "ref" and k not in TO_READ}):
+    for key in keys_in(_related_part({k: v for k, v in view.items() if k != "ref"})):
         ref = as_ref(key)
         if ref is None or ref == own:
             continue

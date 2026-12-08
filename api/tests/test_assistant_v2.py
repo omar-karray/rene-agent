@@ -604,7 +604,8 @@ def test_the_descriptions_tell_the_docs_from_the_wiki_the_triage_and_the_period(
     assert "wiki (le wiki interne de Cadenza" in search_text
     scope = V2_TOOLS["search"].spec.args.model_json_schema()["properties"]["scope"]["description"]
     assert "la documentation de René, la tienne" in scope and "le wiki interne de Cadenza" in scope
-    assert "kind=bug, sans status" in V2_TOOLS["count_items"].spec.description
+    counting = V2_TOOLS["count_items"].spec.description  # « à trier » = new (owner, 2026-12-08)
+    assert "kind=bug, status=new" in counting and "tous les bugs : sans status" in counting
     assert "kind=bug sans status : le tri des bugs" in V2_TOOLS["list_items"].spec.description
     assert "days seulement si la question nomme une période" in V2_TOOLS["count_items"].spec.description
     # the reminder's lines of both sets say the same of each corpus (`gists`)
@@ -664,8 +665,9 @@ def test_the_env_names_a_set_by_its_old_name_too(monkeypatch: pytest.MonkeyPatch
 
 
 def test_each_set_has_its_name_and_its_revision() -> None:
-    """ADR-084: v1.0 the classic set; v2.0 ADR-068's six, v2.1 lane E5's, v2.2 lane v2.2's, v2.3 ADR-091's."""
-    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v1", "v1.0"), ("v2", "v2.3")]
+    """ADR-084: v1.0 the classic set; v2.0 ADR-068's six, v2.1 lane E5's, v2.2 lane v2.2's, v2.3 ADR-091's,
+    v2.4 ADR-099's, v2.5 its amendment, v2.6 ADR-100."""
+    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v1", "v1.0"), ("v2", "v2.6")]
     assert all(s.revision.startswith(f"{s.name}.") for s in TOOLSETS.values())
     # a stored record's set (a run's stats, the bench's join): an old name read as today's, nothing rewritten
     assert [stored_toolset(v) for v in ("six", "classic", "v2", "", None, "other")] == [

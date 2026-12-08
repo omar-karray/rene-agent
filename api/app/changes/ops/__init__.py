@@ -1,7 +1,8 @@
 """The PO's operations on the analysis (ADR-063, ADR-065), one module each, pure: `rename`, `merge`, `move`,
-`delete` (« Pas une demande »), `place`, and TV.1's `reprioritize` (the PO's override of a request's
-priority). Each holds its checks, diff and inverse; the rules they share are in
-`app/domain/changes.py`, what each must provide in `ops/base.py`.
+`delete` (« Pas une demande »), `place`, TV.1's `reprioritize` (the PO's override of a request's
+priority), and P7's `create` (a new request René wrote in the guided analysis; proposed only: it is not in
+`OperationBody`, so no page applies it directly). Each holds its checks, diff and inverse; the rules they
+share are in `app/domain/changes.py`, what each must provide in `ops/base.py`.
 
 `OPERATIONS` is the one list the service and the API read: adding an operation (TV.1's `reprioritize`) is its
 module and one line here. `OperationBody` is the API's body: the union of every operation's `Args`, told
@@ -12,7 +13,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from app.changes.ops import delete, merge, move, place, rename, reprioritize
+from app.changes.ops import create, delete, merge, move, place, rename, reprioritize
 from app.changes.ops.base import Operation
 from app.changes.ops.delete import DeleteArgs
 from app.changes.ops.merge import MergeArgs
@@ -31,6 +32,7 @@ OPERATIONS: dict[ChangeOperation, Operation] = {
         delete.OPERATION,
         place.OPERATION,
         reprioritize.OPERATION,
+        create.OPERATION,
     )
 }
 

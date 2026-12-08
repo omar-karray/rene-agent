@@ -51,7 +51,9 @@ WINDOW_LINES = 12  # the lines `get_activity` shows; its summary covers the whol
 KEYS_SHOWN = 4  # keys listed in one line (« renommages appliqués : REQ-34, TH-3 et 2 autres »)
 RUN_ENDS: tuple[ActivityType, ...] = ("run.finished", "run.failed", "run.interrupted")
 RUN_EVENTS: tuple[ActivityType, ...] = ("run.started", *RUN_ENDS)
-QUIET_GRAPHS = frozenset({"assistant"})  # chat turns write no run event: they would flood the feed (ADR-064)
+# Chat turns and the guided analysis's steps (one run per click of the PO, P7) write no run event: they would
+# flood the feed (ADR-064); what the PO decides there is in the feed already, as `change.applied`.
+QUIET_GRAPHS = frozenset({"assistant", "guided_analysis"})
 NOTICE_GRAPHS = ("ingest", "analyze", "prioritize")  # the run ends the open chat is told about at once
 TOP_SHOWN = 3  # a prioritization's first requests, by key
 

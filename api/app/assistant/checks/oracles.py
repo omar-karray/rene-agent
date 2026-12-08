@@ -158,6 +158,10 @@ class RequestFact:
     rice_rank: int | None = None  # its rank by RICE alone (the plan's column)
     category: str | None = None  # must | should | could | wont (« Pas cet horizon »)
     next_sprint: bool = False  # above the plan's cut line
+    # the PO set its priority (an override not empty): never merged away nor deleted
+    po_priority: bool = False
+    status: str | None = None  # new | matched (rapproché du backlog); None: not read
+    centroid: tuple[float, ...] | None = None  # the unit mean of its needs' vectors; None: not read, or v1
 
 
 @dataclass(frozen=True)
@@ -300,16 +304,83 @@ def _has_words(text: str, words: Sequence[str]) -> bool:
 # ── Resolvers, one per handle kind ──────────────────────────────────────────────────────────────────
 
 
-def resolve_request(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
+REQUEST_NARROWERS = ("kind", "story", "po_priority", "ranked", "outside", "beside")
+
+
+def _request_pool(spec: Spec, facts: Facts, bound: Mapping[str, Bound]) -> list[RequestFact]:
+    """The requests a handle chooses among: of `kind`; held by a story or not (`story`); with the PO's
+    priority or not (`po_priority`); in the plan or not (`ranked`); not grouped in a theme bound before
+    (`outside: <binding>`); another request of the theme a request bound before is in (`beside: <binding>`).
+    What a write needs of its target: a merge or a delete is refused on a request a story or the PO's
+    priority holds, a priority on one outside the plan, a move into the theme it is in; and a merge the PO
+    could mean joins two requests of one theme (session 134 merged the Jira import into the Gantt's
+    dependencies, and Mistral rightly declined: ADR-100)."""
+    held = {s.request_id for s in facts.stories}
+    outside = bound[spec["outside"]].key if "outside" in spec else None
+    beside = bound[spec["beside"]].key if "beside" in spec else None
+    theme_of: dict[int | str | None, int | None] = {r.id: r.theme_id for r in facts.requests}
+    return [
+        r
+        for r in facts.requests
+        if spec.get("kind") in (None, r.kind)
+        and ("story" not in spec or (r.id in held) == spec["story"])
+        and ("po_priority" not in spec or r.po_priority == spec["po_priority"])
+        and ("ranked" not in spec or (r.rank is not None) == spec["ranked"])
+        and (outside is None or r.theme_id != outside)
+        and (
+            beside is None
+            or (r.id != beside and r.theme_id is not None and r.theme_id == theme_of.get(beside))
+        )
+    ]
+
+
+def _beside(r: RequestFact, other: int | str | None, theme_of: Mapping[int | str | None, int | None]) -> bool:
+    """Another request than `other`, grouped in the theme `other` is in."""
+    return r.id != other and r.theme_id is not None and r.theme_id == theme_of.get(other)
+
+
+def _nearest(pool: Sequence[RequestFact], other: int | str | None, facts: Facts, spec: Spec) -> RequestFact:
+    """The request of `pool` whose needs are closest in meaning to `other`'s: the highest cosine of their
+    centroids (unit vectors: a dot product), never `other` itself. Session 134 merged two requests of one
+    theme that asked different things (« saisir le temps passé » into « dépendances du Gantt », ADR-100)."""
+    target = next((r.centroid for r in facts.requests if r.id == other), None)
+    if target is None:
+        raise Unresolved(f"request {other} has no centroid to compare with (analysis v2 not run?)")
+    scored = [
+        (sum(a * b for a, b in zip(r.centroid, target, strict=True)), -r.id, r)
+        for r in pool
+        if r.id != other and r.centroid is not None
+    ]
+    if not scored:
+        raise Unresolved(f"no other request with a centroid{_among(spec)}")
+    return max(scored, key=lambda x: (x[0], x[1]))[2]
+
+
+def _among(spec: Spec) -> str:
+    """The narrowing a handle asked for, for its `Unresolved` reason: « among {'story': False} »."""
+    narrowed = {k: spec[k] for k in REQUEST_NARROWERS if k in spec}
+    return f" among {narrowed}" if narrowed else ""
+
+
+def resolve_request(spec: Spec, facts: Facts, bound: Mapping[str, Bound]) -> Bound:
     """`rank: n` (the current ranking), `gold: <labelled theme>` (most of its evidence), `title_has`,
-    `most_evidence: n` (the n-th by feedback behind it) or `id` (one the PO named: gone on another state);
-    `kind` narrows. Figures: rank, RICE and reach, as the ranking shows them; the feedback behind it."""
-    pool = [r for r in facts.requests if spec.get("kind") in (None, r.kind)]
+    `most_evidence: n` (the n-th by feedback behind it), `nearest: <binding>` (closest in meaning to a request
+    bound before) or `id` (one the PO named: gone on another state);
+    `kind`, `story`, `po_priority`, `ranked`, `outside` and `beside` narrow (`_request_pool`). Figures: rank,
+    RICE and reach, as the ranking shows them; the feedback behind it."""
+    pool = _request_pool(spec, facts, bound)
     found: RequestFact | None
     if "id" in spec:
         found = _by_id(pool, int(spec["id"]), "request")
+    elif "nearest" in spec:  # the request closest in meaning to one bound before (a merge the PO could mean)
+        found = _nearest(pool, bound[spec["nearest"]].key, facts, spec)
     elif "most_evidence" in spec:
-        found = _rank_by(pool, lambda r: (-len(set(r.evidence)), r.id), int(spec["most_evidence"]), "request")
+        found = _rank_by(
+            pool,
+            lambda r: (-len(set(r.evidence)), r.id),
+            int(spec["most_evidence"]),
+            f"request{_among(spec)}",
+        )
     elif "rank" in spec:
         found = next((r for r in pool if r.rank == spec["rank"]), None)
         if found is None:
@@ -331,16 +402,17 @@ def resolve_request(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
         scored = [(_gold_counts(r.evidence, facts)[spec["gold"]], r) for r in pool]
         best = max(scored, key=lambda x: (x[0], -x[1].id), default=(0, None))
         if best[1] is None or best[0] == 0:
-            raise Unresolved(f"no request holds feedback labelled {spec['gold']!r}")
+            raise Unresolved(f"no request holds feedback labelled {spec['gold']!r}{_among(spec)}")
         found = best[1]
     elif "title_has" in spec:
         matches = [r for r in pool if _has_words(r.title, spec["title_has"])]
         if not matches:
-            raise Unresolved(f"no request title mentions {spec['title_has']}")
+            raise Unresolved(f"no request title mentions {spec['title_has']}{_among(spec)}")
         found = max(matches, key=lambda r: (len(r.evidence), -r.id))
     else:
         raise ValueError(
-            f"request handle needs rank, cut, category, gold, title_has, most_evidence or id: {dict(spec)}"
+            "request handle needs rank, cut, category, gold, title_has, most_evidence, nearest or id: "
+            f"{dict(spec)}"
         )
     assert found is not None
     figures = {"evidence": _figure("retours derrière la demande", len(set(found.evidence)))}
@@ -792,12 +864,15 @@ def resolve_ranking(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
 
 
 def resolve_bugs(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
-    """The bug requests (the triage's rows): any one of them cited; their count."""
-    bugs = sorted(r.id for r in facts.requests if r.kind == "bug")
+    """The bug requests (the triage's rows): any one of them cited; their count. `status: new` narrows to
+    the bugs still to sort (owner, 2026-12-08: a `matched` bug is already sorted, close to the backlog)."""
+    status = spec.get("status")
+    bugs = sorted(r.id for r in facts.requests if r.kind == "bug" and status in (None, r.status))
     if not bugs:
-        raise Unresolved("no bug request in this state")
+        raise Unresolved(f"no bug request in this state{'' if status is None else f' with status {status}'}")
+    label = "bugs à trier" if status == "new" else "demandes de type bug"
     return Bound(
-        figures={"count": _figure("demandes de type bug", len(bugs))},
+        figures={"count": _figure(label, len(bugs))},
         cites=(Cite("request", tuple(bugs), "un des bugs"),),
     )
 
@@ -989,7 +1064,16 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
             )
         ).all()
         requests = (
-            await s.execute(select(RequestRow.id, RequestRow.title, RequestRow.kind, RequestRow.theme_id))
+            await s.execute(
+                select(
+                    RequestRow.id,
+                    RequestRow.title,
+                    RequestRow.kind,
+                    RequestRow.theme_id,
+                    RequestRow.status,
+                    RequestRow.centroid,
+                )
+            )
         ).all()
         evidence = (await s.execute(select(Evidence.request_id, Evidence.feedback_id))).all()
         stories = (await s.execute(select(Story.id, Story.request_id, Story.status))).all()
@@ -1111,6 +1195,9 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
                 rice_rank=None if item is None else item.rice_rank,
                 category=None if item is None else item.moscow.category,
                 next_sprint=item is not None and item.next_sprint,
+                po_priority=item is not None and item.override is not None and not item.override.empty,
+                status=str(r.status),
+                centroid=None if r.centroid is None else tuple(float(x) for x in r.centroid),
             )
             for r in requests
         ),

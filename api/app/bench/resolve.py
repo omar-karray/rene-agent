@@ -10,7 +10,13 @@ checks use (`app.assistant.checks.oracles`, the one oracle code), and writes a n
   source's own keys the scorer reads (`clarify`, the decoys of an identity question, a focus turn's
   expectations, a write step's tool, `writes`);
 - the set's `source`: the file, a version (one more than the last set of that source), when, and the set it
-  supersedes. Older versions stay (sessions point at them); the workbench shows the latest by default.
+  supersedes. Older versions stay (sessions point at them); the workbench shows the latest by default. A
+  resolution that holds what the latest version holds (its questions and their expectations, `dropped`,
+  `shortfall`) writes nothing: the source is « unchanged » at that version.
+
+A write scenario's message (`writes.yaml`) is bound like any question: its aliases are bindings, so its text,
+its selection and its expected proposal name the objects of this state; one that follows the PO's button
+(an Apply the bench does not press) is dropped with why.
 
 A question whose handle no longer resolves (no ranking yet, no number shared by a feedback and a request) is
 never dropped silently: it is listed in the set's `dropped` with why, and its layer's shortfall says how many
@@ -20,8 +26,8 @@ The golden sets of 2026-12-07 were written before sets said their source (provid
 they count as version 1 of the golden file whose ids their questions' angles are (`lineage`).
 
 `resolved_question` is the one place a source row becomes a set question (it replaces the one-off script's
-`golden_question`); `resolve_set` and `lineage` are pure; `resolve_sources` reads the files and writes the
-sets, the state handed in.
+`golden_question`); `resolve_set`, `same_resolution` and `lineage` are pure; `resolve_sources` reads the files
+and writes the sets, the state handed in.
 """
 
 import time
@@ -31,6 +37,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from app.assistant.checks.oracles import (
     Bound,
@@ -59,6 +66,7 @@ from app.questiongen.store import (
     Expected,
     ExpectedCite,
     ExpectedFigure,
+    ExpectedProposal,
     FocusExpected,
     QuestionSet,
     SetQuestion,
@@ -98,17 +106,22 @@ def _focus(row: SourceQuestion, bound: Mapping[str, Bound]) -> FocusExpected | N
     )
 
 
+def _proposal(wanted: ExpectedProposal | None, bound: Mapping[str, Bound]) -> ExpectedProposal | None:
+    """A write step's expected proposal on this state: its objects as bound keys, its new words as written."""
+    if wanted is None:
+        return None
+    objects = {f: _object(bound, name) for f in ExpectedProposal.OBJECTS if (name := getattr(wanted, f))}
+    return wanted.model_copy(update=objects)
+
+
 _ON_STATE: Mapping[str, str] = {"request": "requests", "theme": "themes", "feedback": "feedback"}
 
 
 def _literal_keys(row: SourceQuestion, facts: Facts) -> list[str]:
-    """The typed keys a write step names as written (`REQ-34`, its selection): each must be on this state
-    (the scenarios name the scratch state's objects), else `Unresolved`. Returns them as refs
-    (`request:34`)."""
-    named = [k for _, _, k in find_keys(row.question)]
-    selected = [k for _, _, k in find_keys(row.selected or "")]
+    """The typed keys a question names as written, outside its markers: each must be on this state, else
+    `Unresolved`. Returns them as refs (`request:34`)."""
     refs = []
-    for key in dict.fromkeys([*selected, *named]):
+    for key in dict.fromkeys(k for _, _, k in find_keys(row.question)):
         pool = _ON_STATE.get(key.type)
         if pool is not None and key.id not in {o.id for o in getattr(facts, pool)}:
             raise Unresolved(f"{key} is not on this state")
@@ -120,7 +133,7 @@ def resolved_question(row: SourceQuestion, facts: Facts, number: int, follows: s
     """A source row on these facts, as the set file holds it (`q<number>`; `follows`: the set id of the
     question it follows). `Unresolved` when the state lacks an object it names."""
     bound = resolve_all(row.bind, facts, where=row.id)
-    selected = row.selected
+    selected = None
     if row.selection is not None:
         on_screen = bound[row.selection].selection
         if on_screen is None:
@@ -160,6 +173,8 @@ def resolved_question(row: SourceQuestion, facts: Facts, number: int, follows: s
         writes=row.writes,
         tool_check=row.tool_check,
         write_tool=row.write_tool,
+        proposal=_proposal(row.proposal, bound),
+        refusal=row.refusal,
         focus=_focus(row, bound),
     )
 
@@ -249,6 +264,12 @@ def resolve_set(
                 Dropped(index=index, angle=row.id, layer=row.layer, reason="its lead question was dropped")
             )
             continue
+        if row.unplayed is not None:
+            reason = (
+                f"not asked live: it follows the PO's « {row.unplayed} » step, which the bench does not play"
+            )
+            dropped.append(Dropped(index=index, angle=row.id, layer=row.layer, reason=reason))
+            continue
         try:
             q = resolved_question(row, facts, len(questions) + 1, placed.get(row.follows or ""))
         except Unresolved as e:
@@ -293,16 +314,40 @@ def _title(source: Source, previous: QuestionSet | None, file_title: str | None)
     return TITLES[source.kind]
 
 
+def same_resolution(a: QuestionSet, b: QuestionSet) -> bool:
+    """Whether two resolutions of a source hold the same: the questions with what they expect, the dropped
+    and the shortfall. Not when or on which run they were resolved: a set is a version of what it asks."""
+
+    def held(qs: QuestionSet) -> list[Any]:
+        return [
+            [x.model_dump(mode="json") for x in part] for part in (qs.questions, qs.dropped, qs.shortfall)
+        ]
+
+    return held(a) == held(b)
+
+
+@dataclass(frozen=True)
+class Resolution:
+    """A source resolved: its version now, and whether this resolution wrote it or found it `unchanged` (the
+    latest version already holds the same, so nothing was written)."""
+
+    key: str
+    version: int
+    qs: QuestionSet
+    unchanged: bool
+
+
 def resolve_sources(
     repo: Path, directory: Path, facts: Facts, wanted: str | None, now: datetime
-) -> list[QuestionSet]:
+) -> list[Resolution]:
     """Every source `wanted` names (None: all), resolved on `facts` and written to `directory` as the next
-    version of its set. `SourceError` before anything is written when a name or a file is wrong."""
+    version of its set, unless its latest version holds the same (`same_resolution`): then nothing is
+    written. `SourceError` before anything is written when a name or a file is wrong."""
     chosen = pick(sources(repo), wanted)
     read = [(source, *read_source(repo, source)) for source in chosen]  # every file parsed first
     existing = list_sets(directory) if directory.is_dir() else []
     taken = [s.set for s in existing]
-    written = []
+    out = []
     for source, rows, file_title in read:
         started = time.perf_counter()
         versions = lineage(existing, source, ids_of(rows))
@@ -320,7 +365,10 @@ def resolve_sources(
             version=version,
             seconds=time.perf_counter() - started,
         )
+        if previous is not None and same_resolution(qs, previous):
+            out.append(Resolution(source.key, version_of(versions, previous), previous, unchanged=True))
+            continue
         write_set(directory, qs)
         taken.append(set_id)
-        written.append(qs)
-    return written
+        out.append(Resolution(source.key, version, qs, unchanged=False))
+    return out

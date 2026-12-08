@@ -33,6 +33,7 @@ from app.core.embeddings import (
     server_config,
 )
 from app.core.llm import (
+    LAB_MODELS_KEY,
     LEGACY_LOCAL_PREFIX,
     LOCAL_LABEL_KEY,
     LOCAL_PREFIX,
@@ -67,7 +68,8 @@ class ProviderView(BaseModel):
     keys: list[KeyState]
     base_url: str | None  # without credentials, query or fragment; None when unset
     model: str  # the default model ("" when unset)
-    models: list[str]  # the models a graph or the PO may choose
+    models: list[str]  # the models a graph or the PO may choose (the product's)
+    lab_models: list[str]  # the lab's extra models: the generators and the question workbench (TC.30)
     configured: bool
     masked: bool  # its calls are pseudonymised on the way out (hard rule 12: every cloud call)
     concurrency: int  # requests in flight at once (one gate per provider)
@@ -92,6 +94,7 @@ class ProvidersView(BaseModel):
 class ModelServed(BaseModel):
     model: str
     default: bool
+    lab: bool  # one of the lab's extra models (TC.30)
     served: bool
 
 
@@ -110,7 +113,7 @@ class ProviderCheck(BaseModel):
     latency_ms: int | None
     detail: str
     served: list[str]  # every model id the server lists, sorted
-    models: list[ModelServed]  # each allowed model: served or not
+    models: list[ModelServed]  # each allowed model, the lab's after the product's: served or not
     embeddings: EmbeddingsCheck | None  # `local` with the server backend only
 
 
@@ -153,6 +156,7 @@ def _provider(name: ModelProvider, llm: LLMRouter) -> ProviderView:
             _key(llm, "MISTRAL_API_KEY", secret=True),
             _key(llm, "MISTRAL_MODEL"),
             _key(llm, "MISTRAL_MODELS"),
+            _key(llm, LAB_MODELS_KEY),
             _key(llm, "MISTRAL_BASE_URL"),
             _key(llm, "LLM_CLOUD_CONCURRENCY"),
         ]
@@ -165,6 +169,7 @@ def _provider(name: ModelProvider, llm: LLMRouter) -> ProviderView:
         base_url=public_url(config.base_url),
         model=config.model,
         models=list(llm.allowed(name)),
+        lab_models=list(config.lab_only),
         configured=config.configured,
         masked=config.cloud,
         concurrency=config.concurrency,
@@ -221,8 +226,12 @@ async def _embeddings_check(settings: Settings, llm: LLMRouter, local: Health) -
     )
 
 
-def _served(config: ProviderConfig, allowed: tuple[str, ...], h: Health) -> list[ModelServed]:
-    return [ModelServed(model=m, default=m == config.model, served=m in h.served) for m in allowed]
+def _served(config: ProviderConfig, h: Health) -> list[ModelServed]:
+    """Every model the provider may run, the product's then the lab's: is each served?"""
+    return [
+        ModelServed(model=m, default=m == config.model, lab=m in config.lab_only, served=m in h.served)
+        for m in config.allowed_in("lab")
+    ]
 
 
 @router.post("/providers/{provider}/check")
@@ -240,6 +249,6 @@ async def check(
         latency_ms=h.latency_ms,
         detail=h.detail,
         served=list(h.served),
-        models=_served(config, llm.allowed(name), h),
+        models=_served(config, h),
         embeddings=await _embeddings_check(settings, llm, h) if name == "local" else None,
     )

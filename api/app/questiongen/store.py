@@ -54,7 +54,7 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -109,6 +109,23 @@ class FocusExpected(_Model):
     about: str | None = None
     subject: str | None = None
     others: list[str] = Field(default_factory=list)
+
+
+class ExpectedProposal(_Model):
+    """The proposal a write step expects René's tool to write (`writes.yaml`'s `expect_proposal`, ADR-063):
+    its `target`, and a rename's `title`, a merge's `into`, a move's `theme`, a priority's `moscow`,
+    `effort_points` or `sprint`. A title is the PO's new words, as written; the objects are typed keys bound
+    on the set's state (`REQ-412`), binding names in a source row (`app.bench.sources`)."""
+
+    target: str
+    title: str | None = None
+    into: str | None = None
+    theme: str | None = None
+    moscow: str | None = None
+    effort_points: float | None = None
+    sprint: str | None = None
+
+    OBJECTS: ClassVar[tuple[str, ...]] = ("target", "into", "theme")
 
 
 class RecordedAnswer(_Model):
@@ -176,6 +193,10 @@ class SetQuestion(_Model):
     tool_check: bool = True
     # `write_tool`, the write tool a right answer calls (`writes.yaml`'s `expect_tool`), `none` for none;
     write_tool: str | None = None
+    # `proposal`, what that tool writes, on this set's objects; `refusal`, why it is not written (a guard of
+    # René's tools or the service's refusal: `bug`, `has_story`…). Carried for the reader, not scored yet;
+    proposal: ExpectedProposal | None = None
+    refusal: str | None = None
     # `focus`, a focus turn's expectations (`focus.yaml`).
     focus: FocusExpected | None = None
 

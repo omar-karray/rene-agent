@@ -34,7 +34,13 @@ from app.bench.recording import (
     thread_set,
     valid_thread_id,
 )
-from app.bench.routes import get_bench_runner, get_bench_store, get_bench_turns, get_thread_reader
+from app.bench.routes import (
+    get_bench_runner,
+    get_bench_store,
+    get_bench_turns,
+    get_bench_withdraw,
+    get_thread_reader,
+)
 from app.bench.runner import BenchRunner
 from app.bench.score import UNCHECKED, Tally, score_answer, score_session
 from app.core.llm import LLMRouter
@@ -52,7 +58,7 @@ from app.questiongen.store import (
     write_set,
 )
 from tests.test_assistant_graph import Chat
-from tests.test_bench import BENCH_ENV, T0, FakeTurns, MemoryBench, question, question_set
+from tests.test_bench import BENCH_ENV, T0, FakeTurns, MemoryBench, question, question_set, recorder
 
 THREAD = "chat-30bd8410804d4e71a76ea42210b81965"
 SET_ID = "qs-20261208-090000-ABCD"
@@ -466,6 +472,7 @@ def bench(tmp_path: Path) -> Iterator[Bench]:
             get_bench_store: lambda: store,
             get_bench_runner: lambda: runner,
             get_bench_turns: lambda: turns,
+            get_bench_withdraw: lambda: recorder([]),
             get_thread_reader: lambda: threads,
             get_facts_reader: lambda: facts,
             get_llm_router: lambda: LLMRouter(BENCH_ENV, models={"local": scripted, "mistral": scripted}),
