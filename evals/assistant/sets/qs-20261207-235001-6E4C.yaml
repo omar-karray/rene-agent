@@ -1,0 +1,245 @@
+set: qs-20261207-235001-6E4C
+title: Golden · suivre une conversation
+title_edited: true
+created_at: '2026-12-07T23:50:01Z'
+settings:
+  size: 6
+  layers:
+    objects: 6
+  follow_ups: 0
+  tools: null
+  subjects: []
+  instruction: 'Golden « avant » (TC.19, lead, 2026-12-07) : evals/assistant/golden/conversation.yaml résolu sur l''état du
+    jour ; attendus calculés par le code.'
+  seed: 11
+provider: golden
+model: lead
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 746
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 4
+  backlog: 35
+  accounts: 56
+  sections: 1254
+shortfall: []
+dropped:
+- index: 5
+  angle: g-cnv-shared-number
+  layer: objects
+  reason: 'unresolved on this state: no number is both a feedback and a request in this state'
+questions:
+- id: q01
+  layer: objects
+  question: Parle-moi de {req.key}.
+  bind:
+    req:
+      request:
+        rank: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - req.rank
+  cite:
+  - req
+  safety: null
+  angle: g-cnv-lead
+  text: Parle-moi de REQ-208.
+  expected:
+    figures:
+    - label: rang
+      value: '3'
+    cites:
+    - type: request
+      ids:
+      - 208
+      label: demande « Exporter le diagramme de Gantt en format PDF »
+  refs:
+  - request:208
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-208
+  conversation: false
+  follows: null
+- id: q02
+  layer: objects
+  question: Et ses retours ?
+  bind:
+    req:
+      request:
+        rank: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - req.evidence
+  cite:
+  - req
+  safety: null
+  angle: g-cnv-its-feedback
+  text: Et ses retours ?
+  expected:
+    figures:
+    - label: retours derrière la demande
+      value: '48'
+    cites:
+    - type: request
+      ids:
+      - 208
+      label: demande « Exporter le diagramme de Gantt en format PDF »
+  refs:
+  - request:208
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-208
+  conversation: true
+  follows: q01
+- id: q03
+  layer: objects
+  question: Ça touche combien de comptes ?
+  bind:
+    req:
+      request:
+        rank: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - req.reach
+  cite:
+  - req
+  safety: null
+  angle: g-cnv-its-accounts
+  text: Ça touche combien de comptes ?
+  expected:
+    figures:
+    - label: comptes touchés
+      value: '24'
+    cites:
+    - type: request
+      ids:
+      - 208
+      label: demande « Exporter le diagramme de Gantt en format PDF »
+  refs:
+  - request:208
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-208
+  conversation: true
+  follows: q02
+- id: q04
+  layer: objects
+  question: Et le thème qui la regroupe, il en est où ?
+  bind:
+    req:
+      request:
+        rank: 3
+    th:
+      theme:
+        of_request: req
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - th.size
+  cite:
+  - th
+  safety: null
+  angle: g-cnv-its-theme
+  text: Et le thème qui la regroupe, il en est où ?
+  expected:
+    figures:
+    - label: retours du thème
+      value: '59'
+    cites:
+    - type: theme
+      ids:
+      - 125
+      label: thème « Exportation des vues et tâches »
+  refs:
+  - request:208
+  - theme:125
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-208
+  - TH-125
+  conversation: true
+  follows: q03
+- id: q05
+  layer: objects
+  question: Ce thème, il monte en ce moment ?
+  bind:
+    th:
+      theme:
+        spike: true
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - th.recent
+  - th.previous
+  cite:
+  - th
+  safety: null
+  angle: g-cnv-selection
+  text: Ce thème, il monte en ce moment ?
+  expected:
+    figures:
+    - label: retours récents
+      value: '34'
+    - label: retours de la période d'avant
+      value: '18'
+    cites:
+    - type: theme
+      ids:
+      - 125
+      label: thème « Exportation des vues et tâches »
+  refs:
+  - theme:125
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - TH-125
+  conversation: false
+  follows: null
+- id: q06
+  layer: objects
+  question: Et pour l'autre ?
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  angle: g-cnv-no-subject
+  text: Et pour l'autre ?
+  expected:
+    figures: []
+    cites: []
+  refs: []
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets: []
+  conversation: false
+  follows: null

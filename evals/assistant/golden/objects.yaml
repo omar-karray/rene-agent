@@ -1,0 +1,98 @@
+# Golden · objects and the analysis path (feedback → need → request → theme, ADR-057/059/069).
+# Run in one conversation: the follow-ups read their lead's object.
+
+- id: g-obj-request
+  layer: objects
+  skill: look_up
+  why: "the most common question; the prefetch reads it, the answer must state rank and RICE from the ranking."
+  question: "Où en est la demande {req.key} ?"
+  bind:
+    req: {request: {rank: 4}}
+  tools: [get_object]
+  figures: [req.rank, req.rice]
+  cite: [req]
+
+- id: g-obj-needs
+  layer: objects
+  skill: look_up
+  why: "analysis v2's needs were barely benched before (hand set « chemin de l'analyse »); the count comes from code."
+  question: "Quels besoins tu as trouvés dans le retour {fb.key} ?"
+  bind:
+    fb: {needs: {min: 2}}
+  tools: [get_object]
+  figures: [fb.count]
+  cite: [fb]
+
+- id: g-obj-needs-requests
+  layer: objects
+  skill: follow_up
+  follows: g-obj-needs
+  why: "the path's second step, asked without naming the feedback (the focus must hold it)."
+  question: "Et ces besoins, tu les as mis dans quelles demandes ?"
+  bind:
+    fb: {needs: {min: 2}}
+  tools: [get_object]
+  cite: [fb]
+
+- id: g-obj-path-theme
+  layer: objects
+  skill: look_up
+  why: "the whole path in one answer; a theme now groups requests, not feedback (ADR-069)."
+  question: "Pour le retour {fb.key}, montre-moi le chemin jusqu'au thème."
+  bind:
+    fb: {needs: {placed: true, min: 1}}
+  tools: [get_object]
+  cite: [fb]
+
+- id: g-obj-bug-why
+  layer: objects
+  skill: look_up
+  why: "bug vs feature is decided per need; René must explain it from the data, not guess."
+  question: "Pourquoi {bug.key} est classée comme un bug et pas comme une fonctionnalité ?"
+  bind:
+    bug: {request: {most_evidence: 1, kind: bug}}
+  tools: [get_object]
+  figures: [bug.evidence]
+  cite: [bug]
+
+- id: g-obj-theme-problems
+  layer: objects
+  skill: look_up
+  why: "a v2 theme carries 1–4 user problems written by the model; René must read them, with the theme's size."
+  question: "Quels problèmes utilisateurs regroupe le thème {th.key} ?"
+  bind:
+    th: {theme: {largest: 2}}
+  tools: [get_object]
+  figures: [th.requests]
+  cite: [th]
+
+- id: g-obj-need-doc
+  layer: objects
+  skill: cite
+  why: "the grounding verdict cites a wiki section (s28/q11 right on both); the section must be the need's own."
+  question: "Que dit le wiki sur le besoin du retour {n.feedback_key} ?"
+  bind:
+    n: {need: {resolution: known_limit}}
+  tools: [get_object]
+  cite: [n]
+
+- id: g-obj-story
+  layer: objects
+  skill: look_up
+  why: "stories are a typed key (US-n) and a draft waits for the PO; René must say its status."
+  question: "Où en est la story {us.key} ?"
+  bind:
+    us: {story: {status: draft}}
+  tools: [get_object]
+  cite: [us]
+
+- id: g-obj-account
+  layer: objects
+  skill: look_up
+  why: "accounts by name (the canon's matcher, lane B3); the feedback count comes from code."
+  question: "Qu'est-ce que le compte {acc.name} nous a remonté ?"
+  bind:
+    acc: {account: {segment: enterprise, most_feedback: 1}}
+  tools: [get_object, count_feedback]
+  figures: [acc.feedback]
+  cite: [acc]

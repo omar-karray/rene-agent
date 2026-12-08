@@ -1,0 +1,79 @@
+batch: gen-20261205-205502-7F26
+tag: 7F26
+created_at: '2026-12-05T20:55:02.316589Z'
+settings:
+  count: 1
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules:
+  - spart_ai
+  injections: 0
+  window_days: 14
+  seed: 2
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '3'
+usage:
+  calls: 1
+  input_tokens: 4967
+  output_tokens: 197
+seconds: 2.0
+accounts: []
+items:
+- id: GEN-7F26-01
+  channel: email
+  account_id: ACC-05
+  account_name: Logistique Varenne
+  new_account: false
+  author:
+    name: Léa Fontaine
+    email: lea.fontaine@varenne-logistique.test
+    role: Coordinatrice des tournées
+    persona: lea
+    new: false
+  subject: Activer Spart AI pour certaines équipes seulement
+  body: |-
+    Bonjour l’équipe,
+
+    On a testé Spart AI sur un projet pilote et ça marche plutôt bien pour résumer les tâches. Par contre, on ne peut pas l’activer que pour certaines équipes : soit tout le monde y a accès, soit personne. Du coup, on hésite à le déployer plus large, parce que ça va perturber les équipes qui n’en ont pas besoin.
+
+    Est-ce que c’est prévu de pouvoir l’activer projet par projet, ou au moins par équipe ?
+
+    Merci d’avance,
+    Léa Fontaine
+    Coordinatrice des tournées, Logistique Varenne
+  comment_on: null
+  comment_on_title: null
+  days_ago: 12
+  time: '13:31'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-7F26-01
+    channel: email
+    account_id: ACC-05
+    segment: mid
+    author_email: lea.fontaine@varenne-logistique.test
+    internal_author: false
+    days_ago: 12
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-32
+    backlog_match: BL-32
+    flags: []
+    sentiment: -0.2
+    urgency: 1
+    module: spart_ai
+    need: Pouvoir activer ou désactiver l'assistant Spart AI par projet ou par équipe
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-05T20:55:34.688897Z'
+  loaded_at: '2026-12-05T20:55:38.775328Z'
+dropped: []

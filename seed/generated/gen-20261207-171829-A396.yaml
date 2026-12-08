@@ -1,0 +1,300 @@
+batch: gen-20261207-171829-A396
+tag: A396
+created_at: '2026-12-07T17:18:29.099728Z'
+settings:
+  count: 5
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules:
+  - api
+  injections: 0
+  window_days: 14
+  seed: 18879
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '2'
+  seedgen_draft: '4'
+usage:
+  calls: 7
+  input_tokens: 34387
+  output_tokens: 1134
+seconds: 6.2
+accounts:
+- id: GACC-A396-1
+  ref: NEW-1
+  name: Éclatant Conseil
+  domain: eclatant-conseil.test
+  industry: Conseil en stratégie et transformation digitale
+  city: Lyon
+  plan: business
+  seats: 13
+  segment: smb
+  mrr: 247
+  contract_mrr_eur: null
+  contacts:
+  - name: Camille Moreau
+    role: Directrice associée
+    email: camille.moreau@eclatant-conseil.test
+  - name: Thomas Leroy
+    role: Consultant senior
+    email: thomas.leroy@eclatant-conseil.test
+items:
+- id: GEN-A396-01
+  channel: inapp
+  account_id: GACC-A396-1
+  account_name: Éclatant Conseil
+  new_account: true
+  author:
+    name: Camille Moreau
+    email: camille.moreau@eclatant-conseil.test
+    role: Directrice associée
+    persona: null
+    new: true
+  subject: null
+  body: Les webhooks ne signent plus les événements depuis hier, nos scripts de suivi plantent à chaque mise à jour de tâche.
+    Impossible de valider les changements.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 2
+  time: '20:27'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-A396-01
+    channel: inapp
+    account_id: GACC-A396-1
+    segment: smb
+    author_email: camille.moreau@eclatant-conseil.test
+    internal_author: false
+    days_ago: 2
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.5
+    urgency: 1
+    module: api
+    need: Recevoir des webhooks signés pour valider les événements de tâches
+  warnings: []
+  redrafted: true
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:18:40.815591Z'
+  loaded_at: '2026-12-07T17:18:54.627081Z'
+- id: GEN-A396-02
+  channel: intake
+  account_id: ACC-01
+  account_name: Groupe Hexalis
+  new_account: false
+  author:
+    name: Claire Vasseur
+    email: claire.vasseur@hexalis.test
+    role: Directrice PMO
+    persona: null
+    new: false
+  subject: Webhooks non signés malgré la version 4.11
+  body: "Nous utilisons les webhooks de Cadenza pour synchroniser nos outils internes avec les mises à jour des tâches dans\
+    \ nos projets. Depuis plusieurs semaines, nous constatons que les événements reçus ne sont pas signés, alors que la documentation\
+    \ indique clairement que, depuis la version 4.11, chaque envoi devrait l'être. Cela pose un problème majeur de sécurité\
+    \ pour nous : sans cette signature, nous ne pouvons pas vérifier l'authenticité des données reçues, et nos équipes sont\
+    \ contraintes de désactiver temporairement cette intégration. \n\nNous avons vérifié que notre espace de travail est bien\
+    \ en version 4.12, et que les webhooks sont configurés correctement. Pourtant, aucun des événements reçus ne contient\
+    \ de signature. Ce dysfonctionnement bloque nos processus automatisés et met en péril la fiabilité de nos données. \n\n\
+    Attendu : que les webhooks soient effectivement signés, comme promis dans la documentation, afin que nous puissions relancer\
+    \ cette intégration en toute confiance. Merci de nous indiquer une échéance pour la résolution de ce problème."
+  comment_on: null
+  comment_on_title: null
+  days_ago: 6
+  time: '18:01'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-A396-02
+    channel: intake
+    account_id: ACC-01
+    segment: enterprise
+    author_email: claire.vasseur@hexalis.test
+    internal_author: false
+    days_ago: 6
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.7
+    urgency: 3
+    module: api
+    need: Recevoir des webhooks signés comme documenté depuis la version 4.11
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:18:43.149346Z'
+  loaded_at: '2026-12-07T17:18:54.627081Z'
+- id: GEN-A396-03
+  channel: email
+  account_id: ACC-12
+  account_name: Agence Cormoran
+  new_account: false
+  author:
+    name: Hélène Le Gall
+    email: helene.legall@agence-cormoran.test
+    role: Directrice de clientèle
+    persona: sophie
+    new: false
+  subject: Demande d'amélioration pour l'API
+  body: |-
+    Bonjour Camille,
+
+    On utilise de plus en plus l’API pour synchroniser nos projets avec nos outils internes, mais on se heurte à une limite pénible : impossible de filtrer les tâches par statut ou par responsable. Résultat, on récupère des listes entières et on doit tout trier nous-mêmes, ce qui nous fait perdre un temps précieux sur chaque point d’avancement client.
+
+    Est-ce qu’une évolution pour ajouter des filtres et un tri sur les listes de l’API serait envisageable ? Ça nous simplifierait vraiment la vie.
+
+    Bonne journée,
+    Hélène Le Gall
+    Directrice de clientèle, Agence Cormoran
+  comment_on: null
+  comment_on_title: null
+  days_ago: 4
+  time: '15:57'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-A396-03
+    channel: email
+    account_id: ACC-12
+    segment: smb
+    author_email: helene.legall@agence-cormoran.test
+    internal_author: false
+    days_ago: 4
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-34
+    backlog_match: BL-34
+    flags: []
+    sentiment: 0.0
+    urgency: 2
+    module: api
+    need: Filtrer et trier les listes de tâches via l'API
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:18:45.091643Z'
+  loaded_at: '2026-12-07T17:18:54.627081Z'
+- id: GEN-A396-04
+  channel: email
+  account_id: GACC-A396-1
+  account_name: Éclatant Conseil
+  new_account: true
+  author:
+    name: Thomas Leroy
+    email: thomas.leroy@eclatant-conseil.test
+    role: Consultant senior
+    persona: null
+    new: true
+  subject: Demande d'amélioration pour l'API Cadenza
+  body: |-
+    Bonjour l’équipe Cadenza,
+
+    Nous utilisons régulièrement votre API pour synchroniser nos projets avec nos outils internes de reporting. Actuellement, pour récupérer les tâches d’un projet, nous devons traiter des listes complètes sans possibilité de filtrer par statut, responsable ou date de mise à jour. Cela nous oblige à télécharger l’intégralité des données, puis à appliquer nos propres filtres en local, ce qui alourdit nos processus et ralentit nos mises à jour.
+
+    Serait-il possible d’ajouter des options de filtrage, de tri ou de sélection des champs renvoyés dans les requêtes de l’API ? Cela nous permettrait d’optimiser nos requêtes et de réduire la charge de traitement côté client. Nous avons remarqué que cette limitation est mentionnée dans votre documentation, mais une évolution sur ce point serait un vrai plus pour notre productivité.
+
+    Merci de nous indiquer si cette fonctionnalité est envisagée à moyen terme.
+
+    Cordialement,
+    Thomas Leroy
+    Consultant senior, Éclatant Conseil
+  comment_on: null
+  comment_on_title: null
+  days_ago: 12
+  time: '16:29'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-A396-04
+    channel: email
+    account_id: GACC-A396-1
+    segment: smb
+    author_email: thomas.leroy@eclatant-conseil.test
+    internal_author: false
+    days_ago: 12
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-34
+    backlog_match: BL-34
+    flags: []
+    sentiment: -0.2
+    urgency: 1
+    module: api
+    need: Pouvoir filtrer, trier et sélectionner les champs des listes dans l'API pour optimiser les requêtes.
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:18:46.960591Z'
+  loaded_at: '2026-12-07T17:18:54.627081Z'
+- id: GEN-A396-05
+  channel: comment
+  account_id: ACC-25
+  account_name: Pépinière Lisière
+  new_account: false
+  author:
+    name: Bastien Colin
+    email: bastien.colin@pepiniere-lisiere.test
+    role: Chargé d'accompagnement
+    persona: null
+    new: false
+  subject: null
+  body: On a absolument besoin de suivre l'avancement des sprints via le serveur MCP pour nos revues d'incubation. Sans ça,
+    on ne peut pas prioriser correctement les projets.
+  comment_on: BL-33
+  comment_on_title: 'Serveur MCP : lire les sprints, le backlog et l''avancement des projets'
+  days_ago: 6
+  time: '15:28'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-A396-05
+    channel: comment
+    account_id: ACC-25
+    segment: smb
+    author_email: bastien.colin@pepiniere-lisiere.test
+    internal_author: false
+    days_ago: 6
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-33
+    backlog_match: BL-33
+    flags: []
+    sentiment: -0.4
+    urgency: 3
+    module: api
+    need: Lire les sprints, le backlog et l'avancement des projets via le serveur MCP
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:18:49.240414Z'
+  loaded_at: '2026-12-07T17:18:54.627081Z'
+dropped: []

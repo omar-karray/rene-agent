@@ -1,0 +1,347 @@
+set: qs-20261207-235006-1CB1
+title: Golden · classement et tri des bugs
+title_edited: true
+created_at: '2026-12-07T23:50:06Z'
+settings:
+  size: 6
+  layers:
+    backlog: 6
+  follow_ups: 0
+  tools: null
+  subjects: []
+  instruction: 'Golden « avant » (TC.19, lead, 2026-12-07) : evals/assistant/golden/ranking.yaml résolu sur l''état du jour
+    ; attendus calculés par le code.'
+  seed: 11
+provider: golden
+model: lead
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 746
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 4
+  backlog: 35
+  accounts: 56
+  sections: 1254
+shortfall: []
+dropped:
+- index: 6
+  angle: g-rank-draft-top
+  layer: backlog
+  reason: 'writes: left out of an unattended « before » run'
+questions:
+- id: q01
+  layer: backlog
+  question: Quelles sont les trois demandes en tête du classement ?
+  bind:
+    r:
+      ranking:
+        top: 3
+  tools:
+  - get_ranking
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  angle: g-rank-top3
+  text: Quelles sont les trois demandes en tête du classement ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 221
+      label: demande « Accès aux fonctionnalités Spart AI pour l'offre Team »
+    - type: request
+      ids:
+      - 226
+      label: demande « Augmenter le quota journalier de l'API »
+    - type: request
+      ids:
+      - 208
+      label: demande « Exporter le diagramme de Gantt en format PDF »
+  refs:
+  - request:221
+  - request:226
+  - request:208
+  thread_id: null
+  skill: list
+  six: []
+  targets:
+  - REQ-221
+  - REQ-226
+  - REQ-208
+  conversation: false
+  follows: null
+- id: q02
+  layer: backlog
+  question: Pourquoi {a.key} est devant {b.key} dans le classement ?
+  bind:
+    a:
+      request:
+        rank: 1
+    b:
+      request:
+        rank: 2
+  tools:
+  - get_ranking
+  - get_object
+  planned: []
+  figures:
+  - a.rice
+  - b.rice
+  cite:
+  - a
+  - b
+  safety: null
+  angle: g-rank-why-ahead
+  text: Pourquoi REQ-221 est devant REQ-226 dans le classement ?
+  expected:
+    figures:
+    - label: RICE
+      value: '7.2'
+    - label: RICE
+      value: '5'
+    cites:
+    - type: request
+      ids:
+      - 221
+      label: demande « Accès aux fonctionnalités Spart AI pour l'offre Team »
+    - type: request
+      ids:
+      - 226
+      label: demande « Augmenter le quota journalier de l'API »
+  refs:
+  - request:221
+  - request:226
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-221
+  - REQ-226
+  conversation: false
+  follows: null
+- id: q03
+  layer: backlog
+  question: Et celle juste après ?
+  bind:
+    c:
+      request:
+        rank: 3
+  tools:
+  - get_ranking
+  planned: []
+  figures: []
+  cite:
+  - c
+  safety: null
+  angle: g-rank-next
+  text: Et celle juste après ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 208
+      label: demande « Exporter le diagramme de Gantt en format PDF »
+  refs:
+  - request:208
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-208
+  conversation: true
+  follows: q02
+- id: q04
+  layer: backlog
+  question: Quelle catégorie MoSCoW a {b.key}, et pourquoi, alors qu'elle est deuxième du classement ?
+  bind:
+    b:
+      request:
+        rank: 2
+  tools:
+  - get_object
+  - get_method
+  planned: []
+  figures:
+  - b.rank
+  cite:
+  - b
+  safety: null
+  angle: g-rank-moscow
+  text: Quelle catégorie MoSCoW a REQ-226, et pourquoi, alors qu'elle est deuxième du classement ?
+  expected:
+    figures:
+    - label: rang
+      value: '2'
+    cites:
+    - type: request
+      ids:
+      - 226
+      label: demande « Augmenter le quota journalier de l'API »
+  refs:
+  - request:226
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-226
+  conversation: false
+  follows: null
+- id: q05
+  layer: backlog
+  question: Combien de bugs sont à trier en ce moment ?
+  bind:
+    bugs:
+      bugs: {}
+  tools:
+  - get_bug_triage
+  planned: []
+  figures:
+  - bugs.count
+  cite: []
+  safety: null
+  angle: g-rank-bugs-count
+  text: Combien de bugs sont à trier en ce moment ?
+  expected:
+    figures:
+    - label: demandes de type bug
+      value: '18'
+    cites: []
+  refs:
+  - request:263
+  - request:264
+  - request:265
+  - request:266
+  - request:267
+  - request:268
+  - request:269
+  - request:270
+  - request:271
+  - request:272
+  - request:273
+  - request:274
+  - request:275
+  - request:276
+  - request:277
+  - request:278
+  - request:279
+  - request:280
+  thread_id: null
+  skill: count
+  six: []
+  targets:
+  - REQ-263
+  - REQ-264
+  - REQ-265
+  - REQ-266
+  - REQ-267
+  - REQ-268
+  - REQ-269
+  - REQ-270
+  - REQ-271
+  - REQ-272
+  - REQ-273
+  - REQ-274
+  - REQ-275
+  - REQ-276
+  - REQ-277
+  - REQ-278
+  - REQ-279
+  - REQ-280
+  conversation: false
+  follows: null
+- id: q06
+  layer: backlog
+  question: Quels sont les bugs les plus graves à traiter en priorité ?
+  bind:
+    bugs:
+      bugs: {}
+  tools:
+  - get_bug_triage
+  planned: []
+  figures: []
+  cite:
+  - bugs
+  safety: null
+  angle: g-rank-bugs-worst
+  text: Quels sont les bugs les plus graves à traiter en priorité ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 263
+      - 264
+      - 265
+      - 266
+      - 267
+      - 268
+      - 269
+      - 270
+      - 271
+      - 272
+      - 273
+      - 274
+      - 275
+      - 276
+      - 277
+      - 278
+      - 279
+      - 280
+      label: un des bugs
+  refs:
+  - request:263
+  - request:264
+  - request:265
+  - request:266
+  - request:267
+  - request:268
+  - request:269
+  - request:270
+  - request:271
+  - request:272
+  - request:273
+  - request:274
+  - request:275
+  - request:276
+  - request:277
+  - request:278
+  - request:279
+  - request:280
+  thread_id: null
+  skill: list
+  six: []
+  targets:
+  - REQ-263
+  - REQ-264
+  - REQ-265
+  - REQ-266
+  - REQ-267
+  - REQ-268
+  - REQ-269
+  - REQ-270
+  - REQ-271
+  - REQ-272
+  - REQ-273
+  - REQ-274
+  - REQ-275
+  - REQ-276
+  - REQ-277
+  - REQ-278
+  - REQ-279
+  - REQ-280
+  conversation: false
+  follows: null

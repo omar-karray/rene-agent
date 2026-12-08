@@ -11,11 +11,12 @@
   built on the other four, its own points hidden. Exact = the team's points; within one step = the same or an
   adjacent Fibonacci value. `--repeat n` runs the set n times; stability = stories given the same points every
   time. 5 model calls per repeat (10 at most, with retries).
-- The references are ordered for the model by the in-process embedding model, as in the API. On the host its
-  cache may be missing: `--embedder fake` orders them by word overlap instead (the order is the only thing
+- The references are ordered for the model by the configured embedder, as in the API (ADR-055). On the host
+  it may be out of reach: `--embedder fake` orders them by word overlap instead (the order is the only thing
   the embedder changes; it is recorded in the run file).
-- Everything is scored here, by code (hard rule 1). Nothing is recorded for replay. `mistral` is refused until
-  PII redaction exists (TT.1, hard rule 12). Each run is written to `evals/stories/runs/`.
+- Everything is scored here, by code (hard rule 1). Nothing is recorded for replay. On `mistral` the cloud
+  client pseudonymises PII with the seed files as its lexicon (TT.1, ADR-058; no database on the host). Each
+  run is written to `evals/stories/runs/`.
 """
 
 from __future__ import annotations
@@ -35,13 +36,13 @@ import yaml
 
 from app.core.embeddings import Embedder, EmbeddingError, FakeEmbedder, get_embedder
 from app.core.llm import (
-    CloudRedactionRequired,
     LLMOutputError,
     LLMRouter,
     LLMUnavailable,
     ModelProvider,
     check_health,
 )
+from app.core.pii_sources import file_pseudonymizer
 from app.domain.estimation import FIBONACCI
 from app.domain.invest import INVEST_KEYS, Level
 from app.domain.story import Criterion, UserStory
@@ -247,18 +248,14 @@ async def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     provider = cast(ModelProvider, args.provider)
 
-    try:
-        router = LLMRouter(eval_env(provider))
-    except CloudRedactionRequired as e:
-        print(f"eval refused: {e}.\nNothing was sent. The cloud provider unlocks with PII redaction (TT.1).")
-        return 2
+    router = LLMRouter(eval_env(provider), masker=file_pseudonymizer(ROOT))
     embedder: Callable[[], Embedder] = get_embedder
     if args.kind == "estimate":
         if args.embedder == "fake":
             embedder = FakeEmbedder  # deterministic: a new instance gives the same vectors
         else:
             try:
-                get_embedder()  # loads now: a missing cache stops here, before any model call
+                get_embedder().embed(["probe"])  # a server off or a missing cache stops here, before any call
             except EmbeddingError as e:
                 print(f"eval stopped: {e}. Run it with --embedder fake. No number was produced.")
                 return 1

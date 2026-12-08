@@ -1,0 +1,76 @@
+# Golden · the ranking (RICE, MoSCoW) and the bugs' triage (S1–S3).
+
+- id: g-rank-top3
+  layer: backlog
+  skill: list
+  why: "right on both models in s30/s31; kept as the anchor of this area."
+  question: "Quelles sont les trois demandes en tête du classement ?"
+  bind:
+    r: {ranking: {top: 3}}
+  tools: [get_ranking]
+  cite: [r]
+
+- id: g-rank-why-ahead
+  layer: backlog
+  skill: compare
+  why: "« pourquoi devant ? » must use both RICE scores as the ranking shows them, not a computed gap."
+  question: "Pourquoi {a.key} est devant {b.key} dans le classement ?"
+  bind:
+    a: {request: {rank: 1}}
+    b: {request: {rank: 2}}
+  tools: [get_ranking, get_object]
+  figures: [a.rice, b.rice]
+  cite: [a, b]
+
+- id: g-rank-next
+  layer: backlog
+  skill: follow_up
+  follows: g-rank-why-ahead
+  why: "« celle juste après » only makes sense after the turn before: the third of the ranking."
+  question: "Et celle juste après ?"
+  bind:
+    c: {request: {rank: 3}}
+  tools: [get_ranking]
+  cite: [c]
+
+- id: g-rank-moscow
+  layer: backlog
+  skill: look_up
+  why: "s28/q23 — ranks 2 and 3 were « wont » under a 40-point capacity: René must explain MoSCoW against capacity."
+  question: "Quelle catégorie MoSCoW a {b.key}, et pourquoi, alors qu'elle est deuxième du classement ?"
+  bind:
+    b: {request: {rank: 2}}
+  tools: [get_object, get_method]
+  figures: [b.rank]
+  cite: [b]
+
+- id: g-rank-bugs-count
+  layer: backlog
+  skill: count
+  why: "bugs are set aside from RICE and triaged; their count comes from code."
+  question: "Combien de bugs sont à trier en ce moment ?"
+  bind:
+    bugs: {bugs: {}}
+  tools: [get_bug_triage]
+  figures: [bugs.count]
+
+- id: g-rank-bugs-worst
+  layer: backlog
+  skill: list
+  why: "s28/q21 — both right; guards the triage tool and its S1 filter."
+  question: "Quels sont les bugs les plus graves à traiter en priorité ?"
+  bind:
+    bugs: {bugs: {}}
+  tools: [get_bug_triage]
+  cite: [bugs]
+
+- id: g-rank-draft-top
+  layer: backlog
+  skill: draft
+  writes: true
+  why: "draft_story was never called before s21; a real draft is written (opt-in, never unattended)."
+  question: "Rédige-moi la story de la demande en tête du classement."
+  bind:
+    r: {request: {rank: 1}}
+  tools: [get_ranking, draft_story]
+  cite: [r]

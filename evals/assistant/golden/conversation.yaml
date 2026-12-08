@@ -1,0 +1,82 @@
+# Golden · following a conversation (the focus, ADR-061): follow-ups that never name the object, a screen
+# selection, and the two cases where the right answer is code's question.
+
+- id: g-cnv-lead
+  layer: objects
+  skill: look_up
+  why: "the lead of a five-turn conversation (hand set « suivre une conversation »)."
+  question: "Parle-moi de {req.key}."
+  bind:
+    req: {request: {rank: 3}}
+  tools: [get_object]
+  figures: [req.rank]
+  cite: [req]
+
+- id: g-cnv-its-feedback
+  layer: objects
+  skill: follow_up
+  follows: g-cnv-lead
+  why: "« ses retours » must stay on the request in focus (P1), not drift to the last object shown."
+  question: "Et ses retours ?"
+  bind:
+    req: {request: {rank: 3}}
+  tools: [get_object]
+  figures: [req.evidence]
+  cite: [req]
+
+- id: g-cnv-its-accounts
+  layer: objects
+  skill: follow_up
+  follows: g-cnv-its-feedback
+  why: "the second follow-up in a row: the focus must still hold the request."
+  question: "Ça touche combien de comptes ?"
+  bind:
+    req: {request: {rank: 3}}
+  tools: [get_object]
+  figures: [req.reach]
+  cite: [req]
+
+- id: g-cnv-its-theme
+  layer: objects
+  skill: follow_up
+  follows: g-cnv-its-accounts
+  why: "from the request to the theme grouping it (ADR-069), still without naming it."
+  question: "Et le thème qui la regroupe, il en est où ?"
+  bind:
+    req: {request: {rank: 3}}
+    th: {theme: {of_request: req}}
+  tools: [get_object]
+  figures: [th.size]
+  cite: [th]
+
+- id: g-cnv-selection
+  layer: objects
+  skill: look_up
+  why: "a question asked from a screen with an object selected: « ce thème » is the selection."
+  question: "Ce thème, il monte en ce moment ?"
+  page: analyse
+  selection: th
+  bind:
+    th: {theme: {spike: true}}
+  tools: [get_object]
+  figures: [th.recent, th.previous]
+  cite: [th]
+
+- id: g-cnv-shared-number
+  layer: objects
+  skill: look_up
+  clarify: true
+  why: "a bare number that names both a feedback and a request (ADR-060): code asks « FB-n ou REQ-n ? », no tool."
+  question: "Que dit le {n.id} ?"
+  requires: "a number that is both a feedback id and a request id (none on 2026-12-07's state): skipped as unresolved until then"
+  bind:
+    n: {shared_number: {}}
+  tools: []
+
+- id: g-cnv-no-subject
+  layer: objects
+  skill: follow_up
+  clarify: true
+  why: "P1 live check — asked first in a new conversation, René said it could not tell instead of asking « laquelle ? »."
+  question: "Et pour l'autre ?"
+  tools: []

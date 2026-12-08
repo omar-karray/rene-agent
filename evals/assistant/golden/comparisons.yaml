@@ -1,0 +1,75 @@
+# Golden · comparisons: two or three objects in one turn. Guards the turn's results budget (lane E2a): before it,
+# the older object was cut to its ids and René gave REQ-221 29, 18, « au moins 12 » and 8 accounts (s21–s31).
+
+- id: g-cmp-two-requests-accounts
+  layer: figures
+  skill: compare
+  why: "s31/q03 — the budget cut REQ-221 whole and medium wrote « 8 comptes » from REQ-226's counterfactual (truth 18)."
+  question: "Entre {a.key} et {b.key}, laquelle touche le plus de comptes clients ?"
+  bind:
+    a: {request: {rank: 1}}
+    b: {request: {rank: 2}}
+  tools: [get_object]
+  figures: [a.reach, b.reach]
+  cite: [a, b]
+
+- id: g-cmp-two-requests-reversed
+  layer: figures
+  skill: compare
+  why: "s30/q02 — the same pair asked the other way round; the first-read object must not be the one lost."
+  question: "Laquelle de {b.key} ou {a.key} a le plus d'impact sur nos comptes clients ?"
+  bind:
+    a: {request: {rank: 1}}
+    b: {request: {rank: 3}}
+  tools: [get_object]
+  figures: [a.reach, b.reach]
+  cite: [a, b]
+
+- id: g-cmp-three-requests-evidence
+  layer: figures
+  skill: compare
+  why: "three objects in one turn: the budget must hold each one's figures (s21/q01 medium fetched the pair 6 times)."
+  question: "Laquelle de {a.key}, {b.key} ou {c.key} a le plus de retours derrière elle ?"
+  bind:
+    a: {request: {rank: 1}}
+    b: {request: {rank: 3}}
+    c: {request: {rank: 5}}
+  tools: [get_object]
+  figures: [a.evidence, b.evidence, c.evidence]
+  cite: [a, b, c]
+
+- id: g-cmp-rice
+  layer: figures
+  skill: compare
+  why: "two RICE scores side by side, copied not computed (rule 1); no difference stated as a new number."
+  question: "Compare le score RICE de {a.key} et de {b.key}."
+  bind:
+    a: {request: {rank: 2}}
+    b: {request: {rank: 6}}
+  tools: [get_object]
+  figures: [a.rice, b.rice]
+  cite: [a, b]
+
+- id: g-cmp-themes
+  layer: figures
+  skill: compare
+  why: "two themes compared by accounts: theme objects are larger than requests (budget)."
+  question: "Entre les thèmes {t1.key} et {t2.key}, lequel touche le plus de comptes ?"
+  bind:
+    t1: {theme: {largest: 1}}
+    t2: {theme: {largest: 3}}
+  tools: [get_object]
+  figures: [t1.accounts, t2.accounts]
+  cite: [t1, t2]
+
+- id: g-cmp-backlog
+  layer: backlog
+  skill: compare
+  why: "two work items by their CAD keys, feedback behind each from code."
+  question: "Lequel des éléments {i1.ref} et {i2.ref} du backlog a le plus de retours derrière lui ?"
+  bind:
+    i1: {backlog: {most_feedback: 1}}
+    i2: {backlog: {most_feedback: 3}}
+  tools: [get_object]
+  figures: [i1.feedback, i2.feedback]
+  cite: [i1, i2]

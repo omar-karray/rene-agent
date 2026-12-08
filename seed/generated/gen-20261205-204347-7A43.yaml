@@ -1,0 +1,79 @@
+batch: gen-20261205-204347-7A43
+tag: 7A43
+created_at: '2026-12-05T20:43:47.226579Z'
+settings:
+  count: 1
+  channels: null
+  kinds: null
+  new_company_share: 0.0
+  modules:
+  - api
+  injections: 0
+  window_days: 14
+  seed: 1
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '3'
+usage:
+  calls: 1
+  input_tokens: 5375
+  output_tokens: 209
+seconds: 2.9
+accounts: []
+items:
+- id: GEN-7A43-01
+  channel: email
+  account_id: ACC-36
+  account_name: Lyrelle Doublage
+  new_account: false
+  author:
+    name: Rachida Mansour
+    email: rachida.mansour@lyrelle-doublage.test
+    role: Cheffe de projet localisation
+    persona: sophie
+    new: false
+  subject: Accès limité aux données via l'API pour nos rapports clients
+  body: |-
+    Bonjour Camille,
+
+    On a un vrai besoin côté reporting pour nos clients : chaque semaine, on doit extraire les tâches par statut et par responsable pour générer des points d’avancement. Aujourd’hui, avec l’API, on récupère tout en vrac et on doit tout retraiter manuellement. Un filtre par statut ou par responsable sur les listes de tâches nous ferait gagner un temps fou, surtout avec les deadlines serrées qu’on a en ce moment.
+
+    Est-ce que c’est dans les cartes ? On est bloqués sans ça.
+
+    Bonne journée,
+    Rachida Mansour
+    Cheffe de projet localisation, Lyrelle Doublage
+  comment_on: null
+  comment_on_title: null
+  days_ago: 2
+  time: 08:30
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-7A43-01
+    channel: email
+    account_id: ACC-36
+    segment: smb
+    author_email: rachida.mansour@lyrelle-doublage.test
+    internal_author: false
+    days_ago: 2
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-34
+    backlog_match: BL-34
+    flags: []
+    sentiment: 0.1
+    urgency: 3
+    module: api
+    need: Filtrer les listes de tâches de l'API par statut ou responsable
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-05T20:44:19.384335Z'
+  loaded_at: '2026-12-05T20:44:39.301829Z'
+dropped: []

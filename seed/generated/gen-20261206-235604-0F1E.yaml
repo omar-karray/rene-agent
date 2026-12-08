@@ -1,0 +1,255 @@
+batch: gen-20261206-235604-0F1E
+tag: 0F1E
+created_at: '2026-12-06T23:56:04.951239Z'
+settings:
+  count: 5
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 49590
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '1'
+  seedgen_draft: '3'
+usage:
+  calls: 5
+  input_tokens: 19537
+  output_tokens: 827
+seconds: 6.7
+accounts:
+- id: GACC-0F1E-1
+  ref: NEW-1
+  name: Vexalor Solutions
+  domain: vexalor-solutions.test
+  industry: Conseil en transformation digitale
+  city: Lyon
+  plan: business
+  seats: 99
+  segment: mid
+  mrr: 1881
+  contract_mrr_eur: null
+  contacts:
+  - name: Élodie Moreau
+    role: Directrice des opérations
+    email: elodie.moreau@vexalor-solutions.test
+  - name: Thomas Lambert
+    role: Responsable commercial
+    email: thomas.lambert@vexalor-solutions.test
+items:
+- id: GEN-0F1E-01
+  channel: comment
+  account_id: ACC-29
+  account_name: Lunaroc Games
+  new_account: false
+  author:
+    name: Anaïs Roche
+    email: anais.roche@lunaroc-games.test
+    role: Lead outils et build
+    persona: adrien
+    new: false
+  subject: null
+  body: 'Sur BL-09 : on a besoin de champs personnalisés pour suivre le type de bug (graphique, gameplay, audio) et leur criticité.
+    Actuellement, on utilise des étiquettes, mais c''est vite ingérable.'
+  comment_on: BL-09
+  comment_on_title: Champs personnalisés sur les tâches
+  days_ago: 1
+  time: 08:45
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-0F1E-01
+    channel: comment
+    account_id: ACC-29
+    segment: mid
+    author_email: anais.roche@lunaroc-games.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: BL-09
+    flags: []
+    sentiment: -0.2
+    urgency: 2
+    module: tasks
+    need: Avoir des champs personnalisés typés pour classer et suivre les bugs par type et criticité
+  warnings:
+  - 'contains digits other than a version number or +1: check it is a canon figure'
+  redrafted: false
+  review:
+    status: pending
+    edited: false
+    at: null
+  loaded_at: null
+- id: GEN-0F1E-02
+  channel: intake
+  account_id: GACC-0F1E-1
+  account_name: Vexalor Solutions
+  new_account: true
+  author:
+    name: Élodie Moreau
+    email: elodie.moreau@vexalor-solutions.test
+    role: Directrice des opérations
+    persona: null
+    new: true
+  subject: Notifications push iOS absentes depuis la 4.12
+  body: Depuis la mise à jour 4.12, nos équipes sur iPhone ne reçoivent plus aucune notification push pour les tâches qui
+    leur sont assignées. Les notifications par e-mail fonctionnent toujours, mais l'absence de push bloque notre réactivité
+    sur le terrain. Plusieurs redémarrages de l'application et réinstallations ont été tentés sans succès. Nous avons besoin
+    que ces alertes reviennent rapidement, car nos consultants dépendent de ces rappels pour gérer leurs interventions en
+    temps réel.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '10:36'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-0F1E-02
+    channel: intake
+    account_id: GACC-0F1E-1
+    segment: mid
+    author_email: elodie.moreau@vexalor-solutions.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.4
+    urgency: 3
+    module: mobile
+    need: Recevoir les notifications push sur iOS pour les tâches assignées
+  warnings: []
+  redrafted: false
+  review:
+    status: pending
+    edited: false
+    at: null
+  loaded_at: null
+- id: GEN-0F1E-03
+  channel: email
+  account_id: GACC-0F1E-1
+  account_name: Vexalor Solutions
+  new_account: true
+  author:
+    name: Thomas Lambert
+    email: thomas.lambert@vexalor-solutions.test
+    role: Responsable commercial
+    persona: null
+    new: true
+  subject: Demande d'amélioration pour les mentions
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Serait-il possible d’ajouter la possibilité de mentionner des équipes entières dans les commentaires, et pas seulement des membres individuels ? Cela nous ferait gagner un temps précieux pour les annonces projets.
+
+    Cordialement,
+    Thomas Lambert
+    Responsable commercial, Vexalor Solutions
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: 09:04
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-0F1E-03
+    channel: email
+    account_id: GACC-0F1E-1
+    segment: mid
+    author_email: thomas.lambert@vexalor-solutions.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: 0.2
+    urgency: 2
+    module: comments
+    need: Mentionner des équipes entières dans les commentaires
+  warnings: []
+  redrafted: false
+  review:
+    status: pending
+    edited: false
+    at: null
+  loaded_at: null
+- id: GEN-0F1E-04
+  channel: email
+  account_id: ACC-24
+  account_name: Institut Montaigu Formation
+  new_account: false
+  author:
+    name: Florence Blanc
+    email: florence.blanc@montaigu-formation.test
+    role: Responsable pédagogique
+    persona: null
+    new: false
+  subject: Demande d'automatisation pour les échéances de tâches
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Je me permets de vous contacter pour une suggestion concernant les automatisations dans votre outil. Actuellement, nous utilisons Cadenza pour gérer nos projets de formation, et les automatisations nous aident déjà beaucoup à fluidifier certains processus. Cependant, nous manquons cruellement d'une fonctionnalité : la possibilité de déclencher une action en fonction des échéances des tâches.
+
+    Par exemple, il nous serait très utile de recevoir une notification automatique ou d'envoyer un rappel par e-mail à nos formateurs quand une tâche approche de sa date limite, ou même quand elle est dépassée. Aujourd'hui, nous devons vérifier manuellement chaque projet pour repérer les tâches en retard, ce qui est chronophage et source d'oubli. Une automatisation basée sur les échéances nous permettrait de gagner un temps précieux et d'améliorer notre réactivité.
+
+    Je sais que les automatisations actuelles couvrent déjà de nombreux cas d'usage, mais cette fonctionnalité nous serait particulièrement utile. Est-ce que cela pourrait être envisagé dans une future mise à jour ?
+
+    Merci d'avance pour votre retour, et continuez comme ça avec ce super outil !
+
+    Cordialement,
+    Florence Blanc
+    Responsable pédagogique, Institut Montaigu Formation
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: 07:36
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-0F1E-04
+    channel: email
+    account_id: ACC-24
+    segment: smb
+    author_email: florence.blanc@montaigu-formation.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: 0.1
+    urgency: 1
+    module: automations
+    need: Déclencher des automatisations en fonction des échéances des tâches
+  warnings: []
+  redrafted: false
+  review:
+    status: pending
+    edited: false
+    at: null
+  loaded_at: null
+dropped:
+- id: GEN-0F1E-05
+  channel: inapp
+  kind: feature_request
+  reasons:
+  - 'draft: mistral: invalid structured output after one retry: « BL-20 » est livré (`done`) : Cadenza le fait déjà, un client
+    ne le demande pas comme manquant ; choisis un besoin que la page du wiki ne couvre pas'

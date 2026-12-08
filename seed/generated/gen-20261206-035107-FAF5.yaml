@@ -1,0 +1,268 @@
+batch: gen-20261206-035107-FAF5
+tag: FAF5
+created_at: '2026-12-06T03:51:07.164165Z'
+settings:
+  count: 5
+  channels: null
+  kinds: null
+  new_company_share: 0.0
+  modules:
+  - notifications
+  injections: 0
+  window_days: 1
+  seed: 1
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '3'
+usage:
+  calls: 5
+  input_tokens: 21690
+  output_tokens: 594
+seconds: 3.2
+accounts: []
+items:
+- id: GEN-FAF5-01
+  channel: email
+  account_id: ACC-15
+  account_name: Collectif Orée
+  new_account: false
+  author:
+    name: Élodie Ravier
+    email: elodie.ravier@collectif-oree.test
+    role: Responsable logistique
+    persona: null
+    new: true
+  subject: Demande d'amélioration des notifications
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Nous utilisons régulièrement les notifications par e-mail pour suivre l'avancement de nos événements. Cependant, il nous manquerait un résumé hebdomadaire des notifications, en plus du quotidien déjà disponible. Cela nous permettrait de faire un point plus global en fin de semaine sans avoir à parcourir chaque e-mail individuellement.
+
+    Est-ce que cette fonctionnalité pourrait être envisagée ?
+
+    Cordialement,
+    Élodie Ravier
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: 08:04
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-FAF5-01
+    channel: email
+    account_id: ACC-15
+    segment: smb
+    author_email: elodie.ravier@collectif-oree.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: -0.1
+    urgency: 1
+    module: notifications
+    need: Recevoir un résumé hebdomadaire des notifications par e-mail
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T03:51:19.740000Z'
+  loaded_at: '2026-12-06T03:51:43.988891Z'
+- id: GEN-FAF5-02
+  channel: email
+  account_id: ACC-15
+  account_name: Collectif Orée
+  new_account: false
+  author:
+    name: Élodie Ravier
+    email: elodie.ravier@collectif-oree.test
+    role: Responsable logistique
+    persona: null
+    new: true
+  subject: Demande d'amélioration des notifications
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Nous utilisons régulièrement les notifications par e-mail pour suivre l'avancement de nos événements, mais le flux actuel est parfois trop dense. Un résumé hebdomadaire, en plus du quotidien, nous permettrait de mieux prioriser les actions sans être submergés.
+
+    Est-ce que cette option pourrait être envisagée ? Cela nous éviterait de trier manuellement les informations essentielles.
+
+    Merci d’avance pour votre retour.
+
+    Cordialement,
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '19:40'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-FAF5-02
+    channel: email
+    account_id: ACC-15
+    segment: smb
+    author_email: elodie.ravier@collectif-oree.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: -0.3
+    urgency: 1
+    module: notifications
+    need: Recevoir un résumé hebdomadaire des notifications par e-mail
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T03:51:24.127517Z'
+  loaded_at: '2026-12-06T03:51:43.988891Z'
+- id: GEN-FAF5-03
+  channel: comment
+  account_id: ACC-08
+  account_name: Oriel Habitat
+  new_account: false
+  author:
+    name: Thierry Roussel
+    email: thierry.roussel@oriel-habitat.test
+    role: Directeur technique
+    persona: null
+    new: false
+  subject: null
+  body: Le résumé quotidien ne fonctionne plus depuis hier, plus aucune notification regroupée.
+  comment_on: BL-18
+  comment_on_title: Résumé quotidien des notifications par e-mail
+  days_ago: 1
+  time: '10:30'
+  words:
+  - 5
+  - 25
+  labels:
+    id: GEN-FAF5-03
+    channel: comment
+    account_id: ACC-08
+    segment: mid
+    author_email: thierry.roussel@oriel-habitat.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: BL-18
+    flags: []
+    sentiment: -0.7
+    urgency: 3
+    module: notifications
+    need: Recevoir le résumé quotidien des notifications par e-mail comme avant.
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T03:51:27.579584Z'
+  loaded_at: '2026-12-06T03:51:43.988891Z'
+- id: GEN-FAF5-04
+  channel: inapp
+  account_id: ACC-19
+  account_name: Volterre Solaire
+  new_account: false
+  author:
+    name: Thomas Durand
+    email: thomas.durand@volterre-solaire.test
+    role: Responsable chantier
+    persona: null
+    new: true
+  subject: null
+  body: pourrait-on avoir des notifs SMS en plus des mails ?
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '18:29'
+  words:
+  - 5
+  - 25
+  labels:
+    id: GEN-FAF5-04
+    channel: inapp
+    account_id: ACC-19
+    segment: smb
+    author_email: thomas.durand@volterre-solaire.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: -0.3
+    urgency: 2
+    module: notifications
+    need: Recevoir des notifications par SMS en complément des e-mails
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T03:51:35.140408Z'
+  loaded_at: '2026-12-06T03:51:43.988891Z'
+- id: GEN-FAF5-05
+  channel: intake
+  account_id: ACC-35
+  account_name: Studio Taffetas
+  new_account: false
+  author:
+    name: Clémentine Dubois
+    email: clementine.dubois@studio-taffetas.test
+    role: Cheffe de projet
+    persona: null
+    new: true
+  subject: Notifications push iOS absentes depuis la 4.12
+  body: Depuis la mise à jour 4.12, plus aucune notification push sur iOS. Les e-mails arrivent, mais pas les alertes sur
+    téléphone. Réinstallation testée, rien n’y fait.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '13:11'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-FAF5-05
+    channel: intake
+    account_id: ACC-35
+    segment: smb
+    author_email: clementine.dubois@studio-taffetas.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.6
+    urgency: 2
+    module: notifications
+    need: Recevoir les notifications push sur iOS comme avant la 4.12
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T03:51:37.212965Z'
+  loaded_at: '2026-12-06T03:51:43.988891Z'
+dropped: []

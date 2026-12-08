@@ -1,0 +1,76 @@
+# Golden · Plane's backlog: CAD keys, the seed's BL keys as aliases (lane E2b), search, René's own work items.
+
+- id: g-blg-feedback
+  layer: backlog
+  skill: count
+  why: "s20, s21, s28 — right on both: the anchor of this area."
+  question: "Combien de retours clients derrière {it.ref} ?"
+  bind:
+    it: {backlog: {most_feedback: 1}}
+  tools: [get_object]
+  figures: [it.feedback]
+  cite: [it]
+
+- id: g-cnv-subject
+  layer: backlog
+  skill: follow_up
+  follows: g-blg-feedback
+  why: "s28/q09 right on both — « ce sujet » after a work item stays on it."
+  question: "Est-ce qu'on a déjà un élément du backlog qui traite de ce sujet ?"
+  bind:
+    it: {backlog: {most_feedback: 1}}
+  tools: [get_object, search_backlog]
+  cite: [it]
+
+
+- id: g-blg-alias
+  layer: backlog
+  skill: look_up
+  why: "s20/q03, q04, q07 — code fetched the right item but nothing said BL-17 is CAD-18: « BL-17 n'existe pas »."
+  question: "Qu'est-ce qu'il y a dans {it.external_id} ?"
+  bind:
+    it: {backlog: {external_id: BL-17}}
+  tools: [get_object]
+  cite: [it]
+
+- id: g-blg-alias-far
+  layer: backlog
+  skill: look_up
+  why: "s20/q03 — BL-29 is CAD-205: the numbers are far apart, so a model cannot guess the match."
+  question: "Où en est l'élément {it.external_id} du backlog ?"
+  bind:
+    it: {backlog: {external_id: BL-29}}
+  tools: [get_object]
+  cite: [it]
+
+- id: g-blg-search
+  layer: backlog
+  skill: search
+  why: "s20/q06, s21/q04 — search by subject; every matching item cited, the count from code."
+  question: "Qu'est-ce qu'on a déjà dans le backlog sur l'import ?"
+  bind:
+    found: {backlog_items: {title_has: [import]}}
+  tools: [search_backlog]
+  figures: [found.count]
+  cite: [found]
+
+- id: g-blg-by-rene
+  layer: backlog
+  skill: list
+  why: "the work items René pushed to Plane (after the PO's approval, rule 4)."
+  question: "Quels éléments du backlog ont été créés par René ?"
+  bind:
+    found: {backlog_items: {by_rene: true}}
+  tools: [search_backlog]
+  figures: [found.count]
+  cite: [found]
+
+- id: g-blg-intake
+  layer: backlog
+  skill: look_up
+  why: "an intake feedback has its work item in Plane: René must cite both."
+  question: "Le retour {fb.key} est-il déjà dans Plane ?"
+  bind:
+    fb: {feedback: {channel: intake}}
+  tools: [get_object]
+  cite: [fb]

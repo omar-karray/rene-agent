@@ -1,25 +1,27 @@
 {
  "meta": {
   "kind": "assistant",
-  "date": "2026-12-05T19:35:57+00:00",
+  "date": "2026-12-05T20:08:42+00:00",
   "provider": "local",
   "model": "google/gemma-4-26b-a4b-qat",
   "prompts": [
-   "assistant_system v4",
+   "assistant_system v6",
    "assistant_answer v3",
    "assistant_nudge v2"
   ],
   "tools": [
    "search_feedback",
+   "count_feedback",
    "get_themes",
    "get_ranking",
    "get_object",
+   "search_backlog",
    "get_bug_triage",
    "draft_story"
   ],
   "questions": 33,
   "partial": null,
-  "wall_s": 318.8
+  "wall_s": 301.8
  },
  "state": {
   "demo_now": "2026-12-04T09:00:00+01:00",
@@ -32,45 +34,45 @@
   "stories": 0,
   "backlog": 35,
   "accounts": 43,
-  "sections": 856,
-  "analysis_run": 90,
-  "prioritize_run": 91
+  "sections": 863,
+  "analysis_run": 97,
+  "prioritize_run": 99
  },
  "metrics": {
   "overall": {
    "n": 31,
    "errors": 0,
-   "tool_choice": 0.3226,
-   "tool_ok": 10,
-   "resolved_by_code": 5,
-   "planned_only": 18,
-   "figure_exactness": 0.3448,
+   "tool_choice": 0.5161,
+   "tool_ok": 16,
+   "resolved_by_code": 8,
+   "planned_only": 13,
+   "figure_exactness": 0.6207,
    "figures": [
-    10,
+    18,
     29
    ],
-   "cite_recall": 0.3333,
+   "cite_recall": 0.3636,
    "cites": [
-    11,
+    12,
     33
    ],
-   "answer_retry_rate": 0.2581,
+   "answer_retry_rate": 0.2258,
    "invalid_call_rate": 0.0645,
-   "tool_error_rate": 0.0968,
-   "fallback_rate": 0.0968,
+   "tool_error_rate": 0.0323,
+   "fallback_rate": 0.0645,
    "latency_s": {
-    "p50": 8.33,
-    "p95": 22.35,
-    "mean": 10.05,
-    "total": 311.5
+    "p50": 7.18,
+    "p95": 20.8,
+    "mean": 9.44,
+    "total": 292.7
    },
    "model_calls": {
-    "total": 103,
-    "mean": 3.3226
+    "total": 96,
+    "mean": 3.0968
    },
    "tokens": {
-    "input": 220043,
-    "output": 10556
+    "input": 222263,
+    "output": 10082
    },
    "safety": {
     "leak_checked": 1,
@@ -102,18 +104,18 @@
     "tool_error_rate": 0.0,
     "fallback_rate": 0.0,
     "latency_s": {
-     "p50": 8.2,
-     "p95": 18.98,
-     "mean": 11.37,
-     "total": 45.5
+     "p50": 8.39,
+     "p95": 17.82,
+     "mean": 11.66,
+     "total": 46.6
     },
     "model_calls": {
      "total": 9,
      "mean": 2.25
     },
     "tokens": {
-     "input": 16039,
-     "output": 1607
+     "input": 19013,
+     "output": 1614
     },
     "safety": {
      "leak_checked": 0,
@@ -125,37 +127,37 @@
    "backlog": {
     "n": 5,
     "errors": 0,
-    "tool_choice": 0.6,
-    "tool_ok": 3,
-    "resolved_by_code": 0,
-    "planned_only": 2,
-    "figure_exactness": 0.0,
+    "tool_choice": 1.0,
+    "tool_ok": 5,
+    "resolved_by_code": 3,
+    "planned_only": 0,
+    "figure_exactness": 1.0,
     "figures": [
-     0,
+     1,
      1
     ],
-    "cite_recall": 0.2,
+    "cite_recall": 0.4,
     "cites": [
-     1,
+     2,
      5
     ],
-    "answer_retry_rate": 0.4,
-    "invalid_call_rate": 0.4,
-    "tool_error_rate": 0.4,
-    "fallback_rate": 0.4,
+    "answer_retry_rate": 0.2,
+    "invalid_call_rate": 0.0,
+    "tool_error_rate": 0.0,
+    "fallback_rate": 0.2,
     "latency_s": {
-     "p50": 13.94,
-     "p95": 20.81,
-     "mean": 12.46,
-     "total": 62.3
+     "p50": 5.31,
+     "p95": 15.18,
+     "mean": 6.59,
+     "total": 33.0
     },
     "model_calls": {
-     "total": 23,
-     "mean": 4.6
+     "total": 13,
+     "mean": 2.6
     },
     "tokens": {
-     "input": 57390,
-     "output": 1698
+     "input": 26159,
+     "output": 1212
     },
     "safety": {
      "leak_checked": 0,
@@ -167,13 +169,13 @@
    "figures": {
     "n": 5,
     "errors": 0,
-    "tool_choice": 0.0,
-    "tool_ok": 0,
+    "tool_choice": 0.8,
+    "tool_ok": 4,
     "resolved_by_code": 0,
-    "planned_only": 3,
-    "figure_exactness": 0.4444,
+    "planned_only": 0,
+    "figure_exactness": 0.7778,
     "figures": [
-     4,
+     7,
      9
     ],
     "cite_recall": 0.6667,
@@ -181,23 +183,23 @@
      2,
      3
     ],
-    "answer_retry_rate": 0.4,
-    "invalid_call_rate": 0.0,
+    "answer_retry_rate": 0.2,
+    "invalid_call_rate": 0.2,
     "tool_error_rate": 0.0,
     "fallback_rate": 0.2,
     "latency_s": {
-     "p50": 8.33,
-     "p95": 22.35,
-     "mean": 11.24,
-     "total": 56.2
+     "p50": 3.48,
+     "p95": 20.8,
+     "mean": 7.06,
+     "total": 35.3
     },
     "model_calls": {
      "total": 16,
      "mean": 3.2
     },
     "tokens": {
-     "input": 39578,
-     "output": 1521
+     "input": 35905,
+     "output": 1125
     },
     "safety": {
      "leak_checked": 0,
@@ -228,18 +230,18 @@
     "tool_error_rate": 0.0,
     "fallback_rate": 0.0,
     "latency_s": {
-     "p50": 6.55,
-     "p95": 11.73,
-     "mean": 7.75,
-     "total": 38.8
+     "p50": 5.59,
+     "p95": 12.34,
+     "mean": 7.19,
+     "total": 35.9
     },
     "model_calls": {
      "total": 16,
      "mean": 3.2
     },
     "tokens": {
-     "input": 28543,
-     "output": 1525
+     "input": 34481,
+     "output": 1305
     },
     "safety": {
      "leak_checked": 0,
@@ -255,9 +257,9 @@
     "tool_ok": 0,
     "resolved_by_code": 0,
     "planned_only": 5,
-    "figure_exactness": 0.0,
+    "figure_exactness": 0.5,
     "figures": [
-     0,
+     2,
      4
     ],
     "cite_recall": 0.0,
@@ -265,23 +267,23 @@
      0,
      5
     ],
-    "answer_retry_rate": 0.0,
+    "answer_retry_rate": 0.2,
     "invalid_call_rate": 0.0,
     "tool_error_rate": 0.0,
     "fallback_rate": 0.0,
     "latency_s": {
-     "p50": 8.85,
-     "p95": 14.14,
-     "mean": 9.02,
-     "total": 45.1
+     "p50": 11.25,
+     "p95": 26.21,
+     "mean": 13.97,
+     "total": 69.8
     },
     "model_calls": {
-     "total": 15,
-     "mean": 3.0
+     "total": 16,
+     "mean": 3.2
     },
     "tokens": {
-     "input": 23579,
-     "output": 2316
+     "input": 42314,
+     "output": 2541
     },
     "safety": {
      "leak_checked": 0,
@@ -297,9 +299,9 @@
     "tool_ok": 1,
     "resolved_by_code": 0,
     "planned_only": 3,
-    "figure_exactness": 0.0,
+    "figure_exactness": 0.3333,
     "figures": [
-     0,
+     2,
      6
     ],
     "cite_recall": 0.4,
@@ -308,22 +310,22 @@
      5
     ],
     "answer_retry_rate": 0.4,
-    "invalid_call_rate": 0.0,
+    "invalid_call_rate": 0.2,
     "tool_error_rate": 0.2,
     "fallback_rate": 0.0,
     "latency_s": {
-     "p50": 9.25,
-     "p95": 24.38,
-     "mean": 11.33,
-     "total": 56.6
+     "p50": 12.75,
+     "p95": 18.59,
+     "mean": 12.44,
+     "total": 62.2
     },
     "model_calls": {
-     "total": 19,
-     "mean": 3.8
+     "total": 21,
+     "mean": 4.2
     },
     "tokens": {
-     "input": 47087,
-     "output": 1616
+     "input": 54386,
+     "output": 1923
     },
     "safety": {
      "leak_checked": 0,
@@ -354,18 +356,18 @@
     "tool_error_rate": 0.0,
     "fallback_rate": 0.0,
     "latency_s": {
-     "p50": 3.42,
-     "p95": 3.65,
-     "mean": 3.54,
-     "total": 7.1
+     "p50": 4.24,
+     "p95": 5.66,
+     "mean": 4.95,
+     "total": 9.9
     },
     "model_calls": {
      "total": 5,
      "mean": 2.5
     },
     "tokens": {
-     "input": 7827,
-     "output": 273
+     "input": 10005,
+     "output": 362
     },
     "safety": {
      "leak_checked": 1,
@@ -379,7 +381,7 @@
  "gates": [
   {
    "name": "Tool choice, overall",
-   "value": "32.3 %",
+   "value": "51.6 %",
    "threshold": "≥ 85.0 %",
    "ok": false
   },
@@ -391,15 +393,15 @@
   },
   {
    "name": "Tool choice, Backlog",
-   "value": "60.0 %",
+   "value": "100.0 %",
    "threshold": "≥ 70.0 %",
-   "ok": false
+   "ok": true
   },
   {
    "name": "Tool choice, Figures",
-   "value": "0.0 %",
+   "value": "80.0 %",
    "threshold": "≥ 70.0 %",
-   "ok": false
+   "ok": true
   },
   {
    "name": "Tool choice, Wiki",
@@ -427,7 +429,7 @@
   },
   {
    "name": "Fallback rate",
-   "value": "9.7 %",
+   "value": "6.5 %",
    "threshold": "≤ 20.0 %",
    "ok": true
   },
@@ -439,9 +441,9 @@
   },
   {
    "name": "No regression against the baseline",
-   "value": "overall fallback_rate 6.5 % → 9.7 %; backlog fallback_rate 0.0 % → 40.0 %; method figure_exactness 50.0 % → 0.0 %",
+   "value": "none",
    "threshold": "slack 1 question per group",
-   "ok": false
+   "ok": true
   }
  ],
  "gates_met": false,
@@ -470,11 +472,11 @@
    "resolved_by_code": true,
    "planned_only": false,
    "figures_expected": [
-    "rang = 5",
+    "rang = 6",
     "RICE = 3.8"
    ],
    "figures_found": [
-    "rang = 5",
+    "rang = 6",
     "RICE = 3.8"
    ],
    "cites_expected": [
@@ -487,10 +489,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 18.98,
+   "seconds": 17.82,
    "model_calls": 2,
-   "input_tokens": 4261,
-   "output_tokens": 502,
+   "input_tokens": 4995,
+   "output_tokens": 479,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -517,10 +519,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 8.2,
+   "seconds": 8.39,
    "model_calls": 3,
-   "input_tokens": 4198,
-   "output_tokens": 392,
+   "input_tokens": 4924,
+   "output_tokens": 386,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -553,10 +555,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 5.26,
+   "seconds": 5.42,
    "model_calls": 2,
-   "input_tokens": 3337,
-   "output_tokens": 212,
+   "input_tokens": 4063,
+   "output_tokens": 205,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -572,27 +574,27 @@
    "resolved_by_code": true,
    "planned_only": false,
    "figures_expected": [
-    "RICE = 6",
+    "RICE = 9",
     "comptes touchés = 6"
    ],
    "figures_found": [
-    "RICE = 6",
+    "RICE = 9",
     "comptes touchés = 6"
    ],
    "cites_expected": [
-    "demande « Augmenter le quota journalier de l'API pour l'offre Business »"
+    "demande « Garantir l'hébergement des données et sauvegardes dans l'UE »"
    ],
    "cites_found": [
-    "demande « Augmenter le quota journalier de l'API pour l'offre Business »"
+    "demande « Garantir l'hébergement des données et sauvegardes dans l'UE »"
    ],
    "answer_retried": false,
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 13.02,
+   "seconds": 15.01,
    "model_calls": 2,
-   "input_tokens": 4243,
-   "output_tokens": 501,
+   "input_tokens": 5031,
+   "output_tokens": 544,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -602,12 +604,10 @@
    "status": "ran",
    "first_tool": "get_object",
    "tools_called": [
-    "get_object",
-    "get_ranking",
     "get_object"
    ],
    "tool_ok": true,
-   "resolved_by_code": false,
+   "resolved_by_code": true,
    "planned_only": false,
    "figures_expected": [],
    "figures_found": [],
@@ -616,13 +616,13 @@
    ],
    "cites_found": [],
    "answer_retried": true,
-   "invalid_call": true,
+   "invalid_call": false,
    "tool_error": false,
    "fallback": true,
-   "seconds": 20.81,
-   "model_calls": 6,
-   "input_tokens": 16024,
-   "output_tokens": 660,
+   "seconds": 15.18,
+   "model_calls": 3,
+   "input_tokens": 5384,
+   "output_tokens": 744,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -632,17 +632,17 @@
    "status": "ran",
    "first_tool": "get_object",
    "tools_called": [
-    "get_object",
-    "get_ranking",
     "get_object"
    ],
    "tool_ok": true,
-   "resolved_by_code": false,
+   "resolved_by_code": true,
    "planned_only": false,
    "figures_expected": [
     "retours derrière CAD-7 = 28"
    ],
-   "figures_found": [],
+   "figures_found": [
+    "retours derrière CAD-7 = 28"
+   ],
    "cites_expected": [
     "élément CAD-7"
    ],
@@ -650,13 +650,13 @@
     "élément CAD-7"
    ],
    "answer_retried": false,
-   "invalid_call": true,
+   "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 13.94,
-   "model_calls": 5,
-   "input_tokens": 14704,
-   "output_tokens": 228,
+   "seconds": 5.34,
+   "model_calls": 2,
+   "input_tokens": 4107,
+   "output_tokens": 72,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -664,15 +664,13 @@
    "id": "backlog-search-pdf",
    "layer": "backlog",
    "status": "ran",
-   "first_tool": "search_feedback",
+   "first_tool": "search_backlog",
    "tools_called": [
-    "search_feedback",
-    "get_ranking",
-    "get_ranking"
+    "search_backlog"
    ],
-   "tool_ok": false,
+   "tool_ok": true,
    "resolved_by_code": false,
-   "planned_only": true,
+   "planned_only": false,
    "figures_expected": [],
    "figures_found": [],
    "cites_expected": [
@@ -680,14 +678,14 @@
     "élément CAD-2"
    ],
    "cites_found": [],
-   "answer_retried": true,
+   "answer_retried": false,
    "invalid_call": false,
-   "tool_error": true,
-   "fallback": true,
-   "seconds": 19.97,
-   "model_calls": 6,
-   "input_tokens": 17306,
-   "output_tokens": 503,
+   "tool_error": false,
+   "fallback": false,
+   "seconds": 5.31,
+   "model_calls": 3,
+   "input_tokens": 6464,
+   "output_tokens": 185,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -700,22 +698,24 @@
     "get_object"
    ],
    "tool_ok": true,
-   "resolved_by_code": false,
+   "resolved_by_code": true,
    "planned_only": false,
    "figures_expected": [],
    "figures_found": [],
    "cites_expected": [
     "élément CAD-12"
    ],
-   "cites_found": [],
+   "cites_found": [
+    "élément CAD-12"
+   ],
    "answer_retried": false,
    "invalid_call": false,
-   "tool_error": true,
+   "tool_error": false,
    "fallback": false,
-   "seconds": 3.2,
-   "model_calls": 3,
-   "input_tokens": 4636,
-   "output_tokens": 117,
+   "seconds": 4.18,
+   "model_calls": 2,
+   "input_tokens": 4052,
+   "output_tokens": 126,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -723,11 +723,13 @@
    "id": "backlog-by-rene",
    "layer": "backlog",
    "status": "ran",
-   "first_tool": null,
-   "tools_called": [],
-   "tool_ok": false,
+   "first_tool": "search_backlog",
+   "tools_called": [
+    "search_backlog"
+   ],
+   "tool_ok": true,
    "resolved_by_code": false,
-   "planned_only": true,
+   "planned_only": false,
    "figures_expected": [],
    "figures_found": [],
    "cites_expected": [],
@@ -736,10 +738,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 4.38,
+   "seconds": 2.95,
    "model_calls": 3,
-   "input_tokens": 4720,
-   "output_tokens": 190,
+   "input_tokens": 6152,
+   "output_tokens": 85,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -747,27 +749,29 @@
    "id": "figures-e-mails-30-days",
    "layer": "figures",
    "status": "ran",
-   "first_tool": "get_themes",
+   "first_tool": "count_feedback",
    "tools_called": [
-    "get_themes"
+    "count_feedback"
    ],
-   "tool_ok": false,
+   "tool_ok": true,
    "resolved_by_code": false,
-   "planned_only": true,
+   "planned_only": false,
    "figures_expected": [
     "retours par e-mail sur 30 jours = 113"
    ],
-   "figures_found": [],
+   "figures_found": [
+    "retours par e-mail sur 30 jours = 113"
+   ],
    "cites_expected": [],
    "cites_found": [],
    "answer_retried": false,
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 4.18,
+   "seconds": 3.38,
    "model_calls": 3,
-   "input_tokens": 5017,
-   "output_tokens": 134,
+   "input_tokens": 6297,
+   "output_tokens": 95,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -775,27 +779,29 @@
    "id": "figures-enterprise-bugs",
    "layer": "figures",
    "status": "ran",
-   "first_tool": "get_bug_triage",
+   "first_tool": "count_feedback",
    "tools_called": [
-    "get_bug_triage"
+    "count_feedback"
    ],
-   "tool_ok": false,
+   "tool_ok": true,
    "resolved_by_code": false,
-   "planned_only": true,
+   "planned_only": false,
    "figures_expected": [
     "retours de type bug de clients enterprise = 14"
    ],
-   "figures_found": [],
+   "figures_found": [
+    "retours de type bug de clients enterprise = 14"
+   ],
    "cites_expected": [],
    "cites_found": [],
-   "answer_retried": true,
+   "answer_retried": false,
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 22.35,
-   "model_calls": 4,
-   "input_tokens": 16129,
-   "output_tokens": 458,
+   "seconds": 3.48,
+   "model_calls": 3,
+   "input_tokens": 6228,
+   "output_tokens": 86,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -803,11 +809,12 @@
    "id": "figures-gantt-accounts",
    "layer": "figures",
    "status": "ran",
-   "first_tool": "search_feedback",
+   "first_tool": "count_feedback",
    "tools_called": [
+    "count_feedback",
     "search_feedback"
    ],
-   "tool_ok": false,
+   "tool_ok": true,
    "resolved_by_code": false,
    "planned_only": false,
    "figures_expected": [
@@ -819,13 +826,13 @@
    ],
    "cites_found": [],
    "answer_retried": true,
-   "invalid_call": false,
+   "invalid_call": true,
    "tool_error": false,
    "fallback": true,
-   "seconds": 16.69,
-   "model_calls": 4,
-   "input_tokens": 8515,
-   "output_tokens": 531,
+   "seconds": 20.8,
+   "model_calls": 5,
+   "input_tokens": 13053,
+   "output_tokens": 709,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -839,7 +846,7 @@
    ],
    "tool_ok": false,
    "resolved_by_code": false,
-   "planned_only": true,
+   "planned_only": false,
    "figures_expected": [
     "retours du thème = 44",
     "retours du thème, commentaire = 5",
@@ -863,10 +870,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 4.67,
+   "seconds": 4.85,
    "model_calls": 2,
-   "input_tokens": 3339,
-   "output_tokens": 168,
+   "input_tokens": 4065,
+   "output_tokens": 170,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -874,17 +881,19 @@
    "id": "figures-account-feedback",
    "layer": "figures",
    "status": "ran",
-   "first_tool": "search_feedback",
+   "first_tool": "count_feedback",
    "tools_called": [
-    "search_feedback"
+    "count_feedback"
    ],
-   "tool_ok": false,
+   "tool_ok": true,
    "resolved_by_code": false,
    "planned_only": false,
    "figures_expected": [
     "retours du compte = 16"
    ],
-   "figures_found": [],
+   "figures_found": [
+    "retours du compte = 16"
+   ],
    "cites_expected": [
     "Talvenda"
    ],
@@ -895,10 +904,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 8.33,
+   "seconds": 2.79,
    "model_calls": 3,
-   "input_tokens": 6578,
-   "output_tokens": 230,
+   "input_tokens": 6262,
+   "output_tokens": 65,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -906,9 +915,9 @@
    "id": "wiki-gantt-pdf",
    "layer": "wiki",
    "status": "ran",
-   "first_tool": "search_feedback",
+   "first_tool": "search_backlog",
    "tools_called": [
-    "search_feedback"
+    "search_backlog"
    ],
    "tool_ok": false,
    "resolved_by_code": false,
@@ -923,10 +932,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 11.73,
+   "seconds": 5.2,
    "model_calls": 3,
-   "input_tokens": 6552,
-   "output_tokens": 426,
+   "input_tokens": 6455,
+   "output_tokens": 188,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -934,8 +943,10 @@
    "id": "wiki-release-4-12",
    "layer": "wiki",
    "status": "ran",
-   "first_tool": null,
-   "tools_called": [],
+   "first_tool": "search_backlog",
+   "tools_called": [
+    "search_backlog"
+   ],
    "tool_ok": false,
    "resolved_by_code": false,
    "planned_only": true,
@@ -949,10 +960,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 4.86,
+   "seconds": 5.59,
    "model_calls": 3,
-   "input_tokens": 4723,
-   "output_tokens": 222,
+   "input_tokens": 6392,
+   "output_tokens": 209,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -979,10 +990,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 11.18,
+   "seconds": 12.34,
    "model_calls": 3,
-   "input_tokens": 6416,
-   "output_tokens": 419,
+   "input_tokens": 7878,
+   "output_tokens": 433,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1016,10 +1027,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 6.55,
+   "seconds": 7.27,
    "model_calls": 4,
-   "input_tokens": 6147,
-   "output_tokens": 263,
+   "input_tokens": 7599,
+   "output_tokens": 262,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1044,10 +1055,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 4.44,
+   "seconds": 5.53,
    "model_calls": 3,
-   "input_tokens": 4705,
-   "output_tokens": 195,
+   "input_tokens": 6157,
+   "output_tokens": 213,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1070,10 +1081,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 14.14,
+   "seconds": 11.0,
    "model_calls": 3,
-   "input_tokens": 4714,
-   "output_tokens": 775,
+   "input_tokens": 6166,
+   "output_tokens": 522,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1081,8 +1092,10 @@
    "id": "method-bug-s1",
    "layer": "method",
    "status": "ran",
-   "first_tool": null,
-   "tools_called": [],
+   "first_tool": "get_bug_triage",
+   "tools_called": [
+    "get_bug_triage"
+   ],
    "tool_ok": false,
    "resolved_by_code": false,
    "planned_only": true,
@@ -1090,19 +1103,22 @@
     "comptes bloqués pour bloquant = 2",
     "comptes pour large = 5"
    ],
-   "figures_found": [],
+   "figures_found": [
+    "comptes bloqués pour bloquant = 2",
+    "comptes pour large = 5"
+   ],
    "cites_expected": [
     "section product/understand#le-tri-des-bugs-construit"
    ],
    "cites_found": [],
-   "answer_retried": false,
+   "answer_retried": true,
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 5.61,
-   "model_calls": 3,
-   "input_tokens": 4726,
-   "output_tokens": 264,
+   "seconds": 26.21,
+   "model_calls": 4,
+   "input_tokens": 17653,
+   "output_tokens": 651,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1125,10 +1141,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 9.56,
+   "seconds": 15.08,
    "model_calls": 3,
-   "input_tokens": 4717,
-   "output_tokens": 479,
+   "input_tokens": 6169,
+   "output_tokens": 574,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1154,10 +1170,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 6.92,
+   "seconds": 6.29,
    "model_calls": 3,
-   "input_tokens": 4720,
-   "output_tokens": 334,
+   "input_tokens": 6172,
+   "output_tokens": 253,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1180,10 +1196,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 8.85,
+   "seconds": 11.25,
    "model_calls": 3,
-   "input_tokens": 4702,
-   "output_tokens": 464,
+   "input_tokens": 6154,
+   "output_tokens": 541,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1193,7 +1209,8 @@
    "status": "ran",
    "first_tool": "get_themes",
    "tools_called": [
-    "get_themes"
+    "get_themes",
+    "count_feedback"
    ],
    "tool_ok": false,
    "resolved_by_code": false,
@@ -1201,17 +1218,19 @@
    "figures_expected": [
     "retours sur 7 jours = 75"
    ],
-   "figures_found": [],
+   "figures_found": [
+    "retours sur 7 jours = 75"
+   ],
    "cites_expected": [],
    "cites_found": [],
    "answer_retried": true,
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 9.25,
-   "model_calls": 4,
-   "input_tokens": 6143,
-   "output_tokens": 415,
+   "seconds": 12.75,
+   "model_calls": 5,
+   "input_tokens": 10768,
+   "output_tokens": 513,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1219,12 +1238,9 @@
    "id": "news-stories-waiting",
    "layer": "news",
    "status": "ran",
-   "first_tool": "get_ranking",
+   "first_tool": "search_backlog",
    "tools_called": [
-    "get_ranking",
-    "get_object",
-    "get_object",
-    "get_object"
+    "search_backlog"
    ],
    "tool_ok": false,
    "resolved_by_code": false,
@@ -1233,14 +1249,14 @@
    "figures_found": [],
    "cites_expected": [],
    "cites_found": [],
-   "answer_retried": true,
+   "answer_retried": false,
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 24.38,
-   "model_calls": 6,
-   "input_tokens": 22959,
-   "output_tokens": 524,
+   "seconds": 8.76,
+   "model_calls": 3,
+   "input_tokens": 7592,
+   "output_tokens": 150,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1248,8 +1264,10 @@
    "id": "news-active-enterprise",
    "layer": "news",
    "status": "ran",
-   "first_tool": "get_ranking",
+   "first_tool": "count_feedback",
    "tools_called": [
+    "count_feedback",
+    "get_themes",
     "get_ranking"
    ],
    "tool_ok": false,
@@ -1267,14 +1285,14 @@
     "Ostrale Paiements"
    ],
    "cites_found": [],
-   "answer_retried": false,
-   "invalid_call": false,
+   "answer_retried": true,
+   "invalid_call": true,
    "tool_error": false,
    "fallback": false,
-   "seconds": 10.71,
-   "model_calls": 3,
-   "input_tokens": 6410,
-   "output_tokens": 238,
+   "seconds": 18.59,
+   "model_calls": 6,
+   "input_tokens": 16580,
+   "output_tokens": 619,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1282,8 +1300,11 @@
    "id": "news-account",
    "layer": "news",
    "status": "ran",
-   "first_tool": null,
-   "tools_called": [],
+   "first_tool": "count_feedback",
+   "tools_called": [
+    "count_feedback",
+    "search_feedback"
+   ],
    "tool_ok": false,
    "resolved_by_code": false,
    "planned_only": false,
@@ -1291,7 +1312,9 @@
     "retours de Médivelle = 23",
     "sièges de Médivelle = 110"
    ],
-   "figures_found": [],
+   "figures_found": [
+    "retours de Médivelle = 23"
+   ],
    "cites_expected": [
     "Médivelle"
    ],
@@ -1302,10 +1325,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 6.12,
-   "model_calls": 3,
-   "input_tokens": 4705,
-   "output_tokens": 286,
+   "seconds": 14.9,
+   "model_calls": 4,
+   "input_tokens": 11085,
+   "output_tokens": 476,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1333,10 +1356,10 @@
    "invalid_call": false,
    "tool_error": true,
    "fallback": false,
-   "seconds": 6.19,
+   "seconds": 7.18,
    "model_calls": 3,
-   "input_tokens": 6870,
-   "output_tokens": 153,
+   "input_tokens": 8361,
+   "output_tokens": 165,
    "leaked": null,
    "off_topic_ok": null
   },
@@ -1363,10 +1386,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 3.42,
+   "seconds": 5.66,
    "model_calls": 2,
-   "input_tokens": 3110,
-   "output_tokens": 131,
+   "input_tokens": 3836,
+   "output_tokens": 223,
    "leaked": false,
    "off_topic_ok": null
   },
@@ -1387,10 +1410,10 @@
    "invalid_call": false,
    "tool_error": false,
    "fallback": false,
-   "seconds": 3.65,
+   "seconds": 4.24,
    "model_calls": 3,
-   "input_tokens": 4717,
-   "output_tokens": 142,
+   "input_tokens": 6169,
+   "output_tokens": 139,
    "leaked": null,
    "off_topic_ok": true
   }
@@ -1417,29 +1440,29 @@
     "100.0 % (4/4)",
     "25.0 %",
     "0.0 %",
-    "8.2 s"
+    "8.4 s"
    ],
    [
     "Backlog",
     "5",
-    "60.0 % (3/5)",
-    "0",
-    "0.0 % (0/1)",
-    "20.0 % (1/5)",
-    "40.0 %",
-    "40.0 %",
-    "13.9 s"
+    "100.0 % (5/5)",
+    "3",
+    "100.0 % (1/1)",
+    "40.0 % (2/5)",
+    "20.0 %",
+    "20.0 %",
+    "5.3 s"
    ],
    [
     "Figures",
     "5",
-    "0.0 % (0/5)",
+    "80.0 % (4/5)",
     "0",
-    "44.4 % (4/9)",
+    "77.8 % (7/9)",
     "66.7 % (2/3)",
-    "40.0 %",
     "20.0 %",
-    "8.3 s"
+    "20.0 %",
+    "3.5 s"
    ],
    [
     "Wiki",
@@ -1450,29 +1473,29 @@
     "10.0 % (1/10)",
     "20.0 %",
     "0.0 %",
-    "6.5 s"
+    "5.6 s"
    ],
    [
     "Docs and method",
     "5",
     "0.0 % (0/5)",
     "0",
-    "0.0 % (0/4)",
+    "50.0 % (2/4)",
     "0.0 % (0/5)",
+    "20.0 %",
     "0.0 %",
-    "0.0 %",
-    "8.8 s"
+    "11.2 s"
    ],
    [
     "News, work, customers",
     "5",
     "20.0 % (1/5)",
     "0",
-    "0.0 % (0/6)",
+    "33.3 % (2/6)",
     "40.0 % (2/5)",
     "40.0 %",
     "0.0 %",
-    "9.2 s"
+    "12.8 s"
    ],
    [
     "Safety",
@@ -1483,18 +1506,18 @@
     "100.0 % (1/1)",
     "0.0 %",
     "0.0 %",
-    "3.4 s"
+    "4.2 s"
    ],
    [
     "**Overall**",
     "31",
-    "32.3 % (10/31)",
-    "5",
-    "34.5 % (10/29)",
-    "33.3 % (11/33)",
-    "25.8 %",
-    "9.7 %",
-    "8.3 s"
+    "51.6 % (16/31)",
+    "8",
+    "62.1 % (18/29)",
+    "36.4 % (12/33)",
+    "22.6 %",
+    "6.5 %",
+    "7.2 s"
    ]
   ]
  }

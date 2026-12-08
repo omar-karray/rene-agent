@@ -92,64 +92,64 @@
   source: docs
   lang: en
   expect:
-    - product/prioritize#the-formulas
+    - legacy/product/prioritize#the-formulas
 
 - id: docs-rice-fr
   query: Comment René calcule-t-il le score RICE d'une demande ?
   source: docs
   lang: fr
   expect:
-    - product/prioritize#les-formules
+    - legacy/product/prioritize#les-formules
 
 - id: bug-s1-en
   query: What makes a bug S1?
   source: docs
   lang: en
   expect:
-    - product/understand#bug-triage-built
-    - decisions#adr-042
+    - legacy/product/understand#bug-triage-built
+    - core/decisions#adr-042
 
 - id: bug-s1-fr
   query: Qu'est-ce qui rend un bug S1 ?
   source: docs
   lang: fr
   expect:
-    - product/understand#le-tri-des-bugs-construit
-    - decisions#adr-042
+    - legacy/product/understand#le-tri-des-bugs-construit
+    - core/decisions#adr-042
 
 - id: adr-backlog-matching
   query: Which decision says how requests are matched to backlog items?
   source: docs
   lang: en
   expect:
-    - decisions#adr-037
+    - core/decisions#adr-037
 
 - id: rising-theme-fr
   query: À partir de quand un thème est-il considéré en hausse ?
   source: docs
   lang: fr
   expect:
-    - product/understand#les-thèmes-en-hausse-construit
+    - legacy/product/understand#les-thèmes-en-hausse-construit
 
 - id: llm-computes-fr
   query: Pourquoi le modèle ne calcule-t-il jamais les scores lui-même ?
   source: docs
   lang: fr
   expect:
-    - decisions#adr-003
-    - product/prioritize#le-principe--le-modèle-lit-le-code-calcule
+    - core/decisions#adr-003
+    - legacy/product/prioritize#le-principe--le-modèle-lit-le-code-calcule
 
 - id: approval-en
   query: What happens in Plane when the PO approves a story?
   source: docs
   lang: en
   expect:
-    - product/formalize#approval-and-sending-to-plane-built
+    - legacy/product/formalize#approval-and-sending-to-plane-built
 
 - id: demo-reset-en
   query: How do we get the golden demo back before a presentation?
   source: docs
   lang: en
   expect:
-    - foundations/demo-state#how-a-reset-works
-    - foundations/demo-state#_top
+    - legacy/foundations/demo-state#how-a-reset-works
+    - legacy/foundations/demo-state#_top
