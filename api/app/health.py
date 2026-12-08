@@ -23,24 +23,23 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 
 from app import __version__
-from app.core.llm import LLMRouter, ModelProvider, ProviderName
+from app.core.llm import LLMRouter, ModelProvider
 from app.core.settings import Settings, get_settings
 from app.core.storage import Storage
 from app.llm_routes import Router as LLMDep
 from app.probes import MailpitInfo, PgProbe, PlaneInfo, probe_mailpit, probe_plane, probe_postgres, timed
 from app.storage_routes import StorageDep
 
-CheckId = Literal["database", "storage", "mailpit", "plane", "llm_local", "llm_mistral", "llm_replay"]
+CheckId = Literal["database", "storage", "mailpit", "plane", "llm_local", "llm_mistral"]
 CheckStatus = Literal["ok", "degraded", "down", "disabled"]
 OverallStatus = Literal["ok", "degraded", "down"]
 Verdict = tuple[CheckStatus, str | None]  # a check's status and detail, before id, label and latency
 
 CHECK_TIMEOUT_S = 3.5  # per check; they run concurrently, so it bounds the whole call
 MODEL_PROVIDERS: tuple[ModelProvider, ...] = get_args(ModelProvider)
-LLM_CHECKS: dict[ProviderName, CheckId] = {
+LLM_CHECKS: dict[ModelProvider, CheckId] = {
     "local": "llm_local",
     "mistral": "llm_mistral",
-    "replay": "llm_replay",
 }
 LABELS: dict[CheckId, str] = {
     "database": "Base de données",
@@ -49,7 +48,6 @@ LABELS: dict[CheckId, str] = {
     "plane": "Backlog (Plane)",
     "llm_local": "Modèle local",
     "llm_mistral": "Mistral",
-    "llm_replay": "Rejeu",
 }
 STORAGE_LABELS = {"s3": "Stockage (silo)", "local": "Stockage (local)"}
 LOCKED = "verrouillé jusqu'à la pseudonymisation (TT.1)"
@@ -68,7 +66,7 @@ class Check(BaseModel):
 
 
 class LLMState(BaseModel):
-    active: ProviderName
+    active: ModelProvider
     model: str | None
 
 
@@ -83,7 +81,7 @@ class Readiness(BaseModel):
 # ── Status rules (pure) ─────────────────────────────────────────────────────────────────────────────
 
 
-def required_checks(active_llm: ProviderName) -> frozenset[CheckId]:
+def required_checks(active_llm: ModelProvider) -> frozenset[CheckId]:
     """What the app cannot serve without: its data, its files, and the model that answers right now."""
     return frozenset({"database", "storage", LLM_CHECKS[active_llm]})
 
@@ -171,20 +169,8 @@ def provider_verdict(
             return "down", f"mal configuré ({health['detail']})"
 
 
-def replay_verdict(recordings: int, *, active: bool) -> Verdict:
-    """Empty, replay answers nothing: `down` if it is the active provider.
-
-    Inactive and empty, it is not set up yet (recordings come with `make demo-bake`, T9.4): `disabled`,
-    so a healthy stack does not read `degraded`.
-    """
-    if recordings:
-        return "ok", _count(recordings, "réponse enregistrée", "réponses enregistrées")
-    return ("down" if active else "disabled"), "aucune réponse enregistrée"
-
-
 def llm_state(llm: LLMRouter) -> LLMState:
-    model = None if llm.active == "replay" else llm.configs[llm.active].model or None
-    return LLMState(active=llm.active, model=model)
+    return LLMState(active=llm.active, model=llm.configs[llm.active].model or None)
 
 
 # ── Checks ──────────────────────────────────────────────────────────────────────────────────────────
@@ -250,9 +236,7 @@ async def collect_checks(
             verdict = provider_verdict(h, locked=llm.locked(name), failure=failure, unset=unset)
             latency = h["latency_ms"] if h and verdict[0] != "disabled" else None
             checks.append(check(LLM_CHECKS[name], verdict, latency))
-        # Recordings are files on local disk: counted directly, so a stalled provider never hides them.
-        replay = replay_verdict(llm.replay.count(), active=llm.active == "replay")
-        return [*checks, check("llm_replay", replay)]
+        return checks
 
     services, model_checks = await asyncio.gather(
         asyncio.gather(

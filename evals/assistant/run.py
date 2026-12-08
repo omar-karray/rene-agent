@@ -1,7 +1,7 @@
 """René's chat, measured (TU.4 lane A0, TOOLS_PLAN §4 and §5): `make eval-assistant`.
 
     make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=v2]   # the two halves below
-    docker compose exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api \
+    docker compose exec -T -e PYTHONPATH=/app copilot-api \
         python /repo/evals/assistant/run.py run [--layer objects] [--limit 5] [--set qs-…] [--tools v2]
     cd api && PYTHONPATH=. uv run python ../evals/assistant/run.py report [<run.json>] [--save-baseline] \
         [--strict]
@@ -10,9 +10,9 @@ Two halves, like the other evals that need the stack:
 - **`run`**, in copilot-api (the database, Plane, the embedding model and the model server at hand). It reads
   the state once (`oracles.load_facts`), resolves each question's handles into what a right answer states and
   cites, then asks René: the real turn (`assistant.run_turn`), one question per fresh thread, sequentially,
-  with an in-memory checkpointer, run log and call log (nothing is written to the database), and
-  `LLM_RECORD=false` (nothing recorded for replay). `draft_story` is read-only here: the tool's guards run,
-  then the draft itself is refused with a French note, so the eval never starts a story in the demo state. A
+  with an in-memory checkpointer, run log and call log (nothing is written to the database). `draft_story`
+  is read-only here: the tool's guards run, then the draft itself is refused with a French note, so the eval
+  never starts a story in the demo state. A
   question whose handle finds no object in this state (no ranking yet, no flagged intake item) is skipped,
   with the reason. It prints the run (state read, expectations, transcripts) as JSON; the Makefile keeps it as
   `evals/runs/assistant-<time>.json` (copilot-api mounts `evals/` read-only).
@@ -32,7 +32,7 @@ the baseline measures the fixed set.
 `ASSISTANT_TOOLS` says (`six` and `classic`, the names before ADR-084, are still accepted and read as `v2`
 and `v1`): the run records the set (`meta.toolset`, its revision `meta.toolset_revision`, and the names
 bound in `meta.tools`), and
-`report` scores each expected classic tool as the six's call that replaces it (`scoring.SIX_CHOICES`). Its
+`report` scores each expected classic tool as the six's call that replaces it (`scoring.V2_CHOICES`). Its
 report is compared with the baseline (the comparison is the point), never saved as it: the baseline measures
 the classic set until the owner picks one.
 
@@ -79,11 +79,11 @@ from scoring import (
     transcript_json,
 )
 
-from app.core.toolsets import ALIASES, TOOLSET_NAMES
+from app.assistant.tools.sets.names import ALIASES, TOOLSET_NAMES
 
 if TYPE_CHECKING:
-    from app.graphs.assistant import AssistantContext, PageContext
-    from app.graphs.assistant_base import OnStep, StoryCard
+    from app.assistant.graph.state import AssistantContext, PageContext
+    from app.assistant.tools.ports import OnStep, StoryCard
     from app.graphs.calls import CallRecord
 
 REPORT_JSON = HERE / "report.json"
@@ -225,7 +225,7 @@ class ReadOnlyDrafts:
         return None
 
     async def draft(self, request_id: int, on_step: OnStep) -> StoryCard:
-        from app.graphs.assistant_base import ToolError
+        from app.assistant.tools.result import ToolError
 
         raise ToolError(DRY_RUN)
 
@@ -237,7 +237,7 @@ class ReadOnlyDrafts:
 
 
 def page_of(expected: Expected) -> PageContext | None:
-    from app.graphs.assistant import PageContext, Selection
+    from app.assistant.graph.state import PageContext, Selection
 
     if expected.page is None:
         return None
@@ -255,7 +255,8 @@ async def ask(
     """One question, on a fresh thread: René's real turn, then what it did, read back."""
     from dataclasses import replace
 
-    from app.graphs.assistant import build_graph, new_thread_id, run_turn
+    from app.assistant.graph.build import build_graph
+    from app.assistant.turn import new_thread_id, run_turn
 
     events: list[dict[str, Any]] = []
 
@@ -295,18 +296,17 @@ async def measure(  # pragma: no cover
     from langgraph.checkpoint.memory import InMemorySaver
     from oracles import load_facts
 
-    from app.assistant_routes import live_assistant_data
+    from app.assistant.dependencies import live_assistant_data
+    from app.assistant.graph.state import AssistantContext
+    from app.assistant.tools.env import ToolEnv
+    from app.assistant.tools.sets.registry import TOOLSETS
+    from app.assistant.views import ANSWER, NUDGES, SYSTEM
     from app.core.clock import now
     from app.core.llm import LLMRouter, LLMUnavailable, check_health
     from app.db.session import dispose_engine
-    from app.graphs.assistant import ANSWER, NUDGES, SYSTEM, AssistantContext
-    from app.graphs.assistant_base import ToolEnv
-    from app.graphs.assistant_toolsets import TOOLSETS
 
     router = LLMRouter()
     provider = router.active
-    if provider == "replay":
-        raise SystemExit("eval-assistant: the replay provider holds no conversation; switch to a model")
     config = router.configs[provider]
     health = await check_health(config)
     if health.status != "ok":

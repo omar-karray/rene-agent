@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from scoring import Expected, Question
 
-from app.assistant_oracles import (
+from app.assistant.checks.oracles import (
     AccountFact,
     BacklogFact,
     Bound,

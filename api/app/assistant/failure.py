@@ -1,0 +1,103 @@
+"""Describes a failed chat turn for the PO (ADR-081): one short French line, the detail, whether to retry.
+
+The line is written by code from the error, the technical detail sits beside it, and `retryable` says whether
+« Réessayer » makes sense. Pure: no I/O, no model.
+
+`run_turn` records the result in the thread (an `error` entry, kept across a reload) and sends it live (the
+`error` event). The line is read from the exception's type and, for a provider's error, from the provider's
+own exception (`LLMUnavailable`'s cause: an HTTP status, a timeout, a refused connection); the provider is
+named by its `ProviderConfig.label` (`LOCAL_LLM_LABEL`, « Mistral »), never by a name written here.
+
+- a timeout (read or connect): « Le modèle n'a pas répondu à temps. »
+- a 5xx, or no connection: « Mistral ne répond pas pour le moment (erreur 503 de son service). »; the
+  self-hosted server: « Le serveur auto-hébergé (Mac mini) ne répond pas pour le moment. »
+- a 4xx (a rate limit, a model not served): « Mistral a refusé la demande (erreur 429). »
+- anything else (our own refusal, a bug): « La réponse n'a pas pu être produite. »
+
+A provider's failure is retryable (the PO may try again, or switch model); any other failure is not, and
+its detail is its exception's type alone (its message may hold anything)."""
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+import httpx
+
+from app.core.llm import LLMUnavailable, ProviderConfig
+
+TIMEOUT = "Le modèle n'a pas répondu à temps."
+OTHER = "La réponse n'a pas pu être produite."
+UNREACHABLE = "modèle injoignable"  # the detail's prefix for a provider's failure
+MAX_DETAIL = 500  # the provider's string is already cut at 300 (`LLMClient`); this bounds any other
+
+
+@dataclass(frozen=True)
+class TurnFailure:
+    """What the PO is told of a failed turn: the line, its detail, and whether a retry may help."""
+
+    summary: str  # the PO's line, in French
+    detail: str  # technical: the provider's error string, or the exception's type
+    retryable: bool
+
+
+def describe_failure(error: BaseException, provider: ProviderConfig) -> TurnFailure:
+    """What the PO is told of a failed turn. `provider`: the one the turn ran on."""
+    if not isinstance(error, LLMUnavailable):
+        return TurnFailure(summary=OTHER, detail=type(error).__name__, retryable=False)
+    detail = f"{UNREACHABLE} : {error}"[:MAX_DETAIL]
+    return TurnFailure(summary=_summary(error, provider), detail=detail, retryable=True)
+
+
+def _summary(error: LLMUnavailable, provider: ProviderConfig) -> str:
+    """The PO's line for a provider's failure: a timeout, the service down, a refusal, or anything else."""
+    causes = list(_causes(error))
+    if any(_timed_out(c) for c in causes):
+        return TIMEOUT
+    if not causes:  # no cause: our own code refused (no key, a model not allowed)
+        return OTHER
+    status = next((s for s in map(_status, causes) if s is not None), None)
+    who = _who(provider)
+    if (status is not None and status >= 500) or (status is None and any(map(_unreachable, causes))):
+        return f"{who} ne répond pas pour le moment{f' (erreur {status} de son service)' if status else ''}."
+    if status is not None and status >= 400:
+        return f"{who} a refusé la demande (erreur {status})."
+    return OTHER
+
+
+def _who(provider: ProviderConfig) -> str:
+    """The provider as the line names it: its label; the self-hosted server says what it is."""
+    if provider.cloud:
+        return provider.label or "Le service du modèle"
+    return f"Le serveur auto-hébergé ({provider.label})" if provider.label else "Le serveur auto-hébergé"
+
+
+def _causes(error: BaseException) -> Iterator[BaseException]:
+    """The exceptions under `error` (`raise … from`), the provider's own first; a few levels at most."""
+    seen = error.__cause__
+    for _ in range(5):
+        if seen is None:
+            return
+        yield seen
+        seen = seen.__cause__
+
+
+def _timed_out(e: BaseException) -> bool:
+    """Whether `e` is a timeout. The SDKs' own timeouts (`openai.APITimeoutError`) are matched by name, so
+    no SDK is imported outside `llm.py`."""
+    return isinstance(e, TimeoutError | httpx.TimeoutException) or "Timeout" in type(e).__name__
+
+
+def _unreachable(e: BaseException) -> bool:
+    """Whether `e` says the provider could not be reached (a refused or dropped connection)."""
+    return isinstance(e, ConnectionError | httpx.TransportError) or "Connection" in type(e).__name__
+
+
+def _status(e: BaseException) -> int | None:
+    """The HTTP status a provider's exception carries (`openai.APIStatusError.status_code`, the
+    `response` of `httpx.HTTPStatusError` and of the Mistral client's errors), or None."""
+    code = getattr(e, "status_code", None)
+    if not isinstance(code, int):
+        try:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+        except RuntimeError:  # an httpx error built without its response
+            return None
+    return code if isinstance(code, int) and 100 <= code < 600 else None

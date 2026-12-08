@@ -81,7 +81,7 @@ async def run(
     settings = SETTINGS.model_copy(update={"embeddings_cache_dir": models, **settings_update})
     storage = Storage({"local": LocalBackend(tmp_path / "storage")}, active="local")
     transport = httpx.MockTransport(lambda r: stack(r, down=down))
-    llm_env = {**LOCAL_ENV, **(env or {}), "LLM_REPLAY_DIR": str(tmp_path / "replay")}
+    llm_env = {**LOCAL_ENV, **(env or {})}
     llm = LLMRouter(llm_env, transport=transport)
     async with httpx.AsyncClient(transport=transport) as client:
         overview = await collect(settings, client, llm, storage, api_version="0.1.0", pg_probe=fake_pg)
@@ -93,7 +93,7 @@ async def test_every_component_reports_status_version_and_details(tmp_path: Path
 
     assert {k: v["status"] for k, v in cards.items() if v["status"] != "planned"} == {
         "traefik": "ok", "web": "ok", "api": "ok", "postgres": "ok", "silo": "ok", "mailpit": "ok",
-        "plane": "ok", "llm-local": "ok", "llm-mistral": "degraded", "llm-replay": "ok",
+        "plane": "ok", "llm-local": "ok", "llm-mistral": "degraded",
         "storage-client": "ok", "embeddings": "ok", "docs-site": "ok", "cadenza-wiki": "ok",
     }  # fmt: skip
     assert cards["traefik"]["version"] == "3.8.0"

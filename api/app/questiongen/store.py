@@ -42,9 +42,10 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from app.assistant.graph.state import Page, PageContext, Selection
+from app.assistant.refs import RECORD_TYPES, RefError, parse_ref
+from app.assistant.turn import CHAT_PREFIX
 from app.core.redaction import EMAIL
-from app.graphs.assistant import CHAT_PREFIX, Page, PageContext, Selection
-from app.graphs.assistant_refs import RECORD_TYPES, RefError, parse_ref
 from app.questiongen.subjects import Layer, Safety, SetSettings, Shortfall, Skill
 
 SET_ID = re.compile(r"^qs-\d{8}-\d{6}-[0-9A-F]{4}$")

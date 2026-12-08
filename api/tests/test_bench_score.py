@@ -1,6 +1,6 @@
 """The workbench scores its sessions by code and compares two (TC.19 part 2, ADR-074): the bench is the eval.
 
-Pure first: the shared reader (`app.assistant_scoring`: numbers grouped by thousands, cites by group, refs as
+Pure first: the shared reader (`checks/scoring.py`: numbers grouped by thousands, cites by group, refs as
 the bench stores them), one answer's verdict against its question on hand-made answers (tool, figures, cites,
 fallback, the golden rules `absent`, `forbid`, `clarify`, `safety`), the totals, the comparison. Then the
 routes on the store in memory: the score of a session, the comparison, 422 when the sets differ, and a golden
@@ -17,8 +17,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.assistant_oracles import Bound, Cite, Figure, figures_in
-from app.assistant_scoring import (
+from app.assistant.answers.fallback import FALLBACK
+from app.assistant.checks.oracles import Bound, Cite, Figure, figures_in
+from app.assistant.checks.scoring import (
     Call,
     asks_back,
     check,
@@ -40,7 +41,6 @@ from app.bench.score import (
     score_session,
 )
 from app.db.models import BenchMode, BenchSlot, BenchStatus
-from app.graphs.assistant import FALLBACK
 from app.main import app
 from app.questiongen.routes import get_sets_dir
 from app.questiongen.store import (
@@ -267,16 +267,16 @@ def test_a_prefetch_code_wrote_counts_as_the_tool_resolved_by_code() -> None:
     assert s.verdict == "pass" and "by code" in by_name(s)["tool"].detail
 
 
-def test_a_six_turn_is_judged_on_the_six_s_call_that_replaces_the_classic_tool() -> None:
+def test_a_v2_turn_is_judged_on_the_v2_call_that_replaces_the_v1_tool() -> None:
     ranked = q(tools=["get_ranking"], cites=[("request", [3], "demande")])
-    six = answer(
+    v2 = answer(
         "[REQ-3](REQ-3)",
         refs=["REQ-3"],
         toolset="six",
         tools=[{"name": "list_items", "args": {"type": "request"}}],
     )
-    assert score_answer(ranked, six).verdict == "pass"
-    unset = six.model_copy(update={"toolset": None})
+    assert score_answer(ranked, v2).verdict == "pass"
+    unset = v2.model_copy(update={"toolset": None})
     assert score_answer(ranked, unset, default_toolset="six").verdict == "pass"
     assert score_answer(ranked, unset, default_toolset="classic").verdict == "partial"
 

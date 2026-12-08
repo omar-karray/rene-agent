@@ -5,14 +5,14 @@ questions, about the objects the live state holds, with what a right answer stat
 
 - **code picks** (`subjects.py`): per layer of the assistant eval (`evals/assistant`, TOOLS_PLAN §5), an
   *angle* (what a PO wants to know about one kind of object: a request's rank, a theme's trend, a count, a
-  wiki section…) and the object, named by a **handle** of the eval's vocabulary (`app/assistant_oracles.py`:
+  wiki section…) and the object, named by a **handle** of the eval's vocabulary (`checks/oracles.py`:
   « the request at rank 2 », « the largest theme », « the e-mails of the last 30 days »). The PO aims a set
   by layer counts, by René's tools (either set) and by objects picked with `@`, and may add follow-ups that
   only make sense in a conversation (ADR-070). Seeded: the same state, settings and seed give the same
   subjects (rule 13).
 - **code computes** what a right answer holds: the handle resolved on the state read (the figures, the
   objects to cite), and the tools a good answer calls first in both of René's tool sets
-  (`app/graphs/assistant_toolsets.TOOLSETS`): each question's test card. The model never sees, writes or
+  (`app/assistant/tools/sets/registry.TOOLSETS`): each question's test card. The model never sees, writes or
   guesses an expected fact (rule 1).
 - **the model writes** the question only, in French, the way a PO types it, with the object's markers
   (`{req.key}`) kept verbatim; one structured call per question, checked by code, one retry with the error

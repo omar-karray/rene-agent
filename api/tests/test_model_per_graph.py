@@ -1,7 +1,7 @@
 """One model per graph, chosen in the console (René v2 P2, ADR-062): offline, on fake models and stores.
 
 The rule: a graph asks the router for its model by name when its run starts (`for_graph`), and keeps it for
-the whole run. Precedence: replay > the PO's chat choice > the console's assignment > the environment default.
+the whole run. Precedence: the PO's chat choice > the console's assignment > the environment default.
 """
 
 import asyncio
@@ -18,12 +18,12 @@ from langchain_core.language_models.chat_models import BaseChatModel
 
 from app.analysis.graphs import pipeline
 from app.analysis.graphs.runner import run_analysis
+from app.assistant.turn import run_turn
 from app.console_graphs import GRAPHS
 from app.console_models import MODEL_GRAPHS, get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, ModelChoice, ModelProvider
 from app.core.redaction import NO_MASKING, Masking
 from app.eval_scores import latest_scores
-from app.graphs.assistant import run_turn
 from app.llm_routes import get_llm_router
 from app.main import app
 from tests.analysis_fakes import (
@@ -123,20 +123,11 @@ async def test_the_pos_chat_choice_wins_over_the_console() -> None:
     assert (await llm.for_graph("assistant", chosen="local")).provider == "local"
 
 
-async def test_replay_overrides_every_graph_and_the_pos_choice() -> None:
+async def test_the_process_router_stays_on_the_environment_default() -> None:
     llm = router({"analyze": "mistral"})
-    llm.set_replay(True)
 
-    assert (await llm.for_graph("analyze")).provider == "replay"
-    assert (await llm.for_graph("assistant", chosen="mistral")).model_name == "replay"
-    assert llm.active == "replay"
-    llm.set_replay(False)
-    assert llm.active == "local"  # the process's router: the environment default
-
-
-def test_replay_as_the_startup_provider_is_the_switch_over_the_local_default() -> None:
-    llm = LLMRouter({**LOCAL_ENV, "LLM_PROVIDER": "replay"})
-    assert (llm.replaying, llm.default, llm.active) == (True, "local", "replay")
+    assert (await llm.for_graph("analyze")).provider == "mistral"
+    assert llm.active == "local"  # the process's router: the environment default, whatever the console says
 
 
 def test_mistral_is_refused_without_its_key() -> None:
@@ -149,20 +140,17 @@ def test_mistral_is_refused_without_its_key() -> None:
     assert unset.refusal("local") is not None and "LOCAL_LLM_URL" in str(unset.refusal("local"))
 
 
-async def test_a_run_keeps_its_provider_when_the_console_or_replay_changes_mid_run() -> None:
+async def test_a_run_keeps_its_provider_when_the_console_changes_mid_run() -> None:
     local, cloud = ScriptedModel([ok("bug"), ok("bug")]), ScriptedModel([ok("bug")])
     rows: dict[str, Row] = {"analyze": "mistral"}
     llm = router(rows, local=local, mistral=cloud)
 
     run = await llm.for_graph("analyze")  # the run starts on Mistral
-    rows["analyze"] = "local"  # the admin changes it mid-run…
-    llm.set_replay(True)  # …and the presenter switches replay on
+    rows["analyze"] = "local"  # the admin changes it mid-run
     await run.structured(Verdict, [])
 
     assert run.provider == "mistral" and len(cloud.calls) == 1 and local.calls == []
-    assert (await llm.for_graph("analyze")).provider == "replay"  # the next run sees both changes
-    llm.set_replay(False)
-    assert (await llm.for_graph("analyze")).provider == "local"
+    assert (await llm.for_graph("analyze")).provider == "local"  # the next run sees the change
 
 
 async def test_a_graphs_view_shares_the_providers_gate_so_the_chat_still_queues() -> None:
@@ -292,7 +280,7 @@ def test_the_console_lists_each_graphs_model_its_source_and_its_scores(
     client, _ = console
     view = client.get("/console/models").json()
 
-    assert (view["default"], view["replay"]) == ("local", False)
+    assert view["default"] == "local" and set(view) == {"default", "providers", "graphs"}
     assert {p["provider"]: p["refusal"] for p in view["providers"]} == {
         "local": None,
         "mistral": "no Mistral API key is set (MISTRAL_API_KEY)",

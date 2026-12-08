@@ -11,13 +11,15 @@ from typing import Any
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
+from app.assistant.graph.state import AssistantContext, PageContext, Selection
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.live import ChatProposals
+from app.assistant.tools.result import ToolError, ToolResult
+from app.assistant.tools.sets.registry import TOOLSETS
+from app.assistant.tools.sets.toolset import WRITE_TOOLS, ToolSet
+from app.assistant.tools.writes.rename import ProposeRenameArgs, asks_to_rename, target_of
 from app.changes.service import Changes, Decision
 from app.domain.changes import Naming, Target
-from app.graphs.assistant import AssistantContext, PageContext, Selection
-from app.graphs.assistant_base import ToolEnv, ToolError, ToolResult
-from app.graphs.assistant_changes import ChatProposals, ProposeRenameArgs, asks_to_rename, target_of
-from app.graphs.assistant_tools import WRITE_TOOLS
-from app.graphs.assistant_toolsets import TOOLSETS, ToolSet
 from app.graphs.changes import ChangesContext
 from tests.changes_fakes import MemoryChangeStore
 from tests.fakes import answer_json, tool_call

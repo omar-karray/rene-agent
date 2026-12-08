@@ -473,7 +473,7 @@ def _trends(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(trends),),
-        doc=DocLink("app/home-and-flux", Text("ce-qui-monte-qui-parle", "what-is-rising-who-is-speaking")),
+        doc=DocLink("app/home-and-flux", Text("les-blocs", "the-blocks")),
         aliases=(
             "tendance",
             "pic",
@@ -1540,7 +1540,7 @@ def _approval(r: MethodRules) -> Topic:
         ),
         parameters=(),
         example=None,
-        code=("api/app/graphs/stories.py", "api/app/graphs/assistant_tools.py"),
+        code=("api/app/graphs/stories.py", "api/app/assistant/tools/writes/story.py"),
         doc=DocLink("app/stories", Text("la-décision", "the-decision")),
         aliases=("approbation", "approval", "plane", "interrupt", "envoi", "valider", "pousser", "push"),
     )
@@ -1612,7 +1612,7 @@ def _flagged(r: MethodRules) -> Topic:
             ),
             Text(said("fr") + ".", said("en") + "."),
         ),
-        code=(_module(scoring), "api/app/graphs/assistant_base.py"),
+        code=(_module(scoring), "api/app/assistant/tools/text.py"),
         doc=DocLink(
             "core/trust",
             Text(
@@ -1661,7 +1661,7 @@ def _evidence_rule(r: MethodRules) -> Topic:
         ),
         parameters=(),
         example=None,
-        code=(_module(scoring), "api/app/graphs/assistant.py"),
+        code=(_module(scoring), "api/app/assistant/answers/check.py"),
         doc=DocLink(
             "app/assistant",
             Text("comment-une-réponse-se-construit-et-se-vérifie", "how-an-answer-is-built-and-checked"),

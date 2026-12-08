@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from app.graphs.assistant_budget import (
+from app.assistant.memory.budget import (
     BLOCKS,
     CHARS_PER_TOKEN,
     ContextBudget,
@@ -16,7 +16,7 @@ from app.graphs.assistant_budget import (
     measure,
 )
 
-# A request as `get_object` renders it (`assistant_objects.fetch_request`), cut to what the tests need.
+# A request as `get_object` renders it (`readers.objects.fetch_request`), cut to what the tests need.
 REQUEST: dict[str, Any] = {
     "ref": "REQ-51",
     "type": "request",

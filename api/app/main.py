@@ -21,7 +21,7 @@ from app import __version__
 from app.activity.scope import current_user
 from app.activity_routes import router as activity_router
 from app.analysis_routes import router as analysis_router
-from app.assistant_routes import router as assistant_router
+from app.assistant.routes import router as assistant_router
 from app.backlog_routes import router as backlog_router
 from app.bench.routes import router as bench_router
 from app.catalog_routes import router as catalog_router

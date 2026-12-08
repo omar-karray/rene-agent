@@ -20,7 +20,7 @@ from decimal import Decimal
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.assistant_oracles import PLACEHOLDER
+from app.assistant.checks.oracles import PLACEHOLDER
 from app.core.instruction import EMAIL, URL
 from app.core.llm import Check
 from app.core.prompts import load_prompt

@@ -1,4 +1,4 @@
-"""René knows what happened (ADR-064, `app/graphs/assistant_activity.py`): the digest each turn reads, the
+"""René knows what happened (ADR-064, `app/assistant/memory/activity.py`): the digest each turn reads, the
 mark a conversation keeps, and `get_activity`: a summary counted by code, one line per run. Offline, on the
 in-memory feed (`tests/activity_fakes.py`) and the afternoon of `tests/activity_window.py`."""
 
@@ -10,26 +10,23 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.activity.log import ActivityQuery
-from app.domain.activity import WINDOW_LINES, RunReport
-from app.graphs.assistant import AssistantContext
-from app.graphs.assistant_activity import (
+from app.assistant.graph.state import AssistantContext
+from app.assistant.memory.activity import EMPTY, NEW_THREAD, NOTHING, UNREADABLE, catch_up
+from app.assistant.memory.budget import estimate_tokens
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.readers.activity import (
     CLOCK,
-    EMPTY,
     LATEST_SAID,
     MAX_DAYS,
-    NEW_THREAD,
-    NOTHING,
     TYPES_IGNORED,
-    UNREADABLE,
     VISIT_DAYS,
     WINDOW_EVENTS,
     GetActivityArgs,
-    catch_up,
     get_activity,
 )
-from app.graphs.assistant_base import ToolEnv, ToolError, ToolResult
-from app.graphs.assistant_budget import estimate_tokens
-from app.graphs.assistant_tools import render_result
+from app.assistant.tools.result import ToolError, ToolResult
+from app.assistant.tools.tool import render_result
+from app.domain.activity import WINDOW_LINES, RunReport
 from tests.activity_fakes import T0, FakeActivityLog, event
 from tests.activity_window import EVENTS, RUNS
 from tests.fakes import tool_call

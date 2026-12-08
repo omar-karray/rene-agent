@@ -201,7 +201,7 @@ class CallReport:
 
     key: str
     ok: bool
-    attempts: int  # 1 = valid at once, 2 = after the retry (or invalid twice when not ok), 0 = replay
+    attempts: int  # 1 = valid at once, 2 = after the retry (or invalid twice when not ok)
     seconds: float
     error: str = ""
 

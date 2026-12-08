@@ -1,0 +1,103 @@
+"""The `answer` node: the PO's answer, streamed, checked by code, with the turn's token usage.
+
+The answer is a structured call (`Answer`, json_schema, `LLMRouter.stream_structured`): tokens are the growing
+`reponse`, sent as monotonic prefixes only. `AnswerCheck` refuses it with French reasons for one retry (a
+`reset` event), then code writes a fallback that lists what the tools returned. Every model call of the turn
+keeps the tokens its provider reported; after the model's answer, `usage` sums them (null when any call
+reported none). A fallback is code's: no `usage`.
+"""
+
+from collections.abc import Sequence
+from contextlib import aclosing
+
+from langchain_core.messages import BaseMessage
+
+from app.assistant.answers.answer import Answer
+from app.assistant.answers.check import AnswerCheck
+from app.assistant.answers.evidence import allowed_figures, citable, key_labels, section_names
+from app.assistant.answers.fallback import fallback
+from app.assistant.graph.events import say, status
+from app.assistant.graph.state import AssistantContext, AssistantState, Context
+from app.assistant.views import answer_view, log_budget
+from app.core.llm import Final, LLMOutputError, Partial, Retry, Structured, Tokens, total_tokens
+from app.domain.keys import linked_names
+
+
+def turn_usage(spent: Sequence[Tokens | None], window: int | None = None) -> dict[str, int | None]:
+    """The turn's token usage, from what each of its model calls reported: sums and a maximum, by code;
+    `window`: the model's context length from the settings (null: unknown)."""
+    total = total_tokens(spent)
+    known = None if total is None else [t["input_tokens"] for t in spent if t is not None]
+    return {
+        "input_tokens": None if total is None else total["input_tokens"],
+        "output_tokens": None if total is None else total["output_tokens"],
+        "calls": len(spent),
+        "context_tokens": max(known) if known else None,  # the largest prompt: how full the context got
+        "context_window": window,  # `Settings.context_window`: no provider tells it cheaply
+    }
+
+
+async def _streamed(
+    ctx: AssistantContext, view: Sequence[BaseMessage], checker: AnswerCheck, spent: list[Tokens | None]
+) -> tuple[Structured[Answer] | None, str]:
+    """Streams the structured answer to the PO as monotonic prefixes of `reponse`, resets the PO's view when
+    the check refuses the first attempt, and appends each attempt's tokens to `spent`. Returns the checked
+    result (None when both attempts were refused) and the text the PO last saw."""
+    sent = ""
+    result: Structured[Answer] | None = None
+    stream = ctx.router.stream_structured(Answer, view, check=checker)
+    try:
+        async with aclosing(stream) as events:
+            async for event in events:
+                if isinstance(event, Partial):
+                    text = event.data.get("reponse")
+                    if isinstance(text, str) and len(text) > len(sent) and text.startswith(sent):
+                        await ctx.emit({"type": "token", "text": text[len(sent) :]})
+                        sent = text
+                elif isinstance(event, Retry):
+                    sent = ""
+                    checker.last = True  # the stream resumes into the last attempt only after this event
+                    spent.append(event.tokens)
+                    await ctx.emit({"type": "reset", "reason": "check"})
+                    await ctx.emit({"type": "status", "phase": "checking"})
+                elif isinstance(event, Final):
+                    result = event.result
+                    spent.append(result.tokens)
+    except LLMOutputError:
+        result = None
+    return result, sent
+
+
+async def answer(state: AssistantState, runtime: Context) -> AssistantState:
+    """The `answer` node: the checked answer (or code's fallback), sent to the PO with the turn's usage."""
+    ctx = runtime.context
+    seen = citable(state)
+    sections = section_names(state)
+    allowed = allowed_figures(state, ctx.demo_now, ctx.budget)
+    await status(ctx, "answering")
+    spent = list(state.get("spent", []))
+    view, report = answer_view(state, ctx.demo_now, ctx.budget)
+    log_budget(report, ctx.run_id)
+    # A drafted story's card is the story: the answer only introduces it.
+    checker = AnswerCheck(seen, allowed, sections, story_shown=state.get("drafted", False))
+    result, sent = await _streamed(ctx, view, checker, spent)
+    final = result.value if result is not None else fallback(state)
+    # « Nom(ACC-05) » made the link it means, by code, once the check passed (a fallback is code's own text)
+    if result is not None:
+        final = final.model_copy(update={"reponse": linked_names(final.reponse, key_labels(state))})
+    if result is None and sent:
+        await ctx.emit({"type": "reset", "reason": "fallback"})
+    shown = {
+        "text": final.reponse,
+        "refs": [r.model_dump() for r in final.cited()],
+        "provider": None if result is None else result.provider,
+        "model": None if result is None else result.model,
+        "seconds": None if result is None else round(result.seconds, 2),
+        "fallback": result is None,
+        # the section links code renamed on the last attempt (`AnswerCheck`), in the run row's stats too
+        **({"reworded": checker.reworded} if result is not None and checker.reworded else {}),
+    }
+    # A fallback is code's: no model answer to count.
+    usage = None if result is None else turn_usage(spent, ctx.budget.window)
+    said = await say(ctx, state["turn"], shown, usage)
+    return {**said, "budget_log": [*state.get("budget_log", []), report]}

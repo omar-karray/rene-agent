@@ -9,7 +9,7 @@
   instruction, seed): starts a set in the background, answers 202 with its id; 422 on an unknown category,
   a layer above 0 that no picked category serves, or « conversation » with no follow-ups.
   409 while another set is written or while a pipeline run (ingest, analysis, prioritize, reset) changes the
-  state it would read; 503 when the writer would be `replay` (it holds no answer for new prompts).
+  state it would read.
 - `GET /console/question-sets/job`: the current (or last) set: each step's progress, the error if it failed.
 - `GET /console/question-sets/sets`: every set file, newest first, with its counts.
 - `GET /console/question-sets/sets/{set}`: one set, whole (questions, expected facts, the state read).
@@ -44,8 +44,8 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
-from app.assistant_oracles import Facts, load_facts
-from app.assistant_routes import live_assistant_data
+from app.assistant.checks.oracles import Facts, load_facts
+from app.assistant.dependencies import live_assistant_data
 from app.core.instruction import MAX_INSTRUCTION
 from app.core.llm import LLMError, LLMRouter
 from app.core.settings import Settings, get_settings
@@ -289,7 +289,6 @@ class Options(BaseModel):
     defaults: SetSettings
     provider: str
     model: str
-    available: bool  # the active provider can write (not `replay`)
     running: bool
 
 
@@ -302,17 +301,12 @@ class Writer:
     provider: str
     model: str
 
-    @property
-    def available(self) -> bool:
-        return self.provider != "replay"  # replay holds no answer for new prompts
-
 
 def writer_of(llm: LLMRouter) -> Writer:
     mistral = llm.configs["mistral"]
     if mistral.configured:
         return Writer(llm.client("mistral"), "mistral", mistral.model)
-    model = "replay" if llm.active == "replay" else llm.configs[llm.active].model
-    return Writer(llm, llm.active, model)
+    return Writer(llm, llm.active, llm.configs[llm.active].model)
 
 
 @router.get("/options")
@@ -336,7 +330,6 @@ async def options(llm: RouterDep, job: JobDep) -> Options:
         defaults=SetSettings(),
         provider=writer.provider,
         model=writer.model,
-        available=writer.available,
         running=job.busy,
     )
 
@@ -371,8 +364,6 @@ async def start(
     if running := busy_graph(runners):
         raise HTTPException(status_code=409, detail=f"a {running} run changes the state: start after it")
     writer = writer_of(llm)
-    if not writer.available:
-        raise HTTPException(status_code=503, detail="the replay provider holds no answer: switch to a model")
     created_at = datetime.now(UTC)
     taken = [p.stem for p in directory.glob("qs-*.yaml")] if directory.is_dir() else []
     set_id = new_set_id(created_at, body.seed, taken)

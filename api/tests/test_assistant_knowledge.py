@@ -17,8 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.graphs.assistant_base import ToolError, ToolResult, defuse
-from app.graphs.assistant_knowledge import (
+from app.assistant.tools.readers.knowledge import (
     ADDRESS_GONE,
     DOCS_NOTE,
     ENGLISH_NOTE,
@@ -27,8 +26,11 @@ from app.graphs.assistant_knowledge import (
     SearchKnowledgeArgs,
     dated,
 )
-from app.graphs.assistant_objects import FETCHABLE
-from app.graphs.assistant_tools import TOOLS, GetObjectArgs, render_result
+from app.assistant.tools.readers.objects import FETCHABLE, GetObjectArgs
+from app.assistant.tools.result import ToolError, ToolResult
+from app.assistant.tools.sets.v1 import V1_TOOLS
+from app.assistant.tools.text import defuse
+from app.assistant.tools.tool import render_result
 from app.knowledge_routes import get_knowledge
 from app.main import app
 from app.retrieval.chunking import Lang, Source
@@ -91,7 +93,7 @@ def data(store: FakeChunkStore) -> KnowledgeData:
 
 
 def call(name: str, args: dict[str, Any], data: FakeData) -> ToolResult:
-    tool = TOOLS[name]
+    tool = V1_TOOLS[name]
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), env(data)))
 
 
@@ -157,7 +159,7 @@ def test_the_arguments_are_strict_and_the_limit_stays_between_one_and_five() -> 
 
 def test_both_tools_are_registered_and_read_as_untrusted_text() -> None:
     for name in ("search_wiki", "search_docs"):
-        assert TOOLS[name].spec.args is SearchKnowledgeArgs and TOOLS[name].customer_text
+        assert V1_TOOLS[name].spec.args is SearchKnowledgeArgs and V1_TOOLS[name].customer_text
     assert {"wiki", "doc"} <= set(FETCHABLE)
     assert GetObjectArgs(ref="WIKI:12").ref == "wiki:12" and GetObjectArgs(ref="doc:4").ref == "doc:4"
 

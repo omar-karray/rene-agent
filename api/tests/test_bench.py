@@ -23,6 +23,9 @@ from pydantic import ValidationError
 from sqlalchemy import Table
 from sqlalchemy.dialects import postgresql
 
+from app.assistant.graph.state import PageContext
+from app.assistant.tools.sets.names import ToolSetName
+from app.assistant.tools.sets.registry import TOOLSETS
 from app.bench.model import (
     INTERRUPTED,
     NO_ANSWER,
@@ -52,10 +55,7 @@ from app.bench.store import CallRecord, RunCalls, answers_query
 from app.bench.turns import message_of
 from app.console_reset import DELETED, KEPT_ROWS, READING_ROWS
 from app.core.llm import LLMRouter
-from app.core.toolsets import ToolSetName
 from app.db.models import Base, BenchAnswer, BenchMode, BenchSlot, BenchStatus, BenchVerdict
-from app.graphs.assistant import PageContext
-from app.graphs.assistant_toolsets import TOOLSETS
 from app.llm_routes import get_llm_router
 from app.main import app
 from app.questiongen.routes import get_sets_dir
@@ -469,11 +469,11 @@ def test_a_failed_turn_keeps_its_reason_and_a_stopped_one_its_tools() -> None:
 
 
 def test_a_refused_turn_is_a_failed_row_naming_the_configured_model() -> None:
-    store = asyncio.run(_run_all([job("q01", BenchSlot.A, LOCAL)], FakeTurns(refuse="replay is on")))
+    store = asyncio.run(_run_all([job("q01", BenchSlot.A, LOCAL)], FakeTurns(refuse="model refused")))
     (row,) = store.answers_.values()
     assert (row.status, row.error, row.model, row.thread_id) == (
         BenchStatus.FAILED,
-        "replay is on",
+        "model refused",
         "local-configured",
         None,
     )
@@ -711,7 +711,7 @@ def test_a_running_answer_no_turn_follows_is_written_failed_when_read(bench: Ben
     assert (latest["status"], latest["error"]) == ("failed", INTERRUPTED)
 
 
-def test_replay_or_a_model_that_cannot_answer_is_refused_before_anything_is_queued(bench: Bench) -> None:
+def test_a_model_that_cannot_answer_is_refused_before_anything_is_queued(bench: Bench) -> None:
     sid = bench.session()
     unconfigured = LLMRouter(ENV, models={"local": Chat().model})  # Mistral has no key in ENV
     app.dependency_overrides[get_llm_router] = lambda: unconfigured
@@ -720,13 +720,6 @@ def test_replay_or_a_model_that_cannot_answer_is_refused_before_anything_is_queu
         json={"chats": {"a": {"provider": "local"}, "b": {"provider": "mistral"}}},
     )
     assert refused.status_code == 409 and "mistral" in refused.json()["detail"]
-    unconfigured.set_replay(True)
-    assert (
-        bench.client.post(
-            f"/console/bench/sessions/{sid}/ask-all", json={"chats": {"a": {"provider": "local"}}}
-        ).status_code
-        == 409
-    )
     assert bench.turns.started == [] and bench.store.answers_ == {}
 
 

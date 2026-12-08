@@ -21,11 +21,11 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
 
+from app.assistant.graph.state import MAX_QUESTION_CHARS
+from app.assistant.refs import ObjectRef
+from app.assistant.tools.sets.names import ToolSetChoice, stored_toolset
 from app.core.llm import ModelProvider
-from app.core.toolsets import ToolSetChoice, stored_toolset
 from app.db.models import BenchMode, BenchSlot, BenchStatus, BenchVerdict
-from app.graphs.assistant import MAX_QUESTION_CHARS
-from app.graphs.assistant_refs import ObjectRef
 
 SLOTS: tuple[BenchSlot, ...] = (BenchSlot.A, BenchSlot.B)
 TurnReason = Literal["answered", "stopped", "failed"]  # the chat's `done{reason}`

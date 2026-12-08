@@ -140,18 +140,13 @@ def test_env_value_reads_one_key() -> None:
     assert ds.env_value(text, "MISSING") is None
 
 
-def test_reset_puts_replay_and_the_storage_back_to_the_env_defaults() -> None:
-    """Rule 13: a Réglages switch (replay, local storage) never survives a reset. The model per graph is data
+def test_reset_puts_the_storage_back_to_the_env_default() -> None:
+    """Rule 13: a Réglages switch (local storage) never survives a reset. The model per graph is data
     (`model_assignment`), restored with the tables (ADR-062)."""
     assert ds.default_switches("LLM_PROVIDER=local\nSTORAGE_BACKEND=local\n") == [
-        ("/api/llm/replay", {"on": False}),
         ("/api/storage/active", {"backend": "local"}),
     ]
-    assert ds.default_switches("") == [  # the API's own defaults
-        ("/api/llm/replay", {"on": False}),
-        ("/api/storage/active", {"backend": "s3"}),
-    ]
-    assert ds.default_switches("LLM_PROVIDER=replay\n")[0] == ("/api/llm/replay", {"on": True})
+    assert ds.default_switches("") == [("/api/storage/active", {"backend": "s3"})]  # the API's own default
 
 
 def test_only_unfinished_runs_holding_their_lock_block() -> None:

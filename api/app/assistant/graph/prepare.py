@@ -1,0 +1,300 @@
+"""The `prepare` node: everything code does before the model's first call of a turn.
+
+- repairs a tool call a stopped or crashed turn left unanswered, and adds the PO's message;
+- checks the screen's selection against the database and writes trusted notes: the page, the selection,
+  where each story of the thread stands, the thread's proposals (`proposals`);
+- settles a bare number (« #382 ») by code (ADR-060): the one object of that number, or the one already in
+  the conversation or on screen; when it still names several objects, the turn goes to `clarify`;
+- resolves what the PO's words point at (the focus, ADR-061) and prefetches it (`prefetch`);
+- decides what a write may name this turn (`writable`), and what the answer may cite (`seen`);
+- tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064).
+"""
+
+from collections.abc import Collection, Mapping, Sequence
+from datetime import datetime
+from typing import Any, cast
+
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+
+from app.assistant.answers.answer import wire
+from app.assistant.graph.prefetch import prefetch
+from app.assistant.graph.proposals import proposals
+from app.assistant.graph.state import (
+    PAGE_LABEL,
+    WRITABLE_TYPES,
+    AssistantState,
+    Context,
+    PageContext,
+    merge_seen,
+)
+from app.assistant.memory.activity import Awareness, catch_up
+from app.assistant.memory.focus import (
+    FollowUp,
+    focus_of,
+    follow_up,
+    ref_json,
+    render_focus,
+    start_turn,
+    with_cards,
+)
+from app.assistant.refs import (
+    MAX_PREFETCH,
+    RECORD_TYPES,
+    REF_TYPES,
+    TYPE_LABEL,
+    Named,
+    ObjectRef,
+    Refs,
+    ask_which,
+    pick,
+    resolve,
+)
+from app.assistant.tools.ports import AssistantData, StoryCard, StoryDrafts
+from app.assistant.tools.readers.objects import FETCHABLE
+from app.assistant.tools.result import merge_refs
+from app.assistant.tools.tool import render_result
+from app.graphs.prioritize_llm import numbers_in
+
+STORY_STATUS: dict[str, str] = {
+    "draft": "brouillon",
+    "approved": "validée",
+    "pushed": "validée et envoyée dans Plane",
+    "rejected": "rejetée par la PO",
+}
+
+
+# Objects code reads for a word of the question that are context, not the answer: a module named in passing
+# (« l'API ») does not say what the wiki or the offers say of it, so its prefetch keeps the no-tool reminder.
+CONTEXT_TYPES = frozenset({"module"})
+
+
+def _dangling(messages: Sequence[BaseMessage]) -> list[ToolMessage]:
+    """Answers for the tool calls a stopped or crashed turn left without one (the provider refuses a call
+    without its answer)."""
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
+    if last_ai is None:
+        return []
+    return [
+        ToolMessage(
+            render_result(call["name"], {"erreur": "appel interrompu, sans résultat"}),
+            tool_call_id=call["id"] or "",
+            name=call["name"],
+            artifact={"data": {}, "refs": {}, "count": 0},
+        )
+        for call in last_ai.tool_calls
+        if call["id"] not in answered
+    ]
+
+
+def _story_note(card: StoryCard) -> str:
+    """Where a story of the thread stands, as a trusted note."""
+    status = STORY_STATUS.get(card.status, card.status)
+    if card.waiting:
+        status = "brouillon en attente de la validation de la PO"
+    story, request = ObjectRef("story", card.story_id), ObjectRef("request", card.request_id)
+    return f"story {story} (demande {request}) : {status}"
+
+
+async def settle(
+    data: AssistantData, named: Sequence[Named], contexts: Sequence[Mapping[str, Collection[int]]]
+) -> tuple[list[ObjectRef], list[list[ObjectRef]], list[str]]:
+    """The bare-number rule (ADR-060) on what the PO named: a `BareNumber` is looked up in each of René's row
+    types, then `pick`ed against the objects already in the conversation or on screen: each of `contexts` in
+    turn, the narrowest first (the focus, ADR-061, then everything the thread showed), until one settles it.
+    Returns the objects to read, the numbers that still name several objects (each with its candidates: code
+    asks), and a note for a number that names nothing."""
+    objects: list[ObjectRef] = []
+    ambiguous: list[list[ObjectRef]] = []
+    notes: list[str] = []
+    for item in named:
+        if isinstance(item, ObjectRef):
+            objects.append(item)
+            continue
+        matches = [t for t in RECORD_TYPES if await data.exists(t, item.number)]
+        picked: list[ObjectRef] = []
+        for context in contexts:
+            picked = pick(item.number, matches, context)
+            if len(picked) <= 1:
+                break
+        if len(picked) == 1:
+            objects.append(picked[0])
+        elif picked:
+            ambiguous.append(picked)
+        else:
+            notes.append(
+                f"le numéro {item.number} n'est ni un retour, ni une demande, ni un thème, ni une story"
+            )
+    return list(dict.fromkeys(objects)), ambiguous, notes
+
+
+def _asked(ambiguous: Sequence[Sequence[ObjectRef]]) -> dict[str, Any]:
+    """The question code asks instead of guessing, and its candidates as the chat's refs."""
+    return {"text": ask_which(ambiguous), "refs": [wire(r).model_dump() for g in ambiguous for r in g]}
+
+
+def _aware(awareness: Awareness) -> AssistantState:
+    """The turn's activity, as the state keeps it (`activity.catch_up`)."""
+    return {
+        "activity_mark": awareness.mark,
+        "activity_from": awareness.since,
+        "activity_block": awareness.block,
+    }
+
+
+async def _screen(data: AssistantData, page: PageContext | None) -> tuple[list[str], Refs, ObjectRef | None]:
+    """The page's trusted notes and its selection, checked against the database: the notes, the selection
+    as citable ids, and the selected object (None when nothing, or nothing that exists, is selected)."""
+    if page is None:
+        return [], {}, None
+    notes = [f"page affichée : {PAGE_LABEL[page.page]}"]
+    if (sel := page.selection) is None:
+        return notes, {}, None
+    key = ObjectRef(sel.type, sel.id)
+    if not await data.exists(sel.type, sel.id):
+        notes.append(f"sélection à l'écran introuvable : {TYPE_LABEL[sel.type]} {key}")
+        return notes, {}, None
+    notes.append(f"sélection à l'écran : {TYPE_LABEL[sel.type]} {key}")
+    return notes, {sel.type: [sel.id]}, key
+
+
+async def _story_notes(drafts: StoryDrafts, story_ids: Sequence[int]) -> tuple[list[str], Refs]:
+    """Where each of the thread's last five stories stands, as trusted notes, and what those notes make
+    citable (ADR-072): each story and its request."""
+    notes: list[str] = []
+    stories: Refs = {}
+    for story_id in list(story_ids)[-5:]:
+        if (card := await drafts.card(story_id)) is not None:
+            notes.append(_story_note(card))
+            stories = merge_refs(stories, {"story": [card.story_id], "request": [card.request_id]})
+    return notes, stories
+
+
+def _writable(
+    question: str, earlier: Mapping[str, list[int]], seen: Refs, follow: FollowUp
+) -> dict[str, list[int]]:
+    """What a write may name this turn, by type: a number of the PO's own message (« demande 34 »,
+    « REQ-34 »), the object selected on screen, the object their words pointed at, and what the thread showed
+    before this turn. What a prefetch shows never joins: it reads customer words."""
+    numbers = [int(n) for n in numbers_in(question) if n == n.to_integral_value()]
+    return {
+        kind: list(
+            dict.fromkeys(
+                [
+                    *earlier.get(kind, []),
+                    *seen.get(kind, []),
+                    *numbers,
+                    *(int(r.id) for r in follow.refs if r.type == kind),
+                ]
+            )
+        )
+        for kind in WRITABLE_TYPES
+    }
+
+
+async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
+    """The `prepare` node: the turn's notes, settled numbers, focus, prefetch, writable ids and activity."""
+    ctx = runtime.context
+    question = state["question"]
+    turn = state.get("turn", 0) + 1
+    page = PageContext.model_validate(state["context"]) if state.get("context") else None
+    notes, seen, selected = await _screen(ctx.tools.data, page)
+    story_notes, stories = await _story_notes(ctx.tools.drafts, state.get("seen", {}).get("story", []))
+    notes += story_notes
+    entry = user_entry(turn, question, page, ctx.clock())
+    # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ».
+    sent = {"index": turn, "text": question, "at": entry["at"], "context": entry["context"]}
+    await ctx.emit({"type": "user", **sent})
+    proposal_notes, decided, targets = await proposals(ctx, question, turn)
+    notes.extend(proposal_notes)
+    seen = merge_refs(seen, targets)
+    # Keys read from the data, not guessed (« BL-11 » → its sequence id, from the backlog snapshot).
+    known = await ctx.tools.data.known(question)
+    named = resolve(question, known, types=FETCHABLE)
+    # A bare number is settled by code (ADR-060): against what the conversation is about first (the focus, and
+    # the screen), then against everything the thread showed.
+    before = focus_of(state)
+    on_screen = cast(dict[str, list[int]], seen)
+    in_focus_before: dict[str, list[int]] = {
+        t: [int(r.id) for r in before.refs() if r.type == t] for t in RECORD_TYPES
+    }
+    about = merge_seen(on_screen, in_focus_before)
+    shown = merge_seen(state.get("seen"), on_screen)
+    objects, ambiguous, unknown = await settle(ctx.tools.data, named, (about, shown))
+    notes += unknown
+    if ambiguous:  # code asks which: nothing is read, no model is called, the focus and the mark stay
+        block, cut = render_focus(before, FollowUp(), limit=ctx.budget.focus)
+        return {
+            **_turn_start(state, turn, notes, seen, ambiguous),
+            "messages": [*_dangling(state.get("messages", [])), HumanMessage(question)],
+            "entries": [entry, *decided],
+            "focus_block": block,
+            "focus_cut": cut,
+            "named": [],
+            "writable": {},
+        }
+    # The focus (ADR-061): what the PO's words point at (« celle-ci », « ce rang », « ses comptes »),
+    # resolved by code (a key in the message, the object on screen, the subject), is read like what they
+    # named; only what they named becomes the subject.
+    follow = follow_up(question, before, selected, objects)
+    pointed = list(dict.fromkeys([*objects, *follow.refs]))[:MAX_PREFETCH]
+    focus = start_turn(before, named=objects)
+    fetched, chips, found, cards = await prefetch(ctx, pointed, turn)
+    focus = with_cards(focus, cards)
+    focus_block, focus_cut = render_focus(focus, follow, limit=ctx.budget.focus)
+    writable = _writable(question, state.get("seen", {}), seen, follow)
+    in_focus: Refs = {t: [int(r.id) for r in focus.refs() if r.type == t] for t in REF_TYPES}
+    awareness = await catch_up(
+        ctx.tools.activity, state.get("activity_mark"), ctx.tools.thread_id, new_thread=turn == 1
+    )
+    return {
+        **_turn_start(state, turn, notes, seen, ambiguous),
+        **_aware(awareness),
+        "messages": [*_dangling(state.get("messages", [])), HumanMessage(question), *fetched],
+        "entries": [entry, *decided, *chips],
+        # what the focus holds is citable: a tool showed it, or the PO put it there (checked by the API); so
+        # is what code wrote in the other blocks: the activity lines (a run's key too) and the screen's
+        # stories with their requests (ADR-072). A section: only once a tool of the turn renders it.
+        "seen": cast(dict[str, list[int]], merge_refs(seen, stories, found, in_focus, awareness.refs)),
+        "focus": focus.to_state(),
+        "named": [ref_json(r) for r in pointed],
+        "focus_block": focus_block,
+        "focus_cut": focus_cut,
+        "writable": writable,  # what a prefetch shows never joins: customer words read
+        "customer_read": bool(fetched) and ctx.toolset.read_tool.customer_text,
+        # what the PO named answers from the data read; a module read for a word of hers does not (above)
+        "prefetched": bool(fetched) and any(r.type not in CONTEXT_TYPES for r in pointed),
+    }
+
+
+def user_entry(turn: int, question: str, page: PageContext | None, at: datetime) -> dict[str, Any]:
+    """The PO's message as the thread keeps it, with the screen it was sent from."""
+    return {
+        "kind": "user",
+        "turn": turn,
+        "text": question,
+        "context": None if page is None else page.model_dump(mode="json"),
+        "at": at.isoformat(timespec="seconds"),
+    }
+
+
+def _turn_start(
+    state: AssistantState, turn: int, notes: list[str], seen: Refs, ambiguous: Sequence[Sequence[ObjectRef]]
+) -> AssistantState:
+    """What every turn starts with: its notes, its counters at zero, the question code asks (if any)."""
+    return {
+        "turn": turn,
+        "seen": cast(dict[str, list[int]], seen),
+        "notes": notes,
+        "budget_log": [],
+        "rounds": 0,  # a prefetch is code's: it takes none of the model's rounds
+        "tool_turns": 0,
+        "invalid": 0,
+        "drafted": False,
+        "customer_read": False,
+        "nudged": False,
+        "prefetched": False,
+        "spent": [],
+        "pending": None,
+        "clarify": _asked(ambiguous) if ambiguous else None,
+    }

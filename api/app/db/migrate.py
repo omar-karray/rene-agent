@@ -43,7 +43,7 @@ async def backfill_chat_threads(url: str) -> int:
     """The history rows of the conversations older than `chat_thread` (0010), read from their checkpoints,
     which only LangGraph can decode: hence here, after both schemas, rather than in the SQL migration.
     Inserts missing rows only: idempotent."""
-    from app.assistant_threads import CHAT_THREADS_SQL, SqlThreadStore, backfill
+    from app.assistant.threads import CHAT_THREADS_SQL, SqlThreadStore, backfill
     from app.db.session import dispose_engine, get_sessionmaker
 
     sessions = get_sessionmaker()

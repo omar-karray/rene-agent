@@ -1,5 +1,5 @@
 """René's chat as the workbench drives it: the same thread creation and the same turn start as the chat's own
-routes (`assistant_routes.create_thread`, `assistant_routes.start_turn`), so a bench answer is the answer a
+routes (`assistant.routes.create_thread`, `assistant.routes.start_turn`), so a bench answer is the answer a
 PO would get in the chat, with its events, its run row, its model calls and its checkpoint.
 
 Asked alone, a question opens a fresh thread of origin `console`: no history leaks from one question to the
@@ -14,13 +14,15 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.assistant_routes import AssistantHub, Message, NewThreadBody, create_thread, start_turn
-from app.assistant_threads import ThreadStore
+from app.assistant.checkpoint import read_entries
+from app.assistant.graph.state import AssistantContext, PageContext
+from app.assistant.hub import AssistantHub
+from app.assistant.routes import Message, NewThreadBody, create_thread, start_turn
+from app.assistant.threads import ThreadStore
 from app.bench.model import ModelChoice, RunRecord, TurnEnd, TurnReason, next_turn
 from app.bench.runner import Asked, TurnRefused
 from app.core.llm import LLMRouter
 from app.db.models import Run
-from app.graphs.assistant import AssistantContext, PageContext, read_entries
 
 LOST = "the turn's events were lost (the API restarted?)"
 GONE = "the conversation's thread is gone (deleted from René's history): start a new conversation"

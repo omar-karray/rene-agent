@@ -19,7 +19,7 @@
 # target (lib.sh offsite_env; the bucket's lifecycle rule expires daily/ after 30 days, a lock rule protects it
 # 7 days). A failed off-server copy keeps the local backup and exits 1 (systemd shows the unit failed).
 # Not backed up, on purpose: Plane's valkey (a cache) and rabbitmq (a queue: purged on restore), Traefik's
-# certificates (re-issued), the embedding model files (a cache), recorded LLM answers.
+# certificates (re-issued), the embedding model files (a cache).
 set -Eeuo pipefail
 # shellcheck source=infra/prod/lib.sh
 source "$(dirname "$(readlink -f "$0")")/lib.sh"

@@ -16,40 +16,24 @@ from pydantic import ValidationError
 
 from app.analysis.grounding.views import CitedSection, GroundedNeedView
 from app.analysis.views import NeedView
+from app.assistant.refs import Known, RecordType
+from app.assistant.tools import live
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.live import StoriesDrafts
+from app.assistant.tools.ports import AccountCount, NamedCount, OnStep, RequestCount, StoryCard, SubjectLeads
+from app.assistant.tools.readers.catalog import GetBugTriageArgs, GetRankingArgs, GetThemesArgs
+from app.assistant.tools.readers.feedback import SearchFeedbackArgs
+from app.assistant.tools.readers.objects import GetObjectArgs
+from app.assistant.tools.result import ToolError, ToolResult, figures, labels_of
+from app.assistant.tools.rows import amount, shown_of
+from app.assistant.tools.sets.v1 import V1_TOOLS
+from app.assistant.tools.tool import render_result
+from app.assistant.tools.writes.story import DraftStoryArgs, asks_for_story
 from app.backlog_links import BacklogIndex
 from app.catalog_routes import ThemeView
 from app.domain.vocabulary import Segment
 from app.feed_routes import FeedFilters
 from app.feedback_routes import FeedbackRow, RequestLink, ThemeLink
-from app.graphs import assistant_tools as tools
-from app.graphs.assistant_base import (
-    AccountCount,
-    NamedCount,
-    OnStep,
-    RequestCount,
-    StoryCard,
-    SubjectLeads,
-    ToolEnv,
-    ToolError,
-    ToolResult,
-    amount,
-    figures,
-    labels_of,
-    shown_of,
-)
-from app.graphs.assistant_refs import Known, RecordType
-from app.graphs.assistant_tools import (
-    TOOLS,
-    DraftStoryArgs,
-    GetBugTriageArgs,
-    GetObjectArgs,
-    GetRankingArgs,
-    GetThemesArgs,
-    SearchFeedbackArgs,
-    StoriesDrafts,
-    asks_for_story,
-    render_result,
-)
 from app.graphs.prioritize_ranking import Ranking
 from app.graphs.stories_store import Status, StoryRow
 from app.request_routes import RequestDetail
@@ -478,7 +462,7 @@ def named(drafts: "FakeDrafts") -> "ToolEnv":
 
 
 def call(name: str, args: dict[str, Any], tool_env: ToolEnv | None = None) -> ToolResult:
-    tool = TOOLS[name]
+    tool = V1_TOOLS[name]
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), tool_env or env()))
 
 
@@ -1045,7 +1029,7 @@ def test_figures_skip_key_and_id_fields_and_read_numbers_inside_texts() -> None:
 
 
 def test_every_tool_has_a_french_description_and_a_strict_schema() -> None:
-    assert list(TOOLS) == [  # `get_object` took `explain_item`'s place (A1); `search_backlog` (A2)
+    assert list(V1_TOOLS) == [  # `get_object` took `explain_item`'s place (A1); `search_backlog` (A2)
         "search_feedback",
         "count_feedback",  # lane A3
         "get_themes",
@@ -1061,12 +1045,12 @@ def test_every_tool_has_a_french_description_and_a_strict_schema() -> None:
         "get_activity",  # René v2 P4 (ADR-064)
         "draft_story",
     ]
-    for tool in TOOLS.values():
+    for tool in V1_TOOLS.values():
         schema = tool.spec.schema()["function"]
         assert schema["parameters"]["additionalProperties"] is False
         assert len(schema["description"]) > 40
     assert {GetThemesArgs, GetRankingArgs, GetObjectArgs, DraftStoryArgs} <= {
-        t.spec.args for t in TOOLS.values()
+        t.spec.args for t in V1_TOOLS.values()
     }
 
 
@@ -1118,7 +1102,7 @@ def test_a_draft_runs_as_its_own_root_graph_and_survives_a_stopped_turn() -> Non
         caller.cancel()
         with pytest.raises(asyncio.CancelledError):
             await caller
-        await asyncio.gather(*tools._drafting.values())  # the draft itself was not cancelled
+        await asyncio.gather(*live._drafting.values())  # the draft itself was not cancelled
 
     asyncio.run(stopped())
     assert world2.store.stories[1]["status"] == "draft"

@@ -249,7 +249,7 @@ def test_the_schema_asks_for_exactly_one_answer_per_block() -> None:
     insights = schema["properties"]["insights"]
 
     assert (insights["minItems"], insights["maxItems"]) == (5, 5)  # the decoding grammar enforces it
-    assert batch_schema(5) is batch_schema(5)  # one class per size: stable replay keys, no rebuild per call
+    assert batch_schema(5) is batch_schema(5)  # one class per size: no rebuild per call
 
 
 async def test_ids_must_be_unique() -> None:

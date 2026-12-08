@@ -11,15 +11,11 @@ from decimal import Decimal
 
 import pytest
 
-from app.graphs.assistant import (
-    FALLBACK,
-    Answer,
-    AnswerCheck,
-    Refused,
-    check_answer,
-    reword_links,
-)
-from app.graphs.assistant_refs import ObjectRef
+from app.assistant.answers.answer import Answer
+from app.assistant.answers.check import AnswerCheck, Refused, check_answer
+from app.assistant.answers.fallback import FALLBACK
+from app.assistant.answers.wording import reword_links
+from app.assistant.refs import ObjectRef
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_graph import STOP, Chat
 from tests.test_assistant_knowledge import Hits, hit

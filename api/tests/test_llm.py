@@ -28,7 +28,6 @@ from app.core.llm import (
     LLMUnavailable,
     Partial,
     ProviderConfig,
-    ReplayStore,
     Retry,
     Tokens,
     ToolSpec,
@@ -243,33 +242,7 @@ async def test_concurrency_gate_protects_the_local_server(concurrency: int, expe
     assert model.max_active == expected
 
 
-# ── router: runtime switch, record and replay ────────────────────────────────────
-
-
-async def test_recorded_call_replays_without_any_model(tmp_path: Path) -> None:
-    model = ScriptedModel([ok("feature_request")])
-    router = LLMRouter(
-        {**LOCAL_ENV, "LLM_RECORD": "true", "LLM_REPLAY_DIR": str(tmp_path)},
-        models={"local": cast(BaseChatModel, model)},
-    )
-    await router.structured(Verdict, MESSAGES)
-
-    router.set_replay(True)
-    replayed = await router.structured(Verdict, MESSAGES)
-
-    assert replayed.value.kind == "feature_request"
-    assert replayed.replayed
-    assert len(model.calls) == 1
-    assert router.replay.count() == 1
-    with pytest.raises(LLMUnavailable, match="no recording"):
-        await router.structured(Verdict, [HumanMessage("autre retour")])
-
-
-def test_replay_key_ignores_provider_but_not_content() -> None:
-    other = [*MESSAGES[:1], HumanMessage("<retour_client>autre</retour_client>")]
-
-    assert ReplayStore.key(Verdict, MESSAGES) == ReplayStore.key(Verdict, list(MESSAGES))
-    assert ReplayStore.key(Verdict, MESSAGES) != ReplayStore.key(Verdict, other)
+# ── router: the startup provider ─────────────────────────────────────────────────
 
 
 def test_unknown_provider_is_refused() -> None:
@@ -327,17 +300,12 @@ async def test_health_reports_auth_errors_and_missing_config() -> None:
 # ── endpoints ────────────────────────────────────────────────────────────────────
 
 
-def test_endpoints_report_health_and_switch_replay(tmp_path: Path) -> None:
-    router = LLMRouter(
-        {**LOCAL_ENV, "LLM_REPLAY_DIR": str(tmp_path)},
-        transport=transport(models_response("google/gemma-4-26b-a4b-qat")),
-    )
+def test_endpoints_report_health() -> None:
+    router = LLMRouter(LOCAL_ENV, transport=transport(models_response("google/gemma-4-26b-a4b-qat")))
     app.dependency_overrides[get_llm_router] = lambda: router
     try:
         client = TestClient(app)
         health = client.get("/health/llm").json()
-        on = client.put("/llm/replay", json={"on": True})
-        off = client.put("/llm/replay", json={"on": False})
         gone = client.put("/llm/active", json={"provider": "mistral"})  # ADR-062: no global model any more
     finally:
         app.dependency_overrides.clear()
@@ -353,9 +321,7 @@ def test_endpoints_report_health_and_switch_replay(tmp_path: Path) -> None:
         "local": True,
         "mistral": False,
     }
-    assert health["replay"]["on"] is False
-    assert on.json() == {"replay": True, "active": "replay"}
-    assert off.json() == {"replay": False, "active": "local"}
+    assert set(health) == {"active", "default", "providers", "chat_default", "chat_default_model"}
     assert gone.status_code in (404, 405)
 
 
@@ -456,16 +422,6 @@ async def test_a_cloud_tool_turn_redacts_contents_and_tool_call_arguments() -> N
     assert "Jeanne" not in repr(sent)
     assert sent[2].tool_calls[0]["args"] == {"query": "<PERSON_1>"}  # type: ignore[attr-defined]
     assert "<PERSON_1>" in str(sent[3].content)
-
-
-async def test_replay_refuses_the_assistant_calls_before_any_model() -> None:
-    router = LLMRouter({**LOCAL_ENV, "LLM_PROVIDER": "replay"})
-
-    with pytest.raises(LLMUnavailable, match="replay"):
-        await router.tool_turn(MESSAGES, [SEARCH])
-    with pytest.raises(LLMUnavailable, match="replay"):
-        router.stream_structured(Reply, MESSAGES)
-    assert not router.busy
 
 
 async def test_a_streamed_answer_grows_then_ends_validated() -> None:

@@ -1,6 +1,6 @@
 """Backlog matching measured on the live data (TR.2): `make eval-match VARIANT=shortlist|v1|v2`.
 
-    docker compose exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api \
+    docker compose exec -T -e PYTHONPATH=/app copilot-api \
         python /repo/evals/match.py <variant>          # one JSON document on stdout, progress on stderr
 
 Runs inside copilot-api, where the database, Plane and the embedding model are at hand; `make eval-match`

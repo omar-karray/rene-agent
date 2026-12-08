@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.core.toolsets import ToolSetChoice
+from app.assistant.tools.sets.names import ToolSetChoice
 
 # api/app/core/settings.py → the repository root, when the API runs outside docker.
 _REPO_DIR = Path(__file__).resolve().parents[3]
@@ -67,10 +67,10 @@ class Settings(BaseSettings):
     # René proposes changes to the analysis in the chat (René v2 P3, ADR-063, D7): the `propose_rename` tool
     # is bound only when on; the PO's renames on the pages, the proposals' buttons and undo work either way
     assistant_writes: bool = False
-    # René's read tools (René v2 P5, ADR-068): `v2`, the six general ones, by default since lane E5 (ADR-082:
-    # a tie on quality on the golden sets, about a third faster on the self-hosted model), or `v1`, the
-    # classic thirteen, still selectable; the write tools are the same in both. The names before lane
-    # v2.2, `six` and `classic`, are still accepted and read as `v2` and `v1` (ADR-084)
+    # René's read tools (`app/assistant/tools/sets/`, ADR-068): `v2`, six general tools, the default (ADR-082:
+    # a tie on quality on the golden sets, about a third faster on the self-hosted model), or `v1`, thirteen
+    # named tools; the write tools are the same in both. The older names `six` and `classic` are read as
+    # `v2` and `v1` (ADR-084)
     assistant_tools: ToolSetChoice = "v2"
     # the live-demo simulator (TS.4, app/simulate.py): `POST /simulate/inject` answers 403 when off
     simulate_enabled: bool = True
@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     digest_to: str = "po@cadenza.test"
     digest_from: str = "copilot@cadenza.test"
     web_public_url: str = "http://copilot.localhost"  # the product as a browser opens it: the digest's links
-    # the chat model's context length in tokens (ADR-061, `app/graphs/assistant_budget.py`): René warns in the
+    # the chat model's context length in tokens (ADR-061, `app/assistant/memory/budget.py`): René warns in the
     # logs before a call nears it, and the turn's usage reports it; empty = unknown, nothing is compared
     context_window: int | None = None
 

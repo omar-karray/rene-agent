@@ -158,8 +158,8 @@ async def _ingest_run() -> AsyncIterator[LiveRun]:
 
 @cache
 def _router() -> LLMRouter:
-    """One router per dev-server process, like the API's (the API's replay switch does not reach it; the
-    console's choice per graph does: it is in the database)."""
+    """One router per dev-server process, like the API's (the console's choice per graph reaches it: it is in
+    the database)."""
     return live_router()
 
 

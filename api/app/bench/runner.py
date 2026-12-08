@@ -27,10 +27,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from app.assistant.graph.state import PageContext
 from app.bench.model import SLOTS, AnswerFill, ModelChoice, NewAnswer, Pending, TurnEnd, filled
 from app.bench.store import BenchStore
 from app.db.models import BenchMode, BenchSlot, BenchStatus
-from app.graphs.assistant import PageContext
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ JobKey = tuple[int, str, BenchSlot]  # (session, question, chat)
 
 
 class TurnRefused(Exception):
-    """The turn could not start (replay on, the model refused, the database down): the row says why."""
+    """The turn could not start (the model refused, the database down): the row says why."""
 
 
 @dataclass(frozen=True)

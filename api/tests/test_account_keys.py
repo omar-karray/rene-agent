@@ -17,7 +17,7 @@ import pytest
 import yaml
 from alembic import command
 
-from app import assistant_oracles as orc
+from app.assistant.checks import oracles as orc
 from app.core.settings import get_settings
 from app.db.migrate import alembic_config
 from app.domain.keys import FIRST_GENERATED_ACCOUNT, account_number, format_key

@@ -19,23 +19,19 @@ from typing import Any
 
 import pytest
 
-from app.graphs.assistant import (
-    ABRIDGED_NOTE,
-    ANSWER,
-    NUDGE,
-    SYSTEM,
-    Answer,
-    AssistantContext,
-    PageContext,
-    check_answer,
-)
-from app.graphs.assistant_base import ToolEnv
-from app.graphs.assistant_budget import ContextBudget, estimate_tokens
-from app.graphs.assistant_knowledge import keys_in_sections
-from app.graphs.assistant_objects import fetch_object
-from app.graphs.assistant_refs import ObjectRef
-from app.graphs.assistant_tools import render_result
-from app.graphs.assistant_toolsets import CLASSIC, SIX_TOOLS
+from app.assistant.answers.answer import Answer
+from app.assistant.answers.check import check_answer
+from app.assistant.graph.state import AssistantContext, PageContext
+from app.assistant.memory.budget import ContextBudget, estimate_tokens
+from app.assistant.memory.results import ABRIDGED_NOTE
+from app.assistant.refs import ObjectRef
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.readers.knowledge import keys_in_sections
+from app.assistant.tools.readers.objects import fetch_object
+from app.assistant.tools.sets.v1 import V1
+from app.assistant.tools.sets.v2 import V2
+from app.assistant.tools.tool import render_result
+from app.assistant.views import ANSWER, NUDGE, SYSTEM
 from app.request_routes import RequestDetail
 from tests.activity_fakes import FakeActivityLog, event
 from tests.fakes import answer_json, tool_call
@@ -74,9 +70,9 @@ class BudgetChat(Chat):
 
 def tokens_of(key: str, data: FakeData) -> tuple[int, int]:
     """A request's `get_object` result in tokens, whole and abridged, as the view sends them."""
-    from app.graphs.assistant import ABRIDGED
-    from app.graphs.assistant_budget import abridge
-    from app.graphs.assistant_refs import parse_ref
+    from app.assistant.memory.budget import abridge
+    from app.assistant.memory.results import ABRIDGED
+    from app.assistant.refs import parse_ref
 
     result = asyncio.run(fetch_object(parse_ref(key), ToolEnv(data=data, drafts=FakeDrafts())))
     whole = estimate_tokens(render_result("get_object", result.data))
@@ -317,7 +313,7 @@ def test_no_prompt_and_no_tool_spec_a_model_reads_holds_a_realistic_key() -> Non
         "assistant_answer": ANSWER.render_system(demo_now="2026-12-04")
         + ANSWER.render_user(donnees="d", **blocks),
     }
-    for toolset in (CLASSIC, SIX_TOOLS):
+    for toolset in (V1, V2):
         read[f"assistant_nudge ({toolset.name})"] = NUDGE.render_user(lecteurs=toolset.readers())
         system = SYSTEM.render_system(demo_now="2026-12-04", **toolset.prompt_slots)
         read[f"assistant_system ({toolset.name})"] = system + SYSTEM.render_user(**blocks)

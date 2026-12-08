@@ -2,7 +2,7 @@
 
     read_state → pick_subjects → write_questions → name_set → save_set
 
-- `read_state` (code, I/O): the state René's tools read, once (`assistant_oracles.load_facts`, read-only).
+- `read_state` (code, I/O): the state René's tools read, once (`oracles.load_facts`, read-only).
 - `pick_subjects` (code, `subjects.py`): one subject per question, seeded.
 - `write_questions` (model, one structured call per subject, in parallel behind the client's gate): the
   question's words; code checks them, one retry with the error (`writer.py`); a second failure drops it.
@@ -31,14 +31,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
-from app.assistant_oracles import (
-    Bound,
-    Facts,
-    cites_of,
-    figures_of,
-    render_text,
-    resolve_all,
-)
+from app.assistant.checks.oracles import Bound, Facts, cites_of, figures_of, render_text, resolve_all
 from app.core.llm import Check, LLMError, LLMOutputError, Structured
 from app.domain.keys import KEY_TYPES, format_key
 from app.questiongen.store import (
@@ -267,7 +260,7 @@ def set_question(
         ),
         refs=refs,
         skill=subject.tested,
-        six=list(angle.six_calls),
+        six=list(angle.v2_calls),
         targets=target_keys(refs),
         conversation=follows is not None,
         follows=follows,

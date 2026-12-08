@@ -290,7 +290,7 @@ eval-report: ## Re-render evals/report.md from the kept runs (extract, e2e, matc
 # evals/runs/<name>-<time>.json (the container mounts evals read-only), then the report is re-rendered.
 define in_api_kept
 	@out=evals/runs/$(1)-$$(date -u +%Y%m%dT%H%M%SZ)$(2).json; \
-	  $(COMPOSE) exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api python $(3) > $$out.part \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python $(3) > $$out.part \
 	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }
 	@$(MAKE) --no-print-directory eval-report
 endef
@@ -307,7 +307,7 @@ eval-baseline: ## Free-agent baseline (TB.1): make eval-baseline [RUNS=3] (≤ 1
 # scored on the host into evals/assistant/report.{json,md}; BASELINE=1 makes a full run the baseline.
 eval-assistant: ## René's chat, by layer: make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=v2] (~15-20 min)
 	@out=evals/runs/assistant-$$(date -u +%Y%m%dT%H%M%SZ).json; \
-	  $(COMPOSE) exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api python /repo/evals/assistant/run.py run \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/assistant/run.py run \
 	    $(if $(LAYER),--layer $(LAYER)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(SET),--set $(SET)) \
     $(if $(TOOLS),--tools $(TOOLS)) > $$out.part \
 	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }; \

@@ -143,11 +143,7 @@ full() {
   # shellcheck disable=SC2046
   dc up -d --wait --wait-timeout 300 $(long_running)
   dc restart plane-live >/dev/null
-  # the API's runtime switches back to the .env defaults, through its own routes (as demo_state.py does)
-  local replay=false
-  [[ "$(env_get LLM_PROVIDER)" == replay ]] && replay=true
-  curl -fsS -o /dev/null -X PUT -H 'Host: copilot.localhost' -H 'Content-Type: application/json' \
-    -d "{\"on\": $replay}" "$OPS_URL/api/llm/replay"
+  # the API's storage backend back to the .env default, through its own route (as demo_state.py does)
   curl -fsS -o /dev/null -X PUT -H 'Host: copilot.localhost' -H 'Content-Type: application/json' \
     -d '{"backend": "s3"}' "$OPS_URL/api/storage/active"
   log "restored in $(($(date +%s) - started)) s; rows now:"

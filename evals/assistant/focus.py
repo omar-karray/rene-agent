@@ -33,11 +33,11 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 import yaml
 from scoring import HERE, PAGES, PREFETCH_PREFIX, Call
 
-from app.assistant_oracles import Bound, Facts, Unresolved, render_text, resolve_all
-from app.graphs.assistant_refs import RefError, parse_ref
+from app.assistant.checks.oracles import Bound, Facts, Unresolved, render_text, resolve_all
+from app.assistant.refs import RefError, parse_ref
 
 if TYPE_CHECKING:
-    from app.graphs.assistant import AssistantContext, PageContext
+    from app.assistant.graph.state import AssistantContext, PageContext
 
 FOCUS = HERE / "focus.yaml"
 MIN_TURNS, MAX_TURNS = 2, 4
@@ -273,7 +273,7 @@ def summary(scores: Sequence[ScriptScore]) -> dict[str, int]:
 
 
 def page_of(turn: TurnExpected) -> PageContext | None:
-    from app.graphs.assistant import PageContext
+    from app.assistant.graph.state import PageContext
 
     if turn.page is None:
         return None
@@ -294,7 +294,7 @@ async def run_script(
     """The script's turns on one thread, in order: what each did (its calls, its focus), read back."""
     from dataclasses import replace
 
-    from app.graphs.assistant import run_turn
+    from app.assistant.turn import run_turn
 
     records: list[TurnRecord] = []
     for turn in turns:

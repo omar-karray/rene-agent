@@ -2,7 +2,7 @@
 
 A subject is an **angle** (what a PO wants to know about one kind of object, the skill it tests, the tools a
 good answer calls first in each of René's tool sets, and the figures and objects it must state) and a
-**candidate** (the object, named by a handle of the eval's vocabulary, `app/assistant_oracles.py`, and
+**candidate** (the object, named by a handle of the eval's vocabulary, `app/assistant/checks/oracles.py`, and
 described in French for the writer, its key as a marker such as `{req.key}`). Every candidate is
 resolved on the state before it is kept: a handle that finds nothing, or an angle whose figures are all 0,
 is not asked.
@@ -12,7 +12,7 @@ is not asked.
 - *layers*: how many questions per layer of the eval (`evals/assistant/scoring.LAYERS`, a test keeps them
   equal; « auto » is the eval's own mix). The console sends counts that sum to `size`, so the largest
   remainder deals them exactly; within a layer the angles take turns.
-- *tools*: the names of René's tools to test, read from his live tool sets (`assistant_toolsets.TOOLSETS`,
+- *tools*: the names of René's tools to test, read from his live tool sets (`sets.registry.TOOLSETS`,
   both sets, grouped by what they do, `TOOL_GROUP`): an angle is asked when one of its tools, in either set,
   is ticked. A test fails when a tool of either set has no group or no angle.
 - *subjects*: typed keys the PO picked (`REQ-34`, `TH-12`, ADR-060, with the chat's `@` picker): the angles
@@ -45,7 +45,7 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.assistant_oracles import (
+from app.assistant.checks.oracles import (
     CHANNEL_LABEL,
     PLACEHOLDER,
     SEGMENT_LABEL,
@@ -57,10 +57,10 @@ from app.assistant_oracles import (
     fold,
     resolve_all,
 )
+from app.assistant.tools.sets.registry import TOOLSETS
+from app.assistant.tools.sets.v2 import V2_NAMES
 from app.core.instruction import MAX_INSTRUCTION, Instruction
 from app.domain.keys import format_key, parse_key
-from app.graphs.assistant_six import SIX_NAMES
-from app.graphs.assistant_toolsets import TOOLSETS
 from app.seedgen.plan import deal
 
 Layer = Literal["objects", "backlog", "figures", "wiki", "method", "news", "safety"]
@@ -292,7 +292,7 @@ TOOL_GROUP: Mapping[str, ToolGroup] = {
     "draft_story": "story",
 }
 # The eval's planned tools (not built in the classic set) and the six's call that does their work.
-PLANNED_SIX: Mapping[str, str] = {"list_stories": "list_items(type=story)", "get_news": "get_activity"}
+PLANNED_V2: Mapping[str, str] = {"list_stories": "list_items(type=story)", "get_news": "get_activity"}
 OPT_IN_TOOLS = frozenset({"draft_story"})  # asked only when ticked: it starts a real story draft
 MIN_SIZE, MAX_SIZE = 1, 40
 MAX_FOLLOW_UPS = 10
@@ -483,16 +483,16 @@ class Angle:
     after: After | None = None
 
     @property
-    def six_calls(self) -> tuple[str, ...]:
-        """The six's calls a good answer makes first (`assistant_six.SIX_NAMES`, René's own table); a tool
+    def v2_calls(self) -> tuple[str, ...]:
+        """The six's calls a good answer makes first (`sets.v2.V2_NAMES`, René's own table); a tool
         both sets share is itself."""
-        named = [SIX_NAMES.get(t, t) for t in self.tools] + [PLANNED_SIX[t] for t in self.planned]
+        named = [V2_NAMES.get(t, t) for t in self.tools] + [PLANNED_V2[t] for t in self.planned]
         return tuple(dict.fromkeys(named))
 
     @property
     def tool_names(self) -> frozenset[str]:
         """Every tool, in either set, a good answer may call first (calls reduced to their tool)."""
-        return frozenset([*self.tools, *(call.split("(")[0] for call in self.six_calls)])
+        return frozenset([*self.tools, *(call.split("(")[0] for call in self.v2_calls)])
 
     @property
     def opt_in(self) -> bool:

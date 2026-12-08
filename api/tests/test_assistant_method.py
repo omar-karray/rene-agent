@@ -10,12 +10,12 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.readers.method import NO_SECTION, GetMethodArgs
+from app.assistant.tools.result import ToolError, ToolResult
+from app.assistant.tools.sets.v1 import V1, V1_TOOLS
+from app.assistant.tools.sets.v2 import V2, V2_TOOLS
 from app.domain.method import KEYS, REFERENCE_PAGE, MethodRules
-from app.graphs.assistant_base import ToolEnv, ToolError, ToolResult
-from app.graphs.assistant_method import NO_SECTION, GetMethodArgs
-from app.graphs.assistant_six import SIX
-from app.graphs.assistant_tools import TOOLS
-from app.graphs.assistant_toolsets import CLASSIC, SIX_TOOLS
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.knowledge_search import SectionLink
 from app.seed.world import load_world
@@ -57,7 +57,7 @@ class MethodData(FakeData):
 
 
 def method(data: MethodData | None = None, **args: Any) -> ToolResult:
-    tool = TOOLS["get_method"]
+    tool = V1_TOOLS["get_method"]
     env = ToolEnv(data=data or MethodData(), drafts=FakeDrafts())
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), env))
 
@@ -126,8 +126,8 @@ def test_words_naming_no_topic_say_so_list_the_topics_and_point_to_the_docs_and_
     assert result.count == 0 and result.refs == {}  # nothing citable
 
 
-def test_the_six_read_the_miss_in_their_own_words() -> None:
-    tool = SIX["get_method"]
+def test_v2_reads_the_miss_in_its_own_words() -> None:
+    tool = V2_TOOLS["get_method"]
     env = ToolEnv(data=MethodData(), drafts=FakeDrafts())
     result = asyncio.run(tool.run(tool.spec.args.model_validate({"topic": "<police d'affichage>"}), env))
     assert "search(scope=docs)" in result.data["note"] and "search(scope=wiki)" in result.data["note"]
@@ -137,7 +137,7 @@ def test_the_six_read_the_miss_in_their_own_words() -> None:
 def test_method_and_docs_say_apart_what_each_answers_in_both_sets() -> None:
     """One line each (lane E4): method = how René analyses and scores; docs = how the app and the console
     work. Read where the model reads it: the tool descriptions and the no-tool reminder's lines."""
-    for tools, docs in ((TOOLS, TOOLS["search_docs"]), (SIX, SIX["search"])):
+    for tools, docs in ((V1_TOOLS, V1_TOOLS["search_docs"]), (V2_TOOLS, V2_TOOLS["search"])):
         method_line = tools["get_method"].spec.description
         assert (
             "Comment René analyse et classe, jamais comment marchent l'application ou la console"
@@ -145,7 +145,7 @@ def test_method_and_docs_say_apart_what_each_answers_in_both_sets() -> None:
         )
         assert "comment marchent son application et sa console" in docs.spec.description
         assert "boutons, actions, réglages" in docs.spec.description
-    for toolset in (CLASSIC, SIX_TOOLS):
+    for toolset in (V1, V2):
         readers = toolset.readers()
         assert "comment René analyse et classe (regroupement, RICE, MoSCoW, tri des bugs)" in readers
         assert "écrans, boutons, actions, réglages" in readers
@@ -166,7 +166,9 @@ def test_the_arguments_are_strict() -> None:
         GetMethodArgs.model_validate({"topic": "r"})
     assert (
         "rice"
-        in TOOLS["get_method"].spec.schema()["function"]["parameters"]["properties"]["topic"]["description"]
+        in V1_TOOLS["get_method"].spec.schema()["function"]["parameters"]["properties"]["topic"][
+            "description"
+        ]
     )
 
 

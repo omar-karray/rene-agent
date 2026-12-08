@@ -23,7 +23,7 @@ from typing import Any, cast
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.assistant_oracles import Bound, cites_of, figures_of, render_text
+from app.assistant.checks.oracles import Bound, cites_of, figures_of, render_text
 from app.domain.keys import KeyType, format_key
 from app.questiongen.graph import target_keys
 from app.questiongen.store import Expected, ExpectedCite, ExpectedFigure, SetQuestion
@@ -102,7 +102,7 @@ def forbidden_values(q: SetQuestion, rule: GoldenRule) -> tuple[list[Decimal], l
 def golden_question(
     row: Mapping[str, Any], bound: Mapping[str, Bound], number: int, follows: str | None = None
 ) -> SetQuestion:
-    """A golden question resolved on a state (`assistant_oracles.resolve_all`, read-only, in copilot-api), as
+    """A golden question resolved on a state (`oracles.resolve_all`, read-only, in copilot-api), as
     a golden set file holds it: the steps of the lead's TC.19 resolution, in code since lane E4 (ADR-079),
     the same as the generator's `set_question`. The eval's keys as written, `angle` its golden id, the text
     and what a right answer states and cites computed by code (rule 1), its test card; and what the bench

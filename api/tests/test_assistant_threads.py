@@ -9,7 +9,8 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 
-from app.assistant_threads import (
+from app.assistant.checkpoint import read_entries
+from app.assistant.threads import (
     TITLE_CHARS,
     Projection,
     after_turn,
@@ -20,7 +21,6 @@ from app.assistant_threads import (
     project,
     title_of,
 )
-from app.graphs.assistant import read_entries
 from tests.fakes import MemoryThreads, answer_json, tool_call
 from tests.test_assistant_graph import DEMO_NOW, STOP, THREAD, Blocking, Chat
 from tests.test_assistant_routes import connect, follow, thread_of

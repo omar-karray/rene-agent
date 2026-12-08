@@ -8,12 +8,10 @@ Providers
 - `mistral`: cloud API. A cloud client cannot be built without a redactor (hard rule 12). René's router gives
   it the PII masker (`core/redaction.py`, TT.1, ADR-058): every call is pseudonymised on the way out and
   restored on the way back, inside this module, so no graph knows about placeholders (see "PII masking").
-- `replay`: answers from recorded calls, no model at all: the demo fallback when the Mac mini or the network
-  fails. `LLM_RECORD=true` records every successful call (key = schema + messages, provider-independent).
 
 One model per graph (René v2 P2, ADR-062): each graph's run asks `LLMRouter.for_graph(name)` for the router
-it calls on, pinned to one provider when the run starts: replay (a global switch) > the PO's choice for the
-chat > the console's choice for that graph (`model_assignment`) > the environment default (`LLM_PROVIDER`).
+it calls on, pinned to one provider when the run starts: the PO's choice for the chat > the console's choice
+for that graph (`model_assignment`) > the environment default (`LLM_PROVIDER`).
 The view is pinned to one model of that provider too (TC.14, ADR-066): the PO's chosen model > the console's
 model when its provider is the one pinned > the provider's default; a model outside the provider's allowed
 list (`MISTRAL_MODELS`) is refused. Embeddings never go through here (`core/embeddings.py`, rule 12).
@@ -33,7 +31,6 @@ The chat assistant (T8.1, ADR-045) adds two calls, both behind the same gate and
   answer parsed so far (`Partial`) as the JSON arrives, `Retry` when an attempt is refused (schema or the
   caller's `check`: one retry with the error fed back, as `structured`), then `Final`. Both providers take
   the OpenAI-shaped `response_format` (LangChain's own json_schema path binds the same one).
-Neither is recorded nor replayed: a conversation is not a fixed call, so the replay provider refuses both.
 
 Each structured attempt carries its number in the run's metadata (`ATTEMPT`, 1 then 2 for the retry): a
 callback handler reads it as a fact instead of recognising the retry prompt's text (the live trace, TC.10).
@@ -65,14 +62,11 @@ from __future__ import annotations
 
 import asyncio
 import copy
-import hashlib
-import json
 import os
 import sys
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol, TypedDict, TypeVar, cast, get_args
 
@@ -86,9 +80,8 @@ from pydantic import BaseModel, Field, SecretStr
 from app.core.checks import CheckLine, render, timed
 from app.core.redaction import NO_MASKING, Masking, StreamRestorer, restore_value
 
-ProviderName = Literal["local", "mistral", "replay"]
 ModelProvider = Literal["local", "mistral"]
-PROVIDERS: tuple[str, ...] = get_args(ProviderName)
+PROVIDERS: tuple[ModelProvider, ...] = get_args(ModelProvider)
 HealthStatus = Literal["ok", "unreachable", "misconfigured", "model_missing"]
 
 CONNECT_TIMEOUT_S = 3.0
@@ -112,7 +105,7 @@ class LLMError(Exception):
 
 
 class LLMUnavailable(LLMError):
-    """The provider could not answer: not configured, network, timeout, HTTP error, or no replay recording."""
+    """The provider could not answer: not configured, network, timeout or HTTP error."""
 
 
 class LLMOutputError(LLMError):
@@ -308,7 +301,6 @@ class Structured[V: BaseModel]:
     model: str
     attempts: int
     seconds: float
-    replayed: bool = False
     input_tokens: int | None = None
     output_tokens: int | None = None
 
@@ -637,45 +629,6 @@ class LLMClient:
         raise LLMOutputError(f"{self.config.name}: invalid structured output after one retry: {error}")
 
 
-class ReplayStore:
-    """Recorded structured answers on disk, one JSON file per call (covered by demo-bake, hard rule 13)."""
-
-    def __init__(self, directory: Path) -> None:
-        self.directory = directory
-
-    @staticmethod
-    def key(schema: type[BaseModel], messages: Sequence[BaseMessage]) -> str:
-        payload = {
-            "schema": schema.__name__,
-            "json_schema": schema.model_json_schema(),
-            "messages": [[m.type, m.content] for m in messages],
-        }
-        return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-
-    def load(self, schema: type[T], messages: Sequence[BaseMessage]) -> T | None:
-        path = self.directory / f"{self.key(schema, messages)}.json"
-        if not path.is_file():
-            return None
-        return schema.model_validate(json.loads(path.read_text(encoding="utf-8"))["value"])
-
-    def save(self, schema: type[T], messages: Sequence[BaseMessage], result: Structured[T]) -> None:
-        self.directory.mkdir(parents=True, exist_ok=True)
-        record = {
-            "schema": schema.__name__,
-            "provider": result.provider,
-            "model": result.model,
-            "recorded_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "value": result.value.model_dump(mode="json"),
-        }
-        path = self.directory / f"{self.key(schema, messages)}.json"
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(path)
-
-    def count(self) -> int:
-        return sum(1 for _ in self.directory.glob("*.json")) if self.directory.is_dir() else 0
-
-
 @dataclass(frozen=True)
 class Health:
     provider: str
@@ -733,11 +686,10 @@ class Assignments(Protocol):
 
 
 @dataclass
-class _Switches:
-    """What every view of one router shares (see `LLMRouter.for_graph`): the replay switch, and the cloud
-    client's masker once built."""
+class _Shared:
+    """What every view of one router shares (see `LLMRouter.for_graph`): the cloud client's masker, once
+    built."""
 
-    replaying: bool
     masker: Masker | None
 
 
@@ -749,15 +701,15 @@ _UNCONFIGURED: dict[ModelProvider, str] = {
 
 
 class LLMRouter:
-    """The providers of one process (one concurrency gate each, one client per model), recording and replay,
-    and the provider and model each graph uses (ADR-062, TC.14). Its cloud clients mask PII (`masker`;
+    """The providers of one process (one concurrency gate each, one client per model), and the provider and
+    model each graph uses (ADR-062, TC.14). Its cloud clients mask PII (`masker`;
     default: the app's, our files and database, `core/pii_sources.py`), whichever Mistral model they call.
 
     One rule: a graph asks for its model by name when its run starts, `await router.for_graph("analyze")`, and
     makes every call of the run on the router it gets back: a view pinned to one provider and one of its
     models, sharing this router's clients and gates, so a batch and the chat on the Mac mini still queue at
-    the same gate. Provider: replay (the global demo switch) > `chosen` (the PO's own choice for the chat,
-    sent by the app) > the console's assignment (`assignments`) > the environment default (`LLM_PROVIDER`).
+    the same gate. Provider: `chosen` (the PO's own choice for the chat, sent by the app) > the console's
+    assignment (`assignments`) > the environment default (`LLM_PROVIDER`).
     Model: `chosen_model` > the assignment's model when its provider is the one pinned > the provider's
     default.
     Without `assignments` (the evals, the host's tools) every graph uses the default."""
@@ -772,7 +724,7 @@ class LLMRouter:
         assignments: Assignments | None = None,
     ) -> None:
         e = os.environ if env is None else env
-        self._switches = _Switches(replaying=False, masker=masker)
+        self._shared = _Shared(masker=masker)
         # what the providers were read from: the console's provider panel reads which keys are set, and the
         # embedding server's address, from the same place (never a value of a secret)
         self.env: Mapping[str, str] = e
@@ -782,44 +734,38 @@ class LLMRouter:
         start = e.get("LLM_PROVIDER") or "local"
         if start not in PROVIDERS:
             raise ValueError(f"LLM_PROVIDER={start!r}: expected one of {PROVIDERS}")
-        if start != "replay" and self.locked(cast(ModelProvider, start)):
+        if self.locked(start):
             raise CloudRedactionRequired(
                 f"LLM_PROVIDER={start!r}: cloud calls need PII redaction (hard rule 12)"
             )
-        # `LLM_PROVIDER=replay` starts with the demo switch on, over the self-hosted default.
-        self.default: ModelProvider = "local" if start == "replay" else cast(ModelProvider, start)
-        self._switches.replaying = start == "replay"
-        self.record = (e.get("LLM_RECORD") or "false").lower() == "true"
-        self.replay = ReplayStore(Path(e.get("LLM_REPLAY_DIR") or "var/replay"))
+        self.default: ModelProvider = start
         self._models = dict(models or {})  # scripted chat models (tests), per provider: every model of it
         self._transport = transport
         # Shared by every view (`copy.copy` keeps the dicts): one gate per provider, one client per model.
         self._gates: dict[ModelProvider, asyncio.Semaphore] = {}
         self._clients: dict[tuple[ModelProvider, str], LLMClient] = {}
         self._assignments = assignments
-        self._pinned: ProviderName | None = None  # set on a graph's view only
+        self._pinned: ModelProvider | None = None  # set on a graph's view only
         self._pinned_model: str | None = None  # the view's model of `_pinned`
 
     # ── which provider, which model ─────────────────────────────────────────────────────────────────
 
     @property
-    def active(self) -> ProviderName:
+    def active(self) -> ModelProvider:
         """The provider this router's calls use. A graph's view: the one its run started with, fixed. The
-        process's router: replay while the demo switch is on, else the environment default (the console's
-        playground, `make llm-check`, the dev tools' fallback)."""
-        if self._pinned is not None:
-            return self._pinned
-        return "replay" if self._switches.replaying else self.default
+        process's router: the environment default (the console's playground, `make llm-check`, the dev tools'
+        fallback)."""
+        return self.default if self._pinned is None else self._pinned
 
     @property
-    def provider(self) -> ProviderName:
+    def provider(self) -> ModelProvider:
         """What a run records in `run.provider`: its view's provider (`active`)."""
         return self.active
 
     @property
     def model_name(self) -> str:
-        """What a run records in `run.model`: the model its view calls (`model_of`), or `replay`."""
-        return "replay" if self.active == "replay" else self.model_of(self.active)
+        """What a run records in `run.model`: the model its view calls (`model_of`)."""
+        return self.model_of(self.active)
 
     def model_of(self, name: ModelProvider) -> str:
         """The model this router calls on `name`: its view's pinned model, else the provider's default."""
@@ -827,37 +773,26 @@ class LLMRouter:
             return self._pinned_model
         return self.configs[name].model
 
-    @property
-    def replaying(self) -> bool:
-        """The global demo switch: on, every graph answers from recordings, whatever its assignment."""
-        return self._switches.replaying
-
-    def set_replay(self, on: bool) -> None:
-        """The demo fallback, for every graph at once; a run already started keeps its provider."""
-        self._switches.replaying = on
-
     async def assigned(self, graph: str) -> ModelChoice | None:
         """The console's choice for `graph`, or None (no row, or no assignments on this router)."""
         return None if self._assignments is None else await self._assignments.choice_of(graph)
 
     async def console_choice(self, graph: str) -> ModelChoice:
         """What `graph` runs on when the PO chose nothing: the console's row, else the environment default;
-        its model always named (the provider's default when the row names none). Replay aside."""
+        its model always named (the provider's default when the row names none)."""
         row = await self.assigned(graph)
         provider = self.default if row is None else row.provider
         return ModelChoice(provider, (row.model if row else None) or self.configs[provider].model)
 
     async def resolve(
         self, graph: str, *, chosen: ModelProvider | None = None, chosen_model: str | None = None
-    ) -> tuple[ProviderName, str]:
+    ) -> tuple[ModelProvider, str]:
         """The provider and model of `graph`'s next run, unchecked (`refusal` checks a request's choice; the
-        client refuses a model outside the list). Provider: replay > `chosen` > the console > the default.
+        client refuses a model outside the list). Provider: `chosen` > the console > the default.
         Model: `chosen_model` > the console's when its provider is the one chosen > the provider's default.
         The console is not read when the PO named both (no database read on that path)."""
         if chosen_model is not None and chosen is None:
             raise ValueError("a chosen model comes with its provider")
-        if self._switches.replaying:
-            return "replay", "replay"
         if chosen is not None and chosen_model is not None:
             return chosen, chosen_model
         console = await self.console_choice(graph)
@@ -865,8 +800,8 @@ class LLMRouter:
             return console.provider, cast(str, console.model)
         return chosen, self.configs[chosen].model
 
-    async def provider_for(self, graph: str, *, chosen: ModelProvider | None = None) -> ProviderName:
-        """Replay > `chosen` (the PO's chat choice) > the console's assignment > the environment default."""
+    async def provider_for(self, graph: str, *, chosen: ModelProvider | None = None) -> ModelProvider:
+        """`chosen` (the PO's chat choice) > the console's assignment > the environment default."""
         provider, _ = await self.resolve(graph, chosen=chosen)
         return provider
 
@@ -874,10 +809,10 @@ class LLMRouter:
         self, graph: str, *, chosen: ModelProvider | None = None, chosen_model: str | None = None
     ) -> LLMRouter:
         """The router `graph`'s run makes all its calls on, pinned to a provider and a model as the run
-        starts: a choice or a switch changed mid-run applies to the next run, and `run.provider` / `run.model`
+        starts: a choice changed mid-run applies to the next run, and `run.provider` / `run.model`
         say what this one used. The caller checks `chosen` / `chosen_model` first (`refusal`): they come from
         a request. A console row naming a model no longer allowed fails the run's first call (`client`)."""
-        view = copy.copy(self)  # shallow: the configs, the clients, the gates and the switches are shared
+        view = copy.copy(self)  # shallow: the configs, the clients, the gates and the masker are shared
         view._pinned, view._pinned_model = await self.resolve(graph, chosen=chosen, chosen_model=chosen_model)
         return view
 
@@ -916,11 +851,11 @@ class LLMRouter:
     def _cloud_masker(self) -> Masker:
         """The masker of the cloud clients, built on first need (it reads nothing until a call); one for every
         Mistral model, so the lexicon is read the same way whichever model a graph uses."""
-        if self._switches.masker is None:
+        if self._shared.masker is None:
             from app.core.pii_sources import live_pseudonymizer  # files and database: the app's own data
 
-            self._switches.masker = live_pseudonymizer()
-        return self._switches.masker
+            self._shared.masker = live_pseudonymizer()
+        return self._shared.masker
 
     def _gate(self, name: ModelProvider) -> asyncio.Semaphore:
         """The provider's one concurrency gate: every model of the Mac mini queues at the same door."""
@@ -956,53 +891,32 @@ class LLMRouter:
         schema: type[T],
         messages: Sequence[BaseMessage],
         *,
-        provider: ProviderName | None = None,
+        provider: ModelProvider | None = None,
         check: Check[T] | None = None,
     ) -> Structured[T]:
-        """A structured call on this router's provider and model. Replay skips `check`: it holds only checked
-        values, and its key ignores the model (a recording answers whichever model recorded it)."""
-        name = provider or self.active
-        if name == "replay":
-            value = self.replay.load(schema, messages)
-            if value is None:
-                raise LLMUnavailable("replay: no recording for this call")
-            return Structured(
-                value=value, provider="replay", model="replay", attempts=0, seconds=0.0, replayed=True
-            )
-        result = await self.client(name).structured(schema, messages, check=check)
-        if self.record:
-            self.replay.save(schema, messages, result)
-        return result
+        """A structured call on this router's provider and model."""
+        return await self.client(provider or self.active).structured(schema, messages, check=check)
 
     def stream(self, messages: Sequence[BaseMessage]) -> AsyncIterator[str]:
-        """Free text from this router's provider (the console's playground). Replay holds only structured
-        answers, and a locked cloud provider has no client, so both are refused before any token."""
-        if self.active == "replay":
-            raise LLMUnavailable("replay holds recorded structured answers only: switch to a model to chat")
+        """Free text from this router's provider (the console's playground). A locked cloud provider has no
+        client: refused before any token."""
         return self.client(self.active).stream(messages)
-
-    def _conversing(self) -> LLMClient:
-        """The client of the assistant's calls: replay holds fixed structured answers, not turns."""
-        if self.active == "replay":
-            raise LLMUnavailable("replay holds recorded structured answers only: switch to a model to chat")
-        return self.client(self.active)
 
     @property
     def busy(self) -> bool:
         """This router's provider's gate is full: a call now would wait for another one to end (a batch on the
         Mac mini: the chat on the Mac mini says it is queued), whichever of its models each one calls."""
-        return self.active != "replay" and self._gate(self.active).locked()
+        return self._gate(self.active).locked()
 
     async def tool_turn(self, messages: Sequence[BaseMessage], tools: Sequence[ToolSpec]) -> ToolTurn:
-        """A tool turn on this router's provider (the chat assistant). Replay refuses it."""
-        return await self._conversing().tool_turn(messages, tools)
+        """A tool turn on this router's provider (the chat assistant)."""
+        return await self.client(self.active).tool_turn(messages, tools)
 
     def stream_structured(
         self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None
     ) -> AsyncGenerator[StreamEvent[T]]:
-        """A streamed structured call on this router's provider (the chat's answer). Replay refuses it before
-        any token."""
-        return self._conversing().stream_structured(schema, messages, check=check)
+        """A streamed structured call on this router's provider (the chat's answer)."""
+        return self.client(self.active).stream_structured(schema, messages, check=check)
 
     async def health(self) -> dict[str, Any]:
         checks = await asyncio.gather(
@@ -1025,7 +939,6 @@ class LLMRouter:
                 }
                 for name, h in zip(self.configs, checks, strict=True)
             ],
-            "replay": {"recordings": self.replay.count(), "recording": self.record, "on": self.replaying},
         }
 
     async def server_health(self, config: ProviderConfig) -> Health:
@@ -1071,12 +984,9 @@ def _provider_line(provider: Mapping[str, Any], active: str) -> CheckLine:
 
 async def llm_check(router: LLMRouter) -> list[CheckLine]:
     """`make llm-check` and the console's model check: every provider's health, then one real structured call
-    on the active one (fictional text, no customer data). Replay makes no call."""
+    on the active one (fictional text, no customer data)."""
     report = await router.health()
     lines = [_provider_line(p, router.active) for p in report["providers"]]
-    if router.active == "replay":
-        recordings = report["replay"]["recordings"]
-        return [*lines, CheckLine("replay", True, f"active, {recordings} recordings: no model call")]
 
     async def call() -> str:
         result = await router.structured(_Ping, PING_MESSAGES)

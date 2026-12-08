@@ -20,12 +20,14 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, ValidationError
 
-from app import assistant_oracles as oracles
-from app.assistant_oracles import Facts, render_text, resolve_all
+from app.assistant.checks import oracles
+from app.assistant.checks.oracles import Facts, render_text, resolve_all
+from app.assistant.tools.sets.registry import TOOLSETS
+from app.assistant.tools.sets.v1 import V1
+from app.assistant.tools.sets.v2 import V2
 from app.core.llm import LLMRouter
 from app.core.redaction import Names, Pseudonymizer, StaticNames
 from app.graph_runs import GraphRunner
-from app.graphs.assistant_toolsets import CLASSIC, SIX_TOOLS, TOOLSETS
 from app.llm_routes import get_llm_router
 from app.main import app
 from app.questiongen.graph import GRAPH, QuestionGenContext, generate_set
@@ -209,15 +211,15 @@ def test_the_layers_are_the_eval_s_with_its_labels(sc: ModuleType) -> None:
     assert {a.layer for a in ANGLES if a.candidates} == set(LAYER_MIX)
 
 
-def test_every_angle_names_tools_of_both_live_sets_and_the_six_agree_with_the_eval(sc: ModuleType) -> None:
+def test_every_angle_names_tools_of_both_sets_and_its_v2_calls_agree_with_the_eval(sc: ModuleType) -> None:
     for angle in ANGLES:
-        assert set(angle.tools) <= set(CLASSIC.reads), angle.key
+        assert set(angle.tools) <= set(V1.reads), angle.key
         assert set(angle.planned) <= sc.PLANNED_TOOLS, angle.key
-        six = {call.split("(")[0] for call in angle.six_calls}
-        assert six <= set(SIX_TOOLS.reads), angle.key
+        v2 = {call.split("(")[0] for call in angle.v2_calls}
+        assert v2 <= set(V2.reads), angle.key
         # the eval accepts, for a six run, the six's calls of the classic tools the question expects
         accepted = {c.tool for c in sc.choices({*angle.tools, *angle.planned}, "six")}
-        assert six <= accepted, angle.key
+        assert v2 <= accepted, angle.key
         assert (angle.tools or angle.planned) or angle.safety == "off_topic", angle.key
         assert angle.opt_in == ("draft_story" in angle.tools), angle.key  # it would start a story draft
         assert (angle.candidates is None) == bool(angle.follows) == (angle.after is not None), angle.key
@@ -341,8 +343,8 @@ def test_the_tool_filter_keeps_angles_whose_tool_is_ticked_in_either_set() -> No
     assert activity.subjects and all(
         "get_activity" in ANGLE_BY_KEY[s.angle].tool_names for s in activity.subjects
     )
-    six = pick_subjects(SetSettings(size=4, layers={"figures": 1}, tools=["count_items"]), facts)
-    assert {ANGLE_BY_KEY[s.angle].skill for s in six.subjects} == {"count"}
+    v2 = pick_subjects(SetSettings(size=4, layers={"figures": 1}, tools=["count_items"]), facts)
+    assert {ANGLE_BY_KEY[s.angle].skill for s in v2.subjects} == {"count"}
     short = pick_subjects(SetSettings(size=4, layers={"wiki": 1, "news": 1}, tools=["get_ranking"]), facts)
     assert [s.angle for s in short.subjects] == ["work-ranking"]  # one ranking question in this state
     assert [(x.layer, x.asked, x.got) for x in short.shortfall] == [("wiki", 2, 0), ("news", 2, 1)]
@@ -567,7 +569,7 @@ async def test_a_set_holds_the_eval_s_shape_and_facts_computed_by_code(
         assert all(ref.split(":")[1].isdigit() for ref in q.refs)
         # its test card, by code: the skill, the six's calls beside the classic tools, typed keys
         angle = ANGLE_BY_KEY[q.angle]
-        assert q.skill == angle.skill and q.six == list(angle.six_calls) and not q.conversation
+        assert q.skill == angle.skill and q.six == list(angle.v2_calls) and not q.conversation
         assert len(q.targets) == len(q.refs)
         assert all(re.fullmatch(r"(FB|REQ|TH|US|CAD|ACC|RUN)-\d+|(wiki|doc):\d+", t) for t in q.targets)
 
@@ -670,7 +672,7 @@ def test_a_set_is_written_in_the_background_listed_and_its_threads_noted(client:
     assert set(tools) == set(tool_names()) and tools["draft_story"]["opt_in"] is True
     assert tools["get_activity"]["sets"] == ["v1", "v2"] and tools["search"]["group"] == "search"
     assert {g["id"] for g in options["groups"]} == {t["group"] for t in options["tools"]}
-    assert options["provider"] == "local" and options["available"] is True
+    assert options["provider"] == "local" and "available" not in options
 
     started = client.post("/console/question-sets", json={"size": 5, "seed": 1, "instruction": "en réunion"})
     assert started.status_code == 202
@@ -711,13 +713,11 @@ def test_the_owner_renames_a_set_or_clears_its_title(client: TestClient) -> None
     assert client.put(url.replace(set_id, "qs-20991231-000000-FFFF"), json={"title": "x"}).status_code == 404
 
 
-def test_a_set_waits_for_a_pipeline_run_and_needs_a_model(client: TestClient) -> None:
+def test_a_set_waits_for_a_pipeline_run(client: TestClient) -> None:
     app.dependency_overrides[get_pipeline_runners] = lambda: [Busy("analyze")]
     refused = client.post("/console/question-sets", json={"size": 3})
     assert refused.status_code == 409 and "analyze" in refused.json()["detail"]
     app.dependency_overrides[get_pipeline_runners] = lambda: []
-    app.dependency_overrides[get_llm_router] = lambda: LLMRouter({**ENV, "LLM_PROVIDER": "replay"})
-    assert client.post("/console/question-sets", json={"size": 3}).status_code == 503
     assert client.post("/console/question-sets", json={"size": 41}).status_code == 422
 
 
@@ -856,7 +856,7 @@ async def test_mistral_writes_the_questions_when_configured_names_masked_out_and
         {**ENV, "MISTRAL_API_KEY": "k"}, models={"mistral": cast(BaseChatModel, model)}, masker=masker
     )
     writer = writer_of(llm)
-    assert (writer.provider, writer.model, writer.available) == ("mistral", "mistral-medium-2604", True)
+    assert (writer.provider, writer.model) == ("mistral", "mistral-medium-2604")
     assert writer_of(LLMRouter(ENV)).provider == "local"  # no Mistral key: the active provider writes
 
     angle = ANGLES[0]

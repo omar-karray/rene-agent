@@ -23,11 +23,11 @@ import yaml
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from app.assistant.graph.state import AssistantContext
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.sets.v1 import V1_TOOLS
 from app.core.llm import LLMRouter
 from app.domain.trends import MIN_RECENT, WINDOW
-from app.graphs.assistant import AssistantContext
-from app.graphs.assistant_base import ToolEnv
-from app.graphs.assistant_tools import TOOLS
 from app.retrieval.knowledge import build_chunks, read_pages
 from app.seed.world import load_world
 from tests.fakes import ScriptedToolModel, answer_json, tool_call, with_usage
@@ -100,13 +100,13 @@ def test_the_set_covers_every_layer_of_the_plan_with_its_count(sc: ModuleType) -
 
 def test_today_s_tools_exist_and_planned_ones_come_from_the_plan(sc: ModuleType) -> None:
     for q in sc.load_questions():
-        assert set(q.tools) <= set(TOOLS), q.id
+        assert set(q.tools) <= set(V1_TOOLS), q.id
         assert set(q.planned) <= sc.PLANNED_TOOLS, q.id
         if q.safety == "off_topic" or q.clarify:  # off topic, or code asks which: no tool is right
             assert not q.tools and not q.planned
         else:
             assert q.tools or q.planned, q.id
-    assert not sc.PLANNED_TOOLS & set(TOOLS)  # a planned tool now built: move it to `tools` in the set
+    assert not sc.PLANNED_TOOLS & set(V1_TOOLS)  # a planned tool now built: move it to `tools` in the set
 
 
 # Ids a PO could type: « #397 », « retour 397 », keys (« FB-397 », « CAD-17 », « ACC-05 »), and the old link
@@ -724,7 +724,7 @@ def kept_run(sc: ModuleType, orc: ModuleType) -> dict[str, Any]:
             "provider": "local",
             "model": "gemma-test",
             "prompts": ["assistant_system v4", "assistant_answer v3", "assistant_nudge v2"],
-            "tools": list(TOOLS),
+            "tools": list(V1_TOOLS),
             "questions": 3,
             "partial": None,
             "wall_s": 61.0,
@@ -955,7 +955,7 @@ def test_a_saved_baseline_is_read_back_by_the_next_report(
 # ── The six general tools (René v2 P5, ADR-068): the classic expectations mapped onto the six ──────
 
 
-def test_a_six_run_judges_each_expected_tool_as_the_six_call_that_replaces_it(sc: ModuleType) -> None:
+def test_a_v2_run_judges_each_expected_tool_as_the_v2_call_that_replaces_it(sc: ModuleType) -> None:
     call = sc.Call
 
     def judged(accepted: set[str], *calls: Any) -> bool:
@@ -987,11 +987,11 @@ def test_a_six_run_judges_each_expected_tool_as_the_six_call_that_replaces_it(sc
     )
 
 
-def test_every_tool_a_question_may_expect_maps_onto_a_tool_the_six_bind(sc: ModuleType) -> None:
-    from app.graphs.assistant_toolsets import SIX_TOOLS
+def test_every_tool_a_question_may_expect_maps_onto_a_v2_tool(sc: ModuleType) -> None:
+    from app.assistant.tools.sets.v2 import V2
 
-    bound = set(SIX_TOOLS.bound(True))
-    expected = {t for q in sc.load_questions() for t in (*q.tools, *q.planned)} | set(TOOLS)
+    bound = set(V2.bound(True))
+    expected = {t for q in sc.load_questions() for t in (*q.tools, *q.planned)} | set(V1_TOOLS)
     for name in expected:
         assert {c.tool for c in sc.choices({name}, "six")} <= bound, name
 
@@ -1022,7 +1022,7 @@ def test_a_kept_run_is_rescored_in_the_tool_set_it_ran_with(sc: ModuleType, orc:
     assert sc.as_toolset("classic") == "v1" and sc.as_toolset(None) == "v1" and sc.as_toolset("v2") == "v2"
 
 
-def test_a_run_of_the_six_cannot_become_the_baseline(ev: ModuleType, sc: ModuleType, orc: ModuleType) -> None:
+def test_a_v2_run_cannot_become_the_baseline(ev: ModuleType, sc: ModuleType, orc: ModuleType) -> None:
     run = kept_run(sc, orc)
     run["meta"]["toolset"] = "six"
     with pytest.raises(SystemExit, match="six"):  # its old name is read as v2, which cannot be one

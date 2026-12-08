@@ -16,7 +16,7 @@ Plane (CAD-17) do; GitHub's « #123 » works there only because issues and pull 
 
 Prefixes are the same in French and English. Written in upper case with a hyphen; read in any case, with a
 hyphen, a space or nothing between (« fb382 », « REQ 34 »). Wiki and docs sections keep `wiki:123` and
-`doc:456`, a module `module:<key>` (`graphs/assistant_refs.py`): they are not rows the PO numbers.
+`doc:456`, a module `module:<key>` (`assistant/refs.py`): they are not rows the PO numbers.
 
 Pure: no I/O. The web's twin is `web/lib/keys.ts`; both read this table.
 """

@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from app.graphs.assistant_refs import (
+from app.assistant.refs import (
     MAX_PREFETCH,
     OBJECT_TYPES,
     READ_TYPES,

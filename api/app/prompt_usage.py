@@ -40,10 +40,12 @@ from app.analysis.requests import write as analysis_write
 from app.analysis.requests.model import RequestPlan
 from app.analysis.themes import name as analysis_name
 from app.analysis.themes.model import ThemeName
+from app.assistant import views as assistant_views
+from app.assistant.answers.answer import Answer as AssistantAnswer
+from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
 from app.core.llm import RETRY_PROMPT_FILE
 from app.core.prompts import PROMPTS_DIR, Prompt, load_prompt, placeholders
 from app.graphs import (
-    assistant,
     prioritize,
     prioritize_assess,
     prioritize_explain,
@@ -181,26 +183,26 @@ USAGES: tuple[Usage, ...] = (
         "Fibonacci points, by comparison with the canon's reference stories.",
     ),
     _node(
-        assistant.GRAPH,
+        ASSISTANT_GRAPH,
         "agent",
-        assistant.SYSTEM,
+        assistant_views.SYSTEM,
         None,
         "A native tool call: one of the assistant's tools, its arguments validated by the tool's own model.",
     ),
     _node(
-        assistant.GRAPH,
+        ASSISTANT_GRAPH,
         "agent",
-        assistant.NUDGE,
+        assistant_views.NUDGE,
         None,
         "Added once to the agent's view when its first round called no tool, naming the bound set's read "
         "tools (v1 or v2, ADR-075, ADR-084); the answer is the agent's.",
         sent_as="message",
     ),
     _node(
-        assistant.GRAPH,
+        ASSISTANT_GRAPH,
         "answer",
-        assistant.ANSWER,
-        assistant.Answer,
+        assistant_views.ANSWER,
+        AssistantAnswer,
         "The answer the PO reads, streamed, with the ids it cites; checked by code.",
     ),
     # The feedback generator (TC.7): a dev tool outside René, on fictional canon only (ADR-050).

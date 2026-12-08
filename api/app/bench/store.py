@@ -17,6 +17,7 @@ from sqlalchemy import CursorResult, Select, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.assistant.tools.sets.names import stored_toolset
 from app.bench.model import (
     AnswerFill,
     AnswerView,
@@ -28,7 +29,6 @@ from app.bench.model import (
     edited_text,
     model_and_tools,
 )
-from app.core.toolsets import stored_toolset
 from app.db.models import (
     BenchAnswer,
     BenchQuestion,

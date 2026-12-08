@@ -100,7 +100,7 @@ class CallReport:
 
     ids: tuple[str, ...]
     ok: bool
-    attempts: int  # 1 = valid at once, 2 = valid after the retry (or invalid twice when not ok), 0 = replay
+    attempts: int  # 1 = valid at once, 2 = valid after the retry (or invalid twice when not ok)
     seconds: float
     check_failures: int = 0  # answers that passed the schema but failed the code check (quote, indices)
     error: str = ""

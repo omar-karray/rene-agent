@@ -93,10 +93,11 @@ def test_stage_writes_in_the_callers_transaction_and_nothing_for_no_event() -> N
 
 
 def test_a_quiet_record_never_fails_its_fact() -> None:
+    changed = NewEvent("settings.changed", "po", data={"setting": "model", "graph": "analyze"})
     down = FakeActivityLog(down=True)
-    asyncio.run(record_quietly(down, NewEvent("settings.changed", "po", data={"setting": "replay"})))
+    asyncio.run(record_quietly(down, changed))
     up = FakeActivityLog()
-    asyncio.run(record_quietly(up, NewEvent("settings.changed", "po", data={"setting": "replay"})))
+    asyncio.run(record_quietly(up, changed))
     assert [e.type for e in up.events] == ["settings.changed"]
 
 

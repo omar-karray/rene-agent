@@ -3,7 +3,7 @@ follow-ups, its cards. Pure: no model, no database, no graph."""
 
 import pytest
 
-from app.graphs.assistant_focus import (
+from app.assistant.memory.focus import (
     MAX_WORKING_SET,
     Card,
     Focus,
@@ -17,7 +17,7 @@ from app.graphs.assistant_focus import (
     start_turn,
     with_cards,
 )
-from app.graphs.assistant_refs import ObjectRef
+from app.assistant.refs import ObjectRef
 
 FB101 = ObjectRef("feedback", 101)
 FB102 = ObjectRef("feedback", 102)

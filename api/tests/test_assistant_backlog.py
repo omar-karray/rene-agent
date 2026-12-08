@@ -18,14 +18,11 @@ from typing import Any
 import pytest
 from langchain_core.messages import ToolMessage
 
-from app.backlog_links import BacklogIndex, LinkedRequest, LinkRows, PlaneSourced
-from app.backlog_snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache, read_snapshot
-from app.connectors.plane import NewWorkItem, State
-from app.connectors.relay import Sender, relayed_html
-from app.feed_routes import AccountRow, SqlFeedReader
-from app.feedback_routes import FeedbackRow
-from app.graphs import assistant_items
-from app.graphs.assistant_backlog import (
+from app.assistant.refs import Known, ObjectRef, resolve, writes_external
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.live import SqlAssistantData
+from app.assistant.tools.readers import items as items_reader
+from app.assistant.tools.readers.backlog import (
     INTAKE_PENDING,
     MAX_AWAITING,
     NOT_IN_PLANE,
@@ -37,11 +34,17 @@ from app.graphs.assistant_backlog import (
     backlog_known,
     words,
 )
-from app.graphs.assistant_base import ToolEnv, ToolError, ToolResult
-from app.graphs.assistant_objects import FETCHABLE
-from app.graphs.assistant_refs import Known, ObjectRef, resolve, writes_external
-from app.graphs.assistant_six import SIX
-from app.graphs.assistant_tools import TOOLS, GetObjectArgs, SqlAssistantData, render_result
+from app.assistant.tools.readers.objects import FETCHABLE, GetObjectArgs
+from app.assistant.tools.result import ToolError, ToolResult
+from app.assistant.tools.sets.v1 import V1_TOOLS
+from app.assistant.tools.sets.v2 import V2_TOOLS
+from app.assistant.tools.tool import render_result
+from app.backlog_links import BacklogIndex, LinkedRequest, LinkRows, PlaneSourced
+from app.backlog_snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache, read_snapshot
+from app.connectors.plane import NewWorkItem, State
+from app.connectors.relay import Sender, relayed_html
+from app.feed_routes import AccountRow, SqlFeedReader
+from app.feedback_routes import FeedbackRow
 from app.graphs.stories_store import Status, StoryRow
 from tests.fakes import FakePlane, answer_json
 from tests.test_assistant_graph import STOP, Chat, everything_seen
@@ -209,7 +212,7 @@ def env(data: FakeData | None = None) -> ToolEnv:
 
 
 def call(name: str, args: dict[str, Any], data: FakeData | None = None) -> ToolResult:
-    tool = TOOLS[name]
+    tool = V1_TOOLS[name]
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), env(data)))
 
 
@@ -403,10 +406,10 @@ def test_a_seeded_item_carries_its_seed_key_in_every_reader_an_item_rene_pushed_
         f"CAD-{WORLD.seq('Tâches récurrentes')}": "BL-07",
         f"CAD-{WORLD.seq('Suivi du temps')}": "BL-11",
     }  # never `story-7`, nor an intake item: those have no seed key
-    six = SIX["get_items"]
+    v2 = V2_TOOLS["get_items"]
     seq = WORLD.seq("Suivi du temps")
-    args = six.spec.args.model_validate({"refs": [f"CAD-{seq}"]})
-    (item,) = asyncio.run(six.run(args, env())).data["items"]
+    args = v2.spec.args.model_validate({"refs": [f"CAD-{seq}"]})
+    (item,) = asyncio.run(v2.run(args, env())).data["items"]
     assert item["aussi_nomme"] == "BL-11"
 
 
@@ -607,10 +610,10 @@ def test_not_in_plane_is_said_and_plane_down_is_never_taken_for_it() -> None:
     assert down == {"dans_plane": None, "note": PLANE_UNKNOWN}
 
 
-def test_the_six_s_object_says_whether_a_feedback_is_in_plane() -> None:
-    six = SIX["get_items"]
-    args = six.spec.args.model_validate({"refs": ["FB-209", "FB-400"]})
-    items = asyncio.run(six.run(args, env(Unlinked()))).data["items"]
+def test_the_v2_object_says_whether_a_feedback_is_in_plane() -> None:
+    v2 = V2_TOOLS["get_items"]
+    args = v2.spec.args.model_validate({"refs": ["FB-209", "FB-400"]})
+    items = asyncio.run(v2.run(args, env(Unlinked()))).data["items"]
     assert [i["plane"]["dans_plane"] for i in items] == [True, False]  # classic's object, both whole
 
 
@@ -626,38 +629,41 @@ def test_a_backlog_item_says_its_feedback_and_the_quotes_shown_in_one_place() ->
 # ── The six, lane E5 (ADR-082): a sample says it is one, the items René pushed ──────────────────────
 
 
-def six(name: str, args: dict[str, Any], data: FakeData | None = None) -> ToolResult:
-    tool = SIX[name]
+def v2(name: str, args: dict[str, Any], data: FakeData | None = None) -> ToolResult:
+    tool = V2_TOOLS[name]
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), env(data)))
 
 
-def test_the_six_s_backlog_row_says_its_total_and_that_the_other_keys_are_not_shown() -> None:
+def test_the_v2_backlog_row_says_its_total_and_that_the_other_keys_are_not_shown() -> None:
     """Golden pass 2: an item showed 3 feedback keys of 6 and Gemma wrote three more, never shown. Read by its
     key the item is classic's object, with E3b's `taille` (lane v2.2); as a row (expanded, or past the
     result's size) its sampled relation says so (lane E5)."""
     seq = WORLD.seq("Tâches récurrentes")
     whole = get(seq).data
-    (item,) = six("get_items", {"refs": [f"CAD-{seq}"]}).data["items"]
+    (item,) = v2("get_items", {"refs": [f"CAD-{seq}"]}).data["items"]
     assert item["taille"] == whole["taille"] and "relations" not in item  # classic's object, its phrase
-    row = assistant_items.summary_item(ObjectRef("backlog", seq), whole)
+    row = items_reader.summary_item(ObjectRef("backlog", seq), whole)
     assert row["facts"]["taille"] == whole["taille"]  # E3b's phrase, in the row too
     feedback = row["relations"]["feedback"]
     assert feedback["count"] == whole["feedback_count"] > len(feedback["refs"])
     assert feedback["taille"].endswith("les autres clés ne sont pas montrées : n'en écris aucune")
 
 
-def test_the_six_list_and_search_the_items_rene_pushed() -> None:
+def test_v2_lists_and_searches_the_items_rene_pushed() -> None:
     pushed = [f"CAD-{WORLD.seq('Exporter le Gantt complet')}"]
-    listed = six("list_items", {"type": "backlog", "by_rene": True})
+    listed = v2("list_items", {"type": "backlog", "by_rene": True})
     assert [i["ref"] for i in listed.data["items"]] == pushed and listed.data["total"] == 1
     assert listed.data["filtres"] == {"by_rene": True} and listed.filters == {"by_rene": True}
-    assert six("count_items", {"type": "backlog", "by_rene": True}).data["total"] == 1
-    found = six("search", {"query": "Gantt", "scope": "backlog", "by_rene": True})
+    assert v2("count_items", {"type": "backlog", "by_rene": True}).data["total"] == 1
+    found = v2("search", {"query": "Gantt", "scope": "backlog", "by_rene": True})
     assert [i["ref"] for i in found.data["items"]] == pushed
     for name, args in (
         ("list_items", {"type": "request", "by_rene": True}),
         ("search", {"query": "x", "scope": "wiki", "by_rene": True}),
     ):
         with pytest.raises(ToolError, match="by_rene ne s'applique pas"):
-            six(name, args)
-    assert "by_rene" in SIX["list_items"].spec.description and "by_rene" in SIX["search"].spec.description
+            v2(name, args)
+    assert (
+        "by_rene" in V2_TOOLS["list_items"].spec.description
+        and "by_rene" in V2_TOOLS["search"].spec.description
+    )

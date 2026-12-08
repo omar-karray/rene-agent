@@ -28,10 +28,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.graphs import pipeline as analysis
+from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
 from app.changes.shown import theme_label
 from app.db.models import Feedback, FeedbackNeed, LlmCall, LlmSystemPrompt, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
-from app.graphs import analyze, assistant, changes, ingest, prioritize, stories
+from app.graphs import analyze, changes, ingest, prioritize, stories
 from app.graphs.drawing import drawn
 from app.need_reader import kind_rows
 from app.prompt_usage import prompts_of_call
@@ -60,7 +61,7 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
         "Draft a user story, pause for the PO's review, and push it to Plane only once approved.",
     ),
     "assistant": (
-        assistant.GRAPH,
+        ASSISTANT_GRAPH,
         "The PO's chat: pick one read tool per round (at most 4), then a streamed answer checked by code.",
     ),
     "changes": (

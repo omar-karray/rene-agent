@@ -14,11 +14,13 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.assistant_routes import AssistantHub, get_assistant_context, get_assistant_hub, get_thread_store
+from app.assistant.dependencies import get_assistant_context, get_thread_store
+from app.assistant.graph.state import AssistantContext
+from app.assistant.hub import AssistantHub, get_assistant_hub
+from app.assistant.memory.budget import ContextBudget
+from app.assistant.tools.sets.v1 import V1
+from app.assistant.tools.sets.v2 import V2
 from app.core.llm import LLMRouter
-from app.graphs.assistant import AssistantContext
-from app.graphs.assistant_budget import ContextBudget
-from app.graphs.assistant_toolsets import CLASSIC, SIX_TOOLS
 from app.llm_routes import get_llm_router
 from app.main import app
 from tests.fakes import MemoryThreads, answer_json, tool_call, with_usage
@@ -148,7 +150,7 @@ def test_the_thread_is_read_back_from_its_checkpoint(answering: tuple[TestClient
     client, _ = answering
     thread = thread_of(client)
     empty = client.get(f"/assistant/threads/{thread}").json()
-    assert (empty["entries"], empty["running"], empty["can_chat"]) == ([], False, True)
+    assert (empty["entries"], empty["running"], empty["provider"]) == ([], False, "local")
 
     client.post(
         f"/assistant/threads/{thread}/messages",
@@ -191,16 +193,6 @@ def test_a_second_stop_is_accepted_and_cancels_nothing_more() -> None:
         return first, second, cancels, hub.stop("chat-x")
 
     assert asyncio.run(scenario()) == (True, True, 1, False)  # once over, there is nothing to stop
-
-
-def test_replay_cannot_chat() -> None:
-    chat = Chat()
-    for client in connect(chat, LLMRouter({**ENV, "LLM_PROVIDER": "replay"})):
-        thread = thread_of(client)
-        refused = client.post(f"/assistant/threads/{thread}/messages", json={"text": "Bonjour"})
-        assert refused.status_code == 409 and "replay" in refused.json()["detail"]
-        assert client.get(f"/assistant/threads/{thread}").json()["can_chat"] is False
-        assert chat.model.seen == []
 
 
 def test_a_lost_model_ends_the_turn_with_a_retryable_error() -> None:
@@ -323,8 +315,8 @@ def test_a_message_may_ask_its_own_tool_set_and_its_run_says_which() -> None:
         assert client.post(url, json={"text": "Bonjour"}).status_code == 202
         follow(client, thread)
     first, last = chat.model.tools[0], chat.model.tools[-1]
-    assert [t["function"]["name"] for t in first] == list(SIX_TOOLS.reads)
-    assert [t["function"]["name"] for t in last] == list(CLASSIC.reads)  # the context's: the global setting
+    assert [t["function"]["name"] for t in first] == list(V2.reads)
+    assert [t["function"]["name"] for t in last] == list(V1.reads)  # the context's: the global setting
     recorded = [(r["stats"]["toolset"], r["stats"]["toolset_revision"]) for r in chat.runs.runs.values()]
     assert recorded == [("v2", "v2.2"), ("v2", "v2.2"), ("v1", "v1.0")]
 

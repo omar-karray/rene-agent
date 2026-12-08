@@ -2,7 +2,7 @@
 
 Code scores every answer of a session against its question in the set file, with no model call (rule 1): the
 tool chosen, the expected figures stated, the expected objects cited, read by the eval's own functions
-(`app.assistant_scoring`, one scorer), plus what the eval checks on the side: a code-written fallback, a
+(`assistant/checks/scoring.py`), plus what the eval checks on the side: a code-written fallback, a
 flagged text or an e-mail address repeated, an off-topic answer with a tool or a figure, and the golden rules
 the set's `angle` names (`app.bench.golden`: `absent`, `forbid`, `clarify`). The PO's own verdict
 (`bench_answer.verdict`) is another column: code judges facts, the PO meaning.
@@ -28,8 +28,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.assistant_oracles import Cite, Figure
-from app.assistant_scoring import (
+from app.assistant.answers.fallback import FALLBACK
+from app.assistant.checks.oracles import Cite, Figure
+from app.assistant.checks.scoring import (
     Call,
     ToolSet,
     as_toolset,
@@ -46,7 +47,6 @@ from app.bench.golden import GoldenRule, forbidden_values
 from app.bench.model import SLOTS, AnswerView, by_slot
 from app.db.models import BenchMode, BenchSlot, BenchStatus
 from app.domain.keys import KeyType, format_key
-from app.graphs.assistant import FALLBACK
 from app.questiongen.store import SetQuestion
 
 Verdict = Literal["pass", "partial", "fail"]

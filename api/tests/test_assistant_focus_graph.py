@@ -13,20 +13,15 @@ from typing import Any
 import pytest
 from langchain_core.messages import BaseMessage
 
-from app.graphs.assistant import (
-    TOOLS_USED,
-    AssistantContext,
-    FocusError,
-    PageContext,
-    read_focus,
-    write_focus,
-)
-from app.graphs.assistant_base import ToolResult
-from app.graphs.assistant_budget import BLOCKS, ContextBudget
-from app.graphs.assistant_focus import Focus
-from app.graphs.assistant_refs import ObjectRef
-from app.graphs.assistant_tools import WRITE_TOOLS
-from app.graphs.assistant_toolsets import CLASSIC
+from app.assistant.checkpoint import FocusError, read_focus, write_focus
+from app.assistant.graph.state import AssistantContext, PageContext
+from app.assistant.memory.budget import BLOCKS, ContextBudget
+from app.assistant.memory.focus import Focus
+from app.assistant.memory.history import TOOLS_USED
+from app.assistant.refs import ObjectRef
+from app.assistant.tools.result import ToolResult
+from app.assistant.tools.sets.toolset import WRITE_TOOLS
+from app.assistant.tools.sets.v1 import V1
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_graph import STOP, THREAD, Chat, Collide
 
@@ -334,7 +329,7 @@ def test_each_call_reports_its_tokens_per_block_in_the_run_s_stats() -> None:
     assert [c["call"] for c in stats["context"]] == ["agent", "agent", "answer"]
     first, second, answering = stats["context"]
     assert list(first["blocks"]) == list(BLOCKS)
-    assert first["blocks"]["tools"] == CLASSIC.tokens(False) and answering["blocks"]["tools"] == 0
+    assert first["blocks"]["tools"] == V1.tokens(False) and answering["blocks"]["tools"] == 0
     assert first["blocks"]["results"] == 0 < second["blocks"]["results"]
     assert first["blocks"]["screen"] > 0 and first["blocks"]["focus"] > 0
     assert all(c["total"] == sum(c["blocks"].values()) for c in stats["context"])

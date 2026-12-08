@@ -1,0 +1,161 @@
+"""The `tools` node: runs the model's validated call and keeps what it showed.
+
+The result reaches the model inside `<donnees_outil>` (rule 11); its ids join `seen`, keyed by type; a chip
+goes to the PO. A `ToolError` becomes the tool's answer. The same read twice in a turn returns a short note
+instead of a second copy (ADR-072). Two guards follow customer words (rule 11): the focus moves only on what a
+call chose before any customer text was read, and a write may name only what was shown before it.
+"""
+
+import time
+from collections.abc import Mapping, Sequence
+from typing import cast
+
+from langchain_core.messages import AIMessage, ToolMessage
+from pydantic import BaseModel, ValidationError
+
+from app.assistant.graph.events import result_message, tool_chip
+from app.assistant.graph.state import WRITABLE_TYPES, AssistantState, Context
+from app.assistant.memory.budget import Level
+from app.assistant.memory.focus import Card, Focus, after_tool, card_of, focus_of, listed, ref_of, with_cards
+from app.assistant.memory.history import current
+from app.assistant.memory.results import ABRIDGED_NOTE, data_of, levels
+from app.assistant.refs import REF_TYPES, ObjectRef, Refs, RefType
+from app.assistant.tools.result import ToolError, ToolResult, merge_refs
+from app.assistant.tools.sets.toolset import ToolSet
+from app.assistant.tools.tool import Tool
+from app.assistant.tools.writes.rename import asks_to_rename
+from app.assistant.tools.writes.story import asks_for_story
+
+
+async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
+    """The `tools` node: runs the pending call, sends its chip, updates `seen`, `writable` and the focus."""
+    ctx = runtime.context
+    call = state["pending"]
+    assert call is not None  # `agent` sends only a validated call here
+    tool = ctx.toolset.bound(ctx.writes)[call["name"]]
+    args = tool.spec.args.model_validate(call["args"])
+    shown_args = args.model_dump(mode="json", exclude_none=True)
+    await ctx.emit({"type": "tool_call", "id": call["id"], "name": tool.name, "args": shown_args})
+    await ctx.emit({"type": "status", "phase": "tool", "tool": tool.name})
+
+    async def on_step(step: str) -> None:
+        await ctx.emit({"type": "status", "phase": "tool", "tool": tool.name, "step": step})
+
+    writable = state.get("writable", {})
+    focus = focus_of(state)
+    env = ctx.tools.with_turn(
+        story_intent=asks_for_story(state["question"]),
+        rename_intent=asks_to_rename(state["question"]),
+        writable=writable,
+        drafted=state.get("drafted", False),
+        on_step=on_step,
+        focus=focus,
+        activity_from=state.get("activity_from"),
+    )
+    started = time.perf_counter()
+    error: str | None = None
+    # The same read again in this turn: a short note, not a second copy (ADR-072), since a model may re-read
+    # the same objects several times at a high token cost. Its data is still in the view, whole or abridged.
+    repeated = read_before(state, tool, args, ctx.toolset, ctx.budget.results)
+    try:
+        result = repeated if repeated is not None else await tool.run(args, env)
+    except ToolError as e:
+        error = str(e)
+        result = ToolResult(data={"erreur": error})
+    ms = round((time.perf_counter() - started) * 1000)
+    # Two guards, two questions (rule 11). The working set: was this call chosen before any customer words
+    # were read (then the list it returned is René's « last list »)? A write: has nothing of this turn,
+    # this call's own result included, shown customer words (then what it showed may be written to)? A
+    # repeated read reads nothing: it changes neither.
+    trusted = not state.get("customer_read", False)
+    customer_read = not trusted or (tool.customer_text and repeated is None)
+    if error is None and repeated is None:
+        named = [ref_of(r) for r in state.get("named", [])]
+        focus = moved(focus, tool, args, result, trusted=trusted, named=named)
+    chip = tool_chip(call["id"], tool.name, result, ms, error)
+    await ctx.emit({"type": "tool_result", **chip})
+    answer = result_message(call["id"], tool.name, result)
+    return {
+        "messages": [answer],
+        "entries": [{"kind": "tool", "turn": state["turn"], "args": shown_args, **chip}],
+        "seen": cast(dict[str, list[int]], result.refs),
+        "rounds": state.get("rounds", 0) + 1,
+        "drafted": state.get("drafted", False) or result.story_id is not None,
+        "writable": writable if customer_read or repeated else _grown(writable, result.refs),
+        "customer_read": customer_read,
+        "pending": None,
+        "focus": focus.to_state(),
+    }
+
+
+ALREADY_READ = (
+    "{keys} : déjà lu dans ce message avec les mêmes arguments, ses données sont plus haut{how} ; "
+    "réponds avec elles, sans le relire"
+)
+HOW_SENT: dict[Level, str] = {"whole": "", "abridged": f" ({ABRIDGED_NOTE})", "keys": ""}
+
+
+def read_before(
+    state: AssistantState, tool: Tool, args: BaseModel, toolset: ToolSet, limit: int
+) -> ToolResult | None:
+    """A note instead of a second read (ADR-072): when this call is the set's reader (`get_object`,
+    `get_items`) with the same arguments as a read of this turn (the prefetch's included) that succeeded and
+    that the view still sends whole or abridged. None: the call runs."""
+    if tool.name != toolset.read_tool.name:
+        return None
+    turn = current(state.get("messages", []))
+    calls = {c["id"]: c for m in turn if isinstance(m, AIMessage) for c in m.tool_calls}
+    results = [m for m in turn if isinstance(m, ToolMessage)]
+    wanted = args.model_dump()
+    for result, level in zip(results, levels(results, limit), strict=True):
+        call = calls.get(result.tool_call_id)
+        data = data_of(result)
+        if call is None or call["name"] != tool.name or "erreur" in data or level == "keys":
+            continue
+        try:
+            same = tool.spec.args.model_validate(call["args"]).model_dump() == wanted
+        except ValidationError:
+            continue
+        if same:
+            objects = [r for r in tool.subjects(args, ToolResult(data=data)) if r.type in REF_TYPES]
+            refs = merge_refs(*({cast(RefType, r.type): [cast(int, r.id)]} for r in objects))
+            keys = ", ".join(map(str, objects)) or "cet objet"
+            note = ALREADY_READ.format(keys=keys, how=HOW_SENT[level])
+            return ToolResult(data={"note": note}, refs=refs, count=len(objects))
+    return None
+
+
+def _grown(writable: Mapping[str, list[int]], refs: Refs) -> dict[str, list[int]]:
+    """What a write may name, with what a tool showed before any customer words were read this turn."""
+    return {
+        kind: list(dict.fromkeys([*writable.get(kind, []), *refs.get(kind, [])])) for kind in WRITABLE_TYPES
+    }
+
+
+def moved(
+    focus: Focus,
+    tool: Tool,
+    args: BaseModel,
+    result: ToolResult,
+    *,
+    trusted: bool,
+    named: Sequence[ObjectRef],
+) -> Focus:
+    """The focus after a call: `after_tool` on the objects the tool returned (not their relations, nor what a
+    list only mentions), with their cards (`returned`: a re-read subject gets its fresh card). The subject
+    never moves here: it is the PO's (ADR-061)."""
+    subjects, cards = returned(tool, args, result)
+    return with_cards(after_tool(focus, subjects, trusted=trusted, named=named), cards)
+
+
+def returned(tool: Tool, args: BaseModel, result: ToolResult) -> tuple[list[ObjectRef], list[Card]]:
+    """The objects a call returned and their cards from its data: `get_object`'s view; a list's rows (a v2
+    tool's items, `get_items`' included), in order; none for an object a tool acted on (it keeps the card it
+    had). One rule for the focus after the model's call and for the prefetch's cards."""
+    subjects = tool.subjects(args, result)
+    if tool.returns == "argument":
+        return subjects, [card_of(ref, result.data) for ref in subjects]
+    if tool.returns == "target":
+        return subjects, []
+    cards = listed(subjects, result.data)
+    return [card.ref for card in cards], cards

@@ -3,7 +3,7 @@
 One row per conversation (`chat-<uuid>`, the LangGraph thread id): title, origin (`product` | `console`, NULL
 for a conversation older than this table), created and updated times, number of exchanges, and the text of
 its questions and answers for the search (`text` as written, `search` folded with the title). Written by code
-from the checkpoint at each turn (`app/assistant_threads.py`), never by a model.
+from the checkpoint at each turn (`app/assistant/threads.py`), never by a model.
 
 The rows of the conversations that already exist are filled by `make migrate` after this schema step
 (`app/db/migrate.py`, `backfill_chat_threads`): their text lives in LangGraph's checkpoints, serialised by

@@ -56,7 +56,7 @@ def test_the_json_form_keeps_the_model_and_round_trips() -> None:
 
 @pytest.mark.parametrize(
     "stored",
-    [None, "", "replay", "claude", "{", "[]", '{"provider":"replay","model":"x"}', '{"model":"x"}'],
+    [None, "", "openai", "claude", "{", "[]", '{"provider":"openai","model":"x"}', '{"model":"x"}'],
 )
 def test_anything_else_is_no_choice(stored: str | None) -> None:
     assert run(f"m.parseChoice({json.dumps(stored)})") is None

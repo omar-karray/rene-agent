@@ -14,9 +14,9 @@
 - The references are ordered for the model by the configured embedder, as in the API (ADR-055). On the host
   it may be out of reach: `--embedder fake` orders them by word overlap instead (the order is the only thing
   the embedder changes; it is recorded in the run file).
-- Everything is scored here, by code (hard rule 1). Nothing is recorded for replay. On `mistral` the cloud
-  client pseudonymises PII with the seed files as its lexicon (TT.1, ADR-058; no database on the host). Each
-  run is written to `evals/stories/runs/`.
+- Everything is scored here, by code (hard rule 1). On `mistral` the cloud client pseudonymises PII with the
+  seed files as its lexicon (TT.1, ADR-058; no database on the host). Each run is written to
+  `evals/stories/runs/`.
 """
 
 from __future__ import annotations
@@ -163,7 +163,6 @@ def eval_env(provider: str) -> dict[str, str]:
     # `LMSTUDIO_URL`)
     env["LOCAL_LLM_URL"] = local_env(env, "URL").replace("host.docker.internal", "127.0.0.1")
     env["LLM_PROVIDER"] = provider
-    env["LLM_RECORD"] = "false"
     return env
 
 

@@ -33,7 +33,7 @@ def test_database_enum_matches_the_domain(enum: type[StrEnum], values: tuple[str
 
 
 def test_a_graph_is_assigned_one_of_the_model_providers() -> None:
-    """ADR-062: the assignable providers are exactly `core.llm.ModelProvider` (`replay` stays global)."""
+    """ADR-062: the assignable providers are exactly `core.llm.ModelProvider`."""
     from typing import get_args
 
     from app.core.llm import ModelProvider

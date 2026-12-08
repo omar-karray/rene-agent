@@ -1,0 +1,69 @@
+"""Holds what a tool call may use: the ports and this turn's facts (the PO's intents, what a write may
+name, the focus, the activity mark).
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
+from datetime import UTC, tzinfo
+
+from app.activity.log import ActivityLog
+from app.assistant.memory.focus import NO_FOCUS, Focus
+from app.assistant.tools.ports import AssistantData, OnStep, Proposals, StoryDrafts
+
+# The objects a write may name (a story for a request, a rename of a request or a theme), by type.
+Writable = Mapping[str, frozenset[int]]
+
+
+@dataclass(frozen=True)
+class ToolEnv:
+    """What a tool call may use: the readers, the stories, the proposals, and this turn's facts."""
+
+    data: AssistantData
+    drafts: StoryDrafts
+    changes: Proposals | None = None  # None: René proposes no change (`ASSISTANT_WRITES` off)
+    thread_id: str | None = None  # the conversation, set per turn: where a proposal is shown
+    story_intent: bool = False  # the PO's message of this turn asks for a story
+    rename_intent: bool = False  # the PO's message of this turn asks to rename
+    # What a write may name: named by the PO (her message, the screen's selection), in the conversation
+    # before this turn, or shown by a tool before this turn read any customer text, so a quote cannot choose
+    # the target (rule 11). By type: `request` (a story, a rename), `theme` (a rename).
+    writable: Writable = field(default_factory=dict)
+    drafted: bool = False  # a draft_story already ran in this turn
+    on_step: OnStep | None = None
+    # What the PO and René are talking about when the call is made (`memory/focus.py`, ADR-061): a guard asks
+    # `env.focus.holds(ref)`.
+    focus: Focus = field(default_factory=Focus)
+    # What happened (ADR-064): the feed `get_activity` reads (None: not available, a tool test), the PO's time
+    # zone its times are shown in, and the last event the conversation had seen before this turn (« since my
+    # last message »; None: a new conversation).
+    activity: ActivityLog | None = None
+    activity_zone: tzinfo = UTC
+    activity_from: int | None = None
+
+    @property
+    def draftable(self) -> frozenset[int]:
+        """The requests a story may be drafted for."""
+        return self.writable.get("request", frozenset())
+
+    def with_turn(
+        self,
+        *,
+        story_intent: bool,
+        rename_intent: bool,
+        writable: Mapping[str, Iterable[int]],
+        drafted: bool,
+        on_step: OnStep,
+        focus: Focus = NO_FOCUS,  # the graph always passes the turn's; a tool test may leave it empty
+        activity_from: int | None = None,
+    ) -> "ToolEnv":
+        """This environment with one turn's facts set."""
+        return replace(
+            self,
+            story_intent=story_intent,
+            rename_intent=rename_intent,
+            writable={kind: frozenset(ids) for kind, ids in writable.items()},
+            drafted=drafted,
+            on_step=on_step,
+            focus=focus,
+            activity_from=activity_from,
+        )

@@ -105,7 +105,6 @@ async def test_the_model_check_reports_each_provider_then_one_structured_call() 
                 provider("local", "ok", 12, False),
                 provider("mistral", "misconfigured", None, True),
             ],
-            "replay": {"recordings": 0, "recording": False},
         }
 
     router.health = healthy  # type: ignore[method-assign]  # no network

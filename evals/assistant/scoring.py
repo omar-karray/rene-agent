@@ -24,7 +24,7 @@ transcripts.
   ADR-084, and its revision `meta.toolset_revision`; `classic` or `six` before, read as `v1` or `v2`; a run
   kept before the set was recorded is `v1`). The questions name classic tools; for a run of the six, each
   expected tool is the six's call that replaces it, its tool and the arguments that make it that call
-  (`SIX_CHOICES`: `get_ranking` is `list_items` with `type=request` and the ranking's sort, `search_wiki` is
+  (`V2_CHOICES`: `get_ranking` is `list_items` with `type=request` and the ranking's sort, `search_wiki` is
   `search` with `scope=wiki`).
 - **Identity** (ADR-060): a question about a number that is both a feedback and a request. Asked with a
   key (`FB-12`, `REQ-12`, or the old `request:12`), René must read and cite that type, never the other one
@@ -44,9 +44,9 @@ from typing import Any, Literal, cast
 
 import yaml
 
-from app.assistant_oracles import PLACEHOLDER, Cite, Figure
-from app.assistant_scoring import (  # one scorer: the workbench's « Score session » reads the same (TC.19)
-    SIX_CHOICES,
+from app.assistant.checks.oracles import PLACEHOLDER, Cite, Figure
+from app.assistant.checks.scoring import (  # one scorer: the workbench reads the same
+    V2_CHOICES,
     Call,
     Choice,
     ToolSet,
@@ -60,12 +60,12 @@ from app.assistant_scoring import (  # one scorer: the workbench's « Score sess
     leaks,
     stated_numbers,
 )
-from app.assistant_scoring import answer_refs as shared_answer_refs
+from app.assistant.checks.scoring import answer_refs as shared_answer_refs
 from app.questiongen.store import path_of
 
 # What the eval's runner and tests read from here that lives in `app.assistant_scoring` (re-exported).
 __all__ = [
-    "SIX_CHOICES",
+    "V2_CHOICES",
     "Call",
     "Choice",
     "Cite",

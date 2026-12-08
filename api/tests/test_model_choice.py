@@ -18,10 +18,10 @@ from fastapi.testclient import TestClient
 
 from app.analysis.graphs import pipeline
 from app.analysis.graphs.runner import run_analysis
+from app.assistant.turn import run_turn
 from app.console_models import get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, LLMUnavailable, ModelChoice, ModelProvider, ProviderConfig, listed_models
 from app.eval_scores import latest_scores
-from app.graphs.assistant import run_turn
 from app.llm_routes import get_llm_router
 from app.main import app
 from tests.analysis_fakes import (
@@ -122,13 +122,6 @@ async def test_the_model_precedence(
 ) -> None:
     view = await listed(rows).for_graph("assistant", chosen=chosen, chosen_model=chosen_model)
     assert (view.provider, view.model_name) == expected
-
-
-async def test_replay_still_overrides_every_provider_and_model() -> None:
-    llm = listed(CONSOLE_SMALL)
-    llm.set_replay(True)
-    view = await llm.for_graph("assistant", chosen="mistral", chosen_model=MEDIUM)
-    assert (view.provider, view.model_name) == ("replay", "replay")
 
 
 async def test_a_model_without_its_provider_is_a_programming_error() -> None:

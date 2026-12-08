@@ -3,10 +3,9 @@
 **Written in the fact's own transaction.** A fact René records in Postgres (feedback inserted, a run opened
 or closed, a ranking saved, a change logged, a story approved) stages its event with `stage(session, …)`
 inside the transaction that writes the fact: both commit, or neither does, and the feed never tells
-something the database does not hold. A fact that lives elsewhere (the replay switch, process state; a
-generated batch written to Plane and Mailpit; a backlog that changed in Plane) has no transaction of ours to
-share: it is `record`ed in its own, after the fact, and `record_quietly` where losing the trace must not undo
-the fact (logged, never raised).
+something the database does not hold. A fact that lives elsewhere (a generated batch written to Plane and
+Mailpit; a backlog that changed in Plane) has no transaction of ours to share: it is `record`ed in its own,
+after the fact, and `record_quietly` where losing the trace must not undo the fact (logged, never raised).
 
 `stage` fills in who and which run from the task (`app/activity/scope.py`) when the event does not say.
 
@@ -180,7 +179,8 @@ def runs_query(
 
 class SqlActivityLog:
     """The feed in Postgres. The sessions are taken at the first use, not when the log is built: a route that
-    records quietly (the replay switch) still answers when the database is not configured."""
+    records quietly (a generated batch, the backlog snapshot) still answers when the database is not
+    configured."""
 
     def __init__(self, sessions: Callable[[], async_sessionmaker[AsyncSession]] = get_sessionmaker) -> None:
         self._sessions = sessions

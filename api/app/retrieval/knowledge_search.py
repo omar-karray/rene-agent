@@ -2,7 +2,7 @@
 
 The index (`app/retrieval/knowledge.py`) holds the two public sites cut into sections. Two consumers read it
 through this one service, so they cannot disagree on what the documentation says:
-- René's chat: `search_wiki`, `search_docs` and `get_object("wiki:123")` (`graphs/assistant_knowledge.py`);
+- René's chat: `search_wiki`, `search_docs` and `get_object("wiki:123")` (`readers/knowledge.py`);
 - the analysis's grounding stage (`analysis/grounding`): each need checked against the wiki's sections, the
   sections it rests on kept as evidence (rule 5), so a verdict cites what René's chat can open.
 

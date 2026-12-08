@@ -4,9 +4,8 @@ runs use.
 - `GET /console/models`: for each graph whose model is chosen here, its provider, its model (null: the
   provider's default) and whether the console set it or it follows the environment default (`LLM_PROVIDER`);
   the providers that can be chosen, each with its default model and its allowed models (`MISTRAL_MODELS`;
-  Mistral only with its key, always through the PII masking, ADR-058); the replay switch, which overrides
-  every graph; and the latest kept eval score of the graph per provider and model (`eval_scores.py`), to
-  choose on numbers.
+  Mistral only with its key, always through the PII masking, ADR-058); and the latest kept eval score of the
+  graph per provider and model (`eval_scores.py`), to choose on numbers.
 - `PUT /console/models/{graph} {provider, model?}`: sets it (`provider: null`: back to the default; `model`
   absent or null: the provider's default). It applies to the graph's next run; a run in progress keeps the
   provider and model it started with (`run.provider`, `run.model`). 409 with the reason for a graph that is
@@ -76,7 +75,7 @@ class ProviderChoice(BaseModel):
 
 class GraphModel(BaseModel):
     graph: str
-    provider: ModelProvider  # what its next run uses, replay aside
+    provider: ModelProvider  # what its next run uses
     model: str | None  # the model chosen here; None: the provider's default (`ProviderChoice.model`)
     source: Literal["console", "default"]  # set here, or the environment default
     metrics: list[str]  # what its evals measure; empty: no eval covers this graph (show nothing)
@@ -85,7 +84,6 @@ class GraphModel(BaseModel):
 
 class ModelsView(BaseModel):
     default: ModelProvider  # `LLM_PROVIDER`: a graph with no choice
-    replay: bool  # the demo switch: on, every graph answers from recordings
     providers: list[ProviderChoice]
     graphs: list[GraphModel]
 
@@ -107,7 +105,6 @@ async def models(llm: Router, store: Store, evals: EvalsDir) -> ModelsView:
     assigned = await store.all()
     return ModelsView(
         default=llm.default,
-        replay=llm.replaying,
         providers=[
             ProviderChoice(
                 provider=p,

@@ -260,19 +260,6 @@ async def collect(
             cards.append(
                 card.model_copy(update={"status": status, "latency_ms": h["latency_ms"], "details": details})
             )
-        replay = report["replay"]
-        cards.append(
-            COMPONENTS["llm-replay"].model_copy(
-                update={
-                    "status": "ok",
-                    "details": {
-                        "recordings": str(replay["recordings"]),
-                        "recording": "on" if replay["recording"] else "off",
-                        **({"active": "yes"} if report["active"] == "replay" else {}),
-                    },
-                }
-            )
-        )
         return cards
 
     probes = {
@@ -293,7 +280,7 @@ async def collect(
     try:
         ai = await asyncio.wait_for(llm_cards(), PROBE_TIMEOUT_S + 6)
     except Exception as e:
-        ai = [_down(llm_card(p), e) for p in ("local", "mistral", "replay")]
+        ai = [_down(llm_card(p), e) for p in ("local", "mistral")]
     api = COMPONENTS["api"].model_copy(update={"status": "ok", "version": api_version})
     for card_id, url in (("docs-site", s.docs_site_url), ("cadenza-wiki", s.cadenza_wiki_url)):
         cards[card_id] = cards[card_id].model_copy(update={"url": url})  # from settings, down or not
@@ -380,7 +367,6 @@ COMPONENTS: dict[str, Component] = {
         # named at probe time from LOCAL_LLM_LABEL (`llm_card`): « Mac mini · self-hosted » today
         _c("llm-local", "Self-hosted model", "ai", "Self-hosted model (any OpenAI-compatible server)"),
         _c("llm-mistral", "Mistral API", "ai", "Cloud model, behind PII redaction"),
-        _c("llm-replay", "Replay", "ai", "Recorded LLM answers: offline demo fallback"),
     )
 }
 

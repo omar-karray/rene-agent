@@ -1,7 +1,7 @@
 """The free-agent baseline (TB.1, ADR-002): one ReAct agent with tools, measured against our workflow.
 
     make eval-baseline [RUNS=3]          # ≤ 10 model calls per agent run, + 10 for the workflow column
-    docker compose exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api \
+    docker compose exec -T -e PYTHONPATH=/app copilot-api \
         python /repo/evals/baseline/run.py probe     # 1-2 calls: can the local model call a tool at all?
 
 ADR-002 chose workflows over one autonomous agent for the three core features, on the claim that a single
@@ -19,7 +19,7 @@ ReAct agent gives flaky JSON and is hard to demo. This measures the claim instea
 - **The comparison column** runs our workflow's model step on the same 10 items (the production `extract`
   node, 10 calls); what code guarantees by construction (ids, arithmetic, the injection never read by a
   score: ADR-034's tests) is labelled so, not measured again.
-- n = 3 runs: an anecdote, not a statistic. Local only (ADR-043). Nothing recorded for replay.
+- n = 3 runs: an anecdote, not a statistic. Local only (ADR-043).
 
 Runs inside copilot-api (the model URL and the seed are at hand); prints one JSON document on stdout, which
 `make eval-baseline` keeps as `evals/runs/baseline-<time>.json` before re-rendering `evals/report.md`.

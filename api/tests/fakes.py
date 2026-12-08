@@ -14,7 +14,8 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import Field
 
-from app.assistant_threads import (
+from app.assistant.refs import ObjectRef
+from app.assistant.threads import (
     Erased,
     Fields,
     Origin,
@@ -38,7 +39,6 @@ from app.connectors.plane import (
     WorkItem,
 )
 from app.core.embeddings import EmbeddingUnavailable, FakeEmbedder, Vector
-from app.graphs.assistant_refs import ObjectRef
 
 
 class FakePlane(PlaneClient):
@@ -239,7 +239,7 @@ class ScriptedToolModel(GenericFakeChatModel):
 
 
 class MemoryThreads:
-    """`chat_thread` in memory, on the same rules as `SqlThreadStore` (`app/assistant_threads.py`). `runs`:
+    """`chat_thread` in memory, on the same rules as `SqlThreadStore` (`app/assistant/threads.py`). `runs`:
     the run log the turns wrote (`MemoryRuns.runs`); `calls`: their model calls by run id. A delete erases
     in both."""
 

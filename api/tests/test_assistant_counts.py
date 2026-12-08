@@ -17,6 +17,18 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.ports import NamedCount, RequestCount, SubjectLeads
+from app.assistant.tools.readers.counts import (
+    CountFeedbackArgs,
+    resolve_account,
+    subject_requests_query,
+    subject_themes_query,
+)
+from app.assistant.tools.result import ToolError, ToolResult
+from app.assistant.tools.sets.v1 import V1_TOOLS
+from app.assistant.tools.sets.v2 import V2_TOOLS
+from app.assistant.tools.tool import render_result
 from app.backlog_links import get_link_reader as links_dependency
 from app.backlog_routes import get_snapshot_cache
 from app.backlog_snapshot import SnapshotCache
@@ -33,15 +45,6 @@ from app.feed_routes import (
     get_feed_reader,
     grouped_count_query,
 )
-from app.graphs.assistant_base import NamedCount, RequestCount, SubjectLeads, ToolEnv, ToolError, ToolResult
-from app.graphs.assistant_counts import (
-    CountFeedbackArgs,
-    resolve_account,
-    subject_requests_query,
-    subject_themes_query,
-)
-from app.graphs.assistant_six import SIX
-from app.graphs.assistant_tools import TOOLS, render_result
 from app.main import app
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_graph import STOP, Chat
@@ -80,7 +83,7 @@ class CountingData(FakeData):
 
 
 def count(args: dict[str, Any], data: CountingData | None = None) -> ToolResult:
-    tool = TOOLS["count_feedback"]
+    tool = V1_TOOLS["count_feedback"]
     env = ToolEnv(data=data or CountingData(), drafts=FakeDrafts())
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), env))
 
@@ -406,7 +409,7 @@ def test_the_result_names_no_person_and_no_text_can_open_a_tag() -> None:
     assert text.count("<") == 2  # the block's own tags only
     for word in ("@", "contacts", "author", "auteur"):
         assert word not in text
-    assert TOOLS["count_feedback"].customer_text is False  # counts and canon names: no customer words
+    assert V1_TOOLS["count_feedback"].customer_text is False  # counts and canon names: no customer words
 
 
 # ── By subject (lane E3b, ADR-076) ──────────────────────────────────────────────────────────────────
@@ -492,8 +495,8 @@ def test_a_subject_is_two_to_eighty_characters(sujet: str) -> None:
         CountFeedbackArgs.model_validate({"sujet": sujet})
 
 
-def test_the_six_counts_by_subject_and_refuses_it_on_other_types() -> None:
-    tool = SIX["count_items"]
+def test_v2_counts_by_subject_and_refuses_it_on_other_types() -> None:
+    tool = V2_TOOLS["count_items"]
     env = ToolEnv(data=Leading(), drafts=FakeDrafts())
     args = tool.spec.args.model_validate({"type": "feedback", "sujet": "export", "segment": "smb"})
     result = asyncio.run(tool.run(args, env))

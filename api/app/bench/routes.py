@@ -11,8 +11,8 @@
 - `PUT /console/bench/sessions/{id}/answers/{answer} {verdict, comment}`: the PO's judgement of an answer.
 - `POST /console/bench/sessions/{id}/ask {question_id, slot, model, mode?}` → 202: asks one question in one
   chat (a relaunch is a new attempt): `alone` (the default) in a fresh thread, `conversation` as the next turn
-  of the chat's current conversation. 409 while that question is queued or running in that chat, on replay,
-  when the model cannot answer, or when the chat's conversation still has turns waiting on another provider.
+  of the chat's current conversation. 409 while that question is queued or running in that chat, when the
+  model cannot answer, or when the chat's conversation still has turns waiting on another provider.
 - `POST /console/bench/sessions/{id}/ask-all {chats: {a?, b?}, mode?}` → 202: every question of the set, in
   order, in each chat given (the chats switched on); a question already queued or running in a chat is skipped
   there. In `conversation`, each chat asks them in its current conversation, one turn after the other, but a
@@ -38,7 +38,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
-from app.assistant_routes import Ctx, Hub, Threads
+from app.assistant.dependencies import Ctx, Threads
+from app.assistant.graph.state import PageContext
+from app.assistant.hub import Hub
+from app.assistant.refs import RefError, parse_ref
 from app.bench.golden import GOLDEN, read_rules
 from app.bench.model import (
     INTERRUPTED,
@@ -68,8 +71,6 @@ from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.db.models import BenchMode, BenchSlot
 from app.db.session import get_sessionmaker
-from app.graphs.assistant import PageContext
-from app.graphs.assistant_refs import RefError, parse_ref
 from app.llm_routes import get_llm_router
 from app.questiongen.routes import get_sets_dir
 from app.questiongen.store import Expected, QuestionSet, SetQuestion, read_set
@@ -330,10 +331,6 @@ def _conversation_of(q: SetQuestion, current: Conversation | None) -> Conversati
 
 
 def _check_models(llm: LLMRouter, choices: list[ModelChoice]) -> None:
-    if llm.replaying:
-        raise HTTPException(
-            status_code=409, detail="replay is on: René holds no conversation; turn it off first"
-        )
     for choice in choices:
         if (why := llm.refusal(choice.provider, choice.model)) is not None:
             raise HTTPException(status_code=409, detail=f"{choice.provider} cannot answer: {why}")

@@ -15,24 +15,18 @@ import pytest
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from app.assistant.answers.answer import Answer, Ref
+from app.assistant.answers.check import check_answer
+from app.assistant.answers.fallback import FALLBACK
+from app.assistant.checkpoint import read_thread
+from app.assistant.graph.agent import MAX_ROUNDS
+from app.assistant.graph.state import PAGE_LABEL, AssistantContext, Page, PageContext
+from app.assistant.refs import RecordType
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.ports import StoryCard
+from app.assistant.turn import TurnOutcome, run_turn
 from app.core.llm import LLMRouter, LLMUnavailable
 from app.domain.vocabulary import Segment
-from app.graphs.assistant import (
-    FALLBACK,
-    MAX_ROUNDS,
-    PAGE_LABEL,
-    Answer,
-    AssistantContext,
-    Page,
-    PageContext,
-    Ref,
-    TurnOutcome,
-    check_answer,
-    read_thread,
-    run_turn,
-)
-from app.graphs.assistant_base import StoryCard, ToolEnv
-from app.graphs.assistant_refs import RecordType
 from app.retrieval.feedback_search import SearchHit
 from tests.fakes import ScriptedToolModel, answer_json, tool_call, with_usage
 from tests.test_assistant_tools import HITS, INJECTION, SIGNATURE, FakeData, FakeDrafts, card, hit

@@ -8,9 +8,10 @@ from typing import Any
 import httpx
 import pytest
 
+from app.assistant.checkpoint import read_entries
+from app.assistant.failure import OTHER, TIMEOUT, TurnFailure, describe_failure
+from app.assistant.turn import run_turn
 from app.core.llm import LLMUnavailable, ProviderConfig
-from app.graphs.assistant import read_entries, run_turn
-from app.graphs.assistant_failure import OTHER, TIMEOUT, TurnFailure, describe_failure
 from tests.fakes import answer_json
 from tests.test_assistant_graph import STOP, THREAD, Chat
 from tests.test_assistant_tools import FakeData
@@ -66,13 +67,12 @@ def test_a_refusal_by_the_provider_says_so_with_its_status() -> None:
     )
 
 
-def test_a_refusal_of_our_own_code_and_an_unknown_provider_say_the_generic_line() -> None:
+def test_a_refusal_of_our_own_code_says_the_generic_line() -> None:
     why = "mistral-large is not an allowed mistral model"
     not_allowed = LLMUnavailable(why)  # no cause: our own code refused
     assert describe_failure(not_allowed, MISTRAL) == TurnFailure(
         summary=OTHER, detail=f"modèle injoignable : {why}", retryable=True
     )
-    assert describe_failure(unavailable(status(503)), None).summary == OTHER  # replay: no provider to name
 
 
 def test_any_other_failure_is_not_retryable_and_names_its_type_only() -> None:

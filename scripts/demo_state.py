@@ -24,9 +24,8 @@ replaces `golden/` once complete, so a failed bake never destroys the last good 
                        counts a reset must bring back
 
 Not snapshotted, on purpose: Plane's valkey (a cache: flushed on reset) and rabbitmq (its task queue is
-purged, so no webhook queued after the bake fires into the restored state), the embedding model (a cache),
-recorded LLM answers (copilot-replay: written by evals, never by the demo path). Prefect has no service yet
-(TS.1): its database goes in PG_PARTS when it lands.
+purged, so no webhook queued after the bake fires into the restored state), the embedding model (a cache).
+Prefect has no service yet (TS.1): its database goes in PG_PARTS when it lands.
 
 Reset checks everything it can BEFORE stopping anything (bake present and intact, same images, same clock,
 no graph run in progress) and fails loudly with the fix. Then: stop the services that write the data, replace
@@ -286,14 +285,12 @@ def env_value(text: str, key: str) -> str | None:
 
 
 def default_switches(env_text: str) -> list[tuple[str, dict[str, object]]]:
-    """The API's runtime switches (Réglages) as the stack starts: replay (on only when .env's LLM_PROVIDER
-    says replay) and the storage backend of .env. They are process state, so a restarted API already has them;
-    reset puts them back explicitly anyway, through the API's own PUT routes, so a reset never leaves the
-    demo on replay or on local storage. The model chosen per graph is data (`model_assignment`, ADR-062):
-    the bake restores it with the tables."""
-    replay = env_value(env_text, "LLM_PROVIDER") == "replay"
+    """The API's runtime switch (Réglages) as the stack starts: the storage backend of .env. It is process
+    state, so a restarted API already has it; reset puts it back explicitly anyway, through the API's own PUT
+    route, so a reset never leaves the demo on local storage. The model chosen per graph is data
+    (`model_assignment`, ADR-062): the bake restores it with the tables."""
     backend = env_value(env_text, "STORAGE_BACKEND") or "s3"
-    return [("/api/llm/replay", {"on": replay}), ("/api/storage/active", {"backend": backend})]
+    return [("/api/storage/active", {"backend": backend})]
 
 
 def blocking_runs(open_runs: list[dict[str, object]]) -> list[str]:
@@ -601,7 +598,7 @@ def reset(force: bool) -> int:
         up(RESTARTED)
     with step("restart plane-live (it caches in valkey)"):
         compose("restart", "plane-live")
-    with step("put replay and the storage back to their defaults (Réglages)"):
+    with step("put the storage back to its default (Réglages)"):
         for path, body in default_switches(ENV_FILE.read_text() if ENV_FILE.exists() else ""):
             status, answer = http("copilot.localhost", path, put=body)
             if status != 200:

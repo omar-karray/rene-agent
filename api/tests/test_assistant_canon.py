@@ -23,16 +23,11 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from app.feed_routes import AccountRow, CountGroup, FeedCount, FeedFilters, SqlFeedReader, grouped_count_query
-from app.graphs.assistant_base import (
-    AccountActivity,
-    CustomerAccount,
-    NamedCount,
-    RequestCount,
-    ToolEnv,
-    ToolError,
-)
-from app.graphs.assistant_canon import (
+from app.assistant.refs import Known, ObjectRef, resolve
+from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.live import SqlAssistantData
+from app.assistant.tools.ports import AccountActivity, CustomerAccount, NamedCount, RequestCount
+from app.assistant.tools.readers.canon import (
     ListAccountsArgs,
     account_names,
     account_requests_query,
@@ -45,8 +40,10 @@ from app.graphs.assistant_canon import (
     ranked_accounts,
     with_canon,
 )
-from app.graphs.assistant_refs import Known, ObjectRef, resolve
-from app.graphs.assistant_tools import TOOLS, SqlAssistantData, render_result
+from app.assistant.tools.result import ToolError
+from app.assistant.tools.sets.v1 import V1_TOOLS
+from app.assistant.tools.tool import render_result
+from app.feed_routes import AccountRow, CountGroup, FeedCount, FeedFilters, SqlFeedReader, grouped_count_query
 from app.seed.world import load_world, mrr_eur, segment_of
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_counts import Recorder, where
@@ -141,7 +138,7 @@ class CanonData(FakeData):
 
 
 def run(name: str, args: dict[str, Any], data: CanonData | None = None) -> Any:
-    tool = TOOLS[name]
+    tool = V1_TOOLS[name]
     env = ToolEnv(data=data or CanonData(), drafts=FakeDrafts())
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), env))
 
@@ -443,7 +440,8 @@ def test_an_account_name_cannot_open_a_tag() -> None:
         text = render_result(name, run(name, args, data).data)
         assert text.count("<") == 2, name  # the block's own tags only
     assert (
-        TOOLS["list_accounts"].customer_text is False and TOOLS["get_product_modules"].customer_text is False
+        V1_TOOLS["list_accounts"].customer_text is False
+        and V1_TOOLS["get_product_modules"].customer_text is False
     )
 
 

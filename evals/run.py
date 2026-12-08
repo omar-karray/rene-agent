@@ -21,7 +21,7 @@ by code against seed/labels.json; and the multi-need cases (`evals/analysis/case
 - Everything is computed here, by code (hard rule 1): accuracy, confusion matrix, rates, percentiles.
   Theme recall and backlog matching need T4.2 / T4.4: the report says "pending", it does not guess.
 - Proportionate on the shared Mac mini: one request at a time (the router's gate), a default sample of 40,
-  `--limit all` for every item. Nothing is recorded for replay (`LLM_RECORD=false`).
+  `--limit all` for every item.
 - `mistral`: the cloud client pseudonymises PII (TT.1, ADR-058, hard rule 12). On the host there is no
   database, so the lexicon is the seed files (`core/pii_sources.file_pseudonymizer`): the gold sample is the
   frozen dataset, whose authors and accounts those files hold.
@@ -373,7 +373,6 @@ def eval_env(provider: str) -> dict[str, str]:
     env = {**read_dotenv(ROOT / ".env"), **os.environ}
     env |= host_urls(env)
     env["LLM_PROVIDER"] = provider
-    env["LLM_RECORD"] = "false"
     return env
 
 
