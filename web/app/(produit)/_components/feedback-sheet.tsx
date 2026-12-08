@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpRight, Check, Copy, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api, type FeedbackFilter } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
+import { formatKey } from "@/lib/keys";
 import { requestPath, useRequestDetail, useStoryDetail, useThemeDetail } from "@/lib/objects";
 import type { FeedbackItem, GeneratedBy, Quote } from "@/lib/product";
 import { cn } from "@/lib/utils";
@@ -362,12 +364,13 @@ function loopFocus(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
-/** A feedback id as a mono chip that opens it. Outside a provider it is plain text. */
+/** A feedback as its key (FB-382), a mono chip that opens it. Outside a provider it is plain text. */
 export function FeedbackRef({ id, className }: { id: number | string; className?: string }) {
   const openPanel = useOpenPanel();
   const locale = useLocale();
   const n = Number(id);
-  if (!openPanel || !Number.isInteger(n)) return <Num className={className}>#{id}</Num>;
+  if (!Number.isInteger(n)) return <Num className={className}>{id}</Num>;
+  if (!openPanel) return <ObjectKey type="feedback" id={n} className={className} />;
   return (
     <button
       type="button"
@@ -382,7 +385,7 @@ export function FeedbackRef({ id, className }: { id: number | string; className?
         className,
       )}
     >
-      #{id}
+      <ObjectKey type="feedback" id={n} />
     </button>
   );
 }
@@ -445,7 +448,7 @@ export function SheetLink({ onClick, ...props }: ComponentProps<typeof Link>) {
 
 // ── The panel's body ────────────────────────────────────────────────────────────────────────────────
 
-/** A view's name in the header and in « Revenir à … »: « Thème #1 », or a list's title. */
+/** A view's name in the header and in « Revenir à … »: « Thème TH-1 », or a list's title. */
 function viewName(view: SheetView, t: Dictionary): string {
   return view.kind === "list" ? view.title : t.objects.panel.name(view.kind, view.id);
 }
@@ -553,10 +556,11 @@ function SheetBody({
             <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
               {title && (
                 <span className="whitespace-nowrap">
-                  {p.kinds[view.kind]} <Num>#{view.id}</Num>
+                  {p.kinds[view.kind]} <ObjectKey type={view.kind} id={view.id} />
                 </span>
               )}
-              <CopyRef reference={name} />
+              {/* The key, what René reads: « TH-1 » pasted into the chat names this theme and nothing else. */}
+              <CopyRef reference={formatKey(view.kind, view.id)} />
             </span>
           )}
         </div>
@@ -736,7 +740,7 @@ function ListRow({ item, locale, t }: { item: FeedbackItem; locale: Locale; t: D
         className="flex w-full flex-col gap-1 p-3 transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <Num className="text-foreground">#{item.id}</Num>
+          <ObjectKey type="feedback" id={item.id} />
           <Num>{formatDate(item.received_at, locale)}</Num>
           <span>{t.common.channels[item.channel]}</span>
           {item.account && (

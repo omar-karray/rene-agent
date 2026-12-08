@@ -1,0 +1,111 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { BRAND } from "@/lib/brand";
+import { GeneratorHeader } from "../_components/generated";
+import { QueryError } from "../_components/status";
+import { questionSetsApi, type SetSettings } from "./api";
+import { GeneratorCard } from "./generator-card";
+import { SetForm } from "./set-form";
+import { Workbench } from "./workbench";
+
+/*
+ * « Question generator »: one view (lane D). On top, the generator's card: the set in use (picked, titled, its id
+ * copyable) and, unfolded, the form that writes a new one. Below, the workbench (TC.15): the set's questions asked to
+ * René on one or two models side by side, every answer judged by the PO. Code picks the objects from the live data
+ * and computes what a right answer calls and states; the model words each question and titles the set. Sets are files
+ * (`evals/assistant/sets/`), runnable by the eval too. A set written here lands in the workbench with a session
+ * opened, ready to launch, and the card folds; the card opens by itself while there is no set.
+ */
+
+export function QuestionsPage() {
+  const queryClient = useQueryClient();
+  const options = useQuery({ queryKey: ["question-sets", "options"], queryFn: questionSetsApi.options });
+  const job = useQuery({
+    queryKey: ["question-sets", "job"],
+    queryFn: questionSetsApi.job,
+    refetchInterval: (q) => (q.state.data?.running ? 700 : false),
+  });
+  const sets = useQuery({ queryKey: ["question-sets", "sets"], queryFn: questionSetsApi.sets });
+  const [picked, setPicked] = useState<string | null>(null);
+  const setId = picked ?? sets.data?.[0]?.set ?? null;
+  const current = useQuery({
+    queryKey: ["question-sets", "set", setId],
+    queryFn: () => questionSetsApi.set(setId as string),
+    enabled: setId !== null,
+  });
+  // The card: open while there is no set, folded once one is in use, as the PO toggles it otherwise.
+  const [cardOpen, setCardOpen] = useState<boolean | null>(null);
+  const open = cardOpen ?? sets.data?.length === 0;
+  // The set this tab asked the generator for, until it is written; then the set the workbench opens a session on.
+  const [awaited, setAwaited] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<string | null>(null);
+
+  const start = useMutation({
+    mutationFn: (settings: SetSettings) => questionSetsApi.start(settings),
+    onSuccess: ({ set }) => {
+      setAwaited(set);
+      void queryClient.invalidateQueries({ queryKey: ["question-sets", "job"] });
+    },
+  });
+
+  // A run that wrote a set the list does not hold yet: the list is read again (the newest comes first).
+  const written = job.data && !job.data.running && !job.data.error ? job.data.set : null;
+  const listed = written !== null && sets.data !== undefined && sets.data.some((s) => s.set === written);
+  useEffect(() => {
+    if (written !== null && sets.data !== undefined && !listed) void queryClient.invalidateQueries({ queryKey: ["question-sets", "sets"] });
+  }, [written, listed, sets.data, queryClient]);
+  // The set this tab asked for is written and listed: it lands in the workbench, and the card folds.
+  useEffect(() => {
+    if (awaited === null || written !== awaited || !listed) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- the job is polled: its end is only known here */
+    setPicked(awaited);
+    setFresh(awaited);
+    setCardOpen(false);
+    setAwaited(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [awaited, written, listed]);
+
+  if (options.error) return <QueryError error={options.error} />;
+
+  return (
+    <div className="space-y-4">
+      <GeneratorHeader title="Question generator">
+        Sets of questions to ask {BRAND.name}, grounded in the live data, with what a right answer calls and states, asked
+        on one or two models side by side, every answer judged by you. The same set runs in the eval:{" "}
+        <code className="font-mono text-xs">make eval-assistant SET=&lt;set&gt;</code>.
+      </GeneratorHeader>
+
+      {sets.error && <QueryError error={sets.error} />}
+      {current.error && <QueryError error={current.error} />}
+      {sets.data ? (
+        <GeneratorCard
+          sets={sets.data}
+          setId={setId}
+          current={current.data ?? null}
+          onPick={setPicked}
+          open={open}
+          onToggle={() => setCardOpen(!open)}
+        >
+          {options.data ? (
+            <SetForm
+              options={options.data}
+              job={job.data}
+              starting={start.isPending}
+              error={start.error?.message ?? null}
+              onStart={(settings) => start.mutate(settings)}
+            />
+          ) : (
+            <Skeleton className="h-64" />
+          )}
+        </GeneratorCard>
+      ) : (
+        <Skeleton className="h-12" />
+      )}
+
+      {setId && <Workbench key={setId} setId={setId} fresh={fresh === setId} />}
+    </div>
+  );
+}

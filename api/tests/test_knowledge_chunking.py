@@ -232,7 +232,7 @@ def test_each_adr_is_a_chunk_linked_to_its_section() -> None:
             **ADR-052 · A hybrid knowledge index.**
             Two halves, fused.
             """,
-            "decisions",
+            "core/decisions",
         )
     )
     assert [(c.anchor, c.heading, c.fragment) for c in chunks] == [

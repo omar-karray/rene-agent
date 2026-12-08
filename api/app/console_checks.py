@@ -1,8 +1,8 @@
 """Developer console, « Checks » (TC.9): the self-checks of the stack, from the Runs page.
 
-`make llm-check`, `connectors-check`, `storage-check`, `db-check` and `knowledge-check` run a Python module
-inside copilot-api;
-the console runs the same functions here, in the API process, and shows their lines as a pass/fail list:
+`make llm-check`, `connectors-check`, `storage-check`, `db-check`, `knowledge-check` and `pii-check` run a
+Python module inside copilot-api; the console runs the same functions here, in the API process, and shows
+their lines as a pass/fail list:
 
 - `model` (`core/llm.llm_check`): every provider's health, then one real structured call on the active one
   (fictional text). On the API's own router, so it checks the provider the product uses now.
@@ -13,6 +13,8 @@ the console runs the same functions here, in the API process, and shows their li
   inserted then rolled back, a checkpoint paused and resumed (its thread deleted).
 - `knowledge` (`retrieval/knowledge.knowledge_check`, ADR-052): the wiki and docs site pages read now against
   the knowledge index (stale, missing, orphan rows), and one full-text probe. Reads only.
+- `privacy` (`pii_check.pii_check`, TT.1, ADR-058): every call logged on Mistral scanned for our people's and
+  customers' names, e-mail addresses, phone numbers and URLs: 0 expected. Reads only.
 
 `POST /console/checks/{name}` runs one and answers with its report (a few seconds; the model check is one
 model call). Refused (409) while the same check runs, and for `model` while an analysis or a prioritize run
@@ -43,12 +45,14 @@ from app.db.check import db_check
 from app.db.session import get_sessionmaker
 from app.graph_runs import GraphRunner, get_analysis_runner, get_prioritize_runner
 from app.llm_routes import Router
-from app.retrieval.knowledge import SqlChunkQueries, SqlChunkStore, knowledge_check
+from app.pii_check import pii_check
+from app.retrieval.knowledge import SqlChunkStore, knowledge_check
+from app.retrieval.knowledge_search import SqlChunkQueries
 from app.storage_routes import StorageDep
 
 router = APIRouter(prefix="/console", tags=["console"])
 
-CheckName = Literal["model", "connectors", "storage", "database", "knowledge"]
+CheckName = Literal["model", "connectors", "storage", "database", "knowledge", "privacy"]
 CHECKS: tuple[CheckName, ...] = get_args(CheckName)
 MAKE_TARGETS: dict[CheckName, str] = {
     "model": "llm-check",
@@ -56,6 +60,7 @@ MAKE_TARGETS: dict[CheckName, str] = {
     "storage": "storage-check",
     "database": "db-check",
     "knowledge": "knowledge-check",
+    "privacy": "pii-check",
 }
 
 
@@ -91,6 +96,7 @@ def get_checks(
         "knowledge": lambda: knowledge_check(
             settings.repo_dir, SqlChunkStore(get_sessionmaker()), SqlChunkQueries(get_sessionmaker())
         ),
+        "privacy": pii_check,
     }
 
 

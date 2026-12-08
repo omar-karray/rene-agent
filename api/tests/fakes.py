@@ -1,5 +1,6 @@
 """In-memory stand-ins shared by the tests (offline): the Plane client, a scripted chat model that calls
-tools and streams structured answers (the chat assistant, T8.1), and the assistant's conversation list."""
+tools and streams structured answers (the chat assistant, T8.1), the assistant's conversation list, and an
+embedder whose model server goes off (ADR-055)."""
 
 import itertools
 import json
@@ -36,6 +37,8 @@ from app.connectors.plane import (
     State,
     WorkItem,
 )
+from app.core.embeddings import EmbeddingUnavailable, FakeEmbedder, Vector
+from app.graphs.assistant_refs import ObjectRef
 
 
 class FakePlane(PlaneClient):
@@ -166,8 +169,9 @@ def with_usage(message: AIMessage, input_tokens: int, output_tokens: int) -> AIM
 
 
 def answer_json(reponse: str, refs: Sequence[tuple[str, int]] = ()) -> AIMessage:
-    """A scripted streamed answer: the JSON the json_schema call returns, `reponse` before `refs`."""
-    body = {"reponse": reponse, "refs": [{"type": t, "id": i} for t, i in refs]}
+    """A scripted streamed answer: the JSON the json_schema call returns, `reponse` before `refs`, its refs
+    written as keys (`("request", 3)` → « REQ-3 », ADR-060)."""
+    body = {"reponse": reponse, "refs": [str(ObjectRef(t, i)) for t, i in refs]}  # type: ignore[arg-type]
     return AIMessage(json.dumps(body, ensure_ascii=False))
 
 
@@ -288,3 +292,25 @@ class MemoryThreads:
                 call.update(messages=[], response=None)
                 erased_calls += 1
         return Erased(row=self.rows.pop(thread_id, None) is not None, runs=len(runs), calls=erased_calls)
+
+
+class DownEmbedder(FakeEmbedder):
+    """The model server going off: `works_for` calls answered, then every call refused, as `ServerEmbedder`
+    refuses it when the server cannot be reached."""
+
+    def __init__(self, works_for: int = 0) -> None:
+        super().__init__(dimension=256)
+        self.calls, self.works_for = 0, works_for
+
+    def embed(self, texts: Sequence[str]) -> list[Vector]:
+        self._call()
+        return super().embed(texts)
+
+    def embed_query(self, text: str) -> Vector:
+        self._call()
+        return super().embed_query(text)
+
+    def _call(self) -> None:
+        self.calls += 1
+        if self.calls > self.works_for:
+            raise EmbeddingUnavailable("the model server is unreachable (ConnectError)")

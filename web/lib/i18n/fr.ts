@@ -16,21 +16,25 @@ import type {
   PrioritizeStep,
   Quadrant,
   Relation,
+  RequestKind,
   Segment,
   Severity,
   StoryAction,
   StoryStatus,
   UnrankedReason,
 } from "../product";
-import type { Page, Phase, RecordType, RefType } from "../assistant";
+import type { FocusType, Page, Phase, RecordType, RefType, SectionType } from "../assistant";
+import type { ChangeActor, ChangeOperation, ChangeVia, ProposalStatus, TargetType, UndoRefusal } from "../changes";
 import type { AnalyzeStep, StepState } from "../run-trace";
 import type { MatchRelation, StateGroup, Via } from "../flux";
 import type { ThemeChoice } from "../theme";
 import type { Locale } from "./locale";
+import type { NoticeGraph, NoticeOutcome } from "../activity";
+import { formatKey } from "../keys";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
-/** The objects the side panel shows, by their names in its header (« Thème #1 »). */
+/** The objects the side panel shows, by their names in its header (« Thème TH-1 »). */
 type PanelKind = "feedback" | "theme" | "request" | "story";
 const PANEL_KINDS: Record<PanelKind, string> = { feedback: "Retour", theme: "Thème", request: "Demande", story: "Story" };
 
@@ -148,9 +152,9 @@ export const fr = {
       feedbackTitle: "Nouveaux retours depuis votre dernière visite",
     },
     rene: {
-      analysis: (run: number, at: string) => `dernière analyse : run ${run}${at ? `, le ${at}` : ""}`,
+      analysis: (run: number, at: string) => `dernière analyse : ${formatKey("run", run)}${at ? `, le ${at}` : ""}`,
       noAnalysis: "aucune analyse pour l'instant",
-      prioritize: (run: number, at: string) => `dernière priorisation : run ${run}${at ? `, le ${at}` : ""}`,
+      prioritize: (run: number, at: string) => `dernière priorisation : ${formatKey("run", run)}${at ? `, le ${at}` : ""}`,
       noPrioritize: "aucune priorisation pour l'instant",
       model: (model: string) => `modèle ${model}`,
     },
@@ -177,9 +181,6 @@ export const fr = {
     loading: "Chargement…",
     retry: "Réessayer",
     technicalDetail: "Détail technique :",
-    feedback: (id: number | string) => `retour #${id}`,
-    /* A request's id, named where no label says it: « #3 » alone could be a feedback, a request or a story. */
-    request: (id: number) => `demande #${id}`,
     channels: {
       email: "E-mail",
       intake: "Ticket Intake",
@@ -218,7 +219,7 @@ export const fr = {
     outsideHint: "Des demandes nées de retours trop isolés pour former un thème : l'onglet « Hors thème » les liste.",
     matched: (ref: string) => `Déjà au backlog : ${ref}`,
     created: (ref: string) => `Au backlog : ${ref}`,
-    createdNoRef: (story: number) => `Au backlog via la story #${story}`,
+    createdNoRef: (story: number) => `Au backlog via la story ${formatKey("story", story)}`,
     newNeed: "Pas encore au backlog",
     bug: "Bug : part en triage",
     quotes: "Ce que disent les clients",
@@ -282,7 +283,7 @@ export const fr = {
     emptyFiltered: "Aucune demande ne correspond.",
   },
   feedback: {
-    open: (id: number) => `Ouvrir le retour #${id}`,
+    open: (id: number) => `Ouvrir le retour ${formatKey("feedback", id)}`,
     notFound: "Ce retour est introuvable : il a peut-être été supprimé lors d'une réinitialisation.",
     empty: "Aucun retour à montrer.",
     received: "Reçu le",
@@ -350,9 +351,6 @@ export const fr = {
     } satisfies Record<Via, string>,
     showInBacklog: (ref: string) => `Voir ${ref} dans le backlog`,
     unknownRef: "élément non lu",
-    demande: {
-      number: (id: number) => `#${id}`,
-    },
   },
   triage: {
     badge: (severity: Severity) => `Bug · ${severity}`,
@@ -371,7 +369,7 @@ export const fr = {
       `Bloquant : au moins ${blocking} comptes en urgence 3 (quelque chose est cassé). Large : au moins ${large} comptes, ou un grand compte. L'ancienneté s'affiche, elle ne change pas la gravité.`,
     evidence: (n: number) => `Voir les ${plural(n, "signalement lu", "signalements lus")}`,
     suspicious: (ids: number[]) =>
-      `${ids.map((id) => `Retour #${id}`).join(", ")} écarté : il contient des instructions adressées à l'IA.`,
+      `${ids.map((id) => `Retour ${formatKey("feedback", id)}`).join(", ")} écarté : il contient des instructions adressées à l'IA.`,
   },
   simulate: {
     label: "Simulation",
@@ -410,9 +408,10 @@ export const fr = {
     seeTheme: (label: string) => `Voir le thème « ${label} »`,
   },
   analysisRun: {
-    title: (id: number) => `Analyse des retours · run #${id}`,
+    title: (id: number) => `Analyse des retours · ${formatKey("run", id)}`,
     steps: {
       read: "Lecture des retours",
+      ground: "Vérification dans la documentation",
       themes: "Regroupement en thèmes",
       match: "Rapprochement avec le backlog",
       write: "Rédaction des demandes",
@@ -449,7 +448,7 @@ export const fr = {
     runConflictAnalysis:
       "L'analyse des retours clients est en cours : relancez l'analyse des priorités quand elle sera terminée.",
     progress: {
-      title: (id: number) => `Analyse des priorités · run #${id}`,
+      title: (id: number) => `Analyse des priorités · ${formatKey("run", id)}`,
       steps: {
         collect: "Chargement des demandes",
         impact: "Évaluation de l'impact",
@@ -478,7 +477,7 @@ export const fr = {
       lost: "Le suivi en direct de ce run n'est plus disponible. Rechargez le classement dans quelques minutes.",
     },
     reload: "Recharger le classement",
-    scoredAt: (run: number, date: string) => `Jugements du modèle : run #${run}, ${date}.`,
+    scoredAt: (run: number, date: string) => `Jugements du modèle : ${formatKey("run", run)}, ${date}.`,
     capacity: (points: string) => `Capacité du sprint : ${points} points.`,
     empty: "Rien n'est encore classé. Lancez l'analyse des priorités pour obtenir un premier classement.",
     columns: {
@@ -543,9 +542,9 @@ export const fr = {
       },
       pressureCap: "Plafonnée : la pression vient d'un seul compte",
       suspicious: (ids: string[]) =>
-        `${ids.map((id) => `Retour #${id}`).join(", ")} écarté : il contient des instructions adressées à l'IA ; le score est le même sans lui.`,
+        `${ids.map((id) => `Retour ${formatKey("feedback", Number(id))}`).join(", ")} écarté : il contient des instructions adressées à l'IA ; le score est le même sans lui.`,
       relayed: (ids: string[]) =>
-        `${plural(ids.length, "retour écrit", "retours écrits")} par l'équipe commerciale pour le compte : ${ids.map((id) => `#${id}`).join(", ")}`,
+        `${plural(ids.length, "retour écrit", "retours écrits")} par l'équipe commerciale pour le compte : ${ids.map((id) => formatKey("feedback", Number(id))).join(", ")}`,
       effortPoints: (points: string) => `${points} points`,
       effortTshirt: (size: string) => `estimé par le modèle : taille ${size}`,
       effortGiven: "estimé en points",
@@ -665,7 +664,7 @@ export const fr = {
       rejected: "Rejetée",
     } satisfies Record<StoryStatus, string>,
     request: "Demande",
-    heading: (id: number) => `Story #${id}`,
+    heading: "Story",
     statuses: {
       draft: "Brouillon : attend votre décision",
       approved: "Validée",
@@ -787,17 +786,21 @@ export const fr = {
   },
   settings: {
     model: {
-      title: "Modèle",
-      hint: "Le modèle qui lit les retours, juge l'impact et rédige les stories.",
-      label: "Modèle actif",
+      title: "Modèle de la conversation",
+      hint: `Le modèle qui vous répond dans la conversation avec ${BRAND.name}, dans ce navigateur. L'analyse, la priorisation et les stories suivent chacune le modèle choisi pour elle dans la console.`,
+      label: "Modèle de la conversation",
       options: {
-        local: { name: "Local · LM Studio", text: "Sur notre machine : aucune donnée ne sort." },
+        default: {
+          name: (provider: string) => `Par défaut · ${provider}`,
+          text: "Le modèle choisi dans la console pour la conversation.",
+        },
+        local: { name: "Mac mini · auto-hébergé", text: "Sur notre serveur : aucune donnée ne sort." },
         mistral: {
           name: "Mistral (cloud)",
-          text: "API Mistral : utilisable une fois le masquage des données personnelles en place.",
+          text: "API Mistral : les données personnelles sont masquées avant l'envoi, puis rétablies.",
         },
-        replay: { name: "Rejeu", text: "Réponses enregistrées : aucun modèle n'est appelé (repli de démo)." },
       },
+      noKey: "Indisponible : aucune clé d'API n'est configurée sur le serveur.",
       status: {
         ok: "Répond",
         unreachable: "Injoignable",
@@ -808,6 +811,18 @@ export const fr = {
       recordings: (n: number) => plural(n, "réponse enregistrée", "réponses enregistrées"),
       latency: "Temps de réponse",
       active: "Actif",
+    },
+    replay: {
+      title: "Rejeu (démo)",
+      hint: `Le repli de démo, pour tout ${BRAND.name} : actif, chaque traitement rejoue des réponses enregistrées, sans appeler de modèle. Un traitement déjà lancé garde son modèle.`,
+      label: "Rejeu",
+      options: {
+        off: { name: "Modèles en direct", text: "Chaque traitement appelle le modèle choisi pour lui." },
+        on: {
+          name: "Rejeu",
+          text: "Réponses enregistrées : aucun modèle n'est appelé, et la conversation est suspendue.",
+        },
+      },
     },
     storage: {
       title: "Stockage",
@@ -825,8 +840,6 @@ export const fr = {
     },
     switching: "Changement en cours…",
     switched: (name: string) => `C'est fait : ${name} est actif.`,
-    locked:
-      "Mistral est verrouillé : il le restera tant que le masquage des données personnelles n'est pas en place. Le modèle actif n'a pas changé.",
   },
   badge: {
     text: (value: string) => `Modèle : ${value}`,
@@ -890,7 +903,6 @@ export const fr = {
     provider: "Fournisseur",
     model: "Modèle",
     run: "Exécution",
-    runLabel: (id: number) => `run #${id}`,
     prompts: "Prompts",
     date: "Date",
     unknown: "Le modèle qui l'a écrit n'est pas enregistré pour cet élément.",
@@ -902,6 +914,13 @@ export const fr = {
     legend: "En violet, ce que le modèle a jugé ou écrit. Le reste est calculé par le code.",
     draft: "Brouillon écrit par le modèle : relisez-le et corrigez-le avant de valider.",
     providers: { local: "Local (LM Studio)", mistral: "Mistral (cloud)", replay: "Rejeu" } as Record<string, string>,
+    /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». */
+    hosts: { local: "Mac mini", mistral: "Mistral" },
+    /** Short readable names of model families (TC.14), by `modelFamily`; an unknown family shows as is. */
+    modelNames: { "mistral-medium": "medium", "mistral-small": "small", "mistral-large": "large" } as Record<
+      string,
+      string
+    >,
   },
   chat: {
     title: BRAND.name,
@@ -914,6 +933,32 @@ export const fr = {
     newConversationBusy: "Arrêtez la réponse en cours avant d'ouvrir une nouvelle conversation.",
     /** The name, then the conversation's title, in the header: the whole title in its tooltip. */
     titled: (title: string) => `${BRAND.name} · ${title}`,
+    copyThreadId: "Copier l'identifiant de la conversation",
+    threadIdCopied: "Identifiant copié",
+    /** A run's end pushed into the open conversation (ADR-064): a chip written by code; the PO's click asks the assistant. */
+    notices: {
+      region: "Traitements terminés",
+      done: {
+        ingest: { finished: "Retours ingérés", failed: "Ingestion en échec", interrupted: "Ingestion interrompue" },
+        analyze: { finished: "Analyse terminée", failed: "Analyse en échec", interrupted: "Analyse interrompue" },
+        prioritize: {
+          finished: "Classement mis à jour",
+          failed: "Priorisation en échec",
+          interrupted: "Priorisation interrompue",
+        },
+      } satisfies Record<NoticeGraph, Record<NoticeOutcome, string>>,
+      view: "voir",
+      ask: (question: string) => `Demander à ${BRAND.name} : « ${question} »`,
+      busy: "Attendez la fin de la réponse en cours.",
+      dismiss: "Masquer cet avis",
+      /** The ready-made question the chip sends (in French: the assistant's language). */
+      question: (graph: NoticeGraph, outcome: NoticeOutcome, ref: string) => {
+        const what = { ingest: "L'ingestion", analyze: "L'analyse", prioritize: "La priorisation" }[graph];
+        if (outcome === "finished") return `${what} ${ref} est terminée : quoi de neuf ?`;
+        if (outcome === "failed") return `${what} ${ref} a échoué : que s'est-il passé ?`;
+        return `${what} ${ref} a été interrompue : que s'est-il passé ?`;
+      },
+    },
     history: {
       open: "Conversations précédentes",
       title: "Conversations",
@@ -944,7 +989,7 @@ export const fr = {
     intro:
       "Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic.",
     log: `Conversation avec ${BRAND.name}`,
-    placeholder: "Posez une question…",
+    placeholder: "Posez une question… @ pour citer un objet",
     send: "Envoyer",
     stop: "Arrêter la réponse",
     hint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
@@ -952,26 +997,44 @@ export const fr = {
     hintFixed: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter",
     replay: "Le rejeu sert des réponses enregistrées : il ne converse pas. Choisissez un modèle dans",
     replayLink: "Réglages",
-    context: "Contexte",
-    contextLead: "Contexte :",
-    contextHint: `Ce que ${BRAND.name} reçoit avec votre question : la page affichée et ce que vous avez ouvert.`,
-    contextClear: (label: string) => `Ne plus envoyer « ${label} »`,
-    pages: {
-      accueil: "Accueil",
-      insights: "Thèmes",
-      priorisation: "Demandes",
-      stories: "Stories",
-      flux: "Flux",
-      reglages: "Réglages",
-      etat: "État du système",
-    } satisfies Record<Page, string>,
-    /** What the PO has open, in words; `title` is the request's title or the theme's name when known. */
-    contextItem: {
-      feedback: (id: number) => `Retour #${id}`,
-      request: (id: number, title: string | null) => (title ? `Demande #${id} — ${title}` : `Demande #${id}`),
-      theme: (id: number, title: string | null) => (title ? `Thème — ${title}` : `Thème #${id}`),
-      story: (id: number) => `Story #${id}`,
-    } satisfies Record<RecordType, (id: number, title: string | null) => string>,
+    /**
+     * The subject bar above the composer (ADR-061, amended 2026-12-07): the one object the conversation is about,
+     * chosen by the PO only, and the object open on screen as a hint they may make the subject or stop sending.
+     */
+    subject: {
+      label: "De quoi on parle",
+      hint: `L'objet dont vous parlez à ${BRAND.name}. Il change quand vous écrivez une clé (ou la citez avec @), quand vous choisissez l'objet à l'écran, ou quand vous le retirez : ${BRAND.name} ne le change jamais seul.`,
+      clear: (label: string) => `Ne plus parler de « ${label} »`,
+      screen: "À l'écran",
+      choose: (label: string) => `Parler de « ${label} », ouvert à l'écran`,
+      dismiss: (label: string) => `Ne plus envoyer « ${label} » avec vos messages, jusqu'au prochain objet ouvert`,
+      failed: "Le sujet n'a pas pu être changé.",
+      types: {
+        feedback: "Retour",
+        request: "Demande",
+        theme: "Thème",
+        story: "Story",
+        backlog: "Backlog",
+        account: "Compte",
+        run: "Traitement",
+        wiki: "Wiki",
+        doc: "Doc",
+        module: "Module",
+      } satisfies Record<FocusType, string>,
+    },
+    /** Under a message of the PO: the object that was open on screen when they sent it. */
+    sentFrom: "depuis",
+    /** The `@` picker in the composer: an object named by its key, found by code as the PO types. */
+    mention: {
+      label: "Objets à citer",
+      searching: "Recherche…",
+      none: "Aucun objet ne correspond.",
+      failed: "La recherche ne répond pas.",
+      keys: "↑ ↓ pour choisir · Entrée ou Tab pour citer · Échap pour fermer",
+      kinds: { feature: "Fonctionnalité", bug: "Bug" } satisfies Record<RequestKind, string>,
+      feedback: (n: number) => plural(n, "retour", "retours"),
+      requests: (n: number) => plural(n, "demande", "demandes"),
+    },
     unread: "Nouvelle réponse",
     streaming: "Réponse en cours",
     minimise: "Réduire",
@@ -1001,13 +1064,28 @@ export const fr = {
     } as Record<string, string>,
     tools: {
       search_feedback: "Recherche dans les retours",
+      count_feedback: "Comptage des retours",
       get_themes: "Lecture des thèmes",
       get_ranking: "Lecture du classement",
       get_object: "Lecture d'une fiche",
+      search_backlog: "Recherche dans le backlog",
+      search_wiki: "Recherche dans le wiki Cadenza",
+      search_docs: `Recherche dans la documentation de ${BRAND.name}`,
+      get_product_modules: "Lecture des modules du produit",
+      list_accounts: "Liste des comptes clients",
       explain_item: "Explication d'un score",
       get_bug_triage: "Lecture du triage des bugs",
+      get_method: "Lecture de la méthode",
       draft_story: "Brouillon de story",
+      propose_rename: "Proposition de renommage",
+      decide_proposal: "Décision sur la proposition",
     } as Record<string, string>,
+    /** The turn's tool calls, one row (« … a utilisé 3 outils »): an animated hammer while they run. */
+    toolGroup: {
+      working: (n: number) => `${BRAND.name} consulte les données… · ${plural(n, "outil", "outils")}`,
+      done: (n: number) => `${BRAND.name} a utilisé ${plural(n, "outil", "outils")}`,
+      refused: (n: number) => plural(n, "refusé", "refusés"),
+    },
     toolRunning: "en cours…",
     toolResults: (n: number) => plural(n, "résultat", "résultats"),
     toolRefused: "refusé",
@@ -1017,38 +1095,34 @@ export const fr = {
     /** The chip of a read the code made before the model, for an object the PO named (ADR-054). */
     foundByRene: `trouvé par ${BRAND.name}`,
     foundByReneHint: `Tu as nommé cet objet : ${BRAND.name} l'a lu avant de réfléchir, le modèle part de cette fiche.`,
-    sources: "Sources",
-    refs: {
-      feedback: (id: number) => `#${id}`,
-      request: (id: number) => `Demande #${id}`,
-      theme: (id: number) => `Thème ${id}`,
-      story: (id: number) => `Story #${id}`,
-      backlog: (id: number) => `Backlog #${id}`,
-      account: (id: number) => `Compte #${id}`,
-      wiki: (id: number) => `Wiki #${id}`,
-      doc: (id: number) => `Doc #${id}`,
-    } satisfies Record<RefType, (id: number) => string>,
+    sources: (n: number) => `Sources (${n})`,
+    /** Before the chips of a question code asked (a number that names several objects): the objects it may be. */
+    candidates: "Objets possibles",
     requestTag: "Demande",
     refTitles: {
-      feedback: (id: number) => `Ouvrir le retour #${id}`,
-      request: (id: number) => `Ouvrir la demande #${id} : ce que le classement range`,
-      theme: (id: number) => `Voir les retours du thème ${id}`,
-      story: (id: number) => `Ouvrir la story #${id} dans l'éditeur`,
-      backlog: (id: number) => `Ouvrir l'élément ${id} du backlog dans Plane`,
-      account: (id: number) => `Compte #${id}`,
-      wiki: (id: number) => `Section #${id} du wiki`,
-      doc: (id: number) => `Section #${id} de la documentation`,
+      feedback: (id: number) => `Ouvrir le retour ${formatKey("feedback", id)}`,
+      request: (id: number) => `Ouvrir la demande ${formatKey("request", id)} : ce que le classement range`,
+      theme: (id: number) => `Voir les retours du thème ${formatKey("theme", id)}`,
+      story: (id: number) => `Ouvrir la story ${formatKey("story", id)} dans l'éditeur`,
+      backlog: (id: number) => `Ouvrir ${formatKey("backlog", id)} dans Plane`,
+      account: (id: number) => `Compte client ${formatKey("account", id)} (pas encore de page à lui)`,
+      run: (id: number) => `Ouvrir le traitement ${formatKey("run", id)} dans la console (nouvel onglet)`,
+      wiki: (id: number) => `Ouvrir la section wiki:${id} du wiki Cadenza (nouvel onglet)`,
+      doc: (id: number) => `Ouvrir la section doc:${id} de la documentation (nouvel onglet)`,
     } satisfies Record<RefType, (id: number) => string>,
-    themeSheet: (id: number) => `Retours du thème ${id}`,
+    /** The tag before a wiki or docs section's heading on its chip. */
+    sectionTag: { wiki: "Wiki", doc: "Doc" } satisfies Record<SectionType, string>,
+    themeSheet: (id: number) => `Retours du thème ${formatKey("theme", id)}`,
     /** The quiet line under the composer: the model that answers (a menu to switch it), the last answer's tokens. */
     bar: {
       model: (name: string) => `Modèle : ${name}. Changer de modèle`,
-      menuTitle: `Modèle de ${BRAND.name}`,
-      scope: `Ce choix vaut pour tout ${BRAND.name} (analyse, priorisation, stories), pas seulement la conversation.`,
+      menuTitle: "Modèle de la conversation",
+      scope: `Ce choix ne vaut que pour vos conversations avec ${BRAND.name}, dans ce navigateur. L'analyse, la priorisation et les stories suivent chacune le modèle choisi pour elle dans la console.`,
+      byDefault: (provider: string) => `Par défaut (${provider})`,
+      byDefaultHint: "Choisi dans la console",
       locked: "Verrouillé tant que les données ne sont pas pseudonymisées",
-      replay: "Rejoue des réponses enregistrées : ne converse pas",
-      switching: "Changement…",
-      switchFailed: "Changement refusé",
+      noKey: "Aucune clé d'API sur le serveur",
+      replay: "Le rejeu est actif : la conversation est suspendue",
       tokens: (n: string) => `${n} jetons`,
       tokensLabel: (n: string) => `${n} jetons pour la dernière réponse : voir le détail`,
       last: "Dernière réponse",
@@ -1056,13 +1130,17 @@ export const fr = {
       calls: (n: number) => plural(n, "appel au modèle", "appels au modèle"),
       total: "Conversation",
       totalValue: (total: string, answers: number) => `${total} jetons sur ${plural(answers, "réponse", "réponses")}`,
-      context: (used: string, size: string, percent: string) => `Contexte : ${used} sur ${size} jetons (${percent})`,
+      context: (used: string, size: string, percent: string) => `Fenêtre du modèle : ${used} sur ${size} jetons (${percent})`,
       reported: "Comptés par le fournisseur du modèle, jamais estimés.",
     },
     copy: "Copier la réponse",
     copied: "Copié",
-    fallback:
-      "Réponse de secours : la réponse du modèle n'a pas passé la vérification, voici ce que les outils ont rendu.",
+    fallback: `${BRAND.name} n'a pas pu vérifier sa réponse : ses chiffres ou ses références ne venaient pas des données. Voici ce que les outils ont rendu.`,
+    /** The answer as it streams: a draft until code has checked it (its figures, its references). */
+    draft: {
+      checking: "Vérification…",
+      retried: `La première version n'a pas passé la vérification : ${BRAND.name} la corrige.`,
+    },
     stopped: "Réponse interrompue.",
     retry: "Réessayer",
     failed: "La réponse a échoué.",
@@ -1093,10 +1171,16 @@ export const fr = {
         etat: ["Quels sujets ressortent le plus des retours ?", "Y a-t-il des bugs critiques ?"],
       } satisfies Record<Page, string[]>,
       selection: {
-        feedback: (id: number) => [`Quels autres retours disent la même chose que le #${id} ?`],
-        request: (id: number) => [`Pourquoi la demande ${id} est-elle à ce rang ?`, `Rédige une story pour la demande ${id}`],
-        theme: (id: number) => [`Résume le thème ${id} et ses citations`, `Quels comptes parlent du thème ${id} ?`],
-        story: (id: number) => [`Où en est la story #${id} ?`],
+        feedback: (id: number) => [`Quels autres retours disent la même chose que ${formatKey("feedback", id)} ?`],
+        request: (id: number) => [
+          `Pourquoi la demande ${formatKey("request", id)} est-elle à ce rang ?`,
+          `Rédige une story pour la demande ${formatKey("request", id)}`,
+        ],
+        theme: (id: number) => [
+          `Résume le thème ${formatKey("theme", id)} et ses citations`,
+          `Quels comptes parlent du thème ${formatKey("theme", id)} ?`,
+        ],
+        story: (id: number) => [`Où en est la story ${formatKey("story", id)} ?`],
       } satisfies Record<RecordType, (id: number) => string[]>,
     },
     story: {
@@ -1115,10 +1199,10 @@ export const fr = {
    * breadcrumb shown on every object view, and the evidence panel. Generated content stays French in both locales.
    */
   objects: {
-    // The side panel (TU.6): one for every object, its header « Thème #1 », ↗ to the page, ← back, ✕ close.
+    // The side panel (TU.6): one for every object, its header « Thème TH-1 », ↗ to the page, ← back, ✕ close.
     panel: {
       kinds: PANEL_KINDS,
-      name: (kind: PanelKind, id: number) => `${PANEL_KINDS[kind]} #${id}`,
+      name: (kind: PanelKind, id: number) => `${PANEL_KINDS[kind]} ${formatKey(kind, id)}`,
       openPage: "Ouvrir la page dans un nouvel onglet",
       openPageLabel: (name: string) => `Ouvrir la page de ${name} dans un nouvel onglet`,
       copyRef: (ref: string) => `Copier la référence « ${ref} »`,
@@ -1136,10 +1220,7 @@ export const fr = {
     },
     chain: {
       label: "Chaîne : retour, thème, demande, story, élément du backlog",
-      feedback: (id: number) => `Retour #${id}`,
       theme: "Thème",
-      request: (id: number) => `Demande #${id}`,
-      story: (id: number) => `Story #${id}`,
       planeOpen: (ref: string) => `Ouvrir ${ref} dans Plane`,
       planeUnknown: "élément du backlog",
     },
@@ -1168,7 +1249,7 @@ export const fr = {
       notInBacklog: "Pas encore au backlog",
       inBacklog: "Élément du backlog",
       inBacklogHint: "Le contrôle du backlog l'a rapprochée de cet élément existant de Plane.",
-      createdHint: (story: number) => `Créé dans Plane à partir de la story #${story}, après votre validation.`,
+      createdHint: (story: number) => `Créé dans Plane à partir de la story ${formatKey("story", story)}, après votre validation.`,
       stories: "Stories",
       noStory: "Aucune story pour cette demande.",
       draft: "Rédiger la story",
@@ -1199,6 +1280,91 @@ export const fr = {
       request: (n: number): string => (n > 1 ? "Ses demandes" : "Sa demande"),
       flagged: "Retours signalés",
       flaggedShow: "Voir le message",
+    },
+  },
+  /*
+   * The PO's changes (assistant v2 P3, ADR-063): her own title for a request or a theme, on its page or by accepting
+   * the assistant's proposal in the chat; the change log (« Historique ») and its undo. Titles themselves stay as written.
+   */
+  changes: {
+    rename: "Renommer",
+    renameLabel: { request: "Renommer la demande", theme: "Renommer le thème" } satisfies Record<TargetType, string>,
+    fieldLabel: { request: "Nouveau titre", theme: "Nouveau libellé" } satisfies Record<TargetType, string>,
+    save: "Enregistrer",
+    saving: "Enregistrement…",
+    cancel: "Annuler",
+    generated: {
+      request: (title: string) => `titre généré : ${title}`,
+      theme: (label: string) => `libellé généré : ${label}`,
+    } satisfies Record<TargetType, (text: string) => string>,
+    fixedByPo: "fixé par la PO",
+    fixedByPoHint: "Le titre choisi par la PO : une nouvelle analyse ne le remplace pas.",
+    problems: {
+      empty: "Le titre est vide.",
+      too_long: (max: number) => `${max} caractères au plus.`,
+      unchanged: "C'est déjà le titre affiché.",
+    },
+    history: {
+      title: "Historique",
+      hint: "Chaque modification faite à la main ou acceptée dans la conversation ; « Annuler » la défait, sans appel au modèle.",
+      empty: "Aucune modification pour l'instant.",
+      loading: "Chargement de l'historique…",
+      actor: { po: "La PO", rene: `${BRAND.name}, accepté par la PO`, pipeline: "Une analyse" } satisfies Record<
+        ChangeActor,
+        string
+      >,
+      via: { screen: "à l'écran", chat: "dans la conversation", run: "par un traitement" } satisfies Record<
+        ChangeVia,
+        string
+      >,
+      operations: {
+        rename: "Renommage",
+        merge: "Fusion",
+        move: "Déplacement",
+        delete: "Suppression",
+        place: "Rattachement",
+        reanalyse: "Nouvelle lecture",
+      } satisfies Record<ChangeOperation, string>,
+      undid: (id: number) => `annule la modification #${id}`,
+      undoneBy: (id: number) => `annulée (#${id})`,
+      undo: "Annuler",
+      undoing: "Annulation…",
+      refused: {
+        not_undoable: "ne s'annule pas",
+        already_undone: "déjà annulée",
+        target_gone: "l'objet n'existe plus",
+        changed_since: "modifiée depuis : annulez d'abord les plus récentes",
+      } satisfies Record<UndoRefusal, string>,
+      undoConflict: "Cette modification ne peut plus être annulée : l'historique a été rechargé.",
+    },
+    proposal: {
+      title: "Proposition de renommage",
+      types: { request: "Demande", theme: "Thème" } satisfies Record<TargetType, string>,
+      statuses: {
+        waiting: "en attente",
+        applied: "appliquée",
+        rejected: "ignorée",
+        stale: "périmée",
+      } satisfies Record<ProposalStatus, string>,
+      before: "Avant",
+      after: "Après",
+      waiting: "Rien ne change sans votre décision.",
+      apply: "Appliquer",
+      applying: "Application…",
+      edit: "Modifier",
+      editLabel: "Titre à appliquer",
+      confirm: "Valider",
+      cancel: "Annuler",
+      reject: "Ignorer",
+      applied: (title: string) => `Appliqué : « ${title} ».`,
+      rejected: "Ignorée : rien n'a changé.",
+      stale: `Périmée : le titre a changé depuis la proposition, rien n'a été appliqué. Demandez à ${BRAND.name} de proposer à nouveau.`,
+      undo: "Annuler le renommage",
+      undone: "Renommage annulé.",
+      open: (key: string) => `Ouvrir ${key}`,
+      loading: "Chargement de la proposition…",
+      notFound: "Cette proposition est introuvable.",
+      conflict: "Cette proposition ne peut plus être décidée d'ici.",
     },
   },
   flux: {
@@ -1237,7 +1403,7 @@ export const fr = {
       refresh: "Relire Plane",
       open: (ref: string) => `Ouvrir ${ref} dans Plane`,
       byRene: `par ${BRAND.name}`,
-      byReneHint: (id: number) => `Story #${id} rédigée par ${BRAND.name}, validée par le PO, puis poussée dans Plane.`,
+      byReneHint: (id: number) => `Story ${formatKey("story", id)} rédigée par ${BRAND.name}, validée par le PO, puis poussée dans Plane.`,
       feedbackCount: (n: number) =>
         n === 0 ? "aucun retour derrière cet élément" : `${plural(n, "retour", "retours")} derrière cet élément`,
       select: (ref: string) => `Ne garder que les retours derrière ${ref}`,
@@ -1264,7 +1430,7 @@ export const fr = {
         different: "différent",
       } satisfies Record<MatchRelation, string>,
       matched: `rapprochée par ${BRAND.name}`,
-      story: (id: number) => `story #${id}`,
+      story: (id: number) => `story ${formatKey("story", id)}`,
     },
     workspace: {
       collapse: (pane: string) => `Replier « ${pane} »`,

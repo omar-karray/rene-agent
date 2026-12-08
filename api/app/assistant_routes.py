@@ -2,11 +2,16 @@
 
 - `POST /assistant/threads` → 201 `{thread_id}` (`chat-<uuid>`). The thread exists in its checkpoint from its
   first message on.
-- `POST /assistant/threads/{id}/messages {text, context?}` → 202 `{turn_id}` at once: the turn runs in a task
-  of this API process, like a graph run (`graph_runs.py`), so a closed tab, a page change or a reload never
-  stops it. 409 while a turn of this thread runs, and when the provider is `replay` (it holds fixed answers,
-  not conversations: the composer says so). `context` is the PO's page and selection, validated here and
-  rendered by code as data.
+- `POST /assistant/threads/{id}/messages {text, context?, provider?, model?, tools?}` → 202 `{turn_id}` at
+  once: the turn runs in a task of this API process, like a graph run (`graph_runs.py`), so a closed tab, a
+  page change or a reload never stops it. 409 while a turn of this thread runs, while replay is on (it holds
+  fixed answers, not conversations: the composer says so), and when `provider` cannot answer (Mistral without
+  its key) or `model` is not one of its allowed models (TC.14; 422 for a model without its provider).
+  `context` is the PO's page and selection, validated here and rendered by code as data. `provider` is the
+  PO's own model for the chat, kept by their browser; without it the turn runs on the console's choice for
+  `assistant`, else the environment default (ADR-062). `tools` (`classic` | `six`): the turn's tool set, sent
+  by the question workbench only, which compares them chat by chat; without it, `ASSISTANT_TOOLS` (ADR-068).
+  The turn's run row says which set answered (`stats.toolset`, ADR-073).
 - `GET /assistant/threads/{id}/events` (server-sent events): the current turn's events from the first, or
   after `Last-Event-ID` / `?after=` (an `EventSource` that reconnects resumes where it was), then live, until
   `done`. Every event carries `seq` (per thread, increasing) and `run_id` (the turn's run row); the client's
@@ -17,19 +22,28 @@
 - `GET /assistant/threads/{id}`: what the PO saw (messages, tool chips, answers) from the checkpoint, whether
   a turn runs, the last `seq`, and whether the active provider can chat. 404 for a thread with no message
   that this process did not create.
+- Focus (René v2 P1, ADR-061): `GET /assistant/threads/{id}/focus` → what the conversation is about, as the
+  chips above the composer show it: `{primary, working_set, skill}`, each object `{type, id, ref, label,
+  facts}` (its card, read by code from a tool's data). `PUT /assistant/threads/{id}/focus {primary,
+  working_set}` sets it from the chips: an object new to the focus is checked by `get_object`'s fetcher (422
+  with the reason in French when it does not exist), 409 while a turn of the thread runs; the next turn reads
+  it. A new thread may get a focus before its first message.
 - History (`app/assistant_threads.py`): `GET /assistant/threads?q=&limit=` lists the conversations that have
   a question, newest activity first, `q` a substring of the title or the text (case and accents ignored);
   `PATCH /assistant/threads/{id} {title}` renames one; `DELETE /assistant/threads/{id}` → 204 erases its
   text everywhere (checkpoint, history row, the model calls' texts; runs and numbers kept), 409 while a turn
   of it runs. `POST /assistant/threads {origin?}` records which frame started it (`product` by default).
 
-Events (`AssistantHub`): `user{index, text, at}` (the PO's message, first),
-`status{phase: queued|thinking|tool|answering|checking, tool?, step?}`, `tool_call{id, name, args}`,
-`tool_result{id, name, summary{count, ids}, ms, story_id?, error?}`, `token{text}`, `reset{reason}`,
+Events (`AssistantHub`): `user{index, text, at, context}` (the PO's message, first, with the screen it was
+sent from), `status{phase: queued|thinking|tool|answering|checking, tool?, step?}`,
+`tool_call{id, name, args}`,
+`tool_result{id, name, summary{count, ids, links?, labels?}, ms, story_id?, error?}` (`labels`: the words
+beside each key on the chips, read by code), `token{text}` (a draft: not checked yet), `reset{reason}`,
 `answer{text, refs, provider, model, seconds, fallback, at}`,
 `usage{input_tokens, output_tokens, calls, context_tokens, context_window}` (right after a model's answer,
 never after a fallback: the turn's tokens summed by code over its model calls; null tokens when a call
-reported none, `context_window` null today; `assistant.py` says why), `error{detail, retryable}`,
+reported none; `context_window` from `CONTEXT_WINDOW`, null when unset; `assistant.py` says why),
+`error{detail, retryable}`,
 `done{reason: answered|stopped|failed}`.
 
 The hub is in memory, per API process, like the trace hub: the checkpoint is the record, the hub the live
@@ -41,15 +55,17 @@ import json
 import logging
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated, Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from app.activity.log import get_activity_log
 from app.assistant_threads import (
     LIST_MAX,
     Origin,
@@ -62,9 +78,10 @@ from app.assistant_threads import (
 )
 from app.backlog_routes import get_snapshot_cache
 from app.catalog_routes import SqlCatalogReader, get_scoring_rules
+from app.changes_routes import get_changes_context
 from app.core.clock import now
 from app.core.embeddings import get_embedder
-from app.core.llm import LLMRouter, LLMUnavailable
+from app.core.llm import LLMRouter, LLMUnavailable, ModelProvider
 from app.core.settings import get_settings
 from app.db.runs import finish_run, start_run
 from app.db.session import get_sessionmaker
@@ -73,20 +90,31 @@ from app.graphs.assistant import (
     CHAT_PREFIX,
     MAX_QUESTION_CHARS,
     AssistantContext,
+    FocusError,
     PageContext,
+    RunLog,
     new_thread_id,
     read_entries,
+    read_focus,
     read_thread,
     run_turn,
+    write_focus,
 )
 from app.graphs.assistant_base import ToolEnv
+from app.graphs.assistant_budget import ContextBudget
+from app.graphs.assistant_changes import ChatProposals
+from app.graphs.assistant_focus import MAX_WORKING_SET, Fact, Focus
+from app.graphs.assistant_refs import ObjectRef, ObjectType
 from app.graphs.assistant_tools import SqlAssistantData, StoriesDrafts
+from app.graphs.assistant_toolsets import TOOLSETS, ToolSetName
 from app.graphs.calls import SqlCallSink
+from app.graphs.changes import ChangesContext
 from app.graphs.stories import StoriesContext
 from app.llm_routes import Router
 from app.prioritize_routes import get_ranking_sources
 from app.request_routes import get_story_rows
 from app.retrieval.feedback_search import SqlFeedbackSearch
+from app.retrieval.knowledge_search import RENE_LEAVES_OUT, KnowledgeSearch, SqlChunkQueries
 from app.stories_routes import get_stories_context, get_stories_runtime
 from app.triage_routes import SqlTriageReader, get_triage_rules
 
@@ -119,10 +147,12 @@ class AssistantHub:
         self._threads: OrderedDict[str, _Live] = OrderedDict()
         self._keep = keep
         self._erasing: set[str] = set()
+        self._editing: set[str] = set()  # a focus being set: no turn starts until it is written
 
     def begin_erase(self, thread_id: str) -> bool:
-        """A delete starts: no turn may start in this thread until `end_erase`. False while a turn runs."""
-        if self.running(thread_id) or thread_id in self._erasing:
+        """A delete starts: no turn may start in this thread until `end_erase`. False while a turn runs or
+        its focus is being set."""
+        if self.running(thread_id) or thread_id in self._erasing or thread_id in self._editing:
             return False
         self._erasing.add(thread_id)
         return True
@@ -135,6 +165,20 @@ class AssistantHub:
         self._erasing.discard(thread_id)
         if erased:
             self._threads.pop(thread_id, None)
+
+    def begin_edit(self, thread_id: str) -> bool:
+        """The PO's focus edit starts: no turn may start in this thread until `end_edit`. False while a turn
+        runs, or while the thread is erased or edited."""
+        if self.running(thread_id) or thread_id in self._erasing or thread_id in self._editing:
+            return False
+        self._editing.add(thread_id)
+        return True
+
+    def editing(self, thread_id: str) -> bool:
+        return thread_id in self._editing
+
+    def end_edit(self, thread_id: str) -> None:
+        self._editing.discard(thread_id)
 
     def create(self, thread_id: str) -> None:
         self._threads[thread_id] = _Live()
@@ -242,6 +286,28 @@ class SqlRuns:
         await finish_run(get_sessionmaker(), run_id, stats)
 
 
+@dataclass(frozen=True)
+class ToolsetRuns:
+    """A turn's run log that writes which tool set answered into its row (`stats.toolset`, ADR-073): what the
+    workbench reads to name a chat's answers, and what tells two runs of one model apart."""
+
+    runs: RunLog
+    toolset: ToolSetName
+
+    async def start_run(self, provider: str, model: str, thread_id: str) -> int:
+        return await self.runs.start_run(provider, model, thread_id)
+
+    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
+        await self.runs.finish_run(run_id, {**stats, "toolset": self.toolset})
+
+
+def turn_context(ctx: AssistantContext, tools: ToolSetName | None) -> AssistantContext:
+    """The context a turn runs in: the message's tool set (the workbench's), else the global one, written into
+    its run row either way."""
+    toolset = ctx.toolset if tools is None else TOOLSETS[tools]
+    return replace(ctx, toolset=toolset, runs=ToolsetRuns(ctx.runs, toolset.name))
+
+
 def live_assistant_data() -> SqlAssistantData:
     """The tools' reads on the live stack, through the readers the screens use (the eval runner's too)."""
     sessions = get_sessionmaker()
@@ -256,21 +322,38 @@ def live_assistant_data() -> SqlAssistantData:
         triage_rules=get_triage_rules(),
         story_rows=get_story_rows(),
         snapshot=get_snapshot_cache(),
+        # the docs' legacy pages (v1) left out of his searches, not of the index (ADR-073)
+        knowledge=KnowledgeSearch(
+            SqlChunkQueries(sessions), get_embedder, get_settings(), now, RENE_LEAVES_OUT
+        ),
         settings=get_settings(),
         now=now,
     )
 
 
 async def get_assistant_context(
-    llm: Router, stories: Annotated[StoriesContext, Depends(get_stories_context)]
+    llm: Router,
+    stories: Annotated[StoriesContext, Depends(get_stories_context)],
+    changes: Annotated[ChangesContext, Depends(get_changes_context)],
 ) -> AssistantContext:
+    settings = get_settings()
+    writes = settings.assistant_writes  # D7: René proposes changes only when on (ADR-063)
     return AssistantContext(
         router=llm,
-        tools=ToolEnv(data=live_assistant_data(), drafts=StoriesDrafts(stories)),
+        tools=ToolEnv(
+            data=live_assistant_data(),
+            drafts=StoriesDrafts(stories),
+            changes=ChatProposals(changes) if writes else None,
+            activity=get_activity_log(),  # the digest and `get_activity` (ADR-064)
+            activity_zone=ZoneInfo(settings.demo_timezone),
+        ),
         checkpointer=await get_stories_runtime().checkpointer(),
         runs=SqlRuns(),
         demo_now=now(),
         calls=SqlCallSink(get_sessionmaker()),
+        writes=writes,
+        toolset=TOOLSETS[settings.assistant_tools],  # ADR-068
+        budget=ContextBudget(window=settings.context_window),
     )
 
 
@@ -298,6 +381,18 @@ class NewThread(BaseModel):
 class Message(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     context: PageContext | None = None
+    # The PO's own model for the chat, kept by their browser (ADR-062); None: the console's choice
+    provider: ModelProvider | None = None
+    # One of that provider's allowed models (TC.14); None: the console's model of it, else its default
+    model: str | None = Field(default=None, min_length=1, max_length=100)
+    # The turn's tool set, from the question workbench only (ADR-073); None: the global `ASSISTANT_TOOLS`
+    tools: ToolSetName | None = None
+
+    @model_validator(mode="after")
+    def _model_has_its_provider(self) -> "Message":
+        if self.model is not None and self.provider is None:
+            raise ValueError("a model needs its provider")
+        return self
 
 
 class TurnStarted(BaseModel):
@@ -310,15 +405,15 @@ class ThreadState(BaseModel):
     turn_id: int | None  # the turn running, or the last one this process ran
     last_seq: int
     entries: list[dict[str, Any]]
-    provider: str
-    can_chat: bool  # the active provider can hold a conversation (replay cannot)
+    provider: str  # the chat's provider until the PO chooses one: replay, or the console's choice
+    can_chat: bool  # the chat can hold a conversation (not while replay is on)
 
 
 def _can_chat(llm: LLMRouter) -> bool:
-    return llm.active != "replay"
+    return not llm.replaying
 
 
-REPLAY = "the replay provider holds recorded answers, not conversations: switch to a model in Réglages"
+REPLAY = "replay is on: it holds recorded answers, not conversations; turn it off in Réglages"
 
 
 class NewThreadBody(BaseModel):
@@ -347,8 +442,24 @@ async def post_message(
     thread_id: str, body: Message, hub: Hub, ctx: Ctx, llm: Router, threads: Threads
 ) -> TurnStarted:
     """Starts a turn; follow it at `GET /assistant/threads/{id}/events`."""
+    return TurnStarted(turn_id=await start_turn(hub, ctx, llm, threads, thread_id, body))
+
+
+async def start_turn(
+    hub: AssistantHub,
+    ctx: AssistantContext,
+    llm: LLMRouter,
+    threads: ThreadStore,
+    thread_id: str,
+    body: Message,
+) -> int:
+    """Starts a turn of the thread in a task of this process; returns its run id once its run row is open.
+    The one way a turn starts: the chat's POST and the console's question workbench (TC.15) both call it.
+    Refuses as the POST answers (`HTTPException` 409, 404, 503)."""
     if not _can_chat(llm):
         raise HTTPException(status_code=409, detail=REPLAY)
+    if body.provider is not None and (why := llm.refusal(body.provider, body.model)) is not None:
+        raise HTTPException(status_code=409, detail=f"the chosen model cannot answer: {why}")
     if not await _exists(hub, ctx, thread_id):
         raise HTTPException(status_code=404, detail=f"unknown thread {thread_id}")
     # From here to `begin`, no await: two messages sent at once cannot both start a turn.
@@ -356,6 +467,8 @@ async def post_message(
         raise HTTPException(status_code=409, detail="a turn of this thread is running: stop it or wait")
     if hub.erasing(thread_id):
         raise HTTPException(status_code=409, detail="this conversation is being deleted")
+    if hub.editing(thread_id):
+        raise HTTPException(status_code=409, detail="the focus of this conversation is being set")
     started: asyncio.Future[int] = asyncio.get_running_loop().create_future()
 
     def on_started(turn: int) -> None:
@@ -368,13 +481,21 @@ async def post_message(
         await hub.publish(thread_id, event, turn_task=owner[0])
 
     task = asyncio.create_task(
-        _turn(hub, threads, replace(ctx, emit=emit), thread_id, body, on_started, started),
+        _turn(
+            hub,
+            threads,
+            replace(turn_context(ctx, body.tools), emit=emit),
+            thread_id,
+            body,
+            on_started,
+            started,
+        ),
         name=f"assistant {thread_id}",
     )
     owner.append(task)
     hub.begin(thread_id, task)
     try:
-        return TurnStarted(turn_id=await asyncio.shield(started))
+        return await asyncio.shield(started)
     except Exception as e:  # the run row could not be opened (database down)
         raise HTTPException(status_code=503, detail=f"the turn could not start: {type(e).__name__}") from e
 
@@ -407,7 +528,9 @@ async def _turn(
             await threads.question(thread_id, body.text, ctx.clock())
         except Exception:
             log.exception("chat_thread: could not record a question in %s", thread_id)
-        await run_turn(ctx, thread_id, body.text, body.context, on_started)
+        await run_turn(
+            ctx, thread_id, body.text, body.context, on_started, chosen=body.provider, chosen_model=body.model
+        )
     except asyncio.CancelledError as e:
         unblock(e)
         await _project(threads, ctx, thread_id)
@@ -477,9 +600,76 @@ async def get_thread(thread_id: str, hub: Hub, ctx: Ctx, llm: Router) -> ThreadS
         turn_id=turn,
         last_seq=seq,
         entries=[] if thread is None else thread.entries,
-        provider=llm.active,
+        provider=await llm.provider_for("assistant"),
         can_chat=_can_chat(llm),
     )
+
+
+# ── Focus: what the conversation is about, as the PO sees and edits it (ADR-061) ───────────────────────
+
+
+class FocusRef(BaseModel):
+    type: ObjectType
+    id: int | str  # an int for every type but a module (its key)
+
+    def object_ref(self) -> ObjectRef:
+        return ObjectRef(self.type, self.id)
+
+
+class FocusItem(FocusRef):
+    ref: str  # its key, as a chip reads it (« REQ-34 », ADR-060)
+    label: str | None  # read by code from a tool's data; None: the chip shows the type and the id
+    facts: dict[str, Fact]
+
+
+class FocusView(BaseModel):
+    primary: FocusItem | None
+    working_set: list[FocusItem]
+    skill: str | None
+
+
+class FocusEdit(BaseModel):
+    primary: FocusRef | None = None
+    working_set: list[FocusRef] = Field(default_factory=list, max_length=MAX_WORKING_SET)
+
+
+def _item(focus: Focus, ref: ObjectRef) -> FocusItem:
+    card = focus.card(ref)
+    return FocusItem(type=ref.type, id=ref.id, ref=str(ref), label=card.label, facts=dict(card.facts))
+
+
+def focus_view(focus: Focus) -> FocusView:
+    return FocusView(
+        primary=None if focus.primary is None else _item(focus, focus.primary),
+        working_set=[_item(focus, ref) for ref in focus.working_set],
+        skill=focus.skill,
+    )
+
+
+@router.get("/threads/{thread_id}/focus")
+async def get_focus(thread_id: str, hub: Hub, ctx: Ctx) -> FocusView:
+    """The thread's focus, from its checkpoint: empty before anything was named."""
+    if not await _exists(hub, ctx, thread_id):
+        raise HTTPException(status_code=404, detail=f"unknown thread {thread_id}")
+    return focus_view(await read_focus(ctx.checkpointer, thread_id))
+
+
+@router.put("/threads/{thread_id}/focus")
+async def set_focus(thread_id: str, body: FocusEdit, hub: Hub, ctx: Ctx) -> FocusView:
+    """Sets the focus from the chips; the next turn reads it. 422 when an object does not exist."""
+    if not thread_id.startswith(CHAT_PREFIX) or not await _exists(hub, ctx, thread_id):
+        raise HTTPException(status_code=404, detail=f"unknown thread {thread_id}")
+    # No await between the running check and the mark: a message cannot start a turn while it is written.
+    if not hub.begin_edit(thread_id):
+        raise HTTPException(status_code=409, detail="a turn of this thread is running: stop it or wait")
+    try:
+        primary = None if body.primary is None else body.primary.object_ref()
+        focus = await write_focus(ctx, thread_id, primary, [r.object_ref() for r in body.working_set])
+    except FocusError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    finally:
+        hub.end_edit(thread_id)
+    return focus_view(focus)
 
 
 # ── History: list, rename, delete ──────────────────────────────────────────────────────────────────

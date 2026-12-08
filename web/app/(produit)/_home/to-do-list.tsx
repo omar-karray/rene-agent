@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
+import { ObjectKey } from "@/components/object-key";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { DASHBOARD_LINKS, toDo, type ToDo } from "@/lib/dashboard";
@@ -127,7 +128,7 @@ function Title({ item, t }: { item: ToDo; t: Dictionary }) {
       return (
         <>
           <span className="mr-1.5 font-normal text-muted-foreground">
-            {t.dashboard.toDo.story} <Num>#{item.id}</Num>
+            {t.dashboard.toDo.story} <ObjectKey type="story" id={item.id} />
           </span>
           <AiText lang="fr">{item.title}</AiText>
         </>

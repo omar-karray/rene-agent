@@ -13,6 +13,7 @@ import { BRAND } from "@/lib/brand";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import { CallsPanel } from "../runs/calls-panel";
+import { ObjectKey } from "@/components/object-key";
 
 const THREAD_KEY = "po-copilot.console.assistant-thread"; // its own thread, apart from the product's
 const PAGES: readonly Page[] = ["accueil", "insights", "priorisation", "stories", "flux", "reglages", "etat"];
@@ -157,7 +158,7 @@ export function AssistantBench() {
                 <span className="text-xs text-muted-foreground">after a turn has started</span>
               ) : (
                 <>
-                  <span className="font-mono text-xs text-muted-foreground">run {runId}</span>
+                  <ObjectKey type="run" id={runId} className="text-xs" />
                   <div className="ml-auto inline-flex rounded-md border p-0.5" role="group" aria-label="Node">
                     {CALL_NODES.map((n) => (
                       <button

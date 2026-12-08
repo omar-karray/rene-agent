@@ -14,7 +14,7 @@ import sys
 import time
 from collections.abc import Iterable, Mapping
 from datetime import datetime
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import httpx
 from sqlalchemy import func, select, text
@@ -22,8 +22,19 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.connectors.plane import PlaneClient, WorkItem
 from app.core.settings import Settings, get_settings
-from app.db.models import Account, CustomerRequest, Evidence, Feedback, Run, Theme, feedback_theme
+from app.db.models import (
+    Account,
+    CustomerRequest,
+    Evidence,
+    Feedback,
+    FeedbackNeed,
+    Run,
+    Theme,
+    feedback_theme,
+)
 from app.db.session import get_sessionmaker
+from app.domain.needs import FEEDBACK_KIND_OF_NEED, NeedFacts, evidence_kind, open_kinds
+from app.domain.vocabulary import FeedbackKind
 from app.e2e.facts import (
     DraftFact,
     Facts,
@@ -39,6 +50,7 @@ from app.e2e.facts import (
 )
 from app.e2e.labels import dataset_id
 from app.graphs.stories import EXTERNAL_SOURCE as STORY_SOURCE
+from app.need_reader import facts_of, request_needs
 from app.seed.load import EXTERNAL_SOURCE as SEED_SOURCE
 from app.seed.world import load_world
 
@@ -352,6 +364,14 @@ async def collect(
             )
         ).all()
         evidence = (await session.execute(select(Evidence.request_id, Evidence.feedback_id))).all()
+        placed = await request_needs(session)
+        needs_of: dict[int, list[NeedFacts]] = {}
+        for fid, need_kind, resolution in (
+            await session.execute(
+                select(FeedbackNeed.feedback_id, FeedbackNeed.kind, FeedbackNeed.resolution)
+            )
+        ).tuples():
+            needs_of.setdefault(fid, []).append(facts_of(need_kind, resolution))
         runs = (
             await session.execute(
                 select(Run.id, Run.graph, Run.stats)
@@ -370,6 +390,17 @@ async def collect(
     backing: dict[int, list[int]] = {}
     for request_id, feedback_id in evidence:
         backing.setdefault(request_id, []).append(feedback_id)
+    own_kind = {i: cast(FeedbackKind | None, kind) for i, _, _, _, _, _, kind, _, _ in feedback}
+
+    def kinds_in(request_id: int) -> dict[int, str]:
+        """Each evidence feedback's kind in this request (`needs.evidence_kind`), as Reach and triage read
+        it."""
+        found = {
+            f: evidence_kind(own_kind.get(f), placed.get((request_id, f), ()))
+            for f in backing.get(request_id, [])
+        }
+        return {f: str(k) for f, k in found.items() if k is not None}
+
     return Facts(
         feedback=[
             FeedbackFact(
@@ -383,6 +414,7 @@ async def collect(
                 suspicious=bool(flag),
                 processed=processed is not None,
                 under=under.get(ref) if str(channel) == "comment" else None,
+                need_kinds=[FEEDBACK_KIND_OF_NEED[k] for k in open_kinds(needs_of.get(i, ()))],
             )
             for i, channel, ref, account, segment, internal, kind, flag, processed in feedback
         ],
@@ -399,6 +431,7 @@ async def collect(
                 evidence=sorted(backing.get(r, [])),
                 checked=match is not None,
                 matched=backlog.get(str((match or {}).get("work_item_id"))),
+                kinds=kinds_in(r),
                 **_shown(match, backlog),
             )
             for r, title, kind, theme, match in requests

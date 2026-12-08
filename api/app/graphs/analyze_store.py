@@ -1,9 +1,10 @@
 """What the `analyze` graph reads and writes in Postgres (T4.2), behind a protocol: graph tests use a fake.
 
-Idempotency comes from the data itself: only rows with `processed_at IS NULL` are extracted, only processed
-rows in no theme are joined to a theme or clustered (the residual, ADR-022), and a theme and its links, or
-the links an existing theme gains with its new centroid, are written in one transaction.
-A re-run with nothing new therefore extracts nothing, joins nothing and creates no theme.
+Idempotency comes from the data itself: only rows with `processed_at IS NULL` are extracted, only read rows
+without a vector are embedded (`analyze_embed`, ADR-055), only rows with a vector in no theme are joined to a
+theme or clustered (the residual, ADR-022), and a theme and its links, or the links an existing theme gains
+with its new centroid, are written in one transaction.
+A re-run with nothing new therefore extracts nothing, embeds nothing, joins nothing and creates no theme.
 """
 
 from collections.abc import Collection, Mapping, Sequence
@@ -11,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
 
-from sqlalchemy import exists, insert, select, update
+from sqlalchemy import distinct, exists, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.embeddings import Vector
@@ -19,17 +20,16 @@ from app.db import runs
 from app.db.models import Feedback, Theme, feedback_theme
 from app.domain.insight import FeedbackInsight
 from app.domain.vocabulary import FeedbackKind
+from app.graphs.analyze_embed import Reading, VectorStore, need_text_of
 from app.graphs.analyze_extract import FeedbackItem
 
 
 @dataclass(frozen=True)
 class Processed:
-    """One extracted and embedded feedback, ready to be written back to its row."""
+    """One read feedback, ready to be written back to its row (its vector comes next: `analyze_embed`)."""
 
     id: str
     insight: FeedbackInsight
-    embedding: Vector
-    embedding_model: str
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class NewTheme:
     member_ids: Sequence[str]
 
 
-class AnalyzeStore(Protocol):
+class AnalyzeStore(VectorStore, Protocol):
     async def unprocessed(self) -> list[FeedbackItem]:
         """Rows never analysed, oldest first."""
         ...
@@ -80,6 +80,11 @@ class AnalyzeStore(Protocol):
     async def start_run(self, provider: str, model: str) -> int: ...
 
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None: ...
+
+
+def vector_rows(vectors: Mapping[str, Vector], model: str) -> list[dict[str, Any]]:
+    """Rows of an ORM bulk UPDATE by primary key: each feedback's vector and the runtime that made it."""
+    return [{"id": int(i), "embedding": list(v), "embedding_model": model} for i, v in vectors.items()]
 
 
 def _item(feedback_id: int, channel: str, text: str) -> FeedbackItem:
@@ -118,11 +123,33 @@ class SqlAnalyzeStore:
                         language=insight.language,
                         suspicious_instruction=insight.suspicious_instruction,
                         feature_requests=list(insight.feature_requests),
-                        embedding=list(row.embedding),
-                        embedding_model=row.embedding_model,
                         processed_at=at,
                     )
                 )
+
+    async def unembedded(self) -> list[Reading]:
+        query = (
+            select(Feedback.id, Feedback.raw_text, Feedback.feature_requests, Feedback.key_quote)
+            .where(Feedback.processed_at.is_not(None), Feedback.embedding.is_(None))
+            .order_by(Feedback.id)
+        )
+        async with self._sessions() as session:
+            rows = (await session.execute(query)).tuples()
+            return [
+                Reading(str(i), text, need_text_of(needs or [], quote or ""))
+                for i, text, needs, quote in rows
+            ]
+
+    async def embedding_models(self) -> set[str]:
+        query = select(distinct(Feedback.embedding_model)).where(Feedback.embedding.is_not(None))
+        async with self._sessions() as session:
+            return {m or "unknown" for m in await session.scalars(query)}
+
+    async def save_vectors(self, vectors: Mapping[str, Vector], model: str) -> None:
+        if not vectors:
+            return
+        async with self._sessions() as session, session.begin():
+            await session.execute(update(Feedback), vector_rows(vectors, model))  # bulk, by primary key
 
     async def residual(self, kinds: Collection[FeedbackKind]) -> list[Point]:
         linked = exists().where(feedback_theme.c.feedback_id == Feedback.id)

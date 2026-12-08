@@ -237,6 +237,8 @@ export function ChatWindow() {
             announcement={chat.announcement}
             composerRef={chat.composer}
             frameKey={where.kind}
+            notices={chat.notices}
+            onDismissNotice={chat.dismissNotice}
           />
           {history && (
             <ChatHistory

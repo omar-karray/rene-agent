@@ -10,24 +10,13 @@ that resolves outside them (a symlink); a test proves the internal files cannot 
 **Indexing** (`plan_index`, then `ChunkStore.write`, run by `app/console_knowledge.py`: by hand, and at API
 start-up when the sources moved): every page is cut by `chunking.py`; each chunk is compared with its row
 by the natural key `(source, lang, page_slug, anchor)`. A chunk whose `content_hash` changed (or a new one) is
-embedded in process (rule 12: no text leaves the container); one that only moved (position, URL, meta) is
-rewritten without a new vector; a row whose section is gone is deleted; the rest is untouched. One
-transaction: a failed run leaves the index as it was.
+embedded by the configured embedder (the self-hosted model server, or in process; never a cloud API, rule
+12, ADR-055); one that only moved (position, URL, meta) is rewritten without a new vector; a row whose section
+is gone is deleted; the rest is untouched. Every vector is computed before the one write transaction: a run
+whose embedder fails (the model server off) fails, and leaves the index as it was.
 
-**Search** (`KnowledgeSearch.search`): one source and one language per search (the caller decides the
-language: B2's tools). Two halves, each a top-`CANDIDATES` list:
-- cosine: the query embedded as a *query* (`embed_query`), nearest chunks by cosine distance (HNSW);
-- full text: the query's words, stemmed by the language's Postgres configuration, any of them (OR), ranked by
-  `ts_rank_cd` on the generated `tsv` (title and heading weigh more than the text).
-In `hybrid` mode the two are fused by Reciprocal Rank Fusion (`fusion.rrf`), so no score scale has to be
-tuned. **The default is `cosine` alone**, by measurement (ADR-052, `make knowledge-eval`, 2026-12-05, 19 gold
-queries): recall@5 cosine 100 %, full text 68 %, hybrid 89 %; any-word full text brings noise that pushes
-right sections out of the top 5. The other two modes stay for the eval, which re-measures them as the sources
-grow.
-
-A hit carries its id, page title, heading, an excerpt of at most `EXCERPT_CHARS` characters, its public URL
-and both halves' ranks and scores (a half not run leaves them empty). A release note's date is computed at
-search time from the demo clock (`days_ago`, rule 13).
+**Search** lives in `app/retrieval/knowledge_search.py` (`KnowledgeSearch`, ADR-059): the one service René's
+tools and the analysis's grounding stage read the index through.
 
 **State and check.** `read_state` reads and cuts the sources and compares them with the table's hashes,
 without the model: the console's Knowledge status and the start-up refresh read it. `knowledge_check`
@@ -39,31 +28,22 @@ from __future__ import annotations
 import asyncio
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal, Protocol, get_args
+from typing import Any, Protocol
 
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import Text, cast, delete, func, select, tuple_, update
-from sqlalchemy.dialects.postgresql import REGCONFIG, TSQUERY, insert
+from sqlalchemy import delete, func, select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.sql import Select
 
 from app.core.checks import CheckLine, timed
 from app.core.embeddings import Embedder, Vector
-from app.core.settings import Settings
-from app.db.models import TEXT_SEARCH_CONFIG, KnowledgeChunk
-from app.retrieval.chunking import TOP, Chunk, Lang, Page, Source, chunk_page, front_matter
-from app.retrieval.fusion import rrf
+from app.db.models import KnowledgeChunk
+from app.retrieval.chunking import Chunk, Lang, Page, Source, chunk_page, front_matter
+from app.retrieval.knowledge_search import ChunkQueries
 
 Key = tuple[str, str, str, str]  # (source, lang, page_slug, anchor): the table's unique key
-Mode = Literal["hybrid", "cosine", "fulltext"]
-MODES: tuple[Mode, ...] = get_args(Mode)
-CANDIDATES = 20  # each half's top-k before fusion: well past the 5 a tool shows
-MAX_LIMIT = 10
-EXCERPT_CHARS = 700
 
 
 class KnowledgeSourceError(Exception):
@@ -228,7 +208,7 @@ async def read_state(repo_dir: Path, store: ChunkStore) -> IndexState:
 
 
 def embed_chunks(chunks: Sequence[Chunk], embedder: Embedder) -> dict[Key, Vector]:
-    """The chunks' vectors as *documents*, in process (rule 12). CPU-bound: called through `to_thread`."""
+    """The chunks' vectors as *documents* (rule 12). Blocking: called through `to_thread`."""
     vectors = embedder.embed([c.embed_text for c in chunks])
     return {c.key: v for c, v in zip(chunks, vectors, strict=True)}
 
@@ -306,194 +286,6 @@ class SqlChunkStore:
                         indexed_at=func.now(),
                     )
                 )
-
-
-# ── Search ──────────────────────────────────────────────────────────────────────────────────────────
-
-
-@dataclass(frozen=True)
-class StoredChunk:
-    id: int
-    source: Source
-    lang: Lang
-    page_slug: str
-    page_title: str
-    anchor: str
-    heading: str
-    text: str
-    url_path: str
-    meta: Mapping[str, Any]
-
-
-class KnowledgeHit(BaseModel):
-    """One section found, best first: what B2's tools show and cite (`wiki:<id>`, `doc:<id>`)."""
-
-    model_config = ConfigDict(frozen=True)
-
-    id: int
-    source: Source
-    lang: Lang
-    page_slug: str
-    page_title: str
-    heading: str
-    anchor: str
-    excerpt: str  # at most EXCERPT_CHARS characters
-    url: str  # the public page, opened at the section's heading
-    released_on: date | None  # a release note's date: the demo clock minus its `days_ago`
-    score: float  # the fused score (RRF): only its order means something
-    cosine_rank: int | None  # rank in each half (from 1); None: not in that half's top CANDIDATES
-    text_rank: int | None
-    similarity: float | None  # 1 - cosine distance
-    text_score: float | None  # ts_rank_cd
-
-
-class ChunkQueries(Protocol):
-    async def nearest(self, vector: Vector, source: Source, lang: Lang, k: int) -> list[tuple[int, float]]:
-        """(id, cosine distance), closest first."""
-        ...
-
-    async def matching(self, query: str, source: Source, lang: Lang, k: int) -> list[tuple[int, float]]:
-        """(id, full-text rank), best first; only chunks holding at least one of the query's words."""
-        ...
-
-    async def fetch(self, ids: Sequence[int]) -> dict[int, StoredChunk]: ...
-
-
-def nearest_query(vector: Vector, source: Source, lang: Lang, k: int) -> Select[Any]:
-    distance = KnowledgeChunk.embedding.cosine_distance(vector)
-    return (
-        select(KnowledgeChunk.id, distance)
-        .where(KnowledgeChunk.source == source, KnowledgeChunk.lang == lang)
-        .order_by(distance, KnowledgeChunk.id)
-        .limit(k)
-    )
-
-
-def any_word(query: str, lang: Lang) -> Any:
-    """The query's words, stemmed and stripped of stop words by the language's configuration, joined by OR.
-
-    `plainto_tsquery` alone joins them by AND: a question in plain words (« peut-on exporter le Gantt ? »)
-    would then match only a section holding every word. Its output is rewritten `&` → `|` and cast back as is
-    (not re-parsed, so the stems are not stemmed twice). The ranking rewards sections holding more of them.
-    """
-    words = func.plainto_tsquery(cast(TEXT_SEARCH_CONFIG[lang], REGCONFIG), query)
-    return cast(func.replace(cast(words, Text), "&", "|"), TSQUERY)
-
-
-def matching_query(query: str, source: Source, lang: Lang, k: int) -> Select[Any]:
-    terms = any_word(query, lang)
-    rank = func.ts_rank_cd(KnowledgeChunk.tsv, terms)
-    return (
-        select(KnowledgeChunk.id, rank)
-        .where(
-            KnowledgeChunk.source == source, KnowledgeChunk.lang == lang, KnowledgeChunk.tsv.op("@@")(terms)
-        )
-        .order_by(rank.desc(), KnowledgeChunk.id)
-        .limit(k)
-    )
-
-
-class SqlChunkQueries:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
-
-    async def nearest(self, vector: Vector, source: Source, lang: Lang, k: int) -> list[tuple[int, float]]:
-        async with self._sessions() as session:
-            rows = (await session.execute(nearest_query(vector, source, lang, k))).tuples()
-            return [(i, float(d)) for i, d in rows]
-
-    async def matching(self, query: str, source: Source, lang: Lang, k: int) -> list[tuple[int, float]]:
-        async with self._sessions() as session:
-            rows = (await session.execute(matching_query(query, source, lang, k))).tuples()
-            return [(i, float(r)) for i, r in rows]
-
-    async def fetch(self, ids: Sequence[int]) -> dict[int, StoredChunk]:
-        c = KnowledgeChunk
-        columns = (
-            c.id,
-            c.source,
-            c.lang,
-            c.page_slug,
-            c.page_title,
-            c.anchor,
-            c.heading,
-            c.text,
-            c.url_path,
-            c.meta,
-        )
-        async with self._sessions() as session:
-            rows = (await session.execute(select(*columns).where(c.id.in_(ids)))).tuples()
-            return {row[0]: StoredChunk(*row) for row in rows}
-
-
-def excerpt(text: str, limit: int = EXCERPT_CHARS) -> str:
-    """The text, or its first words up to `limit` characters, ellipsis included."""
-    if len(text) <= limit:
-        return text
-    cut = text[: limit - 1]
-    space = cut.rfind(" ")
-    return (cut[:space] if space > limit // 2 else cut).rstrip() + "…"
-
-
-def public_url(settings: Settings, source: Source, url_path: str, fragment: str) -> str:
-    base = (settings.cadenza_wiki_url if source == "wiki" else settings.docs_site_url).rstrip("/")
-    return base + url_path + ("" if fragment == TOP else f"#{fragment}")
-
-
-def released_on(meta: Mapping[str, Any], now: datetime) -> date | None:
-    days = meta.get("days_ago")
-    return (now - timedelta(days=days)).date() if isinstance(days, int) else None
-
-
-class KnowledgeSearch:
-    def __init__(
-        self,
-        queries: ChunkQueries,
-        embedder: Callable[[], Embedder],
-        settings: Settings,
-        clock: Callable[[], datetime],
-    ) -> None:
-        self._queries = queries
-        self._embedder = embedder
-        self._settings = settings
-        self._clock = clock
-
-    async def search(
-        self, query: str, *, source: Source, lang: Lang, limit: int = 5, mode: Mode = "cosine"
-    ) -> list[KnowledgeHit]:
-        limit = max(1, min(limit, MAX_LIMIT))
-        near: list[tuple[int, float]] = []
-        words: list[tuple[int, float]] = []
-        if mode in ("hybrid", "cosine"):
-            vector = await asyncio.to_thread(self._embedder().embed_query, query)  # CPU-bound: off the loop
-            near = await self._queries.nearest(vector, source, lang, CANDIDATES)
-        if mode in ("hybrid", "fulltext"):
-            words = await self._queries.matching(query, source, lang, CANDIDATES)
-        fused = rrf({"cosine": [i for i, _ in near], "text": [i for i, _ in words]})[:limit]
-        rows = await self._queries.fetch([f.id for f in fused])
-        distance, rank = dict(near), dict(words)
-        now = self._clock()
-        return [
-            KnowledgeHit(
-                id=f.id,
-                source=row.source,
-                lang=row.lang,
-                page_slug=row.page_slug,
-                page_title=row.page_title,
-                heading=row.heading,
-                anchor=row.anchor,
-                excerpt=excerpt(row.text),
-                url=public_url(self._settings, row.source, row.url_path, str(row.meta.get("fragment", TOP))),
-                released_on=released_on(row.meta, now),
-                score=round(f.score, 6),
-                cosine_rank=f.ranks.get("cosine"),
-                text_rank=f.ranks.get("text"),
-                similarity=round(1 - distance[f.id], 4) if f.id in distance else None,
-                text_score=round(rank[f.id], 4) if f.id in rank else None,
-            )
-            for f in fused
-            if (row := rows.get(f.id)) is not None  # a row deleted by a re-index between the two queries
-        ]
 
 
 # ── Check ───────────────────────────────────────────────────────────────────────────────────────────

@@ -49,6 +49,7 @@ from app.graphs import analyze as analyze_graph
 from app.graphs import ingest as ingest_graph
 from app.graphs.calls import CallLog
 from app.graphs.recorder import StepRecorder
+from app.model_assignments import live_router
 
 logger = logging.getLogger(__name__)
 
@@ -157,17 +158,16 @@ async def _ingest_run() -> AsyncIterator[LiveRun]:
 
 @cache
 def _router() -> LLMRouter:
-    """One router per dev-server process, like the API's (the API's runtime switch does not reach it)."""
-    return LLMRouter()
+    """One router per dev-server process, like the API's (the API's replay switch does not reach it; the
+    console's choice per graph does: it is in the database)."""
+    return live_router()
 
 
 @asynccontextmanager
 async def _analyze_run() -> AsyncIterator[LiveRun]:
-    router = _router()
-    provider = router.active
-    model = router.configs[provider].model if provider != "replay" else "replay"
+    router = await _router().for_graph("analyze")  # the console's choice, pinned for this run (ADR-062)
     context = analyze_graph.analyze_context(get_settings(), router, logger.info)
-    run_id = await context.store.start_run(provider, model)
+    run_id = await context.store.start_run(router.provider, router.model_name)
 
     async def finish(stats: dict[str, Any]) -> None:
         await context.store.finish_run(run_id, stats)

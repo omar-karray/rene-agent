@@ -9,24 +9,66 @@
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ApiError, jsonBody, request } from "./api";
+import { formatKey, parseKey, type KeyType } from "./keys";
+import type { ChatChoice } from "./chat-choice";
+import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
 
 // ── Contract (api/app/assistant_routes.py) ──────────────────────────────────────────────────────────
 
 /** René's own rows: what a screen can select (api: `assistant_refs.RecordType`). */
 export type RecordType = "feedback" | "request" | "theme" | "story";
 /**
- * Every type an answer may cite (api: `assistant_refs.REF_TYPES`, ADR-054): René's rows, a backlog item in Plane
- * (`backlog:17` for CAD-17), and the types whose fetchers come with the next lanes (accounts, wiki and docs sections).
+ * Every type an answer may cite (api: `assistant_refs.REF_TYPES`, ADR-054), each named by its typed key (lib/keys.ts):
+ * René's rows, a backlog item in Plane (CAD-17), an account (ACC-05), a run (RUN-746: an analysis or a prioritization
+ * the activity lines name, ADR-072), and a section of the Cadenza wiki or of René's docs (`wiki:123`, `doc:456`), which
+ * keeps its scheme.
  */
-export type RefType = RecordType | "backlog" | "account" | "wiki" | "doc";
+export type RefType = RecordType | "backlog" | "account" | "run" | SectionType;
 export type Ref = { type: RefType; id: number };
+/** A section of the knowledge index cited by René: `wiki` (the Cadenza wiki) or `doc` (René's own docs site). */
+export type SectionType = "wiki" | "doc";
+export function isSection(ref: Ref | null): ref is Ref & { type: SectionType } {
+  return ref?.type === "wiki" || ref?.type === "doc";
+}
+/**
+ * One section of the knowledge index (`GET /knowledge/chunks/{id}`, api/app/knowledge_routes.py): what a wiki or docs
+ * chip names (its heading, its page) and opens (`url`, the public page at the section, built by the API).
+ */
+export type KnowledgeSection = {
+  id: number;
+  source: "wiki" | "docs";
+  lang: "fr" | "en";
+  page_slug: string;
+  page_title: string;
+  heading: string;
+  anchor: string;
+  text: string;
+  url_path: string;
+  url: string;
+  released_on: string | null;
+  page_sections: { id: number; heading: string }[];
+};
 export type Selection = { type: RecordType; id: number };
 export type Page = "accueil" | "insights" | "priorisation" | "stories" | "flux" | "reglages" | "etat";
 export type PageContext = { page: Page; selection?: Selection | null };
 
 export type Phase = "queued" | "thinking" | "tool" | "answering" | "checking";
 export type Status = { phase: Phase; tool?: string; step?: string };
-export type ToolSummary = { count: number; ids: Partial<Record<RefType, number[]>> };
+/**
+ * `links`: the pages the chips open, by ref key (`backlog:17` → the item in Plane), from the tool's own data. `labels`:
+ * the words beside each key on the chips (a request's title, a feedback's account), read by code from the rows, by ref
+ * key; absent in threads older than the chips (ADR-061, amended).
+ */
+export type ToolSummary = {
+  count: number;
+  ids: Partial<Record<RefType, number[]>>;
+  links?: Record<string, string>;
+  labels?: Record<string, string>;
+};
+/**
+ * `clarify`: a question code wrote, not the model (a bare number that names several objects: « FB-382 ou REQ-382 ? »);
+ * no provider, no model, its refs the candidates. Shown as code's, as a fallback is, without the fallback's warning.
+ */
 export type AnswerBody = {
   text: string;
   refs: Ref[];
@@ -34,6 +76,7 @@ export type AnswerBody = {
   model: string | null;
   seconds: number | null;
   fallback: boolean;
+  clarify?: boolean;
   at: string;
 };
 /**
@@ -53,7 +96,8 @@ export type DoneReason = "answered" | "stopped" | "failed";
 type Sequenced = { seq: number; run_id: number | null };
 export type AssistantEvent = Sequenced &
   (
-    | { type: "user"; index: number; text: string; at: string }
+    // context: the screen the message was sent from (« depuis REQ-12 »), null when none was sent
+    | { type: "user"; index: number; text: string; at: string; context?: PageContext | null }
     | ({ type: "status" } & Status)
     // auto: code fetched it before the model, for an object the PO named (the prefetch, « trouvé par René »)
     | { type: "tool_call"; id: string; name: string; args: Record<string, unknown>; auto?: boolean }
@@ -64,6 +108,7 @@ export type AssistantEvent = Sequenced &
         summary: ToolSummary;
         ms: number;
         story_id?: number;
+        proposal_id?: number; // a change René proposed (ADR-063): the chat shows its card
         error?: string;
         auto?: boolean;
       }
@@ -87,9 +132,12 @@ export const EVENT_TYPES = [
   "done",
 ] as const satisfies readonly AssistantEvent["type"][];
 
-/** What a thread shows, in order. `tool.summary` is null while the tool runs; `pending` marks a message not sent yet. */
+/**
+ * What a thread shows, in order. `tool.summary` is null while the tool runs; `pending` marks a message not sent yet;
+ * `context` the screen a message was sent from.
+ */
 export type ChatEntry =
-  | { kind: "user"; turn: number; text: string; at: string | null; pending?: boolean }
+  | { kind: "user"; turn: number; text: string; at: string | null; pending?: boolean; context?: PageContext | null }
   | {
       kind: "tool";
       turn: number;
@@ -99,6 +147,7 @@ export type ChatEntry =
       summary: ToolSummary | null;
       ms?: number;
       story_id?: number;
+      proposal_id?: number;
       error?: string;
       auto?: boolean;
     }
@@ -133,6 +182,36 @@ export type ThreadSummary = {
 };
 export const TITLE_MAX = 80; // a renamed title, once trimmed (api/app/assistant_threads.py)
 
+/** What `get_object` reads: every citable type, and a product module (its id a key, not a number). */
+export type FocusType = RefType | "module";
+export type FocusRef = { type: FocusType; id: number | string };
+/**
+ * An object of the focus, with its card: its key as René reads it (`REQ-34`; `wiki:12` for a page with no key,
+ * ADR-060), a label and a few facts read by code from a tool's data.
+ */
+export type FocusItem = FocusRef & { ref: string; label: string | null; facts: Record<string, string | number | boolean> };
+/**
+ * What the conversation is about (`GET /assistant/threads/{id}/focus`, René v2 P1, ADR-061 amended): the subject is
+ * the PO's (the object they named in a message, or chose with the chip above the composer); the working set is René's
+ * last list, kept for « les autres » and never shown. An edit sends the working set back as it was read.
+ */
+export type ThreadFocus = { primary: FocusItem | null; working_set: FocusItem[]; skill: string | null };
+export const MAX_WORKING_SET = 20; // api/app/graphs/assistant_focus.py
+
+/** What the `@` picker offers (api/app/picker_routes.py), in its tie order. */
+export type PickType = "request" | "theme" | "feedback" | "story" | "account";
+/** A row's second line, read by code: each type fills its own fields, the others are null. */
+export type RefHint = {
+  kind: RequestKind | null; // a request's
+  feedback: number | null; // a request's evidence
+  requests: number | null; // a theme's requests
+  channel: Channel | null; // a feedback's
+  status: StoryStatus | null; // a story's
+  segment: Segment | null; // an account's
+};
+/** One object the picker offers: its typed key (what picking it writes), its type, its label as the screens show it. */
+export type RefOption = { ref: string; type: PickType; label: string | null; hint: RefHint };
+
 export const assistantApi = {
   createThread: (origin: ThreadOrigin = "product") =>
     request<{ thread_id: string }>("/assistant/threads", jsonBody("POST", { origin })),
@@ -153,21 +232,43 @@ export const assistantApi = {
     throw new ApiError(response.status, detail ?? `HTTP ${response.status}`);
   },
   thread: (id: string) => request<ThreadState>(`/assistant/threads/${encodeURIComponent(id)}`),
-  /** 202 at once: the turn runs on the API; 409 while one runs or on replay. */
-  send: (id: string, text: string, context: PageContext | null) =>
+  /**
+   * 202 at once: the turn runs on the API; 409 while one runs, on replay, or when the chosen model cannot answer.
+   * `choice`: the PO's own provider and model for the chat (`chat-model.ts`); none, the console's (ADR-062, TC.14).
+   */
+  send: (id: string, text: string, context: PageContext | null, choice: ChatChoice | null = null) =>
     request<{ turn_id: number }>(
       `/assistant/threads/${encodeURIComponent(id)}/messages`,
-      jsonBody("POST", context ? { text, context } : { text }),
+      jsonBody("POST", {
+        text,
+        ...(context ? { context } : {}),
+        ...(choice ? { provider: choice.provider, ...(choice.model ? { model: choice.model } : {}) } : {}),
+      }),
     ),
   stop: (id: string) =>
     request<{ stopping: boolean }>(`/assistant/threads/${encodeURIComponent(id)}/turn`, { method: "DELETE" }),
   eventsUrl: (id: string) => `/api/assistant/threads/${encodeURIComponent(id)}/events`,
+  focus: (id: string) => request<ThreadFocus>(`/assistant/threads/${encodeURIComponent(id)}/focus`),
+  /** The next turn reads it; 422 (in French) when an object does not exist, 409 while a turn runs. */
+  setFocus: (id: string, primary: FocusRef | null, workingSet: FocusRef[]) =>
+    request<ThreadFocus>(
+      `/assistant/threads/${encodeURIComponent(id)}/focus`,
+      jsonBody("PUT", { primary, working_set: workingSet.slice(0, MAX_WORKING_SET) }),
+    ),
+  /** The `@` picker: an exact key or number first, then by words; `q` empty, the first few of each type. */
+  refs: (q: string) => request<RefOption[]>(`/assistant/refs?${new URLSearchParams({ q })}`),
+  /** A wiki or docs section René cited; 404 once a re-index removed it. */
+  section: (id: number) => request<KnowledgeSection>(`/knowledge/chunks/${id}`),
 };
 
 // ── Reducer ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** The running turn: its index (null until its `user` event), its run, its status and the answer streamed so far. */
-export type Live = { turn: number | null; runId: number | null; status: Status | null; text: string };
+/**
+ * The running turn: its index (null until its `user` event), its run, its status and the answer streamed so far. The
+ * text is a draft: code checks it once it is whole, and only the `answer` event is the message (the one the thread
+ * keeps). `retried`: code refused a first draft, this one is its correction.
+ */
+export type Live = { turn: number | null; runId: number | null; status: Status | null; text: string; retried: boolean };
 export type ChatState = { entries: ChatEntry[]; live: Live | null; lastSeq: number };
 export const EMPTY_CHAT: ChatState = { entries: [], live: null, lastSeq: 0 };
 
@@ -175,7 +276,7 @@ export const EMPTY_CHAT: ChatState = { entries: [], live: null, lastSeq: 0 };
 export type LocalAction =
   | { type: "local:load"; entries: ChatEntry[] }
   | { type: "local:attach" } // a new subscription replays the current turn: its seqs count again
-  | { type: "local:sent"; text: string }
+  | { type: "local:sent"; text: string; context: PageContext | null }
   | { type: "local:send_failed"; text: string; detail: string; retryable: boolean }
   | { type: "local:lost" }; // the stream ended without `done` (API restarted): the checkpoint will say what is left
 
@@ -193,7 +294,7 @@ function liveTurn(state: ChatState): number {
   return state.live?.turn ?? lastTurn(state.entries);
 }
 
-const IDLE: Live = { turn: null, runId: null, status: null, text: "" };
+const IDLE: Live = { turn: null, runId: null, status: null, text: "", retried: false };
 
 export function reduce(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
@@ -204,7 +305,10 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
     case "local:sent":
       return {
         ...state,
-        entries: [...state.entries, { kind: "user", turn: lastTurn(state.entries) + 1, text: action.text, at: null, pending: true }],
+        entries: [
+          ...state.entries,
+          { kind: "user", turn: lastTurn(state.entries) + 1, text: action.text, at: null, pending: true, context: action.context },
+        ],
         live: IDLE,
       };
     case "local:send_failed": {
@@ -231,7 +335,7 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
     case "user": {
       // The turn starts again from its first event: drop what the checkpoint or an earlier replay showed of it.
       const kept = state.entries.filter((e) => e.turn < action.index && !isPending(e));
-      const user: ChatEntry = { kind: "user", turn: action.index, text: action.text, at: action.at };
+      const user: ChatEntry = { kind: "user", turn: action.index, text: action.text, at: action.at, context: action.context };
       return { ...seen, entries: [...kept, user], live: { ...IDLE, turn: action.index, runId: action.run_id } };
     }
     case "status": {
@@ -244,18 +348,19 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return { ...seen, entries: [...state.entries, chip] };
     }
     case "tool_result": {
-      const { id, summary, ms, story_id, error } = action;
+      const { id, summary, ms, story_id, proposal_id, error } = action;
       const entries = state.entries.map((e) =>
-        e.kind === "tool" && e.id === id && e.turn === turn ? { ...e, summary, ms, story_id, error } : e,
+        e.kind === "tool" && e.id === id && e.turn === turn ? { ...e, summary, ms, story_id, proposal_id, error } : e,
       );
       return { ...seen, entries };
     }
     case "token":
       return { ...seen, live: { ...live, text: live.text + action.text } };
     case "reset":
-      return { ...seen, live: { ...live, text: "" } };
+      // The draft is cleared, never kept beside its correction: the PO reads one text at a time.
+      return { ...seen, live: { ...live, text: "", retried: live.retried || action.reason === "check" } };
     case "answer": {
-      const { text, refs, provider, model, seconds, fallback, at } = action;
+      const { text, refs, provider, model, seconds, fallback, clarify, at } = action;
       const answer: ChatEntry = {
         kind: "answer",
         turn,
@@ -266,9 +371,10 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
         model,
         seconds,
         fallback,
+        ...(clarify ? { clarify } : {}),
         at,
       };
-      return { ...seen, entries: [...state.entries, answer], live: { ...live, text: "", status: null } };
+      return { ...seen, entries: [...state.entries, answer], live: { ...live, text: "", status: null, retried: false } };
     }
     case "usage": {
       const { input_tokens, output_tokens, calls, context_tokens, context_window } = action;
@@ -315,7 +421,37 @@ export function refKey(ref: Ref): string {
   return `${ref.type}:${ref.id}`;
 }
 
-/** A link's scheme → its type: the reference grammar's (api: `assistant_refs.LINK_TYPE`). */
+/**
+ * Where the thread's refs open, as the tools gave it (a backlog item's page in Plane, built by the API from the one
+ * URL template it holds): every tool result's `links`, the latest first to win. Pure: the chips read it from context.
+ */
+export function refLinks(entries: readonly ChatEntry[]): ReadonlyMap<string, string> {
+  const links = new Map<string, string>();
+  for (const e of entries) {
+    if (e.kind !== "tool" || !e.summary?.links) continue;
+    for (const [key, url] of Object.entries(e.summary.links)) links.set(key, url);
+  }
+  return links;
+}
+
+/**
+ * A ref's name on a chip: its typed key (FB-382, REQ-34, CAD-17, ACC-05, RUN-746: lib/keys.ts), or `wiki:123` /
+ * `doc:456` for a section of the knowledge index, which has no key of its own.
+ */
+export function refLabel(ref: Ref): string {
+  const type = keyTypeOf(ref.type);
+  return type === null ? `${ref.type}:${ref.id}` : formatKey(type, ref.id);
+}
+
+/** A ref type's key type; null for a wiki or docs section, which has none. */
+export function keyTypeOf(type: RefType): KeyType | null {
+  return type === "wiki" || type === "doc" ? null : type;
+}
+
+/**
+ * The link schemes before typed keys (api: `assistant_refs.LINK_TYPE`, ADR-054): answers stored in threads still hold
+ * `fb:12` or `request:34`; a section is still `wiki:123` / `doc:456`.
+ */
 const LINK_TYPE: Readonly<Record<string, RefType>> = {
   fb: "feedback",
   request: "request",
@@ -323,17 +459,27 @@ const LINK_TYPE: Readonly<Record<string, RefType>> = {
   story: "story",
   backlog: "backlog",
   account: "account",
+  run: "run",
   wiki: "wiki",
   doc: "doc",
 };
-/** The only link targets an answer may hold: `fb:12`, `request:34`, `backlog:17`… */
-export const REF_HREF = new RegExp(`^(${Object.keys(LINK_TYPE).join("|")}):(\\d+)$`);
+const SCHEME_HREF = new RegExp(`^(${Object.keys(LINK_TYPE).join("|")}):(\\d+)$`);
 
-/** `[label](fb:12)` → the ref; any other target → null (the panel draws no link for it). */
+/**
+ * An answer's link target → the ref: a typed key (`[SSO SAML](REQ-12)`, a run's `[RUN-746](RUN-746)` since ADR-072),
+ * an older answer's `scheme:id` (`fb:12`), or a section (`wiki:123`); any other target → null, and the panel draws no
+ * link for it.
+ */
 export function parseRefHref(href: string | undefined): Ref | null {
-  const match = REF_HREF.exec(href ?? "");
-  if (!match) return null;
-  return { type: LINK_TYPE[match[1]], id: Number(match[2]) };
+  const key = parseKey(href);
+  if (key) return { type: key.type, id: key.id };
+  const match = SCHEME_HREF.exec(href ?? "");
+  return match ? { type: LINK_TYPE[match[1]], id: Number(match[2]) } : null;
+}
+
+/** The only link targets an answer may keep (react-markdown's URL filter): the ones `parseRefHref` reads. */
+export function isRefHref(href: string | undefined): boolean {
+  return parseRefHref(href) !== null;
 }
 
 // ── The hook ────────────────────────────────────────────────────────────────────────────────────────
@@ -345,16 +491,21 @@ export type Assistant = {
   /** The active provider can chat (replay cannot); null until the API said. */
   canChat: boolean | null;
   provider: string | null;
-  send: (text: string, context: PageContext | null) => Promise<void>;
+  /** `choice`: the PO's own model for the chat, when it can answer (`usableChoice`); null: the console's. */
+  send: (text: string, context: PageContext | null, choice?: ChatChoice | null) => Promise<void>;
+  /** The current thread's id, created first when there is none (a subject chosen before the first message). */
+  ensureThread: () => Promise<string>;
   stop: () => Promise<void>;
   /** Forgets the thread (the checkpoint stays on the API); the next message opens a new one. */
   reset: () => void;
   /** Makes another thread of the history the current one: its entries read back, its running turn followed.
-   * False when the API no longer has it. */
-  open: (threadId: string) => Promise<boolean>;
+   * False when the API no longer has it. `reload`: read the current thread back too (a turn started in it on the
+   * API, as the question workbench's conversations do). */
+  open: (threadId: string, options?: { reload?: boolean }) => Promise<boolean>;
 };
 
-function readKey(key: string): string | null {
+function readKey(key: string | null): string | null {
+  if (key === null) return null;
   try {
     return window.localStorage.getItem(key);
   } catch {
@@ -362,7 +513,8 @@ function readKey(key: string): string | null {
   }
 }
 
-function writeKey(key: string, value: string | null): void {
+function writeKey(key: string | null, value: string | null): void {
+  if (key === null) return;
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
@@ -380,9 +532,10 @@ function detailOf(e: unknown): { detail: string; retryable: boolean } {
  * One thread, kept under `storageKey` in localStorage so a reload finds it again; its running turn is followed
  * wherever the tab goes while the component that holds the hook stays mounted (the product layout). `onEvent` sees
  * every server event as received (the console bench lists them). `origin` is recorded with each thread it creates.
+ * `storageKey` null: nothing is kept, the caller shows the threads it chooses with `open` (the question workbench).
  */
 export function useAssistant(
-  storageKey: string,
+  storageKey: string | null,
   onEvent?: (event: AssistantEvent) => void,
   origin: ThreadOrigin = "product",
 ): Assistant {
@@ -461,17 +614,21 @@ export function useAssistant(
     };
   }, [storageKey, refresh, attach]);
 
+  const ensureThread = useCallback(async (): Promise<string> => {
+    if (threadId !== null) return threadId;
+    const id = (await assistantApi.createThread(origin)).thread_id;
+    writeKey(storageKey, id);
+    setThreadId(id);
+    return id;
+  }, [threadId, storageKey, origin]);
+
   const send = useCallback(
-    async (text: string, context: PageContext | null) => {
-      dispatch({ type: "local:sent", text });
+    async (text: string, context: PageContext | null, choice: ChatChoice | null = null) => {
+      dispatch({ type: "local:sent", text, context });
       let id = threadId;
       try {
-        if (id === null) {
-          id = (await assistantApi.createThread(origin)).thread_id;
-          writeKey(storageKey, id);
-          setThreadId(id);
-        }
-        await assistantApi.send(id, text, context);
+        id = await ensureThread();
+        await assistantApi.send(id, text, context, choice);
         attach(id);
       } catch (e) {
         const { detail, retryable } = detailOf(e);
@@ -487,7 +644,7 @@ export function useAssistant(
         }
       }
     },
-    [threadId, storageKey, attach, refresh, origin],
+    [threadId, ensureThread, attach, refresh],
   );
 
   const stop = useCallback(async () => {
@@ -505,8 +662,8 @@ export function useAssistant(
   }, [storageKey]);
 
   const open = useCallback(
-    async (id: string): Promise<boolean> => {
-      if (id === threadId) return true;
+    async (id: string, options?: { reload?: boolean }): Promise<boolean> => {
+      if (id === threadId && !options?.reload) return true;
       const thread = await refresh(id).catch(() => null);
       if (thread === null) return false;
       // The current turn, if any, goes on on the API: this tab only stops following it.
@@ -530,10 +687,11 @@ export function useAssistant(
       canChat: server?.canChat ?? null,
       provider: server?.provider ?? null,
       send,
+      ensureThread,
       stop,
       reset,
       open,
     }),
-    [threadId, chat, server, send, stop, reset, open],
+    [threadId, chat, server, send, ensureThread, stop, reset, open],
   );
 }

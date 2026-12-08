@@ -10,13 +10,15 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check \
+.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
         up down restart ps logs build \
-        migrate db-check embeddings-pull knowledge-index knowledge-check knowledge-eval \
+        migrate db-check embeddings-pull embeddings-reembed embeddings-parity \
+        knowledge-index knowledge-check knowledge-eval \
         plane-password \
-        test lint lint-api lint-web docs docs-build docs-lint docs-deploy \
+        test lint lint-api lint-web docs docs-build docs-lint docs-deploy method-docs \
         cadenza cadenza-build cadenza-deploy \
-        seed ingest analyze reanalyze studio e2e eval eval-report eval-match eval-baseline eval-assistant \
+        seed ingest analyze analysis analysis-read analysis-ground reanalyze studio e2e eval eval-grounding eval-report eval-match eval-baseline eval-assistant \
+        eval-analysis sweep-themes \
         demo-bake demo-reset \
         clean nuke
 
@@ -89,16 +91,24 @@ build: ## Build our images
 migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables (idempotent; run after a pull)
 	$(COMPOSE) exec copilot-api python -m app.db.migrate
 
-# The only step that downloads the model (~1.2 GB into the copilot-models volume); the API then loads it
-# from the volume only, so the demo never waits on the network. Run by `make setup`.
-embeddings-pull: ## Download the embedding model once into the copilot-models volume, then time it
+# Embeddings (ADR-055): EmbeddingGemma on the self-hosted model server by default (EMBEDDINGS_BACKEND=server),
+# in process as the fallback (EMBEDDINGS_BACKEND=local). The fallback's files are the only model download
+# (~1.2 GB into the copilot-models volume); the API then loads them from the volume only. Run by `make setup`.
+embeddings-pull: ## Download the in-process fallback's embedding model once into the copilot-models volume, then time it
 	$(COMPOSE) exec copilot-api python -m app.core.embeddings pull
+
+# After a switch of EMBEDDINGS_BACKEND (or EMBEDDINGS_MODEL): vectors of two runtimes are never mixed.
+embeddings-reembed: ## Re-embed every feedback, theme centroid and knowledge section with the configured embedder (one run)
+	$(COMPOSE) exec copilot-api python -m app.reembed
+
+embeddings-parity: ## Server vs in-process vectors on a fixed seed sample: cosine and nearest-neighbour agreement
+	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/embeddings/parity.py
 
 db-check: ## Schema at head and in sync, vector insert + nearest neighbours, checkpoint round trip, embedding timings
 	$(COMPOSE) exec copilot-api python -m app.db.check
 
 # The knowledge index (ADR-052): the Cadenza wiki (seed/docs) and the docs site pages, never docs/*.md (rule 14).
-# Incremental: only new or changed sections are embedded (in process). Also from the console's Runs page.
+# Incremental: only new or changed sections are embedded (configured embedder). Also from the console's Runs page.
 knowledge-index: ## Index the wiki and docs site sections for René's search (incremental, recorded as a run)
 	$(COMPOSE) exec copilot-api python -m app.console_knowledge index
 
@@ -126,6 +136,9 @@ storage-check: ## From inside copilot-api: health of both storage backends + a p
 connectors-check: ## From inside copilot-api: read-only round of the Plane and Mailpit clients
 	$(COMPOSE) exec copilot-api python -m app.connectors
 
+pii-check: ## From inside copilot-api: every Mistral call of the call log scanned for names, e-mails, phones, URLs (0 expected)
+	$(COMPOSE) exec copilot-api python -m app.pii_check
+
 ##@ Development
 
 test: ## Unit + graph tests, offline
@@ -142,7 +155,9 @@ lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app +
 	cd api && uv run ruff check . ../scripts ../infra ../evals && uv run ruff format --check . ../scripts ../infra ../evals
 	cd api && uv run mypy && uv run mypy ../evals/run.py && uv run mypy ../evals/stories/run.py \
 	  && uv run mypy ../evals/match.py && uv run mypy ../evals/baseline/run.py && uv run mypy ../evals/knowledge/run.py \
-	  && uv run mypy ../evals/assistant/run.py ../evals/assistant/oracles.py ../evals/assistant/scoring.py
+	  && uv run mypy ../evals/assistant/run.py ../evals/assistant/oracles.py ../evals/assistant/scoring.py \
+	    ../evals/assistant/focus.py \
+	  && uv run mypy ../evals/embeddings/parity.py && uv run mypy ../evals/analysis/themes.py
 
 lint-web: ## eslint + tsc (web)
 	cd web && pnpm lint && pnpm typecheck
@@ -151,6 +166,10 @@ lint-web: ## eslint + tsc (web)
 
 docs: ## Docs site dev server (http://localhost:4321)
 	cd docs/site && pnpm install --frozen-lockfile && pnpm dev
+
+# Generated from api/app/domain/method.py (the rules' numbers as the code reads them); `make test` fails while stale.
+method-docs: ## Write the reference page « René's method » (EN + FR) from the code's rules (offline, no stack)
+	cd api && uv run python -m app.method_docs
 
 docs-build: ## Build the static site into docs/site/dist, then run the docs lint (fails closed, as in the deploy)
 	cd docs/site && pnpm install --frozen-lockfile && pnpm run build
@@ -195,6 +214,24 @@ ingest: ## Run the ingest graph: the four channels into the feedback table (idem
 analyze: ## Run the analyze graph on the active model: extract, embed, cluster, name themes (idempotent)
 	$(COMPOSE) exec copilot-api python -m app.graphs.analyze
 
+# Analysis v2 (ADR-056), side by side with v1 until the cutover. `analysis-read` runs the reading stage alone:
+# each unread feedback into its needs, checked, embedded, saved. LIMIT=20 reads a stratified sample (channels in
+# proportion, fixed seed), IDS=806,844 only these, AGAIN=1 reads the given ids again (their needs replaced).
+# `analysis` runs the whole `analyze` graph (the console's « Run analysis »), with the same options.
+analysis-read: ## Analysis v2, reading only: make analysis-read [LIMIT=20] [IDS=806,844] [AGAIN=1]
+	$(COMPOSE) exec copilot-api python -m app.analysis.graphs.read_feedback \
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(IDS),--ids $(IDS)) $(if $(AGAIN),--again)
+
+# `analysis-ground` runs the grounding stage alone (ADR-059): each read need judged against the Cadenza wiki
+# (the knowledge index: `make knowledge-index` first). Same options: AGAIN=1 grounds the given ids again.
+analysis-ground: ## Analysis v2, grounding only: make analysis-ground [LIMIT=20] [IDS=584,592] [AGAIN=1]
+	$(COMPOSE) exec copilot-api python -m app.analysis.graphs.ground_needs \
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(IDS),--ids $(IDS)) $(if $(AGAIN),--again)
+
+analysis: ## Analysis v2, the whole run (reading, grounding, then requests and themes): make analysis [LIMIT=20] [IDS=…] [AGAIN=1]
+	$(COMPOSE) exec copilot-api python -m app.analysis.graphs.pipeline \
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(IDS),--ids $(IDS)) $(if $(AGAIN),--again)
+
 # TC.9, ADR-049: the console's « Reset analysis », same code (app/console_reset.py). Shows what it clears and keeps,
 # asks to type "reanalyze" (FORCE=1 skips the question), then clears; refused while a run is in progress.
 reanalyze: ## Clear what René derived (themes, requests, scores, stories, his Plane items), keep the feedback [SCOPE=grouping|reading] [FORCE=1]
@@ -223,10 +260,28 @@ e2e: ## Whole chain from zero, checked against the labels: make e2e STAGE=prepar
 	@test -n "$(STAGE)" || { echo "usage: make e2e STAGE=prepare|run|check|restore"; exit 2; }
 	@$(UV_SCRIPT) scripts/e2e.py $(STAGE)
 
-eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]
-	@test -n "$(PROVIDER)" || { echo "usage: make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]"; exit 2; }
+eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=40|all] [CASES=1: the multi-need cases, read then grounded]
+	@test -n "$(PROVIDER)" || { echo "usage: make eval PROVIDER=local|mistral [LIMIT=40|all] [CASES=1]"; exit 2; }
 	cd api && PYTHONPATH=. uv run python ../evals/run.py --provider $(PROVIDER) \
-	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(BATCH),--batch-size $(BATCH))
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(CASES),--cases)
+
+eval-grounding: ## Grounding retrieval on gold pairs (host, embeddings only, no LLM call): recall@k, MRR, the floor
+	cd api && PYTHONPATH=. uv run python ../evals/run.py --grounding
+
+# Analysis v2 measured on the live data, no model call (ADR-069): run in copilot-api (database, Plane at hand),
+# kept as evals/runs/analysis-themes[-sweep]-<time>.json, then rendered on the host into evals/analysis/report.md.
+define analysis_kept
+	@out=evals/runs/analysis-themes$(2)-$$(date -u +%Y%m%dT%H%M%SZ).json; \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/analysis/themes.py $(1) > $$out.part \
+	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }; \
+	  cd api && PYTHONPATH=. uv run python ../evals/analysis/themes.py report ../$$out
+endef
+
+eval-analysis: ## Analysis v2's themes against the gold (0 model calls): count, requests per theme, family and topic purity
+	$(call analysis_kept,score,)
+
+sweep-themes: ## THEME_DISTANCE swept on the stored request centroids vs the gold families (0 calls): the plateau
+	$(call analysis_kept,sweep,-sweep)
 
 eval-report: ## Re-render evals/report.md from the kept runs (extract, e2e, match, baseline, assistant): 0 model calls
 	@cd api && PYTHONPATH=. uv run python ../evals/run.py --report
@@ -250,10 +305,11 @@ eval-baseline: ## Free-agent baseline (TB.1): make eval-baseline [RUNS=3] (≤ 1
 # TU.4 lane A0: René's real chat turn on the live data, one question at a time (~2 to 4 model calls each), the
 # expected figures and objects computed by code at run time. Kept as evals/runs/assistant-<time>.json, then
 # scored on the host into evals/assistant/report.{json,md}; BASELINE=1 makes a full run the baseline.
-eval-assistant: ## René's chat, by layer: make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] (~15-20 min)
+eval-assistant: ## René's chat, by layer: make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=six] (~15-20 min)
 	@out=evals/runs/assistant-$$(date -u +%Y%m%dT%H%M%SZ).json; \
 	  $(COMPOSE) exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api python /repo/evals/assistant/run.py run \
-	    $(if $(LAYER),--layer $(LAYER)) $(if $(LIMIT),--limit $(LIMIT)) > $$out.part \
+	    $(if $(LAYER),--layer $(LAYER)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(SET),--set $(SET)) \
+    $(if $(TOOLS),--tools $(TOOLS)) > $$out.part \
 	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }; \
 	  cd api && PYTHONPATH=. uv run python ../evals/assistant/run.py report ../$$out $(if $(BASELINE),--save-baseline)
 	@$(MAKE) --no-print-directory eval-report

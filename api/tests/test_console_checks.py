@@ -166,6 +166,7 @@ def client(ran: list[str]) -> Iterator[TestClient]:
         "storage": check("storage", [CheckLine("round trip on s3", True, "ok")]),
         "database": check("database", [CheckLine("schema", True, "at head")]),
         "knowledge": check("knowledge", [CheckLine("freshness", False, "3 stale")]),
+        "privacy": check("privacy", [CheckLine("people's names", True, "0 found")]),
     }
     board = CheckBoard()
     app.dependency_overrides[get_checks] = lambda: checks
@@ -184,6 +185,7 @@ def test_a_check_answers_with_its_lines_and_is_remembered(client: TestClient) ->
         "storage": None,
         "database": None,
         "knowledge": None,
+        "privacy": None,
     }
     report = client.post("/console/checks/connectors").json()
     assert report["check"] == "connectors" and report["target"] == "connectors-check"

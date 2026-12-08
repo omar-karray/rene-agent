@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Check, ExternalLink, Plus, RotateCcw, X } from "lucide-react";
+import { ObjectKey } from "@/components/object-key";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,7 @@ import { AiChip } from "../_components/ai";
 import { ErrorNote } from "../_components/error-note";
 import { PanelLink } from "../_components/feedback-sheet";
 import { StoryChain } from "../_components/story-detail";
-import { Num } from "../_components/text";
+import { TitledKey } from "../_components/titled-key";
 import { StoryChecks } from "./story-checks";
 import { WorkingNote } from "./working-note";
 
@@ -71,7 +72,7 @@ export function StoryEditor({
       <StoryChain view={view} />
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="open-story" className="text-lg font-semibold">
-          {s.heading(view.story_id)}
+          {s.heading} <ObjectKey type="story" id={view.story_id} />
         </h2>
         <Badge variant={view.status === "rejected" ? "destructive" : view.waiting ? "outline" : "secondary"}>
           {s.statuses[view.status]}
@@ -80,7 +81,7 @@ export function StoryEditor({
           to={{ kind: "request", id: view.request_id }}
           className="rounded text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {s.request} <Num>#{view.request_id}</Num>
+          {s.request} <TitledKey type="request" id={view.request_id} />
         </PanelLink>
         {view.waiting && changed && <span className="text-xs text-warn">{s.edited}</span>}
       </div>

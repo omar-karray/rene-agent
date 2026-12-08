@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from app.analysis.views import NeedView, cited_sections
 from app.catalog_routes import get_scoring_rules
 from app.core import links
 from app.core.settings import get_settings
@@ -98,6 +99,7 @@ class FakeReader:
             2: [ThemeLink(id=7, label="Export PDF du Gantt")],
         }
         self.requests = {1: [RequestLink(id=12, title="Export PDF lisible", kind="feature")]}
+        self.needs: dict[int, list[NeedView]] = {}
 
     async def feedback(
         self, *, ids: Sequence[int] | None = None, theme: int | None = None
@@ -110,6 +112,9 @@ class FakeReader:
 
     async def requests_of(self, feedback_id: int) -> list[RequestLink]:
         return self.requests.get(feedback_id, [])
+
+    async def needs_of(self, feedback_id: int) -> list[NeedView]:
+        return self.needs.get(feedback_id, [])
 
     async def channel_counts(self) -> dict[str, int]:
         return {"email": 2, "intake": 1, "comment": 1}
@@ -186,6 +191,66 @@ def test_an_analysed_feedback_shows_its_needs_and_the_run_that_extracted_it(read
 def test_a_feedback_not_analysed_has_no_needs_and_no_provenance(reader: FakeReader) -> None:
     body = get("/feedback/5")
     assert (body["needs"], body["analysed"], body["generated_by"]) == ([], False, None)
+    assert body["reading"] is None
+
+
+def need(nid: int, position: int, kind: str, **fields: Any) -> NeedView:
+    values: dict[str, Any] = {
+        "id": nid,
+        "feedback_id": 1,
+        "position": position,
+        "kind": kind,
+        "statement": f"besoin {nid}",
+        "quotes": [f"citation {nid}"],
+        "module": "gantt",
+        "request_id": None,
+    }
+    return NeedView.model_validate(values | fields)
+
+
+def test_a_feedback_shows_each_need_with_its_grounding_and_its_requests(reader: FakeReader) -> None:
+    """Analysis v2: a bug need and a feature need backing two requests, a documented limit citing its
+    sections, a need not grounded yet; `mixed` reads the open needs only."""
+    reader.requests[1] = [
+        RequestLink(id=12, title="Export PDF lisible", kind="feature"),
+        RequestLink(id=13, title="L'export plante", kind="bug"),
+    ]
+    reader.needs[1] = [
+        need(3, 2, "feature", resolution=None),
+        need(1, 0, "feature", request_id=12, resolution="known_limit", cited=[41, 42], reason="Limite."),
+        need(2, 1, "bug", request_id=13, resolution="defect"),
+    ]
+    body = get("/feedback/1")
+
+    assert [r["id"] for r in body["requests"]] == [12, 13]
+    reading = body["reading"]
+    assert reading["mixed"] is True
+    assert [n["id"] for n in reading["needs"]] == [1, 2, 3]  # reading order
+    first = reading["needs"][0]
+    assert (first["kind"], first["resolution"], first["cited"], first["reason"]) == (
+        "feature",
+        "known_limit",
+        [41, 42],
+        "Limite.",
+    )
+    assert (first["statement"], first["quotes"], first["module"], first["request_id"]) == (
+        "besoin 1",
+        ["citation 1"],
+        "gantt",
+        12,
+    )
+    assert reading["needs"][2]["resolution"] is None
+
+
+def test_a_bug_the_documentation_answers_does_not_make_a_feedback_mixed(reader: FakeReader) -> None:
+    reader.needs[1] = [need(1, 0, "feature", resolution="new"), need(2, 1, "bug", resolution="exists")]
+    assert get("/feedback/1")["reading"]["mixed"] is False
+
+
+def test_the_cited_sections_are_read_from_the_grounding_whatever_it_holds() -> None:
+    assert cited_sections({"cited": [4, 9], "sections": [{"chunk_id": 4, "score": 0.8}]}) == [4, 9]
+    assert cited_sections({"skipped": True, "reason": "rien de proche"}) == []
+    assert cited_sections(None) == [] and cited_sections({"cited": ["4", True, 5]}) == [5]
 
 
 def test_outside_every_window_the_last_extracting_run_started_before_is_named(reader: FakeReader) -> None:

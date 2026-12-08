@@ -5,13 +5,16 @@ often as needed while models and prompts are being tried. A reset puts the pipel
 
 - scope `grouping` clears what René grouped and built: his Plane work items (the approved stories he pushed,
   `external_source = po-copilot`), the scores (his and the PO's overrides of them), the stories, the evidence,
-  the requests, the feedback ↔ theme links and the themes. His readings of each feedback (kind, urgency,
-  sentiment, quote, needs, flag) stay, and so do their vectors: the next Analysis groups them again with no
-  reading call.
-- scope `reading` also clears the readings and the vectors, so the next Analysis reads every feedback again
-  (one model call each). The vectors go with the readings because a feedback's vector is made from its text
-  **and** the need the reading found (`analyze.feedback_vectors`, ADR-032): a vector without its reading would
-  be stale, and `embed_feedback` writes a new one next to each new reading anyway.
+  the needs' links to requests (`feedback_need.request_id` set back to NULL: every need is open again), the
+  requests, the feedback ↔ theme links and the themes. His readings of each feedback (kind, urgency,
+  sentiment, quote, needs, flag) stay, and so do their vectors and each need's grounding (`resolution`,
+  `grounding`: what the documentation says of a need is a reading-side fact, ADR-059): the next Analysis
+  groups them again with no reading and no grounding call.
+- scope `reading` also clears the readings: the needs found in each feedback (`feedback_need` rows, with their
+  vectors and their grounding), the feedback columns the reading wrote, and the feedback vectors, so the next
+  Analysis reads every feedback again (one model call each) and grounds every need again. The vectors go with
+  the readings because a vector is made from what the reading found (a need's statement and quotes, ADR-057;
+  before v2 the feedback's need, ADR-032): a vector without its reading would be stale.
 
 Always kept: the feedback rows, the accounts, the run history and its model calls, the chat threads.
 
@@ -35,11 +38,13 @@ CLEARED_ALWAYS = (
     "scores",
     "stories",
     "evidence",
+    "need links",  # `feedback_need.request_id`, set back to NULL: the needs stay, open again
     "requests",
     "theme links",
     "themes",
 )
-READING = ("readings", "embeddings")  # columns of the feedback rows, cleared by scope `reading` only
+# Cleared by scope `reading` only: the needs (rows), then the columns of the feedback rows.
+READING = ("needs", "readings", "embeddings")
 KEPT_ALWAYS = ("feedback", "accounts", "runs", "model calls", "chat threads")
 
 
@@ -48,7 +53,7 @@ class ResetPlan:
     scope: Scope
     clears: tuple[str, ...]  # in deletion order
     keeps: tuple[str, ...]
-    readings: bool  # the feedback rows' readings and vectors are cleared
+    readings: bool  # the needs, and the feedback rows' readings and vectors, are cleared
 
 
 def plan(scope: Scope) -> ResetPlan:

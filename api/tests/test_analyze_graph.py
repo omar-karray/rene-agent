@@ -22,12 +22,13 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, ValidationError
 
-from app.core.embeddings import FakeEmbedder
+from app.core.embeddings import FakeEmbedder, Vector
 from app.core.llm import LLMRouter
 from app.domain.insight import FeedbackInsight
 from app.domain.requests import REQUEST_KINDS, KnownRequest, ThemeGroup, Voice
-from app.domain.vocabulary import Channel, FeedbackKind
-from app.graphs.analyze import AnalyzeContext, feedback_vectors, need_text, run_analyze
+from app.domain.vocabulary import FeedbackKind
+from app.graphs.analyze import AnalyzeContext, run_analyze
+from app.graphs.analyze_embed import Reading, feedback_vectors, need_text
 from app.graphs.analyze_extract import FeedbackItem
 from app.graphs.analyze_store import NewTheme, Point, Processed
 from app.graphs.analyze_themes import ThemeName
@@ -35,6 +36,7 @@ from app.graphs.request_match import BacklogItem, BacklogMatch, BacklogUnavailab
 from app.graphs.request_store import NewRequest, RequestSources
 from app.graphs.request_write import RequestText
 from app.seed.world import Module
+from tests.fakes import DownEmbedder
 
 pytestmark = pytest.mark.anyio
 
@@ -69,6 +71,7 @@ class Row:
     insight: FeedbackInsight | None = None
     vector: list[float] | None = None
     processed_at: datetime | None = None
+    model: str | None = None  # the runtime that made `vector`
 
 
 @dataclass
@@ -106,7 +109,21 @@ class MemoryStore:
         self.saves.append(len(rows))
         for p in rows:
             row = self.rows[p.id]
-            row.insight, row.vector, row.processed_at = p.insight, list(p.embedding), at
+            row.insight, row.processed_at = p.insight, at
+
+    async def unembedded(self) -> list[Reading]:
+        return [
+            Reading(id_, r.item.text, need_text(r.insight))
+            for id_, r in sorted(self.rows.items(), key=lambda kv: int(kv[0]))
+            if r.insight is not None and r.processed_at is not None and r.vector is None
+        ]
+
+    async def embedding_models(self) -> set[str]:
+        return {r.model or "unknown" for r in self.rows.values() if r.vector is not None}
+
+    async def save_vectors(self, vectors: Mapping[str, Vector], model: str) -> None:
+        for id_, vector in vectors.items():
+            self.rows[id_].vector, self.rows[id_].model = list(vector), model
 
     async def residual(self, kinds: Collection[FeedbackKind]) -> list[Point]:
         return [
@@ -557,6 +574,39 @@ async def test_naming_unreachable_keeps_the_insights_and_saves_no_theme() -> Non
     assert report.themes == [] and report.stopped is not None
 
 
+# ── The model server off (ADR-055) ──────────────────────────────────────────────────────────────────
+
+
+async def test_the_model_server_off_keeps_the_readings_and_the_next_run_embeds_them_first() -> None:
+    store = MemoryStore.of(*GANTT, *ANDROID, QUESTION)
+    model = ScriptedModel(names=list(TWO_NAMES))
+    report = await run_analyze(replace(context(store, model), embedder=DownEmbedder()))
+
+    assert report.stopped == "embeddings: the model server is unreachable (ConnectError)"
+    assert (report.extracted, report.embedded, report.themes) == (9, 0, [])
+    assert all(r.processed_at == NOW and r.vector is None for r in store.rows.values())  # read, not embedded
+    assert model.naming_calls == []  # no grouping without every vector
+
+    again = await run_analyze(context(store, model))
+    assert (again.pending, again.extracted, again.embedded) == (0, 0, 9)  # nothing read twice
+    assert {r.model for r in store.rows.values()} == {"fake-hashing"}
+    assert [t.label for t in store.themes] == [n["label"] for n in TWO_NAMES]
+
+
+async def test_vectors_from_another_runtime_are_never_mixed_with_new_ones() -> None:
+    store = MemoryStore.of(*GANTT)
+    await run_analyze(context(store, ScriptedModel(names=[name("Export PDF du Gantt complet")])))
+    for row in store.rows.values():
+        row.model = "google/embeddinggemma-300m"  # as if made in process, before a switch to the server
+    store.rows["5"] = Row(FeedbackItem(id="5", channel="email", text=GANTT[1]))
+
+    report = await run_analyze(context(store, ScriptedModel()))
+    assert report.stopped is not None and "make embeddings-reembed" in report.stopped
+    assert "google/embeddinggemma-300m" in report.stopped
+    assert store.rows["5"].processed_at == NOW and store.rows["5"].vector is None
+    assert report.joined == {}
+
+
 # ── Vectors ─────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -571,8 +621,7 @@ def test_the_need_is_the_requested_capabilities_else_the_quote() -> None:
 
 def test_a_feedback_vector_is_the_mean_direction_of_its_text_and_its_need() -> None:
     embedder = FakeEmbedder(dimension=64)
-    item = FeedbackItem(id="1", channel=cast(Channel, "email"), text=GANTT[0])
-    [vector] = feedback_vectors(embedder, [item], [insight()])
+    [vector] = feedback_vectors(embedder, [Reading("1", GANTT[0], need_text(insight()))])
     text, need = embedder.embed([GANTT[0], "Export PDF du Gantt complet"])
     expected = [a + b for a, b in zip(text, need, strict=True)]
     norm = sum(x * x for x in expected) ** 0.5

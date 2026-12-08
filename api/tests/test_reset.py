@@ -48,9 +48,11 @@ def test_the_preview_lists_counts_in_plan_order_and_says_what_the_next_analysis_
         "scores": 40,
         "stories": 3,
         "evidence": 250,
+        "need links": 300,
         "requests": 19,
         "theme links": 270,
         "themes": 16,
+        "needs": 380,
         "readings": 316,
         "embeddings": 316,
         "feedback": 316,
@@ -65,6 +67,7 @@ def test_the_preview_lists_counts_in_plan_order_and_says_what_the_next_analysis_
         ("scores", 40),
         ("stories", 3),
         ("evidence", 250),
+        ("need links", 300),
         ("requests", 19),
         ("theme links", 270),
         ("themes", 16),
@@ -73,7 +76,11 @@ def test_the_preview_lists_counts_in_plan_order_and_says_what_the_next_analysis_
     assert "no reading call" in grouping.next_analysis
 
     reading = preview(plan("reading"), counts, plane_error=None)
-    assert [line.what for line in reading.clears][-2:] == ["readings", "embeddings"]
+    assert [(line.what, line.count) for line in reading.clears][-3:] == [
+        ("needs", 380),
+        ("readings", 316),
+        ("embeddings", 316),
+    ]
     assert "316" in reading.next_analysis  # one call per feedback, counted by code
 
 
@@ -89,3 +96,11 @@ def test_a_plan_is_a_value() -> None:
     assert plan("grouping") == ResetPlan(
         scope="grouping", clears=CLEARED_ALWAYS, keeps=(*KEPT_ALWAYS, *READING), readings=False
     )
+
+
+def test_grouping_reopens_the_needs_and_reading_deletes_them() -> None:
+    """ADR-057: the needs are the reading's; their links to requests are the grouping's."""
+    assert "need links" in plan("grouping").clears and "needs" in plan("grouping").keeps
+    assert {"need links", "needs"} <= set(plan("reading").clears)
+    clears = plan("grouping").clears
+    assert clears.index("evidence") < clears.index("need links") < clears.index("requests")

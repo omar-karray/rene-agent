@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.backlog_snapshot import BacklogSnapshot
 from app.catalog_routes import RequestKind
+from app.changes.shown import request_title
 from app.db.models import CustomerRequest, Evidence, Feedback, Story
 from app.db.session import get_sessionmaker
 from app.domain.requests import RELATIONS, Relation, matched_ref
@@ -163,6 +164,11 @@ class BacklogIndex:
         item = self._items.get(item_id)
         return set(item.feedback) if item else set()
 
+    def feedback_via(self, item_id: str, via: Via) -> list[int]:
+        """The feedback behind a work item through one link, by id (`intake`: the ticket it arrived as)."""
+        item = self._items.get(item_id)
+        return sorted(f for f, vias in item.feedback.items() if via in vias) if item else []
+
     def requests_on(self, item_id: str) -> list[RequestOnItem]:
         item = self._items.get(item_id)
         return sorted(item.requests.values(), key=lambda r: r.id) if item else []
@@ -198,7 +204,7 @@ class SqlLinkReader:
         pushed = select(Story.request_id).where(Story.plane_issue_id.is_not(None))
         requests_q = select(
             CustomerRequest.id,
-            CustomerRequest.title,
+            request_title(),
             CustomerRequest.kind,
             CustomerRequest.plane_issue_id,
             CustomerRequest.backlog_match,

@@ -1,0 +1,197 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, Sparkles } from "lucide-react";
+import { Fragment } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { shortModel } from "@/lib/health";
+import { cn } from "@/lib/utils";
+import {
+  api,
+  type EvalScore,
+  type GraphModel,
+  type ModelChoice,
+  type ModelProvider,
+  type ModelsView,
+  type ProviderChoice,
+} from "../_lib/api";
+
+/*
+ * One model per graph (ADR-062, TC.14): a graph's model chip, violet like every model mark, with a dropdown to choose
+ * its provider and model for the next run (the environment default, the Mac mini, or one of Mistral's allowed models;
+ * a provider's « default model » follows its .env), and under it the latest kept eval score of that graph per
+ * provider and model, to choose on numbers. A provider that cannot run (Mistral without its key) is shown, disabled,
+ * with the API's reason. Read-only numbers: the evals compute them, this only reads. The same chip sits on Runs →
+ * Graphs, in the runner and on Settings → Models: one API, so they always agree.
+ */
+
+export const PROVIDER_LABEL: Record<ModelProvider, string> = { local: "Mac mini", mistral: "Mistral" };
+const DEFAULT = "default"; // the dropdown's value for « no choice here: the environment default »
+
+/** `GET /console/models`, shared by the graph cards, the runner and Settings → Models (one cache entry). */
+export function useModels() {
+  return useQuery({ queryKey: ["console", "models"], queryFn: api.models, refetchInterval: 30_000 });
+}
+
+/** A dropdown value: `mistral:` for a provider's default model, `mistral:mistral-small-2603` for another one. */
+const valueOf = (provider: ModelProvider, model: string | null) => `${provider}:${model ?? ""}`;
+
+function choiceOf(value: string): ModelChoice | null {
+  if (value === DEFAULT) return null;
+  const cut = value.indexOf(":");
+  return { provider: value.slice(0, cut) as ModelProvider, model: value.slice(cut + 1) || null };
+}
+
+/** The model a graph's next run calls: the one chosen here, else its provider's default. */
+export function graphModel(graph: GraphModel, view: ModelsView): string {
+  return graph.model ?? view.providers.find((p) => p.provider === graph.provider)?.model ?? "";
+}
+
+const percent = (value: number) => `${(value * 100).toFixed(1)} %`;
+
+function scoreTitle(s: EvalScore): string {
+  return [s.model, s.n !== null ? `n = ${s.n}` : null, s.date.slice(0, 10), s.prompt, `evals/${s.source}`]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * « reading: kind accuracy · Mac mini 95.0 % · Mistral medium-2604 96.0 % small-2603 93.5 % »; nothing for a graph no
+ * eval covers. A score names its model when its provider lists several, or has several scores (TC.14).
+ */
+export function ScoreLines({ graph, view }: { graph: GraphModel; view: ModelsView }) {
+  if (graph.metrics.length === 0) return null;
+  return (
+    <ul className="space-y-0.5 text-[11px] text-muted-foreground" aria-label={`Latest eval scores of ${graph.graph}`}>
+      {graph.metrics.map((metric) => (
+        <li key={metric} className="flex flex-wrap gap-x-2">
+          <span>{metric}</span>
+          {view.providers.map((p) => {
+            const scores = graph.scores.filter((s) => s.metric === metric && s.provider === p.provider);
+            const named = p.models.length > 1 || scores.length > 1;
+            return (
+              <span key={p.provider} className="inline-flex flex-wrap gap-x-1.5">
+                · {PROVIDER_LABEL[p.provider]}
+                {scores.length === 0
+                  ? " not measured"
+                  : scores.map((s) => (
+                      <span key={s.model ?? ""} title={scoreTitle(s)}>
+                        {named && s.model && <span className="font-mono">{modelShort(s.model, p.provider)} </span>}
+                        <span className="font-mono text-foreground tabular-nums">{percent(s.value)}</span>
+                      </span>
+                    ))}
+              </span>
+            );
+          })}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** `mistral-small-2603` → `small-2603` beside « Mistral »: the provider's name is already written. */
+function modelShort(model: string, provider: ModelProvider): string {
+  const short = shortModel(model);
+  return provider === "mistral" ? short.replace(/^mistral-/, "") : short;
+}
+
+function ProviderItems({ provider }: { provider: ProviderChoice }) {
+  const models = provider.models.length > 0 ? provider.models : [provider.model].filter(Boolean);
+  return (
+    <>
+      <DropdownMenuLabel className="pb-0 text-xs text-muted-foreground">
+        {PROVIDER_LABEL[provider.provider]}
+        {provider.refusal && <span className="block font-normal">{provider.refusal}</span>}
+      </DropdownMenuLabel>
+      {models.map((model) => {
+        const isDefault = model === provider.model;
+        return (
+          <DropdownMenuRadioItem
+            key={model}
+            value={valueOf(provider.provider, isDefault ? null : model)}
+            disabled={provider.refusal !== null}
+          >
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate font-mono text-xs">{model}</span>
+              {isDefault && <span className="text-[11px] text-muted-foreground">default model (.env)</span>}
+            </span>
+          </DropdownMenuRadioItem>
+        );
+      })}
+    </>
+  );
+}
+
+export function ModelPicker({ graph, view, className }: { graph: GraphModel; view: ModelsView; className?: string }) {
+  const queryClient = useQueryClient();
+  const change = useMutation({
+    mutationFn: (choice: ModelChoice | null) => api.setModel(graph.graph, choice),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["console", "models"] }),
+  });
+  const model = graphModel(graph, view);
+  const label = view.replay ? "replay" : `${PROVIDER_LABEL[graph.provider]} · ${shortModel(model) || "not configured"}`;
+  const defaultModel = view.providers.find((p) => p.provider === graph.provider)?.model;
+  // A row naming its provider's default model reads as « default model »: the same choice.
+  const chosen = graph.model === defaultModel ? null : graph.model;
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Model of ${graph.graph}: ${label}. Change it`}
+              title={view.replay ? "Replay is on: every graph answers from recordings" : model}
+              disabled={change.isPending}
+              className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-none font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
+            >
+              <Sparkles className="size-3 shrink-0" aria-hidden />
+              <span className="truncate">{label}</span>
+              <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-80">
+            <DropdownMenuLabel>
+              Model of <span className="font-mono">{graph.graph}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={graph.source === "default" ? DEFAULT : valueOf(graph.provider, chosen)}
+              onValueChange={(value) => change.mutate(choiceOf(value))}
+            >
+              <DropdownMenuRadioItem value={DEFAULT}>
+                <span className="flex flex-col gap-0.5">
+                  <span>Environment default ({PROVIDER_LABEL[view.default]})</span>
+                  <span className="text-[11px] text-muted-foreground">LLM_PROVIDER in .env</span>
+                </span>
+              </DropdownMenuRadioItem>
+              {view.providers.map((p) => (
+                <Fragment key={p.provider}>
+                  <DropdownMenuSeparator />
+                  <ProviderItems provider={p} />
+                </Fragment>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <p className="px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">
+              Applies to the next run; a run in progress keeps its model. Every Mistral model goes through the PII
+              masking.
+              {graph.graph === "assistant" && " The PO's own choice in the app overrides this default for them."}
+              {view.replay && " Replay is on: every graph answers from recordings until it is switched off."}
+            </p>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <span className="text-[11px] text-muted-foreground">{graph.source === "default" ? "default" : "set here"}</span>
+      </div>
+      <ScoreLines graph={graph} view={view} />
+      {change.error && <p className="text-xs text-bad">{change.error.message}</p>}
+    </div>
+  );
+}

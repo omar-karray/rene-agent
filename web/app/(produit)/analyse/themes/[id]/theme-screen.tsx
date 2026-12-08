@@ -8,6 +8,7 @@ import { useRequestDetail, useThemeDetail } from "@/lib/objects";
 import { AiBlock, AiChip } from "../../../_components/ai";
 import { useTriage } from "../../../_components/bug-triage";
 import { ChainBreadcrumb, themeChain } from "../../../_components/chain";
+import { ChangeHistory, NamedHeading } from "../../../_components/changes";
 import { useChatSelection } from "../../../_components/chat/chat-context";
 import { ErrorNote } from "../../../_components/error-note";
 import { FeedbackList, QuoteList } from "../../../_components/feedback-sheet";
@@ -62,11 +63,13 @@ export function ThemeScreen({ id }: { id: string }) {
               {t.objects.theme.tag}
             </span>
           </p>
-          {/* Named by the model (name_themes), French in both locales: its thin violet rule. */}
-          <AiBlock className="flex max-w-4xl flex-col gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{theme.label}</h1>
-            <p className="text-muted-foreground">{theme.summary}</p>
-          </AiBlock>
+          {/* Named by the model (name_themes), French in both locales: its thin violet rule. The label is the PO's
+              own once she renames it (ADR-063): plain, marked, the generated one beside it. */}
+          <NamedHeading type="theme" id={theme.id} shown={theme.label} generated={theme.generated_label}>
+            <AiBlock>
+              <p className="text-muted-foreground">{theme.summary}</p>
+            </AiBlock>
+          </NamedHeading>
           <AiChip by={theme.generated_by} showRun className="w-fit" />
         </header>
       </div>
@@ -90,7 +93,10 @@ export function ThemeScreen({ id }: { id: string }) {
             <ThemeCounts theme={theme} t={t} />
           </section>
         </div>
-        <ThemeRequest theme={theme} t={t} />
+        <div className="flex flex-col gap-6">
+          <ThemeRequest theme={theme} t={t} />
+          <ChangeHistory type="theme" id={theme.id} />
+        </div>
       </div>
 
       {theme.quotes.length > 0 && <QuoteList quotes={theme.quotes} t={t} />}

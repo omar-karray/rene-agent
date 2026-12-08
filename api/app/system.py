@@ -170,13 +170,25 @@ async def collect(
         )
 
     async def embeddings() -> Component:
-        size = await asyncio.to_thread(cached_model_bytes, s.embeddings_cache_dir)
+        """The configured runtime (ADR-055): the model server serving the embedding model, or the model's
+        files in the volume for the in-process fallback."""
         base = COMPONENTS["embeddings"]
+        if s.embeddings_backend == "server":
+            h = await llm.server_health(s.embeddings_model)
+            status: Status = "ok" if h.status == "ok" else "down" if h.status == "unreachable" else "degraded"
+            details = {"backend": "model server", "model": h.model, "dimension": str(EMBEDDING_DIM)}
+            details["health"] = h.status if not h.detail else f"{h.status}: {h.detail}"
+            return base.model_copy(update={"status": status, "latency_ms": h.latency_ms, "details": details})
+        size = await asyncio.to_thread(cached_model_bytes, s.embeddings_cache_dir)
         if not size:
             return base.model_copy(
                 update={
                     "status": "down",
-                    "details": {"model": EMBEDDING_MODEL, "fix": "make embeddings-pull"},
+                    "details": {
+                        "backend": "in process",
+                        "model": EMBEDDING_MODEL,
+                        "fix": "make embeddings-pull",
+                    },
                 }
             )
         loaded = get_embedder.cache_info().currsize > 0
@@ -184,6 +196,7 @@ async def collect(
             update={
                 "status": "ok",
                 "details": {
+                    "backend": "in process",
                     "model": EMBEDDING_MODEL,
                     "dimension": str(EMBEDDING_DIM),
                     "files": f"{size / 1e9:.1f} GB in the volume",
@@ -341,7 +354,12 @@ COMPONENTS: dict[str, Component] = {
             source="seed/site",
             deploy="make cadenza-deploy",
         ),
-        _c("embeddings", "Embeddings", "ai", "In-process fastembed, 768-d vectors, never a cloud API"),
+        _c(
+            "embeddings",
+            "Embeddings",
+            "ai",
+            "EmbeddingGemma 768-d, on the self-hosted model server (or in process), never a cloud API",
+        ),
         _c("llm-local", "Mac mini · LM Studio", "ai", "Self-hosted model (OpenAI-compatible API)"),
         _c("llm-mistral", "Mistral API", "ai", "Cloud model, behind PII redaction"),
         _c("llm-replay", "Replay", "ai", "Recorded LLM answers: offline demo fallback"),

@@ -12,6 +12,8 @@ import { layoutOf } from "./graph-layouts";
 import { LiveGraph } from "./live-graph-view";
 import { callTotals, isCall, liveState, nodeStarts, pace, runModel, type CallEvent, type Starts } from "./live-run";
 import { activity, clock, countsText, grouped, itemVerb, left } from "./run-format";
+import { ObjectKey } from "@/components/object-key";
+import { formatKey } from "@/lib/keys";
 
 /*
  * René at work (TC.10): the run the runner follows, the way a terminal shows a long job. A header line (who, which
@@ -181,7 +183,8 @@ function LogLine({ event, open, onOpen }: { event: TraceEvent; open: boolean; on
     case "run":
       return (
         <div className="text-muted-foreground">
-          {at}run #{event.run_id} {event.graph}
+          {at}
+          {formatKey("run", event.run_id)} {event.graph}
           {event.model ? ` · ${event.model}` : ""}
         </div>
       );
@@ -352,7 +355,7 @@ export function LiveRun({
         <section aria-label={`Call #${seq}`} className="space-y-2">
           <div className="flex items-center gap-2 text-xs">
             <span className="font-medium">
-              Call <span className="font-mono">#{seq}</span> of run <span className="font-mono">#{runId}</span>, as sent and as answered
+              Call <span className="font-mono">#{seq}</span> of <ObjectKey type="run" id={runId} />, as sent and as answered
             </span>
             <Button size="sm" variant="ghost" className="ml-auto h-6 px-2 text-xs" onClick={() => setOpened(null)}>
               Close

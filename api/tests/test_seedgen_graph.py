@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
+from app.core.instruction import EMAIL
 from app.seed.scenario import default_seed_dir
-from app.seedgen.batch import Batch, list_batches
+from app.seedgen.batch import Batch, list_batches, read_batch
 from app.seedgen.canon import Canon
 from app.seedgen.graph import GRAPH, frozen_texts, generate, prepare
-from app.seedgen.guard import EMAIL
 from app.seedgen.plan import GenerateSettings, plan_slots
 from tests.seedgen_fakes import FictionModel, fiction_client
 
@@ -82,7 +82,7 @@ async def test_a_batch_is_written_with_labels_derived_by_code(canon: Canon, tmp_
 
     assert [b.batch for b in list_batches(tmp_path)] == [batch.batch]
     assert len(batch.items) == 8 and batch.dropped == []
-    assert batch.prompts == {"seedgen_companies": "1", "seedgen_draft": "3"}
+    assert batch.prompts == {"seedgen_companies": "2", "seedgen_draft": "4"}
     assert batch.usage.calls == 9 and batch.usage.input_tokens == 9000  # 1 companies + 8 drafts, as reported
     assert (batch.provider, batch.model) == ("mistral", "mistral-medium-2604")
     for item in batch.items:
@@ -157,3 +157,26 @@ async def test_a_new_batch_never_repeats_an_earlier_one(canon: Canon, tmp_path: 
     )
     assert "brumelis 1" in context.taken_names and "brumelis1.test" in context.taken_domains
     assert all(context.known_texts.closest(i.body) == 1.0 for i in first.items)
+
+
+async def test_the_po_s_instruction_reaches_every_call_delimited_and_the_batch_records_it(
+    canon: Canon, tmp_path: Path
+) -> None:
+    instruction = "des retours qui mélangent plusieurs demandes dans un même message"
+    settings = GenerateSettings(count=4, seed=7, new_company_share=0.5, instruction=instruction)
+    model = FictionModel()
+    batch = await _run(canon, tmp_path, settings, model)
+
+    assert len(model.sent) == 5  # the companies call, then one draft per item
+    for system, user in model.sent:
+        assert instruction not in str(system.content)  # never among the instructions: data for the model
+        assert f"<consigne_po>\n{instruction}\n</consigne_po>" in str(user.content)
+    assert batch.settings.instruction == instruction  # the batch says how it was made
+    assert read_batch(tmp_path, batch.batch).settings.instruction == instruction
+
+
+async def test_without_an_instruction_the_block_says_none(canon: Canon, tmp_path: Path) -> None:
+    model = FictionModel()
+    batch = await _run(canon, tmp_path, GenerateSettings(count=2, seed=1, new_company_share=0.0), model)
+    assert all("<consigne_po>\naucune\n</consigne_po>" in str(user.content) for _, user in model.sent)
+    assert batch.settings.instruction is None

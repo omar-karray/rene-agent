@@ -279,6 +279,7 @@ async def test_a_run_scores_ranks_and_explains_every_feature_with_its_evidence()
         "rice": 2.0,
         "moscow": "should",
         "proposed": "should",
+        "effort": 5.0,  # its points, so the activity line can say what the run committed of the capacity
     }
     assert stats["excluded"] == {"android": "bug_triage"} and stats["explained"] == 3
     assert [s["node"] for s in stats["steps"]] == [

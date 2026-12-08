@@ -19,25 +19,28 @@ from app.core.embeddings import FakeEmbedder, Vector
 from app.core.settings import Settings
 from app.retrieval.chunking import Chunk, Lang, Page, Source, chunk_page
 from app.retrieval.knowledge import (
-    EXCERPT_CHARS,
     SOURCES,
     IndexPlan,
     Key,
-    KnowledgeSearch,
     KnowledgeSourceError,
     Stored,
-    StoredChunk,
     _row,
     build_chunks,
     discover,
+    plan_index,
+    read_pages,
+    upsert,
+)
+from app.retrieval.knowledge_search import (
+    EXCERPT_CHARS,
+    RENE_LEAVES_OUT,
+    KnowledgeSearch,
+    StoredChunk,
     excerpt,
     matching_query,
     nearest_query,
-    plan_index,
     public_url,
-    read_pages,
     released_on,
-    upsert,
 )
 
 REPO = Path(__file__).resolve().parents[2]
@@ -294,21 +297,29 @@ class FakeChunkQueries:
     def __init__(self, store: FakeChunkStore) -> None:
         self.store = store
 
-    def _rows(self, source: Source, lang: Lang) -> list[dict[str, Any]]:
-        return [r for r in self.store.rows.values() if r["source"] == source and r["lang"] == lang]
+    def _rows(self, source: Source, lang: Lang, leave_out: Sequence[str] = ()) -> list[dict[str, Any]]:
+        return [
+            r
+            for r in self.store.rows.values()
+            if r["source"] == source and r["lang"] == lang and not r["page_slug"].startswith(tuple(leave_out))
+        ]
 
-    async def nearest(self, vector: Vector, source: Source, lang: Lang, k: int) -> list[tuple[int, float]]:
+    async def nearest(
+        self, vector: Vector, source: Source, lang: Lang, k: int, *, leave_out: Sequence[str] = ()
+    ) -> list[tuple[int, float]]:
         scored = [
             (r["id"], 1 - sum(a * b for a, b in zip(r["embedding"], vector, strict=True)))
-            for r in self._rows(source, lang)
+            for r in self._rows(source, lang, leave_out)
         ]
         return sorted(scored, key=lambda s: (s[1], s[0]))[:k]
 
-    async def matching(self, query: str, source: Source, lang: Lang, k: int) -> list[tuple[int, float]]:
+    async def matching(
+        self, query: str, source: Source, lang: Lang, k: int, *, leave_out: Sequence[str] = ()
+    ) -> list[tuple[int, float]]:
         terms = set(re.findall(r"\w{3,}", query.lower()))
         scored = [
             (r["id"], float(len(terms & set(re.findall(r"\w+", f"{r['heading']} {r['text']}".lower())))))
-            for r in self._rows(source, lang)
+            for r in self._rows(source, lang, leave_out)
         ]
         return sorted([s for s in scored if s[1] > 0], key=lambda s: (-s[1], s[0]))[:k]
 
@@ -328,6 +339,10 @@ class FakeChunkQueries:
         return {
             r["id"]: StoredChunk(*(r[n] for n in names)) for r in self.store.rows.values() if r["id"] in ids
         }
+
+    async def page(self, source: Source, lang: Lang, page_slug: str) -> list[tuple[int, str]]:
+        rows = [r for r in self._rows(source, lang) if r["page_slug"] == page_slug]
+        return [(r["id"], r["heading"]) for r in sorted(rows, key=lambda r: (r["position"], r["id"]))]
 
 
 async def indexed(repo: Path) -> FakeChunkStore:
@@ -395,6 +410,47 @@ async def test_the_limit_is_kept_between_one_and_ten(repo: Path) -> None:
     search = searcher(await indexed(repo))
     assert len(await search.search("Gantt", source="wiki", lang="fr", limit=0)) == 1
     assert len(await search.search("Gantt", source="wiki", lang="fr", limit=99)) <= 10
+
+
+# ── René leaves the docs' legacy pages out (v1 history) ─────────────────────────────────────────────
+
+
+def with_legacy(root: Path) -> Path:
+    """The repository, plus the same docs page kept under `legacy/`, as the site keeps v1's pages."""
+    make_repo(root)
+    legacy = ASSISTANT.replace("The window", "La fenêtre").replace("title: ", "title: Ancien ", 1)
+    write(root, {"docs/site/src/content/docs/fr/legacy/product/assistant.mdx": legacy})
+    return root
+
+
+@pytest.mark.anyio
+async def test_renes_search_leaves_the_legacy_docs_out_and_the_others_keep_them(tmp_path: Path) -> None:
+    store = await indexed(with_legacy(tmp_path))
+    every = await searcher(store).search("window fenêtre pill", source="docs", lang="fr", limit=10)
+    assert any(h.page_slug.startswith("legacy/") for h in every)  # the console, the knowledge eval
+    rene = KnowledgeSearch(FakeChunkQueries(store), FakeEmbedder, SETTINGS, lambda: NOW, RENE_LEAVES_OUT)
+    for mode in ("cosine", "hybrid", "fulltext"):
+        hits = await rene.search("window fenêtre pill", source="docs", lang="fr", limit=10, mode=mode)
+        assert hits and not any(h.page_slug.startswith("legacy/") for h in hits), mode
+        assert {h.url_path for h in hits} == {"/fr/product/assistant/"}
+    assert await rene.search("Gantt", source="wiki", lang="fr")  # the wiki has no legacy part: untouched
+    legacy = next(h for h in every if h.page_slug.startswith("legacy/"))
+    assert (await rene.section(legacy.id)) is not None  # a key already known still opens
+
+
+def test_renes_index_leaves_out_the_docs_legacy_prefix_only() -> None:
+    assert RENE_LEAVES_OUT == {"docs": ("legacy/",)}
+
+
+def test_the_left_out_prefixes_are_conditions_of_both_halves() -> None:
+    for statement in (
+        nearest_query([0.0] * 3, "docs", "fr", 20, leave_out=("legacy/",)),
+        matching_query("Gantt", "docs", "fr", 20, leave_out=("legacy/",)),
+    ):
+        compiled = statement.compile(dialect=postgresql.dialect())
+        assert "knowledge_chunk.page_slug NOT LIKE %(page_slug_1)s" in str(compiled), str(compiled)
+        assert compiled.params["page_slug_1"] == "legacy/%"
+    assert "page_slug" not in sql(nearest_query([0.0] * 3, "docs", "fr", 20))
 
 
 # ── The SQL, compiled for Postgres ──────────────────────────────────────────────────────────────────

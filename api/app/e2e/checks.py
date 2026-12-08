@@ -65,12 +65,21 @@ class Verdict:
 # ── Scorers (also read by the eval report) ──────────────────────────────────────────────────────────
 
 
+def kind_right(f: FeedbackFact, label: Label) -> bool:
+    """The labelled kind is the feedback's own, or (v2, plan §13) among its open needs' kinds; a labelled
+    `ux` is a feature need since needs fold irritations into features."""
+    wanted = label.kind
+    return (
+        wanted == f.kind or wanted in f.need_kinds or (wanted == "ux" and "feature_request" in f.need_kinds)
+    )
+
+
 def kind_accuracy(feedback: Iterable[FeedbackFact], labels: Mapping[str, Label]) -> float | None:
-    """Share of processed, labelled feedback whose extracted kind is the labelled one."""
+    """Share of processed, labelled feedback whose extracted kind is the labelled one (`kind_right`)."""
     judged = [f for f in feedback if f.processed and f.dataset_id in labels]
     if not judged:
         return None
-    return sum(1 for f in judged if f.kind == labels[f.dataset_id or ""].kind) / len(judged)
+    return sum(1 for f in judged if kind_right(f, labels[f.dataset_id or ""])) / len(judged)
 
 
 def theme_scores(
@@ -270,8 +279,8 @@ def judge(facts: Facts, labels: Mapping[str, Label]) -> Verdict:
     db_id = {f.dataset_id: f.id for f in facts.feedback if f.dataset_id}
     _ingest(v, facts, labels)
     _analyze(v, facts, labels)
-    scores = _themes(v, facts, label_of)
-    _requests(v, facts, label_of, scores, db_id, labels)
+    _themes(v, facts, label_of)
+    _requests(v, facts, label_of, db_id, labels)
     _prioritize(v, facts, db_id)
     _story(v, facts)
     _runs(v, facts)
@@ -375,35 +384,54 @@ def _themes(v: Verdict, facts: Facts, label_of: Mapping[int, Label]) -> dict[str
     return scores
 
 
-def _by_theme(
-    by_theme: Mapping[tuple[int, str], RequestFact], theme_id: int | None, kind: str
+def best_request(
+    requests: Iterable[RequestFact], label_of: Mapping[int, Label], topic: str, kind: str | None = None
 ) -> RequestFact | None:
-    """The theme's request of this kind (TU.8: a theme holds at most one feature and one bug request)."""
-    return None if theme_id is None else by_theme.get((theme_id, kind))
+    """The request (of `kind`, when given) whose evidence holds most feedback labelled `topic`, the lowest
+    id on a tie; None when no request holds any. Judged at request level (analysis v2: a theme may hold many
+    requests of each kind, a feedback back several)."""
+    best: tuple[int, int, RequestFact] | None = None
+    for r in requests:
+        if kind is not None and r.kind != kind:
+            continue
+        n = sum(1 for f in r.evidence if f in label_of and label_of[f].theme == topic)
+        if n and (best is None or (n, -r.id) > best[:2]):
+            best = (n, -r.id, r)
+    return None if best is None else best[2]
 
 
-def _request_of(facts: Facts, feedback_id: int | None) -> RequestFact | None:
-    return next((r for r in facts.requests if feedback_id in r.evidence), None)
+def requests_of(facts: Facts, feedback_id: int | None, kind: str | None = None) -> list[RequestFact]:
+    """The requests a feedback backs (v2: one per need it has placed), by id; of `kind` when given."""
+    found = [r for r in facts.requests if feedback_id in r.evidence and kind in (None, r.kind)]
+    return sorted(found, key=lambda r: r.id)
+
+
+def _request_of(facts: Facts, feedback_id: int | None, kind: str | None = None) -> RequestFact | None:
+    return next(iter(requests_of(facts, feedback_id, kind)), None)
+
+
+def evidence_kind_of(request: RequestFact, feedback: FeedbackFact) -> str | None:
+    """A feedback's kind as evidence of this request (`needs.evidence_kind`, collected by `stack.collect`);
+    facts kept before v2 hold none: the feedback's own."""
+    return request.kinds.get(feedback.id, feedback.kind)
 
 
 def _requests(
     v: Verdict,
     facts: Facts,
     label_of: Mapping[int, Label],
-    scores: Mapping[str, ThemeScore],
     db_id: Mapping[str, int],
     labels: Mapping[str, Label],
 ) -> None:
-    by_theme = {(r.theme_id, r.kind): r for r in facts.requests if r.theme_id is not None}
-    android = _by_theme(by_theme, scores["android_push"].theme_id, "bug")
+    android = best_request(facts.requests, label_of, "android_push")  # whichever kind holds most of it
     v.add(
         "requests",
-        "the Android theme is a bug request (signal #9)",
+        "the Android reports are a bug request (signal #9)",
         "hard",
         android is not None and android.kind == "bug",
-        f"{android.kind if android else 'no request'}",
+        "no request" if android is None else f"request {android.id}, {android.kind}",
     )
-    slack = _by_theme(by_theme, scores["slack_duplicates"].theme_id, "feature")
+    slack = best_request(facts.requests, label_of, "slack_duplicates", "feature")
     v.add(
         "requests",
         "Slack duplicates matches its backlog item (signal #5)",
@@ -411,7 +439,7 @@ def _requests(
         slack is not None and slack.matched == "BL-06",
         f"matched {slack.matched if slack else 'no request'}",
     )
-    teams = _request_of(facts, db_id.get(SALES_PRESSURE))
+    teams = _request_of(facts, db_id.get(SALES_PRESSURE), "feature")
     v.add(
         "requests",
         "the Teams e-mail is a need of its own (signal #8)",
@@ -492,13 +520,14 @@ def _prioritize(v: Verdict, facts: Facts, db_id: Mapping[str, int]) -> None:
         f"ranked bugs: {ranked_bugs}",
     )
     injected = db_id.get(INJECTION)
-    request = _request_of(facts, injected)
+    request = _request_of(facts, injected, "feature")
     item = _ranked_of(facts, request)
     by_id = {f.id: f for f in facts.feedback}
     scorable = [
         by_id[i]
-        for i in (request.evidence if request else [])
-        if by_id[i].kind in SCORABLE_KINDS
+        for r in ([request] if request else [])
+        for i in r.evidence
+        if evidence_kind_of(r, by_id[i]) in SCORABLE_KINDS  # its kind in this request (v2)
         and not by_id[i].suspicious
         and by_id[i].account_id
         and by_id[i].segment
@@ -513,7 +542,7 @@ def _prioritize(v: Verdict, facts: Facts, db_id: Mapping[str, int]) -> None:
         else f"request {item.request_id}: excluded {item.suspicious_excluded}, read {item.items}"
         f" of {len(scorable)} scorable",
     )
-    teams = _ranked_of(facts, _request_of(facts, db_id.get(SALES_PRESSURE)))
+    teams = _ranked_of(facts, _request_of(facts, db_id.get(SALES_PRESSURE), "feature"))
     v.add(
         "prioritize",
         "the Teams request carries single-account pressure (signal #8)",

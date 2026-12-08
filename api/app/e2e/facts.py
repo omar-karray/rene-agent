@@ -24,6 +24,8 @@ class FeedbackFact(_Fact):
     suspicious: bool
     processed: bool
     under: str | None = None  # a comment: the backlog id (`BL-02`) of the work item it sits under (TR.2)
+    # v2: the kinds of its open needs, in the feedback vocabulary (`needs.open_kinds`); [] before v2
+    need_kinds: list[str] = []
 
 
 class ThemeFact(_Fact):
@@ -43,6 +45,9 @@ class RequestFact(_Fact):
     matched: str | None  # the dataset id of the backlog item it matched (`BL-07`), None: a new need
     shortlist: list[str] = []  # the backlog items the judge was shown (dataset ids), best first
     hinted: list[str] = []  # those shown with a parent hint: some of its comments sit under them (TR.2)
+    # v2: each evidence feedback's kind in this request (`needs.evidence_kind`); a feedback left out reads
+    # its own kind (facts kept before v2)
+    kinds: dict[int, str] = {}
 
 
 class DraftFact(_Fact):

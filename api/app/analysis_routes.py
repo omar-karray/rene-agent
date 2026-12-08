@@ -1,4 +1,8 @@
-"""Analysis endpoints (T4.5, with TT.8's live trace): start the `analyze` graph, follow a run as it happens.
+"""Analysis endpoints (T4.5, with TT.8's live trace): start the `analyze` run, follow it as it happens.
+
+The run is analysis v2 (ADR-057, `app/analysis/graphs/pipeline.py`): the reading stage, the grounding, then
+the requests and themes stages (ADR-059, ADR-069). v1 (`app/graphs/analyze.py`) stays `make analyze` until
+the cutover.
 
 - `POST /analysis/run` starts a run in the background and answers at once (202) with its id: a full run is
   minutes of model calls, longer than any HTTP request should wait. One analysis at a time per process
@@ -24,6 +28,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
+from app.analysis.context import AnalysisContext, live_context
+from app.analysis.graphs import pipeline
+from app.analysis.graphs.runner import run_analysis
 from app.core.settings import Settings, get_settings
 from app.graph_runs import (
     GraphRunner,
@@ -34,7 +41,6 @@ from app.graph_runs import (
     get_reset_runner,
     get_trace_hub,
 )
-from app.graphs.analyze import AnalyzeContext, analyze_context, run_analyze
 from app.graphs.trace import TraceHub
 from app.llm_routes import Router
 
@@ -43,9 +49,9 @@ router = APIRouter(tags=["analysis"])
 
 def get_context_factory(
     settings: Annotated[Settings, Depends(get_settings)],
-) -> Callable[..., AnalyzeContext]:
+) -> Callable[..., AnalysisContext]:
     """The live dependencies (the tests override this with fakes)."""
-    return lambda llm: analyze_context(settings, llm, log_call=lambda line: None)
+    return lambda llm: live_context(settings, llm, log_call=lambda line: None)
 
 
 Hub = Annotated[TraceHub, Depends(get_trace_hub)]
@@ -58,7 +64,7 @@ async def analysis_run(
     runner: Annotated[GraphRunner, Depends(get_analysis_runner)],
     prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
     reset: Annotated[GraphRunner, Depends(get_reset_runner)],
-    make_context: Annotated[Callable[..., AnalyzeContext], Depends(get_context_factory)],
+    make_context: Annotated[Callable[..., AnalysisContext], Depends(get_context_factory)],
 ) -> Started:
     """Starts `analyze` on the active provider; follow it at `GET /runs/{run_id}/trace`."""
     if runner.busy:
@@ -69,7 +75,9 @@ async def analysis_run(
         raise HTTPException(status_code=409, detail="a reset is running: analyze once it is done")
     context = make_context(llm)
     return Started(
-        run_id=await runner.launch(lambda on_started: run_analyze(context, trace=hub, on_started=on_started))
+        run_id=await runner.launch(
+            lambda on_started: run_analysis(context, pipeline.GRAPH, trace=hub, on_started=on_started)
+        )
     )
 
 

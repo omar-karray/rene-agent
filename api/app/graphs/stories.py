@@ -468,16 +468,14 @@ async def _invoke(
     thread_id: str,
     watchers: Sequence[BaseCallbackHandler] = (),
 ) -> StoryOutcome:
-    router = context.router
-    provider = router.active
-    model = router.configs[provider].model if provider != "replay" else "replay"
-    run_id = await context.store.start_run(provider, model)
+    llm = await context.router.for_graph("stories")  # the console's choice, pinned for this run (ADR-062)
+    run_id = await context.store.start_run(llm.provider, llm.model_name)
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder, *watchers]
     if context.calls is not None:
         callbacks.append(CallLog(run_id, context.calls))
     config: RunnableConfig = {"configurable": {"thread_id": thread_id}, "callbacks": callbacks}
-    ctx = replace(context, run_id=run_id)
+    ctx = replace(context, router=llm, run_id=run_id)
     started = time.perf_counter()
 
     def steps() -> list[dict[str, object]]:

@@ -3,10 +3,10 @@
 
 At the end of an Analysis and of a Prioritize run, the graph stores a compact **outcome** in the run's stats
 (`stats["outcome"]`, `graphs/outcome.py` gathers the facts): for Analysis, the state the data is in after the
-run (themes, requests by kind, bug requests by severity, feedback read and feedback in no theme); for
-Prioritize, the run's own ranking (the agent's, before any PO override: the top ten as titles and RICE). Both
-add what the run cost: model calls, retries (a first answer refused and asked again), items that still failed
-after the retry, seconds.
+run (themes, requests by kind, bug requests by severity, feedback read, and feedback with an open need in no
+theme: analysis v2, `domain/needs.is_open`); for Prioritize, the run's own ranking (the agent's, before any PO
+override: the top ten as titles and RICE). Both add what the run cost: model calls, retries (a first answer
+refused and asked again), items that still failed after the retry, seconds.
 
 The console compares the latest run of each graph with the one before (`compare`). Ids change across resets
 (a theme or a request rebuilt is a new row), so the ranking is matched by **title text** (`title_key`): two
@@ -41,7 +41,7 @@ class AnalysisOutcome(BaseModel):
     requests: dict[str, int]  # by kind: feature, bug
     bugs_by_severity: dict[str, int]  # bug requests by triage severity (S1..S3), at the demo clock
     read: int  # feedback the model has read (`processed_at` set)
-    unthemed: int  # feedback read and held by no theme
+    unthemed: int  # feedback with an open need (to build or fix, or not grounded) held by no theme (v2)
     cost: RunCost
 
 

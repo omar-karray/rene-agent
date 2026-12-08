@@ -140,25 +140,43 @@ def test_env_value_reads_one_key() -> None:
     assert ds.env_value(text, "MISSING") is None
 
 
-def test_reset_puts_the_model_and_the_storage_back_to_the_env_defaults() -> None:
-    """Rule 13: a Réglages switch (replay, local storage) never survives a reset."""
+def test_reset_puts_replay_and_the_storage_back_to_the_env_defaults() -> None:
+    """Rule 13: a Réglages switch (replay, local storage) never survives a reset. The model per graph is data
+    (`model_assignment`), restored with the tables (ADR-062)."""
     assert ds.default_switches("LLM_PROVIDER=local\nSTORAGE_BACKEND=local\n") == [
-        ("/api/llm/active", {"provider": "local"}),
+        ("/api/llm/replay", {"on": False}),
         ("/api/storage/active", {"backend": "local"}),
     ]
     assert ds.default_switches("") == [  # the API's own defaults
-        ("/api/llm/active", {"provider": "local"}),
+        ("/api/llm/replay", {"on": False}),
         ("/api/storage/active", {"backend": "s3"}),
     ]
+    assert ds.default_switches("LLM_PROVIDER=replay\n")[0] == ("/api/llm/replay", {"on": True})
 
 
-def test_only_young_unfinished_runs_block() -> None:
+def test_only_unfinished_runs_holding_their_lock_block() -> None:
+    """ADR-056: alive is the run's lock, not its age; a long run still blocks, a killed one never does."""
     runs = [
-        {"id": 37, "graph": "prioritize", "age_s": 40},
-        {"id": 12, "graph": "analyze", "age_s": ds.STALE_RUN_S + 1},  # crashed long ago, never finished
+        {"id": 37, "graph": "prioritize", "age_s": 40, "live": True},
+        {"id": 12, "graph": "analyze", "age_s": 30, "live": False},  # its process was killed a moment ago
+        {"id": 40, "graph": "analyze", "age_s": 7200, "live": True},  # two hours in, still going
     ]
-    assert ds.blocking_runs(runs) == ["run 37 (prioritize, started 40 s ago)"]
+    assert ds.blocking_runs(runs) == [
+        "run 37 (prioritize, started 40 s ago)",
+        "run 40 (analyze, started 7200 s ago)",
+    ]
     assert ds.blocking_runs([]) == []
+
+
+def test_a_bake_refuses_vectors_missing_or_from_two_runtimes() -> None:
+    """ADR-055: a state the model server left half-embedded, or mixed, would be restored as it is."""
+    one = {"unembedded": 0, "runtimes": ["text-embedding-embeddinggemma-300m"]}
+    assert ds.vector_problem(one) is None
+    assert ds.vector_problem({"unembedded": 0, "runtimes": []}) is None  # nothing analysed yet
+    missing = ds.vector_problem(one | {"unembedded": 9})
+    assert missing is not None and missing.startswith("9 feedback or needs read without a vector")
+    mixed = ds.vector_problem(one | {"runtimes": ["google/embeddinggemma-300m", "text-embedding-x"]})
+    assert mixed is not None and "2 runtimes" in mixed and "make embeddings-reembed" in mixed
 
 
 def test_count_problems_name_what_moved() -> None:

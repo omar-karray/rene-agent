@@ -97,6 +97,9 @@ export function activity(graph: string | null, end: "done" | "error" | null): st
 /** The verb of a step that works through items (`ITEM_STEPS`, lib/run-trace.ts): « reading 75 / 486 ». */
 const ITEM_VERBS: Record<string, string> = {
   read_feedback: "reading",
+  retrieve_sections: "grounding",
+  write_requests: "writing",
+  name_themes: "naming",
   assess_impact: "assessing",
   propose_moscow: "proposing",
   explain_ranks: "explaining",

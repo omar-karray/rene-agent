@@ -5,6 +5,11 @@ bugs set aside from the ranking) join it by `request_id`; nothing copies a sever
 Computed on read by `domain/triage.py`, at the demo clock (`catalog_routes.get_now`, rule 13), with the PO's
 thresholds from `strategy.yaml`: nothing stored, nothing to bake. No model is called. No author field and no
 text is returned: the counts, the dates and the feedback ids (rule 5) are enough to open the evidence.
+
+A report's kind is the feedback's kind in that bug request (`domain/needs.evidence_kind`, analysis v2): its
+needs placed there. So a feedback whose bug need backs the request is a bug report even when it opens with a
+feature ask, and a need the documentation answers (`exists`, `shipped`) is no report. The criteria keep their
+meaning: accounts with an urgent report (the feedback's urgency), accounts reporting, an enterprise account.
 """
 
 from collections import defaultdict
@@ -18,11 +23,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.catalog_routes import Now
+from app.changes.shown import request_title
 from app.core.settings import get_settings
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, RequestKind
 from app.db.session import get_sessionmaker
+from app.domain.needs import evidence_kind
 from app.domain.triage import Report, Severity, Triage, TriageRules, sort_key, triage
 from app.domain.vocabulary import FeedbackKind, Segment
+from app.need_reader import own_kind, request_needs
 from app.seed.world import load_world
 
 router = APIRouter(tags=["triage"])
@@ -157,7 +165,7 @@ class SqlTriageReader:
 
     async def bugs(self) -> list[BugRow]:
         query = (
-            select(CustomerRequest.id, CustomerRequest.title, CustomerRequest.theme_id)
+            select(CustomerRequest.id, request_title(), CustomerRequest.theme_id)
             .where(CustomerRequest.kind == RequestKind.BUG)
             .order_by(CustomerRequest.id)
         )
@@ -184,13 +192,14 @@ class SqlTriageReader:
             .order_by(Evidence.request_id, Feedback.id)
         )
         async with self._sessions() as session:
+            placed = await request_needs(session)
             rows = (await session.execute(query)).tuples()
             return [  # kind and segment validated against the vocabulary (the columns' StrEnums)
                 ReportRow.model_validate(
                     {
                         "request_id": request,
                         "feedback_id": i,
-                        "kind": kind,
+                        "kind": evidence_kind(own_kind(kind), placed.get((request, i), ())),
                         "account_id": account,
                         "segment": segment,
                         "urgency": urgency,

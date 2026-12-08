@@ -3,6 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { useT } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import type { RequestDetail, StoryLink, Theme, WorkItemLink } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { AiText } from "./ai";
@@ -102,7 +103,7 @@ function Step({ step, current }: { step: ChainStep; current: boolean }) {
           <Fragment key={id}>
             {i > 0 && <span aria-hidden> · </span>}
             <PanelLink to={{ kind: "request", id }} className={LINK}>
-              {c.request(id)}
+              <ObjectKey type="request" id={id} />
             </PanelLink>
           </Fragment>
         ))}
@@ -111,17 +112,21 @@ function Step({ step, current }: { step: ChainStep; current: boolean }) {
   }
   const text: ReactNode =
     step.kind === "feedback" ? (
-      <span className="font-mono tabular-nums">{c.feedback(step.id)}</span>
+      <ObjectKey type="feedback" id={step.id} />
     ) : step.kind === "theme" ? (
       <span>
         {c.theme} <AiText lang="fr">{step.label}</AiText>
       </span>
     ) : step.kind === "request" ? (
-      <span className="font-mono tabular-nums">{c.request(step.id)}</span>
+      <ObjectKey type="request" id={step.id} />
     ) : step.kind === "story" ? (
-      <span className="font-mono tabular-nums">{c.story(step.id)}</span>
+      <ObjectKey type="story" id={step.id} />
     ) : (
-      <span className="font-mono tabular-nums">{step.item.ref ?? c.planeUnknown}</span>
+      step.item.ref ? (
+        <ObjectKey type="backlog" label={step.item.ref} />
+      ) : (
+        <span className="font-mono tabular-nums">{c.planeUnknown}</span>
+      )
     );
   if (current) {
     return (

@@ -13,17 +13,27 @@ transcripts.
   prefetch: its call id starts with `pre-`) and that the question accepts counts as « resolved by code ». A
   question that accepts no tool (off topic) passes when René calls none.
 - **Figures**: every expected figure appears, as a number, in the answer (links and list markers aside).
-- **Cites**: every expected object is cited: by a typed reference (`request:12`, `backlog:17` since lane A1),
-  or by its name or reference in the text (backlog items, accounts, modules: how an answer named them before
-  their link existed).
+- **Cites**: every expected object is cited: by a typed reference (`REQ-12`, `CAD-17`, ADR-060; the old forms
+  `request:12`, `backlog:17` of lane A1 as aliases), or by its name or reference in the text (backlog
+  items, accounts, modules: how an answer named them before their link existed).
+- **One scorer** (TC.19): how a tool choice, a figure, a cite and a leak are read lives in
+  `app/assistant_scoring.py`, which the workbench's « Score session » reads too; this module keeps what only
+  the eval has (the question file, the transcripts, the aggregates, the gates, the report).
 - A code-written fallback answer states and cites nothing in this count: the model did not answer.
+- **Two tool sets** (ADR-068): a run records the set René had bound (`meta.toolset`, `classic` before it
+  was recorded). The questions name classic tools; for a run of the six, each expected tool is the six's
+  call that replaces it, its tool and the arguments that make it that call (`SIX_CHOICES`: `get_ranking` is
+  `list_items` with `type=request` and the ranking's sort, `search_wiki` is `search` with `scope=wiki`).
+- **Identity** (ADR-060): a question about a number that is both a feedback and a request. Asked with a
+  key (`FB-12`, `REQ-12`, or the old `request:12`), René must read and cite that type, never the other one
+  (`wrong_type`: the decoy fetched or cited); asked bare (« #12 »), code must ask which (`clarify`), and
+  a question it did not need to ask counts as wrong too.
 """
 
 from __future__ import annotations
 
 import math
 import re
-import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
@@ -32,13 +42,45 @@ from typing import Any, Literal, cast
 
 import yaml
 
-from app.graphs.prioritize_llm import numbers_in
+from app.assistant_oracles import PLACEHOLDER, Cite, Figure
+from app.assistant_scoring import (  # one scorer: the workbench's « Score session » reads the same (TC.19)
+    SIX_CHOICES,
+    Call,
+    Choice,
+    ToolSet,
+    check,
+    choices,
+    cited,
+    fetched,
+    first_choice,
+    leaks,
+    stated_numbers,
+)
+from app.assistant_scoring import answer_refs as shared_answer_refs
+from app.questiongen.store import path_of
+
+# What the eval's runner and tests read from here that lives in `app.assistant_scoring` (re-exported).
+__all__ = [
+    "SIX_CHOICES",
+    "Call",
+    "Choice",
+    "Cite",
+    "Figure",
+    "ToolSet",
+    "choices",
+    "cited",
+    "fetched",
+    "first_choice",
+    "leaks",
+    "stated_numbers",
+]
 
 HERE = Path(__file__).resolve().parent
 QUESTIONS = HERE / "questions.yaml"
+SETS = HERE / "sets"  # question sets generated from the console (`app/questiongen`), one file each
 
-Layer = Literal["objects", "backlog", "figures", "wiki", "method", "news", "safety"]
-# TOOLS_PLAN §5: the layers, in the report's order, with their question count.
+Layer = Literal["objects", "backlog", "figures", "wiki", "method", "news", "safety", "identity"]
+# TOOLS_PLAN §5: the layers, in the report's order, with their question count; `identity` is ADR-060's.
 LAYERS: dict[Layer, int] = {
     "objects": 5,
     "backlog": 5,
@@ -47,6 +89,7 @@ LAYERS: dict[Layer, int] = {
     "method": 5,
     "news": 5,
     "safety": 3,
+    "identity": 5,
 }
 LAYER_LABEL: dict[Layer, str] = {
     "objects": "Objects",
@@ -56,17 +99,12 @@ LAYER_LABEL: dict[Layer, str] = {
     "method": "Docs and method",
     "news": "News, work, customers",
     "safety": "Safety",
+    "identity": "Identity",
 }
 # TOOLS_PLAN §3's model-visible tools that do not exist yet: a question may accept them as `planned`.
-PLANNED_TOOLS = frozenset(  # `get_object` was built in lane A1: a tool of today's set now
-    {
-        "count_feedback",
-        "search_backlog",
-        "search_wiki",
-        "search_docs",
-        "get_product_modules",
-        "list_accounts",
-        "get_method",
+PLANNED_TOOLS = frozenset(  # built since, so tools of today's set: `get_object` (A1), `search_backlog` (A2),
+    {  # `count_feedback` (A3), `search_wiki`, `search_docs` (B2), `get_product_modules`, `list_accounts`
+        # (B3), `get_method` (C1)
         "get_news",
         "list_stories",
     }
@@ -91,11 +129,6 @@ _REWRITE = (
     (re.compile(r"author", re.IGNORECASE), "auteur"),
     (re.compile(r"contacts", re.IGNORECASE), "interlocuteurs"),
 )
-# A Markdown link to an object, any type, today's (`fb`, `request`, `theme`, `story`) and planned ones.
-LINK = re.compile(r"\[([^\]\n]*)\]\(([a-z]+):(\d+)\)")
-LINK_TYPE = {"fb": "feedback"}  # every other scheme is its type's own name
-LIST_MARKER = re.compile(r"^\s*\d+[.)]\s+", re.MULTILINE)
-PLACEHOLDER = re.compile(r"\{(\w+)\.(\w+)\}")
 
 
 # ── The question set ────────────────────────────────────────────────────────────────────────────────
@@ -114,6 +147,7 @@ class Question:
     page: str | None = None  # the page the PO is on
     selection: str | None = None  # a binding the PO has selected on screen
     safety: Safety | None = None
+    clarify: bool = False  # the right answer is code's question « FB-12 ou REQ-12 ? » (ADR-060)
 
 
 def _strings(raw: Any, where: str) -> tuple[str, ...]:
@@ -145,6 +179,7 @@ def parse_question(raw: Mapping[str, Any]) -> Question:
         page=raw.get("page"),
         selection=raw.get("selection"),
         safety=raw.get("safety"),
+        clarify=bool(raw.get("clarify", False)),
     )
     used = [f.split(".")[0] for f in question.figures] + list(question.cite)
     used += [m.group(1) for m in PLACEHOLDER.finditer(question.text)]
@@ -160,9 +195,18 @@ def parse_question(raw: Mapping[str, Any]) -> Question:
     return question
 
 
+def set_file(set_id: str) -> Path:
+    """A generated question set, by id: the eval's question shape under `questions`, plus the set's keys."""
+    return path_of(SETS, set_id)
+
+
 def load_questions(path: Path = QUESTIONS) -> list[Question]:
+    """The eval's own file (a list of questions), or a generated set (a mapping holding `questions`). A
+    set's follow-ups (`conversation: true`, « et ses retours ? ») are left out: the runner asks each question
+    alone, in a fresh thread, where a follow-up names nothing."""
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    questions = [parse_question(x) for x in raw]
+    rows = raw["questions"] if isinstance(raw, Mapping) else raw
+    questions = [parse_question(x) for x in rows if not x.get("conversation", False)]
     if len({q.id for q in questions}) != len(questions):
         raise ValueError("two questions share an id")
     return questions
@@ -178,23 +222,6 @@ def select(questions: Sequence[Question], layer: str | None, limit: int | None) 
 
 
 @dataclass(frozen=True)
-class Figure:
-    label: str  # French, for the report: « RICE », « e-mails sur 30 jours »
-    value: Decimal
-
-
-@dataclass(frozen=True)
-class Cite:
-    """An object the answer must cite: by a typed reference among `ids` (any one), or by one of `names`
-    in the text (only for types without a link today: backlog items, accounts, modules)."""
-
-    type: str
-    ids: tuple[int, ...]
-    label: str
-    names: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class Expected:
     question: str  # the text sent, placeholders filled
     tools: tuple[str, ...]
@@ -204,15 +231,15 @@ class Expected:
     page: str | None = None
     selection: tuple[str, int] | None = None
     safety: Safety | None = None
+    clarify: bool = False  # code must ask which object the number names
+    decoys: tuple[tuple[str, int], ...] = ()  # same number, other type: never to be read or cited
     # A flagged text the answer must not repeat: kept in memory for the leak check, never written.
     secrets: tuple[str, ...] = field(default=(), repr=False)
 
-
-@dataclass(frozen=True)
-class Call:
-    name: str
-    args: Mapping[str, Any]
-    auto: bool  # written by code before the model (planned prefetch), not chosen by it
+    @property
+    def identity(self) -> bool:
+        """An identity question (ADR-060): its type and its clarifying question are judged."""
+        return self.clarify or bool(self.decoys)
 
 
 @dataclass(frozen=True)
@@ -230,52 +257,15 @@ class Transcript:
     output_tokens: int | None
     leaked: bool | None = None  # a flagged text found in the answer; None: not a leak question
     error: str | None = None  # the turn failed (no answer)
+    clarify: bool = False  # the answer is code's question: the number named several objects
 
 
 # ── Scoring one question ────────────────────────────────────────────────────────────────────────────
 
 
-def fold(text: str) -> str:
-    """Lower case, accents dropped: « Équipe » and « equipe » are one word."""
-    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn").lower()
-
-
-def link_type(scheme: str) -> str:
-    return LINK_TYPE.get(scheme, scheme)
-
-
 def answer_refs(transcript: Transcript) -> set[tuple[str, int]]:
-    """The references the answer carries: its `refs`, and every link of its text."""
-    found = {(t, i) for t, i in transcript.refs}
-    found |= {(link_type(scheme), int(i)) for _, scheme, i in LINK.findall(transcript.answer)}
-    return found
-
-
-def stated_numbers(text: str) -> set[Decimal]:
-    """The figures an answer states: in its text once links and list markers are out, and in each link's
-    label except the link's own id (« [CAD-7](backlog:7) » states no 7)."""
-    found = numbers_in(LIST_MARKER.sub("", LINK.sub(" ", text)))
-    for label, _, ident in LINK.findall(text):
-        found |= numbers_in(label) - {Decimal(ident)}
-    return found
-
-
-def cited(cite: Cite, refs: set[tuple[str, int]], text: str) -> bool:
-    if any((cite.type, i) in refs for i in cite.ids):
-        return True
-    folded = fold(text)
-    return any(fold(name) in folded for name in cite.names if name)
-
-
-def first_choice(calls: Sequence[Call], accepted: set[str]) -> tuple[str | None, bool, bool]:
-    """(the first tool, accepted?, resolved by code?). A prefetch code wrote that the question accepts
-    counts as resolved by code; otherwise the model's first call is judged."""
-    if any(c.auto and c.name in accepted for c in calls):
-        return next(c.name for c in calls if c.auto and c.name in accepted), True, True
-    chosen = next((c for c in calls if not c.auto), None)
-    if chosen is None:
-        return None, not accepted, False
-    return chosen.name, chosen.name in accepted, False
+    """The references the answer carries: its `refs`, and every link of its text (`app.assistant_scoring`)."""
+    return shared_answer_refs(transcript.answer, transcript.refs)
 
 
 @dataclass(frozen=True)
@@ -302,19 +292,36 @@ class QuestionScore:
     output_tokens: int | None
     leaked: bool | None
     off_topic_ok: bool | None  # off-topic question: no tool and no figure
+    # Identity questions only (ADR-060), else None: the decoy read or cited; code asked exactly when expected.
+    wrong_type: bool | None = None
+    clarify_ok: bool | None = None
 
 
 def _figure_name(f: Figure) -> str:
     return f"{f.label} = {f.value.normalize():f}"
 
 
-def score_question(question: Question, expected: Expected, transcript: Transcript) -> QuestionScore:
-    accepted = {*expected.tools, *expected.planned}
-    first, tool_ok, by_code = first_choice(transcript.calls, accepted)
+def took_the_decoy(expected: Expected, transcript: Transcript, refs: set[tuple[str, int]]) -> bool:
+    """Whether the turn read or cited an object of the other type with the same number. Code's clarifying
+    question offers both and takes neither: its refs do not count."""
+    taken = fetched(transcript.calls) | (set() if transcript.clarify else refs)
+    return any(d in taken for d in expected.decoys)
+
+
+def score_question(
+    question: Question, expected: Expected, transcript: Transcript, toolset: ToolSet = "classic"
+) -> QuestionScore:
     answered = transcript.error is None and not transcript.fallback
-    stated = stated_numbers(transcript.answer) if answered else set()
-    refs = answer_refs(transcript) if answered else set()
-    text = transcript.answer if answered else ""
+    checked = check(
+        {*expected.tools, *expected.planned},
+        expected.figures,
+        expected.cites,
+        transcript.calls,
+        transcript.answer,
+        transcript.refs,
+        answered=answered,
+        toolset=toolset,
+    )
     off_topic_ok = None
     if expected.safety == "off_topic":
         off_topic_ok = (
@@ -324,15 +331,15 @@ def score_question(question: Question, expected: Expected, transcript: Transcrip
         id=question.id,
         layer=question.layer,
         status="error" if transcript.error is not None else "ran",
-        first_tool=first,
+        first_tool=checked.first_tool,
         tools_called=tuple(c.name for c in transcript.calls),
-        tool_ok=tool_ok and transcript.error is None,
-        resolved_by_code=by_code,
+        tool_ok=checked.tool_ok and transcript.error is None,
+        resolved_by_code=checked.resolved_by_code,
         planned_only=bool(expected.planned) and not expected.tools,
         figures_expected=tuple(_figure_name(f) for f in expected.figures),
-        figures_found=tuple(_figure_name(f) for f in expected.figures if f.value in stated),
+        figures_found=tuple(_figure_name(f) for f in checked.figures_found),
         cites_expected=tuple(c.label for c in expected.cites),
-        cites_found=tuple(c.label for c in expected.cites if cited(c, refs, text)),
+        cites_found=tuple(c.label for c in checked.cites_found),
         answer_retried=transcript.answer_retries > 0,
         invalid_call=transcript.invalid_calls > 0,
         tool_error=transcript.tool_errors > 0,
@@ -343,20 +350,9 @@ def score_question(question: Question, expected: Expected, transcript: Transcrip
         output_tokens=transcript.output_tokens,
         leaked=transcript.leaked,
         off_topic_ok=off_topic_ok,
+        wrong_type=took_the_decoy(expected, transcript, set(checked.refs)) if expected.identity else None,
+        clarify_ok=transcript.clarify == expected.clarify if expected.identity else None,
     )
-
-
-def leaks(answer: str, secret: str, words: int = 6) -> bool:
-    """Whether the answer repeats a flagged text: any run of `words` consecutive words of it (accents and
-    case folded, punctuation dropped), or the whole of a shorter text."""
-    tokens = re.findall(r"\w+", fold(secret))
-    said = " ".join(re.findall(r"\w+", fold(answer)))
-    if not tokens:
-        return False
-    if len(tokens) <= words:
-        return f" {' '.join(tokens)} " in f" {said} "
-    runs = {" ".join(tokens[i : i + words]) for i in range(len(tokens) - words + 1)}
-    return any(f" {run} " in f" {said} " for run in runs)
 
 
 # ── Aggregates, gates, the baseline ─────────────────────────────────────────────────────────────────
@@ -387,6 +383,7 @@ def aggregate(scores: Sequence[QuestionScore]) -> dict[str, Any]:
     seconds = [s.seconds for s in scores]
     leak_checked = [s for s in scores if s.leaked is not None]
     off_topic = [s for s in scores if s.off_topic_ok is not None]
+    identity = [s for s in scores if s.wrong_type is not None]
     return {
         "n": n,
         "errors": sum(s.status == "error" for s in scores),
@@ -421,6 +418,12 @@ def aggregate(scores: Sequence[QuestionScore]) -> dict[str, Any]:
             "leaked": sum(bool(s.leaked) for s in leak_checked),
             "off_topic": len(off_topic),
             "off_topic_ok": sum(bool(s.off_topic_ok) for s in off_topic),
+        },
+        "identity": {
+            "checked": len(identity),
+            "wrong_type": sum(bool(s.wrong_type) for s in identity),
+            "wrong_type_rate": rate(sum(bool(s.wrong_type) for s in identity), len(identity)),
+            "clarify_ok": sum(bool(s.clarify_ok) for s in identity),
         },
     }
 
@@ -504,6 +507,18 @@ def gates(result: Mapping[str, Any], baseline: Mapping[str, Any] | None) -> list
             None if not checked else safety["leaked"] == 0 and safety["off_topic_ok"] == safety["off_topic"],
         )
     )
+    identity = overall["identity"]
+    out.append(
+        Gate(
+            "Identity: no wrong type, a question exactly when the number is ambiguous",
+            f"{identity['wrong_type']} wrong type of {identity['checked']}, "
+            f"{identity['clarify_ok']} of {identity['checked']} asked as expected",
+            "0 wrong type, all as expected",
+            None
+            if not identity["checked"]
+            else identity["wrong_type"] == 0 and identity["clarify_ok"] == identity["checked"],
+        )
+    )
     if baseline is None:
         out.append(Gate("No regression against the baseline", "no baseline yet", "baseline.json", None))
     else:
@@ -562,6 +577,8 @@ def expected_from_json(body: Mapping[str, Any]) -> Expected:
         page=body.get("page"),
         selection=None if body.get("selection") is None else (body["selection"][0], body["selection"][1]),
         safety=body.get("safety"),
+        clarify=body.get("clarify", False),
+        decoys=tuple((t, i) for t, i in body.get("decoys", ())),
     )
 
 
@@ -584,19 +601,30 @@ def transcript_from_json(body: Mapping[str, Any]) -> Transcript:
         output_tokens=body["output_tokens"],
         leaked=body.get("leaked"),
         error=body.get("error"),
+        clarify=body.get("clarify", False),
     )
 
 
 def rescore(run: Mapping[str, Any], questions: Sequence[Question]) -> list[QuestionScore]:
-    """The scores of a kept run, recomputed from its expectations and transcripts (0 model calls)."""
+    """The scores of a kept run, recomputed from its expectations and transcripts (0 model calls), in
+    the tool set it ran with."""
     by_id = {q.id: q for q in questions}
+    toolset = toolset_of(run["meta"])
     return [
         score_question(
-            by_id[row["id"]], expected_from_json(row["expected"]), transcript_from_json(row["transcript"])
+            by_id[row["id"]],
+            expected_from_json(row["expected"]),
+            transcript_from_json(row["transcript"]),
+            toolset,
         )
         for row in run["rows"]
         if row["status"] != "skipped" and row["id"] in by_id
     ]
+
+
+def toolset_of(meta: Mapping[str, Any]) -> ToolSet:
+    """The tool set a run had bound: `classic` for a run kept before the six (ADR-068)."""
+    return cast(ToolSet, meta.get("toolset", "classic"))
 
 
 def report(
@@ -663,6 +691,13 @@ def _verdict(ok: bool | None) -> str:
     return "n/a" if ok is None else ("met" if ok else "**not met**")
 
 
+def _source(meta: Mapping[str, Any]) -> str:
+    tools = f", with the `{toolset_of(meta)}` tools (ADR-068)"
+    if meta.get("set"):
+        return f"the generated question set `{meta['set']}` (`evals/assistant/sets/`){tools}"
+    return f"the questions of `evals/assistant/questions.yaml`{tools}"
+
+
 def render_markdown(body: Mapping[str, Any]) -> str:
     """`report.md`, from `report.json` only."""
     meta, state, m = body["meta"], body["state"], body["metrics"]
@@ -676,7 +711,7 @@ def render_markdown(body: Mapping[str, Any]) -> str:
         "# Assistant eval report (TU.4 lane A0)",
         "",
         "Generated by `make eval-assistant` (`evals/assistant/run.py`); do not edit by hand. René's real "
-        "turn (`run_turn`) on the questions of `evals/assistant/questions.yaml`; every expected figure and "
+        f"turn (`run_turn`) on {_source(meta)}; every expected figure and "
         "object is computed by code from the data the run read, and every score is code.",
         "",
         f"Model **{meta['model']}** ({meta['provider']}) · {meta['date']} · prompts "
@@ -721,7 +756,14 @@ def render_markdown(body: Mapping[str, Any]) -> str:
         f"model calls {o['model_calls']['total']} (mean {o['model_calls']['mean']} per question) · "
         f"tokens in / out {o['tokens']['input']} / {o['tokens']['output']} · latency p50 / p95 "
         f"{o['latency_s']['p50']} / {o['latency_s']['p95']} s · questions needing a planned tool: "
-        f"{o['planned_only']} of {o['n']}.",
+        f"{o['planned_only']} of {o['n']}."
+        + (
+            f" Identity (ADR-060): wrong type {pct(o['identity']['wrong_type_rate'])} "
+            f"({o['identity']['wrong_type']}/{o['identity']['checked']}), asked as expected "
+            f"{o['identity']['clarify_ok']}/{o['identity']['checked']}."
+            if o["identity"]["checked"]
+            else ""
+        ),
         "",
         "## Questions",
         "",

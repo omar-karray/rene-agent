@@ -1,7 +1,8 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { ArrowRight, ExternalLink, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,19 +33,13 @@ const BLOCKS: readonly Block[] = [
   {
     id: "ai",
     title: "AI",
-    blurb: "Chat models (switchable at runtime), replay, in-process embeddings",
+    blurb: "Chat models (one per graph, chosen in Settings → Models), replay, embeddings",
     holds: inLayer("ai"),
   },
 ];
 const BLOCK_IDS = BLOCKS.map((b) => b.id);
 const FOLDS_KEY = "po-copilot.console.arch.v1";
 const STATUSES = ["ok", "degraded", "down", "planned"] as const;
-
-const PROVIDERS = [
-  { id: "local", label: "Local (Mac mini)" },
-  { id: "mistral", label: "Mistral" },
-  { id: "replay", label: "Replay" },
-] as const;
 
 /** « 4 components · ● 3 ok · ● 1 down »: a folded block's line. */
 function FoldedSummary({ cards }: { cards: Component[] }) {
@@ -109,29 +104,20 @@ function ComponentCard({ c }: { c: Component }) {
   );
 }
 
-function ProviderSwitch({ active }: { active: string }) {
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: api.setProvider,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["overview"] }),
-  });
+/**
+ * Which model answers, in one line, and where to change it: the replay switch and each graph's provider and model
+ * live on Settings → Models (one switch in the console, not two; ADR-062, TC.14).
+ */
+function ModelsLink({ active }: { active: string }) {
   return (
-    <div className="flex flex-col items-start gap-1 md:items-end">
-      <div className="flex items-center gap-1 rounded-lg border bg-background p-1" role="group" aria-label="LLM provider">
-        {PROVIDERS.map((p) => (
-          <Button
-            key={p.id}
-            size="sm"
-            variant={active === p.id ? "default" : "ghost"}
-            disabled={mutation.isPending}
-            onClick={() => mutation.mutate(p.id)}
-          >
-            {p.label}
-          </Button>
-        ))}
-      </div>
-      {mutation.error && <p className="max-w-md text-xs text-bad">{mutation.error.message}</p>}
-    </div>
+    <Link
+      href="/console/settings/models"
+      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+    >
+      {active === "replay" ? "Replay is on: every graph answers from recordings" : `Environment default: ${active}`}
+      {" · "}models and replay in Settings
+      <ArrowRight className="size-3" aria-hidden />
+    </Link>
   );
 }
 
@@ -171,7 +157,7 @@ export function SystemOverview() {
             </span>
           </div>
         </div>
-        <ProviderSwitch active={active_llm} />
+        <ModelsLink active={active_llm} />
       </div>
 
       <div className="space-y-3">

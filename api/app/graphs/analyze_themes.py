@@ -18,6 +18,7 @@ import time
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
@@ -26,7 +27,9 @@ from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
 from app.core.prompts import load_prompt
 from app.graphs.analyze_extract import FeedbackItem, render_blocks
 
-PROMPT = load_prompt("name_themes")
+# v1 reads its own frozen prompt (v1 names feedback clusters, its user part holds `{retours}`): the file in
+# `app/prompts/` is analysis v2's (ADR-069, it names groups of requests). Both go at the cutover.
+PROMPT = load_prompt("name_themes", Path(__file__).resolve().parent / "v1_prompts")
 MAX_SHOWN_CHARS = 1500  # per item: the dataset's longest texts fit; a pasted log cannot flood the context
 
 

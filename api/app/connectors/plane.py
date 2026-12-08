@@ -13,6 +13,8 @@ Facts this client is built on, checked against the running v1.5.1 (docs/PLANE.md
 """
 
 import asyncio
+import html
+import re
 import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
@@ -31,6 +33,13 @@ RATE_LIMIT_ATTEMPTS = 3  # first try + two waits for the window to reset
 MAX_RATE_LIMIT_WAIT_S = 60.0  # Plane's window is one minute
 ERROR_DETAIL_CHARS = 300
 EMPTY_HTML = "<p></p>"
+_TAG = re.compile(r"<[^>]+>")
+
+
+def html_text(fragment: str | None) -> str:
+    """Plane's HTML (a description, a comment) as plain text: tags dropped, entities decoded, whitespace
+    collapsed. The one place it is stripped: the backlog check and the backlog snapshot read it alike."""
+    return " ".join(html.unescape(_TAG.sub(" ", fragment or "")).split())
 
 
 # ── Errors ──────────────────────────────────────────────────────────────────────────────────────────

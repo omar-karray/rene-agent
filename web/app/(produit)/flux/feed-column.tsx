@@ -13,8 +13,9 @@ import { cn } from "@/lib/utils";
 import { ErrorNote } from "../_components/error-note";
 import { ChannelIcon } from "./channel-icon";
 import { FeedRow } from "./feed-row";
-import { Pane } from "./pane";
-import { FRAMED_QUERY, useMediaQuery } from "./workspace";
+import { Pane } from "@/components/workspace/pane";
+import { useMediaQuery } from "@/lib/layout-store";
+import { FRAMED_QUERY } from "./workspace";
 
 const SEARCH_DELAY_MS = 300;
 const ALL = "all";
@@ -110,6 +111,7 @@ export function FeedColumn({
       collapsible={collapsible}
       collapsed={collapsed}
       onToggle={onToggle}
+      labels={t.flux.workspace}
       shortcut="["
       scrollerRef={scroller}
     >

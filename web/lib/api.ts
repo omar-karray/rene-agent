@@ -2,6 +2,7 @@
  * Typed client for copilot-api. Same origin: Traefik routes /api to the API.
  * `request()` is shared with the developer console (app/console/_lib/api.ts); `api` holds the product endpoints.
  */
+import type { ChangeVia, ChangeView, DecisionAction, ProposalView, TargetType } from "./changes";
 import { parseHealth, type ActiveLlm, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type {
   BugTriage,
@@ -93,11 +94,10 @@ function feedbackQuery(filter: FeedbackFilter): string {
 export const api = {
   /** Overall status and one row per dependency; 200 or 503 with the same body. */
   health: async (): Promise<HealthReport> => parseHealth(await request<unknown>("/health", { dataStatuses: [503] })),
-  /** Active LLM provider, every provider's health and the replay store. */
+  /** Every provider's health and whether it can be chosen, the defaults, the replay switch and store. */
   llmHealth: () => request<LlmHealth>("/health/llm"),
-  /** Switches the model at runtime (no restart); 409 when the provider is locked (Mistral until TT.1). */
-  setProvider: (provider: ActiveLlm) =>
-    request<{ active: ActiveLlm }>("/llm/active", jsonBody("PUT", { provider })),
+  /** The demo fallback, for every graph and the chat at once (ADR-062); a run already started keeps its model. */
+  setReplay: (on: boolean) => request<{ replay: boolean; active: ActiveLlm }>("/llm/replay", jsonBody("PUT", { on })),
   /** Both storage backends and the active one. */
   storageHealth: () => request<StorageHealth>("/health/storage"),
   /** Switches the storage backend at runtime (demo fallback). */
@@ -149,4 +149,18 @@ export const api = {
   /** The PO's decision; `story` (the edits) comes with `approve` only. Approve is the only path to Plane. */
   resumeStory: (storyId: number, action: StoryAction, story?: UserStory) =>
     request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", story ? { action, story } : { action })),
+
+  /** The PO's own title for a request or a theme (ADR-063): applied at once, logged, undoable. 422: title refused. */
+  rename: (type: TargetType, id: number, title: string) =>
+    request<ChangeView>(`/${type === "request" ? "requests" : "themes"}/${id}/rename`, jsonBody("POST", { title })),
+  /** A target's change log (`REQ-34`, `TH-12`), newest first. */
+  changes: (target: string) => request<ChangeView[]>(`/changes?${new URLSearchParams({ target })}`),
+  /** « Annuler »: the entry's inverse, by code; 409 with the reason when it cannot be undone now. */
+  undoChange: (entryId: number, via: ChangeVia = "screen") =>
+    request<ChangeView>(`/changes/${entryId}/undo`, jsonBody("POST", { via })),
+  /** A change René proposed in the chat. */
+  proposal: (id: number) => request<ProposalView>(`/proposals/${id}`),
+  /** The PO's decision on it; `title` with `edit` only. A second decision answers the first. */
+  decideProposal: (id: number, action: DecisionAction, title?: string) =>
+    request<ProposalView>(`/proposals/${id}/decision`, jsonBody("POST", title === undefined ? { action } : { action, title })),
 };

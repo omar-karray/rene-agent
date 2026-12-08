@@ -1,12 +1,16 @@
 """The console's « Generate » endpoints (TC.7): options, a generation on the fake chat model, the review, the
-load on a Plane recorded with respx (`tests/fixtures/plane`) and a recorded Mailpit (`fixtures/mailpit`).
+load on a Plane recorded with respx (`tests/fixtures/plane`) and a recorded Mailpit (`fixtures/mailpit`), and
+the ingest the load starts by itself (TC.13) on the ingest graph's in-memory fakes.
 
-Offline: no cloud model, no SMTP (the sender is replaced), no database (the accounts sink is a fake).
+Offline: no cloud model, no SMTP (the sender is replaced), no database (the accounts sink and the ingest store
+are fakes).
 """
 
+import asyncio
 import json
 import time
 from collections.abc import Iterator, Sequence
+from contextlib import nullcontext
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
@@ -19,8 +23,17 @@ from fastapi.testclient import TestClient
 from app.connectors.mailpit import MailpitClient
 from app.core.settings import Settings, get_settings
 from app.core.storage import LocalBackend, Storage
-from app.graph_runs import GraphRunner, get_analysis_runner, get_ingest_runner, get_prioritize_runner
+from app.graph_runs import (
+    GraphRunner,
+    get_analysis_runner,
+    get_ingest_runner,
+    get_prioritize_runner,
+    get_seed_runner,
+    get_trace_hub,
+)
 from app.graphs.ingest_normalize import INAPP_PREFIX
+from app.graphs.trace import TraceHub
+from app.ingest_routes import get_ingest_context_factory
 from app.main import app
 from app.seed import load as seed_load
 from app.seedgen import loader
@@ -39,6 +52,8 @@ from app.seedgen.routes import (
 )
 from app.storage_routes import get_storage
 from tests.seedgen_fakes import FictionModel, batch, fiction_client, item
+from tests.test_ingest_graph import Sources, _sources
+from tests.test_ingest_routes import read_events
 from tests.test_seedgen_loader import CLOCK, Accounts
 from tests.test_simulate import REPO, RecordedPlane
 
@@ -100,8 +115,20 @@ def model() -> FictionModel:
 
 
 @pytest.fixture
+def channels(tmp_path: Path) -> Sources:
+    """What the ingest after a load reads: empty in-memory channels and store (the load's writes go to the
+    recorded Plane and Mailpit; here only the run itself matters)."""
+    return asyncio.run(_sources([], {}, tmp_path / "ingest"))
+
+
+@pytest.fixture
 def client(
-    plane: RecordedPlane, mailpit: RecordedMailpit, accounts: Accounts, model: FictionModel, tmp_path: Path
+    plane: RecordedPlane,
+    mailpit: RecordedMailpit,
+    accounts: Accounts,
+    model: FictionModel,
+    channels: Sources,
+    tmp_path: Path,
 ) -> Iterator[TestClient]:
     settings = Settings(repo_dir=REPO, demo_now=CLOCK, plane_project=seed_load.PROJECT_IDENTIFIER)
     storage = Storage({"local": LocalBackend(tmp_path / "storage")}, active="local")
@@ -119,6 +146,9 @@ def client(
         get_ingest_runner: _fixed(GraphRunner("ingest")),
         get_analysis_runner: _fixed(GraphRunner("analyze")),
         get_prioritize_runner: _fixed(GraphRunner("prioritize")),
+        get_seed_runner: _fixed(GraphRunner("seed")),
+        get_trace_hub: _fixed(TraceHub()),
+        get_ingest_context_factory: _fixed(lambda: nullcontext(channels.context())),
     }
     app.dependency_overrides.update(overrides)
     with TestClient(app) as test_client:
@@ -163,12 +193,14 @@ def test_the_options_come_from_the_canon(client: TestClient) -> None:
 def test_a_generation_runs_in_the_background_and_writes_its_batch(
     client: TestClient, model: FictionModel, tmp_path: Path
 ) -> None:
-    started = client.post("/console/generate", json={"count": 3, "seed": 2, "new_company_share": 0.0})
+    body = {"count": 3, "seed": 2, "new_company_share": 0.0, "instruction": "des clients pressés"}
+    started = client.post("/console/generate", json=body)
     assert started.status_code == 202
     batch_id = started.json()["batch"]
 
     job = _wait(client)
     assert job["error"] is None and job["batch"] == batch_id
+    assert job["settings"]["instruction"] == "des clients pressés"
     steps = {s["node"]: s for s in job["steps"]}
     assert steps["invent_companies"]["status"] == "skipped"  # no new company asked
     assert steps["draft"]["status"] == steps["write"]["status"] == "done" and steps["draft"]["total"] == 3
@@ -176,6 +208,7 @@ def test_a_generation_runs_in_the_background_and_writes_its_batch(
     assert (listed["batch"], listed["items"], listed["pending"]) == (batch_id, 3, 3)
     whole = client.get(f"/console/generate/batches/{batch_id}").json()
     assert len(whole["items"]) == 3 and whole["usage"]["calls"] == 3 == len(model.sent)
+    assert whole["settings"]["instruction"] == "des clients pressés"  # the batch says how it was made
     assert (tmp_path / "generated" / f"{batch_id}.yaml").is_file()
 
 
@@ -188,6 +221,9 @@ def test_a_generation_is_refused_when_it_cannot_run(client: TestClient) -> None:
     unknown = client.post("/console/generate", json={"count": 2, "modules": ["teleportation"]})
     assert unknown.status_code == 422 and "teleportation" in unknown.json()["detail"]
     assert client.post("/console/generate", json={"count": 31}).status_code == 422
+    leaky = {"count": 2, "instruction": "des retours de jeanne.martin@exemple.fr"}
+    assert client.post("/console/generate", json=leaky).status_code == 422  # fictional data only
+    assert client.post("/console/generate", json={"count": 2, "instruction": "x" * 501}).status_code == 422
     app.dependency_overrides[get_cloud_configured] = _fixed(False)
     missing = client.post("/console/generate", json={"count": 2})
     assert missing.status_code == 503 and "MISTRAL_API_KEY" in missing.json()["detail"]
@@ -241,9 +277,7 @@ def test_load_writes_the_accepted_items_once_and_marks_them(
     first = client.post(url)
     assert first.status_code == 200
     report = first.json()
-    assert (
-        report["loaded"] == ["GEN-AB12-01", "GEN-AB12-02", "GEN-AB12-03"] and "Run Ingest" in report["next"]
-    )
+    assert report["loaded"] == ["GEN-AB12-01", "GEN-AB12-02", "GEN-AB12-03"]
     assert (report["email"]["written"], report["intake"]["written"], report["inapp"]["written"]) == (1, 1, 1)
     assert list(accounts.rows) == ["GACC-AB12-1"]
     [mail] = mailpit.sent
@@ -255,6 +289,7 @@ def test_load_writes_the_accepted_items_once_and_marks_them(
     assert drops == ["GEN-AB12-03.json"]
     loaded = {i.id: i.loaded_at for i in read_batch(tmp_path / "generated", BATCH).items}
     assert all(loaded[i] for i in report["loaded"]) and loaded["GEN-AB12-04"] is None
+    assert read_events(client, report["ingest"]["run_id"])[-1]["type"] == "done"  # before loading again
 
     writes = len([c for c in plane.calls() if c[0] != "GET"])
     again = client.post(url).json()
@@ -291,3 +326,47 @@ def test_load_refuses_nothing_accepted_and_asks_for_the_seed(
     missing = client.post(f"/console/generate/batches/{BATCH}/load")
     assert missing.status_code == 503 and "make seed" in missing.json()["detail"]
     assert accounts.rows == {} and all(m == "GET" for m, _ in plane.calls())
+
+
+# ── The ingest after a load (TC.13) ─────────────────────────────────────────────────────────────────
+
+
+def test_a_load_starts_ingest_and_the_report_carries_its_run(
+    client: TestClient, channels: Sources, tmp_path: Path
+) -> None:
+    _reviewed(tmp_path / "generated")
+    report = client.post(f"/console/generate/batches/{BATCH}/load").json()
+
+    run_id = report["ingest"]["run_id"]
+    assert report["ingest"]["refused"] is None and f"Ingest #{run_id}" in report["next"]
+    events = read_events(client, run_id)  # the same live trace as `POST /ingest/run`
+    assert events[0]["graph"] == "ingest" and events[-1]["type"] == "done"
+    assert channels.store.runs[run_id]["graph"] == "ingest"
+    assert client.get("/ingest/run").json() == {"run_id": run_id, "running": False}  # the same runner
+
+
+def test_a_load_stands_when_ingest_is_refused(client: TestClient, tmp_path: Path) -> None:
+    _reviewed(tmp_path / "generated")
+    app.dependency_overrides[get_seed_runner] = _fixed(Busy("seed"))
+    loaded = client.post(f"/console/generate/batches/{BATCH}/load")
+
+    assert loaded.status_code == 200 and len(loaded.json()["loaded"]) == 3
+    ingest = loaded.json()["ingest"]
+    assert ingest["run_id"] is None and "seed is loading" in ingest["refused"]
+    assert "Ingest did not start" in loaded.json()["next"]
+    loaded_at = [i.loaded_at for i in read_batch(tmp_path / "generated", BATCH).items]
+    assert sum(at is not None for at in loaded_at) == 3  # the batch file still says what was sent
+
+
+def test_a_load_stands_when_ingest_fails_to_start(
+    client: TestClient, channels: Sources, tmp_path: Path
+) -> None:
+    async def no_database(graph: str) -> int:
+        raise OSError("database unreachable")
+
+    channels.store.start_run = no_database  # type: ignore[method-assign]
+    _reviewed(tmp_path / "generated")
+    loaded = client.post(f"/console/generate/batches/{BATCH}/load")
+
+    assert loaded.status_code == 200
+    assert loaded.json()["ingest"] == {"run_id": None, "refused": "OSError: database unreachable"}

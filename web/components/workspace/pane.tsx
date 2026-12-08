@@ -1,21 +1,54 @@
 "use client";
 
 import { useState, type ReactNode, type Ref } from "react";
-import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon } from "lucide-react";
-import { useT } from "@/components/locale";
+import {
+  PanelBottomClose,
+  PanelBottomOpen,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  PanelTopClose,
+  PanelTopOpen,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 /*
- * One pane of the Flux workspace: a slim header that stays put (title, a mono count, its controls, the fold
- * button), an optional toolbar under it, and a body that scrolls on its own. The header's hairline and soft shadow
- * show only once the body is scrolled, so a pane at rest reads as one quiet surface.
- * Folded (wide screens only), the pane is a 44 px rail: its icon, its title written vertically, its count, and an
- * optional note (« 2 tickets liés »); the body stays mounted, hidden, so its scroll position and loaded pages wait.
- * On a phone the page scrolls instead of the body, and the header sticks under the shell's top bar (--flux-top).
+ * One pane of a workspace (Flux's feed and backlog, the console's question workbench): a slim header that stays put
+ * (title, a mono count, its controls, the fold button), an optional toolbar under it, and a body that scrolls on its
+ * own. The header's hairline and soft shadow show only once the body is scrolled, so a pane at rest reads as one
+ * quiet surface.
+ * Folded, the pane is a rail: on the left or right edge a 44 px column (its icon, its title written vertically, its
+ * count, an optional note), at the top or bottom a 44 px strip (the same, in a row). The body stays mounted, hidden,
+ * so its scroll position and loaded pages wait.
+ * On a phone the page scrolls instead of the body, and the header sticks under the screen's top bar (--pane-top, set
+ * by the screen). Its words come from the screen that uses it: the product's dictionaries, or English in the console.
  */
+
+export type PaneSide = "left" | "right" | "top" | "bottom";
+
+export type PaneLabels = {
+  collapse: (title: string) => string;
+  expand: (title: string) => string;
+};
+
+const FOLD_ICONS: Record<PaneSide, { close: LucideIcon; open: LucideIcon }> = {
+  left: { close: PanelLeftClose, open: PanelLeftOpen },
+  right: { close: PanelRightClose, open: PanelRightOpen },
+  top: { close: PanelTopClose, open: PanelTopOpen },
+  bottom: { close: PanelBottomClose, open: PanelBottomOpen },
+};
+/** Where a rail's tooltip opens: away from the edge it sits on. */
+const RAIL_TIP: Record<PaneSide, "left" | "right" | "top" | "bottom"> = {
+  left: "right",
+  right: "left",
+  top: "bottom",
+  bottom: "top",
+};
 
 type Props = {
   /** The body's id, for the fold buttons' aria-controls. */
@@ -23,8 +56,8 @@ type Props = {
   label: string;
   title: string;
   icon: LucideIcon;
-  /** Which edge of the workspace the pane sits on: sets the fold icons' direction. */
-  side: "left" | "right";
+  /** Which edge of the workspace the pane sits on: sets the fold icons' direction and the rail's shape. */
+  side: PaneSide;
   /** null while loading: a placeholder of the same size holds the place. */
   count: number | null;
   /** The count in words, for screen readers and the tooltip. */
@@ -35,15 +68,18 @@ type Props = {
   actions?: ReactNode;
   /** Under the title row, inside the header (search, filters, column headings). */
   toolbar?: ReactNode;
-  /** A short note for the rail, under the count. */
+  /** A short note for the rail, after the count. */
   railNote?: string | null;
   collapsible: boolean;
   collapsed: boolean;
   onToggle: () => void;
+  labels: PaneLabels;
   /** The key that folds and unfolds the pane, shown in the tooltip. */
-  shortcut: string;
+  shortcut?: string;
   scrollerRef?: Ref<HTMLDivElement>;
-  /** Extra classes on the scrolling body. */
+  /** false: the body does not scroll, its child does (a chat thread); it fills the pane as a column. */
+  scrolls?: boolean;
+  /** Extra classes on the body. */
   bodyClassName?: string;
   children: ReactNode;
 };
@@ -63,15 +99,16 @@ export function Pane({
   collapsible,
   collapsed,
   onToggle,
+  labels,
   shortcut,
   scrollerRef,
+  scrolls = true,
   bodyClassName,
   children,
 }: Props) {
-  const w = useT().flux.workspace;
   const [scrolled, setScrolled] = useState(false);
   const folded = collapsible && collapsed;
-  const FoldIcon = side === "left" ? PanelLeftClose : PanelRightClose;
+  const FoldIcon = FOLD_ICONS[side].close;
 
   return (
     <section aria-label={label} className="flex h-full min-w-0 flex-col bg-background">
@@ -84,6 +121,7 @@ export function Pane({
           count={count}
           countLabel={countLabel}
           note={railNote ?? null}
+          labels={labels}
           shortcut={shortcut}
           onExpand={onToggle}
         />
@@ -94,8 +132,9 @@ export function Pane({
           className={cn(
             "relative z-[2] flex flex-col border-b border-transparent bg-background transition-[border-color,box-shadow] duration-150",
             "data-[scrolled=true]:border-border data-[scrolled=true]:shadow-[0_8px_16px_-14px_rgb(0_0_0/0.35)]",
-            // A phone scrolls the page: the header sticks under the shell's top bar, always with its hairline.
-            "max-md:sticky max-md:top-(--flux-top) max-md:border-border",
+            // A phone scrolls the page: the header sticks under the screen's top bar, always with its hairline.
+            "max-md:sticky max-md:top-(--pane-top) max-md:border-border",
+            !scrolls && "border-border",
           )}
         >
           <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
@@ -111,7 +150,7 @@ export function Pane({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={w.collapse(title)}
+                      aria-label={labels.collapse(title)}
                       aria-expanded
                       aria-controls={id}
                       aria-keyshortcuts={shortcut}
@@ -122,8 +161,8 @@ export function Pane({
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
-                    {w.collapse(title)}
-                    <Kbd>{shortcut}</Kbd>
+                    {labels.collapse(title)}
+                    {shortcut && <Kbd>{shortcut}</Kbd>}
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -134,8 +173,13 @@ export function Pane({
         <div
           id={id}
           ref={scrollerRef}
-          onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
-          className={cn("scroll-thin relative md:min-h-0 md:flex-1 md:overflow-y-auto", bodyClassName)}
+          onScroll={scrolls ? (e) => setScrolled(e.currentTarget.scrollTop > 0) : undefined}
+          className={cn(
+            scrolls
+              ? "scroll-thin relative md:min-h-0 md:flex-1 md:overflow-y-auto"
+              : "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+            bodyClassName,
+          )}
         >
           {children}
         </div>
@@ -166,41 +210,47 @@ function Rail({
   count,
   countLabel,
   note,
+  labels,
   shortcut,
   onExpand,
 }: {
   controls: string;
   title: string;
   icon: LucideIcon;
-  side: "left" | "right";
+  side: PaneSide;
   count: number | null;
   countLabel: string | null;
   note: string | null;
-  shortcut: string;
+  labels: PaneLabels;
+  shortcut: string | undefined;
   onExpand: () => void;
 }) {
-  const w = useT().flux.workspace;
-  const OpenIcon = side === "left" ? PanelLeftOpen : PanelRightOpen;
+  const OpenIcon = FOLD_ICONS[side].open;
+  const across = side === "top" || side === "bottom"; // a strip: the rail's parts in a row
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={[w.expand(title), countLabel, note].filter(Boolean).join(" · ")}
+          aria-label={[labels.expand(title), countLabel, note].filter(Boolean).join(" · ")}
           aria-expanded={false}
           aria-controls={controls}
           aria-keyshortcuts={shortcut}
           onClick={onExpand}
           className={cn(
-            "group flex h-full w-full flex-col items-center gap-3 py-2.5 text-muted-foreground transition-colors outline-none",
+            "group flex h-full w-full items-center text-muted-foreground transition-colors outline-none",
+            across ? "gap-2 pr-4 pl-2" : "flex-col gap-3 py-2.5",
             "hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
           )}
         >
-          <span className="flex size-7 items-center justify-center rounded-md group-hover:bg-background">
+          <span className={cn("flex size-7 items-center justify-center rounded-md group-hover:bg-background", across && "shrink-0")}>
             <OpenIcon aria-hidden className="size-4" />
           </span>
-          <Icon aria-hidden className="size-4" />
-          <span aria-hidden className="text-sm font-medium whitespace-nowrap text-foreground [writing-mode:vertical-rl]">
+          <Icon aria-hidden className={cn("size-4", across && "shrink-0")} />
+          <span
+            aria-hidden
+            className={cn("text-sm font-medium whitespace-nowrap text-foreground", !across && "[writing-mode:vertical-rl]")}
+          >
             {title}
           </span>
           {count !== null && (
@@ -211,16 +261,19 @@ function Rail({
           {note && (
             <span
               aria-hidden
-              className="rounded-full bg-foreground px-0.5 py-2 text-[11px] font-medium whitespace-nowrap text-background [writing-mode:vertical-rl]"
+              className={cn(
+                "rounded-full bg-foreground text-[11px] font-medium whitespace-nowrap text-background",
+                across ? "truncate px-2 py-0.5" : "px-0.5 py-2 [writing-mode:vertical-rl]",
+              )}
             >
               {note}
             </span>
           )}
         </button>
       </TooltipTrigger>
-      <TooltipContent side={side === "left" ? "right" : "left"}>
-        {w.expand(title)}
-        <Kbd>{shortcut}</Kbd>
+      <TooltipContent side={RAIL_TIP[side]}>
+        {labels.expand(title)}
+        {shortcut && <Kbd>{shortcut}</Kbd>}
       </TooltipContent>
     </Tooltip>
   );

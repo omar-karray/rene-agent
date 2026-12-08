@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { Ref } from "@/lib/assistant";
+import { assistantApi, isSection, type KnowledgeSection, type Ref } from "@/lib/assistant";
 import { flux, type BacklogItem } from "@/lib/flux";
 import { useRequestDetail, useStories } from "@/lib/objects";
 import type { RequestSummary, Theme } from "@/lib/product";
@@ -42,13 +42,36 @@ export function useBacklogItem(ref: Ref | null): BacklogItem | null {
   return backlog.data?.items.find((item) => item.sequence_id === ref.id) ?? null;
 }
 
-/** The words for a ref, when the catalogue has them: a request's title, a theme's name, a work item's title. */
+/** The cache key of a wiki or docs section: the chip reads it, and opens its `url` from it. */
+export const sectionKey = (id: number) => ["knowledge-section", id] as const;
+
+/**
+ * The wiki or docs section behind a `wiki:123` / `doc:456` ref (`GET /knowledge/chunks/{id}`), fetched once its chip
+ * is on screen; no retry: a section a re-index removed answers 404, and its chip stays a plain label.
+ */
+export function useKnowledgeSection(ref: Ref | null): KnowledgeSection | null {
+  const section = useQuery({
+    queryKey: sectionKey(ref?.id ?? 0),
+    queryFn: () => assistantApi.section(ref?.id ?? 0),
+    staleTime: CATALOG_STALE_MS,
+    retry: false,
+    enabled: isSection(ref),
+  });
+  return isSection(ref) ? (section.data ?? null) : null;
+}
+
+/**
+ * The words for a ref, when the catalogue has them: a request's title, a theme's name, a work item's title, a wiki or
+ * docs section's heading.
+ */
 export function useRefTitle(ref: Ref | null): string | null {
   const requests = useRequests(ref?.type === "request");
   const themes = useThemes(ref?.type === "theme");
   const item = useBacklogItem(ref);
+  const section = useKnowledgeSection(ref);
   if (ref?.type === "request") return requests.data?.find((f) => f.id === ref.id)?.title ?? null;
   if (ref?.type === "theme") return themes.data?.find((th) => th.id === ref.id)?.label ?? null;
+  if (section) return section.heading;
   return item?.title ?? null;
 }
 

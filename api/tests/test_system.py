@@ -41,7 +41,9 @@ def stack(request: httpx.Request, *, down: set[str] = frozenset()) -> httpx.Resp
         ("plane-proxy", "/api/instances/"): {"instance": {"current_version": "1.5.1", "is_setup_done": True}},
         ("plane-proxy", "/api/v1/users/me/"): {"email": "admin@cadenza.test"},
         ("plane-proxy", "/api/v1/workspaces/cadenza/projects/"): {"results": [{"id": "p1"}]},
-        ("mac-mini.test", "/v1/models"): {"data": [{"id": "gemma"}]},
+        ("mac-mini.test", "/v1/models"): {
+            "data": [{"id": "gemma"}, {"id": "text-embedding-embeddinggemma-300m"}]
+        },
     }
     if (host, path) in routes:
         return httpx.Response(200, json=routes[(host, path)])
@@ -67,13 +69,14 @@ async def run(
     down: set[str] = frozenset(),  # type: ignore[assignment]
     *,
     model_pulled: bool = True,
+    **settings_update: object,
 ) -> dict[str, dict[str, object]]:
     models = tmp_path / "models"
     if model_pulled:
         (models / "models--onnx-community--embeddinggemma-300m-ONNX").mkdir(parents=True)
         (models / "blobs").mkdir()
         (models / "blobs" / "model.onnx").write_bytes(b"0" * 1000)
-    settings = SETTINGS.model_copy(update={"embeddings_cache_dir": models})
+    settings = SETTINGS.model_copy(update={"embeddings_cache_dir": models, **settings_update})
     storage = Storage({"local": LocalBackend(tmp_path / "storage")}, active="local")
     transport = httpx.MockTransport(lambda r: stack(r, down=down))
     llm = LLMRouter({**LOCAL_ENV, "LLM_REPLAY_DIR": str(tmp_path / "replay")}, transport=transport)
@@ -95,8 +98,28 @@ async def test_every_component_reports_status_version_and_details(tmp_path: Path
     assert cards["mailpit"]["details"]["tagged plane"] == "1"
     assert cards["plane"]["details"]["api key"] == "valid"
     assert cards["llm-local"]["details"]["active"] == "yes"
-    assert cards["llm-mistral"]["details"]["in the app"].startswith("locked")
+    assert "in the app" not in cards["llm-mistral"]["details"]  # usable since TT.1: PII masked, never locked
     assert cards["storage-client"]["details"]["active"] == "local"
+    assert cards["embeddings"]["details"] == {
+        "backend": "model server",
+        "model": "text-embedding-embeddinggemma-300m",
+        "dimension": "768",
+        "health": "ok",
+    }
+
+
+async def test_the_embedding_model_not_served_is_a_degraded_card_naming_what_is(tmp_path: Path) -> None:
+    cards = await run(tmp_path, embeddings_model="text-embedding-other")
+
+    assert cards["embeddings"]["status"] == "degraded"
+    assert str(cards["embeddings"]["details"]["health"]).startswith("model_missing: served: ['gemma'")
+
+
+async def test_the_in_process_fallback_shows_its_files(tmp_path: Path) -> None:
+    cards = await run(tmp_path, embeddings_backend="local")
+
+    assert cards["embeddings"]["status"] == "ok"
+    assert cards["embeddings"]["details"]["backend"] == "in process"
     assert cards["embeddings"]["details"]["in this process"] == "loads on first use"
 
 
@@ -128,7 +151,7 @@ async def test_an_unreachable_site_keeps_its_link(tmp_path: Path) -> None:
 
 
 async def test_a_missing_embedding_model_says_how_to_fix_it(tmp_path: Path) -> None:
-    cards = await run(tmp_path, model_pulled=False)
+    cards = await run(tmp_path, model_pulled=False, embeddings_backend="local")
 
     assert cards["embeddings"]["status"] == "down"
     assert cards["embeddings"]["details"]["fix"] == "make embeddings-pull"
@@ -140,6 +163,7 @@ async def test_a_down_service_is_one_red_card_not_a_broken_page(tmp_path: Path) 
     assert cards["plane"]["status"] == "down"
     assert "ConnectError" in cards["plane"]["details"]["error"]
     assert cards["llm-local"]["status"] == "down"
+    assert cards["embeddings"]["status"] == "down"  # the same server: both cards say so
     assert cards["mailpit"]["status"] == "ok"
 
 

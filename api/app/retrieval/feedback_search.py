@@ -1,9 +1,10 @@
 """Feedback search (ARCHITECTURE §10, first job; used by the chat assistant's `search_feedback`, T8.1).
 
-The PO's (or the model's) phrase is embedded as a *query* in process (`Embedder.embed_query`, hard rule 12:
-no text leaves the machine for a vector), then Postgres ranks the analysed feedback by cosine distance on the
-HNSW index, with optional filters (theme, segment) and a small limit. The search reads analysed feedback
-only: an item without a vector is not searchable yet.
+The PO's (or the model's) phrase is embedded as a *query* by the configured embedder (`Embedder.embed_query`:
+the self-hosted model server or in process, never a cloud API, hard rule 12, ADR-055), then Postgres ranks
+the analysed feedback by cosine distance on the HNSW index, with optional filters (theme, segment) and a
+small limit. The search reads analysed feedback only: an item without a vector is not searchable yet. The
+model server off, the search raises `EmbeddingError`; René's tool turns it into a note (`search_feedback`).
 
 Deviation from §10, on purpose for now: cosine only, no French full-text fused by RRF. The chat asks about
 themes in the PO's words, which the multilingual embedding handles; the hybrid search and its recall@10 eval
@@ -55,7 +56,7 @@ class FeedbackSearch(Protocol):
 
 
 class SqlFeedbackSearch:
-    """pgvector cosine search; the embedding model is loaded on the first search (`get_embedder`)."""
+    """pgvector cosine search; the embedder is built on the first search (`get_embedder`)."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], embedder: Callable[[], Embedder]) -> None:
         self._sessions = sessions
@@ -64,7 +65,7 @@ class SqlFeedbackSearch:
     async def search(
         self, query: str, *, theme_id: int | None = None, segment: Segment | None = None, limit: int = 8
     ) -> list[SearchHit]:
-        vector = await asyncio.to_thread(self._embedder().embed_query, query)  # CPU-bound: off the loop
+        vector = await asyncio.to_thread(self._embedder().embed_query, query)  # blocking: off the loop
         statement = (
             select(
                 Feedback.id,

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Sparkles } from "lucide-react";
 import { useLocale } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -249,7 +250,7 @@ export function RequestStories({ request, t }: { request: RequestDetail; t: Dict
               to={{ kind: "story", id: story.story_id }}
               className="rounded font-mono font-medium tabular-nums underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              {t.objects.chain.story(story.story_id)}
+              <ObjectKey type="story" id={story.story_id} />
             </PanelLink>
             <SignalBadge signal={STORY_SIGNAL[story.status]}>{t.stories.statusShort[story.status]}</SignalBadge>
             {story.plane && <PlaneRef item={story.plane} t={t} className="text-xs" />}

@@ -3,9 +3,11 @@
 import type { ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import { useLocale } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { modelFamily } from "@/lib/health";
 import { DICTIONARIES, formatDateTime } from "@/lib/i18n/locale";
+import { formatKey } from "@/lib/keys";
 import type { GeneratedBy } from "@/lib/product";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +51,7 @@ export function AiChip({
           <Sparkles className="size-3" aria-hidden />
           {t.label}
           {family && <span className="font-normal opacity-80">· {family}</span>}
-          {showRun && runId !== null && <span className="font-normal tabular-nums opacity-80">· {t.runLabel(runId)}</span>}
+          {showRun && runId !== null && <span className="font-normal tabular-nums opacity-80">· {formatKey("run", runId)}</span>}
         </button>
       </PopoverTrigger>
       <PopoverContent className="flex flex-col gap-2.5">
@@ -78,7 +80,9 @@ export function AiChip({
             {runId !== null && (
               <>
                 <dt className="text-muted-foreground">{t.run}</dt>
-                <dd className="font-mono">{t.runLabel(runId)}</dd>
+                <dd>
+                  <ObjectKey type="run" id={runId} />
+                </dd>
               </>
             )}
             {by.at && (

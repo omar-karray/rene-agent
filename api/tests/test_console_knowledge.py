@@ -25,7 +25,7 @@ from app.console_knowledge import (
     start_refresh,
 )
 from app.console_seed import get_run_log
-from app.core.embeddings import FakeEmbedder
+from app.core.embeddings import EmbeddingUnavailable, FakeEmbedder
 from app.core.settings import Settings, get_settings
 from app.db.models import Run
 from app.graph_runs import (
@@ -41,6 +41,7 @@ from app.graph_runs import (
 from app.graphs.trace import TraceHub
 from app.main import app
 from app.retrieval.knowledge import Key, Stored, knowledge_check, read_state
+from tests.fakes import DownEmbedder
 from tests.test_console_seed import Busy, FakeRunLog, read_events
 from tests.test_knowledge import GANTT, FakeChunkQueries, FakeChunkStore, make_repo
 
@@ -398,6 +399,18 @@ async def test_the_check_passes_on_an_index_in_step_with_the_sources(repo: Path)
     ]
     assert lines[0].detail.startswith("4 pages, 6 chunks (wiki fr 4, docs en 1, docs fr 1)")
     assert lines[1].detail == "6 rows: 0 stale, 0 missing, 0 orphan, in step with the sources"
+
+
+@pytest.mark.anyio
+async def test_the_model_server_off_fails_the_run_and_leaves_the_index_as_it_was(repo: Path) -> None:
+    store, log = FakeChunkStore(), FakeRunLog()
+    with pytest.raises(EmbeddingUnavailable):
+        await run_index(repo, store, DownEmbedder, log)
+
+    assert store.writes == 0 and store.rows == {}
+    stats = log.runs[1]["stats"]
+    assert stats["error"] == "EmbeddingUnavailable: the model server is unreachable (ConnectError)"
+    assert [(s["node"], s["errors"]) for s in stats["steps"]] == [("read_sections", 0), ("embed_sections", 1)]
 
 
 @pytest.mark.anyio

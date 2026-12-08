@@ -115,3 +115,21 @@ def test_every_module_has_its_wiki_page(canon: Canon) -> None:
     assert set(WIKI_PAGES) == {m.id for m in canon.world.modules}
     assert all(Path(REPO / "seed" / "docs" / "02-produit" / page).is_file() for page in WIKI_PAGES.values())
     assert all(canon.wiki[m].startswith("# ") for m in WIKI_PAGES)  # front matter dropped
+
+
+def test_the_po_s_instruction_is_bounded_folded_and_never_changes_the_plan(canon: Canon) -> None:
+    folded = "  des retours qui mélangent\n plusieurs demandes  "
+    settings = GenerateSettings(count=6, seed=3, instruction=folded)
+    assert settings.instruction == "des retours qui mélangent plusieurs demandes"
+    assert GenerateSettings(instruction="   ").instruction is None
+    # code plans: the same slots with or without an instruction (the model's words are all it steers)
+    without = plan_slots(settings.model_copy(update={"instruction": None}), canon)
+    assert plan_slots(settings, canon).model_dump_json() == without.model_dump_json()
+    for refused in (
+        "x" * 501,
+        "écrire à jeanne.martin@exemple.fr",
+        "voir https://exemple.fr/retours",
+        "rappeler le 01 23 45 67 89",
+    ):
+        with pytest.raises(ValidationError):
+            GenerateSettings(instruction=refused)

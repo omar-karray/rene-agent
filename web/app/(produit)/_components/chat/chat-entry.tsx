@@ -1,42 +1,64 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   AlertTriangle,
+  BookMarked,
+  BookOpen,
+  Boxes,
   Bug,
+  Building2,
   Check,
+  CheckCheck,
   ChevronRight,
   Copy,
   FileSearch,
   FileText,
+  Hammer,
+  Hash,
   HelpCircle,
+  KanbanSquare,
   Layers,
   ListOrdered,
   Loader2,
+  PencilLine,
   RotateCcw,
+  Scale,
   Search,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
-import type { ChatEntry, Ref, RefType, ToolSummary } from "@/lib/assistant";
+import { refLabel, type ChatEntry, type Ref, type RefType, type ToolSummary } from "@/lib/assistant";
+import type { OtherEntry, ToolEntry } from "@/lib/chat-view";
+import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip } from "../ai";
-import { AnswerMarkdown, RefChips } from "./refs";
+import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
+import { ProposalCard } from "./proposal-card";
 import { StoryCard } from "./story-card";
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
   search_feedback: Search,
+  count_feedback: Hash,
   get_themes: Layers,
   get_ranking: ListOrdered,
   get_object: FileSearch,
+  search_backlog: KanbanSquare,
+  search_wiki: BookOpen,
+  search_docs: BookMarked,
+  get_product_modules: Boxes,
+  list_accounts: Building2,
   explain_item: HelpCircle, // replaced by get_object (ADR-054): kept for the chips of older conversations
   get_bug_triage: Bug,
+  get_method: Scale, // lane C1: the rules and numbers the code applies
   draft_story: FileText,
+  propose_rename: PencilLine, // a change René proposes (ADR-063): its card follows
+  decide_proposal: CheckCheck, // the PO's typed « oui » / « non », read by code
 };
-const REF_ORDER: readonly RefType[] = ["feedback", "theme", "request", "story", "backlog", "account", "wiki", "doc"];
+const REF_ORDER: readonly RefType[] = ["feedback", "theme", "request", "story", "backlog", "account", "run", "wiki", "doc"];
 const ANSWER_PROMPTS = ["assistant_system", "assistant_answer"]; // api/app/graphs/assistant.py
 
 function refsOf(summary: ToolSummary | null): Ref[] {
@@ -54,31 +76,20 @@ function Time({ at, locale }: { at: string | null; locale: Locale }) {
   );
 }
 
-/** One line of the thread. `onRetry` resends a question whose turn failed. */
-export function Entry({ entry, onRetry }: { entry: ChatEntry; onRetry: (question: string) => void }) {
+/** One line of the thread (the tool calls are `ToolGroup`'s). `onRetry` resends a question whose turn failed. */
+export function Entry({ entry, onRetry }: { entry: OtherEntry; onRetry: (question: string) => void }) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
   switch (entry.kind) {
     case "user":
-      return (
-        <div className="flex flex-col items-end gap-1">
-          <p className="max-w-[85%] rounded-2xl rounded-br-md bg-foreground px-3 py-2 text-sm whitespace-pre-wrap text-background">
-            {entry.text}
-          </p>
-          <span className="text-[11px] text-muted-foreground">
-            {entry.pending ? t.chat.sending : <Time at={entry.at} locale={locale} />}
-          </span>
-        </div>
-      );
-    case "tool":
-      return <ToolChip entry={entry} locale={locale} />;
+      return <UserMessage entry={entry} locale={locale} />;
     case "answer":
       return <Answer entry={entry} locale={locale} />;
     case "stopped":
       return (
         <div className="space-y-1">
           {entry.partial && (
-            <AiBlock className="opacity-60">
+            <AiBlock className="border-ai/20 text-muted-foreground">
               <AnswerMarkdown text={entry.partial} allowed={null} />
             </AiBlock>
           )}
@@ -106,14 +117,43 @@ export function Entry({ entry, onRetry }: { entry: ChatEntry; onRetry: (question
   }
 }
 
-function ToolChip({ entry, locale }: { entry: Extract<ChatEntry, { kind: "tool" }>; locale: Locale }) {
+/** The PO's message, its time, and the object that was open on screen when it was sent (« depuis REQ-12 »). */
+function UserMessage({ entry, locale }: { entry: Extract<ChatEntry, { kind: "user" }>; locale: Locale }) {
+  const t = DICTIONARIES[locale];
+  const from = entry.context?.selection ?? null;
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-foreground px-3 py-2 text-sm whitespace-pre-wrap text-background">
+        {entry.text}
+      </p>
+      <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        {entry.pending ? t.chat.sending : <Time at={entry.at} locale={locale} />}
+        {from && <SentFrom value={from} t={t} />}
+      </span>
+    </div>
+  );
+}
+
+function SentFrom({ value, t }: { value: Ref; t: Dictionary }) {
+  const words = useRefWords(value);
+  const named = t.chat.refTitles[value.type](value.id);
+  return (
+    <span title={words ? `${named} — ${words}` : named}>
+      · {t.chat.sentFrom} <span className="font-mono tabular-nums">{refLabel(value)}</span>
+    </span>
+  );
+}
+
+/**
+ * The tool calls of a turn in one row, as in Claude or Copilot (« René a utilisé 3 outils »), collapsed: a hammer that
+ * taps while `working`, a still check once done; expanded, every call with its arguments and what it found. The story
+ * and proposal cards a call brought stay below the row, open: the PO acts on them.
+ */
+export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; working: boolean }) {
+  const locale = useLocale();
   const t = DICTIONARIES[locale];
   const [open, setOpen] = useState(false);
-  const Icon = TOOL_ICONS[entry.name] ?? Wrench;
-  const running = entry.summary === null;
-  const found = refsOf(entry.summary);
-  const args = Object.entries(entry.args);
-  const label = t.chat.tools[entry.name] ?? entry.name;
+  const refused = tools.filter((e) => e.error).length;
   return (
     <div className="flex flex-col gap-2">
       <div className="rounded-lg border bg-muted/30 text-xs">
@@ -121,59 +161,105 @@ function ToolChip({ entry, locale }: { entry: Extract<ChatEntry, { kind: "tool" 
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          disabled={running}
           className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
-          <span className="font-medium">{label}</span>
-          {entry.auto && (
-            <span title={t.chat.foundByReneHint} className="rounded border px-1 text-[10px] text-muted-foreground">
-              {t.chat.foundByRene}
-            </span>
+          {working ? (
+            <Hammer className="tool-tap size-3.5 text-muted-foreground" aria-hidden />
+          ) : (
+            <Check className="size-3.5 text-muted-foreground" aria-hidden />
           )}
-          <span className={cn("ml-auto text-muted-foreground", entry.error && "text-warn")}>
-            {running
-              ? t.chat.toolRunning
-              : entry.error
-                ? t.chat.toolRefused
-                : t.chat.toolResults(entry.summary?.count ?? 0)}
-          </span>
-          {!running && (
-            <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden />
-          )}
+          <span className="font-medium">{working ? t.chat.toolGroup.working(tools.length) : t.chat.toolGroup.done(tools.length)}</span>
+          {refused > 0 && <span className="text-warn">· {t.chat.toolGroup.refused(refused)}</span>}
+          <ChevronRight className={cn("ml-auto size-3.5 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden />
         </button>
-        {open && !running && (
-          <div className="space-y-2 border-t px-2.5 py-2">
-            {args.length > 0 && (
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-[11px]">
-                <dt className="col-span-2 font-sans text-muted-foreground">{t.chat.toolArgs}</dt>
-                {args.map(([key, value]) => (
-                  <div key={key} className="contents">
-                    <dt className="text-muted-foreground">{key}</dt>
-                    <dd className="break-all" lang="fr">
-                      {typeof value === "string" ? value : JSON.stringify(value)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {entry.error ? (
-              <p className="text-warn" lang="fr">
-                {entry.error}
-              </p>
-            ) : (
-              <div className="space-y-1">
-                <p className="text-muted-foreground">
-                  {t.chat.toolFound}
-                  {entry.ms !== undefined && ` · ${formatLatency(entry.ms, locale)}`}
-                </p>
-                {found.length > 0 ? <RefChips refs={found} /> : <p>{t.chat.toolNothing}</p>}
-              </div>
-            )}
-          </div>
+        {open && (
+          <ol className="divide-y border-t">
+            {tools.map((entry) => (
+              <ToolCall key={entry.id} entry={entry} locale={locale} />
+            ))}
+          </ol>
         )}
       </div>
-      {entry.story_id !== undefined && <StoryCard storyId={entry.story_id} />}
+      {tools.map((entry) => (
+        <Fragment key={entry.id}>
+          {entry.story_id !== undefined && <StoryCard storyId={entry.story_id} />}
+          {entry.proposal_id != null && <ProposalCard proposalId={entry.proposal_id} />}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+/** One call of the group, expanded: its name, its arguments, what it found (or why it was refused), its time. */
+function ToolCall({ entry, locale }: { entry: ToolEntry; locale: Locale }) {
+  const t = DICTIONARIES[locale];
+  const Icon = TOOL_ICONS[entry.name] ?? Wrench;
+  const running = entry.summary === null;
+  const found = refsOf(entry.summary);
+  const args = Object.entries(entry.args);
+  return (
+    <li className="space-y-1.5 px-2.5 py-2">
+      <p className="flex items-center gap-2">
+        {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
+        <span className="font-medium">{t.chat.tools[entry.name] ?? entry.name}</span>
+        {entry.auto && (
+          <span title={t.chat.foundByReneHint} className="rounded border px-1 text-[10px] text-muted-foreground">
+            {t.chat.foundByRene}
+          </span>
+        )}
+        <span className={cn("ml-auto text-muted-foreground", entry.error && "text-warn")}>
+          {running ? t.chat.toolRunning : entry.error ? t.chat.toolRefused : t.chat.toolResults(entry.summary?.count ?? 0)}
+          {entry.ms !== undefined && ` · ${formatLatency(entry.ms, locale)}`}
+        </span>
+      </p>
+      {args.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-[11px]">
+          <dt className="col-span-2 font-sans text-muted-foreground">{t.chat.toolArgs}</dt>
+          {args.map(([key, value]) => (
+            <div key={key} className="contents">
+              <dt className="text-muted-foreground">{key}</dt>
+              <dd className="break-all" lang="fr">
+                {typeof value === "string" ? value : JSON.stringify(value)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {entry.error ? (
+        <p className="text-warn" lang="fr">
+          {entry.error}
+        </p>
+      ) : (
+        !running && (found.length > 0 ? <RefChips refs={found} /> : <p className="text-muted-foreground">{t.chat.toolNothing}</p>)
+      )}
+    </li>
+  );
+}
+
+/** « Sources (n) » under an answer, folded by default; a clarifying question's candidates stay open (the PO picks one). */
+function Sources({ refs, candidates, t }: { refs: readonly Ref[]; candidates: boolean; t: Dictionary }) {
+  const [open, setOpen] = useState(false);
+  if (refs.length === 0) return null;
+  if (candidates) {
+    return (
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-muted-foreground">{t.chat.candidates}</span>
+        <RefChips refs={refs} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1.5 text-xs">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-fit items-center gap-1 rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} aria-hidden />
+        {t.chat.sources(refs.length)}
+      </button>
+      {open && <RefChips refs={refs} />}
     </div>
   );
 }
@@ -191,25 +277,25 @@ function Answer({ entry, locale }: { entry: Extract<ChatEntry, { kind: "answer" 
     }
   };
   const took = entry.seconds !== null ? formatLatency(entry.seconds * 1000, locale) : undefined;
-  // A fallback is code's: the tools' results, laid out without the model. No violet, no chip.
-  const by = entry.fallback
+  // A fallback is code's: the tools' results, laid out without the model, its warning first. So is a clarifying
+  // question (a number that names several objects): no violet, no chip, and no warning either, nothing failed.
+  const byCode = entry.fallback || entry.clarify === true;
+  const by = byCode
     ? null
     : { provider: entry.provider, model: entry.model, run_id: entry.run_id ?? null, at: entry.at, prompts: ANSWER_PROMPTS };
-  const Body = entry.fallback ? "div" : AiBlock;
+  const Body = byCode ? "div" : AiBlock;
   return (
     <div className="group flex flex-col gap-2">
       {entry.fallback && (
-        <p className="rounded-md border border-warn-line bg-warn-subtle px-2 py-1.5 text-xs text-warn">{t.chat.fallback}</p>
+        <p role="status" className="flex gap-1.5 rounded-md border border-warn-line bg-warn-subtle px-2 py-1.5 text-xs text-warn">
+          <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
+          {t.chat.fallback}
+        </p>
       )}
       <Body lang="fr">
         <AnswerMarkdown text={entry.text} allowed={entry.refs} />
       </Body>
-      {entry.refs.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-muted-foreground">{t.chat.sources}</span>
-          <RefChips refs={entry.refs} />
-        </div>
-      )}
+      <Sources refs={entry.refs} candidates={entry.clarify === true} t={t} />
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
         {by && <AiChip by={by} />}
         <span title={took}>

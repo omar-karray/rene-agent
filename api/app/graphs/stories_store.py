@@ -10,6 +10,8 @@
   none): a failed critique or estimate never orphans the story, it reaches the PO without that aid.
 - `run` rows: each invocation of the graph (the draft, each resume) is a run, with its steps and calls.
   `drafting_run` finds the one that wrote a story's current text (`app/provenance.py`).
+- Activity (ADR-064): the update that marks a story `approved` or `pushed` stages `story.approved` or
+  `story.pushed` in its transaction, actor `po` (her decision at the `interrupt()`; the push follows it).
 """
 
 from collections import Counter
@@ -19,11 +21,16 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.activity.log import stage
 from app.db import runs
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, Run, Story, Theme
+from app.domain.activity import NewEvent
+from app.domain.changes import shown
 from app.domain.estimation import Estimate
 from app.domain.invest import InvestVerdict
+from app.domain.keys import format_key
 from app.domain.story import UserStory
+from app.domain.vocabulary import ActivityType
 from app.graphs.stories_draft import StoryEvidence, StoryRequest
 from app.provenance import RunRow, drafting_run, select_runs
 
@@ -170,7 +177,7 @@ class SqlStoriesStore:
             for i, c, s, t, flag, _ in rows
         )
         request = StoryRequest(
-            title=row.title,
+            title=shown(row.po_title, row.title),  # the PO's own title when she set one (ADR-063)
             description=row.description,
             user_problem=theme.user_problem if theme is not None else "",
             evidence=evidence,
@@ -221,7 +228,10 @@ class SqlStoriesStore:
             values["plane_issue_id"] = plane_issue_id
         if values:
             async with self._sessions() as session, session.begin():
-                await session.execute(update(Story).where(Story.id == story_id).values(**values))
+                saved = update(Story).where(Story.id == story_id).values(**values).returning(Story.request_id)
+                request_id = (await session.execute(saved)).scalar_one_or_none()
+                if request_id is not None and status in TOLD_STATUSES:
+                    await stage(session, story_event(status, story_id, request_id, plane_issue_id))
 
     async def get_story(self, story_id: int) -> StoryRecord | None:
         async with self._sessions() as session:
@@ -277,3 +287,14 @@ class SqlStoriesStore:
             self._sessions, Run.graph == GRAPH_NAME, Run.stats["story_id"].as_integer() == story_id
         )
         return drafting_run(mine, story_id)
+
+
+TOLD_STATUSES = frozenset({"approved", "pushed"})  # the statuses an event tells
+
+
+def story_event(status: Status, story_id: int, request_id: int, plane_issue_id: str | None) -> NewEvent:
+    """`story.approved` / `story.pushed`: the story and its request by key; a push keeps Plane's item id."""
+    refs = (format_key("story", story_id), format_key("request", request_id))
+    data = {"plane_issue_id": plane_issue_id} if plane_issue_id else {}
+    kind: ActivityType = "story.pushed" if status == "pushed" else "story.approved"
+    return NewEvent(kind, "po", refs=refs, data=data)

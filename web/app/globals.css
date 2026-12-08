@@ -6,7 +6,8 @@
 
 /* Design tokens (shadcn names, plus René's own): a light and a dark set, switched by `.dark` on <html> (lib/theme.ts,
    set before first paint). René's identity is black, white and greys; the violet `--ai` is only for what the model
-   wrote; the signal colours (warn, bad, ok, info, replay) only for a meaning, always with text. */
+   wrote; the amber `--gen` only for the console's generators; the signal colours (warn, bad, ok, info, replay)
+   only for a meaning, always with text. */
 
 @theme inline {
   --color-background: var(--background);
@@ -21,6 +22,11 @@
   --color-ai: var(--ai);
   --color-ai-foreground: var(--ai-foreground);
   --color-ai-muted: var(--ai-muted);
+  /* The console's generators (TC.13): one amber for the dev tools that invent fictional data (the dataset and
+     question generators), so it is never mistaken for René's own violet. An accent, never a fill of the page. */
+  --color-gen: var(--gen);
+  --color-gen-foreground: var(--gen-foreground);
+  --color-gen-muted: var(--gen-muted);
   /* The page under the surfaces (cards, panes, the chat window are `bg-background`). */
   --color-canvas: var(--canvas);
   /* Signals (app/(produit)/_components/status.tsx maps meanings to them): ink for text, a subtle tint, a hairline,
@@ -117,6 +123,10 @@
   --ai: #6550c4;
   --ai-foreground: #ffffff;
   --ai-muted: #f5f3fd;
+  /* The generators' ink: Tailwind's amber 700, 5.0:1 on white and 4.7:1 on its tint (AA), white text on it at 5.0:1. */
+  --gen: #b45309;
+  --gen-foreground: #ffffff;
+  --gen-muted: #fdf6e7;
   /* Signals, light: Tailwind's 50 / 200 / 500 steps for tint, line and dot, and an 800 ink (≥ 6.8:1 on its tint). */
   --warn: #92400e;
   --warn-subtle: #fffbeb;
@@ -140,6 +150,15 @@
   --replay-line: #ddd6fe;
   --replay-dot: #8b5cf6;
   --dot-off: #d4d4d8;
+  /* Object keys (ADR-060, components/object-key.tsx): one ink per type, for a key's mono text only (FB-382, REQ-34…).
+     Hues kept clear of the AI violet and of the signals; Tailwind's 700 step, 5:1 or more on white. */
+  --key-feedback: #0f766e; /* teal */
+  --key-request: #1d4ed8; /* blue */
+  --key-theme: #be185d; /* pink */
+  --key-story: #4d7c0f; /* lime */
+  --key-backlog: #475569; /* slate: Plane's item */
+  --key-account: #c2410c; /* orange */
+  --key-run: #52525b; /* zinc: a run is code's bookkeeping */
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -152,7 +171,8 @@
 
 .dark {
   /* Neutral and quiet: a near-black canvas, surfaces one step up, popovers one more, hairline borders, off-white
-     text (15.7:1 on a surface), muted text at 7.4:1. No hue anywhere but the signals and the AI violet. */
+     text (15.7:1 on a surface), muted text at 7.4:1. No hue anywhere but the signals, the AI violet
+     and the generators' amber. */
   color-scheme: dark;
   --canvas: #0b0b0c;
   --background: #131315;
@@ -182,6 +202,10 @@
   --ai: #a898f5;
   --ai-foreground: #15112b;
   --ai-muted: #1e1a30;
+  /* The generators' ink on dark: amber 400 (11.1:1 on a surface, 9.9:1 on its tint), near-black text on it (10.9:1). */
+  --gen: #fbbf24;
+  --gen-foreground: #1c1406;
+  --gen-muted: #261d0d;
   /* Signals, dark: Tailwind's 300 step as ink (≥ 9.7:1 on a surface), the 500 at 12 % as tint and 30 % as line. */
   --warn: #fcd34d;
   --warn-subtle: rgb(245 158 11 / 0.12);
@@ -205,6 +229,14 @@
   --replay-line: rgb(139 92 246 / 0.32);
   --replay-dot: #8b5cf6;
   --dot-off: #52525b;
+  /* Object keys, dark: Tailwind's 300 step (zinc 400 for a run), 9:1 or more on a surface. */
+  --key-feedback: #5eead4;
+  --key-request: #93c5fd;
+  --key-theme: #f9a8d4;
+  --key-story: #bef264;
+  --key-backlog: #cbd5e1;
+  --key-account: #fdba74;
+  --key-run: #a1a1aa;
   --sidebar: #131315;
   --sidebar-foreground: #ececee;
   --sidebar-primary: #ececee;
@@ -229,6 +261,35 @@
 /* Product shell hidden while the stored locale is not rendered yet (boot script in app/layout.tsx, max 1.5 s). */
 html[data-locale-pending] .product-shell {
   visibility: hidden;
+}
+
+/* An object's key in its type's ink (components/object-key.tsx): the one type → colour mapping. In the components
+   layer, so a utility on the same element still wins. */
+@layer components {
+  [data-key-type] {
+    color: var(--key-ink, currentColor);
+  }
+  [data-key-type="feedback"] {
+    --key-ink: var(--key-feedback);
+  }
+  [data-key-type="request"] {
+    --key-ink: var(--key-request);
+  }
+  [data-key-type="theme"] {
+    --key-ink: var(--key-theme);
+  }
+  [data-key-type="story"] {
+    --key-ink: var(--key-story);
+  }
+  [data-key-type="backlog"] {
+    --key-ink: var(--key-backlog);
+  }
+  [data-key-type="account"] {
+    --key-ink: var(--key-account);
+  }
+  [data-key-type="run"] {
+    --key-ink: var(--key-run);
+  }
 }
 
 /* Rendered Markdown (console: docs, journal, tasks). `.md` = block, `.md-inline` = one line of inline Markdown. */
@@ -402,10 +463,16 @@ html[data-locale-pending] .product-shell {
   }
 }
 
-/* While a pane divider is dragged: the resize cursor everywhere, no text selection. */
+/* While a pane divider is dragged: the resize cursor everywhere, no text selection (-rows: a divider between a top and
+   a bottom pane, components/workspace/split-divider.tsx). */
 html.pane-resizing,
 html.pane-resizing * {
   cursor: col-resize !important;
+  user-select: none !important;
+}
+html.pane-resizing-rows,
+html.pane-resizing-rows * {
+  cursor: row-resize !important;
   user-select: none !important;
 }
 
@@ -432,6 +499,30 @@ html.pane-resizing * {
 @media (prefers-reduced-motion: reduce) {
   .chat-pop-in,
   .chat-pop-out {
+    animation: none;
+  }
+}
+
+/* René at work (chat-entry.tsx, the tool calls' row): the hammer taps while the turn's tools run, then a still check.
+   No motion when the PO asked for less. */
+@keyframes tool-tap {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  40% {
+    transform: rotate(-24deg);
+  }
+  60% {
+    transform: rotate(6deg);
+  }
+}
+.tool-tap {
+  transform-origin: 80% 80%;
+  animation: tool-tap 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-tap {
     animation: none;
   }
 }

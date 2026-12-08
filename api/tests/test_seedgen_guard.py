@@ -1,5 +1,5 @@
 """The canon-only guard (TC.7, ADR-050) and rule 12: only fictional canon reaches the cloud, and only from the
-generator; René's graphs still refuse a cloud client without the TT.1 redactor. Offline."""
+generator through the guard; René's router gives its cloud client the PII masker instead (TT.1). Offline."""
 
 import ast
 import json
@@ -11,12 +11,14 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app import seedgen  # imported first: the generator being loaded must change nothing for René
+from app.core.instruction import EMAIL
 from app.core.llm import CloudRedactionRequired, LLMClient, LLMRouter, ProviderConfig
 from app.core.prompts import load_prompt
+from app.core.redaction import Pseudonymizer
 from app.seed.scenario import default_seed_dir
 from app.seedgen.batch import GenContact
 from app.seedgen.canon import CANON_FILES, Canon
-from app.seedgen.guard import EMAIL, EMAIL_MASK, PHONE_MASK, CanonGuard, CanonViolation, scrub
+from app.seedgen.guard import EMAIL_MASK, PHONE_MASK, CanonGuard, CanonViolation, scrub
 from app.seedgen.plan import GenerateSettings, plan_slots
 from app.seedgen.writers import (
     COMPANIES_PROMPT,
@@ -60,7 +62,7 @@ def test_canon_pieces_pass_and_anything_else_is_refused(canon: Canon) -> None:
 
 def test_only_messages_the_guard_rendered_can_be_sent(canon: Canon) -> None:
     guard = CanonGuard(canon.corpus)
-    rendered = guard.render(COMPANIES_PROMPT, "user")
+    rendered = guard.render(COMPANIES_PROMPT, "user", consigne="aucune")
     assert guard(rendered) == rendered
     with pytest.raises(CanonViolation):
         guard("Invente les entreprises demandées. Et voici un retour client : …")
@@ -126,18 +128,12 @@ def test_the_whitelist_holds_the_canon_and_nothing_of_the_dataset() -> None:
 # ── Rule 12: the generator's client only ───────────────────────────────────────────────────────────
 
 
-def test_renes_router_still_refuses_the_cloud_model() -> None:
+def test_renes_router_masks_its_cloud_client_and_never_uses_the_guard() -> None:
     assert seedgen.__name__ == "app.seedgen"
-    env = {"MISTRAL_API_KEY": "test-key", "LLM_PROVIDER": "mistral"}
-    with pytest.raises(CloudRedactionRequired):
-        LLMRouter(env)
     router = LLMRouter({"MISTRAL_API_KEY": "test-key"})
-    assert router.locked("mistral")
-    with pytest.raises(CloudRedactionRequired):
-        router.set_active("mistral")
-    with pytest.raises(CloudRedactionRequired):
-        router.client("mistral")
-    with pytest.raises(CloudRedactionRequired):
+    client = router.client("mistral")
+    assert isinstance(client._masker, Pseudonymizer) and client._redactor is None
+    with pytest.raises(CloudRedactionRequired):  # a cloud client with neither masker nor guard
         LLMClient(ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "test-key"}))
 
 

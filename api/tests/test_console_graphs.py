@@ -14,6 +14,7 @@ from app.console_graphs import (
     RunView,
     ThemeView,
     get_console_reader,
+    need_counts,
 )
 from app.core.llm import RETRY_PROMPT
 from app.main import app
@@ -92,8 +93,10 @@ def reader() -> Iterator[FakeReader]:
 
 def test_graphs_are_described_by_langgraph_itself() -> None:
     views = {g["name"]: g for g in TestClient(app).get("/console/graphs").json()}
-    # René's graphs in pipeline order, then the owner's feedback generator (a dev tool, TC.7)
-    assert list(views) == ["ingest", "analyze", "prioritize", "stories", "assistant", "seedgen"]
+    # René's graphs in pipeline order, then the owner's tools: the feedback generator (TC.7), question sets,
+    # then v1's analysis until the cutover to v2 (ADR-057)
+    rene = ["ingest", "analyze", "prioritize", "stories", "assistant", "changes"]
+    assert list(views) == [*rene, "seedgen", "questiongen", "analyze_v1"]
     chat = {(e["source"], e["target"], e["conditional"]) for e in views["assistant"]["edges"]}
     assert {("agent", "tools", True), ("agent", "agent", True), ("tools", "agent", False)} <= chat
     edges = {(e["source"], e["target"]) for e in views["prioritize"]["edges"]}
@@ -104,19 +107,29 @@ def test_graphs_are_described_by_langgraph_itself() -> None:
     assert ingest["mermaid"].startswith("---") and "fetch_mailpit" in ingest["mermaid"]
 
 
-def test_the_analyze_loop_and_its_exits_are_drawn() -> None:
-    analyze = next(g for g in TestClient(app).get("/console/graphs").json() if g["name"] == "analyze")
+def test_the_analyze_loop_and_its_exits_are_drawn_with_the_reading_stage_open() -> None:
+    views = {g["name"]: g for g in TestClient(app).get("/console/graphs").json()}
+    analyze = views["analyze"]
     edges = {(e["source"], e["target"], e["conditional"]) for e in analyze["edges"]}
-    # the routing after `embed_feedback` lists its targets, so the diagram shows the loop and both exits
+    # the reading stage is drawn as its own steps (the names the trace gives), its exits leaving the stage
+    assert "read_new_feedback" not in analyze["nodes"]
     assert {
-        ("embed_feedback", "read_feedback", True),
-        ("embed_feedback", "assign_to_themes", True),
-        ("embed_feedback", "__end__", True),
+        ("save_readings", "read_feedback", True),
+        ("save_readings", "load_ungrounded_needs", True),
+        ("save_readings", "__end__", True),
+        ("save_groundings", "retrieve_sections", True),
+        ("save_groundings", "load_open_needs", True),
+        ("save_groundings", "__end__", True),
+        ("write_requests", "match_to_backlog", True),
+        ("write_requests", "save_requests", True),
+        ("save_requests", "load_unthemed_requests", True),
+        ("save_requests", "__end__", True),
+        ("name_themes", "save_themes", False),
     } <= edges
-    assert {
-        ("assign_to_themes", "group_new_themes", False),
-        ("group_new_themes", "name_themes", False),
-    } <= edges
+    # the requests and themes stages drawn open too
+    assert "plan_requests" not in analyze["nodes"] and "group_themes" not in analyze["nodes"]
+    v1 = {(e["source"], e["target"], e["conditional"]) for e in views["analyze_v1"]["edges"]}
+    assert ("embed_feedback", "read_feedback", True) in v1
 
 
 def test_runs_pass_the_limit_and_bound_it(reader: FakeReader) -> None:
@@ -161,3 +174,9 @@ def test_a_system_prompt_is_served_by_its_hash_and_an_unknown_one_is_404(reader:
     client = TestClient(app)
     assert client.get("/console/system-prompts/abc").json() == {"sha": "abc", "text": "Tu aides la PO."}
     assert client.get("/console/system-prompts/nope").status_code == 404
+
+
+def test_the_needs_are_counted_by_what_grounding_found() -> None:
+    counted = need_counts([("known_limit", 3), (None, 5), ("new", 2)])
+    assert counted == {"needs": 10, "needs_by_resolution": {"known_limit": 3, "new": 2, "ungrounded": 5}}
+    assert need_counts([]) == {"needs": 0, "needs_by_resolution": {}}

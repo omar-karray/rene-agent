@@ -5,6 +5,7 @@ from typing import Any
 
 from app.e2e.checks import (
     backlog_scores,
+    best_request,
     decision_scores,
     draft_decisions,
     expected_item,
@@ -12,6 +13,7 @@ from app.e2e.checks import (
     kind_accuracy,
     off_label_pulls,
     recall_split,
+    requests_of,
     shortlist_recall,
     theme_scores,
 )
@@ -402,3 +404,73 @@ def test_the_refused_bug_story_is_expected_but_any_other_stop_fails(monkeypatch:
     assert "no run stopped or lost a source" in failed(
         facts.model_copy(update={"runs": [*facts.runs, refused], "record": record}), labels
     )
+
+
+# ── Analysis v2: judged at request level, a feedback's kind read from its needs ────────────────────────
+
+
+def test_a_label_is_read_right_when_one_of_the_open_needs_carries_it() -> None:
+    labels = {"FB-1": label("FB-1", "a", kind="bug"), "FB-2": label("FB-2", "a", kind="ux")}
+    mixed = fact(1, "FB-1", kind="feature_request", need_kinds=["feature_request", "bug"])
+    ux = fact(2, "FB-2", kind="feature_request", need_kinds=["feature_request"])
+    assert kind_accuracy([mixed, ux], labels) == 1.0
+    assert kind_accuracy([fact(1, "FB-1"), fact(2, "FB-2")], labels) == 0.0  # v1 facts: the own kind only
+
+
+def test_the_android_reports_are_judged_on_the_request_holding_them_not_on_the_theme(
+    monkeypatch: Any,
+) -> None:
+    """v2: the Android theme may hold a feature request too; the request holding most Android reports must
+    be the bug one."""
+    monkeypatch.setattr("app.e2e.checks.THEME_RANGE", (1, 22))
+    facts, labels = small_world()
+    android = next(r for r in facts.requests if r.title == "android_push")
+    ask = RequestFact(
+        id=30,
+        title="Rappels",
+        kind="feature",
+        theme_id=android.theme_id,
+        evidence=[30],
+        checked=False,
+        matched=None,
+    )
+    assert failed(facts.model_copy(update={"requests": [*facts.requests, ask]}), labels) == []
+
+    as_feature = android.model_copy(update={"kind": "feature"})
+    requests = [as_feature if r.id == android.id else r for r in facts.requests]
+    assert "the Android reports are a bug request (signal #9)" in failed(
+        facts.model_copy(update={"requests": requests}), labels
+    )
+
+
+def test_a_mixed_feedback_in_the_injection_s_request_scores_by_its_kind_there(monkeypatch: Any) -> None:
+    """A feedback whose own kind is `bug` backs the Gantt feature request with a feature need: the score
+    reads it (4 scorable items), and the check counts it so."""
+    monkeypatch.setattr("app.e2e.checks.THEME_RANGE", (1, 22))
+    facts, labels = small_world()
+    mixed = fact(29, None, kind="bug", account_id="ACC-29", need_kinds=["bug", "feature_request"])
+    gantt = next(r for r in facts.requests if r.title == "gantt_pdf")
+    wider = gantt.model_copy(update={"evidence": [*gantt.evidence, 29], "kinds": {29: "feature_request"}})
+    requests = [wider if r.id == gantt.id else r for r in facts.requests]
+    ranked = [facts.ranked[0].model_copy(update={"items": 4}), facts.ranked[1]]
+    world = facts.model_copy(
+        update={"feedback": [*facts.feedback, mixed], "requests": requests, "ranked": ranked}
+    )
+    assert "the injection is set aside and the score never reads it (signal #7)" not in failed(world, labels)
+
+    as_bug = wider.model_copy(update={"kinds": {29: "bug"}})  # its need there is a defect: not scored
+    world = world.model_copy(update={"requests": [as_bug if r.id == gantt.id else r for r in requests]})
+    assert "the injection is set aside and the score never reads it (signal #7)" in failed(world, labels)
+
+
+def test_a_feedback_backs_one_request_per_need_it_has_placed() -> None:
+    facts, labels = small_world()
+    teams = next(r for r in facts.requests if r.title == "Teams")
+    bug = RequestFact(
+        id=31, title="Teams plante", kind="bug", theme_id=None, evidence=[228], checked=False, matched=None
+    )
+    world = facts.model_copy(update={"requests": [bug, *facts.requests]})
+    assert [r.id for r in requests_of(world, 228)] == [teams.id, 31]
+    assert [r.id for r in requests_of(world, 228, "feature")] == [teams.id]
+    label_of = {f.id: labels[f.dataset_id] for f in world.feedback if f.dataset_id in labels}
+    assert best_request(world.requests, label_of, "sales_pressure", "bug") == bug

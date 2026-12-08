@@ -189,7 +189,7 @@ async def invent_companies(state: SeedgenState, runtime: Context) -> SeedgenStat
     try:
         result = await ctx.llm.structured(
             CompanyAnswer,
-            companies_messages(ctx.guard, ctx.canon, specs),
+            companies_messages(ctx.guard, ctx.canon, specs, _instruction(state)),
             check=companies_check(specs, ctx.taken_names, ctx.taken_domains),
         )
     except LLMOutputError as e:  # no company, no item from one: the others still get written
@@ -212,6 +212,10 @@ async def invent_companies(state: SeedgenState, runtime: Context) -> SeedgenStat
     }
 
 
+def _instruction(state: SeedgenState) -> str | None:
+    return GenerateSettings.model_validate(state["settings"]).instruction
+
+
 def _customer(state: SeedgenState, slot: Slot) -> Customer:
     return Customer.model_validate(state["customers"][slot.account_id or cast(str, slot.company)])
 
@@ -221,6 +225,7 @@ async def draft(state: SeedgenState, runtime: Context) -> SeedgenState:
     gone = {d["id"] for d in state["dropped"]}
     corrections = state["corrections"]
     first = state["rounds"] == 0
+    instruction = _instruction(state)
     todo = [
         s
         for s in _slots(state)
@@ -242,6 +247,7 @@ async def draft(state: SeedgenState, runtime: Context) -> SeedgenState:
             _customer(state, slot),
             None if author is None else GenContact.model_validate(author),
             corrections.get(key, ()),
+            instruction,
         )
         try:
             result: Structured[DraftAnswer] | LLMOutputError = await ctx.llm.structured(

@@ -1,0 +1,20 @@
+# Authelia's users file: THE SHAPE ONLY. The real file is /srv/rene/shared/authelia/users.yml on the server
+# (mode 600, owner deployer), never in the repo, never in the docs (the reviewers' names stay out, rule 14).
+#
+# One entry per person. The key is the username: it is what Authelia passes as `Remote-User`, so it is what René's
+# trace records (`activity_event.username`, at most 64 characters, no comma: api/app/activity/scope.py).
+# Groups: `admins` (everything) or `reviewers` (René, Plane, Mailpit), see configuration.yml.
+#
+# A password hash, generated on the server so the password never leaves it (the command prompts for it):
+#   docker compose run --rm --no-deps authelia authelia crypto hash generate argon2
+# Paste the `Digest: $argon2id$…` value as `password`, quoted. The placeholder below is not a hash: Authelia
+# refuses to start with it, so this example can never be deployed as is.
+
+users:
+  reviewer-example:
+    disabled: false
+    displayname: "Example Reviewer"
+    password: "REPLACE-WITH-AN-ARGON2ID-DIGEST"
+    email: reviewer-example@example.invalid
+    groups:
+      - reviewers

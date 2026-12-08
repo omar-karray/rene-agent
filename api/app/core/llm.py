@@ -3,9 +3,18 @@
 Providers
 - `local`: any OpenAI-compatible server we host: LM Studio on the Mac mini today (through LM Link or the
   network), Ollama, vLLM or a rented GPU server tomorrow. Only `LMSTUDIO_URL` / `LMSTUDIO_MODEL` change.
-- `mistral`: cloud API. A cloud client cannot be built without a redactor (hard rule 12) until TT.1 lands.
+- `mistral`: cloud API. A cloud client cannot be built without a redactor (hard rule 12). René's router gives
+  it the PII masker (`core/redaction.py`, TT.1, ADR-058): every call is pseudonymised on the way out and
+  restored on the way back, inside this module, so no graph knows about placeholders (see "PII masking").
 - `replay`: answers from recorded calls, no model at all: the demo fallback when the Mac mini or the network
   fails. `LLM_RECORD=true` records every successful call (key = schema + messages, provider-independent).
+
+One model per graph (René v2 P2, ADR-062): each graph's run asks `LLMRouter.for_graph(name)` for the router
+it calls on, pinned to one provider when the run starts: replay (a global switch) > the PO's choice for the
+chat > the console's choice for that graph (`model_assignment`) > the environment default (`LLM_PROVIDER`).
+The view is pinned to one model of that provider too (TC.14, ADR-066): the PO's chosen model > the console's
+model when its provider is the one pinned > the provider's default; a model outside the provider's allowed
+list (`MISTRAL_MODELS`) is refused. Embeddings never go through here (`core/embeddings.py`, rule 12).
 
 Every call the product makes is structured (hard rule 2): `with_structured_output(method="json_schema")`, one
 retry that feeds the validation error back (`prompts/retry_invalid_output.md`), then `LLMOutputError`. The
@@ -32,25 +41,38 @@ call reports it in its last chunk: the OpenAI-compatible client asks for it (`st
 `stream_options.include_usage`, which LangChain leaves off for any non-OpenAI base URL); Mistral sends it
 unasked. A server that ignores the option reports nothing, and the call's tokens stay None.
 
+PII masking (hard rule 12, ADR-058). A cloud client holds a `Masker`; each call (its retry included) gets one
+`Masking`, so a value keeps one placeholder across the whole payload. Out: every message's text, tool results
+and tool-call arguments, and the retry's error text. Back, restored before any code reads them: a structured
+answer (before the caller's `check`, so a restored quote is compared with the customer's own words), the
+tool calls of a tool turn (before the tool runs), each streamed snapshot (`Partial`, a placeholder cut in the
+middle held back) and the playground's free text. The call log (`graphs/calls.py`) records what the chat
+model received and answered, i.e. the redacted text, never the mapping. A lexicon that cannot be read fails
+the call before anything is sent (`LLMUnavailable`). The generator's canon guard (ADR-050) is the other kind
+of redactor: a one-way gate (`redactor`), applied to the messages only.
+
 Spike S3 findings encoded here: thinking off for structured calls (`reasoning_effort="none"`: with
 thinking on, the JSON grammar made Gemma loop and leak its reasoning into fields), an output-token cap
 against degenerate loops, a 3 s connect timeout (an unreachable server fails fast instead of hanging
-120 s), and one request at a time to the local server (`LLM_LOCAL_CONCURRENCY`, default 1).
+120 s), and one request at a time to the local server (`LLM_LOCAL_CONCURRENCY`, default 1). The gate is the
+provider's, not a model's: two models of one server still share its capacity, and two Mistral models share
+the account's rate (TC.14).
 """
 
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import json
 import os
 import sys
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal, TypedDict, TypeVar, cast, get_args
+from typing import Any, Literal, Protocol, TypedDict, TypeVar, cast, get_args
 
 import httpx
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -60,6 +82,7 @@ from langchain_core.utils.json import parse_partial_json
 from pydantic import BaseModel, Field, SecretStr
 
 from app.core.checks import CheckLine, render, timed
+from app.core.redaction import NO_MASKING, Masking, StreamRestorer, restore_value
 
 ProviderName = Literal["local", "mistral", "replay"]
 ModelProvider = Literal["local", "mistral"]
@@ -98,14 +121,33 @@ class CloudRedactionRequired(LLMError):
     """A cloud provider was requested without a PII redactor (hard rule 12)."""
 
 
+class Masker(Protocol):
+    """Gives each call its masking (`redaction.Pseudonymizer`). Raises when it cannot: nothing is sent."""
+
+    async def begin(self) -> Masking: ...
+
+
+# The .env key that lists a provider's allowed models. LM Studio's list comes later: `LMSTUDIO_MODELS`
+# slots in here and in `from_env`, and the rest (router, console, chat) already reads `allowed`.
+MODELS_KEY: dict[ModelProvider, str] = {"local": "LMSTUDIO_MODEL", "mistral": "MISTRAL_MODELS"}
+
+
+def listed_models(listed: str) -> tuple[str, ...]:
+    """A comma list from .env (`MISTRAL_MODELS`): trimmed, empty pieces and repeats dropped, order kept."""
+    return tuple(dict.fromkeys(m.strip() for m in listed.split(",") if m.strip()))
+
+
 @dataclass(frozen=True)
 class ProviderConfig:
     name: ModelProvider
     base_url: str
     api_key: str = field(repr=False)
-    model: str
+    model: str  # the default: what a graph runs on when nothing chose another model of this provider
     cloud: bool
     concurrency: int
+    models: tuple[
+        str, ...
+    ] = ()  # the allowed models (`MISTRAL_MODELS`); empty: the default alone (`allowed`)
 
     @classmethod
     def from_env(cls, name: ModelProvider, env: Mapping[str, str] | None = None) -> ProviderConfig:
@@ -126,7 +168,22 @@ class ProviderConfig:
             model=e.get("MISTRAL_MODEL") or DEFAULT_MISTRAL_MODEL,
             cloud=True,
             concurrency=int(e.get("LLM_CLOUD_CONCURRENCY") or 4),
+            models=listed_models(e.get("MISTRAL_MODELS", "")),
         )
+
+    @property
+    def allowed(self) -> tuple[str, ...]:
+        """The models a graph or the PO may choose on this provider: those listed, else the default alone."""
+        return self.models or ((self.model,) if self.model else ())
+
+    @property
+    def unlisted_default(self) -> str | None:
+        """Why the list is inconsistent (the default is not one of the allowed models), or None. Reported as
+        the provider's refusal rather than raised: an .env typo must not stop the API from starting."""
+        if not self.models or self.model in self.models:
+            return None
+        listed = ", ".join(self.models)
+        return f"the default model {self.model} is not in {MODELS_KEY[self.name]} ({listed}): add it in .env"
 
     @property
     def configured(self) -> bool:
@@ -303,25 +360,50 @@ def _redact_values(value: Any, redactor: Redactor) -> Any:
     return value
 
 
-def needs_redactor(config: ProviderConfig, redactor: Redactor | None) -> bool:
-    """Hard rule 12, in one place: a cloud provider gets no client without a PII redactor (TT.1)."""
-    return config.cloud and redactor is None
+def needs_redactor(config: ProviderConfig, redactor: Redactor | None, masker: Masker | None = None) -> bool:
+    """Hard rule 12, in one place: a cloud provider gets no client without a redactor: the PII masker (René,
+    TT.1) or a one-way gate (the generator's canon guard, ADR-050)."""
+    return config.cloud and redactor is None and masker is None
+
+
+def _restored_turn(message: AIMessage, masking: Masking) -> AIMessage:
+    """A tool turn's answer with its text and tool-call arguments restored, so the tool runs on real values.
+    The provider's raw copy of the calls (`additional_kwargs`, with placeholders) is dropped."""
+    if not masking.active:
+        return message
+    kept = {k: v for k, v in message.additional_kwargs.items() if k != "tool_calls"}
+    update: dict[str, Any] = {"additional_kwargs": kept}
+    if isinstance(message.content, str):
+        update["content"] = masking.restore(message.content)
+    if message.tool_calls:
+        update["tool_calls"] = [
+            {**call, "args": restore_value(masking, call["args"])} for call in message.tool_calls
+        ]
+    return message.model_copy(update=update)
 
 
 class LLMClient:
-    """One provider: structured calls with one retry, behind a concurrency gate."""
+    """One provider: structured calls with one retry, behind a concurrency gate. A cloud one masks PII."""
 
     def __init__(
-        self, config: ProviderConfig, model: BaseChatModel | None = None, *, redactor: Redactor | None = None
+        self,
+        config: ProviderConfig,
+        model: BaseChatModel | None = None,
+        *,
+        redactor: Redactor | None = None,
+        masker: Masker | None = None,
+        gate: asyncio.Semaphore | None = None,
     ) -> None:
-        if needs_redactor(config, redactor):
-            raise CloudRedactionRequired(
-                f"{config.name}: cloud calls need PII redaction first (hard rule 12, task TT.1)"
-            )
+        """`masker`: René's PII pseudonymisation (two-way). `redactor`: a one-way gate on each message (the
+        generator's canon guard). A cloud provider needs one of them (hard rule 12). `gate`: the provider's
+        concurrency gate, shared by its clients of other models (the router's); default: this client's own."""
+        if needs_redactor(config, redactor, masker):
+            raise CloudRedactionRequired(f"{config.name}: cloud calls need PII redaction (hard rule 12)")
         self.config = config
         self._model = model
         self._redactor = redactor
-        self._gate = asyncio.Semaphore(config.concurrency)
+        self._masker = masker
+        self._gate = asyncio.Semaphore(config.concurrency) if gate is None else gate
 
     @property
     def model(self) -> BaseChatModel:
@@ -334,17 +416,35 @@ class LLMClient:
         """Every slot of the gate is taken: a call now would wait (the chat says it is queued)."""
         return self._gate.locked()
 
-    def _redact(self, message: BaseMessage) -> BaseMessage:
-        """String content and tool-call arguments go through the redactor (hard rule 12). The provider's raw
-        copy of the tool calls (`additional_kwargs`) is dropped, so only the redacted one can be sent."""
-        if self._redactor is None:
+    async def _masking(self) -> Masking:
+        """This call's masking; the local provider's changes nothing. No lexicon, no call (fail closed)."""
+        if self._masker is None:
+            return NO_MASKING
+        try:
+            return await self._masker.begin()
+        except Exception as e:  # the database or a file unreadable: never send unmasked text
+            raise LLMUnavailable(
+                f"{self.config.name}: the PII lexicon could not be read, nothing was sent: "
+                f"{type(e).__name__}: {str(e)[:200]}"
+            ) from e
+
+    def _redact(self, message: BaseMessage, masking: Masking = NO_MASKING) -> BaseMessage:
+        """String content and tool-call arguments go through the gate, then the masking (hard rule 12). The
+        provider's raw copy of the tool calls (`additional_kwargs`) is dropped, so only the redacted one can
+        be sent."""
+        gate = self._redactor
+        if gate is None and not masking.active:
             return message
+
+        def out(text: str) -> str:
+            return masking.redact(gate(text) if gate is not None else text)
+
         update: dict[str, Any] = {}
         if isinstance(message.content, str):
-            update["content"] = self._redactor(message.content)
+            update["content"] = out(message.content)
         if isinstance(message, AIMessage) and message.tool_calls:
             update["tool_calls"] = [
-                {**call, "args": _redact_values(call["args"], self._redactor)} for call in message.tool_calls
+                {**call, "args": _redact_values(call["args"], out)} for call in message.tool_calls
             ]
             update["additional_kwargs"] = {
                 k: v for k, v in message.additional_kwargs.items() if k != "tool_calls"
@@ -359,8 +459,10 @@ class LLMClient:
     ) -> Structured[T]:
         """`check` is the caller's code-side validation against its own inputs (a quote must be in the text):
         it returns the value, possibly normalised, or raises `ValueError`. A failed check is an invalid
-        output like a schema error: it spends the same single retry, with its message fed back."""
-        history = [self._redact(m) for m in messages]
+        output like a schema error: it spends the same single retry, with its message fed back. Under masking
+        the answer is restored before `check` reads it, and the error fed back is redacted."""
+        masking = await self._masking()
+        history = [self._redact(m, masking) for m in messages]
         bound = self.model.with_structured_output(schema, method="json_schema", include_raw=True)
         error = ""
         t0 = time.monotonic()
@@ -372,8 +474,9 @@ class LLMClient:
                     raise LLMUnavailable(f"{self.config.name}: {type(e).__name__}: {str(e)[:300]}") from e
                 parsed = out.get("parsed") if isinstance(out, dict) else None
                 if isinstance(parsed, schema):
+                    restored = restore_value(masking, parsed)
                     try:
-                        value = parsed if check is None else check(parsed)
+                        value = restored if check is None else check(restored)
                     except ValueError as e:  # pydantic's ValidationError is a ValueError too
                         error = str(e)[:500]
                     else:
@@ -392,23 +495,30 @@ class LLMClient:
                         str(out.get("parsing_error") if isinstance(out, dict) else out)[:500]
                         or "empty output"
                     )
-                history = [*history, HumanMessage(RETRY_PROMPT.format(error=error))]
+                history = [*history, HumanMessage(RETRY_PROMPT.format(error=masking.redact(error)))]
         raise LLMOutputError(f"{self.config.name}: invalid structured output after one retry: {error}")
 
     async def stream(self, messages: Sequence[BaseMessage]) -> AsyncIterator[str]:
-        """Free text, piece by piece, behind the same gate and redaction as structured calls (console)."""
-        history = [self._redact(m) for m in messages]
+        """Free text, piece by piece, behind the same gate and redaction as structured calls (console). A
+        placeholder split across pieces is held back until it closes."""
+        masking = await self._masking()
+        history = [self._redact(m, masking) for m in messages]
+        restorer = StreamRestorer(masking)
         async with self._gate:
             try:
                 async for chunk in self.model.astream(history):
-                    if isinstance(chunk.content, str) and chunk.content:
-                        yield chunk.content
+                    if isinstance(chunk.content, str) and (text := restorer.feed(chunk.content)):
+                        yield text
+                if rest := restorer.close():
+                    yield rest
             except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
                 raise LLMUnavailable(f"{self.config.name}: {type(e).__name__}: {str(e)[:300]}") from e
 
     async def tool_turn(self, messages: Sequence[BaseMessage], tools: Sequence[ToolSpec]) -> ToolTurn:
-        """One model turn with the tools bound: the answer may hold tool calls (validated by the caller)."""
-        history = [self._redact(m) for m in messages]
+        """One model turn with the tools bound: the answer may hold tool calls (validated by the caller),
+        their arguments restored."""
+        masking = await self._masking()
+        history = [self._redact(m, masking) for m in messages]
         bound = self.model.bind_tools([t.schema() for t in tools])
         t0 = time.monotonic()
         async with self._gate:
@@ -419,7 +529,7 @@ class LLMClient:
         if not isinstance(out, AIMessage):
             raise LLMOutputError(f"{self.config.name}: a tool turn answered {type(out).__name__}")
         return ToolTurn(
-            message=out,
+            message=_restored_turn(out, masking),
             provider=self.config.name,
             model=self.config.model,
             seconds=time.monotonic() - t0,
@@ -432,8 +542,10 @@ class LLMClient:
         """`structured`, streamed: `Partial` as the JSON grows, `Retry` when the first attempt is refused
         (its error fed back, as `structured` does), then `Final`; `LLMOutputError` after a refused retry.
         An attempt's tokens are those of the chunks that report usage (the last one, in practice).
-        Consumers close the iterator (`contextlib.aclosing`), so a stopped stream frees the gate at once."""
-        history = [self._redact(m) for m in messages]
+        Consumers close the iterator (`contextlib.aclosing`), so a stopped stream frees the gate at once.
+        Under masking each snapshot is restored, a placeholder still being written held back."""
+        masking = await self._masking()
+        history = [self._redact(m, masking) for m in messages]
         bound = self.model.bind(response_format=response_format(schema))
         error = ""
         t0 = time.monotonic()
@@ -453,20 +565,23 @@ class LLMClient:
                             partial = parse_partial_json(text)
                         except ValueError:  # not an object yet (leading whitespace, a cut escape)
                             continue
-                        if isinstance(partial, dict) and partial != last:
-                            last = partial
-                            yield Partial(partial)
+                        if not isinstance(partial, dict):
+                            continue
+                        shown = restore_value(masking, partial, partial=True)
+                        if shown != last:
+                            last = shown
+                            yield Partial(shown)
                 except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
                     raise self._unavailable(e) from e
                 spent = total_tokens(reported)
                 try:
-                    parsed = schema.model_validate_json(text)
+                    parsed = restore_value(masking, schema.model_validate_json(text))
                     value = parsed if check is None else check(parsed)
                 except ValueError as e:  # pydantic's ValidationError is a ValueError too
                     error = str(e)[:500] or "empty output"
                     if attempt == 1:
                         yield Retry(error, spent)
-                    history = [*history, HumanMessage(RETRY_PROMPT.format(error=error))]
+                    history = [*history, HumanMessage(RETRY_PROMPT.format(error=masking.redact(error)))]
                     continue
                 yield Final(
                     Structured(
@@ -558,8 +673,50 @@ async def check_health(
     return Health(config.name, "ok", config.model, latency)
 
 
+@dataclass(frozen=True)
+class ModelChoice:
+    """A provider and one of its models; `model` None: the model the environment configures for it."""
+
+    provider: ModelProvider
+    model: str | None = None
+
+
+class Assignments(Protocol):
+    """Where the console keeps the model chosen per graph (`model_assignment`, ADR-062): None for a graph the
+    admin never set. Read at the start of each run, so a change applies to the next one."""
+
+    async def choice_of(self, graph: str) -> ModelChoice | None: ...
+
+
+@dataclass
+class _Switches:
+    """What every view of one router shares (see `LLMRouter.for_graph`): the replay switch, and the cloud
+    client's masker once built."""
+
+    replaying: bool
+    masker: Masker | None
+
+
+# Why a provider cannot be chosen while its URL, model or key is missing (the console, the PO's chat).
+_UNCONFIGURED: dict[ModelProvider, str] = {
+    "local": "the self-hosted model server is not configured (LMSTUDIO_URL, LMSTUDIO_MODEL)",
+    "mistral": "no Mistral API key is set (MISTRAL_API_KEY)",
+}
+
+
 class LLMRouter:
-    """The active provider (switchable at runtime, from Réglages), plus recording and replay."""
+    """The providers of one process (one concurrency gate each, one client per model), recording and replay,
+    and the provider and model each graph uses (ADR-062, TC.14). Its cloud clients mask PII (`masker`;
+    default: the app's, our files and database, `core/pii_sources.py`), whichever Mistral model they call.
+
+    One rule: a graph asks for its model by name when its run starts, `await router.for_graph("analyze")`, and
+    makes every call of the run on the router it gets back: a view pinned to one provider and one of its
+    models, sharing this router's clients and gates, so a batch and the chat on the Mac mini still queue at
+    the same gate. Provider: replay (the global demo switch) > `chosen` (the PO's own choice for the chat,
+    sent by the app) > the console's assignment (`assignments`) > the environment default (`LLM_PROVIDER`).
+    Model: `chosen_model` > the assignment's model when its provider is the one pinned > the provider's
+    default.
+    Without `assignments` (the evals, the host's tools) every graph uses the default."""
 
     def __init__(
         self,
@@ -567,41 +724,185 @@ class LLMRouter:
         *,
         models: Mapping[str, BaseChatModel] | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        masker: Masker | None = None,
+        assignments: Assignments | None = None,
     ) -> None:
         e = os.environ if env is None else env
+        self._switches = _Switches(replaying=False, masker=masker)
         self.configs: dict[ModelProvider, ProviderConfig] = {
             name: ProviderConfig.from_env(name, e) for name in ("local", "mistral")
         }
-        active = e.get("LLM_PROVIDER") or "local"
-        if active not in PROVIDERS:
-            raise ValueError(f"LLM_PROVIDER={active!r}: expected one of {PROVIDERS}")
-        if active != "replay" and self.locked(cast(ModelProvider, active)):
+        start = e.get("LLM_PROVIDER") or "local"
+        if start not in PROVIDERS:
+            raise ValueError(f"LLM_PROVIDER={start!r}: expected one of {PROVIDERS}")
+        if start != "replay" and self.locked(cast(ModelProvider, start)):
             raise CloudRedactionRequired(
-                f"LLM_PROVIDER={active!r}: cloud calls need PII redaction first (hard rule 12, task TT.1)"
+                f"LLM_PROVIDER={start!r}: cloud calls need PII redaction (hard rule 12)"
             )
-        self.active = cast(ProviderName, active)
+        # `LLM_PROVIDER=replay` starts with the demo switch on, over the self-hosted default.
+        self.default: ModelProvider = "local" if start == "replay" else cast(ModelProvider, start)
+        self._switches.replaying = start == "replay"
         self.record = (e.get("LLM_RECORD") or "false").lower() == "true"
         self.replay = ReplayStore(Path(e.get("LLM_REPLAY_DIR") or "var/replay"))
-        self._models = dict(models or {})
+        self._models = dict(models or {})  # scripted chat models (tests), per provider: every model of it
         self._transport = transport
-        self._clients: dict[ModelProvider, LLMClient] = {}
+        # Shared by every view (`copy.copy` keeps the dicts): one gate per provider, one client per model.
+        self._gates: dict[ModelProvider, asyncio.Semaphore] = {}
+        self._clients: dict[tuple[ModelProvider, str], LLMClient] = {}
+        self._assignments = assignments
+        self._pinned: ProviderName | None = None  # set on a graph's view only
+        self._pinned_model: str | None = None  # the view's model of `_pinned`
 
-    def client(self, name: ModelProvider) -> LLMClient:
-        if name not in self._clients:
-            self._clients[name] = LLMClient(self.configs[name], self._models.get(name))
-        return self._clients[name]
+    # ── which provider, which model ─────────────────────────────────────────────────────────────────
+
+    @property
+    def active(self) -> ProviderName:
+        """The provider this router's calls use. A graph's view: the one its run started with, fixed. The
+        process's router: replay while the demo switch is on, else the environment default (the console's
+        playground, `make llm-check`, the dev tools' fallback)."""
+        if self._pinned is not None:
+            return self._pinned
+        return "replay" if self._switches.replaying else self.default
+
+    @property
+    def provider(self) -> ProviderName:
+        """What a run records in `run.provider`: its view's provider (`active`)."""
+        return self.active
+
+    @property
+    def model_name(self) -> str:
+        """What a run records in `run.model`: the model its view calls (`model_of`), or `replay`."""
+        return "replay" if self.active == "replay" else self.model_of(self.active)
+
+    def model_of(self, name: ModelProvider) -> str:
+        """The model this router calls on `name`: its view's pinned model, else the provider's default."""
+        if name == self._pinned and self._pinned_model is not None:
+            return self._pinned_model
+        return self.configs[name].model
+
+    @property
+    def replaying(self) -> bool:
+        """The global demo switch: on, every graph answers from recordings, whatever its assignment."""
+        return self._switches.replaying
+
+    def set_replay(self, on: bool) -> None:
+        """The demo fallback, for every graph at once; a run already started keeps its provider."""
+        self._switches.replaying = on
+
+    async def assigned(self, graph: str) -> ModelChoice | None:
+        """The console's choice for `graph`, or None (no row, or no assignments on this router)."""
+        return None if self._assignments is None else await self._assignments.choice_of(graph)
+
+    async def console_choice(self, graph: str) -> ModelChoice:
+        """What `graph` runs on when the PO chose nothing: the console's row, else the environment default;
+        its model always named (the provider's default when the row names none). Replay aside."""
+        row = await self.assigned(graph)
+        provider = self.default if row is None else row.provider
+        return ModelChoice(provider, (row.model if row else None) or self.configs[provider].model)
+
+    async def resolve(
+        self, graph: str, *, chosen: ModelProvider | None = None, chosen_model: str | None = None
+    ) -> tuple[ProviderName, str]:
+        """The provider and model of `graph`'s next run, unchecked (`refusal` checks a request's choice; the
+        client refuses a model outside the list). Provider: replay > `chosen` > the console > the default.
+        Model: `chosen_model` > the console's when its provider is the one chosen > the provider's default.
+        The console is not read when the PO named both (no database read on that path)."""
+        if chosen_model is not None and chosen is None:
+            raise ValueError("a chosen model comes with its provider")
+        if self._switches.replaying:
+            return "replay", "replay"
+        if chosen is not None and chosen_model is not None:
+            return chosen, chosen_model
+        console = await self.console_choice(graph)
+        if chosen is None or chosen == console.provider:
+            return console.provider, cast(str, console.model)
+        return chosen, self.configs[chosen].model
+
+    async def provider_for(self, graph: str, *, chosen: ModelProvider | None = None) -> ProviderName:
+        """Replay > `chosen` (the PO's chat choice) > the console's assignment > the environment default."""
+        provider, _ = await self.resolve(graph, chosen=chosen)
+        return provider
+
+    async def for_graph(
+        self, graph: str, *, chosen: ModelProvider | None = None, chosen_model: str | None = None
+    ) -> LLMRouter:
+        """The router `graph`'s run makes all its calls on, pinned to a provider and a model as the run
+        starts: a choice or a switch changed mid-run applies to the next run, and `run.provider` / `run.model`
+        say what this one used. The caller checks `chosen` / `chosen_model` first (`refusal`): they come from
+        a request. A console row naming a model no longer allowed fails the run's first call (`client`)."""
+        view = copy.copy(self)  # shallow: the configs, the clients, the gates and the switches are shared
+        view._pinned, view._pinned_model = await self.resolve(graph, chosen=chosen, chosen_model=chosen_model)
+        return view
+
+    def allowed(self, name: ModelProvider) -> tuple[str, ...]:
+        """The models of `name` that a graph or the PO may choose (`MISTRAL_MODELS`; LM Studio: its one)."""
+        return self.configs[name].allowed
+
+    def model_refusal(self, name: ModelProvider, model: str) -> str | None:
+        """Why `model` cannot run on `name` (not one of its allowed models), or None. A provider with no
+        model configured has no list: its own refusal (`refusal`, `chat_model`) says what is missing."""
+        allowed = self.allowed(name)
+        if not allowed or model in allowed:
+            return None
+        listed = ", ".join(allowed)
+        return f"{model} is not an allowed {name} model (allowed: {listed}; {MODELS_KEY[name]} in .env)"
+
+    def refusal(self, name: ModelProvider, model: str | None = None) -> str | None:
+        """Why `name` (and `model`, one of its models) cannot be chosen now (the console's dropdown, the PO's
+        chat choice), or None. The cloud provider needs its key, and always goes through the PII masking
+        (ADR-058), whichever of its models answers."""
+        if model is not None and (why := self.model_refusal(name, model)) is not None:
+            return why
+        if name in self._models:  # a scripted model (tests): nothing to configure
+            return None
+        config = self.configs[name]
+        if not config.configured:
+            return _UNCONFIGURED[name]
+        if (why := config.unlisted_default) is not None:
+            return why
+        if self.locked(name):
+            return f"{name}: cloud calls need PII masking (hard rule 12)"
+        return None
+
+    # ── clients ─────────────────────────────────────────────────────────────────────────────────────
+
+    def _cloud_masker(self) -> Masker:
+        """The masker of the cloud clients, built on first need (it reads nothing until a call); one for every
+        Mistral model, so the lexicon is read the same way whichever model a graph uses."""
+        if self._switches.masker is None:
+            from app.core.pii_sources import live_pseudonymizer  # files and database: the app's own data
+
+            self._switches.masker = live_pseudonymizer()
+        return self._switches.masker
+
+    def _gate(self, name: ModelProvider) -> asyncio.Semaphore:
+        """The provider's one concurrency gate: every model of the Mac mini queues at the same door."""
+        if name not in self._gates:
+            self._gates[name] = asyncio.Semaphore(self.configs[name].concurrency)
+        return self._gates[name]
+
+    def client(self, name: ModelProvider, model: str | None = None) -> LLMClient:
+        """The client of `name` calling `model` (default: this router's model of it, `model_of`). One per
+        provider and model, each at the provider's gate, each cloud one masked (rule 12). A model outside the
+        provider's allowed list gets no client: `LLMUnavailable`, so the run records why."""
+        chosen = model or self.model_of(name)
+        if (why := self.model_refusal(name, chosen)) is not None:
+            raise LLMUnavailable(why)
+        if (name, chosen) not in self._clients:
+            config = replace(self.configs[name], model=chosen)
+            masker = self._cloud_masker() if config.cloud else None
+            self._clients[name, chosen] = LLMClient(
+                config, self._models.get(name), masker=masker, gate=self._gate(name)
+            )
+        return self._clients[name, chosen]
 
     def locked(self, name: ModelProvider) -> bool:
-        """True while the app refuses this provider: the router has no redactor until TT.1."""
-        return needs_redactor(self.configs[name], None)
+        """True while the app refuses this provider (a cloud one without a masker). Since TT.1 the router
+        always masks its cloud client, so no provider is locked; the field stays in the health report."""
+        config = self.configs[name]
+        return needs_redactor(config, None, self._cloud_masker() if config.cloud else None)
 
-    def set_active(self, name: str) -> None:
-        """Switch provider at runtime; refuses one whose client cannot exist (cloud without redaction)."""
-        if name not in PROVIDERS:
-            raise ValueError(f"unknown provider {name!r}: expected one of {PROVIDERS}")
-        if name != "replay":
-            self.client(cast(ModelProvider, name))
-        self.active = cast(ProviderName, name)
+    # ── calls, on `active` ──────────────────────────────────────────────────────────────────────────
 
     async def structured(
         self,
@@ -611,7 +912,8 @@ class LLMRouter:
         provider: ProviderName | None = None,
         check: Check[T] | None = None,
     ) -> Structured[T]:
-        """A structured call on the active provider. Replay skips `check`: it holds only checked values."""
+        """A structured call on this router's provider and model. Replay skips `check`: it holds only checked
+        values, and its key ignores the model (a recording answers whichever model recorded it)."""
         name = provider or self.active
         if name == "replay":
             value = self.replay.load(schema, messages)
@@ -626,31 +928,32 @@ class LLMRouter:
         return result
 
     def stream(self, messages: Sequence[BaseMessage]) -> AsyncIterator[str]:
-        """Free text from the active provider (the console's playground). Replay holds only structured
+        """Free text from this router's provider (the console's playground). Replay holds only structured
         answers, and a locked cloud provider has no client, so both are refused before any token."""
         if self.active == "replay":
             raise LLMUnavailable("replay holds recorded structured answers only: switch to a model to chat")
         return self.client(self.active).stream(messages)
 
     def _conversing(self) -> LLMClient:
-        """The active client for the assistant's calls: replay holds fixed structured answers, not turns."""
+        """The client of the assistant's calls: replay holds fixed structured answers, not turns."""
         if self.active == "replay":
             raise LLMUnavailable("replay holds recorded structured answers only: switch to a model to chat")
         return self.client(self.active)
 
     @property
     def busy(self) -> bool:
-        """The active provider's gate is full: a call now would wait for another one to end."""
-        return self.active != "replay" and self.client(self.active).busy
+        """This router's provider's gate is full: a call now would wait for another one to end (a batch on the
+        Mac mini: the chat on the Mac mini says it is queued), whichever of its models each one calls."""
+        return self.active != "replay" and self._gate(self.active).locked()
 
     async def tool_turn(self, messages: Sequence[BaseMessage], tools: Sequence[ToolSpec]) -> ToolTurn:
-        """A tool turn on the active provider (the chat assistant). Replay refuses it."""
+        """A tool turn on this router's provider (the chat assistant). Replay refuses it."""
         return await self._conversing().tool_turn(messages, tools)
 
     def stream_structured(
         self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None
     ) -> AsyncGenerator[StreamEvent[T]]:
-        """A streamed structured call on the active provider (the chat's answer). Replay refuses it before
+        """A streamed structured call on this router's provider (the chat's answer). Replay refuses it before
         any token."""
         return self._conversing().stream_structured(schema, messages, check=check)
 
@@ -660,13 +963,26 @@ class LLMRouter:
         )
         return {
             "active": self.active,
-            # `locked`: a cloud provider refused until PII redaction exists (TT.1), whatever its health
+            "default": self.default,
+            # `locked`: a cloud provider without a PII masker (none since TT.1), whatever its health;
+            # `refusal`: why it cannot be chosen now (not configured, locked), None when it can;
+            # `model`: its default, checked as served; `models`: the ones a graph or the PO may choose (TC.14)
             "providers": [
-                {**asdict(h), "locked": self.locked(name)}
+                {
+                    **asdict(h),
+                    "models": list(self.allowed(name)),
+                    "locked": self.locked(name),
+                    "refusal": self.refusal(name),
+                }
                 for name, h in zip(self.configs, checks, strict=True)
             ],
-            "replay": {"recordings": self.replay.count(), "recording": self.record},
+            "replay": {"recordings": self.replay.count(), "recording": self.record, "on": self.replaying},
         }
+
+    async def server_health(self, model: str) -> Health:
+        """The self-hosted server (the `local` provider's) serving `model`, e.g. the embedding model the
+        console's Embeddings card shows (ADR-055). No text sent."""
+        return await check_health(replace(self.configs["local"], model=model), transport=self._transport)
 
 
 class _Ping(BaseModel):
@@ -695,7 +1011,7 @@ def _provider_line(provider: Mapping[str, Any], active: str) -> CheckLine:
     if provider.get("detail"):
         parts.append(str(provider["detail"]))
     if locked:
-        parts.append("locked: no cloud call before PII masking (TT.1)")
+        parts.append("locked: no PII masker for this cloud provider")
     name = str(provider["provider"])
     return CheckLine(
         f"provider {name}", status == "ok" and not locked, ", ".join(parts), required=name == active

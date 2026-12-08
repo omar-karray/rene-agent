@@ -1,0 +1,123 @@
+# CD: build, tag and push René's two images, then deploy them on the server over SSH (docs/DEPLOY.md, ADR-071).
+#
+# MANUAL ONLY (workflow_dispatch) until the owner's go. It is written, reviewed and off: no `push:` trigger. When
+# the owner says go, the trigger becomes `push: branches: [main]` (after CI is green: a `workflow_run` on CI) in
+# its own reviewed change. Until then a person starts it from the Actions tab, on main only.
+#
+# Images: ghcr.io/<owner>/rene-api and rene-web, tagged with the full commit sha (what deploy.sh runs) and `main`
+# (a moving pointer, never deployed by name). Built here, never on the server (2 vCPU, little memory).
+# Deploy: the runner joins the tailnet as an ephemeral `tag:ci` node (Tailscale OAuth client), signs in over plain
+# SSH as `deployer` with its own key (SSH is closed to the internet), sends the repo at this commit
+# (`git archive`) to /srv/rene/releases/<sha>, and runs infra/prod/deploy.sh: pull, dump both databases, migrate,
+# switch, health check, automatic rollback to the previous release on failure.
+#
+# Secrets (GitHub environment `production`; names only, values never in the repo):
+#   TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET   Tailscale OAuth client allowed to create `tag:ci` auth keys
+#   DEPLOY_HOST                           the server's tailnet name
+#   DEPLOY_SSH_KEY                        deployer's private key (ed25519), the public half in authorized_keys
+#   DEPLOY_KNOWN_HOSTS                    the server's host key line(s) (`ssh-keyscan` over the tailnet, checked)
+# The registry push uses the run's own GITHUB_TOKEN (packages: write); nothing else.
+name: CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: deploy = build, push and deploy this commit of main; rollback = back to the previous release
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+
+permissions:
+  contents: read
+
+# one deployment at a time, never cancelled half-way
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: images (build, tag, push)
+    if: inputs.action == 'deploy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        part: [api, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rene-${{ matrix.part }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: build and push ${{ matrix.part }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.part }}
+          push: true
+          tags: |
+            ${{ steps.name.outputs.image }}:${{ github.sha }}
+            ${{ steps.name.outputs.image }}:main
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.part }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.part }}
+
+  deploy:
+    name: ${{ inputs.action }} on the server
+    needs: images
+    # rollback skips the images job: run anyway, as long as nothing failed
+    if: always() && github.ref == 'refs/heads/main' && (needs.images.result == 'success' || inputs.action == 'rollback')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    env:
+      SHA: ${{ github.sha }}
+      ACTION: ${{ inputs.action }}
+      ACTOR: ${{ github.actor }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: join the tailnet (ephemeral tag:ci node)
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      - name: deployer's SSH key and the server's host key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host rene\n  HostName %s\n  User deployer\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
+            "$DEPLOY_HOST" > ~/.ssh/config
+      - name: send the release (the repo at this commit)
+        if: inputs.action == 'deploy'
+        run: git archive --format=tar "$SHA" | ssh rene "mkdir -p /srv/rene/releases/$SHA && tar -x -C /srv/rene/releases/$SHA"
+      - name: deploy.sh activate
+        if: inputs.action == 'deploy'
+        run: ssh rene "DEPLOY_ACTOR=ci:$ACTOR bash /srv/rene/releases/$SHA/infra/prod/deploy.sh activate $SHA"
+      - name: deploy.sh rollback
+        if: inputs.action == 'rollback'
+        run: ssh rene "DEPLOY_ACTOR=ci:$ACTOR bash /srv/rene/current/infra/prod/deploy.sh rollback"
+      - name: status
+        if: always()
+        run: ssh rene "bash /srv/rene/current/infra/prod/deploy.sh status" || true

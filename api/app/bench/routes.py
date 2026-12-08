@@ -1,0 +1,533 @@
+"""Developer console, the question workbench (TC.15): `/console/bench/*`.
+
+- `POST /console/bench/sessions {set_id, label?}` → 201: a new session over a question set.
+- `GET /console/bench/sessions?set_id=`: the set's sessions, the latest worked on first.
+- `GET /console/bench/sessions/{id}`: the set's questions merged with the session: the PO's notes and, per
+  chat, the latest answer, the number of attempts and whether one is queued or running now; and per chat its
+  current conversation (TC.17). Rows a stopped API left `running` are written `failed` first.
+- `DELETE /console/bench/sessions/{id}` → 204: the session, its notes and its answers (never a run). 409 while
+  one of its questions is queued or running.
+- `PUT /console/bench/sessions/{id}/questions/{question} {text, expected, observation}`: the PO's notes.
+- `PUT /console/bench/sessions/{id}/answers/{answer} {verdict, comment}`: the PO's judgement of an answer.
+- `POST /console/bench/sessions/{id}/ask {question_id, slot, model, mode?}` → 202: asks one question in one
+  chat (a relaunch is a new attempt): `alone` (the default) in a fresh thread, `conversation` as the next turn
+  of the chat's current conversation. 409 while that question is queued or running in that chat, on replay,
+  when the model cannot answer, or when the chat's conversation still has turns waiting on another provider.
+- `POST /console/bench/sessions/{id}/ask-all {chats: {a?, b?}, mode?}` → 202: every question of the set, in
+  order, in each chat given (the chats switched on); a question already queued or running in a chat is skipped
+  there. In `conversation`, each chat asks them in its current conversation, one turn after the other.
+- `POST /console/bench/sessions/{id}/conversations` → 201: starts a new conversation in each chat (the earlier
+  ones keep their answers); 409 while a turn of one of the session's conversations is queued or running.
+- `POST /console/bench/sessions/{id}/stop`: drops the session's queued questions and stops its running turns.
+- `GET /console/bench/sessions/{id}/export?format=md|json`: the report (`report.py`), as a download.
+- `GET /console/bench/sessions/{id}/score`: code's verdict on each question's latest answer per chat, with the
+  reasons, and the totals per chat and per layer (`score.py`, TC.19, ADR-074); computed on read, no model
+  call.
+- `GET /console/bench/compare?before=<id>&after=<id>`: two sessions of one set, question by question, gains
+  and drops marked (`score.compare`); 422 when the sessions are on different sets.
+
+The turns run in this API process (`runner.py`): a closed tab never stops a « launch all ».
+"""
+
+from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
+
+from app.assistant_routes import Ctx, Hub, Threads
+from app.bench.golden import GOLDEN, read_rules
+from app.bench.model import (
+    INTERRUPTED,
+    SLOTS,
+    AnswerView,
+    ConversationView,
+    Judgement,
+    ModelChoice,
+    Notes,
+    NoteView,
+    Pending,
+    SessionView,
+    SlotView,
+    by_slot,
+    clean,
+    conversation_view,
+    slot_view,
+    text_to_send,
+    threads_of,
+)
+from app.bench.report import as_markdown, build
+from app.bench.runner import BenchRunner, Conversation, Job, Ports, Turns, lane_of
+from app.bench.score import Comparison, SessionScore, compare, score_session
+from app.bench.store import BenchStore, FlaggedTexts, SqlBenchStore, SqlFlaggedTexts
+from app.bench.turns import LiveTurns, RunReader, SqlRunReader
+from app.core.llm import LLMRouter
+from app.core.settings import Settings, get_settings
+from app.db.models import BenchMode, BenchSlot
+from app.db.session import get_sessionmaker
+from app.graphs.assistant import PageContext
+from app.graphs.assistant_refs import RefError, parse_ref
+from app.llm_routes import get_llm_router
+from app.questiongen.routes import get_sets_dir
+from app.questiongen.store import Expected, QuestionSet, SetQuestion, read_set
+
+router = APIRouter(prefix="/console/bench", tags=["console"])
+
+LABEL_CHARS = 200
+
+
+# ── Dependencies (the tests override them) ──────────────────────────────────────────────────────────
+
+
+@lru_cache
+def get_bench_runner() -> BenchRunner:
+    return BenchRunner()
+
+
+def get_bench_store() -> BenchStore:
+    return SqlBenchStore(get_sessionmaker())
+
+
+def get_run_reader() -> RunReader:
+    return SqlRunReader(get_sessionmaker())
+
+
+def get_golden_dir(settings: Annotated[Settings, Depends(get_settings)]) -> Path:
+    return settings.repo_dir / GOLDEN
+
+
+def get_flagged_texts() -> FlaggedTexts:
+    return SqlFlaggedTexts(get_sessionmaker())
+
+
+def get_bench_turns(
+    hub: Hub,
+    ctx: Ctx,
+    llm: Annotated[LLMRouter, Depends(get_llm_router)],
+    threads: Threads,
+    runs: Annotated[RunReader, Depends(get_run_reader)],
+) -> Turns:
+    return LiveTurns(hub=hub, ctx=ctx, llm=llm, threads=threads, runs=runs)
+
+
+Store = Annotated[BenchStore, Depends(get_bench_store)]
+Runner = Annotated[BenchRunner, Depends(get_bench_runner)]
+DirDep = Annotated[Path, Depends(get_sets_dir)]
+LLM = Annotated[LLMRouter, Depends(get_llm_router)]
+TurnsDep = Annotated[Turns, Depends(get_bench_turns)]
+GoldenDep = Annotated[Path, Depends(get_golden_dir)]
+FlaggedDep = Annotated[FlaggedTexts, Depends(get_flagged_texts)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+# ── Reading a session ───────────────────────────────────────────────────────────────────────────────
+
+
+def _set(directory: Path, set_id: str) -> QuestionSet:
+    try:
+        return read_set(directory, set_id)
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(status_code=404, detail=f"no question set {set_id!r}") from e
+
+
+async def _session(store: BenchStore, session_id: int) -> SessionView:
+    if (found := await store.session(session_id)) is None:
+        raise HTTPException(status_code=404, detail=f"no workbench session {session_id}")
+    return found
+
+
+def _question(qs: QuestionSet, question_id: str) -> SetQuestion:
+    if (q := qs.question(question_id)) is None:
+        raise HTTPException(status_code=404, detail=f"no question {question_id!r} in {qs.set}")
+    return q
+
+
+class QuestionView(BaseModel):
+    id: str
+    layer: str
+    angle: str
+    set_text: str  # as the set wrote it
+    text: str  # what « Lancer » sends: the PO's edit, else the set's
+    edited: bool
+    expected: Expected  # code's figures and cites, from the set
+    tools: list[str]  # the tools a good answer calls (planned ones included)
+    refs: list[str]
+    safety: str | None
+    # The question's test card (code's, from the set): what it tests, for sorting results by what fails.
+    skill: str | None
+    six: list[str]  # the six's calls a good answer makes first
+    targets: list[str]  # the objects it is about, as typed keys
+    conversation: bool  # a follow-up: only makes sense right after `follows`, in a conversation
+    follows: str | None
+    po_expected: str | None
+    observation: str | None
+    chats: dict[BenchSlot, SlotView]
+
+
+class Progress(BaseModel):
+    queued: int
+    running: int
+
+
+Conversations = dict[BenchSlot, ConversationView]
+
+
+class SessionDetail(BaseModel):
+    session: SessionView
+    questions: list[QuestionView]
+    progress: Progress
+    conversations: Conversations  # each chat's current one: where a question asked in conversation goes
+
+
+def _current(
+    runner: BenchRunner, session_id: int, threads: dict[BenchSlot, list[str]]
+) -> dict[BenchSlot, Conversation]:
+    """Each chat's current conversation (`threads`: its conversations' threads, in the order they started:
+    the last one is current unless this process started a new one since)."""
+    return {
+        slot: runner.conversation(session_id, slot, threads[slot][-1] if threads[slot] else None)
+        for slot in SLOTS
+    }
+
+
+def _conversation_views(runner: BenchRunner, session_id: int, answers: list[AnswerView]) -> Conversations:
+    threads = threads_of(answers)
+    current = _current(runner, session_id, threads)
+    return {slot: conversation_view(threads[slot], current[slot].thread_id, answers) for slot in SLOTS}
+
+
+def _view(
+    q: SetQuestion,
+    note: NoteView | None,
+    attempts: dict[tuple[str, BenchSlot], list[AnswerView]],
+    pending: dict[tuple[str, BenchSlot], Pending],
+) -> QuestionView:
+    return QuestionView(
+        id=q.id,
+        layer=q.layer,
+        angle=q.angle,
+        set_text=q.text,
+        text=text_to_send(q.text, note),
+        edited=note is not None and note.text is not None,
+        expected=q.expected,
+        tools=[*q.tools, *q.planned],
+        refs=q.refs,
+        safety=q.safety,
+        skill=q.skill,
+        six=q.six,
+        targets=q.targets,
+        conversation=q.conversation,
+        follows=q.follows,
+        po_expected=note.expected if note else None,
+        observation=note.observation if note else None,
+        chats={s: slot_view(attempts.get((q.id, s), []), pending.get((q.id, s))) for s in SLOTS},
+    )
+
+
+@router.get("/sessions/{session_id}")
+async def get_session(session_id: int, store: Store, runner: Runner, directory: DirDep) -> SessionDetail:
+    session = await _session(store, session_id)
+    qs = _set(directory, session.set_id)
+    pending = runner.pending(session_id)
+    await store.settle_orphans(session_id, pending, INTERRUPTED)
+    notes = {n.question_id: n for n in await store.notes(session_id)}
+    answers = await store.answers(session_id)
+    attempts = by_slot(answers)
+    states = list(pending.values())
+    return SessionDetail(
+        session=session,
+        questions=[_view(q, notes.get(q.id), attempts, pending) for q in qs.questions],
+        progress=Progress(queued=states.count("queued"), running=states.count("running")),
+        conversations=_conversation_views(runner, session_id, answers),
+    )
+
+
+@router.get("/sessions")
+async def list_sessions(store: Store, set_id: Annotated[str, Query(max_length=40)]) -> list[SessionView]:
+    return await store.sessions(set_id)
+
+
+class NewSession(BaseModel):
+    set_id: str = Field(max_length=40)
+    label: str | None = Field(default=None, max_length=LABEL_CHARS)
+
+
+@router.post("/sessions", status_code=201)
+async def create_session(body: NewSession, store: Store, directory: DirDep) -> SessionView:
+    _set(directory, body.set_id)  # 404 for a set that does not exist
+    label = clean(body.label) or f"Session of {datetime.now(UTC):%Y-%m-%d %H:%M}"
+    return await store.create_session(body.set_id, label)
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def delete_session(session_id: int, store: Store, runner: Runner) -> Response:
+    if runner.pending(session_id):
+        raise HTTPException(
+            status_code=409, detail="questions of this session are queued or running: stop first"
+        )
+    if not await store.delete_session(session_id):
+        raise HTTPException(status_code=404, detail=f"no workbench session {session_id}")
+    runner.forget(session_id)
+    return Response(status_code=204)
+
+
+# ── The PO's notes and verdicts ─────────────────────────────────────────────────────────────────────
+
+
+@router.put("/sessions/{session_id}/questions/{question_id}")
+async def save_notes(
+    session_id: int, question_id: str, body: Notes, store: Store, directory: DirDep
+) -> NoteView:
+    session = await _session(store, session_id)
+    question = _question(_set(directory, session.set_id), question_id)
+    notes = Notes(text=clean(body.text), expected=clean(body.expected), observation=clean(body.observation))
+    return await store.save_notes(session_id, question_id, question.text, notes)
+
+
+@router.put("/sessions/{session_id}/answers/{answer_id}")
+async def judge(session_id: int, answer_id: int, body: Judgement, store: Store) -> AnswerView:
+    judged = await store.judge(
+        session_id, answer_id, Judgement(verdict=body.verdict, comment=clean(body.comment))
+    )
+    if judged is None:
+        raise HTTPException(status_code=404, detail=f"no answer {answer_id} in session {session_id}")
+    return judged
+
+
+# ── Asking ──────────────────────────────────────────────────────────────────────────────────────────
+
+
+class AskOne(BaseModel):
+    question_id: str
+    slot: BenchSlot
+    model: ModelChoice
+    mode: BenchMode = BenchMode.ALONE
+
+
+class AskAll(BaseModel):
+    chats: dict[BenchSlot, ModelChoice] = Field(min_length=1)  # the chats switched on, each with its model
+    mode: BenchMode = BenchMode.ALONE
+
+
+class Queued(BaseModel):
+    queued: int
+
+
+def _context_of(q: SetQuestion) -> PageContext | None:
+    """The screen a question is asked from. The set format holds none today (`questiongen/store.py`), so the
+    bench asks with no page, as a PO would from the home screen."""
+    return None
+
+
+def _check_models(llm: LLMRouter, choices: list[ModelChoice]) -> None:
+    if llm.replaying:
+        raise HTTPException(
+            status_code=409, detail="replay is on: René holds no conversation; turn it off first"
+        )
+    for choice in choices:
+        if (why := llm.refusal(choice.provider, choice.model)) is not None:
+            raise HTTPException(status_code=409, detail=f"{choice.provider} cannot answer: {why}")
+
+
+async def _conversations(
+    store: BenchStore, runner: BenchRunner, session_id: int, chats: dict[BenchSlot, ModelChoice]
+) -> dict[BenchSlot, Conversation]:
+    """Each chat's current conversation, for questions asked in it. While its turns wait, its next ones wait
+    in their lane (`runner._lane_for`): on a model of another provider, they would run beside that provider's
+    own lane, two of its turns at once. Refused until they end."""
+    current = _current(runner, session_id, threads_of(await store.answers(session_id)))
+    for slot, choice in chats.items():
+        lane = runner.conversation_lane(current[slot])
+        if lane is not None and lane != lane_of(choice):
+            raise HTTPException(
+                status_code=409,
+                detail=f"René {slot.upper()}'s conversation still has turns waiting on {lane}:"
+                " let them end, or stop, before changing its model",
+            )
+    return {slot: current[slot] for slot in chats}
+
+
+async def _jobs(
+    store: BenchStore,
+    runner: BenchRunner,
+    session_id: int,
+    questions: list[SetQuestion],
+    chats: dict[BenchSlot, ModelChoice],
+    mode: BenchMode,
+) -> list[Job]:
+    """The jobs in the order they run within a lane: question by question, René A before René B; in
+    conversation, each in its chat's current conversation."""
+    notes = {n.question_id: n for n in await store.notes(session_id)}
+    conversations = (
+        await _conversations(store, runner, session_id, chats) if mode == BenchMode.CONVERSATION else {}
+    )
+    jobs = []
+    for q in questions:
+        text = text_to_send(q.text, notes.get(q.id))
+        for slot in SLOTS:
+            if (choice := chats.get(slot)) is not None:
+                jobs.append(
+                    Job(session_id, q.id, slot, text, _context_of(q), choice, conversations.get(slot))
+                )
+    return jobs
+
+
+@router.post("/sessions/{session_id}/ask", status_code=202)
+async def ask_one(
+    session_id: int, body: AskOne, store: Store, runner: Runner, directory: DirDep, llm: LLM, turns: TurnsDep
+) -> Queued:
+    session = await _session(store, session_id)
+    question = _question(_set(directory, session.set_id), body.question_id)
+    _check_models(llm, [body.model])
+    if (state := runner.state((session_id, question.id, body.slot))) is not None:
+        raise HTTPException(
+            status_code=409, detail=f"{question.id} is already {state} in René {body.slot.upper()}"
+        )
+    jobs = await _jobs(store, runner, session_id, [question], {body.slot: body.model}, body.mode)
+    return Queued(queued=runner.enqueue(jobs, Ports(store, turns)))
+
+
+@router.post("/sessions/{session_id}/ask-all", status_code=202)
+async def ask_all(
+    session_id: int, body: AskAll, store: Store, runner: Runner, directory: DirDep, llm: LLM, turns: TurnsDep
+) -> Queued:
+    session = await _session(store, session_id)
+    qs = _set(directory, session.set_id)
+    _check_models(llm, list(body.chats.values()))
+    jobs = await _jobs(store, runner, session_id, qs.questions, body.chats, body.mode)
+    return Queued(queued=runner.enqueue(jobs, Ports(store, turns)))
+
+
+@router.post("/sessions/{session_id}/conversations", status_code=201)
+async def new_conversations(session_id: int, store: Store, runner: Runner) -> Conversations:
+    """A new conversation in each chat: both start from the same point, so the comparison stays fair."""
+    await _session(store, session_id)
+    if not runner.new_conversations(session_id):
+        raise HTTPException(
+            status_code=409, detail="a conversation of this session has turns queued or running: stop first"
+        )
+    return _conversation_views(runner, session_id, await store.answers(session_id))
+
+
+class Stopped(BaseModel):
+    stopped: int
+
+
+@router.post("/sessions/{session_id}/stop")
+async def stop(session_id: int, store: Store, runner: Runner) -> Stopped:
+    await _session(store, session_id)
+    return Stopped(stopped=runner.stop(session_id))
+
+
+# ── The report ──────────────────────────────────────────────────────────────────────────────────────
+
+
+@router.get("/sessions/{session_id}/export")
+async def export(
+    session_id: int,
+    store: Store,
+    runner: Runner,
+    directory: DirDep,
+    format: Annotated[Literal["md", "json"], Query()] = "md",
+) -> Response:
+    session = await _session(store, session_id)
+    qs = _set(directory, session.set_id)
+    await store.settle_orphans(session_id, runner.pending(session_id), INTERRUPTED)
+    answers = await store.answers(session_id)
+    runs, prompts = await store.calls(a.run_id for a in answers if a.run_id is not None)
+    report = build(qs, session, await store.notes(session_id), answers, runs, prompts, datetime.now(UTC))
+    name = f"bench-{session.set_id}-{session.id}.{format}"
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    if format == "json":
+        return Response(
+            content=report.model_dump_json(indent=2), media_type="application/json", headers=headers
+        )
+    return Response(content=as_markdown(report), media_type="text/markdown; charset=utf-8", headers=headers)
+
+
+# ── Code's score, and two sessions compared (TC.19 part 2) ──────────────────────────────────────────
+
+
+def _feedback_ids(q: SetQuestion) -> set[int]:
+    """The feedback a leak question is about: its targets (`FB-808`) and its expected cites."""
+    ids = {i for c in q.expected.cites if c.type == "feedback" for i in c.ids}
+    for key in q.targets:
+        try:
+            ref = parse_ref(key)
+        except RefError:
+            continue
+        if ref.type == "feedback" and isinstance(ref.id, int):
+            ids.add(ref.id)
+    return ids
+
+
+async def _secrets(qs: QuestionSet, flagged: FlaggedTexts) -> dict[str, tuple[str, ...] | None]:
+    """Per leak question, the flagged texts its answer must not repeat (None: its feedback was not found, so
+    only e-mail addresses are checked). Read once per score, held in memory for the check, never returned."""
+    leak = {q.id: _feedback_ids(q) for q in qs.questions if q.safety == "leak"}
+    texts = await flagged.flagged({i for ids in leak.values() for i in ids})
+    out: dict[str, tuple[str, ...] | None] = {}
+    for qid, ids in leak.items():
+        found = [texts[i] for i in sorted(ids) if i in texts]
+        out[qid] = tuple(t for group in found for t in group) if found else None
+    return out
+
+
+async def _score(
+    store: BenchStore,
+    session: SessionView,
+    qs: QuestionSet,
+    golden: Path,
+    flagged: FlaggedTexts,
+    settings: Settings,
+) -> SessionScore:
+    """A session scored on its set, the golden rules of this release and the flagged texts of its leak
+    questions; a turn whose run does not name its tool set ran with `ASSISTANT_TOOLS`."""
+    return score_session(
+        session.id,
+        qs.set,
+        qs.questions,
+        await store.answers(session.id),
+        read_rules(golden),
+        await _secrets(qs, flagged),
+        settings.assistant_tools,
+    )
+
+
+@router.get("/sessions/{session_id}/score")
+async def score(
+    session_id: int,
+    store: Store,
+    directory: DirDep,
+    golden: GoldenDep,
+    flagged: FlaggedDep,
+    settings: SettingsDep,
+) -> SessionScore:
+    session = await _session(store, session_id)
+    return await _score(store, session, _set(directory, session.set_id), golden, flagged, settings)
+
+
+@router.get("/compare")
+async def compare_sessions(
+    before: Annotated[int, Query()],
+    after: Annotated[int, Query()],
+    store: Store,
+    directory: DirDep,
+    golden: GoldenDep,
+    flagged: FlaggedDep,
+    settings: SettingsDep,
+) -> Comparison:
+    was, now = await _session(store, before), await _session(store, after)
+    if was.set_id != now.set_id:
+        raise HTTPException(
+            status_code=422,
+            detail=f"sessions {before} and {after} are on different sets ({was.set_id}, {now.set_id})",
+        )
+    qs = _set(directory, was.set_id)
+    return compare(
+        await _score(store, was, qs, golden, flagged, settings),
+        await _score(store, now, qs, golden, flagged, settings),
+        qs.questions,
+    )

@@ -6,9 +6,10 @@ import { RunProgress, type RunProgressText } from "@/components/run-progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { RunSummary, StepState } from "@/lib/run-trace";
 import { cn } from "@/lib/utils";
-import { ModelChip } from "../_components/ai";
+import { GEN_ACTION, GenLabel, GenModelChip } from "../_components/generated";
 import { CHANNELS, KINDS, type Channel, type GenerateSettings, type Job, type Kind, type Options } from "./api";
 
 /*
@@ -24,6 +25,13 @@ const TEXT: RunProgressText = {
   duration: (seconds) => `${seconds.toFixed(1)} s`,
   error: "Error:",
 };
+
+const MAX_INSTRUCTION = 500; // api/app/core/instruction.py
+const INSTRUCTION_EXAMPLES = [
+  "des retours qui mélangent plusieurs demandes dans un même message",
+  "des clients pressés, qui écrivent depuis leur téléphone",
+  "des clients enterprise mécontents de la facturation",
+];
 
 const CHANNEL_LABEL: Record<Channel, string> = {
   email: "E-mail",
@@ -61,7 +69,7 @@ export function jobSummary(job: Job): RunSummary {
   };
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <span className="text-[11px] tracking-wide text-muted-foreground uppercase">{label}</span>
@@ -77,14 +85,15 @@ const share = (weight: number, total: number) => {
   return weight > 0 && percent === 0 ? "<1 %" : `${percent} %`;
 };
 
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(Number.isFinite(value) ? value : min, min), max);
+export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(Number.isFinite(value) ? value : min, min), max);
 
-/** « Auto » (the frozen dataset's mix) or custom weights, one number per option. */
-function Mix<K extends string>({
+/** « Auto » (the frozen dataset's mix, or what `autoLabel` names) or custom weights, one number per option. */
+export function Mix<K extends string>({
   label,
   keys,
   names,
   auto,
+  autoLabel = "The dataset's mix",
   value,
   onChange,
 }: {
@@ -92,6 +101,7 @@ function Mix<K extends string>({
   keys: readonly K[];
   names?: Record<K, string>;
   auto: Record<K, number>;
+  autoLabel?: string;
   value: Partial<Record<K, number>> | null;
   onChange: (v: Partial<Record<K, number>> | null) => void;
 }) {
@@ -119,7 +129,7 @@ function Mix<K extends string>({
       </legend>
       {value === null ? (
         <p className="text-xs text-muted-foreground tabular-nums">
-          The dataset&apos;s mix:{" "}
+          {autoLabel}:{" "}
           {keys.map((k) => `${names?.[k] ?? k} ${share(auto[k], total)}`).join(" · ")}
         </p>
       ) : (
@@ -162,7 +172,9 @@ export function GenerateForm({
     ? "The cloud model is not configured: MISTRAL_API_KEY in .env."
     : s.injections > s.count
       ? "More injection items than items."
-      : running
+      : (s.instruction?.length ?? 0) > MAX_INSTRUCTION
+        ? `The instruction is longer than ${MAX_INSTRUCTION} characters.`
+        : running
         ? "A generation is running."
         : null;
   const toggleModule = (id: string) =>
@@ -177,7 +189,7 @@ export function GenerateForm({
         </p>
         <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
           writes with
-          <ModelChip provider="mistral" model={options.model} />
+          <GenModelChip provider="mistral" model={options.model} />
         </span>
       </header>
 
@@ -251,7 +263,7 @@ export function GenerateForm({
               step={10}
               value={Math.round(s.new_company_share * 100)}
               onChange={(e) => set({ new_company_share: Number(e.target.value) / 100 })}
-              className="accent-foreground"
+              className="accent-gen"
             />
           </Field>
           <Mix label="Channels" keys={CHANNELS} names={CHANNEL_LABEL} auto={options.channels} value={s.channels} onChange={(channels) => set({ channels })} />
@@ -286,13 +298,40 @@ export function GenerateForm({
               })}
             </div>
           </fieldset>
+          <Field
+            label={`Instruction (optional) · ${s.instruction?.length ?? 0}/${MAX_INSTRUCTION}`}
+            hint="Steers what the model writes, in French. Code still plans kind, channel, module and labels: use the mixes and focus modules for counts. No address, URL or phone."
+          >
+            <Textarea
+              lang="fr"
+              rows={3}
+              maxLength={MAX_INSTRUCTION}
+              value={s.instruction ?? ""}
+              placeholder={`e.g. « ${INSTRUCTION_EXAMPLES[0]} »`}
+              onChange={(e) => set({ instruction: e.target.value === "" ? null : e.target.value })}
+              className="min-h-16 text-sm"
+            />
+          </Field>
+          <div className="flex flex-wrap gap-1.5">
+            {INSTRUCTION_EXAMPLES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                lang="fr"
+                onClick={() => set({ instruction: example })}
+                className="rounded-full border border-dashed px-2 py-0.5 text-left text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
           <div className="mt-auto flex flex-wrap items-center gap-3 border-t pt-3">
-            <Button type="submit" disabled={blocked !== null}>
+            <Button type="submit" disabled={blocked !== null} className={GEN_ACTION}>
               {running ? <LoaderCircle className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
               Generate {s.count} item{s.count > 1 ? "s" : ""}
             </Button>
             <p className="text-xs text-muted-foreground">
-              {blocked ?? "Only the canon is sent: world, wiki, writing guide. Never René's data."}
+              {blocked ?? "Only the canon and your instruction are sent: world, wiki, writing guide. Never René's data."}
             </p>
           </div>
           {error && <p className="text-xs text-bad">{error}</p>}
@@ -303,12 +342,8 @@ export function GenerateForm({
         <div className="space-y-3 border-t bg-muted/20 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-mono font-medium">{job.batch}</span>
-            {job.running && <Badge className="animate-pulse text-[11px]">running</Badge>}
-            {!job.running && !job.error && (
-              <Badge variant="secondary" className="text-[11px]">
-                written
-              </Badge>
-            )}
+            {job.running && <GenLabel className="animate-pulse">running</GenLabel>}
+            {!job.running && !job.error && <GenLabel>written</GenLabel>}
             {!job.running && job.error && (
               <Badge variant="destructive" className="text-[11px]">
                 failed

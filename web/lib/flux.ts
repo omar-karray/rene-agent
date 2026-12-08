@@ -23,6 +23,10 @@ export type BacklogRef = {
 export type Reading = {
   analysed: boolean;
   kind: FeedbackKind | null;
+  /** Every kind it counts under: its own, then its open needs' (the kind filter matches any). */
+  kinds: FeedbackKind[];
+  /** Open needs of both kinds: a feature asked and a defect reported at once. */
+  mixed: boolean;
   urgency: number | null;
   sentiment: SentimentView | null;
   /** Empty for a flagged feedback: its needs were kept out of naming and scoring. */
@@ -42,7 +46,8 @@ export type FeedItem = {
   excerpt: string;
   reading: Reading;
   themes: { id: number; label: string }[];
-  request: { id: number; title: string; kind: RequestKind } | null;
+  /** Analysis v2: one feedback can back several requests (a bug need and a feature need). Empty: none yet. */
+  requests: { id: number; title: string; kind: RequestKind }[];
   backlog_refs: BacklogRef[];
 };
 

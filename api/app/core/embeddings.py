@@ -1,24 +1,35 @@
-"""In-process text embeddings (T1.2, ADR-020 amended): `fastembed` (ONNX on CPU) with one fixed model.
-
-Why in-process: no customer text leaves the API container to compute a vector (hard rule 12), the vectors do
-not depend on the chat provider (no 768/1024 clash, no re-embed when the PO switches model), and ingest keeps
-working when the Mac mini is off.
+"""Text embeddings (T1.2, ADR-020 amended, ADR-055): one model, two runtimes, one chosen by a setting.
 
 Model: `google/embeddinggemma-300m`, 768 dimensions, multilingual, 2 048-token input (chosen in spike S3:
 best nearest-neighbour theme purity on the French dataset). The dimension is part of the database schema
-(`vector(768)`), so the model is a constant here, not a setting: changing it is a migration plus a re-embed.
-Its ONNX export (`onnx-community/embeddinggemma-300m-ONNX`, not gated, Gemma licence) is ~1.2 GB.
+(`vector(768)`), so it is a constant here, not a setting: another dimension is a migration plus a re-embed,
+and a runtime that answers another one is refused (`EmbeddingMismatch`), never stored.
 
-The model is asymmetric: it expects a prompt before the text. Stored feedback is embedded as a *document*;
-a search phrase typed by the PO or the chat is embedded as a *query* (prompts from the model card).
+Where it runs (`EMBEDDINGS_BACKEND`, ADR-055):
+- `server` (default): the self-hosted model server René already uses as its `local` LLM provider (LM Studio
+  today, any OpenAI-compatible server tomorrow), through its `POST {LMSTUDIO_URL}/embeddings`. The address
+  and key are the `local` provider's (`app/core/llm.ProviderConfig`, one place); the model id is the one the
+  server lists (`EMBEDDINGS_MODEL`). Texts go in batches of `SERVER_BATCH_SIZE`; a server that is off, slow
+  or refusing raises `EmbeddingUnavailable` at once (3 s to connect, no hidden retry), and each caller
+  decides what that means (ADR-055: a reading kept without its vector, a search that says it cannot search,
+  an index run that fails and leaves the table as it was).
+- `local`: the same model in process with `fastembed` (ONNX on CPU), the fallback, chosen on purpose. Its
+  files come once from `make embeddings-pull` into the `copilot-models` volume and load from there only
+  (`local_files_only`), so the API never reaches the network for a model.
 
-Download, once, on purpose: `make embeddings-pull` (part of `make setup`) fetches the files into the
-`copilot-models` volume. At runtime the model loads from that volume only (`local_files_only`): the API
-never reaches the network for a model, so the demo cannot stall on a download, and a missing cache fails at
-once with `EmbeddingModelMissing` and the command that fixes it.
+Never a cloud embedding API (hard rule 12), whatever the chat provider is: the server is ours. There is no
+silent fallback from one runtime to the other: vectors from two runtimes are close but not interchangeable,
+so each row records the runtime's model id (`embedding_model`) and switching is one deliberate re-embed of
+everything (`make embeddings-reembed`, `app/reembed.py`).
 
-`embed` is synchronous and CPU-bound: async code calls it through `asyncio.to_thread`. Tests use
-`FakeEmbedder` (hard rule 7: no model, no network in `make test`).
+The model is asymmetric: it expects a prompt before the text. Stored texts are embedded as *documents*; a
+search phrase typed by the PO or the chat is embedded as a *query* (prompts from the model card). Both
+runtimes add the prompts here, on the client side, so they embed exactly the same strings. Every vector is
+returned at unit length (cosine everywhere).
+
+`embed` is synchronous (CPU-bound in process, blocking I/O on the server): async code calls it through
+`asyncio.to_thread`. Tests use `FakeEmbedder` and a fake HTTP server (hard rule 7: no model, no network in
+`make test`).
 """
 
 from __future__ import annotations
@@ -30,25 +41,40 @@ import re
 import sys
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
+
+import httpx
+import numpy as np
+from pydantic import BaseModel, ValidationError
+
+from app.core.llm import CONNECT_TIMEOUT_S, ProviderConfig
 
 if TYPE_CHECKING:
     from fastembed import TextEmbedding
+
+    from app.core.settings import Settings
 
 # The locked onnxruntime (1.32) starts a usage-telemetry client unless this is set before it loads:
 # nothing about this process leaves it, in the stack or in `make test`.
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 
-EMBEDDING_MODEL = "google/embeddinggemma-300m"
+Backend = Literal["server", "local"]
+
+EMBEDDING_MODEL = "google/embeddinggemma-300m"  # the model, and the in-process runtime's id
 EMBEDDING_DIM = 768
 DOCUMENT_PROMPT = "title: none | text: "
 QUERY_PROMPT = "task: search result | query: "
-# One text per model call: a batch is padded to its longest text, and on feedback of mixed length the padding
-# costs more than batching saves (measured in the container on 40 dataset texts: batch 1 → 16.0 s,
+# In process, one text per model call: a batch is padded to its longest text, and on feedback of mixed length
+# the padding costs more than batching saves (measured in the container on 40 dataset texts: batch 1 → 16.0 s,
 # 4 → 22.5 s, 16 → 28.3 s). It also keeps memory flat whatever the text length (up to 2 048 tokens).
 BATCH_SIZE = 1
+# On the model server, many texts per request: one round trip per batch instead of per text. 32 texts of at
+# most ~600 tokens (a knowledge section) keep one request well under the read timeout.
+SERVER_BATCH_SIZE = 32
+SERVER_READ_TIMEOUT_S = 60.0
 
 Vector = list[float]
 
@@ -61,8 +87,17 @@ class EmbeddingModelMissing(EmbeddingError):
     """The model files are not in the cache directory: run `make embeddings-pull` (needs the network once)."""
 
 
+class EmbeddingUnavailable(EmbeddingError):
+    """The model server could not answer: not configured, unreachable, too slow, or an HTTP error."""
+
+
+class EmbeddingMismatch(EmbeddingError):
+    """The runtime answered something the database cannot hold: another dimension, a count that does not match
+    the texts sent, a zero vector, or vectors stored by another runtime."""
+
+
 class Embedder(Protocol):
-    model: str
+    model: str  # the runtime's model id, recorded beside each stored vector
     dimension: int
 
     def embed(self, texts: Sequence[str]) -> list[Vector]:
@@ -74,8 +109,105 @@ class Embedder(Protocol):
         ...
 
 
+def unit(vector: Sequence[float], model: str) -> Vector:
+    """The vector at unit length, after checking it fits the schema's `vector(768)`."""
+    if len(vector) != EMBEDDING_DIM:
+        raise EmbeddingMismatch(
+            f"{model} answered {len(vector)} dimensions, the database holds {EMBEDDING_DIM}: "
+            "is EMBEDDINGS_MODEL EmbeddingGemma?"
+        )
+    array = np.asarray(vector, dtype=np.float64)
+    norm = float(np.linalg.norm(array))
+    if not math.isfinite(norm) or norm == 0.0:
+        raise EmbeddingMismatch(f"{model} answered a vector of norm {norm}")
+    return [float(x) for x in array / norm]
+
+
+# ── The self-hosted model server (default) ──────────────────────────────────────────────────────────
+
+
+class _Embedding(BaseModel):
+    index: int
+    embedding: list[float]
+
+
+class _EmbeddingsAnswer(BaseModel):
+    """The part of the OpenAI-compatible `/embeddings` answer we read."""
+
+    data: list[_Embedding]
+
+
+class ServerEmbedder:
+    """EmbeddingGemma on the self-hosted model server, `POST {base_url}/embeddings`, batched."""
+
+    dimension = EMBEDDING_DIM
+
+    def __init__(
+        self,
+        config: ProviderConfig,
+        *,
+        batch_size: int = SERVER_BATCH_SIZE,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.model = config.model
+        self._config = config
+        self._batch_size = batch_size
+        self._transport = transport  # tests only: a fake server
+
+    def embed(self, texts: Sequence[str]) -> list[Vector]:
+        return self._run([DOCUMENT_PROMPT + t for t in texts])
+
+    def embed_query(self, text: str) -> Vector:
+        return self._run([QUERY_PROMPT + text])[0]
+
+    def _run(self, inputs: list[str]) -> list[Vector]:
+        if not inputs:
+            return []
+        if not self._config.configured:
+            raise EmbeddingUnavailable("the model server is not configured (LMSTUDIO_URL in .env)")
+        url = f"{self._config.base_url.rstrip('/')}/embeddings"
+        vectors: list[Vector] = []
+        with httpx.Client(
+            timeout=httpx.Timeout(SERVER_READ_TIMEOUT_S, connect=CONNECT_TIMEOUT_S),
+            headers={"Authorization": f"Bearer {self._config.api_key}"},
+            transport=self._transport,
+        ) as client:
+            for start in range(0, len(inputs), self._batch_size):
+                vectors.extend(self._batch(client, url, inputs[start : start + self._batch_size]))
+        return vectors
+
+    def _batch(self, client: httpx.Client, url: str, batch: list[str]) -> list[Vector]:
+        # The error names the failure, never the server's address (rule 14: it may end up in a run's stats).
+        try:
+            response = client.post(url, json={"model": self.model, "input": batch})
+        except httpx.TimeoutException as e:
+            raise EmbeddingUnavailable(f"the model server did not answer in time ({type(e).__name__})") from e
+        except httpx.HTTPError as e:
+            raise EmbeddingUnavailable(f"the model server is unreachable ({type(e).__name__})") from e
+        if response.status_code != 200:
+            detail = " ".join(response.text.split())[:200]
+            raise EmbeddingUnavailable(f"the model server answered HTTP {response.status_code}: {detail}")
+        try:
+            answer = _EmbeddingsAnswer.model_validate_json(response.content)
+        except ValidationError as e:
+            raise EmbeddingMismatch(f"{self.model}: not an embeddings answer") from e
+        if sorted(d.index for d in answer.data) != list(range(len(batch))):
+            raise EmbeddingMismatch(f"{self.model}: {len(batch)} texts sent, {len(answer.data)} vectors back")
+        return [unit(d.embedding, self.model) for d in sorted(answer.data, key=lambda d: d.index)]
+
+
+def server_config(settings: Settings) -> ProviderConfig:
+    """The model server's address and key are the `local` chat provider's (one place: `LMSTUDIO_URL`), read
+    from the environment as `app/core/llm.py` reads them; the model is the embedding model's id there."""
+    return replace(ProviderConfig.from_env("local"), model=settings.embeddings_model)
+
+
+# ── In process (fallback) ───────────────────────────────────────────────────────────────────────────
+
+
 class FastEmbedEmbedder:
-    """The real model. Loading takes a few seconds and ~1.5 GB of RAM: build it once (`get_embedder`)."""
+    """The model in process. Loading takes a few seconds and ~1.5 GB of RAM: build it once
+    (`get_embedder`)."""
 
     model = EMBEDDING_MODEL
     dimension = EMBEDDING_DIM
@@ -92,7 +224,7 @@ class FastEmbedEmbedder:
                 f"{EMBEDDING_MODEL} not found in {cache_dir}: run `make embeddings-pull`"
             ) from e
         if self._model.embedding_size != EMBEDDING_DIM:  # the schema's vector(768) depends on it
-            raise EmbeddingError(f"{EMBEDDING_MODEL}: dimension {self._model.embedding_size}")
+            raise EmbeddingMismatch(f"{EMBEDDING_MODEL}: dimension {self._model.embedding_size}")
 
     def embed(self, texts: Sequence[str]) -> list[Vector]:
         return self._run([DOCUMENT_PROMPT + t for t in texts])
@@ -101,7 +233,7 @@ class FastEmbedEmbedder:
         return self._run([QUERY_PROMPT + text])[0]
 
     def _run(self, texts: list[str]) -> list[Vector]:
-        return [v.tolist() for v in self._model.embed(texts, batch_size=BATCH_SIZE)]
+        return [unit(v.tolist(), self.model) for v in self._model.embed(texts, batch_size=BATCH_SIZE)]
 
 
 class FakeEmbedder:
@@ -135,17 +267,28 @@ class FakeEmbedder:
         return [x / norm for x in vector]
 
 
+# ── The configured embedder ─────────────────────────────────────────────────────────────────────────
+
+
+def build_embedder(settings: Settings, backend: Backend | None = None) -> Embedder:
+    """The embedder of `backend` (default: the configured one). The server's needs no connection to build;
+    the in-process one loads its model now (`EmbeddingModelMissing` without its files)."""
+    if (backend or settings.embeddings_backend) == "local":
+        return FastEmbedEmbedder(settings.embeddings_cache_dir)
+    return ServerEmbedder(server_config(settings))
+
+
 @lru_cache(maxsize=1)
 def get_embedder() -> Embedder:
-    """The process-wide model, loaded on first use (not at API start: startup stays fast)."""
+    """The process-wide embedder, built on first use (not at API start: startup stays fast)."""
     from app.core.settings import get_settings
 
-    return FastEmbedEmbedder(get_settings().embeddings_cache_dir)
+    return build_embedder(get_settings())
 
 
 # ── `python -m app.core.embeddings [pull]` ──────────────────────────────────────────────────────────
-#   pull  download the model into the cache once (make embeddings-pull, run by make setup)
-#   none  load from the cache only (what the API does), then time one embedding and a batch of ten
+#   pull  download the in-process fallback's model files once (make embeddings-pull, run by make setup)
+#   none  the configured embedder: time one embedding and a batch of ten
 
 
 def cached_model_bytes(cache_dir: Path) -> int:
@@ -182,17 +325,21 @@ def benchmark(embedder: Embedder) -> str:
 def _main(argv: list[str]) -> int:
     from app.core.settings import get_settings
 
-    cache_dir = get_settings().embeddings_cache_dir
+    settings = get_settings()
     pull = argv[:1] == ["pull"]
     started = time.perf_counter()
     try:
-        embedder = FastEmbedEmbedder(cache_dir, allow_download=pull)
+        if pull:
+            embedder: Embedder = FastEmbedEmbedder(settings.embeddings_cache_dir, allow_download=True)
+            where = f"in process, files in {settings.embeddings_cache_dir.resolve()}"
+        else:
+            embedder = build_embedder(settings)
+            where = settings.embeddings_backend
+        print(f"{embedder.model} ready ({where}) in {time.perf_counter() - started:.1f} s")
+        print(f"embed: {benchmark(embedder)}")
     except EmbeddingError as e:
         print(f"embeddings: {e}")
         return 1
-    action = "ready (downloaded if missing)" if pull else "loaded from cache"
-    print(f"{EMBEDDING_MODEL} {action} in {cache_dir.resolve()}, {time.perf_counter() - started:.1f} s")
-    print(f"embed: {benchmark(embedder)}")
     return 0
 
 

@@ -3,15 +3,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GeneratorHeader } from "../_components/generated";
 import { QueryError } from "../_components/status";
 import { generateApi, type GenerateSettings } from "./api";
 import { BatchReview } from "./batch-review";
 import { GenerateForm } from "./generate-form";
 
 /*
- * « Generate » (TC.7, ADR-050): a dev tool outside René. The generator drafts fictional Cadenza feedback from the
- * canon on the cloud model; the owner reviews each item here, loads the accepted ones into their channels, then
- * runs Ingest from the Runs page. Batches and their review state are files (`seed/generated/`).
+ * « Dataset generator » (TC.7, ADR-050; was « Generate »): a dev tool outside René. The generator drafts fictional
+ * Cadenza feedback from the canon on the cloud model; the owner reviews each item here and loads the accepted ones
+ * into their channels, which starts Ingest by itself; then « Lancer l'analyse » runs the analysis, live on this page
+ * (TC.13). Batches and their review state are files (`seed/generated/`).
  */
 
 export function GeneratePage() {
@@ -50,20 +52,12 @@ export function GeneratePage() {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          Generate
-          <span className="rounded border border-dashed px-1.5 py-0.5 font-mono text-[10px] font-normal text-muted-foreground">
-            dev tool · outside René
-          </span>
-        </h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          Drafts more fictional Cadenza feedback from the canon (world, wiki, writing guide) on the cloud model. It never
-          reads René&apos;s data and never changes the wiki or Cadenza&apos;s features; new companies and people are invented
-          on <code className="font-mono text-xs">.test</code> domains. Review each item, load the accepted ones into their
-          channels, then run Ingest.
-        </p>
-      </div>
+      <GeneratorHeader title="Dataset generator">
+        Drafts more fictional Cadenza feedback from the canon (world, wiki, writing guide) on the cloud model. It never reads
+        René&apos;s data and never changes the wiki or Cadenza&apos;s features; new companies and people are invented on{" "}
+        <code className="font-mono text-xs">.test</code> domains. Review each item and load the accepted ones into their
+        channels: Ingest starts by itself, then run the analysis from here.
+      </GeneratorHeader>
 
       {options.data ? (
         <GenerateForm

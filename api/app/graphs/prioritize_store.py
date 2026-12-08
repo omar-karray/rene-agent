@@ -6,9 +6,14 @@ scoring reads it (`domain.scoring.Evidence`: account, segment, channel, kind, se
 words the model may read (the feedback text, its verbatim key quote). Scoring never sees the words; the model
 never sees the counts it would be tempted to compute with.
 
-`SqlRequestCandidates` reads the `feature_request` and `evidence` tables the `analyze` graph fills (T4.4,
-ADR-037): one candidate per request, its kind as saved (`bug` is set aside for triage, never ranked), the
-quote of each evidence row. Evidence whose author belongs to no account (a free-mail sender, ADR-027; a
+`SqlRequestCandidates` reads the `request` and `evidence` tables the analysis fills (T4.4, ADR-037; since
+v2, evidence derived from the needs, ADR-057): one candidate per request, its kind as saved (`bug` is set
+aside for triage, never ranked), the quote of each evidence row. Each evidence row's kind is the feedback's
+kind **in that request** (`domain/needs.evidence_kind`): the kind of its needs placed there, so a feedback
+that reports a defect and asks for a feature backs the feature request as a feature ask (scored) and the bug
+request as a bug report (triaged), and a need the documentation answers (`exists`, `shipped`) is not a
+request. A feedback is one evidence row per request (the table's key): Reach counts its account once there.
+Evidence whose author belongs to no account (a free-mail sender, ADR-027; a
 Cadenza employee whose message names no single account) cannot be counted by Reach, which counts accounts:
 it is listed as `unattributed` and left out of scoring. A staff message that names one account (the sales
 e-mail about Teams, signal #8) was linked to it by ingest (TT.3, ADR-040) and scores with `internal_author`:
@@ -31,10 +36,13 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.changes.shown import request_title
 from app.db import runs
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, Story, StoryStatus
 from app.domain import scoring
+from app.domain.needs import evidence_kind
 from app.domain.requests import matched_ref
+from app.need_reader import own_kind, request_needs
 
 GRAPH_NAME = "prioritize"
 # The story statuses whose estimate sizes a request: decided by the PO, to be built.
@@ -89,7 +97,7 @@ class EvidenceRow(BaseModel):
     account_id: str | None  # None: an author of no account (ADR-027)
     segment: str | None
     channel: str
-    kind: str
+    kind: str  # the feedback's kind in this request (`needs.evidence_kind`)
     sentiment: float
     suspicious: bool
     text: str
@@ -180,13 +188,14 @@ class SqlRequestCandidates:
         requests_query = select(
             CustomerRequest.id,
             CustomerRequest.kind,
-            CustomerRequest.title,
+            request_title(),
             CustomerRequest.description,
             CustomerRequest.backlog_match,
             CustomerRequest.theme_id,
         ).order_by(CustomerRequest.id)
         stories_query = select(Story.request_id, Story.id, Story.status, Story.points)
         async with self._sessions() as session:
+            placed = await request_needs(session)
             by_request: dict[int, list[EvidenceRow]] = defaultdict(list)
             for row in (await session.execute(rows_query)).tuples():
                 (
@@ -208,7 +217,7 @@ class SqlRequestCandidates:
                         account_id=account,
                         segment=None if segment is None else str(segment),
                         channel=str(channel),
-                        kind=str(kind),
+                        kind=str(evidence_kind(own_kind(kind), placed.get((request_id, fid), ()))),
                         sentiment=float(sentiment or 0.0),
                         suspicious=bool(suspicious),
                         internal=bool(internal),

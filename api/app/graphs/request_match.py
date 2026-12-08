@@ -2,12 +2,12 @@
 work item?
 
 Two stages, as ADR-014 planned and the measurement confirmed (journal T4.4, ADR-037):
-- **Candidates, code.** Each request's evidence centroid (the same in-process vectors as the themes, hard rule
-  12) against the title of every work item of the live Plane project: the `SHORTLIST_SIZE` closest above
-  `SHORTLIST_FLOOR`, plus the work item a request's comments sit under, whatever its similarity, with a count
-  (`domain.requests.candidates`). Titles, not descriptions: a backlog item is named by its capability,
-  and measured, adding the descriptions pushed the expected item down for recurring tasks. Nothing to show:
-  the request is new, no call.
+- **Candidates, code.** Each request's evidence centroid (the same vectors as the themes, from the configured
+  embedder, hard rule 12) against the title of every work item of the live Plane project: the `SHORTLIST_SIZE`
+  closest above `SHORTLIST_FLOOR`, plus the work item a request's comments sit under, whatever its similarity,
+  with a count (`domain.requests.candidates`). Titles, not descriptions: a backlog item is named by its
+  capability, and measured, adding the descriptions pushed the expected item down for recurring tasks. Nothing
+  to show: the request is new, no call.
 - **Judge, model; decision, code.** Similarity alone cannot tell "export the whole Gantt as a PDF" from
   "export the visible Gantt as a PNG" (0.83, the closest pair of the dataset, and a different need) while
   Slack duplicates and the item fixing them sit at 0.69. The model reads the need (`request_llm.render_need`)
@@ -30,8 +30,6 @@ Work items are text written by anyone with access to Plane (an accepted intake t
 data, delimited in `<ticket>` blocks and defused like customer text.
 """
 
-import html
-import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -40,7 +38,7 @@ from typing import Protocol
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.connectors.plane import PlaneClient, PlaneError
+from app.connectors.plane import PlaneClient, PlaneError, html_text
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
 from app.core.prompts import load_prompt
 from app.core.settings import Settings
@@ -76,8 +74,6 @@ STATE_TEXT = {
     "cancelled": "annulé",
 }
 
-_TAG = re.compile(r"<[^>]+>")
-
 
 class BacklogUnavailable(Exception):
     """The backlog could not be read (Plane down, project missing): requests are saved unchecked."""
@@ -104,11 +100,6 @@ class Backlog(Protocol):
     async def items(self) -> list[BacklogItem]:
         """Every work item of the project; `BacklogUnavailable` if it cannot be read."""
         ...
-
-
-def html_text(fragment: str | None) -> str:
-    """Plane's description HTML as plain text: tags dropped, entities decoded, whitespace collapsed."""
-    return " ".join(html.unescape(_TAG.sub(" ", fragment or "")).split())
 
 
 class PlaneBacklog:

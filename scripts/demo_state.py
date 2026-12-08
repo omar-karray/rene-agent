@@ -61,9 +61,13 @@ ENV_FILE = ROOT / ".env"
 # 3: the assistant's conversation list (`chat_thread`, migration 0010) is in the dump and counted.
 # 4: TU.8's rename of `feature_request` to `request` (migration 0011).
 # 5: the knowledge index (`knowledge_chunk`, migration 0012, ADR-052) is in the dump and counted.
-FORMAT = 5
+# 6: the needs (`feedback_need`, 0014) and the PO's changes (`change_proposal`, `change_log`, 0016, ADR-063).
+# 7: the model chosen per graph in the console (`model_assignment`, 0017, ADR-062).
+FORMAT = 9
 BUDGET_S = 180  # exit criterion E2: reset in under 3 minutes
-STALE_RUN_S = 3600  # an unfinished run older than this is a crashed one, not one in progress
+# A run is alive while its process holds its Postgres advisory lock (ADR-056, `api/app/db/runs.py`): keys
+# (RUN_LOCK_SPACE, run id); a process that died, whatever killed it, holds nothing.
+RUN_LOCK_SPACE = 0x52554E
 START_TIMEOUT_S = 240
 Config = dict[str, Any]  # `docker compose config --format json`
 GREEN, RED, YELLOW, DIM, RESET = "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
@@ -109,6 +113,7 @@ RESTARTED = ("silo", "mailpit", "plane-api", "plane-worker", "plane-beat", "copi
 
 COPILOT_TABLES = (
     "feedback",
+    "feedback_need",  # the needs René read in each feedback (ADR-057), with their vectors
     "theme",
     "request",
     "run",
@@ -120,6 +125,13 @@ COPILOT_TABLES = (
     "llm_call",
     "chat_thread",  # the assistant's history: one row per conversation, beside its checkpoint
     "knowledge_chunk",  # the wiki and docs site sections René searches, with their vectors
+    "change_proposal",  # René's proposals waiting for the PO (ADR-063)
+    "change_log",  # every change made to the analysis, and its undo
+    "model_assignment",  # the provider chosen per graph in the console and its model (ADR-062, TC.14)
+    "bench_session",  # the question workbench's sittings (TC.15): the PO's evaluation records
+    "bench_question",
+    "bench_answer",
+    "activity_event",  # what happened and who did it (P4, ADR-064): the trace, kept by « Reset analysis »
 )
 # The knowledge index follows the repository's docs files, not the demo: the API brings it in step with them
 # at start-up (ADR-052, B1.1), so after a restore it may hold more or fewer sections than the bake and add one
@@ -135,10 +147,22 @@ PLANE_COUNTS_SQL = """select json_build_object(
   'plane.intake', (select count(*) from intake_issues where deleted_at is null),
   'plane.comments', (select count(*) from issue_comments where deleted_at is null),
   'plane.api_tokens', (select count(*) from api_tokens where is_active and deleted_at is null))"""
-OPEN_RUNS_SQL = """select coalesce(json_agg(json_build_object('id', id, 'graph', graph,
-  'age_s', extract(epoch from now() - started_at)::int) order by id), '[]')
+OPEN_RUNS_SQL = f"""select coalesce(json_agg(json_build_object('id', id, 'graph', graph,
+  'age_s', extract(epoch from now() - started_at)::int,
+  'live', exists (select 1 from pg_locks l where l.locktype = 'advisory' and l.granted and l.objsubid = 2
+      and l.classid = {RUN_LOCK_SPACE} and l.objid = run.id
+      and l.database = (select oid from pg_database where datname = current_database()))) order by id), '[]')
   from run where finished_at is null"""
 RUNS_SINCE_SQL = "select count(*) from run where started_at > '{since}'"
+# What a bake must not freeze (ADR-055): feedback or needs (ADR-057) read while the model server was off,
+# still without a vector, or vectors from two runtimes (the server's and the in-process model's), not
+# comparable.
+VECTORS_SQL = """select json_build_object(
+  'unembedded', (select count(*) from feedback where processed_at is not null and embedding is null)
+      + (select count(*) from feedback_need where embedding is null),
+  'runtimes', (select coalesce(json_agg(distinct m), '[]') from (
+      select embedding_model m from feedback where embedding is not null
+      union select embedding_model from feedback_need where embedding is not null) v))"""
 # Run inside copilot-api: both storage backends through the app's own client, and the clock the API runs with
 APP_PROBE = """
 import json
@@ -237,6 +261,21 @@ def clock_problem(baked: str | None, current: str | None) -> str | None:
     )
 
 
+def vector_problem(vectors: dict[str, Any]) -> str | None:
+    """Why the feedback vectors are not fit to bake (`VECTORS_SQL`'s answer), or None."""
+    if unembedded := vectors["unembedded"]:
+        return (
+            f"{unembedded} feedback or needs read without a vector (the model server was off): "
+            "`make embeddings-reembed` (or `make analyze`) embeds them, then bake again"
+        )
+    if len(runtimes := vectors["runtimes"]) > 1:
+        return (
+            f"feedback vectors from {len(runtimes)} runtimes ({', '.join(map(str, runtimes))}): "
+            "`make embeddings-reembed`, then bake again"
+        )
+    return None
+
+
 def env_value(text: str, key: str) -> str | None:
     """One key of a .env file, without reading the others into memory; None if absent or empty."""
     for line in text.splitlines():
@@ -246,22 +285,21 @@ def env_value(text: str, key: str) -> str | None:
     return None
 
 
-def default_switches(env_text: str) -> list[tuple[str, dict[str, str]]]:
-    """The API's runtime switches (Réglages) as the stack starts: the model and the storage backend of .env.
-    They are process state, so a restarted API already has them; reset puts them back explicitly anyway,
-    through the API's own PUT routes, so a reset never leaves the demo on replay or on local storage."""
-    provider = env_value(env_text, "LLM_PROVIDER") or "local"
+def default_switches(env_text: str) -> list[tuple[str, dict[str, object]]]:
+    """The API's runtime switches (Réglages) as the stack starts: replay (on only when .env's LLM_PROVIDER
+    says replay) and the storage backend of .env. They are process state, so a restarted API already has them;
+    reset puts them back explicitly anyway, through the API's own PUT routes, so a reset never leaves the
+    demo on replay or on local storage. The model chosen per graph is data (`model_assignment`, ADR-062):
+    the bake restores it with the tables."""
+    replay = env_value(env_text, "LLM_PROVIDER") == "replay"
     backend = env_value(env_text, "STORAGE_BACKEND") or "s3"
-    return [("/api/llm/active", {"provider": provider}), ("/api/storage/active", {"backend": backend})]
+    return [("/api/llm/replay", {"on": replay}), ("/api/storage/active", {"backend": backend})]
 
 
-def blocking_runs(open_runs: list[dict[str, object]], stale_after_s: int = STALE_RUN_S) -> list[str]:
-    """Unfinished graph runs young enough to be in progress (an older one crashed and never finished)."""
-    return [
-        f"run {r['id']} ({r['graph']}, started {r['age_s']} s ago)"
-        for r in open_runs
-        if isinstance(r["age_s"], int) and r["age_s"] < stale_after_s
-    ]
+def blocking_runs(open_runs: list[dict[str, object]]) -> list[str]:
+    """Unfinished graph runs still in progress: their lock is held (a run without one, its process died)."""
+    live = [r for r in open_runs if r.get("live") is True]
+    return [f"run {r['id']} ({r['graph']}, started {r['age_s']} s ago)" for r in live]
 
 
 def count_problems(expected: dict[str, int], actual: dict[str, int]) -> list[str]:
@@ -341,7 +379,7 @@ def psql_json(service: str, sql: str, database: str = "$POSTGRES_DB") -> Any:
 
 
 def http(
-    host: str, path: str, patience_s: float = 15, *, put: dict[str, str] | None = None
+    host: str, path: str, patience_s: float = 15, *, put: dict[str, object] | None = None
 ) -> tuple[int, bytes]:
     """GET (or PUT `put` as JSON) through Traefik; retried for a few seconds (Traefik re-registers a
     restarted container)."""
@@ -470,6 +508,8 @@ def bake() -> int:
     clock = app.demo_now
     if problem := clock_problem(clock, env_clock()):
         raise Failed(f"the API does not run with the clock in .env (`make up` to apply it). {problem}")
+    if problem := vector_problem(psql_json("postgres", VECTORS_SQL)):
+        raise Failed(problem)
     before = live_counts(app)
 
     if new.exists():
@@ -561,7 +601,7 @@ def reset(force: bool) -> int:
         up(RESTARTED)
     with step("restart plane-live (it caches in valkey)"):
         compose("restart", "plane-live")
-    with step("put the model and the storage back to their defaults (Réglages)"):
+    with step("put replay and the storage back to their defaults (Réglages)"):
         for path, body in default_switches(ENV_FILE.read_text() if ENV_FILE.exists() else ""):
             status, answer = http("copilot.localhost", path, put=body)
             if status != 200:

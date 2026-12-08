@@ -17,16 +17,17 @@ from app.graph_runs import (
 )
 from app.graphs.trace import TraceHub
 from app.main import app
-from tests.test_analyze_graph import ANDROID, GANTT, QUESTION, TWO_NAMES, MemoryStore, ScriptedModel, context
+from tests.analysis_fakes import MemoryReadingStore, ReadingModel, analysis_context, need, reading
+
+GANTT = "Il nous faut le Gantt complet en PDF pour le comité."
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    store = MemoryStore.of(*GANTT, *ANDROID, QUESTION)
+    store = MemoryReadingStore.of(GANTT, GANTT + " Urgent.")
+    model = ReadingModel(lambda text: reading(need("Export PDF du Gantt complet", "le Gantt complet en PDF")))
     runner, hub = GraphRunner("analyze"), TraceHub()
-    app.dependency_overrides[get_context_factory] = lambda: (
-        lambda llm: context(store, ScriptedModel(names=TWO_NAMES))
-    )
+    app.dependency_overrides[get_context_factory] = lambda: lambda llm: analysis_context(store, model)
     app.dependency_overrides[get_analysis_runner] = lambda: runner
     app.dependency_overrides[get_prioritize_runner] = lambda: GraphRunner("prioritize")
     app.dependency_overrides[get_trace_hub] = lambda: hub
@@ -49,9 +50,17 @@ def test_a_run_starts_at_once_and_its_trace_ends_with_the_report(client: TestCli
     run_id = started.json()["run_id"]
 
     events = read_events(client, run_id)
-    assert events[0]["type"] == "run" and events[-1]["type"] == "done"
-    assert len(events[-1]["report"]["themes"]) == 2
-    assert {"node_start", "node_end"} <= {e["type"] for e in events}
+    assert events[0]["type"] == "run" and events[0]["graph"] == "analyze" and events[-1]["type"] == "done"
+    assert events[-1]["report"]["extracted"] == 2 and events[-1]["report"]["needs"] == 2
+    started = [e["node"] for e in events if e["type"] == "node_start"]
+    # the reading stage's own steps are traced by name, as the console's layout draws them
+    assert {
+        "load_unread_feedback",
+        "read_feedback",
+        "save_readings",
+        "load_open_needs",
+        "save_requests",
+    } <= set(started)
 
 
 def test_an_unknown_run_has_no_live_trace(client: TestClient) -> None:

@@ -4,7 +4,7 @@ the team's reference stories, with the comparison behind them.
 - What the model reads: the story, delimited as `<story>` and defused (hard rule 11), in the user part; in the
   system part (trusted canon) the scale, the product's modules and **every** reference story of the canon
   (`backlog.yaml`, `reference: true`), with its points, ordered by code from the most similar to the least.
-  The order is computed in-process (`get_embedder`, cosine, hard rule 12) and the similarities are not shown:
+  The order is computed by code (`get_embedder`, cosine, hard rule 12) and the similarities are not shown:
   they order the list, they are not an argument. Showing every reference, not the nearest few, lets the
   comparisons bracket the points from below and above.
 - What the model returns (`EstimateAnswer`): one comparison per reference (why, then « la story est plus
@@ -258,7 +258,7 @@ class Estimated:
 @dataclass
 class StoryEstimator:
     """The references and the modules, from the canon. The references are embedded once, on the first
-    estimate (the embedding model loads on first use, not at API start); `estimate` is one model call."""
+    estimate (the embedder is built on first use, not at API start); `estimate` is one model call."""
 
     references: tuple[Reference, ...]
     modules: str

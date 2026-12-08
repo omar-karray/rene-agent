@@ -67,7 +67,7 @@ function CheckCell({
     mutationFn: () => api.runCheck(check.id),
     onSuccess: (report) =>
       queryClient.setQueryData<Record<CheckName, CheckReport | null>>(["checks"], (old) => ({
-        ...(old ?? { model: null, connectors: null, storage: null, database: null, knowledge: null }),
+        ...(old ?? { model: null, connectors: null, storage: null, database: null, knowledge: null, privacy: null }),
         [check.id]: report,
       })),
   });

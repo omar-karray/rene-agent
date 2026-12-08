@@ -12,10 +12,14 @@ row keeps the same numbers in its stats for later. A source that is down is repo
 `error` and the run still ends `done`: the other channels are ingested, and the next run picks up what was
 missed.
 
+The console's dataset generator starts an ingest by itself once it has loaded a batch into the channels
+(TC.13, `seedgen/routes.py`): it goes through the same starter (`get_ingest_starter`), so the same runner, the
+same refusals and the same live trace, and cannot drift from this route.
+
 `make ingest` (`python -m app.graphs.ingest`) runs the same graph in its own process, synchronously.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Annotated
 
@@ -47,25 +51,47 @@ def get_ingest_context_factory(
     return lambda: ingest_context(settings, storage)
 
 
-@router.post("/ingest/run", status_code=202)
-async def ingest_run(
+IngestStarter = Callable[[], Awaitable[int]]
+
+
+class IngestRefused(Exception):
+    """Why an ingest cannot start now: another ingest, or the seed, is writing the channels."""
+
+
+def get_ingest_starter(
     hub: Annotated[TraceHub, Depends(get_trace_hub)],
     runner: Annotated[GraphRunner, Depends(get_ingest_runner)],
     seed: Annotated[GraphRunner, Depends(get_seed_runner)],
     open_context: Annotated[ContextFactory, Depends(get_ingest_context_factory)],
-) -> Started:
+) -> IngestStarter:
+    """The one way to start `ingest` in the background: this route and the generator's load both use it.
+
+    The starter returns the run id as soon as the run row exists, or raises `IngestRefused`.
+    """
+
+    async def start() -> int:
+        if runner.busy:
+            raise IngestRefused("an ingest is already running")
+        if seed.busy:
+            raise IngestRefused("the seed is loading: ingest once it is done")
+
+        async def run(on_started: OnStarted) -> object:
+            async with open_context() as context:  # clients opened in the run's task, closed at its end
+                return await run_ingest(context, trace=hub, on_started=on_started)
+
+        return await runner.launch(run)
+
+    return start
+
+
+@router.post("/ingest/run", status_code=202)
+async def ingest_run(start: Annotated[IngestStarter, Depends(get_ingest_starter)]) -> Started:
     """Starts `ingest`; follow it at `GET /runs/{run_id}/trace`, whose `done` event holds the report per
     channel. Idempotent: a re-run adds 0."""
-    if runner.busy:
-        raise HTTPException(status_code=409, detail="an ingest is already running")
-    if seed.busy:
-        raise HTTPException(status_code=409, detail="the seed is loading: ingest once it is done")
-
-    async def run(on_started: OnStarted) -> object:
-        async with open_context() as context:  # the clients are opened in the run's task, closed at its end
-            return await run_ingest(context, trace=hub, on_started=on_started)
-
-    return Started(run_id=await runner.launch(run))
+    try:
+        return Started(run_id=await start())
+    except IngestRefused as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
 
 
 @router.get("/ingest/run")

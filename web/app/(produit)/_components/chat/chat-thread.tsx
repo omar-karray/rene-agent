@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
-import { ArrowUp, Loader2, Square, X } from "lucide-react";
+import { ArrowUp, Loader2, Square } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,29 +11,36 @@ import {
   type Live,
   type Page,
   type PageContext,
-  type Selection,
+  type RefOption,
 } from "@/lib/assistant";
+import type { RunNotice } from "@/lib/activity";
+import { useChatModel } from "@/lib/chat-model";
+import { segments } from "@/lib/chat-view";
+import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
-import { cn } from "@/lib/utils";
+import { parseKey } from "@/lib/keys";
 import { AiBlock } from "../ai";
-import { useRefTitle } from "../catalog";
-import { Entry } from "./chat-entry";
+import { Entry, ToolGroup } from "./chat-entry";
 import { ModelControl, TokenControl, useLlmHealth } from "./composer-controls";
-import { AnswerMarkdown } from "./refs";
+import { MentionList, useMentionPicker } from "./mention-picker";
+import { AnswerMarkdown, RefLinks } from "./refs";
+import { RunNotices } from "./run-notices";
+import { SubjectBar, useSubject } from "./subject-bar";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
 const HINT_ID = "chat-composer-hint"; // the keys, described to the textarea
+const NO_NOTICES: readonly RunNotice[] = []; // one array: the scroll effect does not rerun at every render
 
 export type ChatThreadProps = {
   /** The thread and its live stream (`useAssistant`), owned by the caller, which hooks its own `onEvent`. */
   assistant: Assistant;
-  /** Sent with each question and shown above the composer; `null` sends none (no context line, the home starters). */
+  /** Sent with each question; its selection is the « à l'écran » chip above the composer. `null` sends none. */
   context: PageContext | null;
   /** The draft is the caller's, so its « new conversation » can clear it. */
   draft: string;
   setDraft: (draft: string) => void;
-  /** Removes the selection from the context line (its ×); without it the selection cannot be removed here. */
+  /** Stops sending the selection (the screen chip's ×) until another object is opened; without it, no ×. */
   onClearSelection?: () => void;
   /** The last final answer, for screen readers: tokens are never announced one by one. */
   announcement?: string;
@@ -43,12 +50,19 @@ export type ChatThreadProps = {
   frameKey?: string;
   /** A frame that cannot be reduced (the console's panel): the keys' line says Esc only stops. The frame owns Esc. */
   fixed?: boolean;
+  /** A thread shown, not continued (the console's question workbench asks on its own models): no composer. */
+  readOnly?: boolean;
+  /** Runs that ended since (ADR-064): chips below the thread that ask René a ready-made question on the PO's click. */
+  notices?: readonly RunNotice[];
+  /** Hides a notice; without it no notice is shown (the console's panel). */
+  onDismissNotice?: (id: number) => void;
 };
 
 /**
- * René's conversation (T7.5): the thread (questions, tool chips, the violet answers with their provenance chip and
- * sources, story cards, the turn as it streams), the context line and the composer (the input frame with the model
- * menu, the tokens and send or stop, the keys below). One component, two frames: René's window in the product
+ * René's conversation (T7.5): the thread (questions with the screen they were sent from, a turn's tool calls in one
+ * row, the violet answers with their provenance chip and folded sources, story cards, the turn's draft as it streams),
+ * the subject bar (ADR-061, amended) and the composer (the input frame with the model menu, the tokens and send or
+ * stop, the keys below). One component, two frames: René's window in the product
  * (chat-window.tsx: pill, docked or floating; it keeps the thread mounted in every state, so the scroll stays) and
  * the console's Assistant page (a fixed panel beside the event stream). It speaks the product locale in both
  * (ADR-025, addendum).
@@ -63,6 +77,9 @@ export function ChatThread({
   composerRef,
   frameKey,
   fixed = false,
+  readOnly = false,
+  notices = NO_NOTICES,
+  onDismissNotice,
 }: ChatThreadProps) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
@@ -76,21 +93,26 @@ export function ChatThread({
   const running = assistant.running;
   const page: Page = context?.page ?? "accueil";
   const selection = context?.selection ?? null;
+  const subject = useSubject(assistant);
+  const laid = segments(entries);
+  const atWork = running && live !== null && toolsAtWork(live);
 
   // Keep to the bottom while the PO has not scrolled up to read.
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [assistant.chat, frameKey]);
+  }, [assistant.chat, frameKey, notices]);
 
-  // The live health first: the model menu below (or Réglages) may have switched the provider since the thread was read.
-  const canChat = llm.data ? llm.data.active !== "replay" : assistant.canChat;
+  // The live health first: replay may have been switched (Réglages, the console) since the thread was read.
+  const canChat = llm.data ? !llm.data.replay.on : assistant.canChat;
+  // The PO's own model for the chat, sent with each message when it can answer; else the console's (ADR-062).
+  const choice = useChatModel();
 
   function send(text: string) {
     const question = text.trim();
     if (!question || running || canChat === false) return;
     stick.current = true;
-    void assistant.send(question, context);
+    void assistant.send(question, context, llm.data ? usableChoice(llm.data, choice) : choice);
   }
 
   function submit(e: FormEvent) {
@@ -106,7 +128,7 @@ export function ChatThread({
   ].slice(0, 4);
 
   return (
-    <>
+    <RefLinks entries={entries}>
       <div
         ref={log}
         role="log"
@@ -119,7 +141,7 @@ export function ChatThread({
         }}
         className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
       >
-        {entries.length === 0 && !running ? (
+        {laid.length === 0 && !running ? (
           <div className="flex flex-col gap-4 pt-1">
             <p className="text-sm leading-relaxed text-muted-foreground">{t.chat.intro}</p>
             {canChat !== false && (
@@ -140,16 +162,25 @@ export function ChatThread({
             )}
           </div>
         ) : (
-          entries.map((entry, i) => <Entry key={`${entry.kind}-${entry.turn}-${i}`} entry={entry} onRetry={send} />)
+          laid.map((segment, i) =>
+            segment.kind === "tools" ? (
+              <ToolGroup key={`tools-${segment.turn}-${i}`} tools={segment.tools} working={atWork && i === laid.length - 1} />
+            ) : (
+              <Entry key={`${segment.entry.kind}-${segment.entry.turn}-${i}`} entry={segment.entry} onRetry={send} />
+            ),
+          )
         )}
         {live && <LiveTurn live={live} t={t} />}
+        {!readOnly && onDismissNotice && (
+          <RunNotices notices={notices} busy={running || canChat === false} onAsk={send} onDismiss={onDismissNotice} t={t} />
+        )}
       </div>
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
 
-      <form onSubmit={submit} className="border-t p-3">
-        {context && <ContextLine page={page} selection={selection} onClear={onClearSelection} t={t} />}
+      <form onSubmit={submit} className="border-t p-3" hidden={readOnly}>
+        <SubjectBar subject={subject} selection={selection} onDismissScreen={onClearSelection} t={t} />
         {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo. */}
         <div className="rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]">
           <Composer
@@ -162,6 +193,12 @@ export function ChatThread({
             disabled={canChat === false}
             busy={running}
             composerRef={composerRef}
+            onPick={(option) => {
+              // A thread exists: the picked object is the subject at once (the message's key would make it so).
+              const key = parseKey(option.ref);
+              if (assistant.threadId === null || key === null || key.type === "run" || subject.busy) return;
+              subject.choose({ type: key.type, id: key.id });
+            }}
             t={t}
           />
           {/* One row inside the frame, as in Claude Code: the model on the left; the tokens, then send or stop. */}
@@ -202,7 +239,7 @@ export function ChatThread({
           </p>
         )}
       </form>
-    </>
+    </RefLinks>
   );
 }
 
@@ -213,6 +250,7 @@ function Composer({
   disabled,
   busy,
   composerRef,
+  onPick,
   t,
 }: {
   value: string;
@@ -221,109 +259,85 @@ function Composer({
   disabled: boolean;
   busy: boolean;
   composerRef?: RefObject<HTMLTextAreaElement | null>;
+  onPick: (option: RefOption) => void;
   t: Dictionary;
 }) {
+  const own = useRef<HTMLTextAreaElement>(null);
+  const input = composerRef ?? own;
+  const picker = useMentionPicker(value, onChange, input, onPick);
   // Grows with its text up to a cap, then scrolls (`field-sizing: content`; one scrolling line where unsupported).
+  // `@` opens the picker above it (mention-picker.tsx): the picked object's key is written in the text.
   return (
-    <textarea
-      ref={composerRef}
-      rows={1}
-      value={value}
-      maxLength={MAX_QUESTION_CHARS}
-      disabled={disabled}
-      placeholder={t.chat.placeholder}
-      aria-label={t.chat.placeholder}
-      aria-describedby={HINT_ID}
-      onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-          e.preventDefault();
-          if (!busy) onSend(); // while an answer runs, Enter waits: the button is Stop
-        }
-      }}
-      className="scroll-thin block max-h-45 min-h-10 w-full resize-none field-sizing-content bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
-    />
+    <div className="relative">
+      <MentionList picker={picker} t={t} />
+      <textarea
+        ref={input}
+        rows={1}
+        value={value}
+        maxLength={MAX_QUESTION_CHARS}
+        disabled={disabled}
+        placeholder={t.chat.placeholder}
+        aria-label={t.chat.placeholder}
+        aria-describedby={HINT_ID}
+        aria-autocomplete="list"
+        aria-controls={picker.open ? picker.listId : undefined}
+        aria-activedescendant={picker.activeId}
+        onChange={(e) => {
+          onChange(e.target.value);
+          picker.track(e.currentTarget);
+        }}
+        onSelect={(e) => picker.track(e.currentTarget)}
+        onBlur={picker.leave}
+        onKeyDown={(e) => {
+          if (picker.onKeyDown(e)) return;
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            if (!busy) onSend(); // while an answer runs, Enter waits: the button is Stop
+          }
+        }}
+        className="scroll-thin block max-h-45 min-h-10 w-full resize-none field-sizing-content bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+      />
+    </div>
   );
 }
 
-/**
- * What René receives with the question, in words, on one line: « Contexte : Insights · Retour #397 ». The page is
- * informative; the selection (with its title from the catalogue) can be removed when the caller allows it. The
- * whole line is the tooltip when it is cut.
- */
-function ContextLine({
-  page,
-  selection,
-  onClear,
-  t,
-}: {
-  page: Page;
-  selection: Selection | null;
-  onClear?: () => void;
-  t: Dictionary;
-}) {
-  const title = useRefTitle(selection);
-  const item = selection ? t.chat.contextItem[selection.type](selection.id, title) : null;
-  const whole = [`${t.chat.contextLead} ${t.chat.pages[page]}`, item].filter(Boolean).join(" · ");
-  return (
-    <p className="mb-2 flex h-6 min-w-0 items-center gap-1.5 text-xs text-muted-foreground" title={`${whole}\n${t.chat.contextHint}`}>
-      <span className="shrink-0">{t.chat.contextLead}</span>
-      <span className="shrink-0 text-foreground/80">{t.chat.pages[page]}</span>
-      {item && (
-        <>
-          <span aria-hidden className="shrink-0">
-            ·
-          </span>
-          <span className={cn("inline-flex h-6 min-w-0 items-center rounded-md border bg-muted/40 pl-1.5 text-foreground", !onClear && "pr-1.5")}>
-            <span className="min-w-0 truncate" lang="fr">
-              {item}
-            </span>
-            {onClear && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="shrink-0 text-muted-foreground"
-                onClick={onClear}
-                aria-label={t.chat.contextClear(item)}
-                title={t.chat.contextClear(item)}
-              >
-                <X aria-hidden />
-              </Button>
-            )}
-          </span>
-        </>
-      )}
-    </p>
-  );
+/** The turn's tools are at work until its answer starts streaming: then their row shows a still check. */
+function toolsAtWork(live: Live): boolean {
+  const phase = live.status?.phase;
+  return live.text === "" && phase !== "answering" && phase !== "checking";
 }
 
-/** What the running turn does now, in the PO's words. */
-export function liveLabel(live: Live, t: Dictionary): string {
+/** What the running turn does now, in the PO's words; null while a tool runs (its row says so). */
+function liveLabel(live: Live, t: Dictionary): string | null {
   const status = live.status;
   if (status === null) return t.chat.phases.thinking;
   if (status.phase === "tool" && status.tool === "draft_story") {
     return [t.chat.drafting, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · ");
   }
-  if (status.phase === "tool" && status.tool) return `${t.chat.tools[status.tool] ?? status.tool}…`;
+  if (status.phase === "tool") return null;
   return t.chat.phases[status.phase];
 }
 
-/** The running turn: what it does now, then the answer as it streams. */
+/**
+ * The running turn: what it does now, then its answer as a draft. The streamed text is not checked yet (its figures,
+ * its references): muted, « Vérification… » under it, until the `answer` event brings the message the thread keeps.
+ * A draft code refused is cleared, never shown beside its correction, and the bubble says why the text starts over.
+ */
 function LiveTurn({ live, t }: { live: Live; t: Dictionary }) {
-  const status = live.status;
-  const showStatus = status === null || status.phase !== "answering" || live.text === "";
+  const drafting = live.text !== "";
+  const line = drafting ? t.chat.draft.checking : liveLabel(live, t);
   return (
-    <div className="flex flex-col gap-2">
-      {live.text && (
-        <AiBlock className="after:ml-0.5 after:inline-block after:h-3.5 after:w-1.5 after:animate-pulse after:bg-ai/60">
+    <div className="flex flex-col gap-2" aria-busy>
+      {live.retried && <p className="text-xs text-muted-foreground">{t.chat.draft.retried}</p>}
+      {drafting && (
+        <AiBlock className="border-ai/20 text-muted-foreground">
           <AnswerMarkdown text={live.text} allowed={null} />
         </AiBlock>
       )}
-      {showStatus && (
+      {line && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          {liveLabel(live, t)}
+          {line}
         </p>
       )}
     </div>

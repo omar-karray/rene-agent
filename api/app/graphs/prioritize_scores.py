@@ -4,6 +4,9 @@
   at run time (history) and the model's `Judgment` in `details` (what `prioritize_ranking.rerank` reads).
 - PO rows (`source = po`, no run): each override writes the request's full override state; the latest row per
   request is the current one, the earlier rows are its history.
+
+Both writes stage `ranking.updated` in their transaction (ADR-064): a run's ranking (actor `pipeline`, its
+size), the PO's override of one request (actor `po`, its key).
 """
 
 from typing import Protocol
@@ -11,7 +14,10 @@ from typing import Protocol
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.activity.log import stage
 from app.db.models import CustomerRequest, Framework, Run, Score, ScoreSource
+from app.domain.activity import NewEvent, run_key
+from app.domain.keys import format_key
 from app.domain.scoring import FeatureScore
 from app.graphs.prioritize_ranking import Judgment, Override, RunInfo
 
@@ -72,6 +78,10 @@ class SqlScores:
                         details=judgment.model_dump(mode="json"),
                     )
                 )
+            if judgments:
+                ranked = {"ranked": len(judgments)}
+                ranking = NewEvent("ranking.updated", "pipeline", (run_key(run_id),), ranked, run_id)
+                await stage(session, ranking)
 
     async def latest(self) -> tuple[RunInfo | None, dict[int, Judgment]]:
         async with self._sessions() as session:
@@ -126,6 +136,9 @@ class SqlScores:
                     details=override.model_dump(mode="json"),
                 )
             )
+            overridden = {"override": sorted(override.model_dump(exclude_none=True, exclude={"note"}))}
+            refs = (format_key("request", request_id),)
+            await stage(session, NewEvent("ranking.updated", "po", refs, overridden))
 
     async def request_kind(self, request_id: int) -> str | None:
         async with self._sessions() as session:

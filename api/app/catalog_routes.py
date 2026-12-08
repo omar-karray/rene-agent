@@ -38,13 +38,16 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.analysis.views import NeedView
 from app.core.clock import now
 from app.core.settings import get_settings
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackKind, Theme, feedback_theme
 from app.db.session import get_sessionmaker
+from app.domain.changes import shown
 from app.domain.requests import matched_ref
 from app.domain.scoring import ScoringRules, sentiment_class
 from app.domain.trends import trend, weekly
+from app.need_reader import evidence_kind_sql, need_views, request_need_counts
 from app.provenance import GeneratedBy, RunRow, generated_by, load_runs
 from app.seed.world import load_world
 
@@ -73,7 +76,8 @@ class _Row(BaseModel):
 
 class ThemeRow(_Row):
     id: int
-    label: str
+    label: str  # as shown: the PO's own label when she set one (`domain.changes.shown`)
+    generated_label: str | None = None  # the generated label, when the PO's stands in its place
     summary: str
     user_problem: str
     first_run_id: int  # the run that named it: its text is never rewritten after
@@ -96,7 +100,8 @@ class MemberRow(_Row):
 
 class RequestRow(_Row):
     id: int
-    title: str
+    title: str  # as shown: the PO's own title when she set one (`domain.changes.shown`)
+    generated_title: str | None = None  # the generated title, when the PO's stands in its place
     description: str
     kind: RequestKind
     status: RequestStatus
@@ -120,6 +125,10 @@ class CatalogReader(Protocol):
 
     async def runs(self, ids: Collection[int | None]) -> dict[int, RunRow]:
         """The runs of these ids, by id (one query): what `generated_by` names."""
+        ...
+
+    async def needs_of_request(self, request_id: int) -> list[NeedView]:
+        """The needs it groups (analysis v2), by feedback then position; empty for a request made before."""
         ...
 
 
@@ -162,7 +171,8 @@ class SentimentView(BaseModel):
 
 class ThemeView(BaseModel):
     id: int
-    label: str
+    label: str  # the PO's own label when she set one, else the generated one
+    generated_label: str | None = None  # the generated label, when the PO's stands in its place (ADR-063)
     summary: str
     user_problem: str
     size: int  # distinct feedback
@@ -170,7 +180,7 @@ class ThemeView(BaseModel):
     channels: dict[str, int]  # feedback per channel
     trend: TrendView
     sentiment: SentimentView
-    requests: list[RequestLink]  # at most one per kind, the feature request first (TU.8); empty: none yet
+    requests: list[RequestLink]  # the feature requests first, then by id (v2: many of each); empty: none yet
     quotes: list[Quote]
     flagged: list[Quote]  # members flagged `suspicious_instruction`: counted in `size`, never scored (TT.2)
     generated_by: GeneratedBy | None = None  # the run that named it (label, summary, user problem)
@@ -178,7 +188,8 @@ class ThemeView(BaseModel):
 
 class RequestView(BaseModel):
     id: int
-    title: str
+    title: str  # the PO's own title when she set one, else the generated one
+    generated_title: str | None = None  # the generated title, when the PO's stands in its place (ADR-063)
     description: str
     kind: RequestKind
     status: RequestStatus
@@ -239,6 +250,7 @@ def request_view(row: RequestRow, runs: Mapping[int, RunRow]) -> RequestView:
     return RequestView(
         id=row.id,
         title=row.title,
+        generated_title=row.generated_title,
         description=row.description,
         kind=row.kind,
         status=row.status,
@@ -309,6 +321,7 @@ def build_themes(
             ThemeView(
                 id=theme.id,
                 label=theme.label,
+                generated_label=theme.generated_label,
                 summary=theme.summary,
                 user_problem=theme.user_problem,
                 size=len(distinct),
@@ -340,13 +353,25 @@ class SqlCatalogReader:
     async def themes(self) -> list[ThemeRow]:
         async with self._sessions() as session:
             rows = await session.execute(
-                select(Theme.id, Theme.label, Theme.summary, Theme.user_problem, Theme.first_run_id).order_by(
-                    Theme.id
-                )
+                select(
+                    Theme.id,
+                    Theme.label,
+                    Theme.po_label,
+                    Theme.summary,
+                    Theme.user_problem,
+                    Theme.first_run_id,
+                ).order_by(Theme.id)
             )
             return [
-                ThemeRow(id=i, label=lb, summary=s, user_problem=p, first_run_id=r)
-                for i, lb, s, p, r in rows.tuples()
+                ThemeRow(
+                    id=i,
+                    label=shown(own, label),
+                    generated_label=None if own is None else label,
+                    summary=s,
+                    user_problem=p,
+                    first_run_id=r,
+                )
+                for i, label, own, s, p, r in rows.tuples()
             ]
 
     async def members(self) -> list[MemberRow]:
@@ -393,13 +418,18 @@ class SqlCatalogReader:
     async def requests(self) -> list[RequestRow]:
         count = func.count(Evidence.feedback_id)
         accounts = func.count(func.distinct(Feedback.account_id))  # NULL (no account) is not counted
-        is_bug = and_(Feedback.kind == FeedbackKind.BUG, Feedback.suspicious_instruction.is_not(True))
+        # A bug report in this request: the feedback's kind there, its needs' (`needs.evidence_kind`, v2).
+        placed = request_need_counts()
+        is_bug = and_(
+            evidence_kind_sql(placed) == FeedbackKind.BUG.value, Feedback.suspicious_instruction.is_not(True)
+        )
         bug_reports = func.count(Evidence.feedback_id).filter(is_bug)
         bug_accounts = func.count(func.distinct(Feedback.account_id)).filter(is_bug)
         query = (
             select(
                 CustomerRequest.id,
                 CustomerRequest.title,
+                CustomerRequest.po_title,
                 CustomerRequest.description,
                 CustomerRequest.kind,
                 CustomerRequest.status,
@@ -413,6 +443,12 @@ class SqlCatalogReader:
             )
             .outerjoin(Evidence, Evidence.request_id == CustomerRequest.id)
             .outerjoin(Feedback, Feedback.id == Evidence.feedback_id)
+            .outerjoin(
+                placed,
+                and_(
+                    placed.c.request_id == Evidence.request_id, placed.c.feedback_id == Evidence.feedback_id
+                ),
+            )
             .group_by(CustomerRequest.id)
             .order_by(CustomerRequest.id)
         )
@@ -422,7 +458,8 @@ class SqlCatalogReader:
                 RequestRow.model_validate(
                     {
                         "id": i,
-                        "title": title,
+                        "title": shown(own, title),
+                        "generated_title": None if own is None else title,
                         "description": d,
                         "kind": k,
                         "status": s,
@@ -435,11 +472,15 @@ class SqlCatalogReader:
                         "first_run_id": r,
                     }
                 )
-                for i, title, d, k, s, t, n, a, br, ba, m, r in rows
+                for i, title, own, d, k, s, t, n, a, br, ba, m, r in rows
             ]
 
     async def runs(self, ids: Collection[int | None]) -> dict[int, RunRow]:
         return await load_runs(self._sessions, ids)
+
+    async def needs_of_request(self, request_id: int) -> list[NeedView]:
+        async with self._sessions() as session:
+            return await need_views(session, request_ids=[request_id])
 
 
 def get_catalog_reader() -> CatalogReader:

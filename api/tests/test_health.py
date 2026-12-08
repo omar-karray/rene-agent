@@ -100,6 +100,11 @@ def test_provider_verdicts() -> None:
     )
     failed = provider_verdict(None, locked=False, failure="pas de réponse")
     assert failed == ("down", "pas de réponse")
+    # an inactive provider with no key in .env is a choice, not a failure (Mistral is never locked since TT.1)
+    assert provider_verdict(health("misconfigured"), locked=False, unset=True) == (
+        "disabled",
+        "non configuré",
+    )
 
 
 def test_empty_replay_is_a_missing_fallback_or_a_dead_provider() -> None:
@@ -126,6 +131,7 @@ def stack(request: httpx.Request, *, down: frozenset[str] = frozenset()) -> http
         ("plane-proxy", "/api/v1/users/me/"): {"email": "admin@cadenza.test"},
         ("plane-proxy", "/api/v1/workspaces/cadenza/projects/"): {"results": [{"id": "p1"}, {"id": "p2"}]},
         ("mac-mini.test", "/v1/models"): {"data": [{"id": "gemma"}]},
+        ("api.mistral.ai", "/v1/models"): {"data": [{"id": "mistral-medium-2604"}]},
     }
     if (host, path) in routes:
         return httpx.Response(200, json=routes[(host, path)])
@@ -157,18 +163,18 @@ async def run(
         return await collect_checks(SETTINGS, client, llm, storage, pg_probe=pg_probe, limit_s=limit_s)
 
 
-async def test_a_healthy_stack_is_ok_with_mistral_disabled(tmp_path: Path) -> None:
+async def test_a_healthy_stack_is_ok_with_mistral_available(tmp_path: Path) -> None:
     checks = await run(tmp_path)
 
     assert {c.id: (c.status, c.required) for c in checks} == {
         "database": ("ok", True), "storage": ("ok", True), "mailpit": ("ok", False), "plane": ("ok", False),
-        "llm_local": ("ok", True), "llm_mistral": ("disabled", False), "llm_replay": ("ok", False),
+        "llm_local": ("ok", True), "llm_mistral": ("ok", False), "llm_replay": ("ok", False),
     }  # fmt: skip
     by_id = {c.id: c for c in checks}
     assert by_id["storage"].label == "Stockage (local)"
     assert by_id["database"].detail == "PostgreSQL 16.10, pgvector 0.8.7"
     assert by_id["plane"].detail == "2 projets"
-    assert by_id["llm_mistral"].latency_ms is None
+    assert by_id["llm_mistral"].detail == "mistral-medium-2604"  # usable since TT.1 (PII masked)
     assert overall_status(checks) == "ok"
 
 

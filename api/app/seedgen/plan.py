@@ -21,6 +21,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.instruction import MAX_INSTRUCTION, Instruction
 from app.domain.vocabulary import Channel, FeedbackKind, Segment
 from app.seed.world import segment_of
 from app.seedgen.canon import Canon
@@ -98,6 +99,8 @@ class GenerateSettings(_Frozen):
     injections: int = Field(default=0, ge=0, le=MAX_INJECTIONS)
     window_days: int = Field(default=14, ge=1, le=MAX_WINDOW_DAYS)
     seed: int = Field(default=1, ge=0, le=2**31 - 1)
+    # The PO's free instruction for the batch: steers what the model writes, never what code plans.
+    instruction: Instruction = Field(default=None, max_length=MAX_INSTRUCTION)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:

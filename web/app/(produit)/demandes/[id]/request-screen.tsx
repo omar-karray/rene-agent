@@ -2,6 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import { useLocale } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
@@ -12,6 +13,7 @@ import type { RankingItem, RequestDetail } from "@/lib/product";
 import { AiBlock, AiChip, AiText, Computed } from "../../_components/ai";
 import { SeverityBadge, TriageFacts } from "../../_components/bug-triage";
 import { ChainBreadcrumb, requestChain } from "../../_components/chain";
+import { ChangeHistory, NamedHeading } from "../../_components/changes";
 import { useChatSelection } from "../../_components/chat/chat-context";
 import { ErrorNote } from "../../_components/error-note";
 import { EvidencePanel } from "../../_components/evidence-panel";
@@ -69,6 +71,7 @@ export function RequestScreen({ id, lens }: { id: string; lens: string | null })
         <div className="flex flex-col gap-6">
           <Backlog request={request} t={t} />
           <Stories request={request} t={t} />
+          <ChangeHistory type="request" id={request.id} />
         </div>
       </div>
       <EvidencePanel requestId={request.id} />
@@ -83,7 +86,7 @@ function Header({ request, t }: { request: RequestDetail; t: Dictionary }) {
     <header className="flex flex-col gap-3">
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <RequestTag t={t} />
-        <Num>{t.feedback.demande.number(request.id)}</Num>
+        <ObjectKey type="request" id={request.id} />
         {triaged ? (
           <SeverityBadge bug={triaged} t={t} />
         ) : (
@@ -91,11 +94,13 @@ function Header({ request, t }: { request: RequestDetail; t: Dictionary }) {
         )}
         {request.theme === null && <IsolatedTag t={t} />}
       </p>
-      {/* Written by the model (write_requests), French in both locales: its thin violet rule. */}
-      <AiBlock className="flex max-w-4xl flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{request.title}</h1>
-        <p className="text-muted-foreground">{request.description}</p>
-      </AiBlock>
+      {/* Written by the model (write_requests), French in both locales: its thin violet rule. The title is the PO's
+          own once she renames it (ADR-063): plain, marked, the generated one beside it. */}
+      <NamedHeading type="request" id={request.id} shown={request.title} generated={request.generated_title}>
+        <AiBlock>
+          <p className="text-muted-foreground">{request.description}</p>
+        </AiBlock>
+      </NamedHeading>
       <AiChip by={request.generated_by} showRun className="w-fit" />
     </header>
   );

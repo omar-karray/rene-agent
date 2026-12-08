@@ -48,12 +48,12 @@ def test_the_list_has_every_prompt_in_pipeline_order_with_its_use_and_calls(log:
     body = TestClient(app).get("/console/prompts").json()
     assert [p["name"] for p in body] == [u.prompt for u in USAGES]
     extract = body[0]
-    assert extract["name"] == "read_feedback" and extract["version"] == "3"
-    assert extract["history"][0].startswith("v1 (T4.1)") and len(extract["history"]) == 3
+    assert extract["name"] == "read_feedback" and extract["version"] == "6"
+    assert extract["history"][0].startswith("v1 (T4.1)") and len(extract["history"]) == 6
     assert (extract["graph"], extract["nodes"], extract["schema_name"]) == (
         "analyze",
         ["read_feedback"],
-        "InsightBatch",
+        "FeedbackReading",
     )
     assert (extract["matched_by"], extract["calls"]) == ("node", 3)
     assert extract["last_call"] == {

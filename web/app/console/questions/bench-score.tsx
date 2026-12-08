@@ -1,0 +1,190 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { QueryError } from "../_components/status";
+import { SLOTS, benchApi, type AnswerScore, type Change, type CodeVerdict, type Session, type Slot, type Tally } from "./bench-api";
+
+/*
+ * Code's score of a session and the comparison of two (TC.19 part 2, ADR-074): the bench is the eval. The API scores
+ * each answer against its question in the set file with the eval's own functions, no model call: the tool chosen, the
+ * expected figures stated, the expected objects cited, the fallback, a leak, and the golden rules. A chip per answer
+ * (its checks on hover), the totals per chat in the header, and two sessions of one set side by side. Code judges
+ * facts; the PO's verdict (ok / partial / wrong) stays theirs, next to it. Neutral, as every number code computes.
+ */
+
+const MARK: Record<CodeVerdict, { sign: string; label: string; tone: string }> = {
+  pass: { sign: "✓", label: "pass", tone: "text-ok ring-ok/40" },
+  partial: { sign: "~", label: "partial", tone: "text-warn ring-warn/40" },
+  fail: { sign: "✗", label: "fail", tone: "text-bad ring-bad/40" },
+};
+
+/** « ✓ 12 · ~ 3 · ✗ 5 »: a chat's answers by code's verdict. */
+export function tallyText(t: Tally | undefined): string {
+  if (!t) return "not asked";
+  const parts = [`✓ ${t.passed}`, `~ ${t.partial}`, `✗ ${t.failed}`];
+  if (t.unscored) parts.push(`${t.unscored} running`);
+  return parts.join(" · ");
+}
+
+/** Code's verdict on one answer, its checks on hover (the failed ones first, as the API orders its reasons). */
+export function ScoreChip({ score, compact = false }: { score: AnswerScore | undefined; compact?: boolean }) {
+  if (!score) return null;
+  if (score.verdict === null) {
+    return <span className="shrink-0 font-mono text-[10px] text-muted-foreground" title="still running: not scored">code …</span>;
+  }
+  const mark = MARK[score.verdict];
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          aria-label={`René ${score.slot.toUpperCase()}, code's verdict: ${mark.label}${score.reasons.length ? `: ${score.reasons.join("; ")}` : ""}`}
+          className={cn("inline-flex shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[10px] ring-1 ring-inset", mark.tone)}
+        >
+          {compact ? null : <span className="text-muted-foreground">code</span>}
+          {mark.sign}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-80 space-y-0.5 text-left">
+        <p className="font-medium">
+          Code: {mark.label} · figures {score.figures[0]}/{score.figures[1]} · cites {score.cites[0]}/{score.cites[1]}
+        </p>
+        <ul className="space-y-0.5">
+          {score.checks.map((c, i) => (
+            <li key={`${c.name}-${i}`} className="flex gap-1">
+              <span aria-hidden>{c.ok === null ? "?" : c.ok ? "✓" : "✗"}</span>
+              <span>{c.detail}</span>
+            </li>
+          ))}
+        </ul>
+        {score.po_verdict && <p className="text-muted-foreground">Your verdict: {score.po_verdict}</p>}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+const CHANGE: Record<Change, { label: string; tone: string }> = {
+  gain: { label: "gain", tone: "text-ok" },
+  drop: { label: "drop", tone: "text-bad" },
+  same: { label: "same", tone: "text-muted-foreground" },
+  new: { label: "new", tone: "text-muted-foreground" },
+  gone: { label: "gone", tone: "text-muted-foreground" },
+  none: { label: "", tone: "" },
+};
+
+function Verdict({ score }: { score: AnswerScore | null }) {
+  if (!score) return <span className="text-muted-foreground">—</span>;
+  if (score.verdict === null) return <span className="text-muted-foreground">…</span>;
+  return <span className={MARK[score.verdict].tone.split(" ")[0]}>{MARK[score.verdict].sign}</span>;
+}
+
+const SELECT =
+  "h-7 max-w-64 min-w-0 rounded-md border bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+
+function SessionPick({ label, sessions, value, onChange }: { label: string; sessions: Session[]; value: number | null; onChange: (id: number) => void }) {
+  return (
+    <label className="flex min-w-0 items-center gap-1.5 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <select aria-label={`${label} session`} className={SELECT} value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))}>
+        <option value="" disabled>
+          choose a session
+        </option>
+        {sessions.map((s) => (
+          <option key={s.id} value={s.id}>
+            #{s.id} · {s.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * Two sessions of this set, question by question: per chat, code's verdict before and after, gains and drops marked,
+ * and what moved (the checks that changed). Absorbs F2.
+ */
+export function CompareSessions({ sessions, current, onClose }: { sessions: Session[]; current: number | null; onClose: () => void }) {
+  const [after, setAfter] = useState<number | null>(current);
+  const [before, setBefore] = useState<number | null>(sessions.find((s) => s.id !== current)?.id ?? null);
+  const ready = before !== null && after !== null && before !== after;
+  const diff = useQuery({
+    queryKey: ["bench", "compare", before, after],
+    queryFn: () => benchApi.compare(before as number, after as number),
+    enabled: ready,
+  });
+  return (
+    <section aria-label="Compare two sessions" className="space-y-2 rounded-xl border bg-background px-3 py-2">
+      <header className="flex flex-wrap items-center gap-3">
+        <h2 className="text-sm font-medium">Compare sessions</h2>
+        <SessionPick label="Before" sessions={sessions} value={before} onChange={setBefore} />
+        <SessionPick label="After" sessions={sessions} value={after} onChange={setAfter} />
+        {diff.data &&
+          SLOTS.map((slot) => {
+            const t = diff.data.totals[slot];
+            return (
+              <span key={slot} className="text-xs text-muted-foreground tabular-nums">
+                René {slot.toUpperCase()}: {tallyText(t.before)} → {tallyText(t.after)} · <span className="text-ok">{t.gains} gains</span> ·{" "}
+                <span className="text-bad">{t.drops} drops</span>
+              </span>
+            );
+          })}
+        <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="Close the comparison" onClick={onClose}>
+          <X aria-hidden />
+        </Button>
+      </header>
+      {!ready && <p className="text-xs text-muted-foreground">Choose two different sessions of this set.</p>}
+      {diff.error && <QueryError error={diff.error} />}
+      {ready && diff.isPending && <Skeleton className="h-24" />}
+      {diff.data && (
+        <div className="max-h-[50dvh] overflow-auto">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-background text-left text-muted-foreground">
+              <tr>
+                <th className="py-1 pr-2 font-normal">Question</th>
+                {SLOTS.map((slot) => (
+                  <th key={slot} className="py-1 pr-2 font-normal">
+                    René {slot.toUpperCase()}: before → after, what changed
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {diff.data.questions.map((q) => (
+                <tr key={q.question_id} className="border-t align-top">
+                  <td className="max-w-72 py-1 pr-2">
+                    <span className="font-mono">{q.question_id}</span>{" "}
+                    <span lang="fr" className="text-muted-foreground" title={q.text}>
+                      {q.text.length > 70 ? `${q.text.slice(0, 70)}…` : q.text}
+                    </span>
+                  </td>
+                  {SLOTS.map((slot: Slot) => {
+                    const c = q.chats[slot];
+                    return (
+                      <td key={slot} className="py-1 pr-2">
+                        <span className="inline-flex items-center gap-1 font-mono">
+                          <Verdict score={c.before} /> → <Verdict score={c.after} />
+                          {c.change === "gain" && <ArrowUp className="size-3 text-ok" aria-label="gain" />}
+                          {c.change === "drop" && <ArrowDown className="size-3 text-bad" aria-label="drop" />}
+                          {c.change !== "gain" && c.change !== "drop" && c.change !== "none" && (
+                            <span className={CHANGE[c.change].tone}>{CHANGE[c.change].label}</span>
+                          )}
+                        </span>
+                        {c.what.length > 0 && <p className="text-muted-foreground">{c.what.join(" · ")}</p>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

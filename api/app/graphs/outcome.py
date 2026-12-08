@@ -5,8 +5,11 @@ when their context has an `outcome` source (the live one is `SqlOutcomeSource`; 
 fake). The summary itself is assembled and compared by pure code in `domain/run_outcome.py`.
 
 - Analysis reads the state the data is in after the run, from Postgres: themes, requests by kind, bug requests
-  by severity (`domain/triage.py` on their reports, at the demo clock, as `GET /triage` computes it), feedback
-  read, feedback read and held by no theme.
+  by severity (`domain/triage.py` on their reports, each report's kind its needs' in that request,
+  `domain/needs.evidence_kind`, at the demo clock, as `GET /triage` computes it), feedback read, and feedback
+  with an open need (`domain/needs.is_open`: to build or fix, or not grounded yet) held by no theme
+  (`unthemed`, analysis v2: a feedback reaches a theme through its needs' requests; one with no need, or whose
+  needs the documentation answers, is never meant to).
 - Prioritize needs nothing but its own report: the ranking and its titles are in it.
 - Both count the run's retries in the call log (`llm_call`): a call carrying the retry message of
   `core/llm.py` is the second ask after a refused answer, so it is recognised by that message's opening, as
@@ -18,7 +21,7 @@ left out (`None`), never a failed run.
 
 import logging
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol, cast
@@ -32,14 +35,17 @@ from app.db.models import (
     CustomerRequest,
     Evidence,
     Feedback,
+    FeedbackNeed,
     LlmCall,
     RequestKind,
     Theme,
     feedback_theme,
 )
+from app.domain.needs import NeedFacts, evidence_kind
 from app.domain.run_outcome import AnalysisOutcome, PrioritizeOutcome, run_cost, top_ranked
 from app.domain.triage import Report, TriageRules, triage
 from app.domain.vocabulary import FeedbackKind, Segment
+from app.need_reader import RequestFeedback, open_need, request_needs
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +84,7 @@ class SqlOutcomeSource:
 
     async def data_state(self) -> DataState:
         themed = select(feedback_theme.c.feedback_id).where(feedback_theme.c.feedback_id == Feedback.id)
+        with_open_need = select(FeedbackNeed.feedback_id).where(open_need())
         async with self._sessions() as session:
             themes = await session.scalar(select(func.count()).select_from(Theme))
             kinds = (
@@ -89,34 +96,17 @@ class SqlOutcomeSource:
             unthemed = await session.scalar(
                 select(func.count())
                 .select_from(Feedback)
-                .where(Feedback.processed_at.is_not(None), ~themed.exists())
+                .where(Feedback.processed_at.is_not(None), Feedback.id.in_(with_open_need), ~themed.exists())
             )
             reports = (await session.execute(_BUG_REPORTS)).tuples().all()
+            placed = await request_needs(session)
         return DataState(
             themes=themes or 0,
             requests={str(kind): n for kind, n in kinds},
-            bugs_by_severity=self._severities(reports),
+            bugs_by_severity=bug_severities(reports, placed, self._rules, self._clock()),
             read=read or 0,
             unthemed=unthemed or 0,
         )
-
-    def _severities(self, rows: Iterable[tuple[Any, ...]]) -> dict[str, int]:
-        by_request: dict[int, list[Report]] = defaultdict(list)
-        for request, feedback, kind, account, segment, urgency, at, flag in rows:
-            by_request[request].append(
-                Report(
-                    feedback_id=feedback,
-                    kind=cast(FeedbackKind | None, kind),
-                    account_id=account,
-                    segment=cast(Segment | None, segment),
-                    urgency=urgency,
-                    received_at=at,
-                    suspicious=bool(flag),
-                )
-            )
-        now = self._clock()
-        found = Counter(triage(reports, self._rules, now).severity for reports in by_request.values())
-        return dict(sorted(found.items()))
 
     async def retries(self, run_id: int) -> int:
         last = LlmCall.messages[-1]["content"].astext
@@ -147,6 +137,31 @@ _BUG_REPORTS = (
     .outerjoin(Account, Account.id == Feedback.account_id)
     .where(CustomerRequest.kind == RequestKind.BUG)
 )
+
+
+def bug_severities(
+    rows: Iterable[tuple[Any, ...]],
+    placed: Mapping[RequestFeedback, Sequence[NeedFacts]],
+    rules: TriageRules,
+    now: datetime,
+) -> dict[str, int]:
+    """Bug requests by severity, from their evidence rows (`_BUG_REPORTS`) and the needs placed in them: each
+    report's kind is its needs' in that request (`needs.evidence_kind`), as `GET /triage` reads it."""
+    by_request: dict[int, list[Report]] = defaultdict(list)
+    for request, feedback, kind, account, segment, urgency, at, flag in rows:
+        by_request[request].append(
+            Report(
+                feedback_id=feedback,
+                kind=evidence_kind(cast(FeedbackKind | None, kind), placed.get((request, feedback), ())),
+                account_id=account,
+                segment=cast(Segment | None, segment),
+                urgency=urgency,
+                received_at=at,
+                suspicious=bool(flag),
+            )
+        )
+    found = Counter(triage(reports, rules, now).severity for reports in by_request.values())
+    return dict(sorted(found.items()))
 
 
 async def analysis_outcome(

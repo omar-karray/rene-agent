@@ -1,4 +1,4 @@
-"""Developer console, « Generate » (TC.7): the feedback generator's endpoints, `/console/generate/*`.
+"""Developer console, « Dataset generator » (TC.7): the feedback generator's endpoints, `/console/generate/*`.
 
 - `GET /console/generate/options`: what the form offers (modules from the canon, channels, kinds, the
   "auto" mixes, the limits) and whether the cloud model is configured.
@@ -12,10 +12,14 @@
 - `PUT /console/generate/batches/{batch}/items/{item}` (`ReviewUpdate`): accept, reject or reset an item, and
   optionally edit its subject or body (the checks run again on an edit, their findings become warnings).
   409 once the item is loaded: it is in a channel, the file must keep saying what was sent.
-- `POST /console/generate/batches/{batch}/load`: the accepted items into their channels (`loader.py`).
-  409 while a generation, a load, an ingest, an analysis or a prioritize run goes on (items landing mid-run
-  would be half-read); 503 when the Plane project or a backlog item is missing (`make seed`); 502 when Plane,
-  Mailpit, storage or the database fails mid-way (nothing written is lost; the next load writes the rest).
+- `POST /console/generate/batches/{batch}/load`: the accepted items into their channels (`loader.py`), then
+  an ingest started by itself (TC.13) through the ingest route's own starter, so the items reach René's
+  feedback table without a second click. The report carries the ingest's run id to follow, or why it did not
+  start (the load stands either way). 409 while a generation, a load, an ingest, an analysis or a prioritize
+  run goes on (items landing mid-run would be half-read); 503 when the Plane project or a backlog item is
+  missing (`make seed`); 502 when Plane, Mailpit, storage or the database fails mid-way (nothing written is
+  lost; the next load writes the rest). A load that wrote something is recorded as `batch.loaded` (ADR-064),
+  after the fact and quietly: the items are in Plane and Mailpit, not in a transaction of ours.
 
 Batches and their review state are files (`seed/generated/`, writable in copilot-api), so a reload keeps
 them. Nothing here reads René's database; the load writes accounts into it, like `make seed`.
@@ -37,6 +41,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.activity.log import ActivityLog, get_activity_log, record_quietly
 from app.connectors.mailpit import MailpitClient, MailpitError
 from app.connectors.plane import PlaneClient, PlaneError
 from app.core.clock import now
@@ -44,8 +49,10 @@ from app.core.llm import LLMClient, LLMError, ProviderConfig
 from app.core.settings import Settings, get_settings
 from app.core.storage import StorageError
 from app.db.session import DatabaseNotConfigured, get_sessionmaker
+from app.domain.activity import NewEvent
 from app.domain.vocabulary import Channel, FeedbackKind
 from app.graph_runs import GraphRunner, get_analysis_runner, get_ingest_runner, get_prioritize_runner
+from app.ingest_routes import IngestRefused, IngestStarter, get_ingest_starter
 from app.seed.load import insert_accounts
 from app.seedgen.batch import (
     Batch,
@@ -409,6 +416,59 @@ async def review(
     return item
 
 
+class IngestStart(BaseModel):
+    """The ingest a load starts by itself: its run to follow live, or why none started."""
+
+    run_id: int | None = None
+    refused: str | None = None
+
+
+class LoadOutcome(LoadReport):
+    """The load's report per channel, and the ingest it started."""
+
+    ingest: IngestStart
+
+
+async def _ingest_after_load(start: IngestStarter) -> IngestStart:
+    """Ingest right after a load, so what was just written is read without a second click. The load has
+    already succeeded and is on disk: a refusal or a failure to start is reported, never raised."""
+    try:
+        return IngestStart(run_id=await start())
+    except IngestRefused as e:
+        return IngestStart(refused=str(e))
+    except Exception as e:  # the run row could not be written (database down, ...): the load still stands
+        log.exception("the ingest after a load did not start")
+        return IngestStart(refused=f"{type(e).__name__}: {e}"[:500])
+
+
+def loaded_event(report: LoadReport) -> NewEvent | None:
+    """`batch.loaded`: what this load wrote into the channels, per channel; None when it wrote nothing (every
+    accepted item was already there)."""
+    channels = {
+        "email": report.email,
+        "intake": report.intake,
+        "comment": report.comment,
+        "inapp": report.inapp,
+    }
+    by_channel = {channel: count.written for channel, count in channels.items() if count.written}
+    if not by_channel and not report.accounts.written:
+        return None
+    data = {
+        "batch": report.batch,
+        "written": sum(by_channel.values()),
+        "by_channel": by_channel,
+        "accounts": report.accounts.written,
+    }
+    return NewEvent("batch.loaded", "po", data=data)
+
+
+def _next_step(ingest: IngestStart) -> str:
+    """The report's one line on what happens next, in the console's words."""
+    if ingest.run_id is not None:
+        return f"Ingest #{ingest.run_id} is reading the loaded items; once it is done, run the analysis."
+    return f"Ingest did not start ({ingest.refused}): run it from the Runs page."
+
+
 @router.post("/batches/{batch_id}/load")
 async def load(
     batch_id: str,
@@ -423,7 +483,9 @@ async def load(
     ingest: Annotated[GraphRunner, Depends(get_ingest_runner)],
     analysis: Annotated[GraphRunner, Depends(get_analysis_runner)],
     prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
-) -> LoadReport:
+    start_ingest: Annotated[IngestStarter, Depends(get_ingest_starter)],
+    activity: Annotated[ActivityLog, Depends(get_activity_log)],
+) -> LoadOutcome:
     current = _read(directory, batch_id)
     if not any(i.review.status == "accepted" for i in current.items):
         raise HTTPException(status_code=422, detail="no accepted item to load")
@@ -472,4 +534,7 @@ async def load(
         if item.id in report.loaded and item.loaded_at is None:
             item.loaded_at = stamp
     write_batch(directory, current)
-    return report
+    if (event := loaded_event(report)) is not None:
+        await record_quietly(activity, event)
+    ingest_run = await _ingest_after_load(start_ingest)
+    return LoadOutcome(**report.model_dump(exclude={"next"}), next=_next_step(ingest_run), ingest=ingest_run)

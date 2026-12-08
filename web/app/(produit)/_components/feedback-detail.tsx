@@ -3,6 +3,7 @@
 import { useId, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n/fr";
+import { ObjectKey } from "@/components/object-key";
 import { formatDateTime, formatEuros, formatNumber, type Locale } from "@/lib/i18n/locale";
 import type { BacklogRef } from "@/lib/flux";
 import { useRequestDetail } from "@/lib/objects";
@@ -119,7 +120,7 @@ export function FeedbackFacts({
         {f.account ? (
           <div className="flex flex-col gap-2 rounded-lg border p-4">
             <p className="font-medium">
-              {f.account.name} <Num className="text-xs text-muted-foreground">{f.account.id}</Num>
+              {f.account.name} <ObjectKey type="account" label={f.account.id} className="text-xs" />
             </p>
             <dl className="grid grid-cols-3 gap-x-6">
               <Fact label={ft.segment}>{t.common.segments[f.account.segment]}</Fact>
@@ -361,7 +362,7 @@ function RequestRoute({
                 {s.plane && <PlaneRef item={s.plane} t={t} />}
                 <span className="text-muted-foreground">{ft.via.story}</span>
                 <PanelLink to={{ kind: "story", id: s.story_id }} className="rounded font-mono underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-                  {t.objects.chain.story(s.story_id)}
+                  <ObjectKey type="story" id={s.story_id} />
                 </PanelLink>
               </li>
             ))}

@@ -65,6 +65,8 @@ export type Theme = {
   flagged: Quote[];
   /** The run that named it: label, summary and user problem (`name_themes`). */
   generated_by?: GeneratedBy | null;
+  /** The generated label, when the PO set her own (`label` is then hers, ADR-063); null otherwise. */
+  generated_label?: string | null;
 };
 
 /** A theme's request of one kind, when it has one (TU.8: at most one feature and one bug request per theme). */
@@ -87,6 +89,8 @@ export type CustomerRequest = {
   bug_accounts: number;
   matched_ref: string | null;
   generated_by?: GeneratedBy | null;
+  /** The generated title, when the PO set her own (`title` is then hers, ADR-063); null otherwise. */
+  generated_title?: string | null;
 };
 
 // ── One feedback and lists of them (T7.1, app/feedback_routes.py): the side sheet ──────────────────

@@ -1,20 +1,39 @@
-"""The chat assistant's six tools (T8.1, ADR-045, ADR-054): thin wrappers over the code the screens use.
+"""The chat assistant's tools (T8.1, ADR-045, ADR-054): thin wrappers over the code the screens use.
 
-| Tool              | Wraps                                                   | Writes                    |
+This is the « classic » set, bound by default. René v2 P5 adds a second surface over the same readers, the six
+general tools (`assistant_six`); `ASSISTANT_TOOLS` picks the set a turn binds (`assistant_toolsets`, ADR-068).
+
+| Tool             | Wraps                                                   | Writes                    |
 |-------------------|---------------------------------------------------------|---------------------------|
 | `search_feedback` | `retrieval/feedback_search.py` (pgvector cosine)        | nothing                   |
+| `count_feedback`  | `feed_routes` counts, as Flux (`assistant_counts`)      | nothing                   |
 | `get_themes`      | `catalog_routes.build_themes`                           | nothing                   |
 | `get_ranking`     | `prioritize_routes.current_ranking`                     | nothing                   |
 | `get_object`      | one fetcher per type (`assistant_objects`): a request's | nothing                   |
 |                   | page with its rank and RICE factors, a theme, a         |                           |
-|                   | feedback, a story                                       |                           |
+|                   | feedback, a story, a backlog item, a wiki or docs       |                           |
+|                   | section, an account, a module                           |                           |
+| `search_backlog`  | the backlog snapshot + `BacklogIndex` (`assistant_backlog`) | nothing               |
+| `search_wiki`     | the knowledge index, the Cadenza wiki (`assistant_knowledge`) | nothing             |
+| `search_docs`     | the knowledge index, René's docs site (`assistant_knowledge`) | nothing             |
+| `get_product_modules` | the canon's modules, `product.yaml` (`assistant_canon`) | nothing                 |
+| `list_accounts`   | René's accounts + the canon's health, counted as Flux   | nothing                   |
+|                   | counts (`assistant_canon`)                              |                           |
 | `get_bug_triage`  | `triage_routes.build_triage`                            | nothing                   |
+| `get_method`      | `domain/method.py`: the rules and numbers the code      | nothing                   |
+|                   | applies, with a computed example (`assistant_method`)   |                           |
+| `get_activity`    | the activity feed (`assistant_activity`, ADR-064)       | nothing                   |
 | `draft_story`     | the stories graph (`start_story`), or its waiting draft | a draft, waiting for a PO |
+| `propose_rename`  | `changes.Changes.propose_rename` and the `changes` graph | a proposal, waiting for  |
+|                   | (bound only with `ASSISTANT_WRITES`, `assistant_changes`) | the PO (ADR-063)        |
 
-`get_object(ref)` takes one reference of René's grammar (`assistant_refs`: `request:34`, `fb:397`, `theme:12`,
-`story:5`), checked strictly: a reference outside it is an invalid call whose error shows the grammar. It
-replaced `explain_item` (TU.4 lane A1): « pourquoi ce rang ? » is `get_object("request:N")`, whose request
-view carries the rank, the RICE factors, the size and the rationale, plus its theme, backlog match and
+`get_object(ref)` takes one reference of René's grammar (`assistant_refs`, ADR-060): a typed key (`REQ-<n>`,
+`FB-<n>`, `TH-<n>`, `US-<n>`, `CAD-<n>`, `ACC-<n>`), a section (`wiki:<n>`, `doc:<n>`) or a module
+(`module:gantt`), the old `type:id` forms as aliases; checked strictly: a reference outside it is an invalid
+call whose error shows the grammar. The other tools take a theme or a request by its key too (`theme`,
+`request`), and every row they return carries `ref`, `type` and `label` (`assistant_base.keyed`).
+`get_object` replaced `explain_item` (TU.4 lane A1): « pourquoi ce rang ? » is `get_object("REQ-<n>")`, whose
+request view carries the rank, the RICE factors, the size and the rationale, plus its theme, backlog match and
 stories. The graph also calls it itself, before the model, for the objects the PO's message names (the
 prefetch).
 
@@ -36,7 +55,7 @@ from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
@@ -44,27 +63,62 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.backlog_snapshot import SnapshotCache
-from app.catalog_routes import CatalogReader, ThemeView, build_themes
+from app.analysis.grounding.views import GroundedNeedView, grounded_needs
+from app.analysis.views import NeedView
+from app.backlog_links import BacklogIndex, SqlLinkReader
+from app.backlog_snapshot import PLANE_WAIT_S, SnapshotCache
+from app.catalog_routes import CatalogReader, RequestRow, ThemeView, build_themes
+from app.core.embeddings import EmbeddingError
+from app.core.links import work_item_url
 from app.core.llm import LLMOutputError, LLMUnavailable, ToolSpec
 from app.core.settings import Settings
 from app.db.models import CustomerRequest, Feedback, Story, Theme
+from app.domain.method import MethodRules
 from app.domain.scoring import ScoringRules
 from app.domain.triage import TriageRules
 from app.domain.vocabulary import Segment
+from app.feed_routes import AccountRow, CountGroup, Cursor, FeedCount, FeedFilters, FeedRow, SqlFeedReader
 from app.feedback_routes import FeedbackReader, FeedbackRow, RequestLink, ThemeLink
+from app.graphs.assistant_activity import SPEC as GET_ACTIVITY
+from app.graphs.assistant_activity import get_activity
+from app.graphs.assistant_backlog import BACKLOG_WAIT_S, SearchBacklogArgs, backlog_known, search_backlog
 from app.graphs.assistant_base import (
+    AccountActivity,
+    CustomerAccount,
+    NamedCount,
     OnStep,
+    RequestCount,
+    RequestKey,
     StoryCard,
+    ThemeKey,
     ToolEnv,
     ToolError,
     ToolResult,
     customer_text,
     day,
     defuse,
+    keyed,
+    keys_of,
     merge_refs,
     model_text,
+    search_unavailable,
 )
+from app.graphs.assistant_canon import (
+    GetProductModulesArgs,
+    ListAccountsArgs,
+    account_requests_query,
+    account_themes_query,
+    accounts_query,
+    canon_known,
+    get_product_modules,
+    last_feedback_query,
+    list_accounts,
+    with_canon,
+)
+from app.graphs.assistant_changes import ProposeRenameArgs, propose_rename
+from app.graphs.assistant_counts import CountFeedbackArgs, count_feedback
+from app.graphs.assistant_knowledge import SearchKnowledgeArgs, search_docs, search_wiki
+from app.graphs.assistant_method import GetMethodArgs, get_method
 from app.graphs.assistant_objects import (
     FETCHABLE,
     fetch_object,
@@ -76,7 +130,15 @@ from app.graphs.assistant_objects import (
     triage_refs,
     triage_row,
 )
-from app.graphs.assistant_refs import ObjectRef, RecordType, parse_ref
+from app.graphs.assistant_refs import (
+    Known,
+    ObjectRef,
+    RecordType,
+    RefError,
+    RefType,
+    parse_ref,
+    writes_external,
+)
 from app.graphs.prioritize_ranking import Ranking
 from app.graphs.stories import (
     NotAStory,
@@ -86,10 +148,15 @@ from app.graphs.stories import (
     start_story,
     waiting_story,
 )
-from app.graphs.stories_store import RequestNotFound
+from app.graphs.stories_store import RequestNotFound, Status, StoryRow
+from app.need_reader import need_views
 from app.prioritize_routes import RankingSources, current_ranking
 from app.request_routes import RequestDetail, RequestSources, StoryRows, build_request_detail
+from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import FeedbackSearch, SearchHit
+from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, KnowledgeSection
+from app.seed.world import Module
+from app.strategy_routes import get_world
 from app.triage_routes import TriageReader, TriageView, build_triage
 from app.work_items import snapshot_refs
 
@@ -121,7 +188,7 @@ def _clamp(value: int) -> int:
 
 class SearchFeedbackArgs(_Args):
     query: str = Field(min_length=1, max_length=200, description="mots ou phrase à chercher, en français")
-    theme_id: int | None = Field(None, description="limiter à un thème (id d'un thème déjà vu)")
+    theme: ThemeKey | None = Field(None, description="limiter à un thème : sa clé TH-<n> (un thème déjà vu)")
     segment: Segment | None = Field(None, description="limiter à un segment de clients")
     limit: int = Field(8, description="nombre de retours, 10 au plus")
 
@@ -146,8 +213,10 @@ class GetObjectArgs(_Args):
     ref: str = Field(
         min_length=3,
         max_length=60,
-        description="référence d'un objet déjà vu, nommé par la PO ou sélectionné à l'écran : request:34 "
-        "(demande), fb:397 (retour), theme:12 (thème), story:5 (story)",
+        description="clé d'un objet déjà vu, nommé par la PO ou sélectionné à l'écran : REQ-<n> (demande), "
+        "FB-<n> (retour), TH-<n> (thème), US-<n> (story), CAD-<n> (élément du backlog), ACC-<n> (compte), "
+        "wiki:<n> ou doc:<n> (une section rendue par search_wiki ou search_docs), module:gantt (un module du "
+        "produit) ; <n> : le numéro qu'un outil a rendu",
     )
     lens: str | None = Field(
         None, description="pour une demande seulement : lentille stratégique, comme get_ranking"
@@ -167,7 +236,7 @@ class GetBugTriageArgs(_Args):
 
 
 class DraftStoryArgs(_Args):
-    request_id: int = Field(description="id de la demande (request) à formaliser")
+    request: RequestKey = Field(description="clé de la demande à formaliser, REQ-<n>")
 
 
 # ── The tools ───────────────────────────────────────────────────────────────────────────────────────
@@ -180,18 +249,21 @@ SEARCH_EXCERPT = (
 
 
 async def search_feedback(args: SearchFeedbackArgs, env: ToolEnv) -> ToolResult:
-    hits = await env.data.search(args.query, theme_id=args.theme_id, segment=args.segment, limit=args.limit)
+    try:
+        hits = await env.data.search(args.query, theme_id=args.theme, segment=args.segment, limit=args.limit)
+    except EmbeddingError as e:
+        raise search_unavailable(e, "get_themes et count_feedback lisent les retours sans elle") from e
     items = [
         {
-            "id": h.feedback_id,
+            # A feedback has no title: its label is its account, the name the PO knows it by.
+            **keyed("feedback", h.feedback_id, model_text(h.account_name, 120)),
             "canal": h.channel,
             "segment": h.segment,
-            "compte": model_text(h.account_name, 120),
             "date": day(h.received_at),
             "kind": h.kind,
             "urgence": h.urgency,
             "relaye_par_equipe": h.internal_author,
-            "theme_ids": list(h.theme_ids),
+            "theme_refs": keys_of("theme", h.theme_ids),
             **customer_text(h.key_quote, h.suspicious),
         }
         for h in hits
@@ -202,7 +274,7 @@ async def search_feedback(args: SearchFeedbackArgs, env: ToolEnv) -> ToolResult:
     # theme the hits belong to: a total the answer writes comes from code.
     hit_themes = {t for h in hits for t in h.theme_ids}
     of_hits = [t for t in (await env.data.themes() if hit_themes else []) if t.id in hit_themes]
-    themes = [{"id": t.id, "label": model_text(t.label, 120), "size": t.size} for t in of_hits]
+    themes = [{**keyed("theme", t.id, model_text(t.label, 120)), "size": t.size} for t in of_hits]
     refs = merge_refs({"feedback": [h.feedback_id for h in hits]}, {"theme": [t.id for t in of_hits]})
     return ToolResult(
         data={
@@ -235,7 +307,9 @@ async def get_ranking(args: GetRankingArgs, env: ToolEnv) -> ToolResult:
         "total": len(ranking.items),
         "count": len(shown),  # « le top 5 »: the rows shown, the ranking's first
         "items": [ranked_row(i) for i in shown],
-        "bugs_set_aside": [{"id": b.request_id, "title": model_text(b.title, 120)} for b in ranking.excluded],
+        "bugs_set_aside": [
+            keyed("request", b.request_id, model_text(b.title, 120)) for b in ranking.excluded
+        ],
     }
     if ranking.run_id is None:
         data["note"] = "aucune priorisation calculée : la PO lance « Calculer » sur l'écran Priorisation"
@@ -265,23 +339,23 @@ def _card_data(card: StoryCard, existing: bool) -> dict[str, Any]:
 
 
 async def draft_story(args: DraftStoryArgs, env: ToolEnv) -> ToolResult:
-    request_id = args.request_id
+    request_id = args.request
+    key = ObjectRef("request", request_id)
     if not env.story_intent:
         raise ToolError("la PO n'a pas demandé de story dans son message : n'en rédige pas, réponds-lui")
     if env.drafted:
         raise ToolError("une seule story par message : réponds avec celle déjà rédigée")
     if request_id not in env.draftable:
         raise ToolError(
-            f"la demande {request_id} n'a été ni nommée par la PO ni vue avant la lecture des retours "
-            "clients : "
-            "trouve son id avec get_ranking, ou demande à la PO laquelle"
+            f"la demande {key} n'a été ni nommée par la PO ni vue avant la lecture des retours clients : "
+            "trouve sa clé avec get_ranking, ou demande à la PO laquelle"
         )
     kind = await env.data.request_kind(request_id)
     if kind is None:
-        raise ToolError(f"la demande {request_id} n'existe pas")
+        raise ToolError(f"la demande {key} n'existe pas")
     if kind == "bug":
         raise ToolError(
-            f"la demande {request_id} est un bug : il passe par le triage de sévérité, pas par une story"
+            f"la demande {key} est un bug : il passe par le triage de sévérité, pas par une story"
         )
     existing = await env.drafts.waiting_for(request_id)
     if existing is not None:
@@ -290,11 +364,9 @@ async def draft_story(args: DraftStoryArgs, env: ToolEnv) -> ToolResult:
         try:
             card = await env.drafts.draft(request_id, env.on_step or _no_step)
         except NotAStory as e:
-            raise ToolError(
-                f"la demande {request_id} regroupe surtout des bugs : triage, pas de story"
-            ) from e
+            raise ToolError(f"la demande {key} regroupe surtout des bugs : triage, pas de story") from e
         except RequestNotFound as e:
-            raise ToolError(f"la demande {request_id} n'existe pas") from e
+            raise ToolError(f"la demande {key} n'existe pas") from e
         except (LLMUnavailable, LLMOutputError) as e:
             raise ToolError(
                 "la rédaction de la story a échoué (modèle injoignable ou réponse invalide)"
@@ -317,12 +389,47 @@ class Tool:
     spec: ToolSpec
     run: Callable[[Any, ToolEnv], Awaitable[ToolResult]]
     # Its data holds customer words (quotes, summaries, justifications): after it, the turn's ids are no
-    # longer trusted to pick a request for a story (`ToolEnv.draftable`).
+    # longer trusted to pick a request for a story (`ToolEnv.draftable`), nor to move the focus.
     customer_text: bool = False
+    # The objects it returns, for the focus (`assistant_focus.after_tool`): its `refs` of this type, in order
+    # (not the relations it also shows); "argument": the one object its `ref` argument names, read whole (its
+    # data is the object's view: its card); "target": the object its `ref` argument names, acted on (its data
+    # is not the object's: no card); "items": the rows of its `items`, by their key, whatever their type (the
+    # six general tools, René v2 P5); None: a count, a rule, a catalogue, no object of its own.
+    returns: RefType | Literal["argument", "target", "items"] | None = None
 
     @property
     def name(self) -> str:
         return self.spec.name
+
+    def subjects(self, args: BaseModel, result: ToolResult) -> list[ObjectRef]:
+        """The objects this call returned (the focus's « single object » or « list »)."""
+        kind = self.returns
+        if kind is None:
+            return []
+        if kind == "argument" or kind == "target":
+            ref = getattr(args, "ref", None)
+            assert isinstance(ref, str)  # a tool naming its object by argument has a `ref` (already checked)
+            return [parse_ref(ref)]
+        if kind == "items":
+            return row_refs(result.data)
+        return [ObjectRef(kind, i) for i in result.refs.get(kind, [])]
+
+
+def row_refs(data: Mapping[str, Any]) -> list[ObjectRef]:
+    """The objects a result's `items` rows are, by their key, in order, each once (a need's row is keyed by
+    its feedback: two needs of one feedback are one object)."""
+    items = data.get("items")
+    found: list[ObjectRef] = []
+    for row in items if isinstance(items, list) else []:
+        key = row.get("ref") if isinstance(row, Mapping) else None
+        try:
+            ref = parse_ref(key) if isinstance(key, str) else None
+        except RefError:
+            ref = None
+        if ref is not None and ref not in found:
+            found.append(ref)
+    return found
 
 
 TOOLS: dict[str, Tool] = {
@@ -331,22 +438,39 @@ TOOLS: dict[str, Tool] = {
         Tool(
             ToolSpec(
                 "search_feedback",
-                "Cherche des retours clients par le sens d'une phrase (recherche sémantique), avec filtres "
-                "facultatifs : thème, segment. Rend les retours les plus proches avec leur citation clé.",
+                "Ce que disent les clients sur un sujet (« quels retours sur le Gantt ? ») : cherche des "
+                "retours par le sens d'une phrase écrite avec les mots du sujet, en français ; filtres "
+                "facultatifs thème et segment. Rend les retours les plus proches avec leur citation clé : un "
+                "extrait, pas un total.",
                 SearchFeedbackArgs,
             ),
             search_feedback,
             customer_text=True,
+            returns="feedback",
+        ),
+        Tool(
+            ToolSpec(
+                "count_feedback",
+                "Combien de retours (« combien d'e-mails sur 30 jours ? », « combien de bugs "
+                "enterprise ? ») : le code compte, comme la page Flux, total et comptes distincts ; filtres "
+                "facultatifs thème, canal, type, segment, compte (nom ou ACC-<n>), N derniers jours ; "
+                "group_by répartit par canal, type ou segment. Tout nombre de retours vient d'ici, jamais "
+                "d'un comptage à la main.",
+                CountFeedbackArgs,
+            ),
+            count_feedback,
         ),
         Tool(
             ToolSpec(
                 "get_themes",
-                "Liste les thèmes de retours, les plus gros d'abord : taille, comptes, tendance (14 derniers "
-                "jours contre les 14 d'avant, pic), demande liée, retours cités, retours signalés.",
+                "Les grands sujets des retours, les plus gros d'abord (« qu'est-ce qui monte ? » : "
+                "spikes_only) : taille, comptes, tendance (14 derniers jours contre les 14 d'avant, pic), "
+                "demandes liées, retours cités, retours signalés.",
                 GetThemesArgs,
             ),
             get_themes,
             customer_text=True,
+            returns="theme",
         ),
         Tool(
             ToolSpec(
@@ -356,17 +480,88 @@ TOOLS: dict[str, Tool] = {
                 GetRankingArgs,
             ),
             get_ranking,
+            returns="request",
         ),
         Tool(
             ToolSpec(
                 "get_object",
-                "Lit un objet par sa référence : une demande (request:34 : rang, score RICE et ses facteurs, "
-                "MoSCoW, explication, retours cités, thème, backlog, stories ; pour un bug, son triage), un "
-                "retour (fb:397), un thème (theme:12), une story (story:5).",
+                "Lit un objet par sa clé : une demande (REQ-<n> : rang, score RICE et ses facteurs, MoSCoW, "
+                "explication, retours cités, thème, backlog, stories ; pour un bug, son triage), un retour "
+                "(FB-<n>), un thème (TH-<n>), une story (US-<n>), un élément du backlog Plane "
+                "(CAD-<n> : état, demandes et retours derrière lui), une section du wiki (wiki:<n>) ou de la "
+                "documentation (doc:<n>) en entier, un compte client (ACC-<n> : offre, sièges, MRR, santé, "
+                "retours, thèmes et demandes), un module du produit (module:gantt : statut, fonctionnalités, "
+                "limites). L'outil de « pourquoi ce rang ? » et « où en est REQ-<n> ? » ; une clé vient d'un "
+                "outil, de la PO ou de l'écran, sinon trouve-la d'abord (get_ranking, get_themes).",
                 GetObjectArgs,
             ),
             get_object,
             customer_text=True,
+            returns="argument",
+        ),
+        Tool(
+            ToolSpec(
+                "search_backlog",
+                "Cherche dans le backlog Plane par mots (« a-t-on déjà un élément sur l'export ? ») ou par "
+                "référence (CAD-<n>) : état, créé par René ou non, demandes liées, nombre de "
+                "retours derrière chaque élément. Un élément précis (CAD-<n>, BL-<n>) se lit avec get_object "
+                "et sa clé CAD-<n>, jamais US- ni REQ-.",
+                SearchBacklogArgs,
+            ),
+            search_backlog,
+            customer_text=True,  # an intake ticket is a customer's text
+            returns="backlog",
+        ),
+        Tool(
+            ToolSpec(
+                "search_wiki",
+                "Ce que dit le wiki produit de Cadenza (« le Gantt exporte-t-il en PDF ? », « qu'est-ce "
+                "qui est sorti dans la 4.12 ? ») : vision et OKR, modules et leurs limites, PRD, notes de "
+                "version, "
+                "offres et SLA, FAQ ; les sections les plus proches, avec leur texte, à lire en entier avec "
+                "get_object et wiki:<n>. Il décrit, il ne compte rien ; ce n'est pas le backlog (CAD-… : "
+                "search_backlog).",
+                SearchKnowledgeArgs,
+            ),
+            search_wiki,
+            customer_text=True,  # text the model reads, not code's figures (TOOLS_PLAN §3)
+            returns="wiki",
+        ),
+        Tool(
+            ToolSpec(
+                "search_docs",
+                "Comment René travaille, d'après sa documentation (le pourquoi de sa méthode : RICE, MoSCoW, "
+                "sévérité des bugs, thèmes, tendances, retours signalés ; son fonctionnement) : les sections "
+                "les plus proches, à lire en entier avec get_object et doc:<n>. Pour une règle ou un chiffre "
+                "exact, get_method d'abord.",
+                SearchKnowledgeArgs,
+            ),
+            search_docs,
+            customer_text=True,
+            returns="doc",
+        ),
+        Tool(
+            ToolSpec(
+                "get_product_modules",
+                "Les modules du produit Cadenza tels que le catalogue les décrit : statut (disponible, "
+                "partiel, absent) et limites connues (« quels modules sont partiels ? ») ; avec module (clé "
+                "gantt ou nom), un seul module et ses fonctionnalités. Les retours ne sont pas rattachés aux "
+                "modules : pour les compter, passe par un thème.",
+                GetProductModulesArgs,
+            ),
+            get_product_modules,
+        ),
+        Tool(
+            ToolSpec(
+                "list_accounts",
+                "Liste les comptes clients (des entreprises, jamais des personnes) : segment, offre, sièges, "
+                "MRR, santé, retours au total et sur les N derniers jours (comptés par le code) ; filtres "
+                "segment, offre, santé, nom ; tri par retours, recents, sieges ou mrr. Un compte précis "
+                "se lit avec get_object et sa clé ACC-<n>.",
+                ListAccountsArgs,
+            ),
+            list_accounts,  # company names and counts: no customer words
+            returns="account",
         ),
         Tool(
             ToolSpec(
@@ -376,7 +571,22 @@ TOOLS: dict[str, Tool] = {
                 GetBugTriageArgs,
             ),
             get_bug_triage,
+            returns="request",
         ),
+        Tool(
+            ToolSpec(
+                "get_method",
+                "La méthode de René telle que le code l'applique : règle, formule, seuils et paramètres "
+                "exacts (lus dans le code), exemple calculé. Sujets : RICE et ses facteurs, MoSCoW et "
+                "capacité, lentilles, tri des bugs (S1 à S3), thèmes, pics, demandes, backlog, estimation, "
+                "INVEST, retours signalés, validation avant Plane. Sans sujet : la liste. Ses règles et ses "
+                "chiffres font foi : pour un seuil, une formule ou un barème, cet outil avant search_docs "
+                "(qui en donne la prose) ; deux sujets, deux appels.",
+                GetMethodArgs,
+            ),
+            get_method,
+        ),
+        Tool(GET_ACTIVITY, get_activity),  # what happened, who did it (ADR-064): no object of its own
         Tool(
             ToolSpec(
                 "draft_story",
@@ -386,10 +596,29 @@ TOOLS: dict[str, Tool] = {
                 DraftStoryArgs,
             ),
             draft_story,
+            returns="story",
         ),
     )
 }
 TOOL_SPECS: tuple[ToolSpec, ...] = tuple(t.spec for t in TOOLS.values())
+
+# The write tool (ADR-063), bound only when `ASSISTANT_WRITES` is on (D7): it writes a proposal, not a change.
+WRITE_TOOLS: dict[str, Tool] = {
+    t.name: t
+    for t in (
+        Tool(
+            ToolSpec(
+                "propose_rename",
+                "Propose à la PO de renommer une demande (REQ-<n>) ou un thème (TH-<n>) : la proposition "
+                "s'affiche avec Appliquer, Modifier, Ignorer, et rien ne change sans sa décision. Seulement "
+                "si la PO demande un renommage dans son message, pour un objet qu'elle a nommé.",
+                ProposeRenameArgs,
+            ),
+            propose_rename,
+            returns="target",  # the request or theme the proposal renames
+        ),
+    )
+}
 
 
 def render_result(name: str, data: Mapping[str, Any]) -> str:
@@ -400,8 +629,11 @@ def render_result(name: str, data: Mapping[str, Any]) -> str:
 
 
 def summary_line(name: str, count: int, refs: Mapping[str, Sequence[int]]) -> str:
-    """One line per tool result, for an older exchange and the code-written fallback answer."""
-    ids = " ; ".join(f"{kind} {', '.join(map(str, values[:8]))}" for kind, values in refs.items() if values)
+    """One line per tool result, for an older exchange and the code-written fallback answer: what it showed,
+    by key (« FB-3, FB-9 ; REQ-12 »)."""
+    ids = " ; ".join(
+        ", ".join(keys_of(cast(RefType, kind), values[:8])) for kind, values in refs.items() if values
+    )
     return f"{name} : {count} résultat{'s' if count != 1 else ''}" + (f" ({ids})" if ids else "")
 
 
@@ -422,6 +654,7 @@ class SqlAssistantData:
     triage_rules: TriageRules
     story_rows: StoryRows
     snapshot: SnapshotCache  # the backlog snapshot Flux reads (Plane, cached a minute)
+    knowledge: KnowledgeSearch  # the wiki and the docs, cut into sections (lane B2)
     settings: Settings
     now: Callable[[], datetime]  # the demo clock (rule 13)
 
@@ -429,6 +662,47 @@ class SqlAssistantData:
         self, query: str, *, theme_id: int | None, segment: Segment | None, limit: int
     ) -> list[SearchHit]:
         return await self.searcher.search(query, theme_id=theme_id, segment=segment, limit=limit)
+
+    def clock(self) -> datetime:
+        return self.now()
+
+    async def count_feedback(self, filters: FeedFilters, by: CountGroup | None) -> FeedCount:
+        return await SqlFeedReader(self.sessions).tally(filters, by)  # Flux's reader, Flux's `count_query`
+
+    async def accounts(self) -> list[AccountRow]:
+        return await SqlFeedReader(self.sessions).accounts()
+
+    async def search_knowledge(
+        self, query: str, *, source: Source, lang: Lang, limit: int
+    ) -> list[KnowledgeHit]:
+        return await self.knowledge.search(query, source=source, lang=lang, limit=limit)
+
+    async def knowledge_section(self, section_id: int) -> KnowledgeSection | None:
+        return await self.knowledge.section(section_id)
+
+    async def customer_accounts(self) -> list[CustomerAccount]:
+        async with self.sessions() as session:
+            rows = (await session.execute(accounts_query())).tuples().all()
+        return with_canon(rows, self.ranking_sources.world.accounts)
+
+    async def account_activity(self, account_id: str) -> AccountActivity:
+        async with self.sessions() as session:
+            themes = (await session.execute(account_themes_query(account_id))).tuples().all()
+            requests = (await session.execute(account_requests_query(account_id))).tuples().all()
+            last_at = (await session.execute(last_feedback_query(account_id))).scalar_one()
+        return AccountActivity(
+            themes=tuple(NamedCount(id=i, label=label, feedback=n) for i, label, n in themes),
+            requests=tuple(
+                RequestCount(id=i, title=title, kind=str(kind), feedback=n) for i, title, kind, n in requests
+            ),
+            last_at=last_at,
+        )
+
+    def modules(self) -> Sequence[Module]:
+        return self.ranking_sources.world.modules  # the canon, read once (`prioritize_routes`)
+
+    def method_rules(self) -> MethodRules:
+        return MethodRules.of(get_world().strategy)  # the canon, read once
 
     async def themes(self) -> list[ThemeView]:
         band = self.scoring_rules.confidence.neutral_band
@@ -449,6 +723,9 @@ class SqlAssistantData:
         reader = self.feedback_reader
         return await reader.themes_of(feedback_id), await reader.requests_of(feedback_id)
 
+    async def feedback_needs(self, feedback_id: int) -> list[GroundedNeedView]:
+        return await grounded_needs(self.sessions, feedback_id)
+
     async def request_detail(self, request_id: int, lens: str | None) -> RequestDetail | None:
         sources = RequestSources(
             catalog=self.catalog,
@@ -464,6 +741,22 @@ class SqlAssistantData:
     async def work_item_refs(self, item_ids: Collection[str]) -> dict[str, str]:
         return await snapshot_refs(self.snapshot, item_ids)
 
+    async def backlog(self) -> BacklogIndex | None:
+        snapshot = await self.snapshot.within(BACKLOG_WAIT_S)
+        if snapshot is None:
+            return None
+        return BacklogIndex(snapshot, await SqlLinkReader(self.sessions).link_rows())
+
+    def work_item_url(self, ref: str) -> str:
+        return work_item_url(ref, self.settings)
+
+    async def known(self, question: str) -> Known:
+        # Plane is read only for a question that writes a seed key (« BL-<n> »): no other turn waits on it.
+        # The accounts' names are one small query, the modules' the canon in memory (lane B3).
+        snapshot = await self.snapshot.within(PLANE_WAIT_S) if writes_external(question) else None
+        known = backlog_known(self.settings.plane_project, snapshot)
+        return canon_known(known, await self.accounts(), self.modules())
+
     async def request_kind(self, request_id: int) -> Literal["feature", "bug"] | None:
         async with self.sessions() as session:
             kind = await session.scalar(select(CustomerRequest.kind).where(CustomerRequest.id == request_id))
@@ -478,6 +771,24 @@ class SqlAssistantData:
         }[kind]
         async with self.sessions() as session:
             return await session.scalar(select(table).where(table == ref_id)) is not None
+
+    async def requests(self) -> list[RequestRow]:
+        return await self.catalog.requests()  # the Demandes page's reader
+
+    async def need_rows(
+        self, *, feedback_ids: Collection[int] = (), request_ids: Collection[int] = ()
+    ) -> list[NeedView]:
+        async with self.sessions() as session:
+            return await need_views(session, feedback_ids=feedback_ids, request_ids=request_ids)
+
+    async def feed_page(self, filters: FeedFilters, after: Cursor | None, limit: int) -> list[FeedRow]:
+        return await SqlFeedReader(self.sessions).page(filters, after, limit)  # Flux's reader, Flux's order
+
+    async def stories(self, status: Status | None) -> list[StoryRow]:
+        return await self.story_rows.list_stories(status)
+
+    async def merged_into(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, ObjectRef]:
+        return {}  # nothing is merged before P6 (`merged_into_id`, plan §6)
 
 
 class _StepWatcher(AsyncCallbackHandler):

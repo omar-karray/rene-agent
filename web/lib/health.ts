@@ -4,6 +4,7 @@
  * Pure functions only (no React, no fetch, no path aliases): parsing, tones and the model badge live here, so they can
  * be checked without a browser. Words come from the dictionaries in ./i18n.
  */
+import type { ChatChoice } from "./chat-choice";
 import type { Dictionary } from "./i18n/fr";
 import { DICTIONARIES, formatLatency, type Locale } from "./i18n/locale";
 
@@ -77,21 +78,79 @@ export function parseHealth(raw: unknown): HealthReport {
 
 // ── GET /api/health/llm (LLMRouter.health() in api/app/core/llm.py) ─────────────────────────────────────────────────
 
+/** A provider a graph, or the PO's chat, can run on (ADR-062); replay is a switch over all of them. */
+export type ChatModel = "local" | "mistral";
+
 export type ProviderHealth = {
-  provider: "local" | "mistral";
+  provider: ChatModel;
   status: "ok" | "unreachable" | "misconfigured" | "model_missing";
+  /** The default model, the one `status` checks as served. */
   model: string;
+  /** The models that may be chosen (TC.14: `MISTRAL_MODELS`; the Mac mini: its one). Absent from an older API. */
+  models?: string[];
   latency_ms: number | null;
   detail: string;
   /** Refused by the app whatever its health: the cloud provider until PII masking exists (TT.1). */
   locked: boolean;
+  /** Why it cannot be chosen now (Mistral without its key), English, from the API; null: it can. */
+  refusal: string | null;
 };
 
 export type LlmHealth = {
+  /** Replay while its switch is on, else `default`: what a graph with no choice of its own runs on. */
   active: ActiveLlm;
+  /** The environment default (`LLM_PROVIDER`). */
+  default: ChatModel;
+  /** René's chat until the PO chooses: the console's choice for it, else the default. */
+  chat_default: ChatModel;
+  /** Its model: the console's model for the chat, else that provider's default. Absent from an older API. */
+  chat_default_model?: string;
   providers: ProviderHealth[];
-  replay: { recordings: number; recording: boolean };
+  replay: { recordings: number; recording: boolean; on: boolean };
 };
+
+/**
+ * The provider René's chat answers on (ADR-062): replay while its switch is on (then he does not converse), else the
+ * PO's own choice when it can answer, else the console's choice for the chat. `choice`: what this browser keeps.
+ */
+export function chatProvider(llm: LlmHealth, choice: ChatChoice | null): ActiveLlm {
+  if (llm.replay.on) return "replay";
+  return usableChoice(llm, choice)?.provider ?? llm.chat_default;
+}
+
+/** A provider's allowed models (an older API sends none: its default alone). */
+export function allowedModels(health: ProviderHealth): string[] {
+  return health.models?.length ? health.models : [health.model].filter(Boolean);
+}
+
+/**
+ * The PO's choice if its provider can answer now (a key removed since it was made: back to the console's). A model the
+ * API no longer lists is dropped, the provider kept: the chat then answers on that provider's default.
+ */
+export function usableChoice(llm: LlmHealth, choice: ChatChoice | null): ChatChoice | null {
+  const health = llm.providers.find((p) => p.provider === choice?.provider);
+  if (choice === null || health === undefined || health.refusal !== null) return null;
+  return choice.model !== null && allowedModels(health).includes(choice.model) ? choice : { ...choice, model: null };
+}
+
+/**
+ * The model René's chat answers on (TC.14), resolved as the API does: the PO's model > the console's model when the PO
+ * chose the console's provider > the provider's default. Null while replay is on, or when the API does not say.
+ */
+export function chatModel(llm: LlmHealth, choice: ChatChoice | null): string | null {
+  if (llm.replay.on) return null;
+  const usable = usableChoice(llm, choice);
+  const provider = usable?.provider ?? llm.chat_default;
+  if (usable?.model) return usable.model;
+  if (provider === llm.chat_default && llm.chat_default_model) return llm.chat_default_model;
+  return llm.providers.find((p) => p.provider === provider)?.model ?? null;
+}
+
+/** A model's short readable name (« small » for `mistral-small-2603`): the dictionary's, else its family. */
+export function modelName(model: string, d: Dictionary): string {
+  const family = modelFamily(model);
+  return d.ai.modelNames[family] ?? family;
+}
 
 // ── GET /api/health/storage (Storage.health() in api/app/core/storage.py) ───────────────────────────────────────────
 
@@ -150,21 +209,31 @@ export function modelFamily(model: string): string {
 /** `value`: what follows « Modèle : » (the header shows it alone beside the dot); `text`: the full sentence. */
 export type ModelBadge = { text: string; value: string; tone: Tone; title: string };
 
-/** The header badge: which model answers right now. `failed`: the last call to /api/health/llm failed. */
-export function modelBadge(llm: LlmHealth | undefined, failed: boolean, locale: Locale): ModelBadge {
+/**
+ * The header badge: which model René's chat answers on right now (`chatProvider`). `failed`: the last call to
+ * /api/health/llm failed. `choice`: the PO's own choice, kept by this browser.
+ */
+export function modelBadge(
+  llm: LlmHealth | undefined,
+  failed: boolean,
+  locale: Locale,
+  choice: ChatChoice | null = null,
+): ModelBadge {
   const b = DICTIONARIES[locale].badge;
   const badge = (value: string, tone: Tone, title: string): ModelBadge => ({ text: b.text(value), value, tone, title });
   if (failed) return badge(b.apiDown, "bad", b.apiDownTitle);
   if (!llm) return badge("…", "pending", b.pendingTitle);
-  const name = b.providers[llm.active];
-  if (llm.active === "replay") {
+  const active = chatProvider(llm, choice);
+  const name = b.providers[active];
+  if (active === "replay") {
     return badge(`${name} · ${b.recordings(llm.replay.recordings)}`, "replay", b.replayTitle);
   }
-  const provider = llm.providers.find((p) => p.provider === llm.active);
+  const provider = llm.providers.find((p) => p.provider === active);
   if (!provider) return badge(name, "off", b.unknownTitle);
+  const model = chatModel(llm, choice) ?? provider.model;
   if (provider.status === "ok") {
     const latency = provider.latency_ms === null ? "" : ` (${formatLatency(provider.latency_ms, locale)})`;
-    return badge(`${name} · ${shortModel(provider.model)}`, "ok", b.responds(provider.model + latency));
+    return badge(`${name} · ${shortModel(model)}`, "ok", b.responds(model + latency));
   }
   return badge(
     `${name} · ${b.problems[provider.status]}`,

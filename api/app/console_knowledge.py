@@ -6,9 +6,10 @@ What is indexed and how is `app/retrieval/knowledge.py`; this module runs it, re
 - `POST /console/knowledge/run`: 202 with the run id at once; the rebuild runs in the background like the
   other actions (`GraphRunner`), traced at `GET /runs/{id}/trace` with three steps, named like the graphs'
   nodes (verb + object, ARCHITECTURE §4): `read_sections` (the pages, cut into sections), `embed_sections`
-  (only the new and changed ones, in process) and `save_sections` (one transaction). Recorded as graph
-  `knowledge`, its counts in `stats`. Refused (409) while any run of this API process goes on: the
-  console runs one action at a time, and the embedding model is the one analysis uses.
+  (only the new and changed ones, by the configured embedder) and `save_sections` (one transaction).
+  Recorded as graph `knowledge`, its counts in `stats`. Refused (409) while any run of this API process goes
+  on: the console runs one action at a time, and the embedder is the one analysis uses. The model server
+  off, `embed_sections` fails, the run is closed with its error and the table is left as it was (ADR-055).
 - `GET /console/knowledge/run`: the last rebuild of this process and whether it still runs (`RunStatus`).
 - `GET /console/knowledge/status`: the index against its sources now (`read_state`: the pages read and cut,
   their hashes compared with the table's; no model, no vector read) and the last rebuild in the `run` table,
@@ -73,7 +74,6 @@ from app.retrieval.knowledge import (
     IndexState,
     Key,
     KnowledgeSourceError,
-    SqlChunkQueries,
     SqlChunkStore,
     build_chunks,
     embed_chunks,
@@ -82,6 +82,7 @@ from app.retrieval.knowledge import (
     read_pages,
     read_state,
 )
+from app.retrieval.knowledge_search import SqlChunkQueries
 
 logger = logging.getLogger(__name__)
 
@@ -135,9 +136,9 @@ async def run_index(
         try:
             result = await work()
         except Exception:
-            steps.append(_step(node, began, error=True))
+            steps.append(recorded_step(node, began, error=True))
             raise
-        steps.append(_step(node, began))
+        steps.append(recorded_step(node, began))
         if hub is not None:
             seconds = steps[-1]["seconds"]
             await hub.publish(
@@ -194,7 +195,7 @@ async def run_index(
     return report
 
 
-def _step(node: str, began: float, *, error: bool = False) -> dict[str, object]:
+def recorded_step(node: str, began: float, *, error: bool = False) -> dict[str, object]:
     """One step in the step recorder's shape (`graphs/recorder.py`): the runs table reads it."""
     seconds = round(time.perf_counter() - began, 3)
     return {"node": node, "runs": 1, "seconds": seconds, "llm_calls": 0, "errors": int(error)}

@@ -16,7 +16,8 @@ are rebuilt as often as models and prompts are tried. What each scope clears and
 Plane goes first, through `PlaneClient`, and only for work items tagged `external_source = po-copilot` (the
 stories the PO approved, ADR-038): never the seed's backlog, intake or comments, never the simulator's. If
 Plane cannot be read or a delete fails, the run fails there and the database is not touched: a pass that left
-René's stories in the backlog would match its new requests to them. The database part is one transaction.
+René's stories in the backlog would match its new requests to them. The database part is one transaction,
+and it stages `analysis.reset` with what it cleared (ADR-064); the activity feed itself is kept (the trace).
 
 This writes to Plane outside a LangGraph `interrupt()`: hard rule 4 governs René's writes, and this is an
 operator's tool, reachable from the developer console and `make reanalyze` only, behind a typed or clicked
@@ -24,7 +25,7 @@ confirmation (ADR-049).
 
 `python -m app.console_reset --scope grouping|reading [--preview]` (`make reanalyze`) runs the same code from
 the container. That process cannot see the API's runners, so it refuses while the `run` table shows a run
-started less than an hour ago and not finished (the rule of `make demo-reset`).
+going on, whichever process runs it: its Postgres lock is held (`runs.open_runs`, ADR-056).
 """
 
 import argparse
@@ -39,9 +40,12 @@ from pydantic import BaseModel
 from sqlalchemy import Table, delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.activity.log import stage
+from app.activity.scope import current_run
 from app.connectors.plane import PlaneClient, PlaneError, WorkItem
 from app.console_seed import RunLog, SqlRunLog, get_run_log
 from app.core.settings import Settings, get_settings
+from app.db import runs
 from app.db.models import (
     Account,
     Base,
@@ -49,6 +53,7 @@ from app.db.models import (
     CustomerRequest,
     Evidence,
     Feedback,
+    FeedbackNeed,
     LlmCall,
     Run,
     Score,
@@ -57,6 +62,7 @@ from app.db.models import (
     feedback_theme,
 )
 from app.db.session import dispose_engine, get_sessionmaker
+from app.domain.activity import NewEvent, run_key
 from app.domain.reset import SCOPES, ResetPlan, ResetPreview, Scope, plan, preview
 from app.graph_runs import (
     GraphRunner,
@@ -77,7 +83,6 @@ router = APIRouter(prefix="/console", tags=["console"])
 
 RUN_NAME = "reset"  # the `run` row's graph, and the trace's
 NODES = ("plane", "database")
-STALE_RUN_S = 3600  # `make reanalyze`: an unfinished run older than this crashed, it does not run
 
 # Each name of `domain/reset.py` and its rows. Deletion follows `CLEARED_ALWAYS`: rows that point at others
 # first (a story and a score point at a request, a request at a theme). The table is `request` since TU.8.
@@ -89,6 +94,10 @@ DELETED: dict[str, type[Base] | Table] = {
     "theme links": feedback_theme,
     "themes": Theme,
 }
+# Rows kept whose link to what is cleared is set back to NULL (ADR-057): every need is open again.
+UNLINKED = {"need links": FeedbackNeed.request_id}
+# Rows the reading wrote, deleted by scope `reading` with the feedback columns below (their vectors go too).
+READING_ROWS: dict[str, type[Base] | Table] = {"needs": FeedbackNeed}
 KEPT_ROWS: dict[str, type[Base] | Table] = {
     "feedback": Feedback,
     "accounts": Account,
@@ -169,7 +178,7 @@ class ResetStore(Protocol):
         ...
 
     async def open_runs(self) -> list[str]:
-        """Runs started less than `STALE_RUN_S` ago and not finished, as « analyze #12 »."""
+        """Runs going on (their lock is held, ADR-056), as « analyze #12 »."""
         ...
 
 
@@ -178,11 +187,15 @@ class SqlResetStore:
         self._sessions = sessions
 
     async def counts(self) -> dict[str, int]:
-        tables = DELETED | KEPT_ROWS
+        tables = DELETED | READING_ROWS | KEPT_ROWS
         async with self._sessions() as session:
             found = {
                 name: await session.scalar(select(func.count()).select_from(table)) or 0
                 for name, table in tables.items()
+            }
+            found |= {
+                name: await session.scalar(select(func.count(column))) or 0
+                for name, column in UNLINKED.items()
             }
             found |= await _reading_counts(session)
         return found
@@ -198,8 +211,14 @@ class SqlResetStore:
                         {"threads": threads},
                     )
             for name in chosen.clears:
-                if name in DELETED:
-                    result = await session.execute(delete(DELETED[name]))
+                if name in UNLINKED:
+                    column = UNLINKED[name]
+                    result = await session.execute(
+                        update(column.class_).where(column.is_not(None)).values({column.key: None})
+                    )
+                    cleared[name] = result.rowcount  # type: ignore[attr-defined]
+                elif (rows := DELETED.get(name, READING_ROWS.get(name))) is not None:
+                    result = await session.execute(delete(rows))
                     cleared[name] = result.rowcount  # type: ignore[attr-defined]
             if chosen.readings:
                 cleared |= await _reading_counts(session)
@@ -209,17 +228,18 @@ class SqlResetStore:
                     .where(Feedback.processed_at.is_not(None) | Feedback.embedding.is_not(None))
                     .values(dict.fromkeys(columns))
                 )
+            await stage(session, reset_event(chosen, cleared))
         return cleared
 
     async def open_runs(self) -> list[str]:
-        query = (
-            select(Run.graph, Run.id)
-            .where(Run.finished_at.is_(None))
-            .where(func.extract("epoch", func.now() - Run.started_at) < STALE_RUN_S)
-            .order_by(Run.id)
-        )
-        async with self._sessions() as session:
-            return [f"{graph} #{run_id}" for graph, run_id in (await session.execute(query)).tuples()]
+        return await runs.open_runs(self._sessions)
+
+
+def reset_event(chosen: ResetPlan, cleared: dict[str, int]) -> NewEvent:
+    """`analysis.reset`: its scope and the rows it cleared by name, tied to its `reset` run."""
+    run_id = current_run()
+    refs = (run_key(run_id),) if run_id is not None else ()
+    return NewEvent("analysis.reset", "po", refs=refs, data={"scope": chosen.scope, "cleared": cleared})
 
 
 async def _reading_counts(session: AsyncSession) -> dict[str, int]:

@@ -7,12 +7,18 @@ import { ArrowRight } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { choiceValue, parseChoiceValue } from "@/lib/chat-choice";
+import { setChatModel, useChatModel } from "@/lib/chat-model";
 import {
   OVERALL_TONE,
+  allowedModels,
+  chatModel,
+  modelName,
   shortModel,
-  type ActiveLlm,
+  usableChoice,
   type BackendHealth,
+  type ChatModel,
   type LlmHealth,
   type ProviderHealth,
   type StorageBackend,
@@ -25,7 +31,9 @@ import { ErrorNote } from "../_components/error-note";
 import { StatusPill } from "../_components/status";
 import { Num, PageHeader, SectionLabel } from "../_components/text";
 
-const PROVIDERS: readonly ActiveLlm[] = ["local", "mistral", "replay"];
+const PROVIDERS: readonly ChatModel[] = ["local", "mistral"];
+const DEFAULT = "default"; // the console's choice for the chat: no choice kept by this browser
+const REPLAY = ["off", "on"] as const;
 const BACKENDS: readonly StorageBackend[] = ["s3", "local"];
 const PROVIDER_TONE: Record<ProviderHealth["status"], Tone> = {
   ok: "ok",
@@ -36,9 +44,10 @@ const PROVIDER_TONE: Record<ProviderHealth["status"], Tone> = {
 const BACKEND_TONE: Record<BackendHealth["status"], Tone> = { ok: "ok", unreachable: "bad", misconfigured: "bad" };
 
 /**
- * Réglages (T7.4): the model and the storage backend, switched at runtime through `PUT /llm/active` and
- * `PUT /storage/active`, each option with its live health; then the overall health, linked to the status page.
- * The switches are the API's process state, not saved: `make demo-reset` puts both back to their defaults.
+ * Réglages (T7.4): René's chat model for this browser (ADR-062: the batches follow the console), the replay switch
+ * (`PUT /llm/replay`) and the storage backend (`PUT /storage/active`), each option with its live health; then the
+ * overall health, linked to the status page. The two switches are the API's process state, not saved:
+ * `make demo-reset` puts both back to their defaults.
  */
 export function Settings() {
   const locale = useLocale();
@@ -47,6 +56,7 @@ export function Settings() {
     <div className="flex flex-col gap-8">
       <PageHeader title={t.screens.reglages.title} subtitle={t.screens.reglages.subtitle} />
       <ModelSection locale={locale} t={t} />
+      <ReplaySection t={t} />
       <StorageSection locale={locale} t={t} />
       <HealthSection t={t} />
     </div>
@@ -61,6 +71,7 @@ function Option({
   text,
   status,
   children,
+  disabled = false,
 }: {
   id: string;
   value: string;
@@ -68,6 +79,7 @@ function Option({
   text: string;
   status: ReactNode;
   children?: ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <label
@@ -78,7 +90,13 @@ function Option({
         "has-[:disabled]:cursor-not-allowed",
       )}
     >
-      <RadioGroupItem value={value} id={id} className="mt-0.5" aria-describedby={`${id}-text`} />
+      <RadioGroupItem
+        value={value}
+        id={id}
+        disabled={disabled}
+        className="mt-0.5"
+        aria-describedby={`${id}-text`}
+      />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-medium">{name}</span>
@@ -93,18 +111,25 @@ function Option({
   );
 }
 
+/**
+ * René's chat model, for this browser (`chat-model.ts`, ADR-062, TC.14): the console's choice (« Par défaut »), the
+ * Mac mini, or one of Mistral's allowed models, each with its live health. The same value as the composer's chip. The
+ * batches follow the console.
+ */
 function ModelSection({ locale, t }: { locale: Locale; t: Dictionary }) {
   const s = t.settings.model;
-  const queryClient = useQueryClient();
   const llm = useQuery({ queryKey: ["health", "llm"], queryFn: api.llmHealth, refetchInterval: 30_000 });
-  const change = useMutation({
-    mutationFn: api.setProvider,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["health", "llm"] });
-      void queryClient.invalidateQueries({ queryKey: ["health"], exact: true });
-    },
-  });
-  const locked = change.error instanceof ApiError && change.error.status === 409;
+  const choice = useChatModel();
+  const options = llm.data
+    ? PROVIDERS.flatMap((id) => {
+        const health = llm.data.providers.find((p) => p.provider === id);
+        const models = health ? allowedModels(health) : [];
+        return models.map((model) => ({ id, model, several: models.length > 1 }));
+      })
+    : [];
+  const usable = llm.data ? usableChoice(llm.data, choice) : null;
+  const answering = llm.data ? chatModel(llm.data, choice) : null;
+  const defaultModel = llm.data?.chat_default_model;
 
   return (
     <section aria-labelledby="settings-model" className="flex flex-col gap-3">
@@ -118,54 +143,73 @@ function ModelSection({ locale, t }: { locale: Locale; t: Dictionary }) {
         <ErrorNote error={llm.error} />
       ) : (
         <RadioGroup
-          value={llm.data.active}
-          onValueChange={(value) => change.mutate(value as ActiveLlm)}
-          disabled={change.isPending}
+          value={usable && answering ? choiceValue(usable.provider, answering) : DEFAULT}
+          onValueChange={(value) => setChatModel(parseChoiceValue(value))}
+          disabled={llm.data.replay.on}
           aria-label={s.label}
-          className="gap-2 md:grid-cols-3"
+          className={cn("gap-2", options.length > 2 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3")}
         >
-          {PROVIDERS.map((id) => (
+          <Option
+            id="model-default"
+            value={DEFAULT}
+            name={s.options.default.name(
+              defaultModel
+                ? `${t.badge.providers[llm.data.chat_default]} · ${modelName(defaultModel, t)}`
+                : t.badge.providers[llm.data.chat_default],
+            )}
+            text={s.options.default.text}
+            status={<ProviderStatus id={llm.data.chat_default} llm={llm.data} t={t} />}
+          >
+            <ProviderFacts id={llm.data.chat_default} model={defaultModel} llm={llm.data} locale={locale} t={t} />
+          </Option>
+          {options.map(({ id, model, several }) => (
             <Option
-              key={id}
-              id={`model-${id}`}
-              value={id}
-              name={s.options[id].name}
+              key={choiceValue(id, model)}
+              id={`model-${id}-${model.replace(/[^\w-]/g, "-")}`}
+              value={choiceValue(id, model)}
+              name={several ? `${s.options[id].name} · ${modelName(model, t)}` : s.options[id].name}
               text={s.options[id].text}
               status={<ProviderStatus id={id} llm={llm.data} t={t} />}
+              disabled={llm.data.providers.find((p) => p.provider === id)?.refusal != null}
             >
-              <ProviderFacts id={id} llm={llm.data} locale={locale} t={t} />
+              <ProviderFacts id={id} model={model} llm={llm.data} locale={locale} t={t} />
             </Option>
           ))}
         </RadioGroup>
-      )}
-      <SwitchOutcome
-        pending={change.isPending}
-        done={change.isSuccess ? s.options[change.data.active].name : null}
-        t={t}
-      />
-      {change.isError && (
-        <ErrorNote error={change.error} byStatus={{ 409: t.settings.locked }} tone={locked ? "warn" : "bad"} />
       )}
     </section>
   );
 }
 
-function ProviderStatus({ id, llm, t }: { id: ActiveLlm; llm: LlmHealth; t: Dictionary }) {
-  if (id === "replay") {
-    return <StatusPill tone="replay" label={t.settings.model.recordings(llm.replay.recordings)} />;
-  }
+function ProviderStatus({ id, llm, t }: { id: ChatModel; llm: LlmHealth; t: Dictionary }) {
   const health = llm.providers.find((p) => p.provider === id);
   if (!health) return null;
   if (health.locked) return <StatusPill tone="warn" label={t.settings.model.lockedStatus} />;
   return <StatusPill tone={PROVIDER_TONE[health.status]} label={t.settings.model.status[health.status]} />;
 }
 
-function ProviderFacts({ id, llm, locale, t }: { id: ActiveLlm; llm: LlmHealth; locale: Locale; t: Dictionary }) {
-  const health = id === "replay" ? undefined : llm.providers.find((p) => p.provider === id);
+/** A provider's facts under an option: the option's model (default: the provider's), its latency, its problem. */
+function ProviderFacts({
+  id,
+  model,
+  llm,
+  locale,
+  t,
+}: {
+  id: ChatModel;
+  model?: string;
+  llm: LlmHealth;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  const health = llm.providers.find((p) => p.provider === id);
   if (!health) return null;
+  if (health.refusal !== null && !health.locked) {
+    return <span className="text-xs text-muted-foreground">{t.settings.model.noKey}</span>;
+  }
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-      <Num className="text-foreground">{shortModel(health.model)}</Num>
+      <Num className="text-foreground">{shortModel(model ?? health.model)}</Num>
       {health.latency_ms !== null && (
         <span>
           {t.settings.model.latency} <Num>{formatLatency(health.latency_ms, locale)}</Num>
@@ -173,6 +217,63 @@ function ProviderFacts({ id, llm, locale, t }: { id: ActiveLlm; llm: LlmHealth; 
       )}
       {health.status !== "ok" && health.detail && <span lang="fr">{health.detail}</span>}
     </span>
+  );
+}
+
+/** The demo fallback (`PUT /llm/replay`): one switch over every graph and the chat; a run already started goes on. */
+function ReplaySection({ t }: { t: Dictionary }) {
+  const s = t.settings.replay;
+  const queryClient = useQueryClient();
+  const llm = useQuery({ queryKey: ["health", "llm"], queryFn: api.llmHealth, refetchInterval: 30_000 });
+  const change = useMutation({
+    mutationFn: api.setReplay,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["health", "llm"] });
+      void queryClient.invalidateQueries({ queryKey: ["health"], exact: true });
+    },
+  });
+
+  return (
+    <section aria-labelledby="settings-replay" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <SectionLabel id="settings-replay">{s.title}</SectionLabel>
+        <p className="text-sm text-muted-foreground">{s.hint}</p>
+      </div>
+      {llm.isPending ? (
+        <Skeleton className="h-24 w-full rounded-xl" />
+      ) : llm.isError ? (
+        <ErrorNote error={llm.error} />
+      ) : (
+        <RadioGroup
+          value={llm.data.replay.on ? "on" : "off"}
+          onValueChange={(value) => change.mutate(value === "on")}
+          disabled={change.isPending}
+          aria-label={s.label}
+          className="gap-2 md:grid-cols-2"
+        >
+          {REPLAY.map((id) => (
+            <Option
+              key={id}
+              id={`replay-${id}`}
+              value={id}
+              name={s.options[id].name}
+              text={s.options[id].text}
+              status={
+                id === "on" ? (
+                  <StatusPill tone="replay" label={t.settings.model.recordings(llm.data.replay.recordings)} />
+                ) : null
+              }
+            />
+          ))}
+        </RadioGroup>
+      )}
+      <SwitchOutcome
+        pending={change.isPending}
+        done={change.isSuccess ? s.options[change.data.replay ? "on" : "off"].name : null}
+        t={t}
+      />
+      {change.isError && <ErrorNote error={change.error} />}
+    </section>
   );
 }
 

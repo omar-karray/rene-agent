@@ -1,4 +1,4 @@
-"""`python -m app.seedgen`: one generation from the command line (the console's « Generate », no review).
+"""`python -m app.seedgen`: one generation from the command line (the console's dataset generator, no review).
 
     uv run python -m app.seedgen --count 5 --seed 7 --injections 1 --new-share 0.4 --out /tmp/batches
 

@@ -3,6 +3,7 @@
 import { ArrowRight, Flag } from "lucide-react";
 import { AiText } from "../_components/ai";
 import { useLocale, useT } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import type { FeedItem } from "@/lib/flux";
 import { formatDate } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,6 @@ export function FeedRow({ item, selected, onOpen }: Props) {
   const locale = useLocale();
   const f = t.flux.feed;
   const r = item.reading;
-  const refs = item.backlog_refs.map((ref) => ref.ref ?? t.feedback.unknownRef).join(", ");
   return (
     // Chosen: a quiet tint and a neutral rule on the left (violet stays for what the model wrote).
     <li
@@ -69,7 +69,7 @@ export function FeedRow({ item, selected, onOpen }: Props) {
               {f.flagged}
             </span>
           )}
-          <Num className="ml-auto text-muted-foreground">#{item.id}</Num>
+          <ObjectKey type="feedback" id={item.id} className="ml-auto" />
         </span>
         <span lang="fr" className="line-clamp-2 text-sm leading-5 text-foreground">
           {item.excerpt}
@@ -79,7 +79,16 @@ export function FeedRow({ item, selected, onOpen }: Props) {
           {item.backlog_refs.length > 0 && (
             <span className="ml-auto inline-flex items-center gap-1 text-muted-foreground">
               <ArrowRight aria-hidden className="size-3" />
-              <Num>{refs}</Num>
+              {item.backlog_refs.map((ref, i) => (
+                <span key={ref.id}>
+                  {ref.ref ? (
+                    <ObjectKey type="backlog" label={ref.ref} title={ref.title} />
+                  ) : (
+                    <Num>{t.feedback.unknownRef}</Num>
+                  )}
+                  {i < item.backlog_refs.length - 1 && ","}
+                </span>
+              ))}
             </span>
           )}
         </span>

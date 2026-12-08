@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, Loader2, Pencil, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Copy, History, Loader2, Pencil, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { assistantApi, TITLE_MAX, type Assistant, type AssistantEvent, type ThreadSummary } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { calendarDaysBetween, DICTIONARIES, formatAgo, formatDateTime, type Locale } from "@/lib/i18n/locale";
@@ -53,25 +54,55 @@ export function useHistorySync(): (event: AssistantEvent) => void {
   );
 }
 
-/** « René · <title> » in a frame's header, the title cut with « … » and whole on hover; « René » before the first
- * question. The title is the PO's words (or their rename): not the model's, so no violet. */
+/** « René · <thread id> » in a frame's header, with a button that copies the id (owner, 2026-12-07: the PO lists
+ * conversations by id to have them evaluated later). The id is cut with « … » and whole on hover; « René » alone
+ * before the first question. The conversation's title stays in the history list. */
 export function ChatTitle({ threadId, t }: { threadId: string | null; t: Dictionary }) {
-  const title = useThreadTitle(threadId);
   return (
-    <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-sm" title={title ? t.chat.titled(title) : undefined}>
+    <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
       <Sparkles className="size-4 shrink-0 text-ai" aria-hidden />
       <span className="shrink-0 font-semibold">{t.chat.title}</span>
-      {title && (
+      {threadId && (
         <>
           <span aria-hidden className="shrink-0 text-muted-foreground">
             ·
           </span>
-          <span className="min-w-0 truncate font-medium text-foreground/80" lang="fr">
-            {title}
+          <span className="min-w-0 truncate font-mono text-xs text-foreground/80" title={threadId}>
+            {threadId}
           </span>
+          <CopyThreadId threadId={threadId} t={t} />
         </>
       )}
     </h2>
+  );
+}
+
+const COPIED_MS = 1500;
+
+/** Copies the whole thread id; a check mark for a moment once it is in the clipboard. */
+function CopyThreadId({ threadId, t }: { threadId: string; t: Dictionary }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const label = copied ? t.chat.threadIdCopied : t.chat.copyThreadId;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="size-6 shrink-0 text-muted-foreground"
+          aria-label={label}
+          onClick={() => void navigator.clipboard.writeText(threadId).then(() => setCopied(true))}
+        >
+          {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 

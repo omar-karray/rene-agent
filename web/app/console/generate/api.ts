@@ -16,6 +16,8 @@ export type GenerateSettings = {
   injections: number;
   window_days: number;
   seed: number;
+  /** The PO's free instruction for the batch (≤ 500 characters): it steers the model's words, never the plan. */
+  instruction: string | null;
 };
 
 export type ModuleOption = { id: string; name: string; status: string };
@@ -129,6 +131,8 @@ export type BatchSummary = {
   new_accounts: number;
 };
 export type Count = { written: number; already: number };
+/** The ingest a load starts by itself (TC.13): its run to follow, or why none started. */
+export type IngestStart = { run_id: number | null; refused: string | null };
 export type LoadReport = {
   batch: string;
   accounts: Count;
@@ -138,6 +142,7 @@ export type LoadReport = {
   inapp: Count;
   loaded: string[];
   next: string;
+  ingest: IngestStart;
 };
 export type ReviewUpdate = { status: ReviewStatus; subject?: string; body?: string };
 

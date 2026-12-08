@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api, runHref, type CallRef, type PromptDetail, type SlotView } from "../_lib/api";
 import { QueryError } from "../_components/status";
+import { ObjectKey } from "@/components/object-key";
+import { formatKey } from "@/lib/keys";
 
 /** A note as written in the code or the file: its `code spans` set in monospace. */
 export function Prose({ text }: { text: string }) {
@@ -27,16 +29,16 @@ function when(at: string): string {
   return new Date(at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
 }
 
-/** « #61 · 04/12/2026 15:20 »: a call's run and time, linking to the Runs tab with that run and its node open. */
+/** « RUN-61 · 04/12/2026 15:20 »: a call's run and time, linking to the Runs tab with that run and its node open. */
 export function CallLink({ call, className }: { call: CallRef; className?: string }) {
   return (
     <Link
       href={runHref(call.run_id, call.node)}
       onClick={(e) => e.stopPropagation()}
-      title={`Open run #${call.run_id}, node ${call.node}, in Runs`}
+      title={`Open ${formatKey("run", call.run_id)}, node ${call.node}, in Runs`}
       className={cn("whitespace-nowrap underline-offset-2 hover:underline", className)}
     >
-      <span className="font-mono tabular-nums">#{call.run_id}</span>
+      <ObjectKey type="run" id={call.run_id} />
       <span className="text-muted-foreground"> · {when(call.at)}</span>
     </Link>
   );
@@ -288,9 +290,9 @@ function Detail({ prompt }: { prompt: PromptDetail }) {
                 <Link
                   href={runHref(call.run_id, call.node)}
                   className="flex items-center gap-3 px-3 py-1.5 hover:bg-muted/50"
-                  title={`Open run #${call.run_id}, node ${call.node}, in Runs`}
+                  title={`Open ${formatKey("run", call.run_id)}, node ${call.node}, in Runs`}
                 >
-                  <span className="w-12 font-mono tabular-nums">#{call.run_id}</span>
+                  <ObjectKey type="run" id={call.run_id} className="w-16" />
                   <span className="w-20 font-mono text-muted-foreground">{call.graph}</span>
                   <span className="font-mono">{call.node}</span>
                   <span className="text-muted-foreground tabular-nums">call {call.seq}</span>

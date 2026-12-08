@@ -45,7 +45,7 @@ Lang = Literal["fr", "en"]
 
 MAX_WORDS = 350  # above this a section is split; ~500 French tokens, far below the model's 2 048
 TOP = "_top"  # the anchor of a page's opening: Starlight's id for the top of every page
-DECISIONS_PAGE = "decisions"  # the docs site's page whose ADRs are chunked one by one
+DECISIONS_PAGE = "core/decisions"  # the docs site's page whose ADRs are chunked one by one (Core, 2026-12-07)
 DIAGRAM = {"fr": "Diagramme", "en": "Diagram"}
 
 _FRONT_MATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
@@ -126,6 +126,13 @@ class Page:
     text: str
 
 
+def section_text(page_title: str, heading: str, text: str) -> str:
+    """What a section's vector is made of: the page title and heading give an out-of-page section its context.
+    Also rebuilt from a stored row (`app/reembed.py`), which checks it against the row's `content_hash`."""
+    lead = page_title if heading == page_title else f"{page_title} · {heading}"
+    return f"{lead}\n\n{text}"
+
+
 @dataclass(frozen=True)
 class Chunk:
     source: Source
@@ -151,9 +158,7 @@ class Chunk:
 
     @property
     def embed_text(self) -> str:
-        """What the vector is made of: the page title and heading give an out-of-page section its context."""
-        lead = self.page_title if self.heading == self.page_title else f"{self.page_title} · {self.heading}"
-        return f"{lead}\n\n{self.text}"
+        return section_text(self.page_title, self.heading, self.text)
 
     @property
     def content_hash(self) -> str:

@@ -186,3 +186,102 @@ def test_the_step_names_migration_downgrades_to_the_old_names(monkeypatch: pytes
     assert '"read_feedback": "extract"' in down and '"save_sections": "write"' in down
     assert '"propose_moscow": "moscow"' in _statement(down, "'{failed}'")
     assert "starts_with(backlog_match ->> 'prompt', 'match_to_backlog ')" in down
+
+
+def test_the_need_becomes_the_unit_and_lifts_the_one_request_constraints(offline_sql: str) -> None:
+    """0014 (ADR-057): `feedback_need`, a theme's user problems, a request's centroid; a feedback may back two
+    requests and a theme hold many."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0013 -> 0014") :]
+    table = _statement(upgrade, "CREATE TABLE feedback_need (")
+    assert "CONSTRAINT ck_feedback_need_kind CHECK (kind IN ('feature', 'bug'))" in table
+    assert "quotes JSONB NOT NULL" in table and "embedding VECTOR(768)," in table
+    assert "CONSTRAINT uq_feedback_need_feedback_id_position UNIQUE (feedback_id, position)" in table
+    assert "REFERENCES feedback (id) ON DELETE CASCADE" in table
+    assert "REFERENCES request (id) ON DELETE SET NULL" in table
+    assert "CREATE INDEX ix_feedback_need_request_id ON feedback_need (request_id)" in upgrade
+    assert "ALTER TABLE theme ADD COLUMN user_problems JSONB" in upgrade
+    assert "ALTER TABLE request ADD COLUMN centroid VECTOR(768)" in upgrade
+    assert "DROP INDEX ix_evidence_feedback_id" in upgrade
+    assert "CREATE INDEX ix_evidence_feedback_id ON evidence (feedback_id)" in upgrade
+    assert "ALTER TABLE request DROP CONSTRAINT uq_request_theme_id_kind" in upgrade
+
+
+def test_the_need_migration_downgrades_to_one_request_per_feedback(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
+    get_settings.cache_clear()
+    buffer = io.StringIO()
+    config = alembic_config()
+    config.output_buffer = buffer
+    command.downgrade(config, "0014:0013", sql=True)
+    get_settings.cache_clear()
+    down = buffer.getvalue()
+    assert "ADD CONSTRAINT uq_request_theme_id_kind UNIQUE (theme_id, kind)" in down
+    assert "CREATE UNIQUE INDEX ix_evidence_feedback_id ON evidence (feedback_id)" in down
+    assert "DROP TABLE feedback_need" in down
+
+
+def test_a_need_gets_its_grounding(offline_sql: str) -> None:
+    """0015 (ADR-059): a need's resolution against the documentation, what backs it, and the run."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0014 -> 0015") :]
+    assert "ALTER TABLE feedback_need ADD COLUMN resolution VARCHAR(11)" in upgrade
+    check = "CONSTRAINT ck_feedback_need_resolution CHECK (resolution IN ('exists', 'known_limit', "
+    assert check in upgrade
+    assert "ALTER TABLE feedback_need ADD COLUMN grounding JSONB" in upgrade
+    assert "ALTER TABLE feedback_need ADD COLUMN grounded_run_id INTEGER" in upgrade
+    assert "FOREIGN KEY(grounded_run_id) REFERENCES run (id)" in upgrade
+
+
+def test_the_po_gets_its_titles_proposals_and_a_change_log(offline_sql: str) -> None:
+    """0016 (ADR-063): the PO's own titles, René's proposals waiting for the PO, every change logged once."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0015 -> 0016") :]
+    assert "ALTER TABLE request ADD COLUMN po_title VARCHAR(300)" in upgrade
+    assert "ALTER TABLE theme ADD COLUMN po_label VARCHAR(200)" in upgrade
+    proposal = _statement(upgrade, "CREATE TABLE change_proposal (")
+    assert "status VARCHAR(8) DEFAULT 'waiting' NOT NULL" in proposal
+    statuses = "('waiting', 'applied', 'rejected', 'stale')"
+    assert f"CONSTRAINT ck_change_proposal_status CHECK (status IN {statuses})" in proposal
+    assert "REFERENCES chat_thread (id) ON DELETE SET NULL" in proposal
+    log = _statement(upgrade, "CREATE TABLE change_log (")
+    assert "CONSTRAINT uq_change_log_proposal_id UNIQUE (proposal_id)" in log
+    assert "CONSTRAINT uq_change_log_undoes_id UNIQUE (undoes_id)" in log
+    assert "CONSTRAINT ck_change_log_actor CHECK (actor IN ('po', 'rene', 'pipeline'))" in log
+    assert "CREATE INDEX ix_change_log_at ON change_log (at)" in upgrade
+
+
+def test_a_graph_gets_its_model_provider(offline_sql: str) -> None:
+    """0017 (ADR-062): one row per graph the admin set, its provider checked."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0016 -> 0017") :]
+    table = _statement(upgrade, "CREATE TABLE model_assignment (")
+    assert "CONSTRAINT ck_model_assignment_provider CHECK (provider IN ('local', 'mistral'))" in table
+    assert "CONSTRAINT pk_model_assignment PRIMARY KEY (graph)" in table
+
+
+def test_a_graph_gets_its_model_and_the_workbench_keeps_its_answers(offline_sql: str) -> None:
+    """0018 (TC.14, TC.15): a model beside the provider; the workbench's sessions, notes and answers."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0017 -> 0018") :]
+    assert "ALTER TABLE model_assignment ADD COLUMN model VARCHAR(100)" in upgrade
+    answer = _statement(upgrade, "CREATE TABLE bench_answer (")
+    assert "CONSTRAINT ck_bench_answer_slot CHECK (slot IN ('a', 'b'))" in answer
+    assert "CONSTRAINT ck_bench_answer_verdict CHECK (verdict IN ('ok', 'partial', 'wrong'))" in answer
+    assert "REFERENCES bench_session (id) ON DELETE CASCADE" in answer
+    assert "REFERENCES run (id) ON DELETE SET NULL" in answer
+    question = _statement(upgrade, "CREATE TABLE bench_question (")
+    assert "CONSTRAINT pk_bench_question PRIMARY KEY (session_id, question_id)" in question
+
+
+def test_what_happened_and_who_did_it_is_one_table(offline_sql: str) -> None:
+    """0019 (P4, ADR-064): `activity_event`, its type and actor checked, `username` defaulting to `local`."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0018 -> 0019") :]
+    table = _statement(upgrade, "CREATE TABLE activity_event (")
+    assert "username VARCHAR(64) DEFAULT 'local' NOT NULL" in table
+    assert "CONSTRAINT ck_activity_event_actor CHECK (actor IN ('po', 'rene', 'pipeline', 'system'))" in table
+    assert "REFERENCES run (id) ON DELETE SET NULL" in table
+    assert "CREATE INDEX ix_activity_event_username_at ON activity_event (username, at)" in upgrade
+
+
+def test_a_bench_answer_knows_its_mode_and_its_turn(offline_sql: str) -> None:
+    """0020 (TC.17): alone or a turn of a conversation; existing rows read alone, turn 1."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0019 -> 0020") :]
+    assert "ADD COLUMN mode VARCHAR(12) DEFAULT 'alone' NOT NULL" in upgrade
+    assert "CONSTRAINT ck_bench_answer_mode CHECK (mode IN ('alone', 'conversation'))" in upgrade
+    assert "ADD COLUMN turn SMALLINT DEFAULT '1' NOT NULL" in upgrade

@@ -10,6 +10,8 @@ import { ModelChip } from "../_components/ai";
 import { QueryError } from "../_components/status";
 import { CallsPanel } from "./calls-panel";
 import { duration, highlights, runState } from "./run-format";
+import { ObjectKey } from "@/components/object-key";
+import { formatKey } from "@/lib/keys";
 
 /** A run (and a node) to open on arrival: `/console/runs?run=61&node=read_feedback` (`runHref`). */
 export type LinkedRun = { run: number; node: string | null };
@@ -109,7 +111,9 @@ function RunsTable({ runs, linked }: { runs: RunView[]; linked: LinkedRun | null
                   <td className="px-3 py-2 text-muted-foreground">
                     {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                   </td>
-                  <td className="px-3 py-2 font-mono tabular-nums">{run.id}</td>
+                  <td className="px-3 py-2">
+                    <ObjectKey type="run" id={run.id} />
+                  </td>
                   <td className="px-3 py-2 font-mono whitespace-nowrap">
                     <span
                       className={cn("mr-2 inline-block size-2 rounded-full align-middle", STATE_DOT[state])}
@@ -171,7 +175,7 @@ export function RunsTab({ runs, linked }: { runs: UseQueryResult<RunView[]>; lin
       </p>
       {missing && (
         <p className="text-xs text-warn">
-          Run #{linked.run} is not among the last {runs.data?.length} runs the console lists.
+          {formatKey("run", linked.run)} is not among the last {runs.data?.length} runs the console lists.
         </p>
       )}
       {runs.error ? (

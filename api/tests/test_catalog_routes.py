@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from app.analysis.views import NeedView
 from app.catalog_routes import (
     MemberRow,
     RequestRow,
@@ -110,6 +111,7 @@ class FakeReader:
             request_row(2, 2, kind="bug"),
             request_row(3, None, evidence_count=1, accounts=1),
         ]
+        self.need_rows: list[NeedView] = []  # analysis v2: none unless a test places some
 
     async def themes(self) -> list[ThemeRow]:
         return [GANTT, ANDROID, EMPTY]
@@ -123,6 +125,9 @@ class FakeReader:
     async def runs(self, ids: Collection[int | None]) -> dict[int, RunRow]:
         self.asked_runs = set(ids)
         return {i: RUNS[i] for i in ids if i in RUNS}
+
+    async def needs_of_request(self, request_id: int) -> list[NeedView]:
+        return [n for n in self.need_rows if n.request_id == request_id]
 
 
 @pytest.fixture
@@ -242,6 +247,7 @@ def test_the_list_holds_every_request_with_its_kind(reader: FakeReader) -> None:
     assert body[2] == {
         "id": 3,
         "title": "Demande 3",
+        "generated_title": None,  # the PO has not set her own title
         "description": "Description.",
         "kind": "feature",
         "status": "new",

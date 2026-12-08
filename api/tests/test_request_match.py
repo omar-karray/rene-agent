@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.connectors.plane import NewWorkItem, PlaneError, Project, WorkItem
+from app.connectors.plane import NewWorkItem, PlaneError, Project, WorkItem, html_text
 from app.core.settings import Settings
 from app.domain.requests import Draft, ThemeGroup, Voice
 from app.graphs.request_llm import needs_of, render_known, render_need
@@ -13,7 +13,6 @@ from app.graphs.request_match import (
     MatchVerdict,
     PlaneBacklog,
     TicketVerdict,
-    html_text,
     need_of,
     render_tickets,
     valid_verdict,

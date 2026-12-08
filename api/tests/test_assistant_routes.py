@@ -17,6 +17,8 @@ from fastapi.testclient import TestClient
 from app.assistant_routes import AssistantHub, get_assistant_context, get_assistant_hub, get_thread_store
 from app.core.llm import LLMRouter
 from app.graphs.assistant import AssistantContext
+from app.graphs.assistant_budget import ContextBudget
+from app.graphs.assistant_toolsets import CLASSIC, SIX_TOOLS
 from app.llm_routes import get_llm_router
 from app.main import app
 from tests.fakes import MemoryThreads, answer_json, tool_call, with_usage
@@ -24,7 +26,10 @@ from tests.test_assistant_graph import ENV, STOP, Blocking, Chat
 
 
 def connect(
-    chat: Chat, router: LLMRouter | None = None, threads: MemoryThreads | None = None
+    chat: Chat,
+    router: LLMRouter | None = None,
+    threads: MemoryThreads | None = None,
+    budget: ContextBudget | None = None,
 ) -> Iterator[TestClient]:
     hub = AssistantHub()
     llm = router or LLMRouter(ENV, models={"local": chat.model})
@@ -39,6 +44,7 @@ def connect(
             runs=base.runs,
             demo_now=base.demo_now,
             clock=base.clock,
+            budget=budget or ContextBudget(),
         )
 
     app.dependency_overrides[get_assistant_context] = context
@@ -83,9 +89,7 @@ def answering() -> Iterator[tuple[TestClient, Chat]]:
     chat = Chat(
         with_usage(tool_call("search_feedback", query="Gantt"), 1200, 20),
         with_usage(STOP, 1500, 2),
-        with_usage(
-            answer_json("Deux retours : [#101](fb:101), [#102](fb:102).", [("feedback", 101)]), 1800, 60
-        ),
+        with_usage(answer_json("Deux retours : [FB-101](FB-101), [FB-102](FB-102)."), 1800, 60),
     )
     for client in connect(chat):
         yield client, chat
@@ -110,7 +114,8 @@ def test_a_message_answers_at_once_and_its_events_come_in_order(answering: tuple
     assert [e["seq"] for e in got] == list(range(1, len(got) + 1))
     assert {e["run_id"] for e in got} == {turn}
     assert got[-1]["reason"] == "answered"
-    assert got[-3]["text"] == "Deux retours : [#101](fb:101), [#102](fb:102)."
+    assert got[-3]["text"] == "Deux retours : [FB-101](FB-101), [FB-102](FB-102)."
+    assert got[-3]["refs"] == [{"type": "feedback", "id": 101}, {"type": "feedback", "id": 102}]
     usage = {k: v for k, v in got[-2].items() if k not in ("seq", "run_id")}
     assert usage == {
         "type": "usage",
@@ -245,3 +250,80 @@ def test_a_running_turn_refuses_a_second_message_and_stops_on_demand() -> None:
 
     assert [(e["kind"], e["turn"]) for e in entries] == [("user", 1), ("user", 2), ("answer", 2)]
     assert chat.runs.runs[1]["stats"]["stopped"] is True
+
+
+# ── Focus: read and set from the chips (René v2 P1, ADR-061) ────────────────────────────────────────
+
+
+def test_the_focus_is_read_and_set_between_turns_and_the_next_turn_reads_it() -> None:
+    chat = Chat(STOP, STOP, answer_json("Le thème [Export Gantt en PDF](TH-1) est au focus."))
+    for client in connect(chat):
+        thread = thread_of(client)
+        empty = client.get(f"/assistant/threads/{thread}/focus").json()
+        assert empty == {"primary": None, "working_set": [], "skill": None}
+        edit = {"primary": {"type": "theme", "id": 1}, "working_set": [{"type": "request", "id": 11}]}
+        put = client.put(f"/assistant/threads/{thread}/focus", json=edit)
+        assert put.status_code == 200
+        primary = put.json()["primary"]
+        assert (primary["ref"], primary["label"]) == ("TH-1", "Export Gantt en PDF")
+        assert [(i["type"], i["id"], i["label"]) for i in put.json()["working_set"]] == [
+            ("request", 11, "Export Gantt PDF")
+        ]
+
+        sent = client.post(f"/assistant/threads/{thread}/messages", json={"text": "On en est où ?"})
+        assert sent.status_code == 202
+        assert follow(client, thread)[-1]["reason"] == "answered"
+        after = client.get(f"/assistant/threads/{thread}/focus").json()
+
+    assert after["primary"]["id"] == 1 and [i["id"] for i in after["working_set"]] == [11]
+    assert "<focus>\nsujet : TH-1 (thème) « Export Gantt en PDF »" in str(chat.model.seen[0][-1].content)
+
+
+def test_a_focus_edit_is_refused_for_an_unknown_thread_a_missing_object_or_a_running_turn() -> None:
+    data = Blocking()
+    chat = Chat(tool_call("search_feedback", "c1", query="Gantt"), data=data)
+    for client in connect(chat):
+        assert client.get("/assistant/threads/chat-nope/focus").status_code == 404
+        assert client.put("/assistant/threads/chat-nope/focus", json={}).status_code == 404
+        thread = thread_of(client)
+        url = f"/assistant/threads/{thread}/focus"
+        missing = client.put(url, json={"primary": {"type": "request", "id": 999}})
+        assert missing.status_code == 422 and "n'existe pas" in missing.json()["detail"]
+        too_many = [{"type": "feedback", "id": i} for i in range(21)]
+        assert client.put(url, json={"working_set": too_many}).status_code == 422
+
+        client.post(f"/assistant/threads/{thread}/messages", json={"text": "Gantt ?"})
+        deadline = time.monotonic() + 2
+        while not data.started.is_set() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert data.started.is_set()
+        assert client.put(url, json={}).status_code == 409
+        client.delete(f"/assistant/threads/{thread}/turn")
+        follow(client, thread)
+
+
+def test_a_message_may_ask_its_own_tool_set_and_its_run_says_which() -> None:
+    """The workbench compares the classic tools and the six chat by chat (ADR-073): a message may name its
+    set; the product chat sends none and keeps the global setting. The run row says which set answered."""
+    chat = Chat(STOP, STOP, answer_json("Bonjour."), STOP, STOP, answer_json("Bonjour."))
+    for client in connect(chat):
+        thread = thread_of(client)
+        url = f"/assistant/threads/{thread}/messages"
+        assert client.post(url, json={"text": "x", "tools": "nine"}).status_code == 422
+        assert client.post(url, json={"text": "Bonjour", "tools": "six"}).status_code == 202
+        follow(client, thread)
+        assert client.post(url, json={"text": "Bonjour"}).status_code == 202
+        follow(client, thread)
+    first, last = chat.model.tools[0], chat.model.tools[-1]
+    assert [t["function"]["name"] for t in first] == list(SIX_TOOLS.reads)
+    assert [t["function"]["name"] for t in last] == list(CLASSIC.reads)  # the context's: the global setting
+    assert [r["stats"]["toolset"] for r in chat.runs.runs.values()] == ["six", "classic"]
+
+
+def test_the_usage_reports_the_context_window_of_the_settings() -> None:
+    chat = Chat(STOP, STOP, with_usage(answer_json("Bonjour."), 900, 5))
+    for client in connect(chat, budget=ContextBudget(window=32768)):
+        thread = thread_of(client)
+        client.post(f"/assistant/threads/{thread}/messages", json={"text": "Bonjour"})
+        usage = next(e for e in follow(client, thread) if e["type"] == "usage")
+    assert usage["context_window"] == 32768

@@ -6,13 +6,14 @@ import { useQuery } from "@tanstack/react-query";
 import { HEADER_CONTROL } from "@/components/header-control";
 import { useLocale, useT } from "@/components/locale";
 import { api } from "@/lib/api";
+import { useChatModel } from "@/lib/chat-model";
 import { modelBadge } from "@/lib/health";
 import { cn } from "@/lib/utils";
 import { SYSTEM, isCurrent } from "../_lib/screens";
 import { StatusDot } from "./status";
 
 /**
- * Top-bar chip: which model answers right now (the demo depends on it), as a health dot and « Local · gemma-4… ».
+ * Top-bar chip: which model René's chat answers on right now (the demo depends on it), as a health dot and « Local · gemma-4… ».
  * Quiet grey like the other controls, the dot carries the state; a problem also turns the words red. From 1280 px
  * the words show, narrower the dot alone (the full sentence is the link's name and its tooltip). Opens the system
  * status, where every service an answer depends on is checked; the model is switched in the settings (the gear).
@@ -22,7 +23,7 @@ export function ModelBadge() {
   const t = useT();
   const pathname = usePathname();
   const llm = useQuery({ queryKey: ["health", "llm"], queryFn: api.llmHealth, refetchInterval: 30_000 });
-  const badge = modelBadge(llm.data, llm.isError, locale);
+  const badge = modelBadge(llm.data, llm.isError, locale, useChatModel());
   const label = `${badge.text}. ${badge.title} ${t.shell.status}.`;
   const active = isCurrent(pathname, SYSTEM.etat.href);
   return (

@@ -134,8 +134,10 @@ def test_cloud_client_cannot_exist_without_a_redactor() -> None:
     config = ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"})
     with pytest.raises(CloudRedactionRequired):
         LLMClient(config)
-    with pytest.raises(CloudRedactionRequired):
-        LLMRouter({**LOCAL_ENV, "MISTRAL_API_KEY": "k"}).set_active("mistral")
+    router = LLMRouter({**LOCAL_ENV, "MISTRAL_API_KEY": "k"})
+    # the router's cloud client has its PII masker (TT.1, test_llm_masking.py): Mistral can be chosen
+    assert router.refusal("mistral") is None
+    assert router.client("mistral")._masker is not None
 
 
 async def test_cloud_client_sends_only_redacted_text() -> None:
@@ -252,7 +254,7 @@ async def test_recorded_call_replays_without_any_model(tmp_path: Path) -> None:
     )
     await router.structured(Verdict, MESSAGES)
 
-    router.set_active("replay")
+    router.set_replay(True)
     replayed = await router.structured(Verdict, MESSAGES)
 
     assert replayed.value.kind == "feature_request"
@@ -273,16 +275,13 @@ def test_replay_key_ignores_provider_but_not_content() -> None:
 def test_unknown_provider_is_refused() -> None:
     with pytest.raises(ValueError, match="LLM_PROVIDER"):
         LLMRouter({**LOCAL_ENV, "LLM_PROVIDER": "openai"})
-    with pytest.raises(ValueError, match="unknown provider"):
-        LLMRouter(LOCAL_ENV).set_active("claude")
 
 
-def test_a_cloud_provider_cannot_be_the_startup_choice_without_redaction() -> None:
+def test_a_cloud_provider_can_be_the_startup_choice_with_its_masker() -> None:
     env = {**LOCAL_ENV, "LLM_PROVIDER": "mistral", "MISTRAL_API_KEY": "test-key"}
-    with pytest.raises(CloudRedactionRequired, match="LLM_PROVIDER"):
-        LLMRouter(env)
+    assert LLMRouter(env).active == "mistral"
     router = LLMRouter(LOCAL_ENV)
-    assert (router.locked("mistral"), router.locked("local")) == (True, False)
+    assert (router.locked("mistral"), router.locked("local")) == (False, False)
 
 
 # ── health ───────────────────────────────────────────────────────────────────────
@@ -328,7 +327,7 @@ async def test_health_reports_auth_errors_and_missing_config() -> None:
 # ── endpoints ────────────────────────────────────────────────────────────────────
 
 
-def test_endpoints_report_health_and_switch_provider(tmp_path: Path) -> None:
+def test_endpoints_report_health_and_switch_replay(tmp_path: Path) -> None:
     router = LLMRouter(
         {**LOCAL_ENV, "LLM_REPLAY_DIR": str(tmp_path)},
         transport=transport(models_response("google/gemma-4-26b-a4b-qat")),
@@ -337,23 +336,27 @@ def test_endpoints_report_health_and_switch_provider(tmp_path: Path) -> None:
     try:
         client = TestClient(app)
         health = client.get("/health/llm").json()
-        switched = client.put("/llm/active", json={"provider": "replay"})
-        cloud = client.put("/llm/active", json={"provider": "mistral"})
-        unknown = client.put("/llm/active", json={"provider": "claude"})
+        on = client.put("/llm/replay", json={"on": True})
+        off = client.put("/llm/replay", json={"on": False})
+        gone = client.put("/llm/active", json={"provider": "mistral"})  # ADR-062: no global model any more
     finally:
         app.dependency_overrides.clear()
 
-    assert health["active"] == "local"
+    assert (health["active"], health["default"], health["chat_default"]) == ("local", "local", "local")
     assert {p["provider"]: p["status"] for p in health["providers"]} == {
         "local": "ok",
         "mistral": "misconfigured",
     }
-    # the cloud provider is refused until PII redaction (TT.1): health says so, so Réglages never shows it
-    # as usable even when its API answers
-    assert {p["provider"]: p["locked"] for p in health["providers"]} == {"local": False, "mistral": True}
-    assert switched.json() == {"active": "replay"}
-    assert cloud.status_code == 409
-    assert unknown.status_code == 422
+    # since TT.1 the cloud client masks PII: no provider is locked; without its key Mistral cannot be chosen
+    assert {p["provider"]: p["locked"] for p in health["providers"]} == {"local": False, "mistral": False}
+    assert {p["provider"]: p["refusal"] is None for p in health["providers"]} == {
+        "local": True,
+        "mistral": False,
+    }
+    assert health["replay"]["on"] is False
+    assert on.json() == {"replay": True, "active": "replay"}
+    assert off.json() == {"replay": False, "active": "local"}
+    assert gone.status_code in (404, 405)
 
 
 def test_mistral_model_is_built_with_the_same_guards() -> None:

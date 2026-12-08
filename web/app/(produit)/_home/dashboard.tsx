@@ -8,8 +8,9 @@ import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { useChatModel } from "@/lib/chat-model";
 import { BRAND } from "@/lib/brand";
-import { modelFamily } from "@/lib/health";
+import { chatModel, modelFamily } from "@/lib/health";
 import { DASHBOARD_LINKS } from "@/lib/dashboard";
 import { homeApi, type LastRuns } from "@/lib/home";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -184,8 +185,9 @@ function Tile({
 function ReneLine({ runs, locale, t }: { runs: LastRuns | undefined; locale: Locale; t: Dictionary }) {
   const d = t.dashboard.rene;
   const llm = useQuery({ queryKey: ["health", "llm"], queryFn: api.llmHealth, refetchInterval: 30_000 });
-  const provider = llm.data?.providers.find((p) => p.provider === llm.data?.active);
-  const model = provider ? modelFamily(provider.model) : null;
+  const choice = useChatModel();
+  const answering = llm.data ? chatModel(llm.data, choice) : null;
+  const model = answering ? modelFamily(answering) : null;
   // The date and the minute: a run's seconds tell the PO nothing.
   const at = (iso: string) => [formatDate(iso, locale), formatTime(iso, locale)].filter(Boolean).join(" · ");
   if (!runs) return <Skeleton className="h-4 w-2/3" />;
@@ -211,7 +213,7 @@ function ReneLine({ runs, locale, t }: { runs: LastRuns | undefined; locale: Loc
       {model && (
         <>
           <span aria-hidden>·</span>
-          <span title={provider?.model}>{d.model(model)}</span>
+          <span title={answering ?? undefined}>{d.model(model)}</span>
         </>
       )}
     </p>

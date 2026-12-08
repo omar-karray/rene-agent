@@ -50,13 +50,21 @@ export type RunSummary = {
  * Steps that work through a list of items, with where their total comes from: an earlier node's `counts`. `done`
  * counts items from a node's `counts` too, summed over its runs; without it, the step's model calls count, capped at
  * the total (one call per item, two when an answer is retried: the count may reach the total a little early, the ✓
- * is the truth). Mirrors api/app/graphs/analyze.py and prioritize.py (`select_evidence` → `shown`, `score_rice`
- * → `scores`: every scored request gets a MoSCoW proposal and, once ranked, a rationale).
+ * is the truth). Mirrors api/app/analysis/graphs/read_feedback.py, ground_needs.py (needs, counted where the loop starts
+ * again: `retrieve_sections`), plan_requests.py (`group_new_needs` → `clusters`: one call per group), group_themes.py
+ * (`group_new_themes` → `new_themes`: one call per new theme) and prioritize.py
+ * (`select_evidence` → `shown`, `score_rice` → `scores`: every scored request gets a MoSCoW proposal and, once ranked, a
+ * rationale).
  */
 type Count = readonly [node: string, key: string];
 type ItemSpec = { total: Count; done?: Count };
 export const ITEM_STEPS: Record<string, Record<string, ItemSpec>> = {
-  analyze: { read_feedback: { total: ["load_unread_feedback", "pending"], done: ["embed_feedback", "extracted"] } },
+  analyze: {
+    read_feedback: { total: ["load_unread_feedback", "pending"], done: ["save_readings", "extracted"] },
+    retrieve_sections: { total: ["load_ungrounded_needs", "ungrounded"], done: ["save_groundings", "grounded"] },
+    write_requests: { total: ["group_new_needs", "clusters"] },
+    name_themes: { total: ["group_new_themes", "new_themes"] },
+  },
   prioritize: {
     assess_impact: { total: ["select_evidence", "shown"] },
     propose_moscow: { total: ["score_rice", "scores"] },
@@ -66,7 +74,9 @@ export const ITEM_STEPS: Record<string, Record<string, ItemSpec>> = {
 
 /**
  * The PO's steps of the two runs the Analyse page follows (TT.8, TS.4), over the graphs' nodes: ingest (api/app/graphs/
- * ingest.py, no model) and analyze (api/app/graphs/analyze.py). `read` holds `read_feedback`, so it shows « 7/12 ».
+ * ingest.py, no model) and analyze (api/app/analysis/graphs/pipeline.py), in the run's order: read, check each need
+ * against the product's documentation (ADR-059), write the requests, match them to the backlog, group them into themes.
+ * `read` holds `read_feedback`, so it shows « 7/12 ».
  */
 export const INGEST_STEPS = [
   {
@@ -85,10 +95,14 @@ export const INGEST_STEPS = [
   },
 ] as const;
 export const ANALYZE_STEPS = [
-  { id: "read", nodes: ["load_unread_feedback", "read_feedback", "embed_feedback"] },
-  { id: "themes", nodes: ["assign_to_themes", "group_new_themes", "name_themes", "save_themes"] },
-  { id: "match", nodes: ["plan_requests", "match_to_backlog"] },
-  { id: "write", nodes: ["write_requests", "save_requests"] },
+  { id: "read", nodes: ["load_unread_feedback", "read_feedback", "check_readings", "embed_needs", "save_readings"] },
+  { id: "ground", nodes: ["load_ungrounded_needs", "retrieve_sections", "judge_needs", "save_groundings"] },
+  { id: "write", nodes: ["load_open_needs", "attach_to_requests", "group_new_needs", "write_requests"] },
+  { id: "match", nodes: ["match_to_backlog", "save_requests"] },
+  {
+    id: "themes",
+    nodes: ["load_unthemed_requests", "assign_to_themes", "group_new_themes", "name_themes", "save_themes"],
+  },
 ] as const;
 export type AnalyzeStep = (typeof ANALYZE_STEPS)[number]["id"];
 

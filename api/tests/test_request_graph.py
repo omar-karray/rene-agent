@@ -24,6 +24,7 @@ from tests.test_analyze_graph import (
     NOW,
     TEAMS,
     TWO_NAMES,
+    DownEmbedder,
     FakeBacklog,
     MemoryStore,
     Row,
@@ -303,6 +304,17 @@ async def test_an_unreachable_backlog_saves_requests_unchecked_and_the_next_run_
     assert again.matched == 1 and again.requests == []
     assert "Titre : Export PDF du Gantt complet" in contents(model.match_calls)  # its saved title is judged
     assert len(model.write_calls) == 1
+
+
+async def test_the_model_server_off_while_matching_saves_requests_unchecked() -> None:
+    store = MemoryStore.of(*GANTT)
+    model = ScriptedModel(names=list(TWO_NAMES), verdicts=[verdict(1)])
+    embedder = DownEmbedder(works_for=2)  # the feedback's text and need, then the backlog titles refused
+    report = await run_analyze(replace(context(store, model, backlog=FakeBacklog([PDF])), embedder=embedder))
+
+    assert report.backlog_error == "embeddings: the model server is unreachable (ConnectError)"
+    assert [r.match for r in store.requests] == [None]  # unchecked: the next run checks it
+    assert model.match_calls == []
 
 
 async def test_a_provider_lost_while_matching_saves_nothing_and_the_next_run_starts_over() -> None:

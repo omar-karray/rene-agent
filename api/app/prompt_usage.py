@@ -1,7 +1,7 @@
 """Where each prompt file is used (TC.8): declared once, read by the console's Prompts page and its call log.
 
 One entry per file of `app/prompts/`, built from the modules' own constants: the prompt by the `Prompt` object
-its node module loaded (`analyze_extract.PROMPT`), the graph by its compiled graph (`analyze.GRAPH.name`),
+its node module loaded (`reading.read.PROMPT`), the graph by its compiled graph (`pipeline.GRAPH.name`),
 the answer's schema by its Pydantic class. A rename breaks the import, not the page. What constants cannot
 hold is checked by `tests/test_prompt_usage.py`: every file is declared and every name has a file, every node
 is a node of its compiled graph, a node sends one prompt's instructions, every versioned file has its header,
@@ -31,24 +31,31 @@ from typing import Any, Literal
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
 
+from app.analysis.graphs import pipeline as analysis
+from app.analysis.grounding import judge as analysis_judge
+from app.analysis.grounding.schema import GroundingAnswer
+from app.analysis.reading import read as analysis_read
+from app.analysis.reading.schema import FeedbackReading
+from app.analysis.requests import write as analysis_write
+from app.analysis.requests.model import RequestPlan
+from app.analysis.themes import name as analysis_name
+from app.analysis.themes.model import ThemeName
 from app.core.llm import RETRY_PROMPT_FILE
 from app.core.prompts import PROMPTS_DIR, Prompt, load_prompt, placeholders
 from app.graphs import (
-    analyze,
-    analyze_extract,
-    analyze_themes,
     assistant,
     prioritize,
     prioritize_assess,
     prioritize_explain,
     prioritize_moscow,
     request_match,
-    request_write,
     stories,
     stories_critic,
     stories_draft,
     stories_estimate,
 )
+from app.questiongen import graph as questiongen
+from app.questiongen import writer as questiongen_writer
 from app.seedgen import graph as seedgen
 from app.seedgen import writers as seedgen_writers
 
@@ -88,32 +95,41 @@ def _node(
 # In pipeline order: the console lists them as declared.
 USAGES: tuple[Usage, ...] = (
     _node(
-        analyze.GRAPH,
+        analysis.GRAPH,
         "read_feedback",
-        analyze_extract.PROMPT,
-        analyze_extract.InsightBatch,
-        "One analysis per feedback block; the list is sized to the blocks of the call (`batch_schema`).",
+        analysis_read.PROMPT,
+        FeedbackReading,
+        "One feedback's needs (each with its verbatim quotes and module), or its nature when it has none.",
     ),
     _node(
-        analyze.GRAPH,
-        "name_themes",
-        analyze_themes.PROMPT,
-        analyze_themes.ThemeName,
-        "A label, a summary and the user problem for one group of feedback formed by code.",
+        analysis.GRAPH,
+        "judge_needs",
+        analysis_judge.PROMPT,
+        GroundingAnswer,
+        "Each need of one feedback judged against the wiki sections code retrieved for it: a resolution, the "
+        "sections cited, one sentence of reason; code decides the kind.",
     ),
     _node(
-        analyze.GRAPH,
+        analysis.GRAPH,
+        "write_requests",
+        analysis_write.PROMPT,
+        RequestPlan,
+        "1 to 4 requests for one group of needs, each with the buckets it covers; code checks the partition.",
+    ),
+    _node(
+        analysis.GRAPH,
         "match_to_backlog",
         request_match.PROMPT,
         request_match.MatchVerdict,
-        "How each shortlisted work item relates to the need; code decides the match.",
+        "How each shortlisted work item relates to the request; code decides the match.",
     ),
     _node(
-        analyze.GRAPH,
-        "write_requests",
-        request_write.PROMPT,
-        request_write.RequestText,
-        "The title and description of a new request, feature or bug.",
+        analysis.GRAPH,
+        "name_themes",
+        analysis_name.PROMPT,
+        ThemeName,
+        "A label, a summary and 1 to 4 user problems for one group of requests formed by code; code "
+        "refuses a label that reads like another theme's.",
     ),
     _node(
         prioritize.GRAPH,
@@ -181,6 +197,14 @@ USAGES: tuple[Usage, ...] = (
     ),
     _node(
         assistant.GRAPH,
+        "agent",
+        assistant.NUDGE_SIX,
+        None,
+        "The same reminder when the six general tools are bound (ASSISTANT_TOOLS=six, ADR-068).",
+        sent_as="message",
+    ),
+    _node(
+        assistant.GRAPH,
         "answer",
         assistant.ANSWER,
         assistant.Answer,
@@ -200,6 +224,21 @@ USAGES: tuple[Usage, ...] = (
         seedgen_writers.DRAFT_PROMPT,
         seedgen_writers.DraftAnswer,
         "One fictional feedback item for a slot fixed by code: text, subject, the need, the backlog item.",
+    ),
+    # René's question sets: questions to evaluate the chat, objects and expected facts picked by code.
+    _node(
+        questiongen.GRAPH,
+        "write_questions",
+        questiongen_writer.PROMPT,
+        questiongen_writer.QuestionDraft,
+        "One question a PO would ask René about an object code picked, its markers kept; code checks it.",
+    ),
+    _node(
+        questiongen.GRAPH,
+        "name_set",
+        questiongen_writer.TITLE_PROMPT,
+        questiongen_writer.SetTitle,
+        "The set's short title, from its questions as written and the PO's instruction; code checks it.",
     ),
     Usage(
         RETRY_PROMPT_FILE.stem,
@@ -297,18 +336,61 @@ class SlotSource:
 
 USER_SLOTS: Mapping[str, SlotSource] = {
     "retours": SlotSource("customer feedback, one block each", True, "retour_client"),
-    "besoin": SlotSource("the need: theme, summary, user problem, customer quotes", True, "besoin"),
+    "besoin": SlotSource(
+        "the need(s): René's statements in buckets, or a request's title and description, customer quotes",
+        True,
+        "besoin",
+    ),
+    "besoins": SlotSource(
+        "one feedback's needs: René's statements written from customer text, the customer's quotes",
+        True,
+        "besoin",
+    ),
+    "demandes": SlotSource(
+        "the requests of one group: titles and descriptions written from customer words, customer quotes",
+        True,
+        "demande",
+    ),
+    "documentation": SlotSource(
+        "the Cadenza wiki's sections code retrieved for the needs: published product documentation",
+        False,
+        "documentation",
+    ),
     "candidat": SlotSource(
         "the request scored: title and description written from feedback", True, "candidat"
     ),
-    "faits": SlotSource("facts computed by code, quoting request titles and justifications", True, "faits"),
+    "faits": SlotSource(
+        "facts computed by code (a question set's title: also its questions as written), quoting request "
+        "titles and justifications",
+        True,
+        "faits",
+    ),
     "tickets": SlotSource("backlog work items: text anyone with Plane access wrote", True, "ticket"),
     "story": SlotSource("the drafted story: model text written from customer words", True),
     "critique": SlotSource("the INVEST critic's fixes: model text about the story", True),
     "donnees": SlotSource("the tools' results, customer quotes included", True, "donnees_outil"),
     "question": SlotSource("the PO's own message", False),
+    # René's volatile blocks, at the end of the PO's message (ADR-061: the prompt cache)
+    "contexte": SlotSource(
+        "the PO's page, their selection checked against the database, the stories' status: written by code",
+        False,
+        "contexte_ecran",
+    ),
+    "focus": SlotSource(
+        "what the PO and René are talking about, kept by code: keys, and labels and facts read from the "
+        "tools' data (request titles and theme labels are model text written from customer words), defused",
+        True,
+        "focus",
+    ),
+    "activite": SlotSource(
+        "what happened since the PO's last message (ADR-064): lines code wrote from the activity feed, with "
+        "counts, keys and code identifiers only, never customer text",
+        False,
+        "activite",
+    ),
     "error": SlotSource("the validation error, written by code about the model's answer", False),
     "corrections": SlotSource("the generator's checks on its own previous draft, written by code", False),
+    "consigne": SlotSource("the PO's own instruction to a generator, bounded by code, or « aucune »", False),
 }
 
 

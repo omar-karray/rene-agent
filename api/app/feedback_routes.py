@@ -3,11 +3,16 @@
 - `GET /feedback/{id}`: the feedback as the PO needs it to judge it: the customer's whole text (capped),
   what extraction read in it (kind, urgency, sentiment, key quote, language, the `suspicious_instruction`
   flag), the account it comes from (name, segment, plan, ARR = 12 x MRR, computed here), whether Cadenza
-  staff relayed it (TT.3), its themes and its request, and where it came from (the channel's
+  staff relayed it (TT.3), its themes and its requests (one per need it has placed: a list), and where it
+  came from (the channel's
   reference and, once the shape is checked on the running instance, a link: `app/core/links.py`). Also the
   needs extraction wrote (`needs`, as the model worded them), whether it was analysed, and which `analyze`
   run extracted it (`generated_by`, the « IA » chip): a row keeps only its `processed_at`, so the run is
-  found by time, `provenance.extraction_provenance`, and left unnamed when time cannot tell.
+  found by time, `provenance.extraction_provenance`, and left unnamed when time cannot tell. Since analysis
+  v2, `reading` holds its needs one by one (`analysis/views.ReadingView`): each one's kind, statement,
+  quotes, module and request, what grounding found (`resolution`: exists, known_limit, shipped, defect, new;
+  null until grounded), the wiki sections the verdict cites (`cited`, knowledge section ids) and its reason;
+  `mixed` when open needs of both kinds. Null for a feedback read before v2 (no need row).
 - `GET /feedback?theme=&ids=`: light rows, newest first: a theme's members (« Voir les N retours ») or the
   ids an evidence list cites (at most 50). One filter at least: the list is always bounded by what the PO
   opened.
@@ -26,13 +31,16 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.analysis.views import NeedView, ReadingView
 from app.catalog_routes import RequestKind, Rules, excerpt
+from app.changes.shown import request_title, theme_label
 from app.core.links import source_url
 from app.core.settings import Settings, get_settings
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.scoring import SentimentClass, sentiment_class
 from app.domain.vocabulary import Channel, FeedbackKind, Segment
+from app.need_reader import need_views
 from app.provenance import GeneratedBy, RunRow, extraction_provenance, select_runs
 
 router = APIRouter(tags=["feedback"])
@@ -100,6 +108,10 @@ class FeedbackReader(Protocol):
 
     async def requests_of(self, feedback_id: int) -> list[RequestLink]: ...
 
+    async def needs_of(self, feedback_id: int) -> list[NeedView]:
+        """Its needs (analysis v2), in reading order; empty when read before v2 or not read."""
+        ...
+
     async def channel_counts(self) -> dict[Channel, int]:
         """Every feedback stored, per channel (Insights' summary)."""
         ...
@@ -165,6 +177,7 @@ class FeedbackDetail(BaseModel):
     needs: list[str]  # the needs extraction read in it, as the model wrote them; [] when not analysed
     analysed: bool  # extraction has read it
     generated_by: GeneratedBy | None  # the run that extracted it; None: not analysed, or not knowable
+    reading: ReadingView | None = None  # its needs one by one, grounded (v2); None: no need row
 
 
 # ── Assembly (pure) ─────────────────────────────────────────────────────────────────────────────────
@@ -208,7 +221,10 @@ def detail_view(
     neutral_band: float,
     settings: Settings,
     extracted_by: GeneratedBy | None = None,
+    needs: Sequence[NeedView] = (),
 ) -> FeedbackDetail:
+    """The sheet's view. A flagged feedback keeps its needs: the PO sees what René read in it (the text is
+    shown whole too); only models never read its words."""
     truncated = len(row.text) > TEXT_CHARS
     return FeedbackDetail(
         id=row.id,
@@ -230,6 +246,7 @@ def detail_view(
         needs=list(row.needs or []),
         analysed=row.processed_at is not None,
         generated_by=extracted_by,
+        reading=ReadingView.of(list(needs)) if needs else None,
     )
 
 
@@ -324,7 +341,7 @@ class SqlFeedbackReader:
 
     async def themes_of(self, feedback_id: int) -> list[ThemeLink]:
         query = (
-            select(Theme.id, Theme.label)
+            select(Theme.id, theme_label())
             .join(feedback_theme, feedback_theme.c.theme_id == Theme.id)
             .where(feedback_theme.c.feedback_id == feedback_id)
         )
@@ -333,15 +350,19 @@ class SqlFeedbackReader:
 
     async def requests_of(self, feedback_id: int) -> list[RequestLink]:
         query = (
-            select(CustomerRequest.id, CustomerRequest.title, CustomerRequest.kind)
+            select(CustomerRequest.id, request_title(), CustomerRequest.kind)
             .join(Evidence, Evidence.request_id == CustomerRequest.id)
             .where(Evidence.feedback_id == feedback_id)
         )
         async with self._sessions() as session:
-            rows = (await session.execute(query)).tuples()
+            rows = (await session.execute(query.order_by(CustomerRequest.id))).tuples()
             return [
                 RequestLink.model_validate({"id": i, "title": title, "kind": kind}) for i, title, kind in rows
             ]
+
+    async def needs_of(self, feedback_id: int) -> list[NeedView]:
+        async with self._sessions() as session:
+            return await need_views(session, feedback_ids=[feedback_id])
 
     async def channel_counts(self) -> dict[Channel, int]:
         query = select(Feedback.channel, func.count()).group_by(Feedback.channel)
@@ -386,7 +407,8 @@ async def get_feedback(
     row = rows[0]
     themes = await reader.themes_of(feedback_id)
     requests = await reader.requests_of(feedback_id)
+    needs = await reader.needs_of(feedback_id)
     extracted_by = None
     if row.processed_at is not None:
         extracted_by = extraction_provenance(row.processed_at, await reader.analyze_runs(), settings.demo_now)
-    return detail_view(row, themes, requests, rules.confidence.neutral_band, settings, extracted_by)
+    return detail_view(row, themes, requests, rules.confidence.neutral_band, settings, extracted_by, needs)

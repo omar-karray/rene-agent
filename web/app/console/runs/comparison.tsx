@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { api, runHref, type Change, type GraphComparison, type Move } from "../_lib/api";
+import { formatKey } from "@/lib/keys";
 
 /**
  * « Compared with the previous run » (TC.9): for Analysis and Prioritize, the latest run against the one before, from
@@ -94,13 +95,13 @@ function GraphBlock({ shown }: { shown: GraphComparison }) {
         {latest && (
           <span className="text-xs text-muted-foreground">
             <Link href={runHref(latest.id)} className="font-mono hover:text-foreground hover:underline">
-              #{latest.id}
+              {formatKey("run", latest.id)}
             </Link>
             {previous && (
               <>
                 {" against "}
                 <Link href={runHref(previous.id)} className="font-mono hover:text-foreground hover:underline">
-                  #{previous.id}
+                  {formatKey("run", previous.id)}
                 </Link>
               </>
             )}
@@ -111,7 +112,7 @@ function GraphBlock({ shown }: { shown: GraphComparison }) {
       {shown.state === "first" && <p className="text-xs text-muted-foreground">One run only: nothing to compare yet.</p>}
       {shown.state === "no_summary" && (
         <p className="text-xs text-muted-foreground">
-          No summary for run {shown.without_summary.map((id) => `#${id}`).join(" and ")} (older than this view, failed, or
+          No summary for {shown.without_summary.map((id) => formatKey("run", id)).join(" and ")} (older than this view, failed, or
           stopped before ranking): nothing to compare.
         </p>
       )}

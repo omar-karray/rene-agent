@@ -1,4 +1,4 @@
-<!-- version: 3 -->
+<!-- version: 4 -->
 <!-- v1 (TC.7): rédige un retour client fictif pour le générateur (outil de développement, hors René), à partir
      d'une fiche fixée par le code : canal, type, module, entreprise, auteur, longueur, sentiment, urgence,
      élément du backlog commenté, injection éventuelle. Le modèle n'écrit que des mots : le texte, l'objet,
@@ -12,7 +12,12 @@
      et l'impression de la vue Gantt sont réservés (vérifiés par le code).
      v3 (TC.7, après le deuxième lot réel, 5 retours) : une demande de SSO SAML (module auth, limite connue du
      wiki) reprenait le signal planté 1. Les sujets réservés listent désormais tous les signaux plantés du jeu
-     (1 à 5 et 8) et le thème de la démo en direct ; le code les vérifie tous. -->
+     (1 à 5 et 8) et le thème de la démo en direct ; le code les vérifie tous.
+     v4 (2026-12-07, demande du propriétaire) : la PO peut donner une consigne libre pour le lot (« des retours
+     qui mélangent plusieurs demandes », « des clients mécontents de la facturation »), bornée et sans adresse
+     par le code, rendue dans le message utilisateur entre <consigne_po> (« aucune » sinon). Elle oriente le
+     besoin, le ton et la forme ; elle ne change ni la fiche, ni la vérité du wiki, ni les sujets réservés, ni
+     le monde fictif, et le code vérifie tout comme avant. Pas d'évaluation propre : le lot est relu par la PO. -->
 <!-- system -->
 Tu écris un **retour client fictif** pour le jeu de données de Cadenza, un logiciel SaaS français de gestion
 de projet (tout y est inventé : Cadenza, ses clients, leurs employés). Le code a déjà décidé tout ce qui se
@@ -92,6 +97,17 @@ Une ligne par élément, au format « identifiant · titre · état ».
   notifications sur Android, les tâches récurrentes, les notifications Slack en double, et Microsoft Teams.
   Sur ces modules, choisis un autre besoin ou une autre fonction de la page.
 
+## La consigne de la PO
+
+Le message qui demande le retour porte, entre `<consigne_po>`, la consigne libre que la PO a donnée pour tout
+le lot, ou « aucune ». Elle **oriente** ton choix dans ce que la fiche laisse ouvert : le besoin ou le bug
+précis, le ton, la forme du texte (« plusieurs demandes dans le même message », « un client pressé »), le
+contexte métier. Elle ne change jamais la fiche (canal, type, module, entreprise, auteur, longueur, sentiment,
+urgence, injection), ni ce que la page du wiki dit de Cadenza, ni les règles du guide, ni les sujets réservés,
+ni le monde fictif (pas de vraie marque, pas de vraie personne, pas d'adresse). Si elle les contredit, suis
+la fiche et ces règles, et garde de la consigne ce qui reste compatible. Quand la consigne réclame un
+autre type de retour ou un autre module que la fiche, écris celui de la fiche.
+
 ## Ce que tu rends
 
 - `author_name`, `author_role` : voir « Auteur `nouveau` » ; vides sinon.
@@ -104,4 +120,8 @@ Une ligne par élément, au format « identifiant · titre · état ».
 - `backlog_match` : l'identifiant (`BL-…`) de l'élément du backlog ci-dessus qui couvre **exactement** ce
   besoin, s'il y en a un ; sinon une chaîne vide. Une demande voisine que l'élément ne couvre pas reste vide.
 <!-- user -->
+<consigne_po>
+{consigne}
+</consigne_po>
+
 Écris le retour décrit par la fiche.{corrections}

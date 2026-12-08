@@ -10,7 +10,9 @@ Allowed pieces, checked one by one when a prompt is rendered (`render`, `join`):
 - a piece of a canon file (`canon.CANON_FILES`: the world YAML, the wiki, the writing guide), verbatim;
 - a short token without spaces (an id, an enum value, a number, a date): it cannot carry a sentence;
 - this run's own text (`remember`): what the cloud model answered in this run (fictional by construction,
-  since it only ever saw the canon) and the check messages code wrote about it.
+  since it only ever saw the canon) and the check messages code wrote about it;
+- the PO's instruction for the batch (`instruct`): their own sentence, typed in the console, which the
+  settings already refused when it held an e-mail address, a URL or a phone number (`core/instruction.py`).
 
 Anything else, a feedback text from the database or the frozen dataset for instance, raises `CanonViolation`
 before a byte leaves the machine. The guard is per run: what one run remembers is gone with it.
@@ -24,13 +26,11 @@ import re
 from collections.abc import Iterable
 from typing import Literal
 
+from app.core.instruction import EMAIL, PHONE
 from app.core.prompts import Prompt
 
 PROMPT_PREFIX = "seedgen_"  # the only prompt files the guard renders
 TOKEN = re.compile(r"[\w.:+/\u2013-]{1,40}")  # no space: an id, a number, a date, an enum value
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-# French numbers (01 23 45 67 89, +33 1 23 45 67 89, 01.23.45.67.89) and any +country number.
-PHONE = re.compile(r"(?<![\w+])(?:\+\d{2,3}[\s.-]?\d(?:[\s.-]?\d{2}){4}|0\d(?:[\s.-]?\d{2}){4})(?!\w)")
 EMAIL_MASK = "[e-mail]"
 PHONE_MASK = "[téléphone]"
 
@@ -80,6 +80,11 @@ class CanonGuard:
         """This run's own text (the model's answer, a check message): allowed in the run's later prompts."""
         self._known.add(value.strip())
         return value
+
+    def instruct(self, instruction: str) -> str:
+        """The PO's instruction for the batch: allowed in this run's prompts, delimited there (`writers`)."""
+        self._known.add(instruction.strip())
+        return instruction
 
     def render(self, prompt: Prompt, part: Literal["system", "user"], **values: str) -> str:
         """A part of a seedgen prompt with its slots filled by allowed pieces: the only text `__call__` lets

@@ -1,6 +1,11 @@
-"""LLM provider endpoints: provider health, the runtime switch (Réglages), and the console playground."""
+"""LLM provider endpoints: provider health, the replay switch (the demo fallback), and the console playground.
+
+Which provider a graph uses is chosen per graph in the console (`console_models.py`, ADR-062); the PO's choice
+for the chat travels with each message (`assistant_routes.py`). The one switch left here is replay: global, it
+overrides every graph."""
 
 import json
+import logging
 import time
 from collections.abc import AsyncIterator
 from functools import lru_cache
@@ -11,41 +16,60 @@ from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, model_validator
 
-from app.core.llm import CloudRedactionRequired, LLMError, LLMRouter, ModelProvider, ProviderName
+from app.activity.log import ActivityLog, get_activity_log, record_quietly
+from app.core.llm import LLMError, LLMRouter, ModelChoice, ModelProvider
+from app.domain.activity import NewEvent
+from app.model_assignments import live_router
 
 router = APIRouter(tags=["llm"])
+log = logging.getLogger(__name__)
 
 # Bounds that keep one playground request proportionate for the shared Mac mini.
 MAX_TURNS = 40
 MAX_TURN_CHARS = 8000
+CHAT_GRAPH = "assistant"  # René's chat: its console default is what the app shows until the PO chooses
 
 
 @lru_cache
 def get_llm_router() -> LLMRouter:
-    """One router per process: the active provider is process state, switched at runtime (no restart)."""
-    return LLMRouter()
+    """One router per process: its clients (one gate per provider) and the replay switch are process state."""
+    return live_router()
 
 
 Router = Annotated[LLMRouter, Depends(get_llm_router)]
 
 
-class ActiveProvider(BaseModel):
-    provider: ProviderName
+class ReplaySwitch(BaseModel):
+    on: bool
 
 
 @router.get("/health/llm")
 async def llm_health(llm: Router) -> dict[str, Any]:
-    """Reachability of each provider (`GET /models`, no customer text), the active one, replay recordings."""
-    return await llm.health()
-
-
-@router.put("/llm/active")
-async def set_active_provider(body: ActiveProvider, llm: Router) -> dict[str, str]:
+    """Reachability of each provider (`GET /models`, no customer text), its default and allowed models, and
+    whether it can be chosen; the environment default, the replay switch, and `chat_default` /
+    `chat_default_model`: the chat's provider and model until the PO chooses (the console's choice for
+    `assistant`, else the default)."""
     try:
-        llm.set_active(body.provider)
-    except CloudRedactionRequired as e:
-        raise HTTPException(status_code=409, detail=str(e)) from e
-    return {"active": llm.active}
+        chat = await llm.console_choice(CHAT_GRAPH)
+    except Exception:  # the database is down: the providers' health still answers (the checks say why)
+        log.warning("health/llm: the console's model choices could not be read", exc_info=True)
+        chat = ModelChoice(llm.default, llm.configs[llm.default].model)
+    return {**await llm.health(), "chat_default": chat.provider, "chat_default_model": chat.model}
+
+
+@router.put("/llm/replay")
+async def set_replay(
+    body: ReplaySwitch, llm: Router, activity: Annotated[ActivityLog, Depends(get_activity_log)]
+) -> dict[str, Any]:
+    """The demo fallback (Réglages, the console): on, every graph answers from recordings; a run already
+    started keeps its provider. Recorded as `settings.changed` when it really switches; quietly: the switch is
+    the demo's way out when something is down, the database included (ADR-064)."""
+    switched = body.on != llm.replaying
+    llm.set_replay(body.on)
+    if switched:
+        event = NewEvent("settings.changed", "po", data={"setting": "replay", "on": body.on})
+        await record_quietly(activity, event)
+    return {"replay": llm.replaying, "active": llm.active}
 
 
 # ── Playground (TC.2): talk to the active model from the developer console ──────────────────────────

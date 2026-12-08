@@ -3,9 +3,10 @@
 
 The console has no test runner of its own, so the guard sits here, where the graphs are: the JSON the console
 imports is read as is (one source, no generated copy) and compared with each compiled graph as LangGraph
-describes it (`get_graph()`): the same steps, the same edges with the same conditional flag (LangGraph's
-`__start__` edges are not drawn), and the model steps marked as such (the nodes that send a prompt,
-`prompt_usage.USAGES`). The knowledge index is not a LangGraph graph: its steps are
+describes it, its stages open (`graphs/drawing.py`: the `analyze` run's reading stage is drawn as its own
+steps, the names the live trace gives): the same steps, the same edges with the same conditional flag
+(LangGraph's `__start__` edges are not drawn), and the model steps marked as such (the nodes that send a
+prompt, `prompt_usage.USAGES`). The knowledge index is not a LangGraph graph: its steps are
 `console_knowledge.NODES`, run in a line."""
 
 import json
@@ -17,7 +18,9 @@ import pytest
 from langgraph.graph.state import CompiledStateGraph
 
 from app import console_knowledge
-from app.graphs import analyze, ingest, prioritize
+from app.analysis.graphs import pipeline
+from app.graphs import ingest, prioritize
+from app.graphs.drawing import drawn
 from app.prompt_usage import USAGES
 
 LAYOUTS_FILE = Path(__file__).resolve().parents[2] / "web/app/console/runs/graph-layouts.json"
@@ -25,7 +28,7 @@ LAYOUTS: dict[str, Any] = json.loads(LAYOUTS_FILE.read_text())
 START, END = "__start__", "__end__"
 
 GRAPHS: dict[str, CompiledStateGraph[Any, Any, Any, Any]] = {
-    "analyze": analyze.GRAPH,
+    "analyze": pipeline.GRAPH,
     "prioritize": prioritize.GRAPH,
     "ingest": ingest.GRAPH,
 }
@@ -39,10 +42,8 @@ def graph_steps(name: str) -> tuple[list[str], set[Edge]]:
     if name == "knowledge":
         steps = list(console_knowledge.NODES)
         return steps, {(a, b, False) for a, b in pairwise(steps)} | {(steps[-1], END, False)}
-    drawable = GRAPHS[name].get_graph()
-    steps = [n for n in drawable.nodes if n not in (START, END)]
-    edges = {(e.source, e.target, e.conditional) for e in drawable.edges if e.source != START}
-    return steps, edges
+    steps, edges, _ = drawn(GRAPHS[name])
+    return steps, {e for e in edges if e[0] != START}
 
 
 def layout_edges(layout: dict[str, Any]) -> set[Edge]:

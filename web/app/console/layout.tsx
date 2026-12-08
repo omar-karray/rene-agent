@@ -20,10 +20,10 @@ export default function ConsoleLayout({ children }: LayoutProps<"/console">) {
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md backdrop-saturate-150 supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-6 lg:gap-7">
           <ConsoleMark />
-          <ConsoleNav className="hidden min-w-0 md:flex" />
+          <ConsoleNav className="hidden min-w-0 lg:flex" />
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <ThemeMenu locale="en" />
-            <ConsoleMenu className="ml-1 md:hidden" />
+            <ConsoleMenu className="ml-1 lg:hidden" />
           </div>
         </div>
       </header>

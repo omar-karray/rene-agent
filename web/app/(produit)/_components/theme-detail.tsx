@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import { useLocale } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -121,7 +122,7 @@ export function ThemeRequest({
               <li key={request.id} className="flex flex-col gap-2">
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                   <RequestTag t={t} />
-                  <span className="font-mono tabular-nums">{t.feedback.demande.number(request.id)}</span>
+                  <ObjectKey type="request" id={request.id} />
                   {two && <span>· {t.catalogue[request.kind]}</span>}
                 </p>
                 <PanelLink

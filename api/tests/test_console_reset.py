@@ -20,6 +20,8 @@ from app.console_reset import (
     EMBEDDING_COLUMNS,
     KEPT_ROWS,
     READING_COLUMNS,
+    READING_ROWS,
+    UNLINKED,
     LivePlaneItems,
     get_plane_items,
     get_reset_store,
@@ -28,7 +30,7 @@ from app.console_reset import (
 from app.console_seed import get_run_log
 from app.core.settings import Settings
 from app.db.models import Base, Feedback
-from app.domain.reset import CLEARED_ALWAYS, KEPT_ALWAYS, ResetPlan
+from app.domain.reset import CLEARED_ALWAYS, KEPT_ALWAYS, READING, ResetPlan
 from app.graph_runs import (
     GraphRunner,
     get_analysis_runner,
@@ -61,8 +63,19 @@ def table(target: type[Base] | Table) -> Table:
 
 
 def test_every_cleared_name_has_its_rows_in_the_plans_order() -> None:
-    assert tuple(DELETED) == tuple(n for n in CLEARED_ALWAYS if n != "plane work items")
+    assert tuple(DELETED) == tuple(n for n in CLEARED_ALWAYS if n not in ("plane work items", *UNLINKED))
     assert tuple(KEPT_ROWS) == KEPT_ALWAYS
+    assert set(READING_ROWS) == set(READING) - {"readings", "embeddings"}  # those two are feedback columns
+
+
+def test_grouping_unlinks_a_need_from_its_request_and_keeps_its_grounding() -> None:
+    """Analysis v2 (ADR-059): `resolution` and `grounding` are reading-side facts. Scope `grouping` only sets
+    `request_id` back to NULL; scope `reading` deletes the need rows, their grounding with them."""
+    assert {name: (c.table.name, c.key) for name, c in UNLINKED.items()} == {
+        "need links": ("feedback_need", "request_id")
+    }
+    assert table(READING_ROWS["needs"]).name == "feedback_need"
+    assert {"resolution", "grounding", "grounded_run_id"} <= set(table(READING_ROWS["needs"]).columns.keys())
 
 
 def test_the_deletion_order_never_breaks_a_foreign_key() -> None:
@@ -74,7 +87,8 @@ def test_the_deletion_order_never_breaks_a_foreign_key() -> None:
                 if fk.column.table.name != name or other.name == name:
                     continue
                 cleared_before = other.name in order[:position]
-                assert cleared_before or fk.ondelete == "CASCADE", f"{other.name} → {name}"
+                unlinked = any(c.table.name == other.name for c in UNLINKED.values())  # set to NULL before
+                assert cleared_before or unlinked or fk.ondelete == "CASCADE", f"{other.name} → {name}"
 
 
 def test_no_kept_table_points_at_a_cleared_one_without_a_cascade() -> None:

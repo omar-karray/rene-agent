@@ -1,0 +1,161 @@
+"""René's six general tools (René v2 P5, plan §5.2, ADR-068): `search`, one search over every corpus René
+reads, each through the search the classic set already runs, so the two sets find the same things:
+
+- `feedback`: by meaning (`search_feedback`, pgvector), with the size of the themes the hits belong to: the
+  hits are an excerpt, never a count (`extrait`);
+- `backlog`: the Plane snapshot by words (`find_backlog`, the ranking `search_backlog` uses);
+- `wiki`, `docs`: the knowledge base by meaning (`search_wiki`, `search_docs`), with their notes (English
+  fallback, the docs' public wording);
+- `request`, `theme`: by words, the score `search_backlog` ranks with (`word_score`: a word in the title
+  weighs more than one in the text), best first, then the largest. Both lists are small (dozens) and their
+  titles are René's own words: no embedding is needed to find « export » in them.
+
+Every row is an item (`assistant_items`). A filter the scope does not have is refused (French `ToolError`),
+as `list_items` does; `limit` is capped per scope at what the search it wraps allows.
+"""
+
+from collections.abc import Callable, Sequence
+from typing import Any, Literal
+
+from pydantic import Field, field_validator
+
+from app.catalog_routes import RequestRow, ThemeView
+from app.domain.vocabulary import Segment
+from app.graphs import assistant_backlog, assistant_knowledge, assistant_tools
+from app.graphs.assistant_backlog import StateGroup, find_backlog, word_score
+from app.graphs.assistant_base import CompactArgs, ThemeKey, ToolEnv, ToolError, ToolResult, merge_refs
+from app.graphs.assistant_items import items_refs, row_item
+from app.graphs.assistant_knowledge import SearchKnowledgeArgs, search_docs, search_wiki
+from app.graphs.assistant_lists import request_row
+from app.graphs.assistant_objects import theme_row
+from app.graphs.assistant_tools import SearchFeedbackArgs, search_feedback
+
+Scope = Literal["feedback", "request", "theme", "backlog", "wiki", "docs"]
+
+DEFAULT_LIMIT = 5
+LIMITS: dict[Scope, int] = {  # each scope's cap: the cap of the search it wraps
+    "feedback": assistant_tools.MAX_LIMIT,
+    "request": 8,
+    "theme": 8,
+    "backlog": assistant_backlog.MAX_ITEMS,
+    "wiki": assistant_knowledge.LIMIT,
+    "docs": assistant_knowledge.LIMIT,
+}
+SCOPE_FILTERS: dict[Scope, tuple[str, ...]] = {
+    "feedback": ("theme", "segment"),
+    "request": (),
+    "theme": (),
+    "backlog": ("state",),
+    "wiki": (),
+    "docs": (),
+}
+NOTHING_NAMED = "aucun {what} ne contient ces mots : essaie un mot plus court, ou list_items(type={type})"
+
+
+class SearchArgs(CompactArgs):
+    query: str = Field(min_length=1, max_length=200, description="les mots du sujet, en français")
+    scope: Scope = Field(
+        description="feedback (par le sens), request, theme, backlog (Plane), wiki (doc interne), docs "
+        "(doc publique)"
+    )
+    theme: ThemeKey | None = Field(None, description="feedback : seulement ce thème, clé TH-<n>")
+    segment: Segment | None = Field(None, description="feedback : seulement ce segment")
+    state: StateGroup | None = Field(None, description="backlog : seulement cet état")
+    limit: int = Field(DEFAULT_LIMIT, description="résultats, 10 au plus")
+
+    @field_validator("limit")
+    @classmethod
+    def _floor(cls, value: int) -> int:
+        return max(1, value)
+
+    def capped_limit(self) -> int:
+        return min(self.limit, LIMITS[self.scope])
+
+
+def check(args: SearchArgs) -> None:
+    allowed = SCOPE_FILTERS[args.scope]
+    for name in ("theme", "segment", "state"):
+        if getattr(args, name) is not None and name not in allowed:
+            raise ToolError(
+                f"le filtre {name} ne s'applique pas à scope={args.scope} ; ses filtres : "
+                f"{', '.join(allowed) or 'aucun'}"
+            )
+
+
+def by_words[T](
+    query: str, rows: Sequence[T], text: Callable[[T], tuple[str, str]], size: Callable[[T], int]
+) -> list[T]:
+    """The rows holding a query word, best score first, then the largest (code, rule 1)."""
+    scored = [(word_score(query, *text(r)), r) for r in rows]
+    return [r for s, r in sorted(scored, key=lambda sr: (-sr[0], -size(sr[1]))) if s > 0]
+
+
+def _reshaped(result: ToolResult, scope: Scope) -> ToolResult:
+    """A classic search's result with its rows as items, its notes kept."""
+    items = [row_item(r) for r in result.data["items"]]
+    data = {"scope": scope, **{k: v for k, v in result.data.items() if k != "items"}, "items": items}
+    return ToolResult(data=data, refs=result.refs, count=len(items), links=result.links)
+
+
+def _found(scope: Scope, rows: list[dict[str, Any]], total: int, note: str | None) -> ToolResult:
+    items = [row_item(r) for r in rows]
+    data: dict[str, Any] = {"scope": scope, "total": total, "count": len(items), "items": items}
+    if note is not None and not items:
+        data["note"] = note
+    return ToolResult(data=data, refs=items_refs(items), count=len(items))
+
+
+async def _requests(args: SearchArgs, env: ToolEnv, limit: int) -> ToolResult:
+    def text(r: RequestRow) -> tuple[str, str]:
+        return r.title, r.description
+
+    found = by_words(args.query, await env.data.requests(), text, lambda r: r.evidence_count)
+    rows = [request_row(r) for r in found[:limit]]
+    return _found("request", rows, len(found), NOTHING_NAMED.format(what="titre de demande", type="request"))
+
+
+async def _themes(args: SearchArgs, env: ToolEnv, limit: int) -> ToolResult:
+    def text(t: ThemeView) -> tuple[str, str]:
+        return t.label, t.summary
+
+    found = by_words(args.query, await env.data.themes(), text, lambda t: t.size)
+    rows = [theme_row(t) for t in found[:limit]]
+    return _found("theme", rows, len(found), NOTHING_NAMED.format(what="thème", type="theme"))
+
+
+async def _backlog(args: SearchArgs, env: ToolEnv, limit: int) -> ToolResult:
+    found = await find_backlog(env, args.query, args.state)
+    items = [row_item(r) for r in found.rows[:limit]]
+    data: dict[str, Any] = {
+        "scope": "backlog",
+        "total": len(found.items),
+        "count": len(items),
+        "items": items,
+    }
+    if not items:
+        data["note"] = assistant_backlog.NOTHING_FOUND
+    refs = merge_refs(items_refs(items), found.refs(0, limit))
+    return ToolResult(data=data, refs=refs, count=len(items), links=found.links(env, 0, limit))
+
+
+async def search(args: SearchArgs, env: ToolEnv) -> ToolResult:
+    check(args)
+    limit = args.capped_limit()
+    match args.scope:
+        case "feedback":
+            asked = SearchFeedbackArgs(query=args.query, theme=args.theme, segment=args.segment, limit=limit)
+            return _reshaped(await search_feedback(asked, env), "feedback")
+        case "wiki":
+            return _reshaped(
+                await search_wiki(SearchKnowledgeArgs(query=args.query, limit=limit), env), "wiki"
+            )
+        case "docs":
+            return _reshaped(
+                await search_docs(SearchKnowledgeArgs(query=args.query, limit=limit), env), "docs"
+            )
+        case "backlog":
+            return await _backlog(args, env, limit)
+        case "request":
+            return await _requests(args, env, limit)
+        case "theme":
+            return await _themes(args, env, limit)

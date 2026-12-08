@@ -16,6 +16,11 @@ every neighbour its page links to, each by id (rule 5):
   make a bug request of their own (`strategy.yaml` `triage.bug_request_min_accounts`), they are not ranked by
   RICE; the page says so with their counts and the threshold. Null when there are none, or for a bug request.
 
+- its needs (analysis v2, ADR-057): each need of a customer it groups, with its feedback id, kind, statement
+  (René's words), quotes, module and what grounding found (`resolution`, the cited wiki sections, the reason:
+  ADR-059); empty for a request made before v2. A request groups needs, a feedback may back several requests:
+  the needs say which part of a feedback this request answers.
+
 The evidence itself, row by row with its quotes, is `GET /requests/{id}/evidence` (`app/evidence_routes.py`).
 
 The assembly is `build_request_detail`, shared with René's chat (`get_object("request:N")`, TU.4 lane A1), so
@@ -38,6 +43,7 @@ from typing import Annotated, Literal, Protocol
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.analysis.views import NeedView
 from app.backlog_routes import get_snapshot_cache
 from app.backlog_snapshot import SnapshotCache
 from app.catalog_routes import CatalogReader, Now, RequestRow, RequestView, get_catalog_reader, request_view
@@ -117,6 +123,8 @@ class RequestDetail(RequestView):
     priority: Priority
     stories: list[StoryLink]  # newest first
     bugs_aside: BugsAside | None = None  # a feature request's bug reports, set aside from RICE (TU.8)
+    # The needs it groups (v2), by feedback then position, each with its grounding.
+    needs: list[NeedView] = Field(default_factory=list)
 
 
 # ── Assembly (pure) ─────────────────────────────────────────────────────────────────────────────────
@@ -221,6 +229,7 @@ async def build_request_detail(
         priority=priority,
         stories=story_links(rows, refs, settings),
         bugs_aside=bugs_aside(row, sources.thresholds),
+        needs=await catalog.needs_of_request(row.id),
     )
 
 

@@ -1,0 +1,288 @@
+# René in production: an overlay on the unified stack (ADR-071, docs/DEPLOY.md).
+# ------------------------------------------------------------------------------------------------------------
+#   docker compose -f docker-compose.yml -f infra/prod/compose.prod.yml …
+# On the server, the stack's `.env` holds COMPOSE_FILE=docker-compose.yml:infra/prod/compose.prod.yml, so every
+# plain `docker compose` (and infra/prod/*.sh) gets this overlay. Locally nothing changes: `make up` never reads it.
+#
+# What it changes:
+#   - images: ours pulled from the registry by tag (RENE_REGISTRY, RENE_TAG), never built on the server;
+#   - edge: Traefik with Let's Encrypt (HTTP challenge, set-up A), HTTP -> HTTPS, public names read from
+#     PUBLIC_DOMAIN; the local `*.localhost` routers move to a loopback-only `ops` entry point (server shell only);
+#   - one login: Authelia, forward-auth on every public route, `Remote-*` headers stripped first
+#     (infra/prod/traefik/dynamic.yml, the open routes in infra/prod/authelia/configuration.yml);
+#   - storage: silo, as locally, for our API (`s3` backend) and Plane (owner, 2026-12-07: not R2, which has no
+#     presigned POST for Plane's uploads); private, no published port, its console on the loopback `ops` only;
+#   - every service: a restart policy, a health check, a memory limit (6.7 GiB in all, sized for the 8 GB server:
+#     docs/DEPLOY.md §4, with why 4 GB is not enough);
+#   - nothing published but 80/443 (public) and the ops entry point (127.0.0.1): Docker's published ports bypass
+#     ufw, so this list IS the firewall for containers (checked by api/tests/test_prod_gate.py).
+# Public names (each an is-a.dev record, infra/prod/is-a-dev/):
+#   app.<PUBLIC_DOMAIN>      René (UI, /api, /console)       plane.<PUBLIC_DOMAIN>   Plane
+#   auth.<PUBLIC_DOMAIN>     Authelia's sign-in portal       mail.<PUBLIC_DOMAIN>    Mailpit
+#   traefik.<PUBLIC_DOMAIN>  Traefik dashboard (admins)      <PUBLIC_DOMAIN>         redirects to app.
+# No hostname, IP or secret in this file: all of them come from the server's `.env` (infra/prod/env.prod.example).
+# ------------------------------------------------------------------------------------------------------------
+
+volumes:
+  traefik-acme:   # Let's Encrypt account and certificates (acme.json)
+  authelia-data:  # Authelia's SQLite: sessions' ban list, TOTP/WebAuthn registrations; backed up
+
+# Plane on its public name, files on silo as locally (USE_MINIO=1, bucket `uploads`, ADR-023): presigned URLs are
+# built on the request's host, so the browser uploads (presigned POST) and reads (presigned GET) through
+# https://plane.<domain>/uploads/…, behind the gate, which plane-proxy forwards to silo. Nothing reaches silo
+# from outside any other way.
+x-plane-public: &plane-public
+  WEB_URL: https://plane.${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN}
+  APP_DOMAIN: plane.${PUBLIC_DOMAIN}
+  CORS_ALLOWED_ORIGINS: https://plane.${PUBLIC_DOMAIN}
+  MINIO_ENDPOINT_SSL: "1"        # presigned URLs in https (the request reaches Plane in plain HTTP behind Traefik)
+  SIGNED_URL_EXPIRATION: "900"   # presigned URLs live 15 min (Plane's default is 1 h)
+
+# Plane's Python services: is the queue and the cache reachable (cheap: no Django, no Celery start-up).
+x-plane-deps-check: &plane-deps-check
+  test: ["CMD", "python", "-c", "import socket; [socket.create_connection(a, 3).close() for a in (('plane-mq', 5672), ('plane-redis', 6379))]"]
+  interval: 30s
+  timeout: 5s
+  start_period: 60s
+  retries: 3
+
+services:
+  # ═══════════════════════════ EDGE ═══════════════════════════
+  traefik:
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=po-copilot_default
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      # public: 80 only answers the ACME challenge and redirects to 443
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls.certresolver=le
+      # every public router, no exception: strip the client's Remote-* headers, then the gate, then HSTS
+      - --entrypoints.websecure.http.middlewares=remote-strip@file,authelia@file,secure-headers@file
+      # loopback only (published on 127.0.0.1): the server's shell, health checks, demo and backup scripts
+      - --entrypoints.ops.address=:8081
+      - --entrypoints.ops.http.middlewares=remote-strip@file
+      - --certificatesresolvers.le.acme.httpchallenge=true
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?set ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      # Let's Encrypt staging first (no rate limit), then production: docs/DEPLOY.md step 9
+      - --certificatesresolvers.le.acme.caserver=${ACME_CA_SERVER:-https://acme-v02.api.letsencrypt.org/directory}
+      - --api.dashboard=true
+      - --ping=true
+      - --log.level=INFO
+      - --accesslog=true
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infra/prod/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - traefik-acme:/letsencrypt
+    labels:
+      - traefik.http.routers.dashboard.entrypoints=ops
+      - traefik.http.routers.dashboard-pub.rule=Host(`traefik.${PUBLIC_DOMAIN}`)
+      - traefik.http.routers.dashboard-pub.entrypoints=websecure
+      - traefik.http.routers.dashboard-pub.service=api@internal
+      # the parent name sends to the app (Authelia lets it through: it only redirects)
+      - traefik.http.routers.apex.rule=Host(`${PUBLIC_DOMAIN}`)
+      - traefik.http.routers.apex.entrypoints=websecure
+      - traefik.http.routers.apex.middlewares=to-app
+      - traefik.http.routers.apex.service=noop@internal
+      - traefik.http.middlewares.to-app.redirectregex.regex=^https://[^/]+/(.*)
+      - traefik.http.middlewares.to-app.redirectregex.replacement=https://app.${PUBLIC_DOMAIN}/$${1}
+      - traefik.http.middlewares.to-app.redirectregex.permanent=true
+    mem_limit: 192m
+    restart: unless-stopped
+
+  # Authelia (ADR-071): one sign-in for the whole stack. Users in a file (argon2id hashes), secrets in files, both
+  # outside the repo under RENE_SHARED; the configuration is a template reading PUBLIC_DOMAIN.
+  authelia:
+    image: authelia/authelia:4.39.28
+    environment:
+      X_AUTHELIA_CONFIG: /config/configuration.yml
+      X_AUTHELIA_CONFIG_FILTERS: template
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
+      AUTHELIA_SESSION_SECRET_FILE: /secrets/session_secret
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/storage_encryption_key
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /secrets/reset_password_jwt_secret
+      TZ: Europe/Paris
+    volumes:
+      - ./infra/prod/authelia/configuration.yml:/config/configuration.yml:ro
+      - ${RENE_SHARED:-/srv/rene/shared}/authelia/users.yml:/config/users.yml:ro
+      - ${RENE_SHARED:-/srv/rene/shared}/authelia/secrets:/secrets:ro
+      - authelia-data:/data
+    healthcheck:
+      test: ["CMD", "/app/healthcheck.sh"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    labels:
+      - traefik.enable=true
+      - "traefik.docker.network=po-copilot_default"
+      - traefik.http.routers.auth.rule=Host(`auth.${PUBLIC_DOMAIN}`)
+      - traefik.http.routers.auth.entrypoints=websecure
+      - traefik.http.services.auth.loadbalancer.server.port=9091
+    mem_limit: 256m   # argon2id hashes with 64 MiB each: two sign-ins at once fit
+    restart: unless-stopped
+
+  # ═══════════════════════════ SHARED INFRA ═══════════════════════════
+  postgres:
+    ports: !reset []   # reached through `docker compose exec` only
+    mem_limit: 768m
+
+  mailpit:
+    ports: !reset []   # SMTP stays on the internal networks
+    labels:
+      - traefik.http.routers.mail.entrypoints=ops
+      - traefik.http.routers.mail-pub.rule=Host(`mail.${PUBLIC_DOMAIN}`)
+      - traefik.http.routers.mail-pub.entrypoints=websecure
+      - traefik.http.routers.mail-pub.service=mail
+    mem_limit: 128m
+
+  # Silo: our bucket and Plane's `uploads` (owner, 2026-12-07). Private: no published port; the S3 API is reached
+  # on the stack's networks only (copilot-api, Plane, plane-proxy's /uploads); its console only on the loopback
+  # `ops` entry point (storage.localhost, through an SSH tunnel), never public. Credentials: S3_ACCESS_KEY_ID and
+  # S3_SECRET_ACCESS_KEY of the server's `.env` (generated). Its volume is in the nightly backup.
+  silo:
+    labels:
+      - traefik.http.routers.storage.entrypoints=ops
+    mem_limit: 384m   # ~100 MB measured locally (T0.2)
+    restart: unless-stopped
+
+  silo-init:          # one-shot, as locally: creates our bucket at first start (Plane creates `uploads` itself)
+    mem_limit: 64m
+
+  # ══════════════════════════════ THE PRODUCT: RENÉ ══════════════════════════════
+  copilot-api:
+    build: !reset null
+    image: ${RENE_REGISTRY:?set RENE_REGISTRY}/rene-api:${RENE_TAG:?set RENE_TAG}
+    pull_policy: missing   # deploy.sh pulls the tag first; never a build here
+    environment:
+      # silo, as locally; the API reads and serves its files itself, behind the gate: no URL to a file is handed out
+      STORAGE_BACKEND: s3
+      S3_ENDPOINT_URL: http://silo:9000
+    volumes:
+      # written from the console (review verdicts, generated batches, question sets): kept across releases
+      - ${RENE_SHARED:-/srv/rene/shared}/seed/review:/repo/seed/review
+      - ${RENE_SHARED:-/srv/rene/shared}/seed/generated:/repo/seed/generated
+      - ${RENE_SHARED:-/srv/rene/shared}/evals/assistant/sets:/repo/evals/assistant/sets
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      start_period: 30s
+      retries: 5
+    labels:
+      - traefik.http.routers.copilot-api.entrypoints=ops
+      - traefik.http.routers.copilot-studio.entrypoints=ops
+      - traefik.http.routers.copilot-api-pub.rule=Host(`app.${PUBLIC_DOMAIN}`) && PathPrefix(`/api`)
+      - traefik.http.routers.copilot-api-pub.entrypoints=websecure
+      - traefik.http.routers.copilot-api-pub.middlewares=copilot-api-strip
+      - traefik.http.routers.copilot-api-pub.service=copilot-api
+    # 1 GiB: an analysis run on the model server. EMBEDDINGS_BACKEND=local (in-process fallback) needs 2g.
+    mem_limit: 1g
+    restart: unless-stopped
+
+  copilot-web:
+    build: !reset null
+    image: ${RENE_REGISTRY}/rene-web:${RENE_TAG}
+    pull_policy: missing
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
+    labels:
+      - traefik.http.routers.copilot-web.entrypoints=ops
+      - traefik.http.routers.copilot-web-pub.rule=Host(`app.${PUBLIC_DOMAIN}`)
+      - traefik.http.routers.copilot-web-pub.entrypoints=websecure
+      - traefik.http.routers.copilot-web-pub.service=copilot-web
+    mem_limit: 384m
+    restart: unless-stopped
+
+  # ═══════════════════════════ PLANE (v1.5.1) ═══════════════════════════
+  plane-db:
+    mem_limit: 384m
+
+  plane-redis:
+    mem_limit: 128m
+
+  plane-mq:
+    # RabbitMQ blocks publishers above 40 % of its memory limit; ~150 MiB at rest needs >= 384 MiB
+    mem_limit: 512m
+
+  plane-migrator:
+    environment: *plane-public
+    mem_limit: 512m
+
+  plane-api:
+    environment: *plane-public
+    mem_limit: 512m
+
+  plane-worker:
+    environment: *plane-public
+    healthcheck: *plane-deps-check
+    mem_limit: 1g     # 715 MiB measured at rest (2026-12-07)
+
+  plane-beat:
+    environment: *plane-public
+    healthcheck: *plane-deps-check
+    mem_limit: 256m
+
+  plane-web:           # Caddy serving the built app; the image's own check, made explicit
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/ >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    mem_limit: 128m
+
+  plane-space:
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/spaces/ >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    mem_limit: 256m
+
+  plane-admin:
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/god-mode >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    mem_limit: 128m
+
+  plane-live:          # Node server on 3000: does it accept connections
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    mem_limit: 256m
+
+  plane-proxy:
+    environment: *plane-public
+    healthcheck:       # Caddy on 80 (bash's /dev/tcp: no dependency on the upstreams' health)
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    labels:
+      - traefik.http.routers.plane.entrypoints=ops
+      - traefik.http.routers.plane-pub.rule=Host(`plane.${PUBLIC_DOMAIN}`)
+      - traefik.http.routers.plane-pub.entrypoints=websecure
+      - traefik.http.routers.plane-pub.service=plane
+    mem_limit: 128m

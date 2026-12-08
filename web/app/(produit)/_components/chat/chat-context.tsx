@@ -23,7 +23,9 @@ import {
   type RecordType,
   type Selection,
 } from "@/lib/assistant";
+import type { RunNotice } from "@/lib/activity";
 import { useHistorySync } from "./chat-history";
+import { useRunNotices } from "./run-notices";
 import {
   DEFAULT_PREFS,
   layout,
@@ -68,8 +70,11 @@ type ChatApi = {
   setPrefs: (patch: Partial<WindowPrefs>, options?: { transient?: boolean }) => void;
   /** On a phone the bottom sheet covers the page: before showing something there, René steps down to its pill. */
   yieldToPage: () => void;
-  /** An answer arrived while the window was not open. */
+  /** An answer, or a run's end, arrived while the window was not open. */
   unread: boolean;
+  /** Runs that ended while the conversation was open (ADR-064): chips the PO may click to ask René, never sent alone. */
+  notices: readonly RunNotice[];
+  dismissNotice: (id: number) => void;
   page: Page;
   /** What the PO has open on the page (a feedback, a theme, a request, a story), sent with each message. */
   selection: Selection | null;
@@ -211,6 +216,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [syncHistory],
   );
   const assistant = useAssistant(THREAD_KEY, onEvent, "product");
+  // A run's end, pushed while a conversation is open: the pill shows the unread dot when the window is reduced.
+  const onNotice = useCallback(() => {
+    if (readPrefs().mode !== "open") setUnread(true);
+  }, []);
+  const { notices, dismiss: dismissNotice } = useRunNotices(assistant.threadId, onNotice);
 
   // Focus follows the PO's own moves (not a reload): the composer when opened, the pill when reduced.
   const focusNext = useRef<ChatMode | null>(null);
@@ -284,6 +294,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setPrefs,
       yieldToPage,
       unread,
+      notices,
+      dismissNotice,
       page,
       selection,
       setSelection,
@@ -292,7 +304,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       launcher,
       composer,
     }),
-    [assistant, prefs, where, setMode, closing, setPrefs, yieldToPage, unread, page, selection, announcement],
+    [
+      assistant,
+      prefs,
+      where,
+      setMode,
+      closing,
+      setPrefs,
+      yieldToPage,
+      unread,
+      notices,
+      dismissNotice,
+      page,
+      selection,
+      announcement,
+    ],
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }

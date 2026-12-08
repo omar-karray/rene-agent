@@ -102,7 +102,17 @@ class CompanyAnswer(_Frozen):
     companies: list[NewCompany]
 
 
-def companies_messages(guard: CanonGuard, canon: Canon, specs: Sequence[CompanySpec]) -> list[BaseMessage]:
+NO_INSTRUCTION = "aucune"  # a token: the PO gave no instruction for the batch
+
+
+def instruction_text(guard: CanonGuard, instruction: str | None) -> str:
+    """The PO's instruction as the prompts' `<consigne_po>` block carries it, admitted by the guard."""
+    return NO_INSTRUCTION if instruction is None else guard.instruct(instruction)
+
+
+def companies_messages(
+    guard: CanonGuard, canon: Canon, specs: Sequence[CompanySpec], instruction: str | None = None
+) -> list[BaseMessage]:
     clients = guard.join(guard.join([a.name, a.industry, a.domain], " · ") for a in canon.world.accounts)
     demande = guard.join(
         guard.join(
@@ -113,7 +123,7 @@ def companies_messages(guard: CanonGuard, canon: Canon, specs: Sequence[CompanyS
     )
     return [
         SystemMessage(guard.render(COMPANIES_PROMPT, "system", clients=clients, demande=demande)),
-        HumanMessage(guard.render(COMPANIES_PROMPT, "user")),
+        HumanMessage(guard.render(COMPANIES_PROMPT, "user", consigne=instruction_text(guard, instruction))),
     ]
 
 
@@ -263,8 +273,10 @@ def draft_messages(
     customer: Customer,
     author: GenContact | None,
     corrections: Sequence[str] = (),
+    instruction: str | None = None,
 ) -> list[BaseMessage]:
-    """`author`: who signs (a canon contact or an invented company's person); None: the model invents them."""
+    """`author`: who signs (a canon contact or an invented company's person); None: the model invents them.
+    `instruction`: the PO's, for the batch, delimited in the user message: it steers words, not the fiche."""
     guide = {name: guard.admit(canon.guide_section(heading)) for name, heading in GUIDE_SECTIONS.items()}
     system = guard.render(
         DRAFT_PROMPT,
@@ -299,7 +311,9 @@ def draft_messages(
             "\n\nLe texte précédent a été refusé par les vérifications ; corrige ceci :\n"
             + "\n".join(f"- {c}" for c in corrections)
         )
-    return [SystemMessage(system), HumanMessage(guard.render(DRAFT_PROMPT, "user", corrections=fixes))]
+    consigne = instruction_text(guard, instruction)
+    user = guard.render(DRAFT_PROMPT, "user", consigne=consigne, corrections=fixes)
+    return [SystemMessage(system), HumanMessage(user)]
 
 
 def draft_check(slot: Slot, context: SlotContext, *, invents_author: bool) -> Check[DraftAnswer]:

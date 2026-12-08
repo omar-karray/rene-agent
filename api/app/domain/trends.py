@@ -5,9 +5,9 @@ A theme's trend compares its feedback of the last 14 days with the 14 days befor
 An item dated after `now` counts as recent: under a frozen `DEMO_NOW`, a live injection is stamped by the
 real clock, later.
 
-A spike is at least `MIN_RECENT` recent items and more than +50 % over the previous window, compared in
-integers (`2 * recent > 3 * previous`). Why these windows and this minimum, measured on the dataset for every
-`DEMO_NOW` day (journal, ADR-041):
+A spike is at least `MIN_RECENT` recent items and more than `SPIKE_GROWTH` (+50 %) over the previous window,
+compared exactly (a `Fraction`: `recent > 3/2 x previous`, no float rounding). Why these windows and this
+minimum, measured on the dataset for every `DEMO_NOW` day (journal, ADR-041):
 - ISO weeks miss the planted Gantt PDF spike (11 vs 12 over the last two weeks at DEMO_NOW); two fortnights
   see it (23 vs 9);
 - a minimum of 5 makes small themes spike at 5 vs 3 a day either side of DEMO_NOW (SSO, custom fields, audit
@@ -24,9 +24,11 @@ stale and there is nothing to bake.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from fractions import Fraction
 
 WINDOW = timedelta(days=14)
 MIN_RECENT = 8
+SPIKE_GROWTH = Fraction(1, 2)  # a spike grows by more than this share over the 14 days before (+50 %)
 WEEK = WINDOW / 2  # the sparkline's bucket: two weeks make one trend window
 SPARKLINE_WEEKS = 8  # four trend windows: the spike and the two months before it
 
@@ -46,7 +48,11 @@ def trend(dates: Iterable[datetime], now: datetime) -> Trend:
             recent += 1
         elif date >= now - 2 * WINDOW:
             previous += 1
-    return Trend(recent=recent, previous=previous, spike=recent >= MIN_RECENT and 2 * recent > 3 * previous)
+    return Trend(
+        recent=recent,
+        previous=previous,
+        spike=recent >= MIN_RECENT and recent > (1 + SPIKE_GROWTH) * previous,
+    )
 
 
 def weekly(dates: Iterable[datetime], now: datetime, weeks: int = SPARKLINE_WEEKS) -> tuple[int, ...]:

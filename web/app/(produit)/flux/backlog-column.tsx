@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw, SquareKanban } from "lucide-react";
 import { AiLabel, AiText } from "../_components/ai";
 import { useT } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { flux, PlaneUnavailableError, type BacklogItem, type StateGroup } from "@/lib/flux";
@@ -13,7 +14,7 @@ import { ErrorNote } from "../_components/error-note";
 import { PanelLink } from "../_components/feedback-sheet";
 import { Num } from "../_components/text";
 import type { ScrollRequest } from "./flux-screen";
-import { Pane } from "./pane";
+import { Pane } from "@/components/workspace/pane";
 
 const BACKLOG_KEY = ["backlog"] as const;
 
@@ -117,6 +118,7 @@ export function BacklogColumn({ id, activeId, highlighted, scroll, onSelect, col
       collapsible={collapsible}
       collapsed={collapsed}
       onToggle={onToggle}
+      labels={t.flux.workspace}
       shortcut="]"
     >
       {backlog.isPending ? (
@@ -187,7 +189,7 @@ function BacklogRow({
             aria-hidden
           />
           <span className="sr-only">{group ? b.states[group] : item.state.name}</span>
-          <Num className={cn("w-16 shrink-0 text-xs", active ? "font-semibold" : "text-muted-foreground")}>{item.ref}</Num>
+          <ObjectKey type="backlog" label={item.ref} className={cn("w-16 shrink-0 text-xs", active && "font-semibold")} />
           <span className="min-w-0 flex-1 truncate">{item.title}</span>
           {item.by_rene && item.story_id !== null && (
             <AiLabel title={b.byReneHint(item.story_id)} className="shrink-0">
@@ -227,7 +229,7 @@ function BacklogRow({
                     aria-label={t.objects.panel.openRequest(r.title)}
                     className="rounded underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
-                    <Num className="text-muted-foreground">{t.common.request(r.id)}</Num>{" "}
+                    <ObjectKey type="request" id={r.id} />{" "}
                     <AiText lang="fr">{r.title}</AiText>
                   </PanelLink>
                   <span className="text-muted-foreground">

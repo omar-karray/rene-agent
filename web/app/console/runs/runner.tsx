@@ -28,16 +28,20 @@ import {
   type KnowledgeReport,
   type ResetReport,
   type ResetScope,
+  type GraphModel,
   type RunStatus,
   type RunView,
   type SeedReport,
 } from "../_lib/api";
 import { ModelChip } from "../_components/ai";
+import { ModelPicker, useModels } from "../_components/model-picker";
 import { isPipelineAction, PIPELINE, PIPELINE_BY_ID, STAGES, type ActionId, type PipelineAction, type Stage } from "./actions";
 import { Checks } from "./checks";
 import { LiveRun } from "./live-run-view";
 import { ResetDialog } from "./reset-dialog";
 import { ago, grouped, highlights, runState } from "./run-format";
+import { ObjectKey } from "@/components/object-key";
+import { formatKey } from "@/lib/keys";
 
 /*
  * The runner: René's two inputs, Feedback and Knowledge, then the steps built on them (`STAGES`, `actions.ts`),
@@ -55,7 +59,7 @@ const NODES: Partial<Record<ActionId, readonly string[]>> = {
 };
 
 /** Each action's `GET …/run`; one that cannot be read is left out (the others still tell what runs). */
-async function statuses(): Promise<Partial<Record<ActionId, RunStatus>>> {
+export async function statuses(): Promise<Partial<Record<ActionId, RunStatus>>> {
   const settled = await Promise.allSettled(PIPELINE.map((a) => a.status()));
   return Object.fromEntries(
     PIPELINE.flatMap((a, i) => {
@@ -65,16 +69,21 @@ async function statuses(): Promise<Partial<Record<ActionId, RunStatus>>> {
   );
 }
 
-/** The active model, and why it cannot run now (then Analysis and Prioritize are refused here, before the API). */
+/**
+ * The model a graph's next run uses (its choice in the console, else the environment default; replay over all), and
+ * why it cannot run now (then Analysis and Prioritize are refused here, before the API). ADR-062.
+ */
 type ModelState = { provider: string; model: string; blocked: string | null };
 
-function modelState(llm: LlmHealth): ModelState {
-  if (llm.active === "replay") {
+function modelState(llm: LlmHealth, graph?: GraphModel): ModelState {
+  if (llm.replay.on) {
     return { provider: "replay", model: `${llm.replay.recordings} recordings`, blocked: null };
   }
-  const p = llm.providers.find((candidate) => candidate.provider === llm.active);
-  if (!p) return { provider: llm.active, model: "not configured", blocked: `No ${llm.active} model is configured.` };
-  if (p.locked) return { provider: p.provider, model: p.model, blocked: `${p.provider} is locked: no cloud model before PII masking (TT.1).` };
+  const id = graph?.provider ?? llm.default;
+  const p = llm.providers.find((candidate) => candidate.provider === id);
+  if (!p) return { provider: id, model: "not configured", blocked: `No ${id} model is configured.` };
+  if (p.refusal !== null && !p.locked) return { provider: p.provider, model: p.model, blocked: p.refusal };
+  if (p.locked) return { provider: p.provider, model: p.model, blocked: `${p.provider} is locked: a cloud model without its PII masker.` };
   if (p.status !== "ok") {
     const why = p.status.replace("_", " ");
     return { provider: p.provider, model: p.model, blocked: `The ${p.provider} model is ${why}${p.detail ? `: ${p.detail}` : "."}` };
@@ -84,7 +93,7 @@ function modelState(llm: LlmHealth): ModelState {
 
 // ── results ─────────────────────────────────────────────────────────────────────────────────────────
 
-function IngestResult({ report }: { report: IngestReport }) {
+export function IngestResult({ report }: { report: IngestReport }) {
   const channels = Object.entries(report.channels);
   return (
     <p className="text-xs tabular-nums">
@@ -255,6 +264,7 @@ function ActionCell({
   disabled,
   onRun,
   status,
+  picker,
 }: {
   index: number;
   action: PipelineAction;
@@ -267,6 +277,8 @@ function ActionCell({
   onRun: () => void;
   /** A status of what the action keeps up to date (the knowledge index), above its last run. */
   status?: ReactNode;
+  /** The graph's model chip with its dropdown (ADR-062), instead of the plain chip, once the console's choice is read. */
+  picker?: ReactNode;
 }) {
   const blocked = action.usesModel ? (model?.blocked ?? null) : null;
   const Icon = action.icon;
@@ -293,11 +305,12 @@ function ActionCell({
       <div className="mt-auto space-y-1.5 pt-1">
         {status}
         {action.usesModel ? (
-          model ? (
+          (picker ??
+          (model ? (
             <ModelChip provider={model.provider} model={model.model} />
           ) : (
             <span className="text-[11px] text-muted-foreground">model: checking…</span>
-          )
+          )))
         ) : (
           <span className="font-mono text-[11px] text-muted-foreground">{action.engine ?? "no model"}</span>
         )}
@@ -313,7 +326,7 @@ function ActionCell({
                 aria-label={state}
                 title={state}
               />
-              <span className="font-mono">#{last.id}</span>{" "}
+              <ObjectKey type="run" id={last.id} />{" "}
               <span className="text-muted-foreground">
                 {ago(last.started_at, now)}
                 {last.seconds !== null && ` · ${last.seconds.toFixed(1)} s`}
@@ -382,7 +395,11 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
   const following = runId !== null && summary.end === null && !trace.lost;
   const busy = start.isPending || following || runningNow !== undefined;
   const running = following ? graph : runningNow?.id;
-  const model = llm.data ? modelState(llm.data) : null;
+  // Each graph's own model (ADR-062): its choice in the console, else the environment default; replay over all.
+  const models = useModels();
+  const choiceOf = (id: ActionId) => models.data?.graphs.find((g) => g.graph === id);
+  const modelOf = (id?: ActionId) => (llm.data ? modelState(llm.data, id && choiceOf(id)) : null);
+  const fallback = modelOf();
   const done = summary.end?.type === "done" ? summary.end.report : null;
   const modelBusy = running === "analyze" || running === "prioritize";
 
@@ -396,6 +413,7 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
   const cell = (id: ActionId) => {
     const action = PIPELINE_BY_ID[id];
     const isKnowledge = id === "knowledge";
+    const choice = choiceOf(id);
     return (
       <ActionCell
         key={id}
@@ -403,12 +421,13 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
         action={action}
         last={isKnowledge ? newest(knowledge.data?.last, lastRun(id)) : lastRun(id)}
         now={runs.dataUpdatedAt}
-        model={model}
+        model={modelOf(id)}
         running={running === id}
         starting={start.isPending && start.variables?.id === id}
         disabled={busy}
         onRun={() => run(action)}
         status={isKnowledge ? <KnowledgeState status={knowledge} running={running === id} /> : undefined}
+        picker={choice && models.data ? <ModelPicker graph={choice} view={models.data} /> : undefined}
       />
     );
   };
@@ -418,12 +437,12 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3">
         <h2 className="text-sm font-semibold">Runner</h2>
         <p className="text-xs text-muted-foreground">
-          René&apos;s two inputs, then what is built on them. One action at a time: the Mac mini runs one model, so the others
-          wait.
+          René&apos;s two inputs, then what is built on them. One action at a time; each graph runs on its own model,
+          chosen on its cell or its card (a chat on the same Mac mini as a run waits, « en file »).
         </p>
         <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-          active model
-          {model ? <ModelChip provider={model.provider} model={model.model} /> : llm.error ? "unknown" : "…"}
+          {llm.data?.replay.on ? "replay, over every graph" : "environment default"}
+          {fallback ? <ModelChip provider={fallback.provider} model={fallback.model} /> : llm.error ? "unknown" : "…"}
         </span>
       </header>
 
@@ -453,7 +472,7 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
           <>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono font-medium">
-                {isPipelineAction(graph) ? PIPELINE_BY_ID[graph].label : graph} #{runId}
+                {isPipelineAction(graph) ? PIPELINE_BY_ID[graph].label : graph} {formatKey("run", runId)}
               </span>
               {following && <Badge className="animate-pulse text-[11px]">running</Badge>}
               {summary.end?.type === "done" && (
@@ -473,7 +492,7 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
             <LiveRun runId={runId} events={trace.events} summary={summary} elapsed={trace.elapsed} />
             {trace.lost && (
               <p className="text-xs text-warn">
-                The live trace of run #{runId} is gone (the API restarted, or the run is too old): see the Runs tab.
+                The live trace of {formatKey("run", runId)} is gone (the API restarted, or the run is too old): see the Runs tab.
               </p>
             )}
             {done && graph === "ingest" && <IngestResult report={done as IngestReport} />}

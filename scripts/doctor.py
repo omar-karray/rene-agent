@@ -36,7 +36,7 @@ URLS = [  # (label, Host header, path): everything goes through Traefik on 127.0
     ("Traefik dashboard", "traefik.localhost", "/dashboard/"),
 ]
 # Keys a human may leave empty for now (filled when the matching task lands), and keys `make bootstrap` fills.
-HUMAN_KEYS = {"LMSTUDIO_MODEL", "MISTRAL_API_KEY", "MISTRAL_MODEL", "DEMO_NOW"}
+HUMAN_KEYS = {"LMSTUDIO_MODEL", "MISTRAL_API_KEY", "MISTRAL_MODEL", "MISTRAL_MODELS", "DEMO_NOW"}
 BOOTSTRAP_KEYS = {"PLANE_API_KEY", "PLANE_WEBHOOK_SECRET"}
 GREEN, RED, YELLOW, DIM, RESET = "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
 

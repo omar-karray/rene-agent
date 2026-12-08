@@ -320,7 +320,7 @@ export type KnowledgeIndexStatus = {
 
 // ── Checks (TC.9, api/app/console_checks.py): the same code as the make targets ─────────────────────
 
-export type CheckName = "model" | "connectors" | "storage" | "database" | "knowledge";
+export type CheckName = "model" | "connectors" | "storage" | "database" | "knowledge" | "privacy";
 /** `required: false`: shown for information (an inactive provider or backend), never fails the check. */
 export type CheckLineView = { name: string; ok: boolean; detail: string; seconds: number | null; required: boolean };
 export type CheckReport = {
@@ -375,14 +375,91 @@ export type GraphComparison = {
   comparison: { changes: Change[]; ranking: Move[]; lens_changed: boolean } | null;
 };
 
+// ── One model per graph (ADR-062, TC.14, `api/app/console_models.py`) ───────────────────────────────────
+
+export type ModelProvider = "local" | "mistral";
+/** A graph's choice: a provider and one of its models (null: its default); `null` as a whole: the environment's. */
+export type ModelChoice = { provider: ModelProvider; model: string | null };
+/** A kept eval run's headline rate (0 to 1), as the eval's own code computed it (`api/app/eval_scores.py`). */
+export type EvalScore = {
+  metric: string;
+  provider: string;
+  model: string | null;
+  value: number;
+  n: number | null;
+  date: string;
+  prompt: string | null;
+  source: string;
+};
+export type GraphModel = {
+  graph: string;
+  provider: ModelProvider;
+  /** The model chosen in the console; null: the provider's default (`ProviderChoice.model`). */
+  model: string | null;
+  source: "console" | "default";
+  /** What the graph's evals measure; empty: no eval covers it (show nothing). */
+  metrics: string[];
+  /** The latest run per metric, provider and model; a model absent from it is not measured. */
+  scores: EvalScore[];
+};
+export type ProviderChoice = {
+  provider: ModelProvider;
+  /** The default model ("" when unset). */
+  model: string;
+  /** The models that may be chosen (`MISTRAL_MODELS`; the Mac mini: its one). */
+  models: string[];
+  refusal: string | null;
+};
+export type ModelsView = { default: ModelProvider; replay: boolean; providers: ProviderChoice[]; graphs: GraphModel[] };
+
+/** What happened, and who did it (René v2 P4, ADR-064): one event of `activity_event`, as the console lists it. */
+export type ActivityActor = "po" | "rene" | "pipeline" | "system";
+export type ActivityEvent = {
+  id: number;
+  at: string;
+  type: string;
+  actor: ActivityActor;
+  /** The signed-in person the gate passed (`Remote-User`), `local` without a gate; a run's events carry its launcher. */
+  username: string;
+  run_id: number | null;
+  thread_id: string | null;
+  /** Typed keys: « RUN-281 », « REQ-34 », « CAD-17 »… */
+  refs: string[];
+  /** Counts and details written by code. */
+  data: Record<string, unknown>;
+};
+export type ActivityPage = {
+  events: ActivityEvent[];
+  /** The cursor of the next (older) page; null: this is the last one. */
+  next_before: number | null;
+  usernames: string[];
+  types: string[];
+  actors: ActivityActor[];
+};
+/** The feed's filters; each one only when set. `since` / `until`: inclusive days (YYYY-MM-DD). */
+export type ActivityFilters = { username: string | null; type: string | null; since: string | null; until: string | null };
+
+function activityQuery(filters: ActivityFilters, before: number | null, limit: number): string {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (filters.username) query.set("username", filters.username);
+  if (filters.type) query.set("type", filters.type);
+  if (filters.since) query.set("since", filters.since);
+  if (filters.until) query.set("until", filters.until);
+  if (before !== null) query.set("before", String(before));
+  return query.toString();
+}
+
 export const api = {
   overview: () => request<Overview>("/system/overview"),
-  setProvider: (provider: string) =>
-    request<{ active: string }>("/llm/active", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provider }),
-    }),
+  /** The activity feed, newest first, one page from `before` (null: the newest). */
+  activity: (filters: ActivityFilters, before: number | null, limit = 100) =>
+    request<ActivityPage>(`/console/activity?${activityQuery(filters, before, limit)}`),
+  /** The demo fallback over every graph and the chat; a run already started keeps its model. */
+  setReplay: (on: boolean) => request<{ replay: boolean; active: string }>("/llm/replay", jsonBody("PUT", { on })),
+  models: () => request<ModelsView>("/console/models"),
+  /** `null`: back to the environment default. Applies to the graph's next run; 409 with the reason when refused. */
+  setModel: (graph: string, choice: ModelChoice | null) =>
+    request<GraphModel>(`/console/models/${encodeURIComponent(graph)}`, jsonBody("PUT", choice ?? { provider: null })),
   tasks: () => request<TaskBoard>("/console/tasks"),
   journal: () => request<JournalEntry[]>("/console/journal"),
   doc: (name: DocName) => request<Doc>(`/console/docs/${name}`),

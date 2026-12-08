@@ -15,6 +15,7 @@ from app.backlog_links import get_link_reader as links_dependency
 from app.backlog_routes import get_snapshot_cache
 from app.backlog_snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache
 from app.catalog_routes import get_now, get_scoring_rules
+from app.domain.needs import NeedFacts, feedback_kinds
 from app.feed_routes import (
     Cursor,
     FeedFilters,
@@ -22,6 +23,7 @@ from app.feed_routes import (
     count_query,
     feed_query,
     get_feed_reader,
+    grouped_count_query,
     like_pattern,
 )
 from app.feedback_routes import RequestLink, ThemeLink
@@ -63,7 +65,7 @@ class FakeReader:
             3, channel="comment", account=None, analysed=False, kind=None, sentiment=None, needs=()
         )
         self.themes = {1: [ThemeLink(id=7, label="Export PDF du Gantt")]}
-        self.requests = {1: RequestLink(id=10, title="Export PDF", kind="feature")}
+        self.requests = {1: [RequestLink(id=10, title="Export PDF", kind="feature")]}
         self.filters: list[FeedFilters] = []
 
     def _matching(self, f: FeedFilters) -> list[FeedRow]:
@@ -71,7 +73,7 @@ class FakeReader:
             r
             for r in self.rows
             if (not f.channels or r.channel in f.channels)
-            and (not f.kinds or r.kind in f.kinds)
+            and (not f.kinds or set(feedback_kinds(r.kind, r.need_facts)) & set(f.kinds))  # `counts_under`
             and (f.since is None or r.received_at >= f.since)
             and (f.q is None or f.q.lower() in r.text.lower())
             and (f.ids is None or r.id in f.ids)
@@ -90,7 +92,7 @@ class FakeReader:
     async def themes_of(self, ids: Sequence[int]) -> dict[int, list[ThemeLink]]:
         return {i: t for i, t in self.themes.items() if i in ids}
 
-    async def requests_of(self, ids: Sequence[int]) -> dict[int, RequestLink]:
+    async def requests_of(self, ids: Sequence[int]) -> dict[int, list[RequestLink]]:
         return {i: r for i, r in self.requests.items() if i in ids}
 
 
@@ -138,6 +140,8 @@ def test_a_row_has_the_account_excerpt_renes_reading_themes_request_and_backlog_
     assert first["reading"] == {
         "analysed": True,
         "kind": "feature_request",
+        "kinds": ["feature_request"],
+        "mixed": False,
         "urgency": 2,
         "sentiment": {"value": -0.4, "side": "negative"},
         "needs": ["Exporter le Gantt en PDF"],
@@ -145,7 +149,7 @@ def test_a_row_has_the_account_excerpt_renes_reading_themes_request_and_backlog_
         "suspicious_instruction": False,
     }
     assert first["themes"] == [{"id": 7, "label": "Export PDF du Gantt"}]
-    assert first["request"] == {"id": 10, "title": "Export PDF", "kind": "feature"}
+    assert first["requests"] == [{"id": 10, "title": "Export PDF", "kind": "feature"}]
     assert first["backlog_refs"] == [{"id": "w-1", "ref": "CAD-1", "title": "Ticket 1", "via": ["request"]}]
     assert body["backlog"] == "ok"
     assert not {k for k in first if "author" in k and k != "internal_author"}
@@ -258,3 +262,53 @@ def test_text_search_is_a_case_insensitive_substring_with_wildcards_taken_litera
     assert "feedback.raw_text ILIKE '%%gantt%%' ESCAPE '\\'" in text  # `%%`: the driver's escaped `%`
     assert "feedback.id IN (1, 3)" in text
     assert "feedback.channel IN ('email')" in text
+
+
+# ── Needs (analysis v2): a feedback counts under every kind it carries ─────────────────────────────────
+
+BUG_NEW = NeedFacts("bug", "defect")
+FEATURE_OPEN = NeedFacts("feature", None)  # not grounded yet: still open
+BUG_EXISTS = NeedFacts("bug", "exists")  # the documentation says it works: a how-to, not a defect
+
+
+def test_a_mixed_feedback_is_listed_under_both_kinds_with_all_its_requests(reader: FakeReader) -> None:
+    reader.rows[0] = row(1, kind="feature_request", need_facts=(FEATURE_OPEN, BUG_NEW))
+    reader.rows[3] = row(4, kind="feature_request", need_facts=(FEATURE_OPEN, BUG_EXISTS))
+    reader.requests[1] = [
+        RequestLink(id=10, title="Export PDF", kind="feature"),
+        RequestLink(id=11, title="Export plante", kind="bug"),
+    ]
+
+    bugs = get("/feed?kind=bug")
+    assert [i["id"] for i in bugs["items"]] == [1]  # 4's bug need is answered by the documentation
+    assert bugs["items"][0]["reading"]["kinds"] == ["feature_request", "bug"]
+    assert bugs["items"][0]["reading"]["mixed"] is True
+    assert [r["id"] for r in bugs["items"][0]["requests"]] == [10, 11]
+    features = [i["id"] for i in get("/feed?kind=feature_request")["items"]]
+    assert 1 in features and 4 in features
+    four = next(i for i in get("/feed")["items"] if i["id"] == 4)
+    assert (four["reading"]["kinds"], four["reading"]["mixed"]) == (["feature_request"], False)
+
+
+def test_the_kind_filter_reads_open_needs_in_sql() -> None:
+    text = sql(count_query(FeedFilters(kinds=("bug",))))
+    assert "feedback.kind IN ('bug') OR feedback.id IN (SELECT feedback_need.feedback_id" in text
+    assert (
+        "feedback_need.resolution IS NULL OR feedback_need.resolution IN ('defect', 'known_limit', 'new')"
+        in text
+    )
+    assert "feedback_need.kind IN ('bug')" in text
+    # a kind no need carries reads the feedback's own kind only
+    assert "feedback_need" not in sql(count_query(FeedFilters(kinds=("praise",))))
+
+
+def test_the_split_by_kind_counts_a_feedback_under_each_kind_it_carries() -> None:
+    text = sql(grouped_count_query(FeedFilters(channels=("email",)), "kind"))
+    assert "UNION" in text and "GROUP BY feedback_kinds.kind" in text
+    assert "WHEN (feedback_need.kind = 'bug') THEN 'bug'" in text
+    assert text.count("feedback.channel IN ('email')") == 2  # the filters hold on both sides
+
+
+def test_counts_can_keep_the_feedback_holding_a_need_of_one_resolution() -> None:
+    text = sql(count_query(FeedFilters(resolution="known_limit")))
+    assert "feedback_need.resolution = 'known_limit'" in text

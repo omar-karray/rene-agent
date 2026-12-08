@@ -18,6 +18,7 @@ import {
   ListOrdered,
   Network,
   Play,
+  ShieldCheck,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -166,6 +167,14 @@ export const CHECKS: readonly CheckAction[] = [
     target: "knowledge-check",
     usesModel: false,
     icon: BookCheck,
+  },
+  {
+    id: "privacy",
+    label: "Privacy",
+    blurb: "Every call logged on Mistral scanned for our people's and customers' names, e-mails, phones and URLs: 0 expected.",
+    target: "pii-check",
+    usesModel: false,
+    icon: ShieldCheck,
   },
 ];
 

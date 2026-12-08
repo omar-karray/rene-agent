@@ -74,7 +74,7 @@ router = APIRouter(prefix="/stories", tags=["stories"])
 class StoriesRuntime:
     """The process-wide pieces of the stories graph: the checkpointer (opened once, on first use), and the
     drafter, critic and estimator (the canon's prompts, rendered once; the estimator embeds the reference
-    stories on its first estimate, with the in-process embedding model)."""
+    stories on its first estimate, with the configured embedder)."""
 
     def __init__(self) -> None:
         self._stack = AsyncExitStack()

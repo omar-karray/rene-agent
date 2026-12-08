@@ -40,9 +40,11 @@ def source_url(
 
 
 # A Plane work item's page, by its reference (`CAD-12`: the project identifier and the sequence id), T7.6.
-# ASSUMED from Plane's web routes (`/{workspace}/browse/{PROJECT}-{sequence}/`, the link Plane's own « copy
-# link » gives since the work-items rename), not yet opened on the running instance: confirm it there, then
-# change this one template if it differs (rule 8). Every screen that links a work item goes through it.
+# Checked on the running instance (lane A2, 2026-12-05): Plane's web app is a single-page app that answers
+# 200 for any path, so a GET proves nothing; its route manifest (`/assets/manifest-*.js`) declares the route
+# `:workspaceSlug/browse/:workItem` (page `(all)/[workspaceSlug]/(projects)/browse/[workItem]`), the link
+# Plane's own « copy link » gives since the work-items rename. If a Plane upgrade moves it, change this one
+# template (rule 8): every screen and René's chips link a work item through it.
 WORK_ITEM_URL = "{plane}/{workspace}/browse/{ref}/"
 
 

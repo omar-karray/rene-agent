@@ -4,9 +4,13 @@ Each method is one short transaction. Idempotency is the database's job: `(chann
 the insert says `ON CONFLICT DO NOTHING`, so two runs at once still store each feedback once. The one update,
 `mark_relayed` (TT.3), touches only rows with no account yet: it never overrides an account the sender's
 domain or the in-app widget vouched for.
+
+The insert stages `feedback.ingested` in its own transaction (ADR-064), with what it really inserted per
+channel: René's digest says « 5 retours ingérés » only for rows the database holds.
 """
 
-from collections.abc import Collection, Sequence
+from collections import Counter
+from collections.abc import Collection, Iterable, Sequence
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict
@@ -15,8 +19,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.dml import ReturningInsert
 
+from app.activity.log import stage
+from app.activity.scope import current_run
 from app.db import runs
 from app.db.models import Account, Channel, Feedback
+from app.domain.activity import NewEvent, run_key
 from app.graphs.ingest_normalize import NewFeedback
 
 FeedbackKey = tuple[str, str]  # (channel, source_ref): the natural key of a feedback
@@ -125,13 +132,26 @@ class SqlIngestStore:
         statement = insert_feedback([row.model_dump() for row in rows])
         async with self._sessions() as session, session.begin():
             inserted = await session.execute(statement)
-            return {(str(channel), ref) for channel, ref in inserted.tuples()}
+            keys = {(str(channel), ref) for channel, ref in inserted.tuples()}
+            if keys:
+                await stage(session, ingested_event(channel for channel, _ in keys))
+            return keys
 
     async def start_run(self, graph: str) -> int:
         return await runs.start_run(self._sessions, graph)
 
     async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
         await runs.finish_run(self._sessions, run_id, stats)
+
+
+def ingested_event(channels: Iterable[str]) -> NewEvent:
+    """`feedback.ingested`: the rows inserted, in total and per channel, tied to the ingest run when there is
+    one (`make ingest`, the API's runs, Studio: always)."""
+    by_channel = dict(sorted(Counter(channels).items()))
+    run_id = current_run()
+    refs = (run_key(run_id),) if run_id is not None else ()
+    data = {"total": sum(by_channel.values()), "by_channel": by_channel}
+    return NewEvent("feedback.ingested", "pipeline", refs=refs, data=data)
 
 
 def insert_feedback(values: list[dict[str, Any]]) -> ReturningInsert[Channel, str]:

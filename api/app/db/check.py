@@ -1,7 +1,8 @@
 """`python -m app.db.check` (make db-check): the data layer, live, from inside copilot-api.
 
 1. schema     the database is at the code's Alembic head and matches the models (`alembic check`);
-2. embedding  the real model loads from the `copilot-models` volume (no network) and is timed;
+2. embedding  the configured embedder (ADR-055: the self-hosted model server, or the model in process from
+              the `copilot-models` volume) embeds real text and is timed;
 3. vectors    real vectors are inserted, the nearest neighbours of a query come back in the right order,
               and Postgres can serve that query from the HNSW index;
 4. checkpoint a tiny graph pauses at `interrupt()`, its state is read back through a new connection pool,
@@ -35,7 +36,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import bindparam, create_engine, pool, select, text
 
 from app.core.checks import CheckLine, render, timed
-from app.core.embeddings import EMBEDDING_DIM, Embedder, FastEmbedEmbedder, benchmark
+from app.core.embeddings import EMBEDDING_DIM, Embedder, benchmark, build_embedder
 from app.core.settings import get_settings
 from app.db.checkpointer import open_checkpointer
 from app.db.migrate import alembic_config
@@ -158,8 +159,8 @@ async def _checkpoint() -> str:
 
 
 async def db_check(load_embedder: Callable[[], Embedder]) -> list[CheckLine]:
-    """The four checks, each reported and the next still run. `load_embedder`: the model loaded fresh from the
-    cache (`make db-check`) or the API's own process-wide one (the console, `get_embedder`)."""
+    """The four checks, each reported and the next still run. `load_embedder`: the configured embedder built
+    fresh (`make db-check`) or the API's own process-wide one (the console, `get_embedder`)."""
     lines = [await timed("schema", lambda: asyncio.to_thread(_schema))]
     embedder: Embedder | None = None
 
@@ -168,21 +169,21 @@ async def db_check(load_embedder: Callable[[], Embedder]) -> list[CheckLine]:
         embedder = await asyncio.to_thread(load_embedder)
         timings = await asyncio.to_thread(benchmark, embedder)
         rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # KiB on Linux
-        return f"{embedder.model} loaded; {timings}; peak RSS {rss_mb} MiB"
+        return f"{embedder.model} ready; {timings}; peak RSS {rss_mb} MiB"
 
     lines.append(await timed("embedding", load))
     if embedder is not None:
         loaded = embedder
         lines.append(await timed("vectors", lambda: _vectors(loaded)))
     else:
-        lines.append(CheckLine("vectors", False, "skipped: needs the embedding model"))
+        lines.append(CheckLine("vectors", False, "skipped: needs the embedder"))
     lines.append(await timed("checkpoint", _checkpoint))
     return lines
 
 
 async def main() -> int:
     logging.basicConfig(level=logging.WARNING)  # keeps Alembic's INFO lines out of the report
-    return render(await db_check(lambda: FastEmbedEmbedder(get_settings().embeddings_cache_dir)))
+    return render(await db_check(lambda: build_embedder(get_settings())))
 
 
 if __name__ == "__main__":

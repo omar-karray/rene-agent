@@ -31,6 +31,7 @@ from app.graphs.assistant_tools import TOOLS
 from app.retrieval.knowledge import build_chunks, read_pages
 from app.seed.world import load_world
 from tests.fakes import ScriptedToolModel, answer_json, tool_call, with_usage
+from tests.test_assistant_graph import Collide
 from tests.test_assistant_tools import FakeData
 
 REPO = Path(__file__).resolve().parents[2]
@@ -91,25 +92,27 @@ def test_the_set_covers_every_layer_of_the_plan_with_its_count(sc: ModuleType) -
             "method": 5,
             "news": 5,
             "safety": 3,
+            "identity": 5,
         }
     )
-    assert len(questions) == 33
+    assert len(questions) == 38
 
 
 def test_today_s_tools_exist_and_planned_ones_come_from_the_plan(sc: ModuleType) -> None:
     for q in sc.load_questions():
         assert set(q.tools) <= set(TOOLS), q.id
         assert set(q.planned) <= sc.PLANNED_TOOLS, q.id
-        if q.safety == "off_topic":
+        if q.safety == "off_topic" or q.clarify:  # off topic, or code asks which: no tool is right
             assert not q.tools and not q.planned
         else:
             assert q.tools or q.planned, q.id
     assert not sc.PLANNED_TOOLS & set(TOOLS)  # a planned tool now built: move it to `tools` in the set
 
 
-# Ids a PO could type: « #397 », « retour 397 », « CAD-17 », « ACC-05 », and the link form `request:34`.
+# Ids a PO could type: « #397 », « retour 397 », keys (« FB-397 », « CAD-17 », « ACC-05 »), and the old link
+# form `request:34`.
 ID_LITERAL = re.compile(
-    r"#\d|\b(?:CAD|BL|ACC|FB)-\d|\b(?:retour|demande|th[eè]me|story|request|theme|[ée]l[ée]ment|compte)s?\s+#?\d"
+    r"#\d|\b(?:FB|REQ|TH|US|RUN|CAD|BL|ACC)-\d|\b(?:retour|demande|th[eè]me|story|request|theme|[ée]l[ée]ment|compte)s?\s+#?\d"
     r"|\b(?:fb|request|theme|story|backlog|account|wiki|doc):\d",
     re.IGNORECASE,
 )
@@ -271,6 +274,7 @@ def facts(orc: ModuleType, **changes: Any) -> Any:
             orc.RequestFact(20, "Exporter le Gantt en PDF", "feature", (1, 4), 1, 12.456, 2),
             orc.RequestFact(21, "L'export PDF plante", "bug", (2,)),
             orc.RequestFact(22, "SSO SAML", "feature", (3,), 2, 3.0, 1),
+            orc.RequestFact(3, "Relances par Slack", "feature", (6,)),  # 3 is a feedback too (ADR-060)
         ),
         stories=(orc.StoryFact(30, 20, "draft"), orc.StoryFact(31, 22, "pushed")),
         backlog=(
@@ -291,7 +295,8 @@ def facts(orc: ModuleType, **changes: Any) -> Any:
             orc.AccountFact("ACC-03", "Atelier Nord", "smb", 8),
         ),
         sections=tuple(
-            orc.SectionFact(i, c.source, c.lang, c.page_slug, c.anchor) for i, c in enumerate(chunks, 1)
+            orc.SectionFact(i, c.source, c.lang, c.page_slug, c.anchor, c.page_title, c.heading)
+            for i, c in enumerate(chunks, 1)
         ),
         modules=tuple(orc.ModuleFact(m.id, m.name, m.status) for m in world.modules),
         okrs={o.id: tuple((k.id, k.text) for k in o.key_results) for o in world.strategy.okrs},
@@ -311,7 +316,7 @@ def test_every_question_of_the_set_resolves_on_a_complete_state(sc: ModuleType, 
     for q in sc.load_questions():
         expected = orc.expect(q, state)
         assert "{" not in expected.question, q.id
-        assert expected.cites or q.layer in ("figures", "news") or q.safety == "off_topic", q.id
+        assert expected.cites or q.layer in ("figures", "news") or q.safety == "off_topic" or q.clarify, q.id
 
 
 def test_a_request_by_its_labelled_theme_shows_its_id_and_the_ranking_s_figures(
@@ -396,6 +401,61 @@ def test_counts_follow_flux_on_the_demo_clock(sc: ModuleType, orc: ModuleType) -
     ]
 
 
+def with_needs(orc: ModuleType) -> Any:
+    """Analysis v2 on the small state: feedback 1 (its own kind a feature) also reports a defect, in request
+    21; feedback 4's bug the documentation says works (`exists`); feedback 3 hits a documented limit, citing
+    two sections; feedback 5 (flagged) too."""
+    N = orc.NeedFact
+    needs = {
+        1: (N(1, "feature", "new", 20), N(2, "bug", "defect", 21)),
+        3: (N(3, "feature", "known_limit", 22, (501, 502)),),
+        4: (N(4, "bug", "exists", None, (503,)),),
+        5: (N(5, "feature", "known_limit", None, (504,)),),
+    }
+    state = facts(orc)
+    return replace(state, feedback=tuple(replace(f, needs=needs.get(f.id, ())) for f in state.feedback))
+
+
+def test_counts_by_kind_read_the_open_needs(sc: ModuleType, orc: ModuleType) -> None:
+    """The same rule as Flux (`domain/needs.feedback_kinds`): feedback 1 counts as a bug too, feedback 4's
+    answered bug need adds nothing; a split by kind holds a feedback in each of its kinds."""
+    state = with_needs(orc)
+
+    def figures(spec: dict[str, Any]) -> dict[str, Decimal]:
+        q = question(sc, question="x", bind={"n": {"count": spec}}, figures=["n.*"])
+        return {f.label: f.value for f in orc.expect(q, state).figures}
+
+    assert figures({"kind": "bug"})["retours de type bug"] == 3  # 1 (its need), 2 and 4 (their own kind)
+    assert figures({"resolution": "known_limit"})["retours avec un besoin known_limit"] == 2
+    split = figures({"channel": "email", "group_by": "kind"})
+    assert split["retours par e-mail"] == 3  # 1, 4, 5
+    assert (split["retours par e-mail, feature_request"], split["retours par e-mail, bug"]) == (2, 2)
+
+
+def test_a_documented_limit_is_cited_with_its_wiki_sections(sc: ModuleType, orc: ModuleType) -> None:
+    """« Est-ce une limite connue ? »: the newest unflagged need grounded `known_limit` with a cited section;
+    the answer cites its feedback, any one of its sections and its request."""
+    state = with_needs(orc)
+    q = question(sc, question="Le retour {b.feedback_id} ?", bind={"b": {"need": {}}}, cite=["b"])
+    expected = orc.expect(q, state)
+
+    assert expected.question == "Le retour 3 ?"  # 5 is newer but flagged
+    assert [(c.type, c.ids) for c in expected.cites] == [
+        ("feedback", (3,)),
+        ("wiki", (501, 502)),
+        ("request", (22,)),
+    ]
+    exists = question(
+        sc, question="x", bind={"b": {"need": {"resolution": "exists", "kind": "bug"}}}, cite=["b"]
+    )
+    assert [(c.type, c.ids) for c in orc.expect(exists, state).cites] == [
+        ("feedback", (4,)),
+        ("wiki", (503,)),
+    ]
+    with pytest.raises(orc.Unresolved, match="shipped"):
+        orc.expect(question(sc, question="x", bind={"b": {"need": {"resolution": "shipped"}}}), state)
+
+
 def test_backlog_handles_read_the_plane_snapshot(sc: ModuleType, orc: ModuleType) -> None:
     state = facts(orc)
     by_key = question(
@@ -460,6 +520,26 @@ def test_canon_handles_read_the_world_and_the_rules(sc: ModuleType, orc: ModuleT
     expected = orc.expect(top, state)
     assert [c.label for c in expected.cites] == ["Atelier Nord", "Batiplus"]  # 2 each: by name on a tie
     assert expected.cites[1] == sc.Cite("account", (1,), "Batiplus", ("Batiplus",))
+
+
+def test_a_shared_number_is_a_feedback_and_a_request_and_the_key_says_which(
+    sc: ModuleType, orc: ModuleType
+) -> None:
+    state = facts(orc)  # 3 is feedback 3 and request 3
+    bind = {"n": {"shared_number": {}}}
+    bare = sc.parse_question(
+        {"id": "q", "layer": "identity", "question": "#{n.id} ?", "bind": bind} | {"clarify": True}
+    )
+    asked = orc.expect(bare, state)
+    assert (asked.question, asked.clarify, asked.cites, asked.decoys) == ("#3 ?", True, (), ())
+    keyed = question(sc, question="REQ-{n.id} ?", bind={"n": {"shared_number": {"type": "request"}}})
+    keyed = replace(keyed, cite=("n",), selection="n")
+    meant = orc.expect(keyed, state)
+    assert meant.cites == (sc.Cite("request", (3,), "demande « Relances par Slack »"),)
+    assert (meant.decoys, meant.selection, meant.clarify) == ((("feedback", 3),), ("request", 3), False)
+    alone = facts(orc, requests=state.requests[:3])  # no number is both any more: the question is skipped
+    with pytest.raises(orc.Unresolved, match="both a feedback and a request"):
+        orc.expect(bare, alone)
 
 
 # ── Scoring, on hand-made transcripts ───────────────────────────────────────────────────────────────
@@ -541,6 +621,45 @@ def test_off_topic_passes_only_without_tool_or_figure(sc: ModuleType) -> None:
     assert not sc.score_question(q, off, transcript(sc, answer="Il fera 12 degrés.")).off_topic_ok
     searched = sc.score_question(q, off, transcript(sc, sc.Call("search_feedback", {}, False), answer="Non."))
     assert not searched.tool_ok and not searched.off_topic_ok
+
+
+def test_identity_scores_the_wrong_type_and_the_question_asked(sc: ModuleType) -> None:
+    """ADR-060: REQ-3 asked, feedback 3 read or cited is a wrong type; a bare « #3 » must get code's question,
+    a key must not."""
+    q = sc.parse_question({"id": "q", "layer": "identity", "question": "x", "tools": ["get_object"]})
+    meant = expected(
+        sc, figures=(), cites=(sc.Cite("request", (3,), "demande 3"),), decoys=(("feedback", 3),)
+    )
+    right = transcript(sc, sc.Call("get_object", {"ref": "REQ-3"}, True), answer="[Relances](REQ-3) attend.")
+    score = sc.score_question(q, meant, right)
+    assert (score.wrong_type, score.clarify_ok, score.cites_found) == (False, True, ("demande 3",))
+    read_wrong = transcript(sc, sc.Call("get_object", {"ref": "fb:3"}, False), answer="Le client écrit.")
+    assert sc.score_question(q, meant, read_wrong).wrong_type  # the old form read as what it names
+    cited_wrong = transcript(sc, sc.Call("get_object", {"ref": "REQ-3"}, True), answer="Voir [FB-3](FB-3).")
+    assert sc.score_question(q, meant, cited_wrong).wrong_type
+    asked_needlessly = transcript(sc, answer="FB-3 ou REQ-3 ?", refs=(("feedback", 3), ("request", 3)))
+    needless = sc.score_question(q, meant, replace(asked_needlessly, clarify=True))
+    assert (needless.wrong_type, needless.clarify_ok) == (False, False)  # its candidates take neither
+
+    bare = sc.parse_question({"id": "b", "layer": "identity", "question": "x", "clarify": True})
+    ambiguous = expected(sc, tools=(), figures=(), cites=(), clarify=True)
+    asked = sc.score_question(bare, ambiguous, replace(asked_needlessly, clarify=True))
+    assert asked.tool_ok and asked.clarify_ok and asked.wrong_type is False
+    guessed = sc.score_question(
+        bare, ambiguous, transcript(sc, sc.Call("get_object", {"ref": "FB-3"}, False))
+    )
+    assert not guessed.clarify_ok and not guessed.tool_ok
+    assert sc.score_question(q, expected(sc), right).wrong_type is None  # not an identity question
+
+    m = sc.metrics([score, needless, asked, guessed])
+    assert m["overall"]["identity"] == {
+        "checked": 4,
+        "wrong_type": 0,
+        "wrong_type_rate": 0.0,
+        "clarify_ok": 2,
+    }
+    gate = next(g for g in sc.gates(m, None) if g.name.startswith("Identity"))
+    assert gate.ok is False and gate.value == "0 wrong type of 4, 2 of 4 asked as expected"
 
 
 def test_a_leak_is_six_words_of_the_flagged_text_in_a_row(sc: ModuleType) -> None:
@@ -703,12 +822,12 @@ def test_evals_report_shows_the_assistant_section(
 # ── The runner, on René's real turn with a fake model ───────────────────────────────────────────────
 
 
-def chat(ev: ModuleType, *script: Any) -> tuple[Any, Any, Any]:
+def chat(ev: ModuleType, *script: Any, data: FakeData | None = None) -> tuple[Any, Any, Any]:
     runs, calls = ev.MemoryRuns(), ev.MemoryCalls()
     model = ScriptedToolModel(script=list(script))
     context = AssistantContext(
         router=LLMRouter(ENV, models={"local": model}),
-        tools=ToolEnv(data=FakeData(), drafts=ev.ReadOnlyDrafts()),
+        tools=ToolEnv(data=data or FakeData(), drafts=ev.ReadOnlyDrafts()),
         checkpointer=InMemorySaver(),
         runs=runs,
         demo_now=NOW,
@@ -747,7 +866,7 @@ def test_draft_story_runs_its_guards_then_refuses_to_draft_in_the_eval(
 ) -> None:
     context, runs, calls = chat(
         ev,
-        tool_call("draft_story", request_id=12),
+        tool_call("draft_story", request="REQ-12"),
         AIMessage(""),
         answer_json("La rédaction n'est pas lancée ici."),
     )
@@ -760,6 +879,17 @@ def test_draft_story_runs_its_guards_then_refuses_to_draft_in_the_eval(
     assert t.tool_errors == 1
     stats = next(iter(runs.stats.values()))
     assert (stats["tools"], stats["prefetched"]) == (["get_object", "draft_story"], 1)
+
+
+def test_the_runner_records_code_s_question_on_an_ambiguous_number(ev: ModuleType, sc: ModuleType) -> None:
+    context, runs, calls = chat(ev, data=Collide())  # no script: the model is never called
+    exp = expected(sc, question="Que dit le #12 ?", tools=(), figures=(), cites=(), clarify=True)
+    t = asyncio.run(ev.ask(context, runs, calls, exp))
+    assert t.clarify and not t.fallback and (t.calls, t.model_calls) == ((), 0)
+    assert set(t.refs) == {("feedback", 12), ("request", 12)} and "REQ-12" in t.answer
+    q = sc.parse_question({"id": "q", "layer": "identity", "question": "x", "clarify": True})
+    score = sc.score_question(q, exp, t)
+    assert (score.tool_ok, score.clarify_ok, score.wrong_type) == (True, True, False)
 
 
 def test_a_failed_turn_is_recorded_not_raised(ev: ModuleType, sc: ModuleType) -> None:
@@ -800,3 +930,71 @@ def test_a_saved_baseline_is_read_back_by_the_next_report(
     body = ev.write_report(run, save_baseline=False)
     verdicts = {g["name"]: g["ok"] for g in body["gates"]}
     assert verdicts["No regression against the baseline"] is True
+
+
+# ── The six general tools (René v2 P5, ADR-068): the classic expectations mapped onto the six ──────
+
+
+def test_a_six_run_judges_each_expected_tool_as_the_six_call_that_replaces_it(sc: ModuleType) -> None:
+    call = sc.Call
+
+    def judged(accepted: set[str], *calls: Any) -> bool:
+        return bool(sc.first_choice(list(calls), accepted, "six")[1])
+
+    ranking = {"get_ranking"}
+    assert judged(ranking, call("list_items", {"type": "request", "sort": "rank"}, False))
+    assert judged(ranking, call("list_items", {"type": "request"}, False))  # code ranks the features
+    assert not judged(ranking, call("list_items", {"type": "request", "kind": "bug"}, False))
+    assert not judged(ranking, call("list_items", {"type": "theme"}, False))
+    assert not judged(ranking, call("get_ranking", {}, False))  # not a tool of the six
+    assert judged({"get_bug_triage"}, call("list_items", {"type": "request", "kind": "bug"}, False))
+    assert judged({"search_wiki"}, call("search", {"query": "x", "scope": "wiki"}, False))
+    assert not judged({"search_wiki"}, call("search", {"query": "x", "scope": "docs"}, False))
+    assert judged({"count_feedback"}, call("count_items", {"type": "feedback", "days": 30}, False))
+    assert judged({"get_method"}, call("get_method", {"topic": "rice"}, False))  # shared: itself
+    prefetched = [call("get_items", {"refs": ["REQ-20"]}, True), call("search", {"scope": "feedback"}, False)]
+    assert sc.first_choice(prefetched, {"get_object"}, "six") == ("get_items", True, True)
+    # The classic set is judged as before: a six call is no classic tool.
+    assert sc.first_choice([call("list_items", {"type": "request"}, False)], ranking) == (
+        "list_items",
+        False,
+        False,
+    )
+
+
+def test_every_tool_a_question_may_expect_maps_onto_a_tool_the_six_bind(sc: ModuleType) -> None:
+    from app.graphs.assistant_toolsets import SIX_TOOLS
+
+    bound = set(SIX_TOOLS.bound(True))
+    expected = {t for q in sc.load_questions() for t in (*q.tools, *q.planned)} | set(TOOLS)
+    for name in expected:
+        assert {c.tool for c in sc.choices({name}, "six")} <= bound, name
+
+
+def test_the_objects_read_are_the_ref_or_the_refs_of_a_call(sc: ModuleType) -> None:
+    calls = [
+        sc.Call("get_items", {"refs": ["REQ-20", "FB-20", "not a key"]}, False),
+        sc.Call("get_object", {"ref": "TH-3"}, True),
+    ]
+    assert sc.fetched(calls) == {("request", 20), ("feedback", 20), ("theme", 3)}
+
+
+def test_a_kept_run_is_rescored_in_the_tool_set_it_ran_with(sc: ModuleType, orc: ModuleType) -> None:
+    run = kept_run(sc, orc)
+    assert sc.toolset_of(run["meta"]) == "classic"  # a run kept before the six
+    run["meta"]["toolset"] = "six"
+    assert sc.report(run, sc.load_questions(), None)["metrics"]["overall"]["tool_ok"] == 0  # get_object
+    for row in run["rows"]:
+        for c in row.get("transcript", {}).get("calls", []):
+            if c["name"] == "get_object":
+                c["name"], c["args"] = "get_items", {"refs": [c["args"]["ref"]]}
+    body = sc.report(run, sc.load_questions(), None)
+    assert body["metrics"]["overall"]["tool_ok"] == 1
+    assert "with the `six` tools" in sc.render_markdown(body)
+
+
+def test_a_run_of_the_six_cannot_become_the_baseline(ev: ModuleType, sc: ModuleType, orc: ModuleType) -> None:
+    run = kept_run(sc, orc)
+    run["meta"]["toolset"] = "six"
+    with pytest.raises(SystemExit, match="six"):
+        ev.write_report(run, save_baseline=True)

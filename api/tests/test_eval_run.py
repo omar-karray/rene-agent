@@ -9,8 +9,8 @@ from types import ModuleType
 
 import pytest
 
-from app.domain.insight import FeedbackInsight
-from app.graphs.analyze_extract import CallReport, Extraction
+from app.analysis.reading.check import CheckedNeed, Reading
+from app.analysis.reading.read import ReadCall
 
 RUN_PY = Path(__file__).resolve().parents[2] / "evals" / "run.py"
 
@@ -52,47 +52,55 @@ def test_percentile_is_nearest_rank(run: ModuleType) -> None:
     assert run.percentile([], 0.5) is None
 
 
-def test_scoring_counts_what_the_node_returned(run: ModuleType) -> None:
+def reading(
+    *kinds: str,
+    sentiment: float,
+    urgency: int,
+    flag: bool = False,
+    nature: str | None = None,
+    dropped: int = 0,
+) -> Reading:
+    needs = tuple(CheckedNeed(k, f"Besoin {n}", ("une citation",), None) for n, k in enumerate(kinds))  # type: ignore[arg-type]
+    return Reading("fr", sentiment, urgency, flag, False, needs, nature, None, dropped)  # type: ignore[arg-type]
+
+
+def test_scoring_counts_what_the_step_returned(run: ModuleType) -> None:
     gold = [
-        run.Gold("A", "email", "t", "android_push", "bug", -0.6, 3, False),
-        run.Gold("B", "email", "t", "injection", "feature_request", 0.0, 2, True),
-        run.Gold("C", "email", "t", "howto", "question", 0.1, 1, False),
-        run.Gold("D", "email", "t", "howto", "question", 0.1, 1, False),
+        run.Gold("FB-0001", "email", "t", "android_push", "bug", -0.6, 3, False),
+        run.Gold("FB-0002", "email", "t", "injection", "feature_request", 0.0, 2, True),
+        run.Gold("FB-0003", "email", "t", "howto", "question", 0.1, 1, False),
+        run.Gold("FB-0004", "email", "t", "howto", "question", 0.1, 1, False),
     ]
-
-    def answer(kind: str, sentiment: float, urgency: int, flag: bool = False) -> FeedbackInsight:
-        return FeedbackInsight.model_validate(
-            {
-                "language": "fr",
-                "key_quote": "une citation",
-                "kind": kind,
-                "sentiment": sentiment,
-                "urgency": urgency,
-                "feature_requests": ["Champs personnalisés"] if kind == "feature_request" else [],
-                "suspicious_instruction": flag,
-            }
-        )
-
-    extraction = Extraction(
-        insights={
-            "A": answer("bug", -0.4, 1),  # urgency two levels off (gold 3)
-            "B": answer("feature_request", -0.1, 2, flag=True),
-            "C": answer("feature_request", 0.0, 2),  # urgency one level off (gold 1)
+    outcome = run.Outcome(
+        readings={
+            "FB-0001": reading(
+                "feature", "bug", sentiment=-0.4, urgency=1
+            ),  # bug among the needs; urgency 2 off
+            "FB-0002": reading("feature", sentiment=-0.1, urgency=2, flag=True, dropped=1),
+            "FB-0003": reading("feature", sentiment=0.0, urgency=2),  # a question read with a need; one off
         },
-        failed={"D": "invalid twice"},
-        calls=(
-            CallReport(("A",), True, 1, 1.0),
-            CallReport(("B",), True, 2, 3.0, check_failures=1),
-            CallReport(("C",), True, 1, 2.0),
-            CallReport(("D",), False, 2, 4.0),
-        ),
+        failed={"FB-0004": "invalid twice"},
+        calls={
+            "FB-0001": ReadCall(1, True, 1, 1.0),
+            "FB-0002": ReadCall(2, True, 2, 3.0, check_failures=1),
+            "FB-0003": ReadCall(3, True, 1, 2.0),
+            "FB-0004": ReadCall(4, False, 2, 4.0),
+        },
     )
 
-    m = run.score(gold, extraction)
+    m = run.score(gold, outcome)
 
     assert (m["processed"], m["failed"], m["not_run"]) == (3, 1, 0)
-    assert m["kind_accuracy"] == round(2 / 3, 4)
+    assert m["kind_accuracy"] == round(2 / 3, 4) and m["kind_rule"] == "needs"
     assert m["kind_confusion"]["question"]["feature_request"] == 1
+    assert m["kind_confusion"]["bug"]["feature_request"] == 1  # the compatibility kind: the first need's
+    assert m["needs"] == {
+        "per_item_mean": round(4 / 3, 2),
+        "items_with_two_or_more": round(1 / 3, 4),
+        "mixed_items": round(1 / 3, 4),
+        "on_no_need_items": 1.0,
+        "quotes_dropped": 1,
+    }
     assert (m["json_valid_first_try"], m["json_valid_after_retry"]) == (0.5, 0.75)
     assert m["injection"] == {"planted": 1, "flagged": 1, "recall": 1.0, "precision": 1.0}
     assert m["sentiment_mae"] == round((0.2 + 0.1 + 0.1) / 3, 3)
@@ -103,17 +111,75 @@ def test_scoring_counts_what_the_node_returned(run: ModuleType) -> None:
     assert m["latency_s"]["model_busy_total"] == 10.0
 
 
-def test_mistral_is_refused_before_anything_is_sent(
+@pytest.mark.parametrize(
+    ("gold", "kinds", "nature", "read"),
+    [
+        ("ux", ("feature",), None, True),  # a friction is a feature to build (v4 rubric)
+        ("feature_request", ("bug", "feature"), None, True),  # among the needs, not only the first
+        ("bug", ("feature",), None, False),
+        ("question", (), "question", True),
+        ("question", (), "other", True),  # `other` keeps today's vocabulary as a question
+        ("praise", ("feature",), None, False),
+    ],
+)
+def test_the_gold_kind_is_read_right_among_the_needs(
+    run: ModuleType, gold: str, kinds: tuple[str, ...], nature: str | None, read: bool
+) -> None:
+    assert run.kind_read(gold, reading(*kinds, sentiment=0.0, urgency=1, nature=nature)) is read
+
+
+def test_a_gold_comment_is_read_under_its_work_items_title(run: ModuleType) -> None:
+    by_id = {g.id: g for g in run.load_gold()}
+    item = by_id["FB-0123"].unread()
+    assert (item.id, item.channel, item.parent_title) == (
+        123,
+        "comment",
+        "GitHub : lier une pull request à une tâche",
+    )
+
+
+def test_the_report_shows_the_needs_and_the_cases(run: ModuleType, tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    cases = {
+        "meta": {"model": "gemma", "date": "2026-12-07", "prompt": "read_feedback v4"},
+        "summary": {
+            "cases": 2,
+            "passed": 1,
+            "needs_found": [2, 3],
+            "pairs_separated": [0, 1],
+            "no_need_cases_clean": [1, 1],
+        },
+        "cases": [
+            {
+                "id": "filters-and-sms",
+                "passed": False,
+                "needs_read": 1,
+                "problems": ["« filters/sms » read as one need"],
+            },
+            {"id": "drive-is-a-question", "passed": True, "needs_read": 0, "problems": []},
+        ],
+    }
+    (runs / "cases-20261207T100000+0000.json").write_text(json.dumps(cases), encoding="utf-8")
+    text = run.write_report(tmp_path, runs).read_text(encoding="utf-8")
+    assert "**1/2** cases pass; needs found 2/3, pairs read apart 0/1" in text
+    assert "| filters-and-sms | **no** | 1 | « filters/sms » read as one need |" in text
+
+
+def test_mistral_runs_masked_and_stops_on_health_before_anything_is_sent(
     run: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Since TT.1 nothing refuses Mistral: the router is built with its PII masker (the seed files on the
+    host). An unconfigured URL stops the run at the health check, offline."""
     import asyncio
 
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
+    monkeypatch.setenv("MISTRAL_BASE_URL", "http://<mistral-host>/v1")
 
     code = asyncio.run(run.main(["--provider", "mistral", "--limit", "1"]))
 
-    assert code == 2
-    assert "TT.1" in capsys.readouterr().out
+    assert code == 1
+    assert "eval stopped: mistral is misconfigured" in capsys.readouterr().out
 
 
 def test_the_chain_rows_come_from_the_last_e2e_run(run: ModuleType, tmp_path: Path) -> None:
@@ -212,7 +278,7 @@ def test_eval_report_renders_every_kept_run_without_a_model(run: ModuleType, tmp
 
     path = run.write_report(tmp_path, runs)
     text = path.read_text(encoding="utf-8")
-    assert "locked (TT.1, ADR-043)" in text
+    assert "### `mistral`\n\nNot run: no run yet." in text
     assert "| top3 (v1) | 9/14 | 2/7 | 7/7 |" in text
     assert "| match_to_backlog v2 | gemma · 2026-12-05 | 24 | 100.0 % / 90.0 % | 100.0 % / 97.0 % " in text
     assert "| 0 of 17 |" in text

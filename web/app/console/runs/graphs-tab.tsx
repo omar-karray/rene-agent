@@ -6,10 +6,12 @@ import { useResolvedTheme } from "@/components/theme";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, type GraphView, type PromptSummary, type RunView } from "../_lib/api";
+import { api, type GraphModel, type GraphView, type ModelsView, type PromptSummary, type RunView } from "../_lib/api";
+import { ModelPicker, useModels } from "../_components/model-picker";
 import { PromptLink } from "../_components/prompt-link";
 import { QueryError } from "../_components/status";
 import { highlights } from "./run-format";
+import { formatKey } from "@/lib/keys";
 
 /** LangGraph's own Mermaid text, rendered in the browser (the library is loaded on this tab only). */
 function Diagram({ source }: { source: string }) {
@@ -59,7 +61,18 @@ function NodePrompts({ graph, prompts }: { graph: GraphView; prompts: PromptSumm
   );
 }
 
-function GraphCard({ graph, last, prompts }: { graph: GraphView; last?: RunView; prompts: PromptSummary[] }) {
+function GraphCard({
+  graph,
+  last,
+  prompts,
+  model,
+}: {
+  graph: GraphView;
+  last?: RunView;
+  prompts: PromptSummary[];
+  /** Its model choice and eval scores, for a graph the console chooses the model of (ADR-062). */
+  model?: { graph: GraphModel; view: ModelsView };
+}) {
   return (
     <Card size="sm">
       <CardHeader>
@@ -72,10 +85,11 @@ function GraphCard({ graph, last, prompts }: { graph: GraphView; last?: RunView;
         <CardDescription>{graph.summary}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {model && <ModelPicker graph={model.graph} view={model.view} />}
         <Diagram source={graph.mermaid} />
         <NodePrompts graph={graph} prompts={prompts} />
         <p className="text-xs text-muted-foreground">
-          {last ? `Last run #${last.id}: ${highlights(last)}.` : "Never run yet."} Dashed arrows: decided at run time.
+          {last ? `Last run ${formatKey("run", last.id)}: ${highlights(last)}.` : "Never run yet."} Dashed arrows: decided at run time.
         </p>
       </CardContent>
     </Card>
@@ -87,7 +101,13 @@ export function GraphsTab({ runs }: { runs: RunView[] | undefined }) {
   const graphs = useQuery({ queryKey: ["graphs"], queryFn: api.graphs, staleTime: Infinity });
   // Where each prompt is used, for a node's links to its prompts; left out quietly if the API cannot say.
   const prompts = useQuery({ queryKey: ["prompts"], queryFn: api.prompts });
+  // Each graph's model and its eval scores; the cards show without them if the API cannot say.
+  const models = useModels();
   const lastRun = (graph: string) => runs?.find((r) => r.graph === graph);
+  const modelOf = (graph: string) => {
+    const choice = models.data?.graphs.find((m) => m.graph === graph);
+    return choice && models.data ? { graph: choice, view: models.data } : undefined;
+  };
   return (
     <section className="space-y-3">
       <p className="text-xs text-muted-foreground">
@@ -102,6 +122,7 @@ export function GraphsTab({ runs }: { runs: RunView[] | undefined }) {
                   graph={g}
                   last={lastRun(g.name)}
                   prompts={prompts.data?.filter((p) => p.graph === g.name) ?? []}
+                  model={modelOf(g.name)}
                 />)
           : Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-80" />)}
       </div>

@@ -53,6 +53,7 @@ LABELS: dict[CheckId, str] = {
 }
 STORAGE_LABELS = {"s3": "Stockage (silo)", "local": "Stockage (local)"}
 LOCKED = "verrouillé jusqu'à la pseudonymisation (TT.1)"
+NOT_SET = "non configuré"
 
 router = APIRouter(tags=["health"])
 
@@ -145,15 +146,18 @@ def plane_verdict(info: PlaneInfo) -> Verdict:
 
 
 def provider_verdict(
-    health: Mapping[str, Any] | None, *, locked: bool, failure: str | None = None
+    health: Mapping[str, Any] | None, *, locked: bool, failure: str | None = None, unset: bool = False
 ) -> Verdict:
     """One model provider, from its entry of `LLMRouter.health()` (None when that call failed: `failure`).
 
     A locked provider is `disabled` whatever `/models` says: the app refuses it, at startup and at runtime,
-    so it is never the active one.
+    so it is never the active one. So is an inactive provider that is not set up (`unset`: no key, no URL in
+    `.env`): a choice, not a failure (since TT.1 Mistral is never locked, only possibly not configured).
     """
     if locked:
         return "disabled", LOCKED
+    if unset:
+        return "disabled", NOT_SET
     if health is None:
         return "down", failure
     match health["status"]:
@@ -242,7 +246,8 @@ async def collect_checks(
         checks: list[Check] = []
         for name in MODEL_PROVIDERS:
             h = health.get(name)
-            verdict = provider_verdict(h, locked=llm.locked(name), failure=failure)
+            unset = name != llm.active and not llm.configs[name].configured
+            verdict = provider_verdict(h, locked=llm.locked(name), failure=failure, unset=unset)
             latency = h["latency_ms"] if h and verdict[0] != "disabled" else None
             checks.append(check(LLM_CHECKS[name], verdict, latency))
         # Recordings are files on local disk: counted directly, so a stalled provider never hides them.

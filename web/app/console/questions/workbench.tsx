@@ -1,0 +1,710 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  ClipboardCheck,
+  Download,
+  GitCompareArrows,
+  ListChecks,
+  MessageSquarePlus,
+  Play,
+  Plus,
+  Square,
+  Trash2,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Pane } from "@/components/workspace/pane";
+import { SplitDivider } from "@/components/workspace/split-divider";
+import { FeedbackSheetProvider } from "@/app/(produit)/_components/feedback-sheet";
+import { useLlmHealth } from "@/app/(produit)/_components/chat/composer-controls";
+import { useMediaQuery } from "@/lib/layout-store";
+import { cn } from "@/lib/utils";
+import { GEN_ACTION } from "../_components/generated";
+import { QueryError } from "../_components/status";
+import { SLOTS, benchApi, type AnswerScore, type BenchAnswer, type BenchQuestion, type Conversation, type Slot } from "./bench-api";
+import { CompareSessions, tallyText } from "./bench-score";
+import { BenchChat, type ChatView, type Jump } from "./bench-chat";
+import {
+  CHATS_KEY,
+  DEFAULT_CHATS,
+  activeSlots,
+  chatLabel,
+  chosen,
+  parseChats,
+  sessionLabel,
+  turnIn,
+  type ChatChoices,
+  type ListedProvider,
+  type ModelChoice,
+} from "./bench-chats";
+import { SPLIT, STACK, type AskMode } from "./bench-layout";
+import { BenchQuestionCard } from "./bench-question";
+import { PANE_LABELS, useAskMode, useBenchLayout } from "./bench-workspace";
+import { CopyButton } from "./copy-button";
+
+/*
+ * The question workbench (TC.15, ADR-067), René's own bench: a question set asked to René on one or two models side
+ * by side, and judged by the PO. Three panes, as Flux's workspace (TC.17): the questions on the left, René A at the
+ * top right, René B at the bottom right; both dividers drag, and each pane folds to a rail (layout kept per browser,
+ * `bench-layout.ts`). A question folds to one line (its text, a dot per chat, ▶ and ↻) or unfolds to every field
+ * (the text, editable; what code expects; the PO's expected answer and observation; per chat the latest answer's
+ * status, verdict and comment). The API runs the turns (a closed tab loses nothing) and keeps every answer; « Export »
+ * writes the report with the model logs.
+ *
+ * Each chat's header names its model from the start (« Mac mini · gemma-… »), or « No model »: a session may run with
+ * one chat only, the launches then ask that one (`bench-chats.ts`, kept by this browser).
+ *
+ * The conversation switch (the questions' header): off, each question is asked alone in a fresh thread, and the chats
+ * show the selected question's thread (or the one running during « Launch all »); on, each chat keeps one thread for
+ * the session and the questions are asked in it in order, with the history and the focus as in the app, and the chats
+ * show that thread; a click on a question scrolls each chat to its turn there (or says it was not asked there yet).
+ * « New conversation » starts a fresh thread in both chats; the earlier answers stay.
+ *
+ * « Score session » (TC.19, ADR-074): code's verdict on each latest answer, a chip per chat (its checks on hover) and
+ * the totals under the header; the PO's own verdict stays beside it. « Compare » puts two sessions of the set side by
+ * side, question by question (`bench-score.tsx`).
+ */
+
+const SELECT =
+  "h-8 min-w-0 rounded-md border bg-background px-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+const POLL_MS = 1000;
+/** A longer set opens with its questions folded to one line each. */
+const LONG_SET = 6;
+/** The three-pane workspace; below, the panes stack. Keep in step with the `lg:` classes. */
+const WIDE_QUERY = "(min-width: 1024px)";
+const RAIL = "2.75rem";
+const MIN_QUESTIONS_PX = 320;
+const MIN_CHATS_PX = 352;
+const MIN_CHAT_PX = 120;
+
+/** Each chat's model and tool set (or none), kept by this browser. */
+function useChatChoices(): [ChatChoices, (slot: Slot, choice: ModelChoice | null) => void] {
+  const [chats, setChats] = useState(DEFAULT_CHATS);
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after mount: localStorage is the browser's
+      setChats(parseChats(window.localStorage.getItem(CHATS_KEY)));
+    } catch {
+      // storage disabled: the defaults
+    }
+  }, []);
+  const update = useCallback((slot: Slot, choice: ModelChoice | null) => {
+    setChats((all) => {
+      const next = { ...all, [slot]: choice };
+      try {
+        window.localStorage.setItem(CHATS_KEY, JSON.stringify(next));
+      } catch {
+        // storage disabled: the choice lasts for the page
+      }
+      return next;
+    });
+  }, []);
+  return [chats, update];
+}
+
+/** Which questions are unfolded, per session: all of a short set, none of a long one, until the PO says otherwise. */
+function useUnfolded(sessionId: number | null, ids: string[]) {
+  const [state, setState] = useState<{ session: number | null; open: ReadonlySet<string> } | null>(null);
+  const open = state !== null && state.session === sessionId ? state.open : new Set(ids.length > LONG_SET ? [] : ids);
+  const keep = (next: ReadonlySet<string>) => setState({ session: sessionId, open: next });
+  return {
+    isOpen: (id: string) => open.has(id),
+    toggle: (id: string) => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      keep(next);
+    },
+    anyOpen: open.size > 0,
+    foldAll: () => keep(new Set()),
+    unfoldAll: () => keep(new Set(ids)),
+  };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The answer a chat shows alone: the one running in it while following, else the selected question's latest there. */
+function answerInView(questions: BenchQuestion[], selected: string | null, slot: Slot, follow: boolean): BenchAnswer | null {
+  if (follow) {
+    const running = questions.find((q) => q.chats[slot].latest?.status === "running" && q.chats[slot].pending === "running");
+    if (running) return running.chats[slot].latest;
+  }
+  return questions.find((q) => q.id === selected)?.chats[slot].latest ?? null;
+}
+
+/** The latest answer the session shows in a thread (each question's latest attempt in the chat). */
+function latestIn(questions: BenchQuestion[], slot: Slot, threadId: string | null): BenchAnswer | null {
+  const inThread = questions.map((q) => q.chats[slot].latest).filter((a): a is BenchAnswer => a !== null && a.thread_id === threadId);
+  return inThread.reduce<BenchAnswer | null>((last, a) => (last === null || a.id > last.id ? a : last), null);
+}
+
+function conversationCaption(c: Conversation): string {
+  return `conversation ${c.number} · ${plural(c.turns, "turn", "turns")}`;
+}
+
+/** What the session's answers are now (each question's latest per chat, its status and the PO's verdict): code's score
+ * is read again when it moves. */
+function answersVersion(questions: BenchQuestion[]): string {
+  return questions.map((q) => SLOTS.map((s) => `${q.chats[s].latest?.id}:${q.chats[s].latest?.status}`).join(",")).join(";");
+}
+
+/** Code's score per question and chat, kept only while it scores the answer the chat shows now. */
+function scoresByQuestion(scores: AnswerScore[] | undefined, questions: BenchQuestion[]): Map<string, Partial<Record<Slot, AnswerScore>>> {
+  const out = new Map<string, Partial<Record<Slot, AnswerScore>>>();
+  for (const s of scores ?? []) {
+    const latest = questions.find((q) => q.id === s.question_id)?.chats[s.slot].latest;
+    if (latest?.id === s.answer_id) out.set(s.question_id, { ...out.get(s.question_id), [s.slot]: s });
+  }
+  return out;
+}
+
+/** A question the PO clicked (or launched): `tick` moves each time, so the same question can be shown again. */
+type Pick = { id: string; tick: number };
+
+/** In conversation, where the picked question sits in the chat's thread. */
+function jumpTo(pick: Pick | null, questions: BenchQuestion[], slot: Slot, threadId: string | null): Jump | null {
+  const question = pick && questions.find((q) => q.id === pick.id);
+  if (!pick || !question) return null;
+  return { question: question.id, turn: turnIn(question.chats[slot].turns, threadId), tick: pick.tick };
+}
+
+/** What a chat shows: alone, the answer in view's thread; in conversation, the chat's conversation thread. */
+function chatView(
+  slot: Slot,
+  hasModel: boolean,
+  mode: AskMode,
+  conversation: Conversation | undefined,
+  questions: BenchQuestion[],
+  pick: Pick | null,
+  current: string | null,
+  following: boolean,
+): ChatView {
+  const none = `No model: René ${slot.toUpperCase()} sits this session out. Choose one in its header to ask it questions.`;
+  if (mode === "conversation") {
+    const threadId = conversation?.thread_id ?? null;
+    const kept = threadId === null ? null : latestIn(questions, slot, threadId);
+    return {
+      threadId,
+      kept,
+      caption: conversation ? conversationCaption(conversation) : null,
+      version: `${threadId}:${conversation?.turns}:${kept?.id}:${kept?.status}`,
+      empty: hasModel ? "A new conversation: ▶ or « Launch all » asks its first question." : none,
+      jump: threadId === null ? null : jumpTo(pick, questions, slot, threadId),
+    };
+  }
+  const answer = answerInView(questions, current, slot, following);
+  return {
+    threadId: answer?.thread_id ?? null,
+    kept: answer,
+    caption: answer ? `${answer.question_id}${following && answer.question_id !== current ? " · following" : ""}` : null,
+    version: `${answer?.id}:${answer?.status}`,
+    empty: hasModel ? "Select a question and launch it: René's answer shows here." : none,
+    jump: null,
+  };
+}
+
+/** Each chat's model and tool set, named for the questions' lines; null: « No model ». */
+function modelNames(chats: ChatChoices, providers: readonly ListedProvider[]): Record<Slot, string | null> {
+  const name = (choice: ModelChoice | null) => (choice ? chatLabel(choice, providers) : null);
+  return { a: name(chats.a), b: name(chats.b) };
+}
+
+/** An icon button of a pane's header, its words in a tooltip. */
+function PaneAction({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} onClick={onClick} className="text-muted-foreground hover:text-foreground">
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Opens a session on a set that has none, once: a set the generator just wrote lands ready to launch. */
+function useFirstSession(setId: string, wanted: boolean, empty: boolean, open: () => void) {
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!wanted || !empty || opened.current === setId) return;
+    opened.current = setId;
+    open();
+  }, [setId, wanted, empty, open]);
+}
+
+export function Workbench({ setId, fresh }: { setId: string; /** Written by the generator just now: opens its session. */ fresh: boolean }) {
+  const queryClient = useQueryClient();
+  const [chats, setChat] = useChatChoices();
+  const providers: readonly ListedProvider[] = useLlmHealth().data?.providers ?? [];
+  const [mode, setMode] = useAskMode();
+  const [picked, setPicked] = useState<number | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [follow, setFollow] = useState(true);
+  const select = (id: string) => setPick((last) => ({ id, tick: (last?.tick ?? 0) + 1 }));
+  const selected = pick?.id ?? null;
+
+  const sessions = useQuery({ queryKey: ["bench", "sessions", setId], queryFn: () => benchApi.sessions(setId) });
+  const sessionId = picked !== null && sessions.data?.some((s) => s.id === picked) ? picked : (sessions.data?.[0]?.id ?? null);
+  const detail = useQuery({
+    queryKey: ["bench", "session", sessionId],
+    queryFn: () => benchApi.session(sessionId as number),
+    enabled: sessionId !== null,
+    refetchInterval: (q) => {
+      const progress = q.state.data?.progress;
+      return progress && progress.queued + progress.running > 0 ? POLL_MS : false;
+    },
+  });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["bench", "session", sessionId] });
+    void queryClient.invalidateQueries({ queryKey: ["bench", "sessions", setId] });
+  };
+
+  const active = activeSlots(chats);
+  const create = useMutation({
+    mutationFn: () => benchApi.create(setId, sessionLabel(chats, providers)),
+    onSuccess: (session) => {
+      setPicked(session.id);
+      void queryClient.invalidateQueries({ queryKey: ["bench", "sessions", setId] });
+    },
+  });
+  const { mutate: openSession } = create;
+  // Once the models are named (its label says what it compares), a set just written opens its session.
+  useFirstSession(setId, fresh && providers.length > 0, sessions.data?.length === 0, useCallback(() => openSession(), [openSession]));
+  const remove = useMutation({
+    mutationFn: (id: number) => benchApi.remove(id),
+    onSuccess: () => {
+      setPicked(null);
+      void queryClient.invalidateQueries({ queryKey: ["bench", "sessions", setId] });
+    },
+  });
+  const ask = useMutation({
+    mutationFn: async ({ question, slots }: { question: string; slots: Slot[] }) => {
+      for (const slot of slots) {
+        const choice = chats[slot];
+        if (choice) await benchApi.ask(sessionId as number, question, slot, choice, mode);
+      }
+    },
+    onSettled: refresh,
+  });
+  const askAll = useMutation({
+    mutationFn: () => benchApi.askAll(sessionId as number, chosen(chats), mode),
+    onSettled: refresh,
+  });
+  const stop = useMutation({ mutationFn: () => benchApi.stop(sessionId as number), onSettled: refresh });
+  const newConversation = useMutation({ mutationFn: () => benchApi.newConversation(sessionId as number), onSettled: refresh });
+
+  const questions = detail.data?.questions ?? [];
+  const conversations = detail.data?.conversations;
+  const progress = detail.data?.progress ?? { queued: 0, running: 0 };
+  const busy = progress.queued + progress.running > 0;
+  const conversing = mode === "conversation";
+  const current = selected ?? questions[0]?.id ?? null;
+  const unfolded = useUnfolded(sessionId, questions.map((q) => q.id));
+  const error = ask.error ?? askAll.error ?? stop.error ?? create.error ?? remove.error ?? newConversation.error;
+  const answered = (slot: Slot) => questions.filter((q) => q.chats[slot].latest?.status === "done").length;
+  const answers = (slot: Slot) => questions.reduce((n, q) => n + q.chats[slot].attempts, 0);
+
+  // « Score session »: code's verdict per answer (TC.19, ADR-074), read again whenever an answer moves.
+  const [scoring, setScoring] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const score = useQuery({
+    queryKey: ["bench", "score", sessionId, answersVersion(questions)],
+    queryFn: () => benchApi.score(sessionId as number),
+    enabled: scoring && sessionId !== null && detail.data !== undefined,
+    placeholderData: (previous) => previous,
+  });
+  // The score shown is this session's (the previous one stays while the next is read, then is dropped).
+  const scored = scoring && score.data?.session_id === sessionId ? score.data : undefined;
+  const scores = scored ? scoresByQuestion(scored.answers, questions) : null;
+
+  // The workspace: two dividers, three folds (wide screens; below, the panes stack).
+  const wide = useMediaQuery(WIDE_QUERY, true);
+  const { layout, setSplit, setStack, toggle } = useBenchLayout();
+  const frame = useRef<HTMLDivElement>(null);
+  const chatsFrame = useRef<HTMLDivElement>(null);
+  const [splitPreview, setSplitPreview] = useState<number | null>(null);
+  const [stackPreview, setStackPreview] = useState<number | null>(null);
+  // Sizes animate only once the PO folds: the stored layout lands on first paint without a slide.
+  const [animated, setAnimated] = useState(false);
+  const fold = (pane: "questions" | Slot) => {
+    setAnimated(true);
+    toggle(pane);
+  };
+  const questionsFolded = wide && layout.questionsFolded;
+  const chatFolded = wide ? layout.chatFolded : null;
+  const split = splitPreview ?? layout.split;
+  const stack = stackPreview ?? layout.stack;
+  const questionsWidth = questionsFolded ? RAIL : `calc((100% - 1px) * ${split})`;
+  const chatAHeight =
+    chatFolded === "a" ? RAIL : chatFolded === "b" ? `calc(100% - ${RAIL} - 1px)` : `calc((100% - 1px) * ${stack})`;
+  const slide = (property: "width" | "height", previewing: boolean) =>
+    animated &&
+    !previewing &&
+    (property === "width" ? "transition-[width]" : "transition-[height]") + " duration-200 ease-out motion-reduce:transition-none";
+
+  const models = modelNames(chats, providers);
+  const chat = (slot: Slot) => (
+    <BenchChat
+      slot={slot}
+      choice={chats[slot]}
+      providers={providers}
+      onChoice={(choice) => setChat(slot, choice)}
+      view={chatView(slot, chats[slot] !== null, mode, conversations?.[slot], questions, pick, current, follow && busy)}
+      answers={answers(slot)}
+      busy={busy}
+      folding={{ collapsible: wide, collapsed: chatFolded === slot, onToggle: () => fold(slot) }}
+    />
+  );
+
+  return (
+    <FeedbackSheetProvider>
+      <section className="space-y-3" aria-label="Question workbench">
+        <header className="flex flex-wrap items-center gap-2 rounded-xl border bg-background px-3 py-2">
+          <select
+            aria-label="Session"
+            title={sessions.data?.find((s) => s.id === sessionId)?.name}
+            className={cn(SELECT, "max-w-72 font-sans")}
+            value={sessionId ?? ""}
+            onChange={(e) => setPicked(Number(e.target.value))}
+            disabled={!sessions.data?.length}
+          >
+            {!sessions.data?.length && <option value="">no session yet</option>}
+            {sessions.data?.map((s) => (
+              <option key={s.id} value={s.id}>
+                #{s.id} · {s.name} · {s.answers} answers
+              </option>
+            ))}
+          </select>
+          {sessionId !== null && <CopyButton text={String(sessionId)} label="Copy session id" />}
+          <Button size="sm" variant="outline" onClick={() => create.mutate()} disabled={create.isPending}>
+            <Plus aria-hidden /> New session
+          </Button>
+          {sessionId !== null && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              disabled={busy || remove.isPending}
+              title={busy ? "Stop the session first" : "Delete this session, its notes and its answers (the runs stay)"}
+              aria-label="Delete this session"
+              onClick={() => {
+                if (window.confirm("Delete this session, its notes and its answers? The runs and their model calls stay.")) {
+                  remove.mutate(sessionId);
+                }
+              }}
+            >
+              <Trash2 aria-hidden />
+            </Button>
+          )}
+
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            {busy ? `${progress.running} running · ${progress.queued} queued` : null}
+            {!busy &&
+              questions.length > 0 &&
+              SLOTS.filter((s) => chats[s] !== null || answers(s) > 0)
+                .map((s) => `René ${s.toUpperCase()} ${answered(s)}/${questions.length}`)
+                .join(" · ")}
+          </span>
+          {!conversing && (
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title="The chats show the question running">
+              <input type="checkbox" className="accent-foreground" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
+              follow
+            </label>
+          )}
+          <Button
+            size="sm"
+            className={GEN_ACTION}
+            disabled={sessionId === null || active.length === 0 || askAll.isPending}
+            title={
+              active.length === 0
+                ? "Choose a model for René A or René B first"
+                : conversing
+                  ? "Every question, in order, as the next turns of each chat's conversation"
+                  : "Every question, in each chat with a model, each in a fresh thread"
+            }
+            onClick={() => askAll.mutate()}
+          >
+            <Play aria-hidden /> Launch all
+          </Button>
+          <Button size="sm" variant="outline" disabled={!busy || stop.isPending} onClick={() => stop.mutate()}>
+            <Square className="fill-current" aria-hidden /> Stop
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline" disabled={sessionId === null}>
+                <Download aria-hidden /> Export <ChevronDown aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            {sessionId !== null && (
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <a href={benchApi.exportUrl(sessionId, "md")} download>
+                    Markdown (to read)
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={benchApi.exportUrl(sessionId, "json")} download>
+                    JSON (complete, with the model calls)
+                  </a>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            )}
+          </DropdownMenu>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={scoring}
+            disabled={sessionId === null}
+            title="Code scores each answer against what the set expects (tool, figures, cites, fallback, leaks, golden rules): no model call. Your verdicts stay yours."
+            onClick={() => setScoring(!scoring)}
+            className={cn(scoring && "bg-muted")}
+          >
+            <ClipboardCheck aria-hidden /> Score session
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={comparing}
+            disabled={(sessions.data?.length ?? 0) < 2}
+            title={(sessions.data?.length ?? 0) < 2 ? "Two sessions of this set are needed" : "Two sessions of this set, question by question"}
+            onClick={() => setComparing(!comparing)}
+            className={cn(comparing && "bg-muted")}
+          >
+            <GitCompareArrows aria-hidden /> Compare
+          </Button>
+        </header>
+        {scoring && sessionId !== null && (
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground tabular-nums" aria-live="polite">
+            <span className="font-medium text-foreground">Code&apos;s score</span>
+            {scored ? (
+              <>
+                {SLOTS.filter((s) => scored.totals[s]).map((s) => (
+                  <span key={s}>
+                    René {s.toUpperCase()}: {tallyText(scored.totals[s])}
+                  </span>
+                ))}
+                {!scored.golden && <span>no golden rules for this set: absent, forbid and clarify not checked</span>}
+                <span>hover a chip for its checks</span>
+              </>
+            ) : (
+              <span>scoring…</span>
+            )}
+          </p>
+        )}
+        {score.error && <QueryError error={score.error} />}
+        {comparing && sessions.data && (
+          <CompareSessions sessions={sessions.data} current={sessionId} onClose={() => setComparing(false)} />
+        )}
+        {error && <p className="text-xs text-bad">{error.message}</p>}
+        {sessions.error && <QueryError error={sessions.error} />}
+        {detail.error && <QueryError error={detail.error} />}
+
+        {sessions.data?.length === 0 ? (
+          <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+            No session on this set yet. « New session » starts one: choose René A&apos;s model (and B&apos;s, or « No model »), then launch.
+          </p>
+        ) : (
+          <div
+            ref={frame}
+            className="flex flex-col overflow-hidden rounded-xl border bg-background lg:h-[calc(100dvh-15rem)] lg:min-h-[30rem] lg:flex-row"
+          >
+            <div
+              style={{ "--questions-w": questionsWidth } as CSSProperties}
+              className={cn("min-w-0 lg:min-h-0 lg:w-(--questions-w)", !questionsFolded && "lg:min-w-[20rem]", slide("width", splitPreview !== null))}
+            >
+              <Pane
+                id="bench-questions"
+                label="Questions"
+                title="Questions"
+                icon={ListChecks}
+                side="left"
+                count={detail.data ? questions.length : null}
+                countLabel={detail.data ? plural(questions.length, "question", "questions") : null}
+                railNote={busy ? `${progress.running + progress.queued} to go` : conversing ? "conversation" : null}
+                actions={
+                  <>
+                    {questions.length > 0 && (
+                      <CopyButton text={questions.map((q) => `${q.id} ${q.text}`).join("\n")} label="Copy every question, one per line" />
+                    )}
+                    {unfolded.anyOpen ? (
+                      <PaneAction label="Fold all the questions" onClick={unfolded.foldAll} disabled={!questions.length}>
+                        <ChevronsDownUp aria-hidden />
+                      </PaneAction>
+                    ) : (
+                      <PaneAction label="Unfold all the questions" onClick={unfolded.unfoldAll} disabled={!questions.length}>
+                        <ChevronsUpDown aria-hidden />
+                      </PaneAction>
+                    )}
+                  </>
+                }
+                toolbar={
+                  <ConversationBar
+                    mode={mode}
+                    onMode={setMode}
+                    conversations={conversations}
+                    active={active}
+                    canStart={sessionId !== null && !busy && !newConversation.isPending}
+                    onNew={() => newConversation.mutate()}
+                  />
+                }
+                collapsible={wide}
+                collapsed={questionsFolded}
+                onToggle={() => fold("questions")}
+                labels={PANE_LABELS}
+              >
+                <ol className="space-y-1.5 p-2" aria-label="Questions">
+                  {sessionId === null || !detail.data
+                    ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-9" />)
+                    : questions.map((q) => (
+                        <BenchQuestionCard
+                          key={`${sessionId}-${q.id}`}
+                          sessionId={sessionId}
+                          question={q}
+                          selected={q.id === current}
+                          onSelect={() => select(q.id)}
+                          models={models}
+                          mode={mode}
+                          conversations={conversations}
+                          scores={scores?.get(q.id) ?? null}
+                          unfolded={unfolded.isOpen(q.id)}
+                          onFold={() => unfolded.toggle(q.id)}
+                          onAsk={(slots) => {
+                            select(q.id);
+                            ask.mutate({ question: q.id, slots });
+                          }}
+                        />
+                      ))}
+                </ol>
+              </Pane>
+            </div>
+            <SplitDivider
+              orientation="vertical"
+              frame={frame}
+              controls="bench-questions"
+              split={split}
+              limits={SPLIT}
+              minFirstPx={MIN_QUESTIONS_PX}
+              minSecondPx={MIN_CHATS_PX}
+              onPreview={setSplitPreview}
+              onCommit={setSplit}
+              disabled={questionsFolded}
+              label="Questions' width"
+              hint="Drag to set the width, double-click to restore it (arrow keys from the keyboard)."
+              className="hidden lg:block"
+            />
+            <div
+              ref={chatsFrame}
+              className={cn("flex min-w-0 flex-col max-lg:border-t lg:min-h-0 lg:flex-1", !questionsFolded && "lg:min-w-[22rem]")}
+            >
+              <div
+                style={{ "--chat-a-h": chatAHeight } as CSSProperties}
+                className={cn(
+                  "min-h-0 max-lg:h-[70dvh] lg:h-(--chat-a-h)",
+                  chatFolded === null && "lg:min-h-[7.5rem]",
+                  slide("height", stackPreview !== null),
+                )}
+              >
+                {chat("a")}
+              </div>
+              <SplitDivider
+                orientation="horizontal"
+                frame={chatsFrame}
+                controls="bench-chat-a"
+                split={stack}
+                limits={STACK}
+                minFirstPx={MIN_CHAT_PX}
+                minSecondPx={MIN_CHAT_PX}
+                onPreview={setStackPreview}
+                onCommit={setStack}
+                disabled={chatFolded !== null}
+                label="René A's height"
+                hint="Drag to share the height between René A and René B, double-click to restore it (arrow keys from the keyboard)."
+                className="hidden lg:block"
+              />
+              <div className={cn("min-h-0 max-lg:h-[70dvh] max-lg:border-t lg:flex-1", chatFolded === null && "lg:min-h-[7.5rem]")}>
+                {chat("b")}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    </FeedbackSheetProvider>
+  );
+}
+
+/** The conversation switch, each chat's current conversation, and « New conversation ». */
+/** The conversation mode's switch (neutral: a setting of the bench, not René's). */
+function ModeSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Conversation mode"
+      onClick={onToggle}
+      className={cn(
+        "relative h-4 w-7 shrink-0 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        on ? "bg-foreground" : "bg-muted-foreground/30",
+      )}
+    >
+      <span className={cn("absolute top-0.5 left-0.5 size-3 rounded-full bg-background transition-transform", on && "translate-x-3")} />
+    </button>
+  );
+}
+
+function ConversationBar({
+  mode,
+  onMode,
+  conversations,
+  active,
+  canStart,
+  onNew,
+}: {
+  mode: AskMode;
+  onMode: (mode: AskMode) => void;
+  conversations: Record<Slot, Conversation> | undefined;
+  active: Slot[];
+  canStart: boolean;
+  onNew: () => void;
+}) {
+  const on = mode === "conversation";
+  const shown = active.length ? active : SLOTS;
+  return (
+    <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 py-1.5 text-xs">
+      <span className="flex items-center gap-2">
+        <ModeSwitch on={on} onToggle={() => onMode(on ? "alone" : "conversation")} />
+        <span className="font-medium">Conversation</span>
+      </span>
+      <span className="min-w-0 truncate text-muted-foreground">
+        {on
+          ? conversations
+            ? shown.map((s) => `René ${s.toUpperCase()}: ${conversationCaption(conversations[s])}`).join(" · ")
+            : "one thread per chat, the questions in order"
+          : "off: each question alone, in a fresh thread"}
+      </span>
+      {on && (
+        <Button
+          size="xs"
+          variant="outline"
+          className="ml-auto"
+          disabled={!canStart}
+          title={canStart ? "A fresh thread in both chats; the current conversations keep their answers" : "Stop or wait for the running questions first"}
+          onClick={onNew}
+        >
+          <MessageSquarePlus aria-hidden /> New conversation
+        </Button>
+      )}
+    </div>
+  );
+}

@@ -70,6 +70,7 @@ from app.graphs.prioritize_scores import ScoresStore, SqlScores
 from app.graphs.prioritize_store import CandidateSource, PrioritizeStore, SqlRequestCandidates
 from app.graphs.recorder import StepRecorder
 from app.graphs.trace import TraceHandler, TraceHub
+from app.model_assignments import live_router
 from app.seed.world import World, load_world
 
 # ── State, context, report ──────────────────────────────────────────────────────────────────────────
@@ -150,6 +151,7 @@ class PrioritizeReport(BaseModel):
                 "rice": round(i.score.rice, 4),
                 "moscow": i.moscow.category,
                 "proposed": i.moscow.proposed,
+                "effort": i.moscow.effort,  # its points: what a run committed of the capacity (activity)
             }
             for i in (self.plan.items if self.plan else ())
         ]
@@ -295,9 +297,7 @@ async def save_scores(state: PrioritizeState, runtime: Context) -> PrioritizeSta
         plan, state["assessments"], state.get("proposals", {}), state.get("explanations", {})
     )
     scores = {request_id(i.score.candidate_id): i.score for i in plan.items}
-    provider = ctx.router.active
-    model = ctx.router.configs[provider].model if provider != "replay" else "replay"
-    await ctx.scores.save_run(ctx.run_id, judgments, scores, provider, model)
+    await ctx.scores.save_run(ctx.run_id, judgments, scores, ctx.router.provider, ctx.router.model_name)
     return {"saved": len(judgments)}
 
 
@@ -368,9 +368,9 @@ async def run_prioritize(
     error in `stats`, and its trace ends.
     """
     context.segment_weights()  # an unknown lens fails before any row or call
-    router = context.router
-    provider = router.active
-    model = router.configs[provider].model if provider != "replay" else "replay"
+    llm = await context.router.for_graph("prioritize")  # the console's choice, pinned for this run (ADR-062)
+    provider, model = llm.provider, llm.model_name
+    context = replace(context, router=llm)
     run_id = await context.store.start_run(provider, model)
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder]
@@ -529,7 +529,7 @@ async def _main(argv: list[str]) -> int:
             print(render_candidates(await SqlRequestCandidates(get_sessionmaker()).candidates()))
             return 0
         context = prioritize_context(
-            settings, LLMRouter(), lambda line: print(line, flush=True), lens=args.lens, save=args.run
+            settings, live_router(), lambda line: print(line, flush=True), lens=args.lens, save=args.run
         )
         report = await run_prioritize(context)
     finally:

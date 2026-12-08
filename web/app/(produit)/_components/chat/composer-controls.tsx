@@ -1,7 +1,7 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Loader2, Sparkles } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, Sparkles } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import {
   DropdownMenu,
@@ -15,7 +15,19 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { tokenUsage, type ChatEntry } from "@/lib/assistant";
-import { modelFamily, type ActiveLlm, type LlmHealth } from "@/lib/health";
+import { choiceValue, parseChoiceValue } from "@/lib/chat-choice";
+import { setChatModel, useChatModel } from "@/lib/chat-model";
+import {
+  allowedModels,
+  chatModel,
+  chatProvider,
+  modelFamily,
+  modelName,
+  usableChoice,
+  type ChatModel,
+  type LlmHealth,
+  type ProviderHealth,
+} from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatNumber, formatPercent, formatTokens, type Locale } from "@/lib/i18n/locale";
 
@@ -26,7 +38,8 @@ import { DICTIONARIES, formatNumber, formatPercent, formatTokens, type Locale } 
  * answer, nor after a fallback (code wrote it), nor when the provider reported no usage: never an estimate.
  */
 
-const PROVIDERS: readonly ActiveLlm[] = ["local", "mistral", "replay"];
+const PROVIDERS: readonly ChatModel[] = ["local", "mistral"];
+const DEFAULT = "default"; // the menu's value for « the console's choice » (no choice kept by this browser)
 
 /** The providers' health, shared with the header badge and Réglages (one cache entry, refreshed every 30 s). */
 export function useLlmHealth() {
@@ -46,30 +59,40 @@ export function TokenControl({ entries }: { entries: readonly ChatEntry[] }) {
   return <TokenMeter entries={entries} locale={locale} t={DICTIONARIES[locale]} />;
 }
 
-/** Why a provider cannot chat, or null: replay holds fixed answers; a cloud one waits for pseudonymization (TT.1). */
-function refusal(id: ActiveLlm, llm: LlmHealth, t: Dictionary): string | null {
-  if (id === "replay") return t.chat.bar.replay;
-  return llm.providers.find((p) => p.provider === id)?.locked ? t.chat.bar.locked : null;
+/** Why the chat cannot use a provider, or null: a cloud one without its key or PII masker (ADR-058). */
+function refusal(health: ProviderHealth | undefined, t: Dictionary): string | null {
+  if (!health) return null;
+  if (health.locked) return t.chat.bar.locked;
+  return health.refusal === null ? null : t.chat.bar.noKey;
+}
+
+/** « Mac mini », « Mistral · small »: where a model runs, and which one when its provider lists several (TC.14). */
+function modelLabel(llm: LlmHealth, provider: ChatModel, model: string, t: Dictionary): string {
+  const health = llm.providers.find((p) => p.provider === provider);
+  const several = health !== undefined && allowedModels(health).length > 1;
+  return several ? `${t.ai.hosts[provider]} · ${modelName(model, t)}` : t.ai.hosts[provider];
 }
 
 /**
- * « gemma-4 · Local »: opens the providers, the active one checked with its full model id. Choosing one switches the
- * whole product's model (`PUT /llm/active`, the switch Réglages uses), as the menu says.
+ * « gemma-4 · Local »: the model the chat answers on (`chatProvider`, `chatModel`), and a menu to choose it for this
+ * browser: the console's choice (« Par défaut »), the Mac mini, or one of Mistral's allowed models (`chat-model.ts`,
+ * ADR-062, TC.14). It never changes the batches, as the menu says. While replay is on the chip says so and the
+ * choices wait.
  */
 function ModelMenu({ llm, t }: { llm: LlmHealth; t: Dictionary }) {
   const b = t.chat.bar;
-  const queryClient = useQueryClient();
-  const change = useMutation({
-    mutationFn: api.setProvider,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["health", "llm"] });
-      void queryClient.invalidateQueries({ queryKey: ["health"], exact: true });
-    },
-  });
-  const active = llm.active;
-  const model = active === "replay" ? null : (llm.providers.find((p) => p.provider === active)?.model ?? null);
+  const choice = useChatModel();
+  const active = chatProvider(llm, choice);
+  const replay = active === "replay";
+  const model = chatModel(llm, choice);
   const name = t.badge.providers[active];
   const label = model ? `${modelFamily(model)} · ${name}` : name;
+  const usable = usableChoice(llm, choice);
+  // The item of the model that answers: a choice without a model is shown on the model it resolves to.
+  const value = usable && model ? choiceValue(usable.provider, model) : DEFAULT;
+  const byDefault = llm.chat_default_model
+    ? modelLabel(llm, llm.chat_default, llm.chat_default_model, t)
+    : t.badge.providers[llm.chat_default];
   return (
     <div className="flex min-w-0 items-center gap-2">
       <DropdownMenu>
@@ -80,49 +103,53 @@ function ModelMenu({ llm, t }: { llm: LlmHealth; t: Dictionary }) {
             title={model ?? undefined}
             className="inline-flex h-5 min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-none font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
           >
-            {change.isPending ? (
-              <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
-            ) : (
-              <Sparkles className="size-3 shrink-0" aria-hidden />
-            )}
-            <span className="truncate">{change.isPending ? b.switching : label}</span>
+            <Sparkles className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">{label}</span>
             <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" className="w-72">
           <DropdownMenuLabel>{b.menuTitle}</DropdownMenuLabel>
+          {replay && <p className="px-2 pb-1.5 text-[11px] leading-snug text-muted-foreground">{b.replay}</p>}
           <DropdownMenuRadioGroup
-            value={active}
-            onValueChange={(value) => value !== active && change.mutate(value as ActiveLlm)}
+            value={value}
+            onValueChange={(next) => setChatModel(parseChoiceValue(next))}
           >
-            {PROVIDERS.map((id) => {
-              const why = refusal(id, llm, t);
+            <DropdownMenuRadioItem value={DEFAULT} disabled={replay} className="items-start">
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span>{b.byDefault(byDefault)}</span>
+                <span className="text-[11px] text-muted-foreground">{b.byDefaultHint}</span>
+              </span>
+            </DropdownMenuRadioItem>
+            {PROVIDERS.flatMap((id) => {
               const health = llm.providers.find((p) => p.provider === id);
-              const problem = health && health.status !== "ok" && !health.locked ? t.badge.problems[health.status] : null;
-              return (
-                <DropdownMenuRadioItem key={id} value={id} disabled={why !== null || change.isPending} className="items-start">
+              if (!health) return [];
+              const why = refusal(health, t);
+              const problem = health.status !== "ok" && why === null ? t.badge.problems[health.status] : null;
+              return allowedModels(health).map((option) => (
+                <DropdownMenuRadioItem
+                  key={choiceValue(id, option)}
+                  value={choiceValue(id, option)}
+                  disabled={replay || why !== null}
+                  className="items-start"
+                >
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span>{t.ai.providers[id]}</span>
-                    {health && <span className="truncate font-mono text-[11px] text-muted-foreground">{health.model}</span>}
+                    <span>{modelLabel(llm, id, option, t)}</span>
+                    <span className="truncate font-mono text-[11px] text-muted-foreground">{option}</span>
                     {(why ?? problem) && (
-                      <span className={problem && !why ? "text-[11px] text-warn" : "text-[11px] text-muted-foreground"}>
+                      <span className={problem ? "text-[11px] text-warn" : "text-[11px] text-muted-foreground"}>
                         {why ?? problem}
                       </span>
                     )}
                   </span>
                 </DropdownMenuRadioItem>
-              );
+              ));
             })}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
           <p className="px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">{b.scope}</p>
         </DropdownMenuContent>
       </DropdownMenu>
-      {change.isError && (
-        <span role="status" className="truncate text-[11px] text-warn" title={change.error.message}>
-          {b.switchFailed}
-        </span>
-      )}
     </div>
   );
 }

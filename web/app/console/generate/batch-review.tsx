@@ -2,7 +2,6 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CornerDownRight, PackageCheck, Pencil, RotateCcw, Upload, X } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +16,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { AiBlock, AiText, ModelChip } from "../_components/ai";
+import { GEN_ACTION, GenBlock, GenModelChip, GenText } from "../_components/generated";
+import { AfterLoad } from "./after-load";
 import {
   CHANNELS,
   generateApi,
@@ -32,7 +32,8 @@ import {
 
 /*
  * One batch: its items to accept, edit or reject (saved in the batch file at each click), then « Load accepted »
- * into the channels. Labels and numbers are code's (neutral); the text and the stated need are the model's (violet).
+ * into the channels, which starts Ingest; the analysis follows on demand (`after-load.tsx`). Labels and numbers are
+ * code's (neutral); the text and the stated need are the generator model's (amber, never René's violet).
  */
 
 const DOT: Record<ReviewStatus, string> = { pending: "bg-dot-off", accepted: "bg-ok-dot", rejected: "bg-bad-dot" };
@@ -141,7 +142,7 @@ function ItemDetail({
       <div className="text-sm">
         <span className="text-[11px] tracking-wide text-muted-foreground uppercase">Need</span>
         <p>
-          <AiText>{labels.need}</AiText>
+          <GenText>{labels.need}</GenText>
         </p>
       </div>
 
@@ -160,7 +161,7 @@ function ItemDetail({
           <p className="text-xs text-muted-foreground">Saving runs the checks again; what they find shows as warnings.</p>
         </div>
       ) : (
-        <AiBlock>
+        <GenBlock>
           <article lang="fr">
             {item.comment_on_title && (
               <p className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
@@ -172,7 +173,7 @@ function ItemDetail({
             {item.subject && <p className="mb-2 font-semibold">{item.subject}</p>}
             <p className="text-[15px] leading-relaxed whitespace-pre-wrap">{item.body}</p>
           </article>
-        </AiBlock>
+        </GenBlock>
       )}
 
       {locked ? (
@@ -213,26 +214,25 @@ function ItemDetail({
   );
 }
 
+/** What the load wrote, per channel, then the ingest it started and the analysis on demand. */
 function LoadResult({ report }: { report: LoadReport }) {
   const rows: [string, { written: number; already: number }][] = [
     ["accounts", report.accounts],
     ...CHANNELS.map((c) => [c, report[c]] as [string, { written: number; already: number }]),
   ];
   return (
-    <div role="status" className="space-y-2 rounded-lg border border-ok-line bg-ok-subtle px-4 py-3 text-sm">
-      <p className="flex items-center gap-2 font-medium text-ok">
-        <PackageCheck className="size-4" aria-hidden /> {report.loaded.length} item{report.loaded.length > 1 ? "s" : ""} in
-        their channels
-      </p>
-      <p className="font-mono text-xs tabular-nums">
-        {rows.map(([name, c]) => `${name} +${c.written}${c.already ? ` (${c.already} already)` : ""}`).join(" · ")}
-      </p>
-      <p className="text-xs">
-        {report.next}{" "}
-        <Link href="/console/runs" className="font-medium underline underline-offset-4">
-          Open Runs
-        </Link>
-      </p>
+    <div className="space-y-3">
+      <div role="status" className="space-y-2 rounded-lg border border-ok-line bg-ok-subtle px-4 py-3 text-sm">
+        <p className="flex items-center gap-2 font-medium text-ok">
+          <PackageCheck className="size-4" aria-hidden /> {report.loaded.length} item{report.loaded.length > 1 ? "s" : ""}{" "}
+          in their channels
+        </p>
+        <p className="font-mono text-xs tabular-nums">
+          {rows.map(([name, c]) => `${name} +${c.written}${c.already ? ` (${c.already} already)` : ""}`).join(" · ")}
+        </p>
+        <p className="text-xs">{report.next}</p>
+      </div>
+      <AfterLoad ingest={report.ingest} />
     </div>
   );
 }
@@ -292,13 +292,13 @@ export function BatchReview({ batch, summaries, onPick }: { batch: Batch; summar
             </span>
           ))}
         </span>
-        <Button className="ml-auto" disabled={toLoad.length === 0 || load.isPending} onClick={() => setConfirm(true)}>
+        <Button className={cn("ml-auto", GEN_ACTION)} disabled={toLoad.length === 0 || load.isPending} onClick={() => setConfirm(true)}>
           <Upload aria-hidden /> Load accepted ({toLoad.length})
         </Button>
       </header>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b bg-muted/20 px-4 py-2 text-xs text-muted-foreground tabular-nums">
-        <ModelChip provider={batch.provider} model={batch.model} />
+        <GenModelChip provider={batch.provider} model={batch.model} />
         <span>
           {batch.usage.calls} calls · {tokens} · {batch.seconds.toFixed(1)} s
         </span>
@@ -312,6 +312,12 @@ export function BatchReview({ batch, summaries, onPick }: { batch: Batch; summar
             .join(" · ")}
         </span>
       </div>
+      {batch.settings.instruction && (
+        <p className="border-b px-4 py-2 text-xs">
+          <span className="mr-2 text-[11px] tracking-wide text-muted-foreground uppercase">Instruction</span>
+          <q lang="fr">{batch.settings.instruction}</q>
+        </p>
+      )}
 
       {(batch.accounts.length > 0 || batch.dropped.length > 0) && (
         <div className="grid gap-3 border-b px-4 py-3 text-xs md:grid-cols-2">
@@ -413,12 +419,13 @@ export function BatchReview({ batch, summaries, onPick }: { batch: Batch; summar
               ) : null;
             })}
           </ul>
-          <p className="text-xs text-muted-foreground">Then run Ingest from the Runs page.</p>
+          <p className="text-xs text-muted-foreground">Ingest then starts by itself; the analysis waits for your go.</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(false)}>
               Cancel
             </Button>
             <Button
+              className={GEN_ACTION}
               onClick={() => {
                 setConfirm(false);
                 load.mutate();

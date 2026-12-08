@@ -12,11 +12,14 @@ requests matched to the backlog.
 Every step is named verb + object in the product's words, the node and its function alike (ARCHITECTURE §4).
 
 - `read_feedback` is T4.1's node (`analyze_extract`) on the next `CHUNK_SIZE` unread items; `embed_feedback`
-  writes their insights back to the `feedback` rows with their vectors, then the loop takes the next chunk.
-  An item is read by the model once (`processed_at`), and a crash loses one chunk at most. An item the model
-  failed twice stays unprocessed and the next run retries it.
-- `embed_feedback` is in-process (hard rule 12): a feedback's vector combines its text and its need, see
-  `feedback_vectors` for what and why.
+  writes their insights back to the `feedback` rows, then gives a vector to every read row without one, then
+  the loop takes the next chunk. An item is read by the model once (`processed_at`), and a crash loses one
+  chunk at most. An item the model failed twice stays unprocessed and the next run retries it.
+- `embed_feedback` asks the configured embedder (the self-hosted model server, or in process: never a cloud
+  API, hard rule 12, ADR-055): a feedback's vector combines its text and its need (`analyze_embed`). The
+  server off: the readings are kept without vectors and the run stops before grouping (`stopped`); the next
+  run's first `embed_feedback` embeds them. Stored vectors from another runtime: it refuses, and the run stops
+  with the command that re-embeds them (`make embeddings-reembed`).
 - `assign_to_themes` is code only (T4.3, ADR-022, ADR-041, `clustering.assign`): a residual item, or a group
   of new items as a whole, joins the existing theme clustering would have merged it into (average distance to
   its members within the threshold), so themes keep their identity as feedback arrives. The theme's label is
@@ -60,7 +63,6 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Annotated, TypedDict, cast
 
-import numpy as np
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
@@ -68,7 +70,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
 from app.core.clock import now
-from app.core.embeddings import Embedder, Vector, get_embedder
+from app.core.embeddings import Embedder, EmbeddingError, get_embedder
 from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.db.session import dispose_engine, get_sessionmaker
@@ -78,11 +80,9 @@ from app.domain.clustering import (
     REPRESENTATIVES,
     Clustering,
     assign,
-    centroid,
     cluster,
     representatives,
 )
-from app.domain.insight import FeedbackInsight
 from app.domain.requests import (
     BUG_MIN_ACCOUNTS,
     Draft,
@@ -93,6 +93,7 @@ from app.domain.requests import (
     gather,
 )
 from app.domain.vocabulary import FeedbackKind
+from app.graphs.analyze_embed import embed_missing
 from app.graphs.analyze_extract import Extraction, FeedbackItem, extract_insights
 from app.graphs.analyze_store import AnalyzeStore, NewTheme, Point, Processed, SqlAnalyzeStore
 from app.graphs.analyze_themes import Naming, name_clusters
@@ -115,6 +116,7 @@ from app.graphs.request_match import (
 from app.graphs.request_store import NewRequest, RequestSources, RequestStore, SqlRequestStore
 from app.graphs.request_write import RequestText, write_texts
 from app.graphs.trace import TraceHandler, TraceHub
+from app.model_assignments import live_router
 from app.seed.world import Module, load_world
 
 # Kinds that form themes (measured in T4.2, journal): needs and problems. Questions, praise and the churn
@@ -130,26 +132,6 @@ CHUNK_SIZE = 25
 RECURSION_LIMIT = 1_000
 
 
-def need_text(insight: FeedbackInsight) -> str:
-    """What the model read as the need: the requested capabilities, else the verbatim key quote."""
-    return "; ".join(insight.feature_requests) or insight.key_quote
-
-
-def feedback_vectors(
-    embedder: Embedder, items: Sequence[FeedbackItem], insights: Sequence[FeedbackInsight]
-) -> list[Vector]:
-    """A feedback's vector is the mean direction of two embeddings: its full text, and its need (`need_text`).
-
-    Measured in T4.2 (journal, ADR-032) on the 273 dataset items: the full text alone splits themes (the
-    context around the request, a robot fleet or a building site, weighs as much as the request), the need
-    alone merges different themes phrased alike; their mean recovers all 11 themes. Both embeddings are
-    in-process (hard rule 12); the need costs ~0.1 s more per item.
-    """
-    texts = embedder.embed([i.text for i in items])
-    needs = embedder.embed([need_text(i) for i in insights])
-    return [centroid(np.array([t, n])).tolist() for t, n in zip(texts, needs, strict=True)]
-
-
 # ── State, context, report ──────────────────────────────────────────────────────────────────────────
 
 
@@ -163,9 +145,10 @@ class AnalyzeState(TypedDict, total=False):
     cursor: int  # read_feedback: how many of `pending` have been sent to the model
     chunk: Extraction  # read_feedback: the current chunk's result, saved by `embed_feedback`
     extracted: Annotated[int, operator.add]  # embed_feedback, summed over chunks
+    embedded: Annotated[int, operator.add]  # embed_feedback: vectors added, a stopped run's leftovers too
     extract_failed: Annotated[int, operator.add]
     kinds: Annotated[dict[str, int], add_counts]
-    stopped: str | None  # the provider became unreachable
+    stopped: str | None  # the provider or the embedder became unreachable
     joined: dict[int, list[str]]  # assign_to_themes: theme id → the feedback that joined it
     points: list[Point]  # group_new_themes: the residual it grouped
     clustering: Clustering  # group_new_themes
@@ -218,6 +201,7 @@ class AnalyzeReport(BaseModel):
     pending: int  # rows not yet analysed when the run started
     extracted: int
     extract_failed: int
+    embedded: int = 0  # feedback given a vector this run (`analyze_embed.embed_missing`)
     joined: dict[int, int] = {}  # theme id → feedback that joined that existing theme this run
     clustered: int  # residual items grouped this run
     clusters: int  # groups of at least `min_size`
@@ -259,28 +243,35 @@ async def read_feedback(state: AnalyzeState, runtime: Context) -> AnalyzeState:
 
 
 async def embed_feedback(state: AnalyzeState, runtime: Context) -> AnalyzeState:
-    """Vectors for the items just extracted (CPU-bound, off the event loop), saved with their insights."""
+    """The chunk's readings saved at once, then a vector for every read feedback without one
+    (`analyze_embed.embed_missing`).
+
+    The embedder failing does not lose the readings: they stay without vectors, and the run stops with the
+    reason, before grouping (themes made without them would differ from themes made with them)."""
     ctx = runtime.context
     extraction = state["chunk"]
     items = [i for i in state.get("pending", []) if i.id in extraction.insights]
     insights = [extraction.insights[i.id] for i in items]
-    vectors = await asyncio.to_thread(feedback_vectors, ctx.embedder, items, insights) if items else []
-    rows = [
-        Processed(id=i.id, insight=insight, embedding=v, embedding_model=ctx.embedder.model)
-        for i, insight, v in zip(items, insights, vectors, strict=True)
-    ]
-    await ctx.store.save_insights(rows, ctx.clock())
+    readings = [Processed(id=i.id, insight=x) for i, x in zip(items, insights, strict=True)]
+    await ctx.store.save_insights(readings, ctx.clock())
+    stopped = extraction.stopped
+    embedded = 0
+    try:
+        embedded = await embed_missing(ctx.store, ctx.embedder)
+    except EmbeddingError as e:
+        stopped = stopped or f"embeddings: {e}"
     return {
-        "extracted": len(rows),
+        "extracted": len(items),
+        "embedded": embedded,
         "extract_failed": len(extraction.failed),
         "kinds": dict(Counter(i.kind for i in insights)),
-        "stopped": extraction.stopped,
+        "stopped": stopped,
     }
 
 
 def after_embed_feedback(state: AnalyzeState) -> str:
-    """Next chunk while items remain; an unreachable provider stops the run once the finished work is saved
-    (naming would fail too)."""
+    """Next chunk while items remain; an unreachable provider or embedder stops the run once the finished work
+    is saved (naming would fail too, or group without the items still to embed)."""
     if state.get("stopped"):
         return END
     return "read_feedback" if state.get("cursor", 0) < len(state.get("pending", [])) else "assign_to_themes"
@@ -390,7 +381,10 @@ async def match_to_backlog(state: AnalyzeState, runtime: Context) -> AnalyzeStat
         items = await ctx.backlog.items()
     except BacklogUnavailable as e:
         return {"matches": {}, "backlog_error": str(e)}
-    vectors = await asyncio.to_thread(ctx.embedder.embed, [i.title for i in items]) if items else []
+    try:
+        vectors = await asyncio.to_thread(ctx.embedder.embed, [i.title for i in items]) if items else []
+    except EmbeddingError as e:  # as if Plane were down: requests saved unchecked, checked next run
+        return {"matches": {}, "backlog_error": f"embeddings: {e}"}
     matching = await match_needs(ctx.router, needs, items, vectors, on_call=_log(ctx, "match_to_backlog"))
     return {"matches": matching.matches, "match_failed": matching.failed, "stopped": matching.stopped}
 
@@ -475,7 +469,10 @@ def build_graph() -> StateGraph[AnalyzeState, AnalyzeContext, AnalyzeState, Anal
     return graph
 
 
-GRAPH = build_graph().compile(name="analyze")
+# v1, kept until the cutover to analysis v2 (ADR-057): `POST /analysis/run` launches `app/analysis/graphs/
+# pipeline.py`, compiled as `analyze`. This one is `make analyze` and the Studio's until then; its runs are
+# still recorded as graph `analyze` (`start_run`).
+GRAPH = build_graph().compile(name="analyze_v1")
 
 
 def report_of(run_id: int, provider: str, model: str, state: AnalyzeState, seconds: float) -> AnalyzeReport:
@@ -493,6 +490,7 @@ def report_of(run_id: int, provider: str, model: str, state: AnalyzeState, secon
         pending=len(state.get("pending", [])),
         extracted=state.get("extracted", 0),
         extract_failed=state.get("extract_failed", 0),
+        embedded=state.get("embedded", 0),
         joined={t: len(ids) for t, ids in state.get("joined", {}).items()},
         clustered=len(state.get("points", [])),
         clusters=len(clustering.clusters) if clustering else 0,
@@ -523,9 +521,10 @@ async def run_analyze(
     as the row exists, before any work (the API answers `POST /analysis/run` with it). A run that crashes is
     still closed, with its error in `stats`, and its trace ends: nothing waits on a dead run.
     """
-    router = context.router
-    provider = router.active
-    model = router.configs[provider].model if provider != "replay" else "replay"
+    # v1 records its runs as `analyze` too: it runs on the console's choice for the analysis (ADR-062)
+    llm = await context.router.for_graph("analyze")
+    provider, model = llm.provider, llm.model_name
+    context = replace(context, router=llm)
     run_id = await context.store.start_run(provider, model)
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder]
@@ -571,7 +570,7 @@ async def run_analyze(
 
 
 def analyze_context(settings: Settings, router: LLMRouter, log_call: Callable[[str], None]) -> AnalyzeContext:
-    """The live dependencies: the active provider, the in-process embedder, Postgres, Plane, the canon."""
+    """The live dependencies: the active provider, the configured embedder, Postgres, Plane, the canon."""
     world = load_world(settings.repo_dir / "seed" / "world")
     return AnalyzeContext(
         router=router,
@@ -594,7 +593,7 @@ def analyze_context(settings: Settings, router: LLMRouter, log_call: Callable[[s
 async def _main() -> int:
     settings = get_settings()
     try:
-        context = analyze_context(settings, LLMRouter(), lambda line: print(line, flush=True))
+        context = analyze_context(settings, live_router(), lambda line: print(line, flush=True))
         report = await run_analyze(context)
     finally:
         await dispose_engine()

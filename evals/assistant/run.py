@@ -1,8 +1,8 @@
 """René's chat, measured (TU.4 lane A0, TOOLS_PLAN §4 and §5): `make eval-assistant`.
 
-    make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1]   # the two halves below, in a row
+    make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=six]   # the two halves below
     docker compose exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api \
-        python /repo/evals/assistant/run.py run [--layer objects] [--limit 5]   # one JSON document on stdout
+        python /repo/evals/assistant/run.py run [--layer objects] [--limit 5] [--set qs-…] [--tools six]
     cd api && PYTHONPATH=. uv run python ../evals/assistant/run.py report [<run.json>] [--save-baseline] \
         [--strict]
 
@@ -22,6 +22,17 @@ Two halves, like the other evals that need the stack:
   only); `--strict` exits 1 when a gate is not met. Without it, gates not met are reported plainly and the
   command succeeds: before lanes A1 to C3, most layers ask for tools that do not exist, and that is the point
   of the baseline.
+
+**`SET=<set>`** asks a question set generated from the console (`app/questiongen`, `evals/assistant/sets/`)
+instead of `questions.yaml`: same shape, every handle re-resolved on the state the run reads. Its report is
+the set's own (`sets/<set>.report.json`, `.report.md`), never compared with the baseline nor saved as it:
+the baseline measures the fixed set.
+
+**`TOOLS=six`** binds the six general read tools instead of the classic ones (ADR-068), whatever
+`ASSISTANT_TOOLS` says: the run records the set (`meta.toolset`, and the names bound in `meta.tools`), and
+`report` scores each expected classic tool as the six's call that replaces it (`scoring.SIX_CHOICES`). Its
+report is compared with the baseline (the comparison is the point), never saved as it: the baseline measures
+the classic set until the owner picks one.
 
 The flagged texts the leak check compares against stay in memory: the run file keeps a boolean, never them.
 Every text the eval writes passes `scoring.scrub` (no address, none of TOOLS_PLAN §3's guarded words).
@@ -46,9 +57,11 @@ from scoring import (
     HERE,
     LAYERS,
     PREFETCH_PREFIX,
+    QUESTIONS,
     Call,
     Expected,
     Question,
+    ToolSet,
     Transcript,
     expected_json,
     leaks,
@@ -56,7 +69,9 @@ from scoring import (
     render_markdown,
     report,
     select,
+    set_file,
     summary_table,
+    toolset_of,
     transcript_json,
 )
 
@@ -120,6 +135,7 @@ def transcript_of(
         input_tokens=sum(i or 0 for i, _ in reported) if complete else None,
         output_tokens=sum(o or 0 for _, o in reported) if complete else None,
         leaked=leaked,
+        clarify=bool(answer.get("clarify", False)),
     )
 
 
@@ -257,7 +273,9 @@ async def ask(
 # ── The live run (copilot-api) ──────────────────────────────────────────────────────────────────────
 
 
-async def measure(questions: Sequence[Question], partial: str | None) -> dict[str, Any]:  # pragma: no cover
+async def measure(  # pragma: no cover
+    questions: Sequence[Question], partial: str | None, set_id: str | None = None, tools: ToolSet = "classic"
+) -> dict[str, Any]:
     """The live half: the state, the expectations, René's turns. The lead's run, never `make test`."""
     from langgraph.checkpoint.memory import InMemorySaver
     from oracles import load_facts
@@ -266,9 +284,9 @@ async def measure(questions: Sequence[Question], partial: str | None) -> dict[st
     from app.core.clock import now
     from app.core.llm import LLMRouter, LLMUnavailable, check_health
     from app.db.session import dispose_engine
-    from app.graphs.assistant import ANSWER, NUDGE, SYSTEM, AssistantContext
+    from app.graphs.assistant import ANSWER, NUDGES, SYSTEM, AssistantContext
     from app.graphs.assistant_base import ToolEnv
-    from app.graphs.assistant_tools import TOOLS
+    from app.graphs.assistant_toolsets import TOOLSETS
 
     router = LLMRouter()
     provider = router.active
@@ -283,6 +301,7 @@ async def measure(questions: Sequence[Question], partial: str | None) -> dict[st
 
     data = live_assistant_data()
     runs, calls = MemoryRuns(), MemoryCalls()
+    toolset = TOOLSETS[tools]
     context = AssistantContext(
         router=router,
         tools=ToolEnv(data=data, drafts=ReadOnlyDrafts()),
@@ -290,6 +309,7 @@ async def measure(questions: Sequence[Question], partial: str | None) -> dict[st
         runs=runs,
         demo_now=now(),
         calls=calls,
+        toolset=toolset,
     )
     started = time.monotonic()
     try:
@@ -328,10 +348,12 @@ async def measure(questions: Sequence[Question], partial: str | None) -> dict[st
             "date": datetime.now(UTC).isoformat(timespec="seconds"),  # the real clock: when the eval ran
             "provider": provider,
             "model": config.model,
-            "prompts": [SYSTEM.ref, ANSWER.ref, NUDGE.ref],
-            "tools": list(TOOLS),
+            "prompts": [SYSTEM.ref, ANSWER.ref, NUDGES[toolset.name].ref],
+            "toolset": toolset.name,
+            "tools": list(toolset.bound(False)),
             "questions": len(questions),
             "partial": partial,
+            "set": set_id,
             "wall_s": round(time.monotonic() - started, 1),
         },
         "state": state_of(facts),
@@ -342,9 +364,29 @@ async def measure(questions: Sequence[Question], partial: str | None) -> dict[st
 # ── The report (host) ───────────────────────────────────────────────────────────────────────────────
 
 
+def report_files(set_id: str | None) -> tuple[Path, Path]:
+    """Where a run's report goes: the eval's own, or the question set's, beside its file."""
+    if set_id is None:
+        return REPORT_JSON, REPORT_MD
+    stem = set_file(set_id).with_suffix("")
+    return stem.with_name(f"{stem.name}.report.json"), stem.with_name(f"{stem.name}.report.md")
+
+
 def write_report(run: Mapping[str, Any], *, save_baseline: bool) -> dict[str, Any]:
     """Scores a kept run, writes `report.json` and `report.md`; with `save_baseline`, the run's metrics
-    become `baseline.json` (a full run only)."""
+    become `baseline.json` (a full run only). A question set's run is scored on the set's questions, written
+    beside the set, and never compared with the baseline nor saved as it."""
+    set_id = run["meta"].get("set")
+    if set_id is not None:
+        if save_baseline:
+            raise SystemExit(f"a question set's run ({set_id}) cannot be the baseline: questions.yaml is")
+        body = report(run, load_questions(set_file(set_id)), None)
+        json_path, md_path = report_files(set_id)
+        json_path.write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        md_path.write_text(render_markdown(body), encoding="utf-8")
+        return body
+    if save_baseline and toolset_of(run["meta"]) != "classic":
+        raise SystemExit("a run of the six tools cannot be the baseline: it is compared with it (ADR-068)")
     if save_baseline and run["meta"].get("partial"):
         raise SystemExit(
             f"a partial run ({run['meta']['partial']}) cannot be the baseline: run every question"
@@ -374,6 +416,8 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run", help="ask René every question (copilot-api); the run as JSON on stdout")
     run.add_argument("--layer", choices=list(LAYERS))
     run.add_argument("--limit", type=int)
+    run.add_argument("--set", dest="set_id", help="a generated question set's id (evals/assistant/sets/)")
+    run.add_argument("--tools", choices=["classic", "six"], default="classic", help="the read tools bound")
     rep = sub.add_parser("report", help="score a kept run (host, 0 model calls)")
     rep.add_argument("run_file", type=Path, nargs="?", help="a kept run (default: the latest)")
     rep.add_argument("--save-baseline", action="store_true", help="make this run the baseline")
@@ -381,17 +425,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "run":
-        questions = select(load_questions(), args.layer, args.limit)
+        source = set_file(args.set_id) if args.set_id else QUESTIONS
+        questions = select(load_questions(source), args.layer, args.limit)
         parts = [f"layer {args.layer}" if args.layer else "", f"limit {args.limit}" if args.limit else ""]
         partial = ", ".join(p for p in parts if p) or None
-        body = asyncio.run(measure(questions, partial))
+        body = asyncio.run(measure(questions, partial, args.set_id, args.tools))
         print(json.dumps(body, ensure_ascii=False, indent=1))
         return 0
 
     path = args.run_file or latest_run()
     body = write_report(json.loads(path.read_text(encoding="utf-8")), save_baseline=args.save_baseline)
     print(summary_table(body))
-    print(f"→ {REPORT_JSON.name}, {REPORT_MD.name}" + (f", {BASELINE.name}" if args.save_baseline else ""))
+    json_path, md_path = report_files(body["meta"].get("set"))
+    print(f"→ {json_path.name}, {md_path.name}" + (f", {BASELINE.name}" if args.save_baseline else ""))
     return 1 if args.strict and not body["gates_met"] else 0
 
 

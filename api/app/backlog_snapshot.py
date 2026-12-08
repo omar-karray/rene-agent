@@ -1,8 +1,9 @@
 """The Plane backlog as the Flux page reads it (T7.6): a read-only snapshot of the project, cached in process.
 
 A snapshot holds what `/backlog` lists and what `/feed` needs to tie a feedback to a work item:
-- the work items of the project ingest reads (`PLANE_PROJECT`): reference (`CAD-12`), title, state and its
-  group, and who wrote it (`external_source`: `cadenza-seed`, or `po-copilot` for a story René pushed);
+- the work items of the project ingest reads (`PLANE_PROJECT`): reference (`CAD-12`), title, description
+  (plain text, `connectors.plane.html_text`: it comes with the same list call), state and its group, and who
+  wrote it (`external_source`: `cadenza-seed`, or `po-copilot` for a story René pushed);
 - the comment ids under each work item: a comment feedback keeps its comment id as `source_ref`, not the work
   item it sits under, so this is the only way back to its parent;
 - the intake tickets, intake id → work item: an intake feedback keeps the intake id.
@@ -16,6 +17,11 @@ The cache keeps one snapshot per project for `SNAPSHOT_TTL_S` (the page stays fa
 and a failure for `FAILURE_TTL_S` (a Plane that is down is not hammered, and the feed does not wait on it at
 every page). Concurrent readers share one read (single flight). `/backlog?refresh=true` reloads at once, after
 a push. Nothing here writes to Plane.
+
+**What changed in Plane** (René v2 P4, ADR-064): when a refreshed snapshot differs from the one it replaces
+(work items added, removed, or moved to another state group), the cache tells `on_change`, and the API
+records `backlog.changed` with the counts (`backlog_diff`). The first snapshot of a process has nothing to
+compare with and tells nothing. The change was made in Plane, by someone René cannot name: actor `system`.
 """
 
 import asyncio
@@ -26,8 +32,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.connectors.plane import PlaneClient, PlaneError
+from app.activity.log import get_activity_log, record_quietly
+from app.activity.scope import SYSTEM
+from app.connectors.plane import PlaneClient, PlaneError, html_text
 from app.core.settings import Settings
+from app.domain.activity import NewEvent
 
 SNAPSHOT_TTL_S = 60.0
 FAILURE_TTL_S = 10.0
@@ -35,6 +44,7 @@ COMMENT_CONCURRENCY = 8
 # A reader's patience with a cold snapshot (`SnapshotCache.within`); a warm one answers at once. `/feed` and
 # the object pages wait this long for a work item's reference, then answer without it.
 PLANE_WAIT_S = 3.0
+DIFF_KEYS_SHOWN = 10  # the work items a `backlog.changed` event names, at most
 
 UnavailableReason = Literal["unreachable", "no_project"]
 
@@ -55,6 +65,9 @@ class PlaneItem(BaseModel):
     sequence_id: int
     ref: str  # what the PO reads in Plane, e.g. CAD-12
     title: str
+    # Plain text, as written in Plane: by the team, by René (a pushed story), or by a customer (an accepted
+    # intake ticket, its sender's line included): data, never shown as is to a model (rule 11).
+    description: str = ""
     state: str  # the state's name in the project ("In Progress")
     group: str  # Plane's state group: backlog | unstarted | started | completed | cancelled ("" if unknown)
     external_source: str | None = None
@@ -101,6 +114,7 @@ async def read_snapshot(plane: PlaneClient, identifier: str) -> BacklogSnapshot:
                 sequence_id=w.sequence_id,
                 ref=f"{identifier}-{w.sequence_id}",
                 title=w.name,
+                description=html_text(w.description_html),
                 state=state.name if state else "",
                 group=state.group if state else "",
                 external_source=w.external_source,
@@ -113,6 +127,35 @@ async def read_snapshot(plane: PlaneClient, identifier: str) -> BacklogSnapshot:
         items=tuple(sorted(items, key=lambda i: i.sequence_id)),
         intake={i.id: i.issue for i in intake},
     )
+
+
+def backlog_diff(before: BacklogSnapshot, after: BacklogSnapshot) -> NewEvent | None:
+    """`backlog.changed` between two snapshots of one project: work items added, removed, moved to another
+    state group (counts, and the keys of the first few); None when none of that changed (a title edited in
+    Plane is not a change of the backlog's shape)."""
+    old = {item.id: item for item in before.items}
+    new = {item.id: item for item in after.items}
+    added = [new[i].ref for i in new.keys() - old.keys()]
+    removed = [old[i].ref for i in old.keys() - new.keys()]
+    moved = [new[i].ref for i in new.keys() & old.keys() if new[i].group != old[i].group]
+    if not (added or removed or moved):
+        return None
+    data = {"added": len(added), "removed": len(removed), "moved": len(moved), "total": len(after.items)}
+    refs = tuple(sorted([*added, *removed, *moved], key=_sequence))[:DIFF_KEYS_SHOWN]
+    return NewEvent("backlog.changed", "system", refs=refs, data=data, username=SYSTEM)
+
+
+def _sequence(ref: str) -> int:
+    return int(ref.rsplit("-", 1)[-1])
+
+
+OnChange = Callable[[BacklogSnapshot, BacklogSnapshot], Awaitable[None]]
+
+
+async def record_backlog_changes(before: BacklogSnapshot, after: BacklogSnapshot) -> None:
+    """The live `on_change`: the diff recorded in the activity feed, never failing the read that saw it."""
+    if (event := backlog_diff(before, after)) is not None:
+        await record_quietly(get_activity_log(), event)
 
 
 def plane_loader(settings: Settings) -> Callable[[], Awaitable[BacklogSnapshot]]:
@@ -145,8 +188,11 @@ class SnapshotCache:
         ttl: float = SNAPSHOT_TTL_S,
         failure_ttl: float = FAILURE_TTL_S,
         clock: Callable[[], float] = time.monotonic,
+        on_change: OnChange | None = None,
     ) -> None:
+        """`on_change(before, after)`: told each refreshed snapshot with the one it replaces (ADR-064)."""
         self._load = load
+        self._on_change = on_change
         self._ttl = ttl
         self._failure_ttl = failure_ttl
         self._clock = clock
@@ -185,7 +231,10 @@ class SnapshotCache:
         except PlaneUnavailable as e:
             self._entry = _Entry(expires=self._clock() + self._failure_ttl, error=e)
             raise
+        before = self._entry.snapshot if self._entry is not None else None
         self._entry = _Entry(expires=self._clock() + self._ttl, snapshot=snapshot)
+        if before is not None and self._on_change is not None:
+            await self._on_change(before, snapshot)
         return snapshot
 
 
@@ -202,5 +251,5 @@ def snapshot_cache(settings: Settings) -> SnapshotCache:
     """The process's cache for the configured project (keyed by its identifier)."""
     key = f"{settings.plane_workspace_slug}/{settings.plane_project}"
     if key not in _CACHES:
-        _CACHES[key] = SnapshotCache(plane_loader(settings))
+        _CACHES[key] = SnapshotCache(plane_loader(settings), on_change=record_backlog_changes)
     return _CACHES[key]

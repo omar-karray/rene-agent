@@ -17,7 +17,7 @@ prompts as sent): it is read from our own database, by the owner, on a console t
 127.0.0.1; it is never sent anywhere.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Annotated, Any, Protocol
 
@@ -27,10 +27,15 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import Feedback, LlmCall, LlmSystemPrompt, Run, Theme, feedback_theme
+from app.analysis.graphs import pipeline as analysis
+from app.changes.shown import theme_label
+from app.db.models import Feedback, FeedbackNeed, LlmCall, LlmSystemPrompt, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
-from app.graphs import analyze, assistant, ingest, prioritize, stories
+from app.graphs import analyze, assistant, changes, ingest, prioritize, stories
+from app.graphs.drawing import drawn
+from app.need_reader import kind_rows
 from app.prompt_usage import prompts_of_call
+from app.questiongen import graph as questiongen
 from app.seedgen import graph as seedgen
 
 router = APIRouter(prefix="/console", tags=["console"])
@@ -42,8 +47,9 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
         "Collect the feedback from the four channels into the feedback table. No model call.",
     ),
     "analyze": (
-        analyze.GRAPH,
-        "Read each new feedback with the model, embed it, group the unthemed ones and name the groups.",
+        analysis.GRAPH,
+        "Read each new feedback's needs with the model, ground them in the wiki, write them as requests "
+        "matched to the backlog, then group the requests into themes the model names (analysis v2).",
     ),
     "prioritize": (
         prioritize.GRAPH,
@@ -57,11 +63,25 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
         assistant.GRAPH,
         "The PO's chat: pick one read tool per round (at most 4), then a streamed answer checked by code.",
     ),
+    "changes": (
+        changes.GRAPH,
+        "A change René proposed in the chat: paused for the PO's decision, applied by code. No model call.",
+    ),
     # Not one of René's graphs: the owner's feedback generator (TC.7, ADR-050), listed so its diagram and its
     # prompts show in the console like the others.
     "seedgen": (
         seedgen.GRAPH,
         "Dev tool, outside René: fictional Cadenza feedback drafted from the canon on the cloud model.",
+    ),
+    # Not one of René's graphs either: questions to evaluate René's chat, grounded in the live state.
+    "questiongen": (
+        questiongen.GRAPH,
+        "Console tool: questions to evaluate René; code picks objects and expected facts, the model words.",
+    ),
+    # v1, kept until the cutover (`make analyze`): its later steps are what the v2 stages replace.
+    "analyze_v1": (
+        analyze.GRAPH,
+        "v1 analysis, until the cutover: read, embed, group feedback into themes, then requests.",
     ),
 }
 MAX_RUNS = 200
@@ -86,15 +106,14 @@ class GraphView(BaseModel):
 
 
 def graph_view(name: str, graph: CompiledStateGraph[Any, Any, Any, Any], summary: str) -> GraphView:
-    drawable = graph.get_graph()
+    """A graph with its stages open (`graphs/drawing.py`): the steps the live trace names."""
+    steps, edges, mermaid = drawn(graph)
     return GraphView(
         name=name,
         summary=summary,
-        nodes=[n for n in drawable.nodes if not n.startswith("__")],
-        edges=[
-            GraphEdge(source=e.source, target=e.target, conditional=e.conditional) for e in drawable.edges
-        ],
-        mermaid=drawable.draw_mermaid(),
+        nodes=steps,
+        edges=[GraphEdge(source=s, target=t, conditional=c) for s, t, c in sorted(edges)],
+        mermaid=mermaid,
     )
 
 
@@ -112,7 +131,7 @@ class RunView(BaseModel):
     provider: str | None
     model: str | None
     started_at: datetime
-    finished_at: datetime | None  # None: still running, or the process died mid-run
+    finished_at: datetime | None  # None: still running (a dead run is closed as interrupted, ADR-056)
     seconds: float | None
     stats: dict[str, Any]
 
@@ -145,9 +164,11 @@ class DataView(BaseModel):
     embedded: int
     flagged: int  # suspicious_instruction
     by_channel: dict[str, int]
-    by_kind: dict[str, int]  # processed feedback only
+    by_kind: dict[str, int]  # processed feedback, each under every kind it carries (v2: Flux's split)
     in_themes: int  # distinct feedback linked to a theme
     themes: list[ThemeView]  # largest first
+    needs: int = 0  # analysis v2: needs read
+    needs_by_resolution: dict[str, int] = {}  # what grounding found; "ungrounded": not checked yet
 
 
 class CallView(BaseModel):
@@ -185,6 +206,13 @@ class ConsoleReader(Protocol):
     async def prompt(self, sha: str) -> PromptView | None: ...
 
 
+def need_counts(rows: Iterable[tuple[Any, int]]) -> dict[str, Any]:
+    """The needs counted by grounding's verdict (`(resolution, count)` rows; NULL: `ungrounded`) and their
+    total, for `DataView`."""
+    found = {"ungrounded" if r is None else str(r): n for r, n in rows}
+    return {"needs": sum(found.values()), "needs_by_resolution": dict(sorted(found.items()))}
+
+
 class SqlConsoleReader:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -210,12 +238,14 @@ class SqlConsoleReader:
             by_channel = await session.execute(
                 select(Feedback.channel, func.count()).group_by(Feedback.channel)
             )
-            by_kind = await session.execute(
-                select(Feedback.kind, func.count()).where(Feedback.kind.is_not(None)).group_by(Feedback.kind)
+            kinds = kind_rows([Feedback.kind.is_not(None)])  # a mixed feedback in both groups, as Flux
+            by_kind = await session.execute(select(kinds.c.kind, func.count()).group_by(kinds.c.kind))
+            by_resolution = await session.execute(
+                select(FeedbackNeed.resolution, func.count()).group_by(FeedbackNeed.resolution)
             )
             in_themes = await session.scalar(select(func.count(func.distinct(feedback_theme.c.feedback_id))))
             themes = await session.execute(
-                select(Theme.id, Theme.label, Theme.summary, size)
+                select(Theme.id, theme_label(), Theme.summary, size)
                 .join(feedback_theme, feedback_theme.c.theme_id == Theme.id)
                 .group_by(Theme.id)
                 .order_by(size.desc(), Theme.id)
@@ -226,9 +256,10 @@ class SqlConsoleReader:
                 embedded=totals[2],
                 flagged=totals[3],
                 by_channel={str(c): n for c, n in by_channel.tuples()},
-                by_kind={str(k): n for k, n in by_kind.tuples()},
+                by_kind={str(k): n for k, n in by_kind.tuples() if k is not None},
                 in_themes=in_themes or 0,
                 themes=[ThemeView(id=i, label=lb, summary=s, size=n) for i, lb, s, n in themes.tuples()],
+                **need_counts(by_resolution.tuples()),
             )
 
     async def calls(

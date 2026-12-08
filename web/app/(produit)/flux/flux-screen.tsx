@@ -11,13 +11,14 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useT } from "@/components/locale";
+import { SplitDivider } from "@/components/workspace/split-divider";
 import { NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
+import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
 import { useFeedbackSheet, usePanelPage, type PanelPage } from "../_components/feedback-sheet";
 import { BacklogColumn } from "./backlog-column";
-import { Divider } from "./divider";
 import { FeedColumn } from "./feed-column";
-import { useMediaQuery, useWorkspaceLayout, WIDE_QUERY, type PaneId } from "./workspace";
+import { SPLIT, useWorkspaceLayout, WIDE_QUERY, type PaneId } from "./workspace";
 
 /*
  * Flux (T7.6): « ce que disent les clients → ce qui est dans le backlog », on one screen. Left, every feedback
@@ -45,6 +46,9 @@ const FEED_ID = "flux-feed";
 const BACKLOG_ID = "flux-backlog";
 const SHORTCUTS: Record<string, PaneId> = { "[": "feed", "]": "backlog" };
 const RAIL = "2.75rem";
+/** Below these widths a pane stops being readable: the divider stops there (CSS min-widths back it up). */
+const MIN_FEED_PX = 400;
+const MIN_BACKLOG_PX = 340;
 
 /**
  * Marks <html> while Flux is on screen, so globals.css can make the shell an app view (no page scroll). Not
@@ -160,7 +164,7 @@ export function FluxScreen() {
     const el = root.current;
     const bar = el?.closest(".product-shell")?.querySelector<HTMLElement>(":scope > header");
     if (!el || !bar) return;
-    const observer = new ResizeObserver(() => el.style.setProperty("--flux-top", `${bar.offsetHeight}px`));
+    const observer = new ResizeObserver(() => el.style.setProperty("--pane-top", `${bar.offsetHeight}px`));
     observer.observe(bar);
     return () => observer.disconnect();
   }, []);
@@ -241,13 +245,20 @@ export function FluxScreen() {
             onToggle={() => togglePane("feed")}
           />
         </div>
-        <Divider
+        <SplitDivider
+          orientation="vertical"
           frame={frame}
           controls={FEED_ID}
           split={split}
+          limits={SPLIT}
+          minFirstPx={MIN_FEED_PX}
+          minSecondPx={MIN_BACKLOG_PX}
           onPreview={setPreview}
           onCommit={setSplit}
           disabled={collapsed !== null}
+          label={t.flux.workspace.resize}
+          hint={t.flux.workspace.resizeHint}
+          className="hidden min-[1100px]:block"
         />
         <div
           className={cn(

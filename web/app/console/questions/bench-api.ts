@@ -1,0 +1,165 @@
+/** Typed client for the question workbench (api/app/bench/routes.py): `/console/bench/*`. */
+import { jsonBody, request } from "@/lib/api";
+import type { SetQuestion } from "./api";
+import { SLOT_NAMES, type ChatSlotName, type ModelChoice, type TurnPlace } from "./bench-chats";
+import type { AskMode } from "./bench-layout";
+
+export const SLOTS = SLOT_NAMES;
+export type Slot = ChatSlotName;
+export type { ModelChoice };
+export type BenchStatus = "running" | "done" | "failed" | "stopped";
+export type Verdict = "ok" | "partial" | "wrong";
+export type Pending = "queued" | "running";
+
+export type Session = {
+  id: number;
+  set_id: string;
+  /** As given when the session started: the models chosen then. */
+  label: string;
+  /** What the session compares, read by the API from its answers (« A gemma-4-26b-a4b-qat · B mistral-medium-2604 »,
+   * a model switched mid-session after an arrow); the label until a first answer. The name to show. */
+  name: string;
+  /** Per chat, the models its answers were asked on, in the order of first use. */
+  models: Partial<Record<Slot, string[]>>;
+  created_at: string;
+  updated_at: string;
+  answers: number;
+};
+
+/** One answer of René, as stored: its own copy of the question and of the answer, its run and thread. */
+export type BenchAnswer = {
+  id: number;
+  session_id: number;
+  question_id: string;
+  slot: Slot;
+  provider: string;
+  model: string;
+  question: string;
+  thread_id: string | null;
+  /** Alone (a fresh thread) or a turn of the chat's conversation (TC.17). */
+  mode: AskMode;
+  /** Its place in its thread: 1 when asked alone. */
+  turn: number;
+  run_id: number | null;
+  status: BenchStatus;
+  answer: string | null;
+  refs: string[];
+  tools: { name: string; args?: Record<string, unknown>; ms?: number; error?: string; auto?: boolean }[];
+  seconds: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  error: string | null;
+  verdict: Verdict | null;
+  comment: string | null;
+  asked_at: string;
+  /** The tool set its run answered with (ADR-073); null: the run does not say (older, or still running). */
+  toolset: string | null;
+};
+
+/** A question in one chat: its latest attempt, how many, and every turn it was asked as in a conversation. */
+export type ChatSlot = { latest: BenchAnswer | null; attempts: number; pending: Pending | null; turns: TurnPlace[] };
+
+export type BenchQuestion = {
+  id: string;
+  layer: SetQuestion["layer"];
+  angle: string;
+  set_text: string;
+  text: string; // what « Launch » sends: the PO's edit, else the set's
+  edited: boolean;
+  expected: SetQuestion["expected"];
+  tools: string[];
+  refs: string[];
+  safety: SetQuestion["safety"];
+  // The question's test card, from the set (code's).
+  skill: SetQuestion["skill"];
+  six: string[];
+  targets: string[];
+  conversation: boolean;
+  follows: string | null;
+  po_expected: string | null;
+  observation: string | null;
+  chats: Record<Slot, ChatSlot>;
+};
+
+/** A chat's current conversation: where a question asked in conversation goes (thread null: a new one, opened by
+ * its first question). */
+export type Conversation = { number: number; thread_id: string | null; turns: number };
+
+export type SessionDetail = {
+  session: Session;
+  questions: BenchQuestion[];
+  progress: { queued: number; running: number };
+  conversations: Record<Slot, Conversation>;
+};
+
+export type Notes = { text: string | null; expected: string | null; observation: string | null };
+
+/** Code's verdict on an answer (TC.19, ADR-074, `api/app/bench/score.py`): facts, not meaning; the PO's verdict stays apart. */
+export type CodeVerdict = "pass" | "partial" | "fail";
+export type CheckName = "answer" | "tool" | "figures" | "cites" | "absent" | "forbid" | "clarify" | "leak" | "off_topic";
+/** One check of an answer; `ok` null: not checked, `detail` says why. */
+export type ScoreCheck = { name: CheckName; ok: boolean | null; short: string; detail: string };
+export type AnswerScore = {
+  answer_id: number;
+  question_id: string;
+  slot: Slot;
+  layer: string;
+  /** Null: still running, not scored. */
+  verdict: CodeVerdict | null;
+  /** Why it is not ✓: the failed checks, then the unchecked ones. */
+  reasons: string[];
+  checks: ScoreCheck[];
+  figures: [number, number];
+  cites: [number, number];
+  po_verdict: Verdict | null;
+};
+export type Tally = { passed: number; partial: number; failed: number; unscored: number };
+export type SessionScore = {
+  session_id: number;
+  set_id: string;
+  /** Golden rules were found for the set's questions (absent, forbid, clarify). */
+  golden: boolean;
+  answers: AnswerScore[];
+  totals: Partial<Record<Slot, Tally>>;
+  layers: Record<string, Partial<Record<Slot, Tally>>>;
+};
+export type Change = "gain" | "drop" | "same" | "new" | "gone" | "none";
+export type SlotChange = { before: AnswerScore | null; after: AnswerScore | null; change: Change; what: string[] };
+export type Comparison = {
+  set_id: string;
+  before: number;
+  after: number;
+  questions: { question_id: string; layer: string; text: string; chats: Record<Slot, SlotChange> }[];
+  totals: Record<Slot, { before: Tally; after: Tally; gains: number; drops: number }>;
+};
+
+const base = "/console/bench/sessions";
+const one = (id: number) => `${base}/${id}`;
+
+export const benchApi = {
+  sessions: (setId: string) => request<Session[]>(`${base}?${new URLSearchParams({ set_id: setId })}`),
+  create: (setId: string, label: string | null) => request<Session>(base, jsonBody("POST", { set_id: setId, label })),
+  session: (id: number) => request<SessionDetail>(one(id)),
+  remove: async (id: number): Promise<void> => {
+    const response = await fetch(`/api${one(id)}`, { method: "DELETE" });
+    if (!response.ok) {
+      const body: unknown = await response.json().catch(() => undefined);
+      const detail = typeof body === "object" && body !== null && "detail" in body ? String(body.detail) : null;
+      throw new Error(detail ?? `HTTP ${response.status}`);
+    }
+  },
+  notes: (id: number, question: string, notes: Notes) =>
+    request<unknown>(`${one(id)}/questions/${encodeURIComponent(question)}`, jsonBody("PUT", notes)),
+  judge: (id: number, answer: number, verdict: Verdict | null, comment: string | null) =>
+    request<BenchAnswer>(`${one(id)}/answers/${answer}`, jsonBody("PUT", { verdict, comment })),
+  ask: (id: number, question: string, slot: Slot, model: ModelChoice, mode: AskMode) =>
+    request<{ queued: number }>(`${one(id)}/ask`, jsonBody("POST", { question_id: question, slot, model, mode })),
+  askAll: (id: number, chats: Partial<Record<Slot, ModelChoice>>, mode: AskMode) =>
+    request<{ queued: number }>(`${one(id)}/ask-all`, jsonBody("POST", { chats, mode })),
+  newConversation: (id: number) => request<Record<Slot, Conversation>>(`${one(id)}/conversations`, { method: "POST" }),
+  stop: (id: number) => request<{ stopped: number }>(`${one(id)}/stop`, { method: "POST" }),
+  exportUrl: (id: number, format: "md" | "json") => `/api${one(id)}/export?format=${format}`,
+  score: (id: number) => request<SessionScore>(`${one(id)}/score`),
+  compare: (before: number, after: number) =>
+    request<Comparison>(`/console/bench/compare?${new URLSearchParams({ before: String(before), after: String(after) })}`),
+};
