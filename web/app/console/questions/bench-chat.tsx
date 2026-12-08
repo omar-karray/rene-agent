@@ -36,7 +36,8 @@ import { PANE_LABELS } from "./bench-workspace";
  * a click on a question scrolls the thread to its turn and marks it for a moment (or says it was not asked there yet).
  * The thread is René's: violet, in the product's language, the same chips and sources as in the app. A thread deleted
  * since (René's history) shows the answer the bench kept. René A sits at the top and folds upward, René B at the bottom
- * and folds downward.
+ * and folds downward. On a set taken from a real conversation (TC.31), René A is that recording: its header names the
+ * recorded model and the source thread instead of a menu, and it is never asked.
  */
 
 /** In conversation, the selected question's turn in the chat's thread (null: not asked there); `tick` moves on each
@@ -60,6 +61,22 @@ export type ChatView = {
 };
 
 export type Folding = { collapsible: boolean; collapsed: boolean; onToggle: () => void };
+
+/** The chat shows a recorded conversation (TC.31): its source thread and the model(s) that answered there. */
+export type Recorded = { threadId: string; model: string | null };
+
+/** A recorded chat's header: what answered, and where, never a menu. */
+function RecordedLabel({ recorded }: { recorded: Recorded }) {
+  const words = `Recorded in ${recorded.threadId}${recorded.model ? ` on ${recorded.model}` : ""}: never asked again`;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5" title={words}>
+      <Sparkles className="size-3 shrink-0 text-ai" aria-hidden />
+      <span className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">recorded</span>
+      <span className="min-w-0 truncate font-mono text-[11px]">{recorded.model ?? recorded.threadId}</span>
+      <span className="sr-only">{words}</span>
+    </span>
+  );
+}
 
 const SELECT =
   "h-7 min-w-0 max-w-64 truncate rounded-md border bg-background px-1.5 font-mono text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ai/50 disabled:opacity-50";
@@ -210,6 +227,7 @@ export function BenchChat({
   choice,
   providers,
   onChoice,
+  recorded,
   view,
   answers,
   busy,
@@ -220,6 +238,8 @@ export function BenchChat({
   choice: ModelChoice | null;
   providers: readonly ListedProvider[];
   onChoice: (choice: ModelChoice | null) => void;
+  /** The chat shows a recorded conversation (TC.31): no model menu, never asked. */
+  recorded: Recorded | null;
   view: ChatView;
   /** The chat's answers in this session, every attempt. */
   answers: number;
@@ -243,13 +263,17 @@ export function BenchChat({
       count={answers}
       countLabel={`${answers} ${answers === 1 ? "answer" : "answers"}`}
       meta={
-        <span className="flex min-w-0 items-center gap-1.5">
-          <ModelSelect slot={slot} choice={choice} providers={providers} disabled={busy} onChange={onChoice} />
-          {choice && <ToolsSelect slot={slot} choice={choice} disabled={busy} onChange={onChoice} />}
-        </span>
+        recorded ? (
+          <RecordedLabel recorded={recorded} />
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <ModelSelect slot={slot} choice={choice} providers={providers} disabled={busy} onChange={onChoice} />
+            {choice && <ToolsSelect slot={slot} choice={choice} disabled={busy} onChange={onChoice} />}
+          </span>
+        )
       }
       actions={view.caption && <span className="max-w-40 truncate pr-1 font-mono text-[11px] text-muted-foreground">{view.caption}</span>}
-      railNote={choice ? (view.caption ?? chatLabel(choice, providers)) : "no model"}
+      railNote={recorded ? "recorded" : choice ? (view.caption ?? chatLabel(choice, providers)) : "no model"}
       collapsible={folding.collapsible}
       collapsed={folding.collapsed}
       onToggle={folding.onToggle}

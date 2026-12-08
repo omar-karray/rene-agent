@@ -32,7 +32,7 @@ import { formatKey } from "@/lib/keys";
 import { EVIDENCE_PAGE_SIZE, requestPath, useRequestDetail, useStoryDetail, useThemeDetail } from "@/lib/objects";
 import type { FeedbackItem, GeneratedBy, Quote } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import type { Scope } from "../priorisation/use-ranking";
+import type { WhatIf } from "../priorisation/use-plan";
 import { AiChip, AiText } from "./ai";
 import { useChat, useChatSelection } from "./chat/chat-context";
 import { ErrorNote } from "./error-note";
@@ -59,8 +59,8 @@ import { OnUrlSearch } from "./url-param";
  * `?request=1`, `?story=1`; so has a request's evidence (`?evidence=1`, TU.9: « Preuves de REQ-1 », 20 at a time).
  * Opening from the page adds one browser history entry (a row clicked while the panel is open replaces it), every
  * step inside the panel adds one, so the browser's back and forward walk the same steps as ←; a reload or a shared
- * link reopens the same view. On Stories, `?story=` is the page's own (the editor shows it): a story opened there is
- * shown in the editor, not in the panel. A list (a theme's feedback opened from Accueil, a bug's reports) is a view
+ * link reopens the same view. On Stories, `?story=` is an old link to a story's page, which it redirects to
+ * (/stories/{id}): never the panel's. A list (a theme's feedback opened from Accueil, a bug's reports) is a view
  * without an address: it carries what one id cannot say (a title, quotes), so it opens fresh, never deeper than an
  * addressed view (← and the browser's back would then disagree). The evidence is one request's, named by its id: it
  * has an address, and opens from inside the panel (a theme's requests, a request's newest evidence).
@@ -72,7 +72,7 @@ import { OnUrlSearch } from "./url-param";
  * selection, a click on another row switches the panel (rows are marked `data-panel-trigger`), a click elsewhere
  * closes it; René's window sits above it and keeps its own clicks and Esc, and never covers it (chat-window.tsx reads
  * `shown`). Tab and Shift+Tab loop inside the panel. A page can lend the panel its context (`usePanelPage`): Flux
- * its backlog links, Priorisation the lens and trial capacity its ranking is shown under.
+ * its backlog links, Priorisation the lens of its plan and its what-if.
  */
 
 /** The objects with an address and a panel view, in the chain's order. */
@@ -105,8 +105,11 @@ export type SheetView =
 export type PanelPage = {
   /** Flux: a feedback's own backlog links (comments and Intake tickets included), shown in its panel. */
   feedbackBacklog?: (feedbackId: number) => FluxBacklog | undefined;
-  /** Priorisation: the ranking the page shows (lens, trial capacity); a request's rank and « Pourquoi ? » follow it. */
-  ranking?: { scope: Scope; onMoved: (ids: Set<number>) => void };
+  /**
+   * Priorisation (and a request's page): the lens the plan is shown under, so a request's place and « Pourquoi ? »
+   * follow it; on Priorisation, the page's what-if, which the request panel's « Simuler » fields feed.
+   */
+  plan?: { lens: string | null; whatIf?: WhatIf };
 };
 
 type SheetApi = {
@@ -134,7 +137,7 @@ export const PANEL_TRIGGER = "data-panel-trigger";
 
 const STORIES_PATH = "/stories";
 
-/** On Stories, `?story=` picks the story in the editor: the page's own parameter, never the panel's. */
+/** On Stories, `?story=` is an old link to a story's page (it redirects to /stories/{id}): never the panel's. */
 function pageOwns(pathname: string, kind: PanelParam): boolean {
   return kind === "story" && pathname === STORIES_PATH;
 }
@@ -587,7 +590,7 @@ function pageOf(view: SheetView, lens: string | null): string | null {
     case "evidence":
       return `${requestPath(view.id, lens)}#${EVIDENCE_ANCHOR}`;
     case "story":
-      return `${STORIES_PATH}?story=${view.id}`;
+      return `${STORIES_PATH}/${view.id}`;
     default:
       return null;
   }
@@ -670,7 +673,7 @@ function SheetBody({
   useChatSelection("story", view.kind === "story" ? view.id : null);
 
   const name = viewName(view, t);
-  const lens = page?.ranking?.scope.lens ?? null;
+  const lens = page?.plan?.lens ?? null;
   const title = useViewTitle(view, lens);
   const href = pageOf(view, lens);
   return (

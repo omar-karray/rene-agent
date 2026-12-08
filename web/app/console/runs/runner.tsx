@@ -23,12 +23,13 @@ import {
   KNOWLEDGE_NODES,
   RESET_NODES,
   runHref,
+  DEFAULT_RESET,
   SEED_TARGETS,
   type IngestReport,
   type KnowledgeIndexStatus,
   type KnowledgeReport,
   type ResetReport,
-  type ResetScope,
+  type ResetChoice,
   type GraphModel,
   type RunStatus,
   type RunView,
@@ -139,7 +140,9 @@ function ResetResult({ report }: { report: ResetReport }) {
   return (
     <div className="space-y-1 text-xs tabular-nums">
       <p>
-        Reset from <strong>{report.scope}</strong> in {report.seconds.toFixed(1)} s. Next: Analysis, then Prioritize.
+        Reset from <strong>{report.scope}</strong>
+        {report.forget_po ? ", the PO's decisions forgotten," : ", the PO's decisions kept,"} in{" "}
+        {report.seconds.toFixed(1)} s. Next: Analysis, then Prioritize.
       </p>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono">
         <li>
@@ -347,7 +350,7 @@ function ActionCell({
 
 // ── the run going on, as every page that shows one reads it ─────────────────────────────────────────
 
-type Launch = { id: ActionId; scope: ResetScope };
+type Launch = { id: ActionId; reset: ResetChoice };
 
 /**
  * The pipeline's one run at a time, as a page sees it: every action's status poll, the run followed live (the one going
@@ -360,7 +363,7 @@ function usePipelineRun() {
   const status = useQuery({ queryKey: ["runner", "status"], queryFn: statuses, refetchInterval: 5_000 });
   const [followed, setFollowed] = useState<number | null>(null);
   const start = useMutation({
-    mutationFn: ({ id, scope }: Launch) => PIPELINE_BY_ID[id].start(scope),
+    mutationFn: ({ id, reset }: Launch) => PIPELINE_BY_ID[id].start(reset),
     onSuccess: (r) => setFollowed(r.run_id),
   });
 
@@ -475,7 +478,7 @@ export function Runner({ runs, stage }: { runs: UseQueryResult<RunView[]>; stage
   const heldElsewhere = runId !== null && !ours && running !== undefined;
 
   const run = (action: PipelineAction) =>
-    action.confirm ? setConfirming(action.id === "seed" ? "seed" : "reset") : start.mutate({ id: action.id, scope: "grouping" });
+    action.confirm ? setConfirming(action.id === "seed" ? "seed" : "reset") : start.mutate({ id: action.id, reset: DEFAULT_RESET });
   const launch = (launched: Launch) => {
     setConfirming(null);
     start.mutate(launched);
@@ -566,7 +569,7 @@ export function Runner({ runs, stage }: { runs: UseQueryResult<RunView[]>; stage
               <Button variant="outline" onClick={() => setConfirming(null)}>
                 Cancel
               </Button>
-              <Button onClick={() => launch({ id: "seed", scope: "grouping" })}>
+              <Button onClick={() => launch({ id: "seed", reset: DEFAULT_RESET })}>
                 <Database aria-hidden /> Load seed
               </Button>
             </DialogFooter>
@@ -578,7 +581,7 @@ export function Runner({ runs, stage }: { runs: UseQueryResult<RunView[]>; stage
         <ResetDialog
           open={confirming === "reset"}
           onOpenChange={(open) => setConfirming(open ? "reset" : null)}
-          onConfirm={(scope) => launch({ id: "reset", scope })}
+          onConfirm={(reset) => launch({ id: "reset", reset })}
         />
       )}
     </section>

@@ -14,11 +14,14 @@ import {
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
-import { api, type ResetLine, type ResetScope } from "../_lib/api";
+import { api, type ResetChoice, type ResetLine, type ResetScope } from "../_lib/api";
 
 /**
  * The confirmation of « Reset analysis » (TC.9, ADR-049): the scope, then what it clears and keeps, counted by the API
  * now (`GET /console/reset`, which changes nothing). The reset itself starts only from the button here.
+ *
+ * What the PO shaped on her pages (renamed, merged, moved, placed, « Pas une demande », ADR-065) is kept by default:
+ * the box « Also forget the PO's decisions », off unless ticked, clears it too.
  */
 const SCOPES: readonly { id: ResetScope; label: string; blurb: string }[] = [
   {
@@ -57,12 +60,13 @@ export function ResetDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (scope: ResetScope) => void;
+  onConfirm: (reset: ResetChoice) => void;
 }) {
   const [scope, setScope] = useState<ResetScope>("grouping");
+  const [forgetPo, setForgetPo] = useState(false);
   const preview = useQuery({
-    queryKey: ["reset-preview", scope],
-    queryFn: () => api.resetPreview(scope),
+    queryKey: ["reset-preview", scope, forgetPo],
+    queryFn: () => api.resetPreview({ scope, forgetPo }),
     enabled: open,
     staleTime: 0,
   });
@@ -104,6 +108,22 @@ export function ResetDialog({
           ))}
         </RadioGroup>
 
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-foreground"
+            checked={forgetPo}
+            onChange={(e) => setForgetPo(e.target.checked)}
+          />
+          <span className="min-w-0">
+            <span className="block font-medium">Also forget the PO&apos;s decisions</span>
+            <span className="mt-1 block text-xs text-muted-foreground">
+              Off: the themes and requests she renamed, merged, moved or placed needs into stay as she left them, and
+              the needs she marked « Pas une demande » stay aside. On: they are cleared too, like everything else.
+            </span>
+          </span>
+        </label>
+
         {preview.isPending && open ? (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <LoaderCircle className="size-3 animate-spin" aria-hidden /> Counting…
@@ -129,7 +149,7 @@ export function ResetDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button variant="destructive" disabled={!shown} onClick={() => onConfirm(scope)}>
+          <Button variant="destructive" disabled={!shown} onClick={() => onConfirm({ scope, forgetPo })}>
             <Eraser aria-hidden /> Reset {scope === "grouping" ? "from grouping" : "from reading"}
           </Button>
         </DialogFooter>

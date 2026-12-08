@@ -1,30 +1,47 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, FileUp, Lock, Plus, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, FileUp, Lock, MessagesSquare, Pencil, Plus, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { GeneratorMark, GenModelChip } from "../_components/generated";
-import { LAYER_LABEL, questionSetsApi, setName, type Imported, type QuestionSet, type SetSummary } from "./api";
+import {
+  LAYER_LABEL,
+  questionSetsApi,
+  setName,
+  type Imported,
+  type QuestionSet,
+  type ResolvedSet,
+  type SetSummary,
+  type ThreadSetMade,
+} from "./api";
 import { CopyButton } from "./copy-button";
 import { ImportDialog } from "./import-dialog";
+import { DuplicateButton, ResolveButton } from "./lead-sets";
+import { SetEditDialog } from "./set-edit-dialog";
+import { ThreadDialog } from "./thread-dialog";
 
 /*
  * The question sets as the workbench's first card (lane D, one view): the set in use (picked from the list, its title
  * editable and copyable, its id copyable) on one line; unfolded, the generator's form as it was (`set-form.tsx`) and
  * how the set in use was made (the model, its cost, the state it read, what the checks dropped). « New set ▾ »
- * generates one (unfolds the form) or imports a set file (TC.25, `import-dialog.tsx`). A set the generator writes or
- * the import reads lands in the workbench below, ready to launch; the card then folds.
+ * generates one (unfolds the form), imports a set file (TC.25, `import-dialog.tsx`) or takes one of René's real
+ * conversations by its thread id (TC.31, `thread-dialog.tsx`). A set the generator writes, the import reads or a
+ * conversation gives lands in the workbench below, ready to launch; the card then folds.
+ *
+ * The lead's sets (TC.32, `lead-sets.tsx`): « Resolve on today's state » writes each lead source's next version; the
+ * picker shows the latest of each (« older versions » shows the rest). « Duplicate » copies the set in use, and a set
+ * that is not the lead's takes « Edit questions » (`set-edit-dialog.tsx`).
  */
 
 const SELECT =
   "h-8 max-w-72 min-w-0 rounded-md border bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 const TITLE_CHARS = 80; // api/app/questiongen/store.py
 
-/** The set's title: the generator's words (amber spark) until the owner rewrites them; saved on Enter or blur. A
- * golden set's (the lead's, shipped with each release, ADR-074) is read-only, with a lock. */
+/** The set's title: the generator's words (amber spark) until the owner rewrites them; saved on Enter or blur. The
+ * lead's sets (golden, shipped with each release, ADR-074; a lead source resolved, TC.32) are read-only, with a lock. */
 function SetTitle({ qs, readOnly }: { qs: QuestionSet; readOnly: boolean }) {
   const queryClient = useQueryClient();
   const [value, setValue] = useState(qs.title ?? "");
@@ -40,7 +57,7 @@ function SetTitle({ qs, readOnly }: { qs: QuestionSet; readOnly: boolean }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1">
       {generated && <Sparkles className="size-3 shrink-0 text-gen" aria-label="written by the generator" role="img" />}
-      {readOnly && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="golden set: read-only" role="img" />}
+      {readOnly && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="the lead's set: read-only" role="img" />}
       <input
         lang="fr"
         value={value}
@@ -55,7 +72,7 @@ function SetTitle({ qs, readOnly }: { qs: QuestionSet; readOnly: boolean }) {
         aria-label="Question set title"
         title={
           readOnly
-            ? "A golden set: the lead's, shipped with each release, read-only here so its sessions stay comparable"
+            ? "The lead's set: read-only here so its sessions stay comparable; « Duplicate » makes a copy you can edit"
             : (rename.error?.message ?? "Edit the title; Enter or leaving the field saves it")
         }
         className={cn(
@@ -68,8 +85,62 @@ function SetTitle({ qs, readOnly }: { qs: QuestionSet; readOnly: boolean }) {
   );
 }
 
+/** Where a set from a conversation came from (TC.31): its thread, and what its sessions do with it. */
+function ThreadDetails({ qs }: { qs: QuestionSet }) {
+  const source = qs.from_thread;
+  if (!source) return null;
+  const recorded = qs.questions.filter((q) => q.recorded).length;
+  return (
+    <section aria-label="The set in use" className="space-y-1 rounded-xl border bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        Taken from the conversation <code className="font-mono text-foreground">{source.thread_id}</code>
+        <CopyButton text={source.thread_id} label="Copy the thread id" />
+        {source.title && (
+          <q lang="fr" className="text-foreground">
+            {source.title}
+          </q>
+        )}
+      </p>
+      <p>
+        {recorded} of {qs.questions.length} messages with René&apos;s recorded answer ({qs.model}), shown as René A in every
+        session, never asked again. René B replays the messages in one conversation, each from the screen it was sent from.
+        Code expects nothing of these questions: your verdicts judge them.
+      </p>
+    </section>
+  );
+}
+
+/** A lead source resolved on a state (TC.32): which file, which version, when; or the set a copy came from. */
+function Lineage({ qs }: { qs: QuestionSet }) {
+  if (qs.source) {
+    return (
+      <p>
+        Version {qs.source.version} of <code className="font-mono text-foreground">{qs.source.path}</code>, resolved by code on{" "}
+        {new Date(qs.source.resolved_at).toLocaleString("en-GB")}
+        {qs.source.supersedes && (
+          <>
+            {" "}
+            (supersedes <code className="font-mono">{qs.source.supersedes}</code>)
+          </>
+        )}
+        . Read-only: « Resolve on today&apos;s state » writes the next version; « Duplicate » makes a copy to edit.
+      </p>
+    );
+  }
+  if (qs.copy_of) {
+    return (
+      <p>
+        A copy of <code className="font-mono text-foreground">{qs.copy_of}</code>, yours to edit: its sessions are scored on the
+        copy as it is now.
+      </p>
+    );
+  }
+  return null;
+}
+
 /** How the set in use was made: the writer, its cost, the state it read, the PO's instruction, what was dropped. */
 function SetDetails({ qs }: { qs: QuestionSet }) {
+  if (qs.from_thread) return <ThreadDetails qs={qs} />;
   const tokens =
     qs.usage.input_tokens === null || qs.usage.output_tokens === null
       ? "tokens not reported"
@@ -116,7 +187,7 @@ function SetDetails({ qs }: { qs: QuestionSet }) {
           ))}
           {qs.dropped.map((d) => (
             <li key={d.index}>
-              dropped by the checks (twice), {d.angle}: <span lang="fr">{d.reason}</span>
+              {qs.source ? "not resolved" : "dropped by the checks (twice)"}, {d.angle}: <span lang="fr">{d.reason}</span>
             </li>
           ))}
         </ul>
@@ -129,9 +200,10 @@ function SetDetails({ qs }: { qs: QuestionSet }) {
           file&apos;s, as written, not recomputed on this state.
         </p>
       )}
+      <Lineage qs={qs} />
       <p>
-        The expected facts hold on the state the set was written on; the eval re-resolves them on its own:{" "}
-        <code className="font-mono">make eval-assistant SET={qs.set}</code>.
+        The expected facts hold on the state the set was written on. The same set runs from a terminal, as a session of
+        this workbench: <code className="font-mono">make eval-assistant SET={qs.source?.key ?? qs.set}</code>.
       </p>
     </section>
   );
@@ -145,6 +217,8 @@ export function GeneratorCard({
   open,
   onToggle,
   onImported,
+  onThreadSet,
+  onResolved,
   children,
 }: {
   sets: SetSummary[];
@@ -156,12 +230,22 @@ export function GeneratorCard({
   onToggle: () => void;
   /** « Import set » wrote a new set: the page opens it. */
   onImported: (imported: Imported) => void;
+  /** « From a conversation » wrote a new set: the page opens it. */
+  onThreadSet: (made: ThreadSetMade) => void;
+  /** « Resolve on today's state » wrote each lead source's next version; « Duplicate » a copy (`resolved` null). */
+  onResolved: (resolved: ResolvedSet[] | null, open: string) => void;
   /** The generator's form and its progress. */
   children: ReactNode;
 }) {
   const [importing, setImporting] = useState(false);
+  const [fromThread, setFromThread] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [older, setOlder] = useState(false);
   const summaryOf = (id: string) => sets.find((s) => s.set === id);
   const inUse = setId !== null ? summaryOf(setId) : undefined;
+  // The latest version of each lead source; the older ones on demand (the one in use always).
+  const superseded = sets.filter((s) => s.superseded).length;
+  const listed = sets.filter((s) => older || !s.superseded || s.set === setId);
   return (
     <section aria-label="Question sets" className="rounded-xl border bg-background">
       <header className="flex flex-wrap items-center gap-2 px-3 py-2">
@@ -182,12 +266,22 @@ export function GeneratorCard({
         {sets.length > 0 && setId !== null ? (
           <>
             <select aria-label="Question set" className={SELECT} value={setId} onChange={(e) => onPick(e.target.value)}>
-              {sets.map((s) => (
+              {listed.map((s) => (
                 <option key={s.set} value={s.set}>
                   {setName(s)} · {s.questions} questions{s.imported ? " · imported" : ""}
+                  {s.thread ? " · conversation" : ""}
+                  {s.source ? ` · ${s.source} v${s.version}` : ""}
+                  {s.superseded ? " · superseded" : ""}
+                  {s.copy_of ? " · copy" : ""}
                 </option>
               ))}
             </select>
+            {superseded > 0 && (
+              <label className="flex items-center gap-1 text-[11px] text-muted-foreground" title="Earlier versions of the lead's sets, kept with their sessions">
+                <input type="checkbox" className="accent-foreground" checked={older} onChange={(e) => setOlder(e.target.checked)} />
+                older versions ({superseded})
+              </label>
+            )}
             {current && (
               <SetTitle
                 key={`${current.set}:${current.title ?? ""}`}
@@ -203,16 +297,32 @@ export function GeneratorCard({
                 imported
               </span>
             )}
+            {inUse?.thread && (
+              <span
+                className="rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground"
+                title={`Taken from the conversation ${inUse.thread}: René A is its recording`}
+              >
+                conversation
+              </span>
+            )}
             <span className="font-mono text-[11px] text-muted-foreground">{setId}</span>
             <CopyButton text={setId} label="Copy question set id" />
+            <DuplicateButton setId={setId} onDuplicated={(copy) => onResolved(null, copy.set)} />
+            {current && !inUse?.read_only && !current.from_thread && (
+              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden /> Edit questions
+              </Button>
+            )}
           </>
         ) : (
           <span className="text-sm text-muted-foreground">No question set yet: generate or import one.</span>
         )}
+        <span className="ml-auto" />
+        <ResolveButton onResolved={(resolved) => resolved[0] && onResolved(resolved, resolved[0].set.set)} />
         {/* Not modal: the import dialog opens as the menu closes, and a modal menu would still hold the focus. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline" className="ml-auto">
+            <Button size="sm" variant="outline">
               <Plus aria-hidden /> New set <ChevronDown aria-hidden />
             </Button>
           </DropdownMenuTrigger>
@@ -222,6 +332,9 @@ export function GeneratorCard({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setImporting(true)}>
               <FileUp aria-hidden /> Import set
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setFromThread(true)}>
+              <MessagesSquare aria-hidden /> From a conversation
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -234,6 +347,15 @@ export function GeneratorCard({
           onImported(imported);
         }}
       />
+      <ThreadDialog
+        open={fromThread}
+        onOpenChange={setFromThread}
+        onMade={(made) => {
+          setFromThread(false);
+          onThreadSet(made);
+        }}
+      />
+      {current && editing && <SetEditDialog qs={current} open={editing} onOpenChange={setEditing} />}
       <div id="question-generator" hidden={!open} className="space-y-3 border-t p-3">
         {children}
         {current && <SetDetails qs={current} />}

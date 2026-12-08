@@ -2,19 +2,29 @@
  * Typed client for copilot-api. Same origin: Traefik routes /api to the API.
  * `request()` is shared with the developer console (app/console/_lib/api.ts); `api` holds the product endpoints.
  */
-import type { ChangeVia, ChangeView, DecisionAction, ProposalView, TargetType } from "./changes";
-import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type {
+  ChangeVia,
+  ChangeView,
+  DecisionAction,
+  Fate,
+  OperationArgs,
+  Preview,
+  ProposalView,
+  TargetType,
+} from "./changes";
+import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
+import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
+import type {
+  BatchReport,
+  BatchRequest,
   BugTriage,
   EvidencePage,
   CustomerRequest,
   FeedbackDetail,
   FeedbackItem,
   InsightsSummary,
-  Ranking,
   RequestDetail,
   RunStatus,
-  ScorePatch,
   StoryAction,
   StoryListItem,
   StoryOutcome,
@@ -71,13 +81,9 @@ export function jsonBody(method: "POST" | "PATCH" | "PUT", body: unknown): Reque
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** `?lens=…&capacity=…`, each only when set: no lens is a plain count, no capacity is the sprint's. */
-function rankingQuery(lens: string | null, capacity: number | null): string {
-  const params = new URLSearchParams();
-  if (lens) params.set("lens", lens);
-  if (capacity !== null) params.set("capacity", String(capacity));
-  const query = params.toString();
-  return query ? `?${query}` : "";
+/** `?lens=…` when a lens is chosen: none is a plain count of accounts. */
+function lensQuery(lens: string | null): string {
+  return lens ? `?${new URLSearchParams({ lens })}` : "";
 }
 
 /** What a feedback list shows: a theme's members, or the ids an evidence list cites. */
@@ -123,16 +129,20 @@ export const api = {
   /** A theme's members or the cited ids (at most 50), newest first. */
   feedbackList: (filter: FeedbackFilter) => request<FeedbackItem[]>(`/feedback?${feedbackQuery(filter)}`),
 
-  /** The current ranking under a lens (none: plain account count) and a capacity (none: the sprint's). */
-  ranking: (lens: string | null, capacity: number | null) =>
-    request<Ranking>(`/prioritize${rankingQuery(lens, capacity)}`),
+  /**
+   * The plan now (TV.1): the horizon, the capacity, the features in plan order with the cut line, the bug lane, what
+   * is not ranked. Rebuilt by code from the stored judgments under a lens (none: a plain count); no model call.
+   */
+  plan: (lens: string | null) => request<PlanView>(`/prioritize${lensQuery(lens)}`),
+  /** What a what-if would move (Impact, Effort, MoSCoW of up to ten requests, a trial horizon): code, never saved. */
+  previewPlan: (body: PreviewRequest) => request<PreviewView>("/prioritize/preview", jsonBody("POST", body)),
+  /** René's explanation of one request's place, written now (one model call). */
+  explain: (requestId: number) =>
+    request<RationaleView>(`/prioritize/explain/${requestId}`, { method: "POST" }),
   /** Starts a prioritize run (model calls): 202 with its id, 409 while it or an analysis runs. */
   runPrioritize: () => request<{ run_id: number }>("/prioritize/run", { method: "POST" }),
   /** The last prioritize run and whether it still runs: follow it at `/runs/{run_id}/trace`. */
   prioritizeStatus: () => request<RunStatus>("/prioritize/run"),
-  /** The PO's override of one request; answers the whole new ranking under the same lens and capacity. */
-  overrideScore: (requestId: number, patch: ScorePatch, lens: string | null, capacity: number | null) =>
-    request<Ranking>(`/requests/${requestId}/score${rankingQuery(lens, capacity)}`, jsonBody("PATCH", patch)),
 
   /**
    * Drafts, critiques (INVEST) and estimates a story, then pauses for the PO's review: synchronous, 3 to 7 model
@@ -147,12 +157,26 @@ export const api = {
   /** The PO's decision; `story` (the edits) comes with `approve` only. Approve is the only path to Plane. */
   resumeStory: (storyId: number, action: StoryAction, story?: UserStory) =>
     request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", story ? { action, story } : { action })),
+  /** « Réessayer l'envoi »: the failed push of an approved story, from the node that failed; 409 when none to retry. */
+  pushStory: (storyId: number) => request<StoryOutcome>(`/stories/${storyId}/push`, { method: "POST" }),
+  /** Drafts the top N of the plan in the background, one review each: 202 with its run id; 409 while a run is open. */
+  startBatch: (body: BatchRequest) => request<{ run_id: number }>("/stories/batch", jsonBody("POST", body)),
+  /** One batch's report, items in plan order (drafted, skipped with its reason, failed). */
+  batch: (runId: number) => request<BatchReport>(`/stories/batch/${runId}`),
+  /** The latest batch's report; 404 while there has been none. */
+  latestBatch: () => request<BatchReport>("/stories/batch"),
 
   /** The PO's own title for a request or a theme (ADR-063): applied at once, logged, undoable. 422: title refused. */
   rename: (type: TargetType, id: number, title: string) =>
     request<ChangeView>(`/${type === "request" ? "requests" : "themes"}/${id}/rename`, jsonBody("POST", { title })),
   /** A target's change log (`REQ-34`, `TH-12`), newest first. */
   changes: (target: string) => request<ChangeView[]>(`/changes?${new URLSearchParams({ target })}`),
+  /** What a merge, a move, « Pas une demande » or a placement would do now, or why it cannot; nothing is written. */
+  previewChange: (args: OperationArgs) => request<Preview>("/changes/preview", jsonBody("POST", args)),
+  /** The PO confirms it: applied at once, logged, undoable. 409 `{reason}` when it no longer applies. */
+  applyChange: (args: OperationArgs) => request<ChangeView>("/changes", jsonBody("POST", args)),
+  /** What became of a request that no longer exists (`REQ-34`); 404 when the log says nothing of it. */
+  changeFate: (target: string) => request<Fate>(`/changes/fate?${new URLSearchParams({ target })}`),
   /** « Annuler »: the entry's inverse, by code; 409 with the reason when it cannot be undone now. */
   undoChange: (entryId: number, via: ChangeVia = "screen") =>
     request<ChangeView>(`/changes/${entryId}/undo`, jsonBody("POST", { via })),

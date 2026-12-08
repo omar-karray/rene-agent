@@ -25,6 +25,7 @@ import { ModelControl, TokenControl, useLlmHealth } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
 import { AnswerMarkdown, RefLinks } from "./refs";
 import { RunNotices } from "./run-notices";
+import { SkillBanner, SlashList, useSlashPicker } from "./skill-bar";
 import { SubjectBar, useSubject } from "./subject-bar";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
@@ -175,6 +176,7 @@ export function ChatThread({
       </p>
 
       <form onSubmit={submit} className="border-t p-3" hidden={readOnly}>
+        <SkillBanner assistant={assistant} t={t} />
         <SubjectBar subject={subject} selection={selection} onDismissScreen={onClearSelection} t={t} />
         {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo. */}
         <div className="rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]">
@@ -248,11 +250,16 @@ function Composer({
   const own = useRef<HTMLTextAreaElement>(null);
   const input = composerRef ?? own;
   const picker = useMentionPicker(value, onChange, input, onPick);
+  const slash = useSlashPicker(value, onChange);
+  // The list the textarea points into: the `/` menu while the message is a command being typed, else the `@` picker.
+  const list = slash.open ? slash : picker;
   // Grows with its text up to a cap, then scrolls (`field-sizing: content`; one scrolling line where unsupported).
-  // `@` opens the picker above it (mention-picker.tsx): the picked object's key is written in the text.
+  // `@` opens the picker above it (mention-picker.tsx): the picked object's key is written in the text. A `/` at the
+  // start opens the skills' menu (skill-bar.tsx): the chosen command is written, the PO sends it as a message.
   return (
     <div className="relative">
       <MentionList picker={picker} t={t} />
+      <SlashList picker={slash} t={t} />
       <textarea
         ref={input}
         rows={1}
@@ -262,8 +269,8 @@ function Composer({
         aria-label={t.chat.placeholder}
         aria-describedby={HINT_ID}
         aria-autocomplete="list"
-        aria-controls={picker.open ? picker.listId : undefined}
-        aria-activedescendant={picker.activeId}
+        aria-controls={list.open ? list.listId : undefined}
+        aria-activedescendant={list.activeId}
         onChange={(e) => {
           onChange(e.target.value);
           picker.track(e.currentTarget);
@@ -271,7 +278,7 @@ function Composer({
         onSelect={(e) => picker.track(e.currentTarget)}
         onBlur={picker.leave}
         onKeyDown={(e) => {
-          if (picker.onKeyDown(e)) return;
+          if (slash.onKeyDown(e) || picker.onKeyDown(e)) return;
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             if (!busy) onSend(); // while an answer runs, Enter waits: the button is Stop

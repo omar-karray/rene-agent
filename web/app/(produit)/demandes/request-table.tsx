@@ -10,14 +10,12 @@ import { cn } from "@/lib/utils";
 import { AiText } from "../_components/ai";
 import { useTriage } from "../_components/bug-triage";
 import { useThemes } from "../_components/catalog";
-import { NO_SCOPE } from "../_components/feedback-detail";
 import { PanelLink } from "../_components/feedback-sheet";
 import { RequestBacklogState, RequestKindBadge } from "../_components/request-detail";
 import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
-import { IsolatedTag } from "../priorisation/framework-tabs";
-import { TITLE_LINK } from "../priorisation/ranking-table";
-import { useRanking } from "../priorisation/use-ranking";
+import { IsolatedTag, TITLE_LINK } from "../_components/request-tags";
+import { usePlan } from "../priorisation/use-plan";
 
 /** What a row joins to its request, each from the endpoint that owns it. */
 export type Joins = {
@@ -29,13 +27,13 @@ export type Joins = {
 
 /**
  * The joins every row needs, read once for the table: the theme names (`GET /themes`), the bugs' severities (`GET
- * /triage`), the plain ranking's ranks (`GET /prioritize`, no lens, the sprint's capacity) and the stories
+ * /triage`), the features' places in the plan (`GET /prioritize`, no lens) and the stories
  * (`GET /stories`). Each shares its cache entry with the page that owns it.
  */
 export function useJoins(): Joins {
   const themes = useThemes();
   const triage = useTriage();
-  const ranking = useRanking(NO_SCOPE);
+  const plan = usePlan(null);
   const stories = useStories();
   return useMemo(() => {
     const byRequest = new Map<number, StoryListItem[]>();
@@ -45,10 +43,10 @@ export function useJoins(): Joins {
     return {
       themes: new Map((themes.data ?? []).map((th) => [th.id, th.label])),
       triage,
-      ranks: new Map((ranking.data?.items ?? []).map((i) => [i.request_id, i.rank])),
+      ranks: new Map((plan.data?.features ?? []).map((i) => [i.request_id, i.position])),
       stories: byRequest,
     };
-  }, [themes.data, triage, ranking.data, stories.data]);
+  }, [themes.data, triage, plan.data, stories.data]);
 }
 
 /**

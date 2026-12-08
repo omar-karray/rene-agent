@@ -1,26 +1,30 @@
 "use client";
 
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, PencilLine, X } from "lucide-react";
 import { useT } from "@/components/locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { invalidateAfterWrite } from "@/lib/changes";
+import { formatKey } from "@/lib/keys";
 import { outcomeView, type StoryAction, type StoryOutcome, type StoryView } from "@/lib/product";
 import { AiBlock, AiChip } from "../ai";
 import { ErrorNote } from "../error-note";
-import { FeedbackRefs } from "../feedback-sheet";
+import { FeedbackRefs, PANEL_TRIGGER } from "../feedback-sheet";
+import { useOpenRef } from "./refs";
 
 /**
  * A story the chat drafted (`draft_story`), read from `GET /stories/{id}` and shown whole: the PO reads every line
- * before deciding. « Ouvrir dans l'éditeur » comes first (to correct the words); « Valider tel quel » calls the same
+ * before deciding. « Ouvrir dans l'éditeur » comes first (to correct the words): it opens the story in the side panel,
+ * beside René's window, as a story key in the chat does; « Valider tel quel » calls the same
  * `POST /stories/{id}/resume` as the editor, the only path to Plane (the graph's interrupt, AGENTS.md rule 4).
  */
 export function StoryCard({ storyId }: { storyId: number }) {
   const t = useT();
   const s = t.stories;
   const queryClient = useQueryClient();
+  const openRef = useOpenRef();
   const story = useQuery({ queryKey: ["story", storyId], queryFn: () => api.story(storyId), retry: false });
   const decide = useMutation({
     mutationFn: (action: Extract<StoryAction, "approve" | "reject">) => api.resumeStory(storyId, action),
@@ -28,7 +32,7 @@ export function StoryCard({ storyId }: { storyId: number }) {
       queryClient.setQueryData<StoryView>(["story", storyId], (view) =>
         view ? outcomeView(outcome, view.request_id) : view,
       );
-      void queryClient.invalidateQueries({ queryKey: ["stories"] }); // the stories screen's list
+      void invalidateAfterWrite(queryClient, "story"); // the stories screens, its request, the plan
     },
   });
 
@@ -85,11 +89,16 @@ export function StoryCard({ storyId }: { storyId: number }) {
 
       {waiting && <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">{t.chat.story.waiting}</p>}
       <footer className="flex flex-wrap items-center gap-2">
-        <Button asChild size="sm">
-          <Link href={`/stories?story=${storyId}`}>
-            <PencilLine aria-hidden />
-            {t.chat.story.openEditor}
-          </Link>
+        {/* The side panel, as a key in the chat opens it (owner, 2026-12-08): no navigation, the chat stays put. */}
+        <Button
+          size="sm"
+          onClick={() => openRef({ type: "story", id: storyId })}
+          aria-label={t.chat.story.openEditorLabel(formatKey("story", storyId))}
+          aria-haspopup="dialog"
+          {...{ [PANEL_TRIGGER]: "" }}
+        >
+          <PencilLine aria-hidden />
+          {t.chat.story.openEditor}
         </Button>
         {waiting && (
           <>

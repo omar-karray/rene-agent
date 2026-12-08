@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import type { Locale } from "@/lib/i18n/locale";
-import { PRIORITIZE_STEPS, type PrioritizeStep } from "@/lib/product";
+import { PLAN_STEPS, runReport, type PlanStep } from "@/lib/plan";
 import { summarize, useRunTrace, type RunSummary } from "@/lib/run-trace";
 import { progressText, RunPanel, type RunOutcome } from "../_components/run-panel";
 
@@ -14,8 +14,8 @@ export type Conflict = "prioritize" | "analysis" | null;
 
 /**
  * The prioritize run this screen follows: the one it started, or, on load, the one the API says is running (a page
- * reloaded mid-run, or a run started from the console). The ranking is reloaded when the run ends, whatever the
- * outcome; a failed run ends its trace too, so nothing waits on it.
+ * reloaded mid-run, a run started from the console, or one chained after an analysis). The plan is reloaded when the
+ * run ends, whatever the outcome.
  */
 export function usePrioritizeRun() {
   const queryClient = useQueryClient();
@@ -26,7 +26,8 @@ export function usePrioritizeRun() {
 
   const trace = useRunTrace(runId, (ended) => {
     setStarted(ended); // keep showing the outcome after the status says nothing runs any more
-    void queryClient.invalidateQueries({ queryKey: ["ranking"] });
+    void queryClient.invalidateQueries({ queryKey: ["plan"] });
+    void queryClient.invalidateQueries({ queryKey: ["request"] });
   });
   const start = useMutation({
     mutationFn: api.runPrioritize,
@@ -44,18 +45,12 @@ export function usePrioritizeRun() {
     },
   });
 
-  const summary = summarize(trace.events, PRIORITIZE_STEPS);
+  const summary = summarize(trace.events, PLAN_STEPS);
   const running = runId !== null && summary.end === null && !trace.lost;
   return { runId, summary, elapsed: trace.elapsed, lost: trace.lost, running, start, conflict };
 }
 
-/** The prioritize report's `stopped`: the provider stopped answering, the run ended early and saved nothing. */
-function stoppedReason(summary: RunSummary): string | null {
-  const stopped = summary.end?.type === "done" ? summary.end.report.stopped : null;
-  return typeof stopped === "string" ? stopped : null;
-}
-
-/** The run's progress in the PO's words, then how it ended (the shared run panel, TT.8). */
+/** The run's progress in the PO's words, then how it ended, with what it judged and reused (`views.RunSummary`). */
 export function PrioritizeProgress({
   runId,
   summary,
@@ -71,15 +66,16 @@ export function PrioritizeProgress({
   locale: Locale;
   t: Dictionary;
 }) {
-  const p = t.ranking.progress;
-  const stopped = stoppedReason(summary);
+  const p = t.plan.progress;
+  const report = summary.end?.type === "done" ? runReport(summary.end.report) : null;
+  const counts = report ? p.report(report.judged, report.reused, report.failed) : undefined;
   const outcome: RunOutcome =
     summary.end?.type === "error"
       ? { tone: "bad", text: p.failed }
-      : stopped
-        ? { tone: "bad", text: p.stopped, detail: stopped }
+      : report?.stopped
+        ? { tone: "warn", text: `${p.stopped} ${counts ?? ""}`.trim(), detail: report.stopped }
         : summary.end?.type === "done"
-          ? { tone: "good", text: p.done }
+          ? { tone: "good", text: `${p.done} ${counts ?? ""}`.trim() }
           : lost
             ? { tone: "warn", text: p.lost }
             : { tone: "info", text: p.running };
@@ -89,7 +85,7 @@ export function PrioritizeProgress({
       title={p.title(runId)}
       summary={summary}
       elapsed={elapsed}
-      text={progressText(p, (id) => p.steps[id as PrioritizeStep] ?? id, locale)}
+      text={progressText(p, (id) => p.steps[id as PlanStep] ?? id, locale)}
       outcome={outcome}
       technicalDetail={t.common.technicalDetail}
     />

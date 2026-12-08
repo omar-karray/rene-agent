@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   Download,
   GitCompareArrows,
+  History,
   ListChecks,
   MessageSquarePlus,
   Play,
@@ -33,13 +34,24 @@ import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
 import { GEN_ACTION } from "../_components/generated";
 import { QueryError } from "../_components/status";
-import { SLOTS, benchApi, type AnswerScore, type BenchAnswer, type BenchQuestion, type Conversation, type Slot } from "./bench-api";
-import { CompareSessions, tallyText } from "./bench-score";
+import {
+  SLOTS,
+  benchApi,
+  type AnswerScore,
+  type BenchAnswer,
+  type BenchQuestion,
+  type Conversation,
+  type Session,
+  type Slot,
+} from "./bench-api";
+import { BenchHistory, DEFAULT_LAUNCH, LaunchOptionsButton, type LaunchOptions } from "./bench-history";
+import { CompareSessions, GatesLine, tallyText } from "./bench-score";
 import { BenchChat, type ChatView, type Jump } from "./bench-chat";
 import {
   CHATS_KEY,
   DEFAULT_CHATS,
   activeSlots,
+  askable,
   chatLabel,
   chosen,
   parseChats,
@@ -75,6 +87,15 @@ import { CopyButton } from "./copy-button";
  * « Score session » (TC.19, ADR-074): code's verdict on each latest answer, a chip per chat (its checks on hover) and
  * the totals under the header; the PO's own verdict stays beside it. « Compare » puts two sessions of the set side by
  * side, question by question (`bench-score.tsx`).
+ *
+ * A set taken from a real conversation (TC.31, ADR-093): René A is the recording (the source thread, its answers as
+ * René gave them in the app), never asked again: its header says so instead of a model menu. René B replays the
+ * questions in one conversation (the switch stays on), each turn beside A's, judged and scored the same way.
+ *
+ * Launch control (TC.32, `bench-history.tsx`): « Launch all » may ask the set's first questions only, run several
+ * passes (a new session each) and, opted in with ASSISTANT_WRITES on, the questions that write. « History » lists the
+ * sessions of the set and of every version of its lead source with their prompt versions and code's totals; « Compare »
+ * then meets two of them, across versions too. `make eval-assistant` launches the same way from a terminal.
  */
 
 const SELECT =
@@ -214,6 +235,12 @@ function chatView(
   };
 }
 
+/** The recording's model(s), as the session's answers name them (« google/gemma-4-26b-a4b-qat · v2.3 »). */
+function recordedModel(session: Session | undefined, slot: Slot): string | null {
+  const models = session?.models[slot];
+  return models?.length ? models.join(" → ") : null;
+}
+
 /** Each chat's model and tool set, named for the questions' lines; null: « No model ». */
 function modelNames(chats: ChatChoices, providers: readonly ListedProvider[]): Record<Slot, string | null> {
   const name = (choice: ModelChoice | null) => (choice ? chatLabel(choice, providers) : null);
@@ -244,11 +271,24 @@ function useFirstSession(setId: string, wanted: boolean, empty: boolean, open: (
   }, [setId, wanted, empty, open]);
 }
 
-export function Workbench({ setId, fresh }: { setId: string; /** Written just now (generated or imported): opens its session. */ fresh: boolean }) {
+export function Workbench({
+  setId,
+  fresh,
+  writes = 0,
+  lineage = false,
+}: {
+  setId: string;
+  /** Written just now (generated or imported): opens its session. */
+  fresh: boolean;
+  /** The set's questions that write: asked only on the opt-in (TC.32). */
+  writes?: number;
+  /** A lead source's version: its other versions' sessions join the history and the comparison. */
+  lineage?: boolean;
+}) {
   const queryClient = useQueryClient();
   const [chats, setChat] = useChatChoices();
   const providers: readonly ListedProvider[] = useLlmHealth().data?.providers ?? [];
-  const [mode, setMode] = useAskMode();
+  const [storedMode, setMode] = useAskMode();
   const [picked, setPicked] = useState<number | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [follow, setFollow] = useState(true);
@@ -271,9 +311,14 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
     void queryClient.invalidateQueries({ queryKey: ["bench", "sessions", setId] });
   };
 
-  const active = activeSlots(chats);
+  // A set from a real conversation (TC.31): its recording is René A, never asked; René B replays it in one conversation.
+  const recording = detail.data?.recording ?? null;
+  const recorded = recording?.slot ?? null;
+  const mode: AskMode = recorded !== null ? "conversation" : storedMode;
+  const asking = askable(chats, recorded);
+  const active = activeSlots(asking);
   const create = useMutation({
-    mutationFn: () => benchApi.create(setId, sessionLabel(chats, providers)),
+    mutationFn: () => benchApi.create(setId, sessionLabel(asking, providers)),
     onSuccess: (session) => {
       setPicked(session.id);
       void queryClient.invalidateQueries({ queryKey: ["bench", "sessions", setId] });
@@ -292,16 +337,26 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
   const ask = useMutation({
     mutationFn: async ({ question, slots }: { question: string; slots: Slot[] }) => {
       for (const slot of slots) {
-        const choice = chats[slot];
+        const choice = asking[slot];
         if (choice) await benchApi.ask(sessionId as number, question, slot, choice, mode);
       }
     },
     onSettled: refresh,
   });
+  // « Launch all » with its options (TC.32): one pass asks in the session in use; several start a session each.
+  const [launchOptions, setLaunchOptions] = useState<LaunchOptions>(DEFAULT_LAUNCH);
   const askAll = useMutation({
-    mutationFn: () => benchApi.askAll(sessionId as number, chosen(chats), mode),
+    mutationFn: async () => {
+      const { limit, repeat, writes: withWrites } = launchOptions;
+      if (repeat === 1) return benchApi.askAll(sessionId as number, chosen(asking), mode, limit, withWrites);
+      const label = sessionLabel(asking, providers);
+      const made = await benchApi.launch({ set_id: setId, chats: chosen(asking), mode, limit, repeat, writes: withWrites, label });
+      setPicked(made.sessions[0]?.id ?? null);
+      return made;
+    },
     onSettled: refresh,
   });
+  const skipped = askAll.data?.skipped ?? [];
   const stop = useMutation({ mutationFn: () => benchApi.stop(sessionId as number), onSettled: refresh });
   const newConversation = useMutation({ mutationFn: () => benchApi.newConversation(sessionId as number), onSettled: refresh });
 
@@ -319,6 +374,16 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
   // « Score session »: code's verdict per answer (TC.19, ADR-074), read again whenever an answer moves.
   const [scoring, setScoring] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const history = useQuery({
+    queryKey: ["bench", "history", setId, sessions.data?.length, detail.data?.session.answers],
+    queryFn: () => benchApi.history(setId),
+    enabled: showHistory || (comparing && lineage),
+    placeholderData: (previous) => previous,
+  });
+  // Compare across versions: the lineage's sessions once the history is read, else this set's.
+  const comparable = lineage && history.data ? history.data.map((r) => r.session) : (sessions.data ?? []);
+  const versionOf = new Map(history.data?.map((r) => [r.session.id, r.version]) ?? []);
   const score = useQuery({
     queryKey: ["bench", "score", sessionId, answersVersion(questions)],
     queryFn: () => benchApi.score(sessionId as number),
@@ -354,14 +419,15 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
     !previewing &&
     (property === "width" ? "transition-[width]" : "transition-[height]") + " duration-200 ease-out motion-reduce:transition-none";
 
-  const models = modelNames(chats, providers);
+  const models = modelNames(asking, providers);
   const chat = (slot: Slot) => (
     <BenchChat
       slot={slot}
-      choice={chats[slot]}
+      choice={asking[slot]}
       providers={providers}
       onChoice={(choice) => setChat(slot, choice)}
-      view={chatView(slot, chats[slot] !== null, mode, conversations?.[slot], questions, pick, current, follow && busy)}
+      recorded={slot === recorded && recording ? { threadId: recording.source.thread_id, model: recordedModel(detail.data?.session, slot) } : null}
+      view={chatView(slot, asking[slot] !== null, mode, conversations?.[slot], questions, pick, current, follow && busy)}
       answers={answers(slot)}
       busy={busy}
       folding={{ collapsible: wide, collapsed: chatFolded === slot, onToggle: () => fold(slot) }}
@@ -422,13 +488,16 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
               follow
             </label>
           )}
+          <LaunchOptionsButton value={launchOptions} onChange={setLaunchOptions} questions={questions.length} writes={writes} />
           <Button
             size="sm"
             className={GEN_ACTION}
             disabled={sessionId === null || active.length === 0 || askAll.isPending}
             title={
               active.length === 0
-                ? "Choose a model for René A or René B first"
+                ? recorded !== null
+                  ? "Choose René B's model first: René A is the recorded conversation"
+                  : "Choose a model for René A or René B first"
                 : conversing
                   ? "Every question, in order, as the next turns of each chat's conversation"
                   : "Every question, in each chat with a model, each in a fresh thread"
@@ -436,6 +505,8 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
             onClick={() => askAll.mutate()}
           >
             <Play aria-hidden /> Launch all
+            {launchOptions.limit !== null && ` · ${launchOptions.limit}`}
+            {launchOptions.repeat > 1 && ` ×${launchOptions.repeat}`}
           </Button>
           <Button size="sm" variant="outline" disabled={!busy || stop.isPending} onClick={() => stop.mutate()}>
             <Square className="fill-current" aria-hidden /> Stop
@@ -476,14 +547,33 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
             size="sm"
             variant="outline"
             aria-pressed={comparing}
-            disabled={(sessions.data?.length ?? 0) < 2}
-            title={(sessions.data?.length ?? 0) < 2 ? "Two sessions of this set are needed" : "Two sessions of this set, question by question"}
+            disabled={(sessions.data?.length ?? 0) < 2 && !lineage}
+            title={
+              (sessions.data?.length ?? 0) < 2 && !lineage
+                ? "Two sessions of this set are needed"
+                : "Two sessions of this set (or of two versions of its source), question by question"
+            }
             onClick={() => setComparing(!comparing)}
             className={cn(comparing && "bg-muted")}
           >
             <GitCompareArrows aria-hidden /> Compare
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={showHistory}
+            title="Every session of this set and of its source's other versions: prompt versions and code's totals"
+            onClick={() => setShowHistory(!showHistory)}
+            className={cn(showHistory && "bg-muted")}
+          >
+            <History aria-hidden /> History
+          </Button>
         </header>
+        {skipped.length > 0 && (
+          <p className="px-1 text-xs text-warn">
+            Skipped, they write: {skipped.join(", ")}. Opt in from « Launch options » (needs ASSISTANT_WRITES on).
+          </p>
+        )}
         {scoring && sessionId !== null && (
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground tabular-nums" aria-live="polite">
             <span className="font-medium text-foreground">Code&apos;s score</span>
@@ -494,7 +584,10 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
                     René {s.toUpperCase()}: {tallyText(scored.totals[s])}
                   </span>
                 ))}
-                {!scored.golden && <span>no golden rules for this set: absent, forbid and clarify not checked</span>}
+                {SLOTS.map((s) => (
+                  <GatesLine key={s} slot={s} gates={scored.gates?.[s]} metrics={scored.metrics?.[s]} />
+                ))}
+                {!scored.golden && <span>no golden rules for this set: absent and forbid not checked</span>}
                 <span>hover a chip for its checks</span>
               </>
             ) : (
@@ -504,7 +597,23 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
         )}
         {score.error && <QueryError error={score.error} />}
         {comparing && sessions.data && (
-          <CompareSessions sessions={sessions.data} current={sessionId} onClose={() => setComparing(false)} />
+          <CompareSessions
+            key={comparable.length}
+            sessions={comparable}
+            current={sessionId}
+            versionOf={versionOf}
+            onClose={() => setComparing(false)}
+          />
+        )}
+        {showHistory && (
+          <BenchHistory
+            rows={history.data}
+            error={history.error}
+            current={sessionId}
+            setId={setId}
+            onPick={setPicked}
+            onClose={() => setShowHistory(false)}
+          />
         )}
         {error && <p className="text-xs text-bad">{error.message}</p>}
         {sessions.error && <QueryError error={sessions.error} />}
@@ -552,6 +661,7 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
                   <ConversationBar
                     mode={mode}
                     onMode={setMode}
+                    recorded={recorded}
                     conversations={conversations}
                     active={active}
                     canStart={sessionId !== null && !busy && !newConversation.isPending}
@@ -574,6 +684,7 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
                           selected={q.id === current}
                           onSelect={() => select(q.id)}
                           models={models}
+                          recorded={recorded}
                           mode={mode}
                           conversations={conversations}
                           scores={scores?.get(q.id) ?? null}
@@ -645,16 +756,17 @@ export function Workbench({ setId, fresh }: { setId: string; /** Written just no
 
 /** The conversation switch, each chat's current conversation, and « New conversation ». */
 /** The conversation mode's switch (neutral: a setting of the bench, not René's). */
-function ModeSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+function ModeSwitch({ on, disabled = false, onToggle }: { on: boolean; disabled?: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       aria-label="Conversation mode"
+      disabled={disabled}
       onClick={onToggle}
       className={cn(
-        "relative h-4 w-7 shrink-0 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "relative h-4 w-7 shrink-0 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60",
         on ? "bg-foreground" : "bg-muted-foreground/30",
       )}
     >
@@ -666,6 +778,7 @@ function ModeSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 function ConversationBar({
   mode,
   onMode,
+  recorded,
   conversations,
   active,
   canStart,
@@ -673,25 +786,33 @@ function ConversationBar({
 }: {
   mode: AskMode;
   onMode: (mode: AskMode) => void;
+  /** A set from a real conversation: the chat that shows the recording; the switch stays on. */
+  recorded: Slot | null;
   conversations: Record<Slot, Conversation> | undefined;
   active: Slot[];
   canStart: boolean;
   onNew: () => void;
 }) {
   const on = mode === "conversation";
-  const shown = active.length ? active : SLOTS;
+  const shown = active.length ? active : SLOTS.filter((s) => s !== recorded);
+  const caption = (s: Slot) => `René ${s.toUpperCase()}: ${conversations ? conversationCaption(conversations[s]) : "a new conversation"}`;
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 py-1.5 text-xs">
-      <span className="flex items-center gap-2">
-        <ModeSwitch on={on} onToggle={() => onMode(on ? "alone" : "conversation")} />
+      <span
+        className="flex items-center gap-2"
+        title={recorded !== null ? "A recorded conversation is replayed in one conversation, its turns in order" : undefined}
+      >
+        <ModeSwitch on={on} disabled={recorded !== null} onToggle={() => onMode(on ? "alone" : "conversation")} />
         <span className="font-medium">Conversation</span>
       </span>
       <span className="min-w-0 truncate text-muted-foreground">
-        {on
-          ? conversations
-            ? shown.map((s) => `René ${s.toUpperCase()}: ${conversationCaption(conversations[s])}`).join(" · ")
-            : "one thread per chat, the questions in order"
-          : "off: each question alone, in a fresh thread"}
+        {recorded !== null
+          ? [`René ${recorded.toUpperCase()}: the recorded conversation`, ...shown.map(caption)].join(" · ")
+          : on
+            ? conversations
+              ? shown.map(caption).join(" · ")
+              : "one thread per chat, the questions in order"
+            : "off: each question alone, in a fresh thread"}
       </span>
       {on && (
         <Button
@@ -699,7 +820,13 @@ function ConversationBar({
           variant="outline"
           className="ml-auto"
           disabled={!canStart}
-          title={canStart ? "A fresh thread in both chats; the current conversations keep their answers" : "Stop or wait for the running questions first"}
+          title={
+            !canStart
+              ? "Stop or wait for the running questions first"
+              : recorded !== null
+                ? "A fresh thread in the replaying chat; the recording and the earlier replays keep their answers"
+                : "A fresh thread in both chats; the current conversations keep their answers"
+          }
           onClick={onNew}
         >
           <MessageSquarePlus aria-hidden /> New conversation

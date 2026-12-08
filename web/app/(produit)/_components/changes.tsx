@@ -20,6 +20,7 @@ import {
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, type Locale } from "@/lib/i18n/locale";
 import { AiBlock, AiMark, AiText } from "./ai";
+import { changeLine } from "./analysis-edit";
 import { ErrorNote } from "./error-note";
 import { Num, SectionLabel } from "./text";
 
@@ -27,6 +28,7 @@ import { Num, SectionLabel } from "./text";
  * The PO's changes on an object's page (René v2 P3, ADR-063): her own title for a request or a theme, and the
  * « Historique » of the changes made to it. The generated title is the model's (violet); the PO's own is not: once
  * she sets one it shows plain, marked « fixé par la PO », with the generated one beside it.
+ * Merge, move, « Pas une demande » and place (ADR-065) live in analysis-edit.tsx; their lines read here too.
  */
 
 /** A request's or a theme's heading: its title, « Renommer », and what was generated when the PO set her own. */
@@ -139,14 +141,23 @@ function RenameForm({
   );
 }
 
-/** « Historique »: the object's changes, newest first, each with « Annuler » while it can be undone. */
-export function ChangeHistory({ type, id, framed = true }: { type: TargetType; id: number; framed?: boolean }) {
+/**
+ * « Historique »: the object's changes, newest first, each with « Annuler » while it can be undone. A request or a theme
+ * by type and id; any other key (« US-5 ») as `target`. `quiet`: a log that cannot answer for this key shows nothing.
+ */
+export function ChangeHistory({
+  framed = true,
+  quiet = false,
+  ...of
+}: ({ type: TargetType; id: number } | { target: string }) & { framed?: boolean; quiet?: boolean }) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
   const h = t.changes.history;
-  const history = useHistory(targetKey(type, id));
+  const key = "target" in of ? of.target : targetKey(of.type, of.id);
+  const history = useHistory(key);
   const undo = useUndo("screen");
-  const label = `history-${type}-${id}`;
+  const label = `history-${key}`;
+  if (quiet && history.isError) return null;
   return (
     <section
       aria-labelledby={label}
@@ -205,6 +216,8 @@ function HistoryEntry({
         : entry.undo.refused && entry.undo.refused !== "not_undoable"
           ? h.refused[entry.undo.refused]
           : null;
+  // A rename reads « before → after »; the PO's other operations (ADR-065) one sentence each, from what the log kept.
+  const line = entry.operation === "rename" ? null : changeLine(entry.operation, entry.detail, t);
   return (
     <li className="flex flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
@@ -217,11 +230,15 @@ function HistoryEntry({
           · {formatDateTime(entry.at, locale)}
         </time>
       </p>
-      <p className="flex flex-wrap items-center gap-1.5" lang="fr">
-        <span className="text-muted-foreground line-through decoration-muted-foreground/50">{entry.before}</span>
-        <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-        <span>{entry.after}</span>
-      </p>
+      {line ? (
+        <p lang="fr">{line}</p>
+      ) : (
+        <p className="flex flex-wrap items-center gap-1.5" lang="fr">
+          <span className="text-muted-foreground line-through decoration-muted-foreground/50">{entry.before}</span>
+          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <span>{entry.after}</span>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {note && <span className="text-xs text-muted-foreground">{note}</span>}
         {entry.undo.possible && (

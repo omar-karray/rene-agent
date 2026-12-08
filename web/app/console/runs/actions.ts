@@ -23,7 +23,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { api, type CheckName, type ResetScope, type RunStatus } from "../_lib/api";
+import { api, type CheckName, type ResetChoice, type RunStatus } from "../_lib/api";
 
 export type ActionId = "seed" | "ingest" | "reset" | "analyze" | "prioritize" | "knowledge";
 
@@ -35,7 +35,7 @@ export type PipelineAction = {
   /** Writes over or erases something: the runner asks in a dialog first. */
   confirm: boolean;
   icon: LucideIcon;
-  start: (scope: ResetScope) => Promise<{ run_id: number }>; // only Reset reads the scope
+  start: (reset: ResetChoice) => Promise<{ run_id: number }>; // only Reset reads its choice
   status: () => Promise<RunStatus>;
   /** The Run button's word, when « Run » says less than the action does. */
   verb?: string;
@@ -83,7 +83,7 @@ export const PIPELINE: readonly PipelineAction[] = [
     usesModel: false,
     confirm: true,
     icon: Eraser,
-    start: (scope) => api.startReset(scope),
+    start: (reset) => api.startReset(reset),
     status: api.resetStatus,
   },
   {

@@ -8,7 +8,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { QueryError } from "../_components/status";
-import { SLOTS, benchApi, type AnswerScore, type Change, type CodeVerdict, type Session, type Slot, type Tally } from "./bench-api";
+import {
+  SLOTS,
+  benchApi,
+  type AnswerScore,
+  type Change,
+  type ChatMetrics,
+  type CodeVerdict,
+  type Gate,
+  type Session,
+  type Slot,
+  type Tally,
+} from "./bench-api";
 
 /*
  * Code's score of a session and the comparison of two (TC.19 part 2, ADR-074): the bench is the eval. The API scores
@@ -16,6 +27,10 @@ import { SLOTS, benchApi, type AnswerScore, type Change, type CodeVerdict, type 
  * expected figures stated, the expected objects cited, the fallback, a leak, and the golden rules. A chip per answer
  * (its checks on hover), the totals per chat in the header, and two sessions of one set side by side. Code judges
  * facts; the PO's verdict (ok / partial / wrong) stays theirs, next to it. Neutral, as every number code computes.
+ *
+ * TC.32: the old eval's report lives here too: per chat, the owner's gates (tool choice overall and per layer, the
+ * fallback rate, safety, identity) and its figures (latency, tokens, refused calls); two sessions compared may sit on
+ * two versions of one lead source, their questions met by the source's own ids.
  */
 
 const MARK: Record<CodeVerdict, { sign: string; label: string; tone: string }> = {
@@ -29,6 +44,7 @@ export function tallyText(t: Tally | undefined): string {
   if (!t) return "not asked";
   const parts = [`✓ ${t.passed}`, `~ ${t.partial}`, `✗ ${t.failed}`];
   if (t.unscored) parts.push(`${t.unscored} running`);
+  if (t.unchecked) parts.push(`${t.unchecked} for you to judge`);
   return parts.join(" · ");
 }
 
@@ -36,7 +52,13 @@ export function tallyText(t: Tally | undefined): string {
 export function ScoreChip({ score, compact = false }: { score: AnswerScore | undefined; compact?: boolean }) {
   if (!score) return null;
   if (score.verdict === null) {
-    return <span className="shrink-0 font-mono text-[10px] text-muted-foreground" title="still running: not scored">code …</span>;
+    return score.unchecked ? (
+      <span className="shrink-0 font-mono text-[10px] text-muted-foreground" title={score.reasons.join("; ")}>
+        code —
+      </span>
+    ) : (
+      <span className="shrink-0 font-mono text-[10px] text-muted-foreground" title="still running: not scored">code …</span>
+    );
   }
   const mark = MARK[score.verdict];
   return (
@@ -69,6 +91,47 @@ export function ScoreChip({ score, compact = false }: { score: AnswerScore | und
   );
 }
 
+const GATE_SIGN = (ok: boolean | null) => (ok === null ? "–" : ok ? "✓" : "✗");
+
+/** A chat's gates, « 4 met · 1 not », each with its value and threshold on hover, and its latency and tokens. */
+export function GatesLine({ slot, gates, metrics }: { slot: Slot; gates: Gate[] | undefined; metrics: ChatMetrics | undefined }) {
+  if (!gates?.length) return null;
+  const met = gates.filter((g) => g.ok === true).length;
+  const missed = gates.filter((g) => g.ok === false).length;
+  const tokens =
+    metrics && metrics.input_tokens !== null && metrics.output_tokens !== null
+      ? `${metrics.input_tokens.toLocaleString("en")} in · ${metrics.output_tokens.toLocaleString("en")} out`
+      : null;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className={cn("cursor-default", missed > 0 ? "text-bad" : "text-muted-foreground")}>
+          René {slot.toUpperCase()} gates: {met} met{missed > 0 ? ` · ${missed} not` : ""}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-96 space-y-0.5 text-left">
+        <ul className="space-y-0.5">
+          {gates.map((g) => (
+            <li key={g.name} className="flex gap-1">
+              <span aria-hidden>{GATE_SIGN(g.ok)}</span>
+              <span>
+                {g.name}: {g.value} ({g.threshold})
+              </span>
+            </li>
+          ))}
+        </ul>
+        {metrics && (
+          <p className="text-muted-foreground">
+            {metrics.seconds.p50 !== null && `p50 ${metrics.seconds.p50.toFixed(1)} s · p95 ${metrics.seconds.p95?.toFixed(1)} s · `}
+            {tokens ?? "tokens not reported"} · refused calls in {metrics.invalid_calls[0]} of {metrics.invalid_calls[1]} answers ·{" "}
+            {metrics.tool_errors} with a tool error
+          </p>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 const CHANGE: Record<Change, { label: string; tone: string }> = {
   gain: { label: "gain", tone: "text-ok" },
   drop: { label: "drop", tone: "text-bad" },
@@ -87,7 +150,19 @@ function Verdict({ score }: { score: AnswerScore | null }) {
 const SELECT =
   "h-7 max-w-64 min-w-0 rounded-md border bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 
-function SessionPick({ label, sessions, value, onChange }: { label: string; sessions: Session[]; value: number | null; onChange: (id: number) => void }) {
+function SessionPick({
+  label,
+  sessions,
+  value,
+  onChange,
+  versionOf,
+}: {
+  label: string;
+  sessions: Session[];
+  value: number | null;
+  onChange: (id: number) => void;
+  versionOf?: ReadonlyMap<number, number | null>;
+}) {
   return (
     <label className="flex min-w-0 items-center gap-1.5 text-xs">
       <span className="text-muted-foreground">{label}</span>
@@ -97,7 +172,8 @@ function SessionPick({ label, sessions, value, onChange }: { label: string; sess
         </option>
         {sessions.map((s) => (
           <option key={s.id} value={s.id}>
-            #{s.id} · {s.name}
+            #{s.id}
+            {versionOf?.get(s.id) ? ` · v${versionOf.get(s.id)}` : ""} · {s.name}
           </option>
         ))}
       </select>
@@ -106,10 +182,21 @@ function SessionPick({ label, sessions, value, onChange }: { label: string; sess
 }
 
 /**
- * Two sessions of this set, question by question: per chat, code's verdict before and after, gains and drops marked,
- * and what moved (the checks that changed). Absorbs F2.
+ * Two sessions of this set (or of two versions of its lead source, TC.32), question by question: per chat, code's
+ * verdict before and after, gains and drops marked, and what moved (the checks that changed). Absorbs F2.
  */
-export function CompareSessions({ sessions, current, onClose }: { sessions: Session[]; current: number | null; onClose: () => void }) {
+export function CompareSessions({
+  sessions,
+  current,
+  onClose,
+  versionOf,
+}: {
+  sessions: Session[];
+  current: number | null;
+  onClose: () => void;
+  /** Per session, its set's version of the lead source (history rows): named in the pickers. */
+  versionOf?: ReadonlyMap<number, number | null>;
+}) {
   const [after, setAfter] = useState<number | null>(current);
   const [before, setBefore] = useState<number | null>(sessions.find((s) => s.id !== current)?.id ?? null);
   const ready = before !== null && after !== null && before !== after;
@@ -122,8 +209,8 @@ export function CompareSessions({ sessions, current, onClose }: { sessions: Sess
     <section aria-label="Compare two sessions" className="space-y-2 rounded-xl border bg-background px-3 py-2">
       <header className="flex flex-wrap items-center gap-3">
         <h2 className="text-sm font-medium">Compare sessions</h2>
-        <SessionPick label="Before" sessions={sessions} value={before} onChange={setBefore} />
-        <SessionPick label="After" sessions={sessions} value={after} onChange={setAfter} />
+        <SessionPick label="Before" sessions={sessions} value={before} onChange={setBefore} versionOf={versionOf} />
+        <SessionPick label="After" sessions={sessions} value={after} onChange={setAfter} versionOf={versionOf} />
         {diff.data &&
           SLOTS.map((slot) => {
             const t = diff.data.totals[slot];
@@ -138,7 +225,7 @@ export function CompareSessions({ sessions, current, onClose }: { sessions: Sess
           <X aria-hidden />
         </Button>
       </header>
-      {!ready && <p className="text-xs text-muted-foreground">Choose two different sessions of this set.</p>}
+      {!ready && <p className="text-xs text-muted-foreground">Choose two different sessions of this set or of its versions.</p>}
       {diff.error && <QueryError error={diff.error} />}
       {ready && diff.isPending && <Skeleton className="h-24" />}
       {diff.data && (

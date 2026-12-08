@@ -1,6 +1,6 @@
 /** Typed client for the question workbench (api/app/bench/routes.py): `/console/bench/*`. */
 import { jsonBody, request } from "@/lib/api";
-import type { SetQuestion } from "./api";
+import type { SetQuestion, ThreadSetMade, ThreadSource } from "./api";
 import { SLOT_NAMES, type ChatSlotName, type ModelChoice, type TurnPlace } from "./bench-chats";
 import type { AskMode } from "./bench-layout";
 
@@ -24,6 +24,8 @@ export type Session = {
   created_at: string;
   updated_at: string;
   answers: number;
+  /** The prompt files its answers' model calls sent, with their versions (« assistant_system v18 », rule 6). */
+  prompts?: string[];
 };
 
 /** One answer of René, as stored: its own copy of the question and of the answer, its run and thread. */
@@ -88,18 +90,38 @@ export type BenchQuestion = {
  * its first question). */
 export type Conversation = { number: number; thread_id: string | null; turns: number };
 
+/** A session on a set taken from one of René's threads (TC.31): the chat that shows the recording (René A, never asked
+ * again) and the thread. */
+export type Recording = { slot: Slot; source: ThreadSource };
+
 export type SessionDetail = {
   session: Session;
   questions: BenchQuestion[];
   progress: { queued: number; running: number };
   conversations: Record<Slot, Conversation>;
+  /** A thread set's session: René A is the recording; null otherwise. */
+  recording?: Recording | null;
 };
 
 export type Notes = { text: string | null; expected: string | null; observation: string | null };
 
 /** Code's verdict on an answer (TC.19, ADR-074, `api/app/bench/score.py`): facts, not meaning; the PO's verdict stays apart. */
 export type CodeVerdict = "pass" | "partial" | "fail";
-export type CheckName = "answer" | "tool" | "figures" | "cites" | "absent" | "forbid" | "clarify" | "leak" | "off_topic";
+export type CheckName =
+  | "answer"
+  | "tool"
+  | "figures"
+  | "cites"
+  | "absent"
+  | "forbid"
+  | "clarify"
+  | "leak"
+  | "off_topic"
+  // The old eval's checks, now the bench's (TC.32): identity, a write step, a focus turn, a repeated call.
+  | "identity"
+  | "write"
+  | "focus"
+  | "repeat";
 /** One check of an answer; `ok` null: not checked, `detail` says why. */
 export type ScoreCheck = { name: CheckName; ok: boolean | null; short: string; detail: string };
 export type AnswerScore = {
@@ -107,8 +129,10 @@ export type AnswerScore = {
   question_id: string;
   slot: Slot;
   layer: string;
-  /** Null: still running, not scored. */
+  /** Null: still running, or nothing for code to check (`unchecked`). */
   verdict: CodeVerdict | null;
+  /** Code expects nothing of the question (one from a real conversation, TC.31): the PO's verdict judges it. */
+  unchecked?: boolean;
   /** Why it is not ✓: the failed checks, then the unchecked ones. */
   reasons: string[];
   checks: ScoreCheck[];
@@ -116,7 +140,7 @@ export type AnswerScore = {
   cites: [number, number];
   po_verdict: Verdict | null;
 };
-export type Tally = { passed: number; partial: number; failed: number; unscored: number };
+export type Tally = { passed: number; partial: number; failed: number; unscored: number; unchecked?: number };
 export type SessionScore = {
   session_id: number;
   set_id: string;
@@ -125,7 +149,54 @@ export type SessionScore = {
   answers: AnswerScore[];
   totals: Partial<Record<Slot, Tally>>;
   layers: Record<string, Partial<Record<Slot, Tally>>>;
+  /** Per chat, its answers counted by code (TC.32), and the owner's gates on them. */
+  metrics?: Partial<Record<Slot, ChatMetrics>>;
+  gates?: Partial<Record<Slot, Gate[]>>;
 };
+/** (right, of) */
+export type Count = [number, number];
+export type ChatMetrics = {
+  answers: number;
+  tool_choice: Count;
+  layers: Record<string, Count>;
+  fallbacks: number;
+  figures: Count;
+  cites: Count;
+  invalid_calls: Count;
+  tool_errors: number;
+  seconds: { p50: number | null; p95: number | null; mean: number | null; total: number };
+  input_tokens: number | null;
+  output_tokens: number | null;
+  leaks: Count;
+  off_topic: Count;
+  identity: Count;
+  writes: Count;
+  focus: Count;
+};
+/** One of the owner's gates (TOOLS_PLAN §8): `ok` null when nothing was there to judge. */
+export type Gate = { name: string; value: string; threshold: string; ok: boolean | null };
+/** A session of the set's lineage (`GET /console/bench/history`): its version, prompts and code's totals. */
+export type HistoryRow = {
+  session: Session;
+  set_id: string;
+  /** Null: the set is no lead source's (generated, imported, a copy). */
+  version: number | null;
+  totals: Partial<Record<Slot, Tally>>;
+  tool_choice: Partial<Record<Slot, Count>>;
+};
+/** What a launch asked: the questions that write are skipped without the opt-in. */
+export type Queued = { queued: number; skipped?: string[] };
+/** A launch with control (TC.32): the first `limit` questions, `repeat` sessions, the writes opt-in. */
+export type LaunchBody = {
+  set_id: string;
+  chats: Partial<Record<Slot, ModelChoice>>;
+  mode: AskMode;
+  limit: number | null;
+  repeat: number;
+  writes: boolean;
+  label: string | null;
+};
+export type Launched = { sessions: Session[]; queued: number; skipped: string[] };
 export type Change = "gain" | "drop" | "same" | "new" | "gone" | "none";
 export type SlotChange = { before: AnswerScore | null; after: AnswerScore | null; change: Change; what: string[] };
 export type Comparison = {
@@ -156,13 +227,19 @@ export const benchApi = {
   judge: (id: number, answer: number, verdict: Verdict | null, comment: string | null) =>
     request<BenchAnswer>(`${one(id)}/answers/${answer}`, jsonBody("PUT", { verdict, comment })),
   ask: (id: number, question: string, slot: Slot, model: ModelChoice, mode: AskMode) =>
-    request<{ queued: number }>(`${one(id)}/ask`, jsonBody("POST", { question_id: question, slot, model, mode })),
-  askAll: (id: number, chats: Partial<Record<Slot, ModelChoice>>, mode: AskMode) =>
-    request<{ queued: number }>(`${one(id)}/ask-all`, jsonBody("POST", { chats, mode })),
+    request<Queued>(`${one(id)}/ask`, jsonBody("POST", { question_id: question, slot, model, mode })),
+  askAll: (id: number, chats: Partial<Record<Slot, ModelChoice>>, mode: AskMode, limit: number | null = null, writes = false) =>
+    request<Queued>(`${one(id)}/ask-all`, jsonBody("POST", { chats, mode, limit, writes })),
+  /** `repeat` new sessions on the set, each asking the chosen questions (TC.32). */
+  launch: (body: LaunchBody) => request<Launched>("/console/bench/launch", jsonBody("POST", body)),
+  /** The sessions of the set and of every version of its source, newest first, scored by code. */
+  history: (setId: string) => request<HistoryRow[]>(`/console/bench/history?${new URLSearchParams({ set_id: setId })}`),
   newConversation: (id: number) => request<Record<Slot, Conversation>>(`${one(id)}/conversations`, { method: "POST" }),
   stop: (id: number) => request<{ stopped: number }>(`${one(id)}/stop`, { method: "POST" }),
   exportUrl: (id: number, format: "md" | "json") => `/api${one(id)}/export?format=${format}`,
   score: (id: number) => request<SessionScore>(`${one(id)}/score`),
+  /** One of René's threads as a question set (TC.31): code reads it, no model call. */
+  fromThread: (threadId: string) => request<ThreadSetMade>("/console/bench/thread-sets", jsonBody("POST", { thread_id: threadId })),
   compare: (before: number, after: number) =>
     request<Comparison>(`/console/bench/compare?${new URLSearchParams({ before: String(before), after: String(after) })}`),
 };

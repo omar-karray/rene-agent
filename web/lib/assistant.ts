@@ -8,7 +8,9 @@
  * replaying a turn's events over what the checkpoint already showed never doubles a line.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "./api";
+import { invalidateAfterWrite, type WriteKind } from "./changes";
 import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
 import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
@@ -79,6 +81,10 @@ export type AnswerBody = {
   seconds: number | null;
   fallback: boolean;
   clarify?: boolean;
+  // René v2.3 (ADR-091): links to objects the turn never read, removed by code before the check (their words kept)
+  dropped_links?: string[];
+  // A fallback is now a question code asks; what each tool returned is folded under it, one line per call
+  tools?: string[];
   at: string;
 };
 /**
@@ -111,6 +117,7 @@ export type AssistantEvent = Sequenced &
         ms: number;
         story_id?: number;
         proposal_id?: number; // a change René proposed (ADR-063): the chat shows its card
+        preview?: PreviewView; // a priority proposal's or a simulation's moves, computed by code (René v2.3)
         error?: string;
         auto?: boolean;
       }
@@ -152,6 +159,7 @@ export type ChatEntry =
       ms?: number;
       story_id?: number;
       proposal_id?: number;
+      preview?: PreviewView;
       error?: string;
       auto?: boolean;
     }
@@ -199,7 +207,37 @@ export type FocusItem = FocusRef & { ref: string; label: string | null; facts: R
  * the PO's (the object they named in a message, or chose with the chip above the composer); the working set is René's
  * last list, kept for « les autres » and never shown. An edit sends the working set back as it was read.
  */
-export type ThreadFocus = { primary: FocusItem | null; working_set: FocusItem[]; skill: string | null };
+export type ThreadFocus = { primary: FocusItem | null; working_set: FocusItem[]; skill: SkillView | null };
+
+/**
+ * A skill René can work in (`GET /assistant/skills`, ADR-091): a method and a narrower set of tools that the PO starts
+ * herself, with its command (`/organiser`) in the composer or the skill API. René never starts one.
+ */
+export type SkillView = { name: string; title: string; description: string; command: string; version: number };
+
+/** Where a request goes when a hypothetical change is applied to the plan, computed by code (`ranking.preview`). */
+export type MoveView = {
+  request_id: number;
+  key: string;
+  title: string;
+  before_position: number | null;
+  after_position: number | null;
+  before_category: string | null;
+  after_category: string | null;
+  crossed: "into_next_sprint" | "out_of_next_sprint" | null;
+};
+
+/** What a priority change would do to the plan: the cut line before and after, and the requests that move. */
+export type PreviewView = {
+  lens: string;
+  horizon: Record<string, unknown>;
+  cut_line_before: number;
+  cut_line_after: number;
+  moves: MoveView[];
+  /** After the change: the effort the PO pinned in the next sprint, and whether it exceeds the sprint (ADR-092). */
+  pinned_points?: number;
+  pinned_over_capacity?: boolean;
+};
 export const MAX_WORKING_SET = 20; // api/app/assistant/memory/focus.py
 
 /** What the `@` picker offers (api/app/picker_routes.py), in its tie order. */
@@ -259,6 +297,17 @@ export const assistantApi = {
       `/assistant/threads/${encodeURIComponent(id)}/focus`,
       jsonBody("PUT", { primary, working_set: workingSet.slice(0, MAX_WORKING_SET) }),
     ),
+  /** The skills the composer's `/` menu offers (ADR-091). */
+  skills: () => request<SkillView[]>("/assistant/skills"),
+  /** Starts a skill in the thread (`target`: a key, REQ-12 or TH-3); 404 unknown skill, 409 while a turn runs. */
+  startSkill: (id: string, name: string, target?: string) =>
+    request<ThreadFocus>(
+      `/assistant/threads/${encodeURIComponent(id)}/skill`,
+      jsonBody("POST", target ? { name, target } : { name }),
+    ),
+  /** « Quitter »: the thread leaves its skill; 409 while a turn runs. */
+  leaveSkill: (id: string) =>
+    request<ThreadFocus>(`/assistant/threads/${encodeURIComponent(id)}/skill`, { method: "DELETE" }),
   /** The `@` picker: an exact key or number first, then by words; `q` empty, the first few of each type. */
   refs: (q: string) => request<RefOption[]>(`/assistant/refs?${new URLSearchParams({ q })}`),
   /** A wiki or docs section René cited; 404 once a re-index removed it. */
@@ -352,9 +401,11 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return { ...seen, entries: [...state.entries, chip] };
     }
     case "tool_result": {
-      const { id, summary, ms, story_id, proposal_id, error } = action;
+      const { id, summary, ms, story_id, proposal_id, preview, error } = action;
       const entries = state.entries.map((e) =>
-        e.kind === "tool" && e.id === id && e.turn === turn ? { ...e, summary, ms, story_id, proposal_id, error } : e,
+        e.kind === "tool" && e.id === id && e.turn === turn
+          ? { ...e, summary, ms, story_id, proposal_id, preview, error }
+          : e,
       );
       return { ...seen, entries };
     }
@@ -364,7 +415,7 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       // The draft is cleared, never kept beside its correction: the PO reads one text at a time.
       return { ...seen, live: { ...live, text: "", retried: live.retried || action.reason === "check" } };
     case "answer": {
-      const { text, refs, provider, model, seconds, fallback, clarify, at } = action;
+      const { text, refs, provider, model, seconds, fallback, clarify, dropped_links, tools, at } = action;
       const answer: ChatEntry = {
         kind: "answer",
         turn,
@@ -376,6 +427,8 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
         seconds,
         fallback,
         ...(clarify ? { clarify } : {}),
+        ...(dropped_links?.length ? { dropped_links } : {}),
+        ...(tools ? { tools } : {}),
         at,
       };
       return { ...seen, entries: [...state.entries, answer], live: { ...live, text: "", status: null, retried: false } };
@@ -529,6 +582,18 @@ function writeKey(key: string | null, value: string | null): void {
   }
 }
 
+/**
+ * What a live event wrote, for the screens to refresh (`invalidateAfterWrite`): a story René drafted, or a proposal
+ * code applied on a typed « oui » / « non » (`decide_proposal`). A proposal written (waiting) changes nothing yet: its
+ * card's decision refreshes the screens. A refused call wrote nothing. A replayed event refreshes again: harmless.
+ */
+function writeOf(event: AssistantEvent): WriteKind | null {
+  if (event.type !== "tool_result" || event.error) return null;
+  if (event.story_id !== undefined) return "story";
+  if (event.name === "decide_proposal" && event.proposal_id !== undefined) return "proposal";
+  return null;
+}
+
 function detailOf(e: unknown): { detail: string; retryable: boolean } {
   if (e instanceof ApiError) return { detail: e.message, retryable: e.status !== 409 && e.status !== 422 };
   return { detail: e instanceof Error ? e.message : String(e), retryable: true };
@@ -549,6 +614,7 @@ export function useAssistant(
   const [threadId, setThreadId] = useState<string | null>(null);
   const [provider, setProvider] = useState<string | null>(null);
   const source = useRef<EventSource | null>(null);
+  const queryClient = useQueryClient();
   const onEventRef = useRef(onEvent);
   useEffect(() => {
     onEventRef.current = onEvent;
@@ -584,13 +650,15 @@ export function useAssistant(
         }
         const event = JSON.parse(message.data) as AssistantEvent;
         dispatch(event);
+        const written = writeOf(event);
+        if (written !== null) void invalidateAfterWrite(queryClient, written);
         onEventRef.current?.(event);
         if (event.type === "done") es.close();
       };
       // `error` is also the name of a server event: one listener sees both it and a failed connection.
       EVENT_TYPES.forEach((type) => es.addEventListener(type, receive));
     },
-    [refresh],
+    [refresh, queryClient],
   );
 
   // A reload: the stored thread, read back from its checkpoint, and its turn followed if one runs.

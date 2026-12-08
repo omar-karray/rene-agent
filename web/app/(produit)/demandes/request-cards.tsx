@@ -12,7 +12,7 @@ import { PanelChip } from "../_components/object-chip";
 import { RequestBacklogState, RequestKindBadge } from "../_components/request-detail";
 import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
-import { IsolatedTag } from "../priorisation/framework-tabs";
+import { IsolatedTag } from "../_components/request-tags";
 import type { Joins } from "./request-table";
 
 /*

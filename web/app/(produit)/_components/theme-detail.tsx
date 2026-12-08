@@ -12,8 +12,10 @@ import { cn } from "@/lib/utils";
 import { Sparkline } from "../analyse/sparkline";
 import { ThemeBadges, ThemeCounts, triageOf } from "../analyse/theme-list";
 import { AiBlock, AiChip } from "./ai";
+import { RequestEditMenu } from "./analysis-edit";
 import { useTriage } from "./bug-triage";
 import { useRequests } from "./catalog";
+import { ChangeHistory } from "./changes";
 import { ErrorNote } from "./error-note";
 import { EvidenceLink } from "./evidence-panel";
 import { FeedbackList, FeedbackRef, QuoteList, useOpenPanel } from "./feedback-sheet";
@@ -81,6 +83,7 @@ export function ThemePanel({ id, focus }: { id: number; focus: "feedback" | null
       <div ref={list} className="scroll-mt-4">
         <FeedbackList filter={{ theme: theme.id }} locale={locale} t={t} id="panel-theme-feedback" />
       </div>
+      <ChangeHistory type="theme" id={theme.id} framed={false} />
     </div>
   );
 }
@@ -131,6 +134,12 @@ export function ThemeRequest({
                     />
                   </>
                 )}
+                {/* Merge, move to another theme, « Pas une demande » (ADR-065), without leaving the theme. */}
+                <RequestEditMenu
+                  request={{ id: request.id, title: request.title, theme_id: theme.id }}
+                  t={t}
+                  className={cn("h-6", !row && "ml-auto")}
+                />
               </li>
             );
           })}

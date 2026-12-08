@@ -146,6 +146,12 @@ export function activeSlots(chats: ChatChoices): ChatSlotName[] {
   return SLOT_NAMES.filter((slot) => chats[slot] !== null);
 }
 
+/** The chats a session may ask: on a set taken from a real conversation (TC.31), the chat that shows its recording is
+ * never asked again, whatever its menu holds (null: every chat may be asked). */
+export function askable(chats: ChatChoices, recorded: ChatSlotName | null): ChatChoices {
+  return recorded === null ? chats : { ...chats, [recorded]: null };
+}
+
 /** The chats « Launch all » asks, each with its model (the API's `chats`). */
 export function chosen(chats: ChatChoices): Partial<Record<ChatSlotName, ModelChoice>> {
   const asked: Partial<Record<ChatSlotName, ModelChoice>> = {};

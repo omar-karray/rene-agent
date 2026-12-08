@@ -1,10 +1,12 @@
 /**
  * Types of the product read and write endpoints (T7.0), as copilot-api answers them:
  * `/themes`, `/requests` (app/catalog_routes.py), `/triage` (app/triage_routes.py, TT.4), `/feedback`
- * (app/feedback_routes.py) and `/insights/summary` (app/insights_routes.py, T7.1), `/prioritize` (T5.3),
- * `/stories` (app/stories_routes.py).
+ * (app/feedback_routes.py) and `/insights/summary` (app/insights_routes.py, T7.1), `/stories` (app/stories_routes.py,
+ * `app/stories/views.py`). The plan (`/prioritize`, TV.1) is lib/plan.ts; a request's priority reads its items.
  * The closed vocabularies are listed once here so the dictionaries (lib/i18n) can be typed against them.
  */
+
+import type { BugItem, FeatureItem, NotRankedReason } from "./plan";
 
 export const CHANNELS = ["email", "intake", "comment", "inapp"] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -194,69 +196,34 @@ export const MOSCOW = ["must", "should", "could", "wont"] as const;
 export type Moscow = (typeof MOSCOW)[number];
 export type Quadrant = "quick_win" | "big_bet" | "fill_in" | "time_sink";
 export type MoscowReason = "within_budget" | "demoted_over_budget" | "over_capacity" | "proposed_wont";
-export type Overrides = {
-  impact_level: ImpactLevel | null;
-  effort_points: number | null;
-  moscow: Moscow | null;
-  note: string | null;
-};
-
-export type RankingItem = {
-  rank: number;
-  request_id: number;
-  title: string;
-  matched_ref: string | null;
-  reach: { value: number; accounts: number; by_segment: Partial<Record<Segment, number>>; weighted: boolean };
-  impact: { level: ImpactLevel; value: number; justification: string; cited_feedback_ids: string[] };
-  confidence: {
-    value: number;
-    level: string;
-    items: number;
-    channels: string[];
-    volume_ok: boolean;
-    channels_ok: boolean;
-    agreement_ok: boolean;
-    pressure_cap: boolean;
-  };
-  effort: { points: number; source: "points" | "tshirt"; tshirt: string | null };
-  value: number;
-  rice: number;
-  quadrant: Quadrant;
-  moscow: { proposed: Moscow; category: Moscow; reason: MoscowReason };
-  flags: string[];
-  relayed_by_staff: string[]; // feedback ids written by Cadenza staff for the account (TT.3, ADR-040)
-  suspicious_excluded: string[]; // feedback ids set aside as instructions to an AI (TT.2, signal #7)
-  rationale: string | null;
-  rationale_cited_ids: string[]; // the feedback the explanation cites
-  rationale_stale: boolean;
-  overrides: Overrides | null;
-  /**
-   * The prioritize run whose model judged this item: Impact (level, justification, T-shirt), the MoSCoW proposal and
-   * the rationale. Reach, Confidence, points, RICE, rank, quadrant and the MoSCoW category are code's.
-   */
-  generated_by?: GeneratedBy | null;
-};
-
-export type NotRanked = { request_id: number; title: string; reason: string };
 
 // ── One request, as its page reads it (TU.3, app/request_routes.py, app/evidence_routes.py) ─────────
 
 /** A Plane work item: Plane's id, the reference the PO reads (CAD-12) and its page; both null until known. */
 export type WorkItemLink = { id: string; ref: string | null; url: string | null };
 
-/** Why a feature has no rank: the ranking's reasons, plus `no_evidence` (not even a candidate). */
-export type UnrankedReason = "not_assessed" | "no_scorable_evidence" | "no_evidence";
+/** Why a feature is not in the plan: the plan's reasons, plus `no_evidence` (not even judged). */
+export type UnrankedReason = NotRankedReason | "no_evidence";
 
 /**
- * A request's priority, one of three by kind, never two: a feature ranked (its item exactly as `GET /prioritize`
- * shows it under the same lens), a feature not ranked and why, or a bug triaged (exactly as `GET /triage`).
+ * A request's priority, one of three by kind, never two: a feature in the plan (its item exactly as
+ * `GET /prioritize` shows it under the same lens), a feature not in the plan and why, or a bug triaged (exactly as
+ * `GET /triage`, with its row in the plan's « Bugs » lane).
  */
 export type RequestPriority =
-  | { state: "ranked"; lens: string | null; out_of: number; item: RankingItem }
+  | { state: "ranked"; lens: string | null; out_of: number; item: FeatureItem }
   | { state: "unranked"; reason: UnrankedReason }
-  | { state: "triaged"; triage: BugTriage };
+  | { state: "triaged"; triage: BugTriage; lane?: BugItem | null };
 
-export type StoryLink = { story_id: number; title: string; status: StoryStatus; plane: WorkItemLink | null };
+export type StoryLink = {
+  story_id: number;
+  title: string;
+  status: StoryStatus;
+  plane: WorkItemLink | null;
+  /** Not pinned by `GET /requests/{id}` yet: read when present. */
+  waiting?: boolean;
+  push_error?: string | null;
+};
 
 /** `GET /requests/{id}[?lens=]`: the request's row in `GET /requests` with its neighbours in the chain. */
 export type RequestDetail = CustomerRequest & {
@@ -269,7 +236,18 @@ export type RequestDetail = CustomerRequest & {
    * A feature request's bug reports, too few accounts for a bug request of their own (`min_accounts`, the PO's line
    * in strategy.yaml): kept as evidence, set aside from RICE (TU.8). Null for a bug request or when there are none.
    */
-  bugs_aside?: { reports: number; accounts: number; min_accounts: number } | null;
+  /** The needs it groups (analysis v2), by feedback then position; [] for a request made before. */
+  needs?: RequestNeed[];
+};
+
+/** A need a request groups: René's statement (AI-written) read in one feedback (`analysis/views.NeedView`). */
+export type RequestNeed = {
+  id: number;
+  feedback_id: number;
+  position: number;
+  statement: string;
+  /** The feedback is flagged as an instruction to an AI: its words are never shown here. */
+  flagged: boolean;
 };
 
 /** One evidence row: the quote stored when the feedback became evidence; null when flagged (read it in the sheet). */
@@ -293,50 +271,12 @@ export type EvidencePage = {
   limit: number;
 };
 
-/** One committed category against its cumulative ceiling (Must ≤ 60 %, Must + Should ≤ 80 %, all ≤ 100 %). */
-export type MoscowBudget = { category: Moscow; points: number; committed_cumulative: number; limit: number };
-
-export type Ranking = {
-  run_id: number | null;
-  scored_at: string | null;
-  lens: string | null;
-  /** The capacity this ranking was computed with; `default_capacity` is the sprint's (strategy.yaml). */
-  capacity: number;
-  default_capacity: number;
-  /** What the MoSCoW and value/effort views draw, computed by the API. */
-  frameworks: {
-    value_effort: { value_median: number; effort_median: number } | null;
-    moscow: MoscowBudget[];
-  };
-  items: RankingItem[];
-  excluded: NotRanked[];
-  unscored: NotRanked[];
-};
-
-/**
- * The Priorisation page's progress steps, in the PO's words (`ranking.progress.steps`), each with the `prioritize`
- * graph nodes it covers (api/app/graphs/prioritize.py), in graph order. `score_rice` turns the model's Impact judgments
- * into RICE in code: for the PO it is the end of the impact assessment, so it shares that step.
- */
-export const PRIORITIZE_STEPS = [
-  { id: "collect", nodes: ["load_requests", "select_evidence"] },
-  { id: "impact", nodes: ["assess_impact", "score_rice"] },
-  { id: "moscow", nodes: ["propose_moscow"] },
-  { id: "ranking", nodes: ["rank_requests"] },
-  { id: "explain", nodes: ["explain_ranks"] },
-  { id: "save", nodes: ["save_scores"] },
-] as const;
-export type PrioritizeStep = (typeof PRIORITIZE_STEPS)[number]["id"];
-
 /** `GET /prioritize/run`: the last prioritize run of the API process, so a reloaded page can follow it again. */
 export type RunStatus = { run_id: number | null; running: boolean };
 
-/** `PATCH /requests/{id}/score`: any subset; `null` clears the PO's value for that field. */
-export type ScorePatch = Partial<Overrides>;
-
 // ── Stories (T6.4) ──────────────────────────────────────────────────────────────────────────────────
 
-/** Bounds of `api/app/domain/story.py`, checked again by the API. */
+/** Bounds of `api/app/stories/model.py`, checked again by the API. */
 export const MIN_CRITERIA = 2;
 export const MAX_CRITERIA = 6;
 export const MAX_LIST = 5;
@@ -354,12 +294,21 @@ export type UserStory = {
   dependencies: string[];
   open_questions: string[];
   evidence_ids: string[];
+  /** The cited needs (TV.1), by their stable key; their feedback is `evidence_ids`. Sent back as read. */
+  evidence_needs?: NeedRef[];
+  /** The theme problem it solves, as stored by code (TV.1). */
+  problem?: string | null;
+  /** The cited needs' majority module, by code (TV.1). */
+  module?: string | null;
 };
+
+/** A need by its stable key: its feedback and its position in that feedback's reading. */
+export type NeedRef = { feedback_id: number; position: number };
 
 export const STORY_STATUSES = ["draft", "approved", "pushed", "rejected"] as const;
 export type StoryStatus = (typeof STORY_STATUSES)[number];
 
-/** INVEST, as the critic judged it (api/app/domain/invest.py, T6.2): always the six criteria, in this order. */
+/** INVEST, as the critic judged it (api/app/stories/review/invest.py, T6.2): always the six criteria, in this order. */
 export const INVEST_KEYS = ["independent", "negotiable", "valuable", "estimable", "small", "testable"] as const;
 export type InvestKey = (typeof INVEST_KEYS)[number];
 export type InvestLevel = "ok" | "fragile" | "ko";
@@ -379,7 +328,7 @@ export type InvestVerdict = {
   revise_failure: string | null;
 };
 
-/** Relative estimation (api/app/domain/estimation.py, T6.3): against the team's reference stories. */
+/** Relative estimation (api/app/stories/estimation/scale.py, T6.3): against the team's reference stories. */
 export const RELATIONS = ["plus_petite", "comparable", "plus_grosse"] as const;
 export type Relation = (typeof RELATIONS)[number];
 export const COST_AREAS = ["interface", "serveur", "donnees", "integration", "inconnues"] as const;
@@ -404,7 +353,10 @@ export type Estimate = {
   split: string[];
 };
 
-/** `GET /stories?status=`: a light row, newest first. `invest_passed` null: no verdict. */
+/**
+ * `GET /stories?status=`: a light row, newest first. `invest_passed` null: no verdict. An `approved` row with a
+ * `push_error` is « Validée, envoi à reprendre ».
+ */
 export type StoryListItem = {
   story_id: number;
   request_id: number;
@@ -413,11 +365,46 @@ export type StoryListItem = {
   waiting: boolean;
   points: number | null;
   invest_passed: boolean | null;
+  push_error?: string | null;
+  /** The batch that drafted it (« Lot … » grouping); null: drafted alone. */
+  batch_run_id?: number | null;
+};
+
+/** A need the story rests on, as the evidence block shows it (`stories/views.NeedCited`). */
+export type NeedCited = {
+  ref: NeedRef;
+  need_id: number;
+  /** « FB-412 »: opens the feedback panel. */
+  feedback_key: string;
+  /** René's words (violet). */
+  statement: string;
+  /** The customer's, verbatim (neutral, quoted). */
+  quotes: string[];
+  module?: string | null;
+};
+
+/** « Problème traité » : « problème 2 sur 3 du thème ». */
+export type ProblemView = { index: number; of: number; text: string };
+
+/** Code's counts beside the story. */
+export type EvidenceCounts = { feedback: number; accounts: number; segments: Record<string, number> };
+
+/** Exactly what Plane will receive, shown before « Valider et envoyer dans Plane ». */
+export type PlanePreview = {
+  name: string;
+  /** Built and escaped by code (`stories/delivery/render.py`); shown through an allow-list (plane-preview.tsx). */
+  description_html: string;
+  labels: string[];
+  priority: string;
+  /** « CAD-7 » when drafted as a child of a matched work item. */
+  parent_ref?: string | null;
+  external_id: string;
 };
 
 /**
  * `GET /stories/{id}`. `invest` / `estimate` null with a `…_failure`: the step failed and the story reached the PO
- * without it; null with no failure: a story drafted before the step existed.
+ * without it; null with no failure: a story drafted before the step existed. The TV.1 fields are optional: a decision's
+ * answer (`StoryOutcome`) does not carry them, and the screen reads the whole view again after it.
  */
 export type StoryView = {
   story_id: number;
@@ -425,30 +412,58 @@ export type StoryView = {
   status: StoryStatus;
   waiting: boolean;
   story: UserStory;
+  /** The cited needs; [] for a story drafted before TV.1. */
+  needs?: NeedCited[];
+  problem?: ProblemView | null;
+  counts?: EvidenceCounts | null;
+  /** « N nouveaux retours depuis la rédaction »; null: not computed. */
+  new_since_draft?: number | null;
   invest: InvestVerdict | null;
   invest_failure: string | null;
   estimate: Estimate | null;
   estimate_failure: string | null;
+  /** While it waits for the PO. */
+  plane_preview?: PlanePreview | null;
   plane_issue_id: string | null;
   /** Its work item's reference (CAD-185) and page; null when not pushed, or Plane cannot be read now. */
   plane_ref?: string | null;
   plane_url?: string | null;
+  /** Approved, the push failed: retry with `POST /stories/{id}/push`. */
+  push_error?: string | null;
+  batch_run_id?: number | null;
+  parent_story_id?: number | null;
+  /** The plan the request's rank was read from (`story.basis`), and that rank. */
+  ranking_run_id?: number | null;
+  rank?: number | null;
   /** The run that drafted the current text, with the draft, revise, INVEST and estimate prompts. */
   generated_by?: GeneratedBy | null;
 };
 
 /**
- * `POST /stories/draft` and `/stories/{id}/resume`: the view without the request id (the caller knows it), with the
- * run, and Plane's readable ref and the export key after an approval (`GET /stories/{id}` has neither).
+ * `POST /stories/draft`, `/stories/{id}/resume` and `/stories/{id}/push`: where the story stands after the call, with
+ * the run, and Plane's readable ref and the export key after an approval.
  */
-export type StoryOutcome = Omit<StoryView, "request_id"> & {
+export type StoryOutcome = Pick<
+  StoryView,
+  | "story_id"
+  | "status"
+  | "waiting"
+  | "story"
+  | "invest"
+  | "invest_failure"
+  | "estimate"
+  | "estimate_failure"
+  | "plane_issue_id"
+  | "push_error"
+  | "generated_by"
+> & {
   run_id: number;
   thread_id: string;
   plane_ref: string | null;
   export_key: string | null;
 };
 
-/** The view an outcome stands for, once the request id it was drafted for is known. */
+/** The view an outcome stands for, once the request id it was drafted for is known (its TV.1 fields left out). */
 export function outcomeView(outcome: StoryOutcome, requestId: number): StoryView {
   return {
     story_id: outcome.story_id,
@@ -462,9 +477,50 @@ export function outcomeView(outcome: StoryOutcome, requestId: number): StoryView
     estimate_failure: outcome.estimate_failure ?? null,
     plane_issue_id: outcome.plane_issue_id,
     plane_ref: outcome.plane_ref,
-    plane_url: outcome.plane_url ?? null,
+    push_error: outcome.push_error ?? null,
     generated_by: outcome.generated_by ?? null,
   };
 }
+
+// ── A batch of stories (`draft_stories`, TV.1 S3) ───────────────────────────────────────────────────
+
+export const SKIP_REASONS = ["bug", "has_story", "in_backlog", "rejected", "in_flight"] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+export type BatchItemOutcome = "drafted" | "skipped" | "failed";
+export type BatchStatus = "running" | "done" | "failed" | "stopped";
+
+/** `POST /stories/batch`: the top N of the plan (decision 12: N = 5 by default). */
+export type BatchRequest = { n: number; lens?: string | null; include_rejected?: boolean };
+export const BATCH_DEFAULT = 5;
+export const BATCH_MAX = 20;
+
+export type BatchItem = {
+  request_id: number;
+  key: string;
+  title: string;
+  /** Its plan position; null: outside the plan. */
+  position: number | null;
+  outcome: BatchItemOutcome;
+  skip_reason?: SkipReason | null;
+  /** With `in_backlog`: « déjà dans le backlog : CAD-x ». */
+  backlog_ref?: string | null;
+  /** Drafted, or the existing one it was skipped for. */
+  story_id?: number | null;
+  /** With `failed`. */
+  error?: string | null;
+};
+
+/** `GET /stories/batch/{run_id}` and `GET /stories/batch` (the latest): the batch's report, items in plan order. */
+export type BatchReport = {
+  run_id: number;
+  status: BatchStatus;
+  started_at: string;
+  requested: number;
+  lens?: string | null;
+  drafted: number;
+  skipped: number;
+  failed: number;
+  items: BatchItem[];
+};
 
 export type StoryAction = "approve" | "reject" | "regenerate";

@@ -64,20 +64,17 @@
       { "id": "propose_moscow", "x": 610, "y": 66, "model": true },
       { "id": "rank_requests", "x": 745, "y": 66 },
       { "id": "explain_ranks", "x": 880, "y": 66, "model": true },
-      { "id": "save_scores", "x": 1015, "y": 66 }
+      { "id": "save_judgments", "x": 1015, "y": 66 }
     ],
     "edges": [
       { "from": "load_requests", "to": "select_evidence" },
       { "from": "select_evidence", "to": "assess_impact" },
-      { "from": "assess_impact", "to": "score_rice", "conditional": true },
-      { "from": "assess_impact", "to": "__end__", "conditional": true, "end": [378, 30] },
+      { "from": "assess_impact", "to": "score_rice" },
       { "from": "score_rice", "to": "propose_moscow" },
-      { "from": "propose_moscow", "to": "rank_requests", "conditional": true },
-      { "from": "propose_moscow", "to": "__end__", "conditional": true, "end": [648, 30] },
+      { "from": "propose_moscow", "to": "rank_requests" },
       { "from": "rank_requests", "to": "explain_ranks" },
-      { "from": "explain_ranks", "to": "save_scores", "conditional": true },
-      { "from": "explain_ranks", "to": "__end__", "conditional": true, "end": [918, 30] },
-      { "from": "save_scores", "to": "__end__", "end": [1075, 66] }
+      { "from": "explain_ranks", "to": "save_judgments" },
+      { "from": "save_judgments", "to": "__end__", "end": [1075, 66] }
     ]
   },
   "ingest": {

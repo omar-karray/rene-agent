@@ -4,15 +4,15 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import type { Estimate, GeneratedBy, InvestLevel, InvestVerdict, StoryView } from "@/lib/product";
-import { AiBlock, AiChip } from "../_components/ai";
-import { FeedbackRefs } from "../_components/feedback-sheet";
-import { SignalBadge, StatusPill } from "../_components/status";
-import { Num, SectionLabel } from "../_components/text";
+import { AiBlock, AiChip } from "./ai";
+import { FeedbackRefs } from "./feedback-sheet";
+import { SignalBadge, StatusPill } from "./status";
+import { Num, SectionLabel } from "./text";
 
 /**
  * « Contrôles »: what the agent checked before the story reached the PO, read before approving (T7.3). INVEST as the
  * critic judged it, the relative estimate with the comparisons that explain it, and the evidence. Everything is as
- * the API stored it: levels, points, `passed`, `split_suggested` are code's (api/app/domain/invest.py,
+ * the API stored it: levels, points, `passed`, `split_suggested` are code's (api/app/stories/review/invest.py,
  * estimation.py); this column only shows them. What the model wrote (the levels and their reasons, the points and
  * the comparisons that explain them) carries its violet chip and rule; code's verdicts stay neutral.
  */

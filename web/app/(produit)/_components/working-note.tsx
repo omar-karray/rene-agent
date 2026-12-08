@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useLocale, useT } from "@/components/locale";
 import { formatDuration } from "@/lib/i18n/locale";
-import { Num } from "../_components/text";
+import { Num } from "./text";
 
 /**
  * What a synchronous story run is doing while the PO waits (`POST /stories/draft`, `regenerate`): about a minute,

@@ -14,7 +14,7 @@ import {
 import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatNumber, type Locale } from "@/lib/i18n/locale";
-import type { RankingItem } from "@/lib/product";
+import type { FeatureItem } from "@/lib/plan";
 import { SIGNAL_FILL } from "../_components/status";
 
 const HEIGHT = 320;
@@ -22,8 +22,8 @@ const HEIGHT = 320;
 type Point = { id: number; rank: number; title: string; value: number; effort: number };
 
 /**
- * Value against effort, one dot per ranked request labelled with its rank, and the two medians the API used for
- * the quadrants (`frameworks.value_effort`) as dashed lines. Drawing only: every coordinate is the API's. The
+ * Value against effort, one dot per feature of the plan labelled with its plan position, and the two medians the API
+ * used for the quadrants (`PlanView.value_effort`) as dashed lines. Drawing only: every coordinate is the API's. The
  * lists under the chart say the same thing for keyboards and screen readers.
  */
 export function QuadrantChart({
@@ -32,14 +32,14 @@ export function QuadrantChart({
   locale,
   t,
 }: {
-  items: RankingItem[];
+  items: FeatureItem[];
   lines: { value_median: number; effort_median: number };
   locale: Locale;
   t: Dictionary;
 }) {
   const data: Point[] = items.map((i) => ({
     id: i.request_id,
-    rank: i.rank,
+    rank: i.position,
     title: i.title,
     value: i.value,
     effort: i.effort.points,

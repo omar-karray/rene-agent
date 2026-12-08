@@ -6,8 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND } from "@/lib/brand";
 import { GeneratorHeader } from "../_components/generated";
 import { QueryError } from "../_components/status";
-import { questionSetsApi, type Imported, type SetSettings } from "./api";
+import { questionSetsApi, type Imported, type ResolvedSet, type SetSettings, type ThreadSetMade } from "./api";
 import { GeneratorCard } from "./generator-card";
+import { ResolvedReport } from "./lead-sets";
 import { SetForm } from "./set-form";
 import { Workbench } from "./workbench";
 
@@ -17,8 +18,9 @@ import { Workbench } from "./workbench";
  * file) and, unfolded, the form that writes a new one. Below, the workbench (TC.15): the set's questions asked to René
  * on one or two models side by side, every answer judged by the PO. Code picks the objects from the live data and
  * computes what a right answer calls and states; the model words each question and titles the set. Sets are files
- * (`evals/assistant/sets/`), runnable by the eval too. A set generated or imported here lands in the workbench with a
- * session opened, ready to launch, and the card folds; the card opens by itself while there is no set.
+ * (`evals/assistant/sets/`); `make eval-assistant` launches one as a session of this workbench (TC.32). A set
+ * generated or imported here lands in the workbench with a session opened, ready to launch, and the card folds; the
+ * card opens by itself while there is no set. The lead's sets are resolved on today's state from here too (TC.32).
  */
 
 export function QuestionsPage() {
@@ -50,6 +52,20 @@ export function QuestionsPage() {
     setPicked(result.set.set);
     setFresh(result.set.set);
     setCardOpen(false);
+  };
+  // The last set taken from a conversation in this tab (TC.31): what was changed on the way, said the same way.
+  const [threadSet, setThreadSet] = useState<ThreadSetMade | null>(null);
+  const onThreadSet = (made: ThreadSetMade) => {
+    setThreadSet(made);
+    setPicked(made.set.set);
+    setFresh(made.set.set);
+    setCardOpen(false);
+  };
+  // The last « Resolve on today's state » (TC.32): what each source's new version holds and could not resolve.
+  const [resolved, setResolved] = useState<ResolvedSet[] | null>(null);
+  const onResolved = (result: ResolvedSet[] | null, open: string) => {
+    if (result) setResolved(result);
+    setPicked(open);
   };
 
   const start = useMutation({
@@ -84,7 +100,8 @@ export function QuestionsPage() {
       <GeneratorHeader title="Assistant workbench" tag="dev tool · benches René">
         Sets of questions to ask {BRAND.name}, generated from the live data or imported from a set file, with what a right
         answer calls and states, asked on one or two models side by side, every answer scored by code and judged by you.
-        The same set runs in the eval: <code className="font-mono text-xs">make eval-assistant SET=&lt;set&gt;</code>.
+        The same sets run from a terminal, as sessions of this bench:{" "}
+        <code className="font-mono text-xs">make eval-assistant SET=golden|questions|focus|writes|&lt;set&gt;</code>.
       </GeneratorHeader>
 
       {sets.error && <QueryError error={sets.error} />}
@@ -98,6 +115,8 @@ export function QuestionsPage() {
           open={open}
           onToggle={() => setCardOpen(!open)}
           onImported={onImported}
+          onThreadSet={onThreadSet}
+          onResolved={onResolved}
         >
           {options.data ? (
             <SetForm
@@ -133,7 +152,29 @@ export function QuestionsPage() {
         </p>
       )}
 
-      {setId && <Workbench key={setId} setId={setId} fresh={fresh === setId} />}
+      {resolved && <ResolvedReport resolved={resolved} onPick={setPicked} />}
+
+      {threadSet && threadSet.set.set === setId && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Taken from <code className="font-mono">{threadSet.source.thread_id}</code>: {threadSet.set.questions} messages,
+          René&apos;s answers kept as René A. Choose René B&apos;s model, then « Launch all ».
+          {threadSet.notes.map((note) => (
+            <span key={note} className="block text-warn">
+              {note}
+            </span>
+          ))}
+        </p>
+      )}
+
+      {setId && (
+        <Workbench
+          key={setId}
+          setId={setId}
+          fresh={fresh === setId}
+          writes={sets.data?.find((s) => s.set === setId)?.writes ?? 0}
+          lineage={Boolean(sets.data?.find((s) => s.set === setId)?.source)}
+        />
+      )}
     </div>
   );
 }

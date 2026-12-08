@@ -156,10 +156,14 @@ type Started = { run_id: number };
 
 /** `grouping`: clear what René grouped and built, keep his readings; `reading`: his readings and vectors too. */
 export type ResetScope = "grouping" | "reading";
+/** What the dialog chose: the scope, and whether the PO's decisions are forgotten too (ADR-065, off by default). */
+export type ResetChoice = { scope: ResetScope; forgetPo: boolean };
+export const DEFAULT_RESET: ResetChoice = { scope: "grouping", forgetPo: false };
 export type ResetLine = { what: string; count: number | null }; // null: unknown (Plane could not be read)
-/** `GET /console/reset?scope=`: the dialog's preview; nothing is changed to build it. */
+/** `GET /console/reset?scope=&forget_po=`: the dialog's preview; nothing is changed to build it. */
 export type ResetPreview = {
   scope: ResetScope;
+  forget_po: boolean;
   clears: ResetLine[];
   keeps: ResetLine[];
   next_analysis: string;
@@ -171,6 +175,7 @@ export const RESET_NODES = ["plane", "database"] as const;
 export type ResetReport = {
   run_id: number;
   scope: ResetScope;
+  forget_po: boolean;
   plane_deleted: string[]; // external ids, `story-12`
   cleared: Record<string, number>;
   seconds: number;
@@ -432,8 +437,10 @@ export const api = {
   ingestStatus: () => request<RunStatus>("/ingest/run"),
   analysisStatus: () => request<RunStatus>("/analysis/run"),
   prioritizeStatus: () => request<RunStatus>("/prioritize/run"),
-  resetPreview: (scope: ResetScope) => request<ResetPreview>(`/console/reset?scope=${scope}`),
-  startReset: (scope: ResetScope) => request<Started>("/console/reset", jsonBody("POST", { scope })),
+  resetPreview: ({ scope, forgetPo }: ResetChoice) =>
+    request<ResetPreview>(`/console/reset?${new URLSearchParams({ scope, forget_po: String(forgetPo) })}`),
+  startReset: ({ scope, forgetPo }: ResetChoice) =>
+    request<Started>("/console/reset", jsonBody("POST", { scope, forget_po: forgetPo })),
   resetStatus: () => request<RunStatus>("/console/reset/run"),
   startKnowledge: () => request<Started>("/console/knowledge/run", { method: "POST" }),
   knowledgeStatus: () => request<RunStatus>("/console/knowledge/run"),

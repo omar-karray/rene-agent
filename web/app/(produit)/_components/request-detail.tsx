@@ -7,31 +7,29 @@ import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { DICTIONARIES, type Locale } from "@/lib/i18n/locale";
+import { DICTIONARIES } from "@/lib/i18n/locale";
 import { useRequestDetail } from "@/lib/objects";
-import type {
-  BugTriage,
-  CustomerRequest,
-  RankingItem,
-  RequestDetail,
-  RequestKind,
-  StoryStatus,
-} from "@/lib/product";
+import { placeOf } from "@/lib/plan";
+import type { BugTriage, CustomerRequest, RequestDetail, RequestKind } from "@/lib/product";
+import { storyState, type StoryState } from "@/lib/stories";
 import { cn } from "@/lib/utils";
-import { IsolatedTag } from "../priorisation/framework-tabs";
-import { useRanking } from "../priorisation/use-ranking";
+import { IsolatedTag } from "./request-tags";
+import { usePlan } from "../priorisation/use-plan";
 import { AiBlock, AiChip, AiText } from "./ai";
+import { RequestEditMenu, RequestGone, RequestNeeds } from "./analysis-edit";
 import { BacklogSentence } from "./backlog-key";
 import { SeverityBadge, TriageFacts } from "./bug-triage";
 import { useCreatedItem } from "./catalog";
+import { ChangeHistory } from "./changes";
 import { ErrorNote } from "./error-note";
 import { EvidencePanel } from "./evidence-panel";
-import { NO_SCOPE, PlaneRef } from "./feedback-detail";
-import { PanelLink, usePanelPageContext } from "./feedback-sheet";
-import { Evidence, Factors, Formula, PoDecision, Rationale } from "./request-why";
+import { PlaneRef } from "./feedback-detail";
+import { PanelLink, SheetLink, usePanelPageContext } from "./feedback-sheet";
+import { PlanWhy } from "./plan-why";
 import { SignalBadge, type Signal } from "./status";
-import { Num, SectionLabel } from "./text";
+import { SectionLabel } from "./text";
 
 /*
  * A « demande » in the side panel (TU.6): a feature request, what the Priorisation page ranks and what becomes a user
@@ -43,7 +41,14 @@ import { Num, SectionLabel } from "./text";
  * its page. On Priorisation, the rank follows the lens and trial capacity the page shows (`usePanelPage`).
  */
 
-const STORY_SIGNAL: Record<StoryStatus, Signal> = { draft: "neutral", approved: "ok", pushed: "ok", rejected: "neutral" };
+const STORY_SIGNAL: Record<StoryState, Signal> = {
+  waiting: "attention",
+  push_failed: "attention",
+  draft: "neutral",
+  approved: "ok",
+  pushed: "ok",
+  rejected: "neutral",
+};
 
 /** The small neutral « Demande » tag, the same wherever a request is named. */
 export function RequestTag({ t, className }: { t: Dictionary; className?: string }) {
@@ -102,55 +107,72 @@ export function RequestPanel({ id, focus }: { id: number; focus: "why" | null })
   const locale = useLocale();
   const t = DICTIONARIES[locale];
   const page = usePanelPageContext();
-  const scope = page?.ranking?.scope ?? NO_SCOPE;
-  const detail = useRequestDetail(id, scope.lens);
-  // On Priorisation, the ranking under the page's lens and trial capacity (already in the cache): an override made in
-  // the panel lands there first. Elsewhere, the request's own priority.
-  const scoped = useRanking(scope, page?.ranking !== undefined);
+  const lens = page?.plan?.lens ?? null;
+  const detail = useRequestDetail(id, lens);
+  // The plan under the page's lens (already in the cache on Priorisation): the request's place, why, and on
+  // Priorisation the « Simuler » fields of the page's what-if.
+  const plan = usePlan(lens);
   const why = useRef<HTMLElement>(null);
-  const ready = detail.isSuccess;
+  const ready = detail.isSuccess && !plan.isPending;
   useEffect(() => {
     if (ready && focus === "why") why.current?.scrollIntoView({ block: "start" });
   }, [ready, focus]);
 
   if (detail.isPending) return <Skeleton className="h-96 w-full rounded-lg" />;
-  if (detail.isError) return <ErrorNote error={detail.error} byStatus={{ 404: t.objects.request.notFound }} />;
+  if (detail.isError) {
+    const notFound = <ErrorNote error={detail.error} byStatus={{ 404: t.objects.request.notFound }} />;
+    return detail.error instanceof ApiError && detail.error.status === 404 ? <RequestGone id={id} fallback={notFound} /> : notFound;
+  }
   const request = detail.data;
   const priority = request.priority;
-  const item =
-    scoped.data?.items.find((i) => i.request_id === id) ??
-    (priority.state === "ranked" ? priority.item : undefined);
+  const place = placeOf(plan.data, id);
+  const feature = place?.lane === "feature" ? place.item : null;
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-4">
         <RequestHeading request={request} t={t} />
       </div>
 
-      <section aria-labelledby="panel-priority" className="flex flex-col gap-2">
-        <SectionLabel id="panel-priority">{t.objects.request.priority}</SectionLabel>
-        {item ? (
-          <RankFacts item={item} outOf={scoped.data?.items.length ?? (priority.state === "ranked" ? priority.out_of : null)} locale={locale} t={t} />
-        ) : priority.state === "triaged" ? (
+      <section ref={why} aria-labelledby="panel-priority" className="flex scroll-mt-4 flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionLabel id="panel-priority">{t.objects.request.priority}</SectionLabel>
+          {!page?.plan?.whatIf && (
+            <SheetLink
+              href={`/priorisation?request=${id}`}
+              className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {t.objects.request.openPlan}
+            </SheetLink>
+          )}
+        </div>
+        {feature && plan.data ? (
+          <PlanWhy
+            item={feature}
+            outOf={plan.data.features.length}
+            lens={lens}
+            whatIf={page?.plan?.whatIf}
+            locale={locale}
+            t={t}
+          />
+        ) : priority?.state === "triaged" ? (
           // Its severity badge is in the heading: here, why it has no rank and the facts behind the severity.
           <div className="flex flex-col gap-2 rounded-lg border p-3">
-            <p className="text-sm text-muted-foreground">{t.objects.request.bug}</p>
+            <p className="text-sm text-muted-foreground">{t.plan.panel.bugLane(priority.triage.severity)}</p>
             <TriageFacts bug={priority.triage} t={t} />
           </div>
-        ) : priority.state === "unranked" ? (
+        ) : place?.lane === "unscored" ? (
+          <p className="text-sm text-muted-foreground">{t.plan.reasons[place.item.reason]}</p>
+        ) : place?.lane === "bug" ? (
+          <p className="text-sm text-muted-foreground">{t.plan.panel.bugLane(place.item.severity)}</p>
+        ) : priority?.state === "unranked" ? (
           <p className="text-sm text-muted-foreground">{t.objects.request.unranked[priority.reason]}</p>
-        ) : null}
-        <BugsAside request={request} t={t} />
+        ) : plan.isPending ? (
+          <Skeleton className="h-24 w-full rounded-lg" />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t.plan.panel.notInPlan}</p>
+        )}
+        {plan.isError && <ErrorNote error={plan.error} tone="warn" />}
       </section>
-
-      {item && (
-        // « Pourquoi ce rang ? »: the model's explanation first (where « Pourquoi ? » lands), then the factors.
-        <section ref={why} aria-label={t.feedback.openWhy} className="flex scroll-mt-4 flex-col gap-5">
-          <Rationale item={item} t={t} />
-          <Factors item={item} locale={locale} t={t} />
-          <Evidence item={item} t={t} />
-          <PoDecision key={JSON.stringify(item.overrides)} item={item} scope={scope} onMoved={page?.ranking?.onMoved} t={t} />
-        </section>
-      )}
 
       <section aria-labelledby="panel-backlog" className="flex flex-col gap-2">
         <SectionLabel id="panel-backlog">{t.objects.request.backlog}</SectionLabel>
@@ -162,8 +184,12 @@ export function RequestPanel({ id, focus }: { id: number; focus: "why" | null })
         <RequestStories request={request} t={t} />
       </section>
 
+      <RequestNeeds requestId={request.id} needs={request.needs ?? []} t={t} framed={false} />
+
       {/* Every piece of evidence, a page at a time, in place (owner, 2026-12-08: no « Voir les n preuves » step). */}
       <EvidencePanel requestId={request.id} inPanel pageSize={10} />
+
+      <ChangeHistory type="request" id={request.id} framed={false} />
     </div>
   );
 }
@@ -179,6 +205,11 @@ function RequestHeading({ request, t }: { request: RequestDetail; t: Dictionary 
       <p className="flex flex-wrap items-center gap-2 text-xs">
         <RequestKindBadge kind={request.kind} bug={triaged} t={t} />
         {request.theme === null && <IsolatedTag t={t} />}
+        <RequestEditMenu
+          request={{ id: request.id, title: request.title, theme_id: request.theme?.id ?? null }}
+          t={t}
+          className="ml-auto h-6"
+        />
       </p>
       {/* Written by the model (write_requests), French in both locales; the title is the panel's title. */}
       <AiBlock>
@@ -189,63 +220,10 @@ function RequestHeading({ request, t }: { request: RequestDetail; t: Dictionary 
   );
 }
 
-/** A ranked request's rank, MoSCoW and RICE formula: all computed, Impact excepted (the model's, violet). */
-function RankFacts({
-  item,
-  outOf,
-  locale,
-  t,
-}: {
-  item: RankingItem;
-  outOf: number | null;
-  locale: Locale;
-  t: Dictionary;
-}) {
-  const r = t.objects.request;
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border p-3">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <Num className="text-xl font-semibold">{outOf ? r.rank(item.rank, outOf) : t.feedback.rankValue(item.rank)}</Num>
-        <span className="text-sm">
-          <span className="text-muted-foreground">{t.ranking.columns.moscow} </span>
-          <span className="font-medium">{t.ranking.moscow[item.moscow.category]}</span>
-        </span>
-      </p>
-      <Formula item={item} locale={locale} t={t} />
-      {item.flags.length > 0 && (
-        <p className="flex flex-wrap gap-1">
-          {item.flags.map((f) => (
-            <SignalBadge
-              key={f}
-              signal={f === "single_account_pressure" || f === "suspicious_evidence_excluded" ? "attention" : "neutral"}
-            >
-              {t.ranking.flags[f] ?? f}
-            </SignalBadge>
-          ))}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /**
  * Where the request stands in the backlog: matched with an existing item by the backlog check, or the item René
  * created from one of its stories once the PO approved it (stories come newest first: the latest pushed one).
  */
-/**
- * The bug reports a feature request keeps (TU.8): its theme's bug reports came from fewer accounts than the line in
- * strategy.yaml, so no bug request was made and they stay here as evidence, out of the RICE score. Code's counts.
- */
-export function BugsAside({ request, t }: { request: RequestDetail; t: Dictionary }) {
-  const aside = request.bugs_aside;
-  if (!aside) return null;
-  return (
-    <p className="text-sm text-muted-foreground">
-      {t.objects.request.bugsAside(aside.reports, aside.accounts, aside.min_accounts)}
-    </p>
-  );
-}
-
 export function RequestBacklog({ request, t }: { request: RequestDetail; t: Dictionary }) {
   const r = t.objects.request;
   const match = request.backlog_match;
@@ -295,7 +273,7 @@ export function RequestStories({ request, t }: { request: RequestDetail; t: Dict
             >
               <ObjectKey type="story" id={story.story_id} />
             </PanelLink>
-            <SignalBadge signal={STORY_SIGNAL[story.status]}>{t.stories.statusShort[story.status]}</SignalBadge>
+            <SignalBadge signal={STORY_SIGNAL[storyState(story)]}>{t.stories.state[storyState(story)]}</SignalBadge>
             {story.plane && <PlaneRef item={story.plane} t={t} className="text-xs" />}
           </p>
           <p className="text-sm text-muted-foreground">

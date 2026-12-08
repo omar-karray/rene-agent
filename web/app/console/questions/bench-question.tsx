@@ -36,7 +36,8 @@ import { TestCard } from "./test-card";
  * too, by pointer): it shows the question's answers in the chats, alone or in conversation (its turn there).
  * Once the session is scored, code's verdict sits beside each chat's dot and on its line (`bench-score.tsx`).
  * A chat with « No model » is left out of ▶ and ↻. In conversation, ▶ and ↻ ask the question as the next turn of each chat's conversation (↻ asks it again as a new
- * turn: replaying the conversation up to it comes later, with the scenarios).
+ * turn: replaying the conversation up to it comes later, with the scenarios). On a set taken from a real conversation
+ * (TC.31), the recorded chat is never asked, and code expects nothing of the question: the PO's verdict judges it.
  */
 
 const FIELD =
@@ -188,6 +189,7 @@ function SlotLine({
   slot,
   chat,
   model,
+  recorded,
   mode,
   score,
   onRelaunch,
@@ -197,6 +199,8 @@ function SlotLine({
   chat: ChatSlot;
   /** The chat's model, named (« Mac mini · … »); null: « No model », the chat sits the session out. */
   model: string | null;
+  /** The chat shows the recorded conversation (TC.31): never asked again. */
+  recorded: boolean;
   mode: AskMode;
   /** Code's verdict on the latest answer, once the session is scored. */
   score: AnswerScore | undefined;
@@ -210,8 +214,9 @@ function SlotLine({
   // 2026-12-08): the order stays the same, only the missing answer is asked again.
   const retry = latest !== null && (latest.status === "failed" || latest.status === "stopped");
   const together = mode === "conversation" && !retry;
-  const relaunchHint =
-    model === null
+  const relaunchHint = recorded
+    ? `${name} is the recorded conversation: never asked again`
+    : model === null
       ? `${name} has no model: choose one in its header`
       : together
         ? "In a conversation both chats get the same questions: use ↻ on the question's line"
@@ -220,7 +225,10 @@ function SlotLine({
           : `${latest ? "Relaunch" : "Launch"} in ${name} only (${model}), in a fresh thread`;
   return (
     <div className="flex min-w-0 items-center gap-2 text-[11px]">
-      <span className="w-14 shrink-0 font-medium">{name}</span>
+      <span className="w-14 shrink-0 font-medium" title={recorded ? "the recorded conversation" : undefined}>
+        {name}
+        {recorded && <span className="ml-0.5 font-mono text-[9px] font-normal text-muted-foreground">rec</span>}
+      </span>
       {running ? (
         <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
           <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -253,6 +261,7 @@ export function BenchQuestionCard({
   selected,
   onSelect,
   models,
+  recorded,
   mode,
   conversations,
   scores,
@@ -264,8 +273,10 @@ export function BenchQuestionCard({
   question: BenchQuestion;
   selected: boolean;
   onSelect: () => void;
-  /** Each chat's model, named; null: « No model ». */
+  /** Each chat's model, named; null: « No model » (the recorded chat too: never asked). */
   models: Record<Slot, string | null>;
+  /** A set from a real conversation (TC.31): the chat that shows the recording; null otherwise. */
+  recorded: Slot | null;
   mode: AskMode;
   conversations: Record<Slot, Conversation> | undefined;
   /** Code's verdict per chat on the latest answer; null: the session is not scored. */
@@ -298,7 +309,9 @@ export function BenchQuestionCard({
 
   const launchHint =
     active.length === 0
-      ? "Choose a model for René A or René B first"
+      ? recorded !== null
+        ? `Choose ${chats(SLOTS.filter((s) => s !== recorded))}'s model first: ${chats([recorded])} is the recorded conversation`
+        : "Choose a model for René A or René B first"
       : fresh.length === 0
         ? `Already asked${conversing ? " in this conversation" : ""} in every chat with a model: ↻ asks it again`
         : conversing
@@ -407,8 +420,17 @@ export function BenchQuestionCard({
           <div className="grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <div className="space-y-1">
               <p className="text-[11px] tracking-wide text-muted-foreground uppercase">Code expects</p>
-              <TestCard card={question} />
-              <Expected question={question} />
+              {recorded !== null ? (
+                <p className="text-xs text-muted-foreground">
+                  nothing: a message of a real conversation{question.follows ? `, after ${question.follows}` : ""}. Your verdict
+                  judges the answers.
+                </p>
+              ) : (
+                <>
+                  <TestCard card={question} />
+                  <Expected question={question} />
+                </>
+              )}
             </div>
             <div className="space-y-1.5">
               <textarea
@@ -444,6 +466,7 @@ export function BenchQuestionCard({
                   slot={s}
                   chat={question.chats[s]}
                   model={models[s]}
+                  recorded={s === recorded}
                   mode={mode}
                   score={scores?.[s]}
                   onRelaunch={() => onAsk([s])}

@@ -7,12 +7,14 @@ import { ObjectKey } from "@/components/object-key";
 import { formatDateTime, formatEuros, formatNumber, type Locale } from "@/lib/i18n/locale";
 import type { BacklogRef } from "@/lib/flux";
 import { useRequestDetail } from "@/lib/objects";
-import type { FeedbackDetail, RankingItem, WorkItemLink } from "@/lib/product";
+import type { FeatureItem } from "@/lib/plan";
+import type { FeedbackDetail, WorkItemLink } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { AiChip, AiText, Computed } from "./ai";
 import { BacklogKey } from "./backlog-key";
 import { SeverityBadge } from "./bug-triage";
 import { PanelLink } from "./feedback-sheet";
+import { CategoryBadge } from "./plan-parts";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
 
@@ -24,7 +26,6 @@ import { Num, SectionLabel } from "./text";
  * the request's rank or severity, the backlog items it reaches), the account, the source.
  */
 
-export const NO_SCOPE = { lens: null, capacity: null }; // the plain ranking, shared with the Priorisation page's cache
 
 /** Flux's own links from a feedback to the backlog (comments and Intake tickets included), and how to show one. */
 export type FluxBacklog = { refs: BacklogRef[]; onShow: (workItemId: string) => void };
@@ -39,15 +40,18 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * A request's place in the ranking: its rank and RICE (code's, neutral, « calculé ») and its Impact level (the
- * model's judgment with its chip, or « fixé par la PO » once she overrode it).
+ * A feature's place in the plan (TV.1): its position, its MoSCoW category and RICE (code's, neutral, « calculé »)
+ * and its Impact level (the model's judgment with its chip, or « fixé par la PO » once she overrode it).
  */
-export function RequestScore({ item, locale, t }: { item: RankingItem; locale: Locale; t: Dictionary }) {
+export function RequestScore({ item, locale, t }: { item: FeatureItem; locale: Locale; t: Dictionary }) {
   const ft = t.feedback;
   return (
     <dl className="flex flex-wrap gap-x-6 gap-y-2">
       <Fact label={ft.rank}>
-        <Num className="font-medium">{ft.rankValue(item.rank)}</Num>
+        <span className="flex items-center gap-1.5">
+          <Num className="font-medium">{ft.rankValue(item.position)}</Num>
+          <CategoryBadge category={item.moscow.category} t={t} />
+        </span>
       </Fact>
       <Fact label={ft.rice}>
         <span className="flex items-center gap-1.5">
@@ -58,7 +62,7 @@ export function RequestScore({ item, locale, t }: { item: RankingItem; locale: L
       <Fact label={ft.impact}>
         <span className="flex items-center gap-1.5">
           {t.ranking.impactLevels[item.impact.level]}
-          {item.overrides?.impact_level ? (
+          {item.override?.impact_level ? (
             <span className="text-xs text-muted-foreground">{t.ai.po}</span>
           ) : (
             <AiChip by={item.generated_by} />
@@ -327,7 +331,7 @@ function RequestRoute({
       {priority?.state === "triaged" ? (
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <SeverityBadge bug={priority.triage} t={t} />
-          {ft.bugApart}
+          {priority.lane ? ft.bugLane(priority.lane.position) : ft.bugApart}
         </p>
       ) : priority?.state === "ranked" ? (
         <div className="flex flex-wrap items-end justify-between gap-3">

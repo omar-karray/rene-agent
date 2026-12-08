@@ -3,6 +3,8 @@
 import { Fragment, useState } from "react";
 import {
   AlertTriangle,
+  ArrowUpDown,
+  Ban,
   BookMarked,
   BookOpen,
   Boxes,
@@ -14,6 +16,9 @@ import {
   Copy,
   FileSearch,
   FileText,
+  FlaskConical,
+  FolderInput,
+  GitMerge,
   Hammer,
   Hash,
   HelpCircle,
@@ -37,6 +42,7 @@ import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } 
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip } from "../ai";
 import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
+import { MovesList } from "./moves-list";
 import { ProposalCard } from "./proposal-card";
 import { StoryCard } from "./story-card";
 
@@ -57,6 +63,11 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   draft_story: FileText,
   propose_rename: PencilLine, // a change René proposes (ADR-063): its card follows
   decide_proposal: CheckCheck, // the PO's typed « oui » / « non », read by code
+  simulate_ranking: FlaskConical, // a what-if on the plan (René v2.3): its moves follow, nothing changes
+  propose_priority: ArrowUpDown, // the other proposals (René v2.3): one card for all of them
+  propose_merge: GitMerge,
+  propose_move: FolderInput,
+  propose_delete: Ban,
 };
 const REF_ORDER: readonly RefType[] = ["feedback", "theme", "request", "story", "backlog", "account", "run", "wiki", "doc"];
 const ANSWER_PROMPTS = ["assistant_system", "assistant_answer"]; // api/app/assistant/views.py
@@ -250,7 +261,9 @@ export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; wor
       {tools.map((entry) => (
         <Fragment key={entry.id}>
           {entry.story_id !== undefined && <StoryCard storyId={entry.story_id} />}
-          {entry.proposal_id != null && <ProposalCard proposalId={entry.proposal_id} />}
+          {entry.proposal_id != null && <ProposalCard proposalId={entry.proposal_id} preview={entry.preview} />}
+          {/* A simulation changes nothing: its moves alone, labelled so, with no card and no button. */}
+          {entry.proposal_id == null && entry.preview && !entry.error && <MovesList preview={entry.preview} simulation />}
         </Fragment>
       ))}
     </div>
@@ -356,15 +369,30 @@ function Answer({ entry, locale }: { entry: Extract<ChatEntry, { kind: "answer" 
       {entry.fallback && (
         <p role="status" className="flex gap-1.5 rounded-md border border-warn-line bg-warn-subtle px-2 py-1.5 text-xs text-warn">
           <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
-          {t.chat.fallback}
+          {/* René v2.3: a fallback with `tools` is a question code asks; an older one lists the tools in its text */}
+          {entry.tools !== undefined ? t.chat.fallbackQuestion : t.chat.fallback}
         </p>
       )}
       <Body lang="fr">
         <AnswerMarkdown text={entry.text} allowed={entry.refs} />
       </Body>
+      {entry.tools !== undefined && entry.tools.length > 0 && (
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer select-none">{t.chat.fallbackTools(entry.tools.length)}</summary>
+          <ul className="mt-1 list-disc pl-5 font-mono" lang="fr">
+            {entry.tools.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       <Sources refs={entry.refs} candidates={entry.clarify === true} t={t} />
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
         {by && <AiChip by={by} />}
+        {/* René v2.3: code removed links to objects the turn never read; the words stayed, the PO is told */}
+        {entry.dropped_links && entry.dropped_links.length > 0 && (
+          <span title={entry.dropped_links.join(", ")}>{t.chat.droppedLinks(entry.dropped_links.length)}</span>
+        )}
         <span title={took}>
           <Time at={entry.at} locale={locale} />
         </span>
