@@ -1,8 +1,9 @@
 """Implements the tool ports on the live stack.
 
-`SqlAssistantData` reads through the same readers and builders as the screens; `StoriesDrafts` drafts a
-story through the stories graph and `ChatProposals` proposes a rename through the `changes` graph, each
-detached from the chat turn.
+`SqlAssistantData` reads through the same readers and builders as the screens: the plan and its what-if
+through `prioritization.ranking` (TV.1), what became of a removed request through the change log
+(`Changes.fate`); `StoriesDrafts` drafts a story through the stories graph and `ChatProposals` proposes a
+change through the `changes` graph, each detached from the chat turn.
 """
 
 import asyncio
@@ -33,6 +34,7 @@ from app.assistant.tools.ports import (
     NamedCount,
     OnStep,
     RequestCount,
+    RequestFate,
     StoryCard,
     SubjectLeads,
 )
@@ -59,34 +61,34 @@ from app.assistant.tools.result import (
 from app.backlog_links import BacklogIndex, SqlLinkReader
 from app.backlog_snapshot import PLANE_WAIT_S, SnapshotCache
 from app.catalog_routes import CatalogReader, RequestRow, ThemeView, build_themes
+from app.changes.ops import operation
+from app.changes.ops.base import OperationArgs
 from app.changes.service import Changes, Decision, ProposalView
 from app.core.links import work_item_url
 from app.core.settings import Settings
-from app.db.models import CustomerRequest, Feedback, Story, Theme
+from app.db.models import CustomerRequest, Feedback, FeedbackNeed, Story, Theme
 from app.domain.changes import Target
 from app.domain.method import MethodRules
-from app.domain.scoring import ScoringRules
-from app.domain.triage import TriageRules
 from app.domain.vocabulary import Segment
 from app.feed_routes import AccountRow, CountGroup, Cursor, FeedCount, FeedFilters, FeedRow, SqlFeedReader
 from app.feedback_routes import FeedbackReader, FeedbackRow, RequestLink, ThemeLink
 from app.graphs.changes import ChangesContext, open_review, resume_review
-from app.graphs.prioritize_ranking import Ranking
-from app.graphs.stories import (
-    StoriesContext,
-    StoryOutcome,
-    list_stories,
-    start_story,
-    waiting_story,
-)
-from app.graphs.stories_store import Status, StoryRow
 from app.need_reader import need_views
-from app.prioritize_routes import RankingSources, current_ranking
+from app.prioritization import ranking
+from app.prioritization.context import PrioritizationContext
+from app.prioritization.overrides.model import Override
+from app.prioritization.rules.scoring import ScoringRules
+from app.prioritization.rules.triage import TriageRules
+from app.prioritization.views import PlanView, PreviewRequest, PreviewView
 from app.request_routes import RequestDetail, RequestSources, StoryRows, build_request_detail
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import FeedbackSearch, SearchHit
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, KnowledgeSection, SectionLink
-from app.seed.world import Module
+from app.seed.world import Module, World
+from app.stories.context import StoriesContext
+from app.stories.graphs.runner import list_stories, start_story, waiting_story
+from app.stories.store import Status, StoryRow
+from app.stories.views import StoryOutcome
 from app.strategy_routes import get_world
 from app.triage_routes import TriageReader, TriageView, build_triage
 from app.work_items import snapshot_refs
@@ -99,7 +101,9 @@ class SqlAssistantData:
     sessions: async_sessionmaker[AsyncSession]
     searcher: FeedbackSearch
     catalog: CatalogReader
-    ranking_sources: RankingSources
+    world: World  # the canon: modules, accounts (read once)
+    plans: PrioritizationContext  # the plan and its what-if (TV.1, `prioritization.ranking`)
+    changes: Changes  # the change log: what became of a removed request (`fates`)
     triage_reader: TriageReader
     feedback_reader: FeedbackReader
     scoring_rules: ScoringRules
@@ -159,7 +163,7 @@ class SqlAssistantData:
     async def customer_accounts(self) -> list[CustomerAccount]:
         async with self.sessions() as session:
             rows = (await session.execute(accounts_query())).tuples().all()
-        return with_canon(rows, self.ranking_sources.world.accounts)
+        return with_canon(rows, self.world.accounts)
 
     async def account_activity(self, account_id: str) -> AccountActivity:
         async with self.sessions() as session:
@@ -175,7 +179,7 @@ class SqlAssistantData:
         )
 
     def modules(self) -> Sequence[Module]:
-        return self.ranking_sources.world.modules  # the canon, read once (`prioritize_routes`)
+        return self.world.modules
 
     def method_rules(self) -> MethodRules:
         return MethodRules.of(get_world().strategy)  # the canon, read once
@@ -185,8 +189,11 @@ class SqlAssistantData:
         c = self.catalog
         return build_themes(await c.themes(), await c.members(), await c.requests(), self.now(), band)
 
-    async def ranking(self, lens: str | None) -> Ranking:
-        return await current_ranking(self.ranking_sources, lens)
+    async def plan(self, lens: str | None) -> PlanView:
+        return await ranking.plan_view(self.plans, lens)
+
+    async def preview(self, request: PreviewRequest) -> PreviewView:
+        return await ranking.preview(self.plans, request)
 
     async def triage(self) -> list[TriageView]:
         reader = self.triage_reader
@@ -205,7 +212,7 @@ class SqlAssistantData:
     async def request_detail(self, request_id: int, lens: str | None) -> RequestDetail | None:
         sources = RequestSources(
             catalog=self.catalog,
-            ranking=partial(current_ranking, self.ranking_sources),  # `ValueError` on an unknown lens
+            plan=partial(ranking.plan_view, self.plans),  # `ValueError` on an unknown lens
             reports=self.triage_reader,
             thresholds=self.triage_rules,
             stories=self.story_rows,
@@ -238,6 +245,23 @@ class SqlAssistantData:
             kind = await session.scalar(select(CustomerRequest.kind).where(CustomerRequest.id == request_id))
         return None if kind is None else ("bug" if str(kind) == "bug" else "feature")
 
+    async def related(self, ref: ObjectRef) -> frozenset[ObjectRef]:
+        if ref.type not in ("request", "theme"):
+            return frozenset()
+        modules = select(FeedbackNeed.module).distinct().where(FeedbackNeed.module.is_not(None))
+        async with self.sessions() as session:
+            if ref.type == "request":
+                theme = await session.scalar(
+                    select(CustomerRequest.theme_id).where(CustomerRequest.id == ref.id)
+                )
+                keys = (await session.scalars(modules.where(FeedbackNeed.request_id == ref.id))).all()
+                about = [] if theme is None else [ObjectRef("theme", theme)]
+            else:
+                in_theme = select(CustomerRequest.id).where(CustomerRequest.theme_id == ref.id)
+                keys = (await session.scalars(modules.where(FeedbackNeed.request_id.in_(in_theme)))).all()
+                about = []
+        return frozenset([*about, *(ObjectRef("module", k) for k in keys if k)])
+
     async def exists(self, kind: RecordType, ref_id: int) -> bool:
         table = {
             "feedback": Feedback.id,
@@ -263,8 +287,14 @@ class SqlAssistantData:
     async def stories(self, status: Status | None) -> list[StoryRow]:
         return await self.story_rows.list_stories(status)
 
-    async def merged_into(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, ObjectRef]:
-        return {}  # the schema holds no merge yet (plan §6 adds `merged_into_id`)
+    async def fates(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, RequestFate]:
+        found: dict[ObjectRef, RequestFate] = {}
+        for ref in dict.fromkeys(r for r in refs if r.type == "request" and isinstance(r.id, int)):
+            fate = await self.changes.fate(Target("request", int(ref.id)))
+            if fate is not None:
+                into = None if fate.into is None else fate.into.id
+                found[ref] = RequestFate(operation=fate.operation, into=into)
+        return found
 
 
 class _StepWatcher(AsyncCallbackHandler):
@@ -375,6 +405,25 @@ class ChatProposals:
         """Writes the proposal row, then opens its review graph, detached, up to its `interrupt()`."""
         view = await self._changes.propose_rename(target, title, thread_id=thread_id)
         return await _detached(open_review(self._context, view.id))
+
+    async def propose(self, args: OperationArgs, thread_id: str | None) -> ProposalView:
+        """Any other operation's proposal row, then its review graph, the same way."""
+        view = await self._changes.propose(args, thread_id=thread_id)
+        return await _detached(open_review(self._context, view.id))
+
+    async def propose_priority(
+        self, request_id: int, override: Override, thread_id: str | None
+    ) -> ProposalView:
+        """A `reprioritize` proposal: its Args are read from the operations' registry by name (V3's module,
+        `app/changes/ops/reprioritize.py`), with the shape V3 pinned."""
+        try:
+            args_type = operation("reprioritize").Args
+        except KeyError as e:  # pragma: no cover  (only before V3's operation is merged)
+            raise ToolError("la repriorisation n'est pas encore disponible") from e
+        args = args_type.model_validate(
+            {"operation": "reprioritize", "request": request_id, "override": override.model_dump()}
+        )
+        return await self.propose(args, thread_id)
 
     async def in_thread(self, thread_id: str, limit: int) -> list[ProposalView]:
         """The thread's latest proposals, newest first."""

@@ -5,7 +5,8 @@ grounded again on purpose), and a feedback's groundings and its re-derived colum
 re-run with nothing new grounds nothing and calls nothing.
 
 - `ungrounded`: the read feedback with at least one need not grounded, oldest first, with those needs in
-  reading order (`again`: the given ids' needs, all of them). A need grounded before keeps the reading's kind
+  reading order (`again`: the given ids' needs, all of them, but never a feedback whose reading the PO froze,
+  `changes/keep.frozen_feedback`). A need grounded before keeps the reading's kind
   in `grounding.read_kind`: grounding again starts from what the customer described, not from the last
   verdict.
 - `save_groundings`: each need's `resolution`, `grounding` (JSONB, `Grounding.record`), `grounded_run_id`
@@ -17,11 +18,12 @@ from collections import defaultdict
 from collections.abc import Collection, Sequence
 from typing import Protocol
 
-from sqlalchemy import select, update
+from sqlalchemy import not_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.grounding.decide import GroundedNeed, feedback_columns_after
 from app.analysis.grounding.model import FeedbackToGround, Grounding, NeedToGround
+from app.changes.keep import frozen_feedback
 from app.db.models import Feedback, FeedbackNeed
 from app.domain.vocabulary import CHANNELS, NEED_KINDS, RESOLUTIONS, Channel, NeedKind, Resolution
 
@@ -86,6 +88,8 @@ class SqlGroundingStore:
         ).join(f, f.id == n.feedback_id)
         if not (again and ids):
             query = query.where(n.resolution.is_(None))
+        else:  # grounding again never touches a reading the PO froze (ADR-065)
+            query = query.where(not_(frozen_feedback()))
         if ids:
             query = query.where(f.id.in_(list(ids)))
         async with self._sessions() as session:

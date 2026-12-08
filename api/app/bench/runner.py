@@ -169,12 +169,13 @@ class BenchRunner:
             for job in lane.jobs()
         )
 
-    def new_conversations(self, session_id: int) -> bool:
-        """Starts a new conversation in each chat of the session (the earlier ones keep their answers); False,
-        and nothing changes, while a turn of one of its conversations is queued or running."""
+    def new_conversations(self, session_id: int, slots: Sequence[BenchSlot] = SLOTS) -> bool:
+        """Starts a new conversation in each chat of the session (`slots`: those chats only; the earlier
+        conversations keep their answers); False, and nothing changes, while a turn of one of its
+        conversations is queued or running."""
         if self.conversing(session_id):
             return False
-        for slot in SLOTS:
+        for slot in slots:
             self._conversations[(session_id, slot)] = Conversation()
         return True
 

@@ -40,6 +40,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.connectors.plane import PlaneClient, PlaneError, html_text
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.model_io import CallReport, defuse
 from app.core.prompts import load_prompt
 from app.core.settings import Settings
 from app.domain.requests import (
@@ -58,8 +59,6 @@ from app.domain.requests import (
     comments_under,
     decide,
 )
-from app.graphs.analyze_extract import defuse
-from app.graphs.prioritize_llm import CallReport
 from app.graphs.request_llm import render_known, render_need
 
 PROMPT = load_prompt("match_to_backlog")

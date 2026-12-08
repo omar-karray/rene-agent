@@ -24,6 +24,8 @@ from app.db.models import (
     ChangeOperation,
     ChangeVia,
     Channel,
+    EvalSource,
+    EvalStatus,
     FeedbackKind,
     Framework,
     Moscow,
@@ -58,6 +60,7 @@ SECTION_5 = {
     "bench_question",
     "bench_answer",
     "activity_event",
+    "eval_run",
 }
 
 
@@ -193,6 +196,9 @@ def test_a_theme_records_the_runs_that_created_and_last_fed_it() -> None:
         ("bench_answer", "provider", AssignedProvider),
         ("activity_event", "type", ActivityType),
         ("activity_event", "actor", ActivityActor),
+        ("eval_run", "provider", AssignedProvider),
+        ("eval_run", "source", EvalSource),
+        ("eval_run", "status", EvalStatus),
     ],
 )
 def test_vocabularies_are_varchar_with_a_named_check(table: str, column: str, vocabulary: type) -> None:

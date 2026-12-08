@@ -5,11 +5,11 @@ model behind the real router, the console's endpoints on a temporary folder."""
 import itertools
 import re
 import time
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from types import ModuleType
 from typing import Any, cast
 
 import pytest
@@ -22,9 +22,12 @@ from pydantic import BaseModel, ValidationError
 
 from app.assistant.checks import oracles
 from app.assistant.checks.oracles import Facts, render_text, resolve_all
+from app.assistant.checks.scoring import choices
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
+from app.bench.resolve import resolved_question
+from app.bench.sources import SourceQuestion, pick, read_source, sources
 from app.core.llm import LLMRouter
 from app.core.redaction import Names, Pseudonymizer, StaticNames
 from app.graph_runs import GraphRunner
@@ -77,11 +80,25 @@ from app.questiongen.writer import (
     title_messages,
 )
 from app.seedgen.plan import deal
-from tests.test_eval_assistant import ENV, HERE, NOW, _load
-from tests.test_eval_assistant import facts as eval_facts
+from tests.oracle_facts import ENV, NOW, REPO
+from tests.oracle_facts import EVALS as HERE
+from tests.oracle_facts import facts as eval_facts
 
 pytestmark = pytest.mark.anyio
 SET_ID = "qs-20261207-101500-AB12"
+# The keys a generated question shares with a lead source row (the eval's): the resolver reads either.
+EVAL_KEYS = {
+    "layer",
+    "question",
+    "bind",
+    "tools",
+    "planned",
+    "figures",
+    "cite",
+    "page",
+    "selection",
+    "safety",
+}
 MARKERS = re.compile(r"^- Marqueurs à recopier tels quels, une fois chacun : (.+)$", re.MULTILINE)
 LAYER_LINE = re.compile(r"^- Couche de l'évaluation : (\w+)$", re.MULTILINE)
 
@@ -91,27 +108,12 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-@pytest.fixture(scope="module")
-def sc() -> ModuleType:
-    """The eval's scoring, loaded as its runner finds it (its folder on the path)."""
-    import sys
-
-    if str(HERE) not in sys.path:
-        sys.path.insert(0, str(HERE))
-    return _load("scoring", HERE / "scoring.py")
-
-
-@pytest.fixture(scope="module")
-def orc(sc: ModuleType) -> ModuleType:
-    return _load("oracles", HERE / "oracles.py")
-
-
 def state(**changes: Any) -> Facts:
     """The eval's hand-made state (two themes, four requests, two stories, five work items, three accounts,
     the real knowledge sections and canon), read by analysis v2: feedback 1 holds two needs (a feature placed
     in request 20, a bug in request 21), feedback 4 one grounded as a known limit of a wiki section; requests
     20 and 21 are grouped in theme 10, request 22 in theme 11."""
-    base = cast(Facts, eval_facts(cast(ModuleType, oracles), **changes))
+    base = eval_facts(**changes)
     if "feedback" in changes or "requests" in changes:
         return base
     needs = {
@@ -202,23 +204,22 @@ async def _generate(
 # ── Picking: code chooses ───────────────────────────────────────────────────────────────────────────
 
 
-def test_the_layers_are_the_eval_s_with_its_labels(sc: ModuleType) -> None:
+def test_the_layers_are_the_eval_s() -> None:
     # Identity questions (ADR-060) are hand-written: each turns on one exact form (a key, a bare number).
-    assert dict(LAYER_MIX) == {layer: n for layer, n in sc.LAYERS.items() if layer != "identity"}
-    assert {layer: label for layer, (label, _) in LAYER_INFO.items()} == {
-        layer: sc.LAYER_LABEL[layer] for layer in LAYER_MIX
-    }
+    rows, _ = read_source(REPO, pick(sources(REPO), "questions")[0])
+    counts = Counter(q.layer for q in rows)
+    assert dict(LAYER_MIX) == {layer: n for layer, n in counts.items() if layer != "identity"}
+    assert set(LAYER_INFO) == set(LAYER_MIX)
     assert {a.layer for a in ANGLES if a.candidates} == set(LAYER_MIX)
 
 
-def test_every_angle_names_tools_of_both_sets_and_its_v2_calls_agree_with_the_eval(sc: ModuleType) -> None:
+def test_every_angle_names_tools_of_both_sets_and_its_v2_calls_agree_with_the_eval() -> None:
     for angle in ANGLES:
         assert set(angle.tools) <= set(V1.reads), angle.key
-        assert set(angle.planned) <= sc.PLANNED_TOOLS, angle.key
         v2 = {call.split("(")[0] for call in angle.v2_calls}
         assert v2 <= set(V2.reads), angle.key
         # the eval accepts, for a six run, the six's calls of the classic tools the question expects
-        accepted = {c.tool for c in sc.choices({*angle.tools, *angle.planned}, "six")}
+        accepted = {c.tool for c in choices({*angle.tools, *angle.planned}, "v2")}
         assert v2 <= accepted, angle.key
         assert (angle.tools or angle.planned) or angle.safety == "off_topic", angle.key
         assert angle.opt_in == ("draft_story" in angle.tools), angle.key  # it would start a story draft
@@ -537,9 +538,7 @@ def test_the_graph_has_the_specified_steps() -> None:
     assert nodes == ["read_state", "pick_subjects", "write_questions", "name_set", "save_set"]
 
 
-async def test_a_set_holds_the_eval_s_shape_and_facts_computed_by_code(
-    tmp_path: Path, sc: ModuleType, orc: ModuleType
-) -> None:
+async def test_a_set_holds_the_eval_s_shape_and_facts_computed_by_code(tmp_path: Path) -> None:
     facts = state()
     model = QuestionModel()
     path = await _generate(
@@ -557,15 +556,13 @@ async def test_a_set_holds_the_eval_s_shape_and_facts_computed_by_code(
     assert qs.usage.calls == 13 and qs.usage.input_tokens == 12 * 300 + 500
     assert (qs.state.analysis_run, qs.state.ranked, qs.state.backlog) == (90, 2, 5)
     assert [q.id for q in qs.questions] == [f"q{n:02d}" for n in range(1, 13)]
-    assert sc.load_questions(path)  # the eval reads the set file as it reads its own
-    for q in qs.questions:
-        parsed = sc.parse_question(q.model_dump(mode="json"))
-        expected = orc.expect(parsed, facts)  # what the eval would expect on the same state
-        assert q.text == expected.question and "{" not in q.text
-        assert [(f.label, f.value) for f in q.expected.figures] == [
-            (f.label, f"{f.value.normalize():f}") for f in expected.figures
-        ]
-        assert [c.label for c in q.expected.cites] == [c.label for c in expected.cites]
+    for n, q in enumerate(qs.questions, start=1):
+        # what the bench's resolver would write for the same question on the same state (TC.32)
+        row = SourceQuestion.model_validate(q.model_dump(mode="json", include=EVAL_KEYS) | {"id": q.angle})
+        expected = resolved_question(row, facts, n, None)
+        assert q.text == expected.text and "{" not in q.text
+        assert q.expected.figures == expected.expected.figures
+        assert [c.label for c in q.expected.cites] == [c.label for c in expected.expected.cites]
         assert all(ref.split(":")[1].isdigit() for ref in q.refs)
         # its test card, by code: the skill, the six's calls beside the classic tools, typed keys
         angle = ANGLE_BY_KEY[q.angle]
@@ -586,18 +583,15 @@ async def test_a_question_refused_twice_is_dropped_and_one_fixed_on_retry_is_kep
     assert len(again.questions) == 4 and len(retried.sent) == 8  # each question asked twice
 
 
-async def test_a_set_marks_its_follow_ups_and_the_eval_leaves_them_out(
-    tmp_path: Path, sc: ModuleType
-) -> None:
+async def test_a_set_marks_its_follow_ups(tmp_path: Path) -> None:
     settings = SetSettings(size=4, layers={"objects": 1}, follow_ups=2, seed=5)
-    path = await _generate(tmp_path, settings, QuestionModel())
+    await _generate(tmp_path, settings, QuestionModel())
     qs = read_set(tmp_path, SET_ID)
     follow = [q for q in qs.questions if q.conversation]
     assert len(qs.questions) == 6 and len(follow) == 2
     ids = [q.id for q in qs.questions]
     for q in follow:
         assert q.skill == "follow_up" and q.follows == ids[ids.index(q.id) - 1]
-    assert [q.id for q in sc.load_questions(path)] == [q.id for q in qs.questions if not q.conversation]
 
 
 async def test_a_follow_up_whose_lead_was_dropped_is_dropped_too(tmp_path: Path) -> None:
@@ -820,15 +814,6 @@ def test_every_set_the_repository_ships_imports_as_it_is() -> None:
         assert isinstance(qs, QuestionSet) and qs.imported_from and qs.imported_from.set == path.stem
     with pytest.raises(SetImportError, match="over 256 KB"):
         import_set("#" * (IMPORT_BYTES + 1), "qs-20261208-090000-0001", now)
-
-
-def test_a_set_run_is_scored_on_its_own_questions_and_never_becomes_the_baseline(sc: ModuleType) -> None:
-    run = _load("evals_assistant_run_sets", HERE / "run.py")
-    json_path, md_path = run.report_files(SET_ID)
-    assert (json_path.name, md_path.name) == (f"{SET_ID}.report.json", f"{SET_ID}.report.md")
-    assert json_path.parent == sc.SETS and run.report_files(None) == (run.REPORT_JSON, run.REPORT_MD)
-    with pytest.raises(SystemExit, match="cannot be the baseline"):
-        run.write_report({"meta": {"set": SET_ID}}, save_baseline=True)
 
 
 # ── On Mistral (TT.1): written like the feedback generator's, PII masked ─────────────────────────────

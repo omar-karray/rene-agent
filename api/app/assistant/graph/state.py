@@ -89,6 +89,12 @@ class AssistantState(TypedDict, total=False):
     tool_turns: int
     invalid: int
     drafted: bool
+    proposed: bool  # a proposal tool wrote a proposal this turn: one change at a time (ADR-091)
+    # René's draft offer (ADR-091, owner rule C): the request `draft_story` was refused for, the PO having
+    # named it but not asked for a story, recorded by code, never read from René's text. It lives one turn: a
+    # short « oui » to the next message asks for that request's story, and nothing else.
+    offered_draft: int | None
+    confirmed_draft: int | None  # this turn: the request the PO's « oui » asked a story for
     writable: dict[str, list[int]]  # what a write may name in this turn, by type (`ToolEnv.writable`)
     customer_read: bool  # a tool of this turn returned customer words: later ids do not join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`views.NUDGE`)

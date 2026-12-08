@@ -53,7 +53,7 @@ from app.backlog_links import BacklogIndex, Via
 from app.backlog_routes import story_id
 from app.backlog_snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable
 from app.feedback_routes import FeedbackRow
-from app.graphs.stories_store import StoryRow
+from app.stories.store import StoryRow
 
 DESCRIPTION_CHARS = 600
 TITLE_CHARS = 120

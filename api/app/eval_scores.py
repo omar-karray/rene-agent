@@ -1,14 +1,15 @@
 """The latest kept eval score of a graph on each provider and model, for the console's model choice (ADR-062,
 TC.14).
 
-Read-only, from the reports the evals keep under `evals/` (mounted read-only in copilot-api): no model call,
+Read-only, from the JSON the evals keep under `evals/` (mounted read-only in copilot-api): no model call,
 no computation beyond picking the newest run per provider and model. Every report names the model it ran on,
 so two Mistral models are told apart: a graph's baseline is per provider and model (rule 6), a model change
 is an eval run, and the console shows « not measured » until there is one. A graph with no eval (prioritize
 today) lists no metric, and the console shows nothing.
 
 Each metric names the files that hold it and how to read one; a file that cannot be read, or that lacks the
-number, is skipped (an old format), never guessed.
+number, is skipped (an old format), never guessed. Since TC.32 (ADR-095) make keeps a step eval's JSON as
+`<time>_<kind>_<provider>.json`: each metric reads both names, the one before and the one since.
 """
 
 import json
@@ -52,7 +53,7 @@ Reader = Callable[[Mapping[str, Any]], _Reading | None]
 @dataclass(frozen=True)
 class Metric:
     label: str
-    pattern: str  # a glob under `evals/`
+    patterns: tuple[str, ...]  # globs under `evals/`
     read: Reader
 
 
@@ -109,16 +110,26 @@ def _story_run(key: str, n_key: str) -> Reader:
 
 # The graphs with an eval, and what each measures. Not listed: a graph no eval covers yet (prioritize).
 METRICS: Mapping[str, tuple[Metric, ...]] = {
-    "analyze": (Metric("reading: kind accuracy", "runs/*_read_feedback-*.json", read_feedback_run),),
-    "stories": (
+    "analyze": (
         Metric(
-            "estimate: exact points", "stories/runs/*_estimate_*.json", _story_run("exact_rate", "estimates")
-        ),
-        Metric(
-            "INVEST critic: detection", "stories/runs/*_critic_*.json", _story_run("detection_rate", "cases")
+            "reading: kind accuracy",
+            ("runs/*_read_feedback-*.json", "runs/*_analysis.read_*.json"),
+            read_feedback_run,
         ),
     ),
-    "assistant": (Metric("chat: tool choice", "assistant/report.json", assistant_report),),
+    "stories": (
+        Metric(
+            "estimate: exact points",
+            ("stories/runs/*_estimate_*.json", "stories/runs/*_stories.estimate_*.json"),
+            _story_run("exact_rate", "estimates"),
+        ),
+        Metric(
+            "INVEST critic: detection",
+            ("stories/runs/*_critic_*.json", "stories/runs/*_stories.critic_*.json"),
+            _story_run("detection_rate", "cases"),
+        ),
+    ),
+    "assistant": (Metric("chat: tool choice", ("assistant/report.json",), assistant_report),),
 }
 
 
@@ -137,7 +148,7 @@ def latest_scores(evals_dir: Path, graph: str) -> list[EvalScore]:
     scores: list[EvalScore] = []
     for metric in METRICS.get(graph, ()):
         newest: dict[tuple[str, str | None], tuple[_Reading, Path]] = {}
-        for path in sorted(evals_dir.glob(metric.pattern)):
+        for path in sorted({p for pattern in metric.patterns for p in evals_dir.glob(pattern)}):
             body = _load(path)
             reading = None if body is None else metric.read(body)
             if reading is None:

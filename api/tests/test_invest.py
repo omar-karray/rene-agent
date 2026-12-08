@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.domain.invest import (
+from app.stories.review.invest import (
     INVEST_KEYS,
     MAX_REVISIONS,
     InvestCriterion,

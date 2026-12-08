@@ -111,8 +111,9 @@ def test_every_feedback_column_is_either_ingests_or_renes_reading() -> None:
         "raw_text",
     }
     reading = set(READING_COLUMNS) | set(EMBEDDING_COLUMNS)
-    assert ingest.isdisjoint(reading)
-    assert set(table(Feedback).columns.keys()) == ingest | reading  # a new column must be classified here
+    pos = {"reading_frozen_at"}  # the PO's (ADR-065): a reset keeps it, unless it forgets her decisions
+    assert ingest.isdisjoint(reading) and pos.isdisjoint(ingest | reading)
+    assert set(table(Feedback).columns.keys()) == ingest | reading | pos  # a new column is classified here
 
 
 def test_a_storys_paused_thread_is_cleared_from_langgraphs_tables() -> None:
@@ -207,8 +208,10 @@ COUNTS = {
 class FakeStore:
     def __init__(self) -> None:
         self.cleared: list[ResetPlan] = []
+        self.counted: list[ResetPlan] = []
 
-    async def counts(self) -> dict[str, int]:
+    async def counts(self, chosen: ResetPlan) -> dict[str, int]:
+        self.counted.append(chosen)
         return dict(COUNTS)
 
     async def clear(self, chosen: ResetPlan) -> dict[str, int]:
@@ -346,6 +349,26 @@ def test_a_reset_waits_for_any_run_to_end(client: TestClient, store: FakeStore, 
     refused = client.post("/console/reset", json={"scope": "grouping"})
     assert refused.status_code == 409 and "run is going on" in refused.json()["detail"]
     assert store.cleared == []
+
+
+def test_the_pos_decisions_are_kept_unless_the_box_is_ticked(
+    client: TestClient, store: FakeStore, log: FakeRunLog
+) -> None:
+    """ADR-065: « Also forget the PO's decisions » is off by default, for the preview and the reset."""
+    kept = client.get("/console/reset").json()
+    assert not kept["forget_po"] and {"PO-kept requests", "not-a-request needs"} <= {
+        k["what"] for k in kept["keeps"]
+    }
+    forgotten = client.get("/console/reset", params={"forget_po": "true"}).json()
+    assert forgotten["forget_po"] and forgotten["clears"][0]["what"] == "PO-kept themes"
+    assert [c.forget_po for c in store.counted] == [False, True]
+
+    run_id = client.post("/console/reset", json={"scope": "grouping"}).json()["run_id"]
+    assert read_events(client, run_id)[-1]["report"]["forget_po"] is False
+    run_id = client.post("/console/reset", json={"scope": "grouping", "forget_po": True}).json()["run_id"]
+    assert read_events(client, run_id)[-1]["report"]["forget_po"] is True
+    assert [c.forget_po for c in store.cleared] == [False, True]
+    assert log.runs[run_id]["stats"]["forget_po"] is True
 
 
 def test_a_scope_must_be_named_correctly(client: TestClient) -> None:

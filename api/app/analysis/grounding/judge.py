@@ -29,8 +29,8 @@ from app.analysis.grounding.decide import below_floor, decided_by_code, kind_aft
 from app.analysis.grounding.model import FeedbackToGround, Grounding, NeedToGround, Section
 from app.analysis.grounding.schema import GroundingAnswer
 from app.core.llm import LLMOutputError, LLMRouter
+from app.core.model_io import defuse
 from app.core.prompts import load_prompt
-from app.graphs.analyze_extract import defuse
 
 PROMPT = load_prompt("judge_needs")
 FLAGGED_QUOTES = "(citations retenues : le retour contient une consigne adressée à une IA)"

@@ -32,12 +32,15 @@ from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
 from app.changes.shown import theme_label
 from app.db.models import Feedback, FeedbackNeed, LlmCall, LlmSystemPrompt, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
-from app.graphs import analyze, changes, ingest, prioritize, stories
+from app.graphs import analyze, changes, ingest
 from app.graphs.drawing import drawn
 from app.need_reader import kind_rows
+from app.prioritization.graphs import prioritize
 from app.prompt_usage import prompts_of_call
 from app.questiongen import graph as questiongen
 from app.seedgen import graph as seedgen
+from app.stories.graphs import batch as story_batch
+from app.stories.graphs import story
 
 router = APIRouter(prefix="/console", tags=["console"])
 
@@ -54,11 +57,17 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     ),
     "prioritize": (
         prioritize.GRAPH,
-        "Assess each request's Impact with the model, score RICE in code, propose MoSCoW, explain the rank.",
+        "Judge each new or changed feature's Impact with the model, score RICE in code, propose a MoSCoW "
+        "ceiling, rank and place by capacity in code, explain the features in the horizon (TV.1).",
     ),
     "stories": (
-        stories.GRAPH,
+        story.GRAPH,
         "Draft a user story, pause for the PO's review, and push it to Plane only once approved.",
+    ),
+    "draft_stories": (
+        story_batch.GRAPH,
+        "Draft the top N features of the plan, one `stories` thread each, waiting for the PO; code selects "
+        "and skips (bug, story, backlog, rejected, in flight). No model call of its own.",
     ),
     "assistant": (
         ASSISTANT_GRAPH,

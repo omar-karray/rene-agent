@@ -32,11 +32,12 @@ from app.analysis.requests.model import MAX_REQUESTS_PER_GROUP, OpenNeed
 from app.analysis.themes import group as theme_groups
 from app.analysis.themes import model as theme_model
 from app.analysis.themes.model import MAX_USER_PROBLEMS, UnthemedRequest
-from app.domain import clustering, estimation, invest, requests, scoring, trends
-from app.domain import triage as bugs
-from app.domain.invest import InvestCriterion
+from app.domain import clustering, requests, trends
 from app.domain.requests import Relation
-from app.domain.scoring import (
+from app.domain.vocabulary import Channel, FeedbackKind, NeedKind, Segment
+from app.prioritization.rules import scoring
+from app.prioritization.rules import triage as bugs
+from app.prioritization.rules.scoring import (
     Candidate,
     EffortEstimate,
     EvidenceExclusion,
@@ -46,8 +47,10 @@ from app.domain.scoring import (
     Quadrant,
     ScoringRules,
 )
-from app.domain.triage import Report, TriageRules
-from app.domain.vocabulary import Channel, FeedbackKind, NeedKind, Segment
+from app.prioritization.rules.triage import Report, TriageRules
+from app.stories.estimation import scale as estimation
+from app.stories.review import invest
+from app.stories.review.invest import InvestCriterion
 
 if (
     TYPE_CHECKING
@@ -902,7 +905,7 @@ def _impact(r: MethodRules) -> Topic:
                 f"Impact = {num(found.value, 'en')}; ignored citation: {', '.join(found.ignored_citations)}.",
             ),
         ),
-        code=(_module(scoring), "api/app/graphs/prioritize_assess.py"),
+        code=(_module(scoring), "api/app/prioritization/judging/assess.py"),
         doc=DocLink(PRIORITIZATION, Text("qui-juge-qui-calcule", "who-judges-who-computes")),
         aliases=("grille", "niveau"),
     )
@@ -1442,7 +1445,7 @@ def _estimation(r: MethodRules) -> Topic:
             ),
             Text(f"{said('fr')}{split_text['fr']}.", f"{said('en')}{split_text['en']}."),
         ),
-        code=(_module(estimation), "api/app/graphs/stories_estimate.py"),
+        code=(_module(estimation), "api/app/stories/estimation/estimate.py"),
         doc=STORY_CHECKS,
         aliases=("points", "fibonacci", "estimer", "decoupage", "split", "reference", "references"),
     )
@@ -1509,7 +1512,7 @@ def _invest(r: MethodRules) -> Topic:
                 f"{step[again].en}, then, after {revisions} revisions, to {step[stop].en}.",
             ),
         ),
-        code=(_module(invest), "api/app/graphs/stories_critic.py"),
+        code=(_module(invest), "api/app/stories/review/critic.py"),
         doc=STORY_CHECKS,
         aliases=("critique", "critere", "criteres", "revision", "revisions"),
     )
@@ -1540,7 +1543,7 @@ def _approval(r: MethodRules) -> Topic:
         ),
         parameters=(),
         example=None,
-        code=("api/app/graphs/stories.py", "api/app/assistant/tools/writes/story.py"),
+        code=("api/app/stories/graphs/story.py", "api/app/assistant/tools/writes/story.py"),
         doc=DocLink("app/stories", Text("la-décision", "the-decision")),
         aliases=("approbation", "approval", "plane", "interrupt", "envoi", "valider", "pousser", "push"),
     )

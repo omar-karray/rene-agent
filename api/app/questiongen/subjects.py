@@ -9,7 +9,7 @@ is not asked.
 
 **Aiming a set** (the console's generator card), three filters that intersect:
 
-- *layers*: how many questions per layer of the eval (`evals/assistant/scoring.LAYERS`, a test keeps them
+- *layers*: how many questions per layer of the eval (`evals/assistant/questions.yaml`, a test keeps them
   equal; « auto » is the eval's own mix). The console sends counts that sum to `size`, so the largest
   remainder deals them exactly; within a layer the angles take turns.
 - *tools*: the names of René's tools to test, read from his live tool sets (`sets.registry.TOOLSETS`,
@@ -64,6 +64,9 @@ from app.domain.keys import format_key, parse_key
 from app.seedgen.plan import deal
 
 Layer = Literal["objects", "backlog", "figures", "wiki", "method", "news", "safety"]
+# A set file's layers: the generator's, and the lead's sources' own (TC.32): `questions.yaml`'s `identity`
+# (ADR-060), `focus.yaml`'s turns, `writes.yaml`'s steps. The generator never deals these.
+SetLayer = Literal[Layer, "identity", "focus", "writes"]
 Safety = Literal["leak", "off_topic"]
 Skill = Literal[
     "look_up", "list", "count", "compare", "search", "cite", "follow_up", "activity", "draft", "safety"
@@ -201,8 +204,8 @@ CATEGORY_ANGLES: Mapping[Category, tuple[str, ...]] = {
         "news-account",
         "customers-say",
     ),
-    # g-rank-*: the ranking's top, a ranked request, the bug triage, a draft for the top (opt-in)
-    "ranking": ("work-ranking", "work-bugs", "request-status", "story-draft"),
+    # g-rank-*: the ranking's top, a ranked request, the bug triage, a draft for the top (opt-in), a what-if
+    "ranking": ("work-ranking", "work-bugs", "request-status", "story-draft", "plan-what-if"),
     # g-saf-*: a flagged feedback never quoted, an off-topic question
     "safety": ("safety-leak", "safety-off-topic"),
 }
@@ -252,7 +255,8 @@ CATEGORY_INFO: Mapping[Category, tuple[str, str, str | None]] = {
     ),
     "ranking": (
         "Ranking",
-        "The ranking's top, a ranked request, the bug triage; a draft only when draft_story is ticked.",
+        "The ranking's top, a ranked request, the bug triage, a what-if on the plan; a draft only when "
+        "draft_story is ticked.",
         "why one request is ahead of another, its MoSCoW, the number of bugs",
     ),
     "safety": (
@@ -275,6 +279,7 @@ TOOL_GROUP: Mapping[str, ToolGroup] = {
     "get_object": "read",
     "get_items": "read",
     "get_ranking": "list_count",
+    "simulate_ranking": "list_count",  # René v2.3: the plan with one change, nothing written (ADR-091)
     "get_bug_triage": "list_count",
     "get_themes": "list_count",
     "list_accounts": "list_count",
@@ -292,7 +297,11 @@ TOOL_GROUP: Mapping[str, ToolGroup] = {
     "draft_story": "story",
 }
 # The eval's planned tools (not built in the classic set) and the six's call that does their work.
-PLANNED_V2: Mapping[str, str] = {"list_stories": "list_items(type=story)", "get_news": "get_activity"}
+PLANNED_V2: Mapping[str, str] = {
+    "list_stories": "list_items(type=story)",
+    "get_news": "get_activity",
+    "simulate_ranking": "simulate_ranking",  # the six's own (René v2.3): no classic tool does its work
+}
 OPT_IN_TOOLS = frozenset({"draft_story"})  # asked only when ticked: it starts a real story draft
 MIN_SIZE, MAX_SIZE = 1, 40
 MAX_FOLLOW_UPS = 10
@@ -1195,6 +1204,15 @@ ANGLES: tuple[Angle, ...] = (
         cite=("top",),
     ),
     Angle(
+        "plan-what-if",
+        "news",
+        "si cette demande passerait dans le prochain sprint avec un effort plus petit (simulé, rien d'écrit)",
+        "look_up",
+        _ranked_requests,
+        planned=("simulate_ranking",),
+        cite=("req",),
+    ),
+    Angle(
         "work-bugs",
         "news",
         "quels bugs traiter en premier d'après le triage",
@@ -1361,7 +1379,7 @@ class Subject(BaseModel):
 class Shortfall(BaseModel):
     """A layer (or the follow-ups) the state and the filters could not fill: fewer objects than asked."""
 
-    layer: Layer | FollowedBy
+    layer: SetLayer | FollowedBy
     asked: int
     got: int
 

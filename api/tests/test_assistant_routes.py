@@ -47,6 +47,7 @@ def connect(
             demo_now=base.demo_now,
             clock=base.clock,
             budget=budget or ContextBudget(),
+            toolset=base.toolset,
         )
 
     app.dependency_overrides[get_assistant_context] = context
@@ -318,7 +319,7 @@ def test_a_message_may_ask_its_own_tool_set_and_its_run_says_which() -> None:
     assert [t["function"]["name"] for t in first] == list(V2.reads)
     assert [t["function"]["name"] for t in last] == list(V1.reads)  # the context's: the global setting
     recorded = [(r["stats"]["toolset"], r["stats"]["toolset_revision"]) for r in chat.runs.runs.values()]
-    assert recorded == [("v2", "v2.2"), ("v2", "v2.2"), ("v1", "v1.0")]
+    assert recorded == [("v2", "v2.3"), ("v2", "v2.3"), ("v1", "v1.0")]
 
 
 def test_the_usage_reports_the_context_window_of_the_settings() -> None:

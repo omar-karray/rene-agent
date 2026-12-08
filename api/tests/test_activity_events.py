@@ -9,10 +9,10 @@ from app.console_reset import reset_event
 from app.core.llm import ModelChoice
 from app.domain.reset import plan
 from app.graphs.ingest_store import ingested_event
-from app.graphs.stories_store import story_event
 from app.model_assignments import model_event
 from app.seedgen.loader import Count, LoadReport
 from app.seedgen.routes import loaded_event
+from app.stories.store import story_event
 
 
 def test_ingested_feedback_counts_per_channel_and_names_its_run() -> None:
@@ -115,7 +115,7 @@ def test_a_setting_and_a_reset_say_what_changed_by_code_name() -> None:
         assert (reset.type, reset.refs, reset.data) == (
             "analysis.reset",
             ("RUN-55",),
-            {"scope": "grouping", "cleared": {"themes": 4}},
+            {"scope": "grouping", "forget_po": False, "cleared": {"themes": 4}},
         )
 
     asyncio.run(go())

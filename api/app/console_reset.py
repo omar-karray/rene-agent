@@ -4,14 +4,18 @@ The feedback is the fixed input; themes, requests, evidence, scores, stories and
 are rebuilt as often as models and prompts are tried. What each scope clears and keeps is decided in
 `domain/reset.py`; this module counts it, clears it, and records the reset as a run.
 
-- `GET /console/reset?scope=grouping|reading`: the dialog's preview, counts of what would be cleared and kept.
-  Changes nothing (Plane is read, never written, to count René's items).
-- `POST /console/reset` `{scope}`: 202 with the run id at once; the reset runs in the background like the
-  other actions (`GraphRunner`), traced at `GET /runs/{id}/trace` with two nodes, `plane` then `database`.
-  Refused (409) while any run of this API process goes on (seed, ingest, analysis, prioritize, another
-  reset); analysis and prioritize refuse to start while it runs. Recorded as graph `reset`, its counts in
-  `stats`, so it shows in the run history.
+- `GET /console/reset?scope=grouping|reading&forget_po=false`: the dialog's preview, counts of what would be
+  cleared and kept. Changes nothing (Plane is read, never written, to count René's items).
+- `POST /console/reset` `{scope, forget_po}`: 202 with the run id at once; the reset runs in the background
+  like the other actions (`GraphRunner`), traced at `GET /runs/{id}/trace` with two nodes, `plane` then
+  `database`. Refused (409) while any run of this API process goes on (seed, ingest, analysis, prioritize,
+  another reset); analysis and prioritize refuse to start while it runs. Recorded as graph `reset`, its counts
+  in `stats`, so it shows in the run history.
 - `GET /console/reset/run`: the last reset of this process and whether it still runs (`RunStatus`).
+
+What the PO shaped is kept unless `forget_po` (ADR-065): `app/changes/keep.py` says which rows, and each
+statement below clears only the others. With `forget_po`, the PO's four facts are cleared first, then the same
+statements clear every row, as before P6a.
 
 Plane goes first, through `PlaneClient`, and only for work items tagged `external_source = po-copilot` (the
 stories the PO approved, ADR-038): never the seed's backlog, intake or comments, never the simulator's. If
@@ -23,9 +27,9 @@ This writes to Plane outside a LangGraph `interrupt()`: hard rule 4 governs Ren�
 operator's tool, reachable from the developer console and `make reanalyze` only, behind a typed or clicked
 confirmation (ADR-049).
 
-`python -m app.console_reset --scope grouping|reading [--preview]` (`make reanalyze`) runs the same code from
-the container. That process cannot see the API's runners, so it refuses while the `run` table shows a run
-going on, whichever process runs it: its Postgres lock is held (`runs.open_runs`, ADR-056).
+`python -m app.console_reset --scope grouping|reading [--forget-po] [--preview]` (`make reanalyze`) runs the
+same code from the container. That process cannot see the API's runners, so it refuses while the `run` table
+shows a run going on, whichever process runs it: its Postgres lock is held (`runs.open_runs`, ADR-056).
 """
 
 import argparse
@@ -37,11 +41,12 @@ from typing import Annotated, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import Table, delete, func, select, text, update
+from sqlalchemy import ColumnElement, Table, delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.activity.log import stage
 from app.activity.scope import current_run
+from app.changes import keep
 from app.connectors.plane import PlaneClient, PlaneError, WorkItem
 from app.console_seed import RunLog, SqlRunLog, get_run_log
 from app.core.settings import Settings, get_settings
@@ -63,21 +68,22 @@ from app.db.models import (
 )
 from app.db.session import dispose_engine, get_sessionmaker
 from app.domain.activity import NewEvent, run_key
-from app.domain.reset import SCOPES, ResetPlan, ResetPreview, Scope, plan, preview
+from app.domain.reset import PO_DECISIONS, SCOPES, ResetPlan, ResetPreview, Scope, plan, preview
 from app.graph_runs import (
     GraphRunner,
     OnStarted,
     RunStatus,
     Started,
     get_analysis_runner,
+    get_batch_runner,
     get_ingest_runner,
     get_prioritize_runner,
     get_reset_runner,
     get_seed_runner,
     get_trace_hub,
 )
-from app.graphs.stories import EXTERNAL_SOURCE
 from app.graphs.trace import TraceHub
+from app.stories.delivery.plane import EXTERNAL_SOURCE
 
 router = APIRouter(prefix="/console", tags=["console"])
 
@@ -104,6 +110,13 @@ KEPT_ROWS: dict[str, type[Base] | Table] = {
     "runs": Run,
     "model calls": LlmCall,
     "chat threads": ChatThread,
+}
+# The table each of the PO's facts is counted in (`domain/reset.PO_DECISIONS`, `changes/keep.counted`).
+PO_TABLES: dict[str, type[Base]] = {
+    "PO-kept themes": Theme,
+    "PO-kept requests": CustomerRequest,
+    "not-a-request needs": FeedbackNeed,
+    "frozen readings": Feedback,
 }
 # The feedback columns René's reading writes (`analyze.embed`), and the vector made from it; ingest's stay.
 READING_COLUMNS = (
@@ -169,8 +182,9 @@ class LivePlaneItems:
 
 
 class ResetStore(Protocol):
-    async def counts(self) -> dict[str, int]:
-        """Rows by name: every name of `domain/reset.py` but Plane's."""
+    async def counts(self, chosen: ResetPlan) -> dict[str, int]:
+        """Rows by name: every name of `domain/reset.py` but Plane's; a cleared name counts the rows this plan
+        clears (what the PO shaped left out, unless it forgets her decisions)."""
         ...
 
     async def clear(self, chosen: ResetPlan) -> dict[str, int]:
@@ -186,23 +200,29 @@ class SqlResetStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def counts(self) -> dict[str, int]:
-        tables = DELETED | READING_ROWS | KEPT_ROWS
+    async def counts(self, chosen: ResetPlan) -> dict[str, int]:
+        held = not chosen.forget_po
         async with self._sessions() as session:
             found = {
-                name: await session.scalar(select(func.count()).select_from(table)) or 0
-                for name, table in tables.items()
+                name: await _count(session, table, keep.clears(name, keep=held))
+                for name, table in (DELETED | READING_ROWS).items()
             }
+            found |= {name: await _count(session, table, None) for name, table in KEPT_ROWS.items()}
+            for name, column in UNLINKED.items():  # `count(column)`: the links set, not the rows
+                linked = select(func.count(column)).where(keep.clears(name, keep=held))
+                found[name] = await session.scalar(linked) or 0
+            found |= await _reading_counts(session, keep.clears("readings", keep=held))
             found |= {
-                name: await session.scalar(select(func.count(column))) or 0
-                for name, column in UNLINKED.items()
+                name: await _count(session, PO_TABLES[name], keep.counted(name)) for name in PO_DECISIONS
             }
-            found |= await _reading_counts(session)
         return found
 
     async def clear(self, chosen: ResetPlan) -> dict[str, int]:
         cleared: dict[str, int] = {}
         async with self._sessions() as session, session.begin():
+            if chosen.forget_po:
+                cleared |= await keep.forget(session)
+            held = not chosen.forget_po
             threads = list(await session.scalars(select(Story.thread_id).where(Story.thread_id.is_not(None))))
             if threads:
                 for table in CHECKPOINT_TABLES:
@@ -214,18 +234,25 @@ class SqlResetStore:
                 if name in UNLINKED:
                     column = UNLINKED[name]
                     result = await session.execute(
-                        update(column.class_).where(column.is_not(None)).values({column.key: None})
+                        update(column.class_)
+                        .where(column.is_not(None), keep.clears(name, keep=held))
+                        .values({column.key: None})
                     )
                     cleared[name] = result.rowcount  # type: ignore[attr-defined]
                 elif (rows := DELETED.get(name, READING_ROWS.get(name))) is not None:
-                    result = await session.execute(delete(rows))
+                    if name == "requests":  # a kept request in a theme not kept stays, unthemed
+                        await session.execute(
+                            update(CustomerRequest).where(keep.detached()).values(theme_id=None)
+                        )
+                    result = await session.execute(delete(rows).where(keep.clears(name, keep=held)))
                     cleared[name] = result.rowcount  # type: ignore[attr-defined]
             if chosen.readings:
-                cleared |= await _reading_counts(session)
+                kept_out = keep.clears("readings", keep=held)
+                cleared |= await _reading_counts(session, kept_out)
                 columns = (*READING_COLUMNS, *EMBEDDING_COLUMNS)
                 await session.execute(
                     update(Feedback)
-                    .where(Feedback.processed_at.is_not(None) | Feedback.embedding.is_not(None))
+                    .where(Feedback.processed_at.is_not(None) | Feedback.embedding.is_not(None), kept_out)
                     .values(dict.fromkeys(columns))
                 )
             await stage(session, reset_event(chosen, cleared))
@@ -239,12 +266,20 @@ def reset_event(chosen: ResetPlan, cleared: dict[str, int]) -> NewEvent:
     """`analysis.reset`: its scope and the rows it cleared by name, tied to its `reset` run."""
     run_id = current_run()
     refs = (run_key(run_id),) if run_id is not None else ()
-    return NewEvent("analysis.reset", "po", refs=refs, data={"scope": chosen.scope, "cleared": cleared})
+    data = {"scope": chosen.scope, "forget_po": chosen.forget_po, "cleared": cleared}
+    return NewEvent("analysis.reset", "po", refs=refs, data=data)
 
 
-async def _reading_counts(session: AsyncSession) -> dict[str, int]:
+async def _count(session: AsyncSession, table: type[Base] | Table, where: ColumnElement[bool] | None) -> int:
+    query = select(func.count()).select_from(table)
+    return await session.scalar(query if where is None else query.where(where)) or 0
+
+
+async def _reading_counts(session: AsyncSession, where: ColumnElement[bool]) -> dict[str, int]:
     row = (
-        await session.execute(select(func.count(Feedback.processed_at), func.count(Feedback.embedding)))
+        await session.execute(
+            select(func.count(Feedback.processed_at), func.count(Feedback.embedding)).where(where)
+        )
     ).one()
     return {"readings": row[0], "embeddings": row[1]}
 
@@ -257,6 +292,7 @@ class ResetReport(BaseModel):
 
     run_id: int
     scope: Scope
+    forget_po: bool = False  # the PO's decisions were cleared too
     plane_deleted: list[str]  # René's work items taken out of Plane, by external id (`story-12`)
     cleared: dict[str, int]  # rows by name, as `domain/reset.py` names them
     seconds: float
@@ -269,9 +305,11 @@ async def run_reset(
     log: RunLog,
     hub: TraceHub | None = None,
     on_started: OnStarted | None = None,
+    *,
+    forget_po: bool = False,
 ) -> ResetReport:
     """Plane, then the database; recorded in the `run` table and, from the API, published live."""
-    chosen = plan(scope)
+    chosen = plan(scope, forget_po=forget_po)
     run_id = await log.start(RUN_NAME)
     if hub is not None:
         hub.open(run_id)
@@ -310,11 +348,12 @@ async def run_reset(
         error = f"{type(e).__name__}: {e}"[:500]
         if hub is not None:
             await hub.publish(run_id, {"type": "error", "detail": error}, last=True)
-        await log.finish(run_id, {"scope": scope, "error": error, "steps": steps})
+        await log.finish(run_id, {"scope": scope, "forget_po": forget_po, "error": error, "steps": steps})
         raise
     report = ResetReport(
         run_id=run_id,
         scope=scope,
+        forget_po=forget_po,
         plane_deleted=deleted,
         cleared=cleared,
         seconds=round(time.perf_counter() - started, 2),
@@ -331,14 +370,17 @@ def _step(node: str, began: float, *, error: bool = False) -> dict[str, object]:
     return {"node": node, "runs": 1, "seconds": seconds, "llm_calls": 0, "errors": int(error)}
 
 
-async def reset_preview(scope: Scope, store: ResetStore, plane: PlaneItems) -> ResetPreview:
-    counts: dict[str, int | None] = dict(await store.counts())
+async def reset_preview(
+    scope: Scope, store: ResetStore, plane: PlaneItems, *, forget_po: bool = False
+) -> ResetPreview:
+    chosen = plan(scope, forget_po=forget_po)
+    counts: dict[str, int | None] = dict(await store.counts(chosen))
     plane_error: str | None = None
     try:
         counts["plane work items"] = await plane.count()
     except PlaneError as e:
         plane_error = f"{type(e).__name__}: {e}"[:300]
-    return preview(plan(scope), counts, plane_error)
+    return preview(chosen, counts, plane_error)
 
 
 # ── Routes ──────────────────────────────────────────────────────────────────────────────────────────
@@ -354,6 +396,7 @@ def get_plane_items(settings: Annotated[Settings, Depends(get_settings)]) -> Pla
 
 class ResetBody(BaseModel):
     scope: Scope
+    forget_po: bool = False  # « Also forget the PO's decisions »: off, her work is kept
 
 
 Store = Annotated[ResetStore, Depends(get_reset_store)]
@@ -363,10 +406,13 @@ Runner = Annotated[GraphRunner, Depends(get_reset_runner)]
 
 @router.get("/reset")
 async def reset_dry_run(
-    store: Store, plane: Plane, scope: Annotated[Scope, Query()] = "grouping"
+    store: Store,
+    plane: Plane,
+    scope: Annotated[Scope, Query()] = "grouping",
+    forget_po: Annotated[bool, Query()] = False,
 ) -> ResetPreview:
     """What a reset of this scope would clear and keep, counted now; nothing is changed."""
-    return await reset_preview(scope, store, plane)
+    return await reset_preview(scope, store, plane, forget_po=forget_po)
 
 
 @router.post("/reset", status_code=202)
@@ -381,13 +427,16 @@ async def reset_run(
     ingest: Annotated[GraphRunner, Depends(get_ingest_runner)],
     analysis: Annotated[GraphRunner, Depends(get_analysis_runner)],
     prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
+    batch: Annotated[GraphRunner, Depends(get_batch_runner)],
 ) -> Started:
     """Starts the reset; follow it at `GET /runs/{run_id}/trace`, whose `done` event holds the counts."""
-    if busy := [r.graph for r in (runner, seed, ingest, analysis, prioritize) if r.busy]:
+    if busy := [r.graph for r in (runner, seed, ingest, analysis, prioritize, batch) if r.busy]:
         raise HTTPException(status_code=409, detail=f"a {busy[0]} run is going on: reset once it is done")
     return Started(
         run_id=await runner.launch(
-            lambda on_started: run_reset(body.scope, store, plane, log, hub, on_started)
+            lambda on_started: run_reset(
+                body.scope, store, plane, log, hub, on_started, forget_po=body.forget_po
+            )
         )
     )
 
@@ -405,7 +454,10 @@ def _print_preview(shown: ResetPreview) -> None:
     def count(n: int | None) -> str:
         return "?" if n is None else str(n)
 
-    print(f"Reset analysis, scope {shown.scope}")
+    print(
+        f"Reset analysis, scope {shown.scope}"
+        + (", forgetting the PO's decisions" if shown.forget_po else "")
+    )
     print("  clears: " + ", ".join(f"{line.what} {count(line.count)}" for line in shown.clears))
     print("  keeps:  " + ", ".join(f"{line.what} {count(line.count)}" for line in shown.keeps))
     print(f"  {shown.next_analysis}")
@@ -413,17 +465,17 @@ def _print_preview(shown: ResetPreview) -> None:
         print(f"  Plane cannot be read ({shown.plane_error}): the reset would stop before the database.")
 
 
-async def _main(scope: Scope, preview_only: bool) -> int:
+async def _main(scope: Scope, forget_po: bool, preview_only: bool) -> int:
     settings = get_settings()
     store, plane = SqlResetStore(get_sessionmaker()), LivePlaneItems(settings)
     try:
         if preview_only:
-            _print_preview(await reset_preview(scope, store, plane))
+            _print_preview(await reset_preview(scope, store, plane, forget_po=forget_po))
             return 0
         if busy := await store.open_runs():
             print(f"refused: a run is in progress ({', '.join(busy)}); wait for it to end")
             return 1
-        report = await run_reset(scope, store, plane, SqlRunLog(get_sessionmaker()))
+        report = await run_reset(scope, store, plane, SqlRunLog(get_sessionmaker()), forget_po=forget_po)
     finally:
         await dispose_engine()
     cleared = ", ".join(f"{name} {n}" for name, n in report.cleared.items())
@@ -436,7 +488,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Reset analysis: clear what René derived, keep the dataset.")
     parser.add_argument("--scope", choices=SCOPES, default="grouping")
     parser.add_argument(
+        "--forget-po", action="store_true", help="also clear what the PO shaped (kept by default)"
+    )
+    parser.add_argument(
         "--preview", action="store_true", help="count what would be cleared and kept, change nothing"
     )
     args = parser.parse_args()
-    sys.exit(asyncio.run(_main(args.scope, args.preview)))
+    sys.exit(asyncio.run(_main(args.scope, args.forget_po, args.preview)))

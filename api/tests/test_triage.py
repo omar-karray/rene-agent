@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from pydantic import ValidationError
 
-from app.domain.triage import Report, TriageRules, sort_key, triage
+from app.prioritization.rules.triage import Report, TriageRules, sort_key, triage
 from app.seed import load
 from app.seed.scenario import default_seed_dir
 from app.seed.world import load_world

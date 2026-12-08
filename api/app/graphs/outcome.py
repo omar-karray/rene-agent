@@ -5,9 +5,9 @@ when their context has an `outcome` source (the live one is `SqlOutcomeSource`; 
 fake). The summary itself is assembled and compared by pure code in `domain/run_outcome.py`.
 
 - Analysis reads the state the data is in after the run, from Postgres: themes, requests by kind, bug requests
-  by severity (`domain/triage.py` on their reports, each report's kind its needs' in that request,
-  `domain/needs.evidence_kind`, at the demo clock, as `GET /triage` computes it), feedback read, and feedback
-  with an open need (`domain/needs.is_open`: to build or fix, or not grounded yet) held by no theme
+  by severity (`prioritization/rules/triage.py` on their reports, each report's kind its needs' in that
+  request, `domain/needs.evidence_kind`, at the demo clock, as `GET /triage` computes it), feedback read, and
+  feedback with an open need (`domain/needs.is_open`: to build or fix, or not grounded yet) held by no theme
   (`unthemed`, analysis v2: a feedback reaches a theme through its needs' requests; one with no need, or whose
   needs the documentation answers, is never meant to).
 - Prioritize needs nothing but its own report: the ranking and its titles are in it.
@@ -43,9 +43,9 @@ from app.db.models import (
 )
 from app.domain.needs import NeedFacts, evidence_kind
 from app.domain.run_outcome import AnalysisOutcome, PrioritizeOutcome, run_cost, top_ranked
-from app.domain.triage import Report, TriageRules, triage
 from app.domain.vocabulary import FeedbackKind, Segment
 from app.need_reader import RequestFeedback, open_need, request_needs
+from app.prioritization.rules.triage import Report, TriageRules, triage
 
 log = logging.getLogger(__name__)
 

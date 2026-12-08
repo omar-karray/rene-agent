@@ -100,6 +100,7 @@ class WorkItem(_Model):
     state: str | None = None
     priority: Priority = "none"
     labels: list[str] = []
+    parent: str | None = None  # the parent work item's id (a story drafted under a matched item, TV.1)
     external_source: str | None = None
     external_id: str | None = None
     created_at: datetime
@@ -134,7 +135,8 @@ class NewWorkItem(_Model):
     description_html: str = EMPTY_HTML
     state: str | None = None
     priority: Priority = "none"
-    labels: list[str] = []
+    labels: list[str] = []  # label ids (a story's payload names them; the push resolves the names)
+    parent: str | None = None  # the parent work item's id; omitted when None (`exclude_none`)
     external_source: str | None = None
     external_id: str | None = None
 

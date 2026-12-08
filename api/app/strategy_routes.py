@@ -2,10 +2,10 @@
 screen explains a lens instead of hard-coding it.
 
 Each lens carries its segment weights, the only thing it changes in the ranking: Reach becomes the sum over
-the evidence's distinct accounts of their segment's weight (`domain/scoring.reach`). Impact, Confidence and
-Effort are not touched: Impact stays the model's judgment, read from the last prioritize run (owner,
-2026-12-04: explain, don't distort). The OKRs each lens serves come with their key results' text, and the
-link to the lens page of the Cadenza wiki.
+the evidence's distinct accounts of their segment's weight (`prioritization/rules/scoring.reach`). Impact,
+Confidence and Effort are not touched: Impact stays the model's judgment, read from the last prioritize run
+(owner, 2026-12-04: explain, don't distort). The OKRs each lens serves come with their key results' text, and
+the link to the lens page of the Cadenza wiki.
 
 Read from `seed/world/strategy.yaml` (the same file `rerank` reads); no model, nothing stored.
 """

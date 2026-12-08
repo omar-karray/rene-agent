@@ -16,9 +16,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.domain.scoring import SCORABLE_KINDS
 from app.e2e.facts import DraftFact, Facts, FeedbackFact, RankedFact, RequestFact, RunFact, ThemeFact
 from app.e2e.labels import INJECTION, PLANTED_THEMES, SALES_PRESSURE, Label
+from app.prioritization.rules.scoring import SCORABLE_KINDS
 
 Strength = Literal["hard", "judgment", "report"]
 

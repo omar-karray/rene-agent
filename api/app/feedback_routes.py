@@ -38,9 +38,9 @@ from app.core.links import source_url
 from app.core.settings import Settings, get_settings
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, Run, Theme, feedback_theme
 from app.db.session import get_sessionmaker
-from app.domain.scoring import SentimentClass, sentiment_class
 from app.domain.vocabulary import Channel, FeedbackKind, Segment
 from app.need_reader import need_views
+from app.prioritization.rules.scoring import SentimentClass, sentiment_class
 from app.provenance import GeneratedBy, RunRow, extraction_provenance, select_runs
 
 router = APIRouter(tags=["feedback"])

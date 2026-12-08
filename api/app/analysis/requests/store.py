@@ -2,12 +2,14 @@
 
 `tests/analysis_fakes.py` holds the in-memory fake with the same semantics, for graph tests.
 
-Reads: the **open** needs (a vector, no request, and a grounding resolution that asks for something to build
-or fix: `vocabulary.REQUESTABLE`; a need not grounded yet waits), each with what its feedback adds (flag,
+Reads: the **open** needs (a vector, no request, not set aside by the PO (« Pas une demande », ADR-065), and a
+grounding resolution that asks for something to build or fix: `vocabulary.REQUESTABLE`; a need not grounded
+yet waits), each with what its feedback adds (flag,
 account, Plane comment id); and the saved requests with their needs' vectors. Writes, in one transaction:
 the new requests (centroid, kind, backlog check), each need's `request_id`, the backlog checks of saved
 requests that had none, the centroids of the requests that grew, and the `evidence` rows of every request
-touched, derived from its needs (`evidence.derived_evidence`).
+touched, derived from its needs (`evidence.derived_evidence`). The last two are module functions the PO's
+changes reuse (`recenter_request`, `rewrite_evidence`).
 
 Idempotency comes from the data, as for themes (ADR-022): a need is placed once (`request_id IS NULL` is both
 what is read and what the update requires), so a re-run with nothing new groups, writes and matches nothing.
@@ -67,8 +69,8 @@ class SavedRequest:
 
 class RequestStore(Protocol):
     async def open_needs(self) -> list[OpenNeed]:
-        """Needs with a vector, no request and a requestable resolution, by id (flagged ones included: code
-        places them)."""
+        """Needs with a vector, no request, not set aside by the PO, and a requestable resolution, by id
+        (flagged ones included: code places them)."""
         ...
 
     async def saved_requests(self) -> list[SavedRequest]:
@@ -138,6 +140,7 @@ class SqlRequestStore:
             .join(Feedback, Feedback.id == FeedbackNeed.feedback_id)
             .where(
                 FeedbackNeed.request_id.is_(None),
+                FeedbackNeed.excluded_at.is_(None),  # « Pas une demande »: never grouped again (ADR-065)
                 FeedbackNeed.embedding.is_not(None),
                 FeedbackNeed.resolution.in_(sorted(REQUESTABLE)),
             )
@@ -252,45 +255,48 @@ class SqlRequestStore:
                         )
                     )
             for request_id in joins:
-                await self._recenter(session, request_id)
-            await self._rewrite_evidence(session, sorted(placed))
+                await recenter_request(session, request_id)
+            await rewrite_evidence(session, sorted(placed))
         return ids
 
-    @staticmethod
-    async def _recenter(session: AsyncSession, request_id: int) -> None:
-        """A request that grew: its centroid over all its needs now."""
-        vectors = (
-            await session.scalars(
-                select(FeedbackNeed.embedding).where(
-                    FeedbackNeed.request_id == request_id, FeedbackNeed.embedding.is_not(None)
-                )
-            )
-        ).all()
-        if vectors:
-            await session.execute(
-                update(CustomerRequest)
-                .where(CustomerRequest.id == request_id)
-                .values(centroid=unit_mean([_vector(v) for v in vectors if v is not None]))
-            )
 
-    @staticmethod
-    async def _rewrite_evidence(session: AsyncSession, request_ids: Sequence[int]) -> None:
-        """The evidence of these requests, as their needs make it: one row per (request, feedback)."""
-        if not request_ids:
-            return
-        needs = await session.execute(
-            select(
-                FeedbackNeed.request_id, FeedbackNeed.feedback_id, FeedbackNeed.position, FeedbackNeed.quotes
-            ).where(FeedbackNeed.request_id.in_(request_ids))
-        )
-        rows = derived_evidence(
-            PlacedNeed(request_id, feedback_id, position, quotes[0])
-            for request_id, feedback_id, position, quotes in needs.tuples()
-            if request_id is not None and quotes
-        )
-        await session.execute(delete(Evidence).where(Evidence.request_id.in_(request_ids)))
-        if rows:
-            await session.execute(
-                insert(Evidence),
-                [{"request_id": r.request_id, "feedback_id": r.feedback_id, "quote": r.quote} for r in rows],
+# ── Derived from the needs: shared with the PO's changes (`app/changes/store.py`) ─────────────────
+
+
+async def recenter_request(session: AsyncSession, request_id: int) -> None:
+    """A request whose needs changed: its centroid over all its needs now (kept when none has a vector)."""
+    vectors = (
+        await session.scalars(
+            select(FeedbackNeed.embedding).where(
+                FeedbackNeed.request_id == request_id, FeedbackNeed.embedding.is_not(None)
             )
+        )
+    ).all()
+    if vectors:
+        await session.execute(
+            update(CustomerRequest)
+            .where(CustomerRequest.id == request_id)
+            .values(centroid=unit_mean([_vector(v) for v in vectors if v is not None]))
+        )
+
+
+async def rewrite_evidence(session: AsyncSession, request_ids: Sequence[int]) -> None:
+    """The evidence of these requests, as their needs make it: one row per (request, feedback)."""
+    if not request_ids:
+        return
+    needs = await session.execute(
+        select(
+            FeedbackNeed.request_id, FeedbackNeed.feedback_id, FeedbackNeed.position, FeedbackNeed.quotes
+        ).where(FeedbackNeed.request_id.in_(request_ids))
+    )
+    rows = derived_evidence(
+        PlacedNeed(request_id, feedback_id, position, quotes[0])
+        for request_id, feedback_id, position, quotes in needs.tuples()
+        if request_id is not None and quotes
+    )
+    await session.execute(delete(Evidence).where(Evidence.request_id.in_(request_ids)))
+    if rows:
+        await session.execute(
+            insert(Evidence),
+            [{"request_id": r.request_id, "feedback_id": r.feedback_id, "quote": r.quote} for r in rows],
+        )

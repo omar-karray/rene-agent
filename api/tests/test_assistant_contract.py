@@ -14,7 +14,9 @@ The fixture `tests/fixtures/assistant_contract.json` holds, for `v1` and `v2`:
   They cover the no-tool reminder, a prefetch, a follow-up, invalid calls, a refused then repaired answer, a
   fallback, a drafted story, a proposal decided by a typed « oui », a repeated read, a bare number code asks
   about, a section link code rewords, the history window, a tight results budget, an activity digest, a
-  crashed tool and a provider failure.
+  crashed tool and a provider failure;
+- René v2.3 (ADR-091): each skill (its front matter, the tools it binds, their weight), the instructions
+  with its method loaded, the skill-only proposals' results, and a thread a command starts a skill in.
 
 A refactor must leave the fixture unchanged: a diff means the model sees something else. To regenerate it
 after a deliberate change to what the model sees (a prompt, a tool, a budget), run
@@ -37,14 +39,17 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.assistant.answers.answer import ANSWER_CHARS, MAX_REFS, Answer
 from app.assistant.answers.check import Refused, check_answer
+from app.assistant.answers.fallback import ANGLES, CLARIFY, NAMED_AS
 from app.assistant.failure import describe_failure
 from app.assistant.graph.agent import MAX_INVALID, MAX_ROUNDS, MAX_TOOL_TURNS
+from app.assistant.graph.binding import SKILL_SETS
 from app.assistant.graph.state import MAX_QUESTION_CHARS, AssistantContext, PageContext, Selection
 from app.assistant.memory.activity import NEW_THREAD, NOTHING
 from app.assistant.memory.budget import ContextBudget
 from app.assistant.memory.focus import EMPTY, MAX_WORKING_SET, Card, Focus, FollowUp, render_focus
 from app.assistant.memory.history import HISTORY_EXCHANGES
 from app.assistant.refs import MAX_PREFETCH, Known, ObjectRef, RecordType, writes_external
+from app.assistant.skills.registry import SKILLS, catalogue
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import ChatProposals
 from app.assistant.tools.ports import AccountActivity, CustomerAccount
@@ -53,15 +58,16 @@ from app.assistant.tools.readers.canon import canon_known
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.names import ToolSetName
 from app.assistant.tools.sets.registry import TOOLSETS
-from app.assistant.tools.sets.toolset import ToolSet
+from app.assistant.tools.sets.toolset import SKILL_TOOLS, ToolSet
 from app.assistant.tools.tool import render_result
 from app.assistant.turn import run_turn
-from app.assistant.views import ANSWER, NUDGE, SYSTEM
-from app.changes.service import Changes
+from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
+from app.changes.service import Changes, ProposalView, TargetRef
 from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig, response_format
-from app.domain.changes import Naming, Target
+from app.domain.changes import ChangeDetail, Naming, Target
 from app.domain.method import MethodRules
 from app.graphs.changes import ChangesContext
+from app.prioritization.overrides.model import Override
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, KnowledgeSection, SectionLink
 from app.seed.world import load_world
@@ -152,15 +158,39 @@ class ContractData(V2Data):
         return await self.knowledge.headed(headings, source=source, lang=lang, page_slug=page_slug)
 
 
+class Proposals(ChatProposals):
+    """The chat's proposals over the in-memory store; a priority proposal is written here as V3's
+    `reprioritize` operation will (its registry entry lands with V3): the fixture does not wait on it."""
+
+    async def propose_priority(
+        self, request_id: int, override: Override, thread_id: str | None
+    ) -> ProposalView:
+        target = Target("request", request_id)
+        return ProposalView(
+            id=900 + request_id,
+            status="waiting",
+            operation="reprioritize",
+            target=TargetRef.of(target),
+            before="Should · effort 3,3",
+            after=f"{override.moscow or 'should'} · effort {override.effort_points or 3.3}",
+            generated="",
+            detail=ChangeDetail(before="Should · effort 3,3", after="proposé"),
+            thread_id=thread_id,
+            created_at=DEMO_NOW,
+        )
+
+
 def proposals() -> ChatProposals:
     store = MemoryChangeStore(
         {
             Target("request", 11): Naming("Export Gantt PDF"),
+            Target("request", 12): Naming("SSO SAML"),
             Target("theme", 1): Naming("Export Gantt en PDF"),
+            Target("theme", 2): Naming("Notifications Android"),
         },
         threads=[THREAD],
     )
-    return ChatProposals(ChangesContext(changes=Changes(store), checkpointer=InMemorySaver()))
+    return Proposals(ChangesContext(changes=Changes(store), checkpointer=InMemorySaver()))
 
 
 def tool_env(knowledge: Knowledge, **turn: Any) -> ToolEnv:
@@ -252,7 +282,7 @@ def toolset_contract(toolset: ToolSet) -> dict[str, Any]:
 def prompts_contract(toolset: ToolSet) -> dict[str, Any]:
     day = DEMO_NOW.date().isoformat()
     return {
-        "system": SYSTEM.render_system(demo_now=day, **toolset.prompt_slots),
+        "system": system_text(DEMO_NOW, toolset),
         "system_user": SYSTEM.render_user(
             question="Quels retours sur le Gantt ?",
             contexte="- page affichée : Priorisation",
@@ -269,6 +299,40 @@ def prompts_contract(toolset: ToolSet) -> dict[str, Any]:
             activite=NEW_THREAD,
         ),
         "versions": {p.name: p.version for p in (SYSTEM, NUDGE, ANSWER)},
+        # René v2.3 (ADR-091): the instructions inside each skill, its method loaded, and its reminder
+        "skills": {
+            name: {
+                "system": system_text(DEMO_NOW, toolset, skill),
+                "nudge": NUDGE.render_user(lecteurs=toolset.readers(toolset.bound(True, skill.tools))),
+            }
+            for name, skill in SKILLS.items()
+        },
+    }
+
+
+def skills_contract() -> dict[str, Any]:
+    """Each skill as code reads it (ADR-091) and the tools it binds on each set, writes on and off."""
+    return {
+        name: {
+            "title": skill.title,
+            "description": skill.description,
+            "version": skill.version,
+            "command": skill.command,
+            "tools": list(skill.tools),
+            "catalogue": catalogue(),
+            "bound": {
+                set_name: {
+                    "reads": list(TOOLSETS[set_name].bound(False, skill.tools)),
+                    "writes": [t.spec.schema() for t in TOOLSETS[set_name].bound(True, skill.tools).values()],
+                    "tokens": {
+                        "reads": TOOLSETS[set_name].tokens(False, skill.tools),
+                        "writes": TOOLSETS[set_name].tokens(True, skill.tools),
+                    },
+                }
+                for set_name in sorted(SKILL_SETS)
+            },
+        }
+        for name, skill in SKILLS.items()
     }
 
 
@@ -298,6 +362,11 @@ def constants() -> dict[str, Any]:
             "empty": EMPTY,
         },
         "failures": [asdict(describe_failure(error, provider)) for error, provider in failures()],
+        "fallback": {  # code's question when an answer fails twice (owner rule B)
+            "clarify": CLARIFY,
+            "angles": {k: list(v) for k, v in ANGLES.items()},
+            "named_as": dict(NAMED_AS),
+        },
     }
 
 
@@ -338,6 +407,8 @@ def refusals() -> list[str]:
         Answer(reponse="Le retour [REQ-101](REQ-101).", refs=[]),
         Answer(reponse="En tant que chef de projet, je veux exporter.", refs=["module:gantt"]),
     ]
+    # René v2.3 (owner rule B): a link to an unread ref is dropped before the check, so the check itself sees
+    # it only when called alone (as here); the graph's `AnswerCheck` drops it first.
     out = []
     for answer in answers:
         try:
@@ -385,6 +456,7 @@ def calls(knowledge: Knowledge) -> dict[ToolSetName, list[tuple[str, dict[str, A
             ("draft_story", {"request": "REQ-12"}),
             ("draft_story", {"request": "REQ-14"}),
             ("propose_rename", {"ref": "REQ-11", "title": "Export complet du Gantt"}),
+            ("propose_priority", {"request": "REQ-14", "moscow": "must", "note": "Bloque les comptes"}),
         ],
         "v2": [
             ("get_items", {"refs": objects[:8]}),
@@ -414,8 +486,51 @@ def calls(knowledge: Knowledge) -> dict[ToolSetName, list[tuple[str, dict[str, A
             ("get_activity", {"since": "last_visit"}),
             ("draft_story", {"request": "REQ-12"}),
             ("propose_rename", {"ref": "TH-1", "title": "Exports"}),
+            ("simulate_ranking", {"changes": [{"request": "REQ-12", "effort_points": 1}]}),
+            ("simulate_ranking", {"changes": [{"request": "REQ-11", "moscow": "could"}]}),
+            ("simulate_ranking", {"changes": [{"request": "REQ-14", "effort_points": 1}]}),
+            (
+                "propose_priority",
+                {"request": "REQ-12", "effort_points": 1, "note": "Un petit lot suffit au premier client"},
+            ),
+            ("propose_priority", {"request": "REQ-14", "moscow": "must", "note": "Bloque les comptes"}),
         ],
     }
+
+
+# What the skill-only proposals do, inside « Organiser les demandes » (its env) and outside it (refused).
+SKILL_CALLS: list[tuple[str | None, str, dict[str, Any]]] = [
+    ("organiser", "propose_merge", {"absorbed": "REQ-12", "into": "REQ-11"}),
+    ("organiser", "propose_move", {"request": "REQ-12", "theme": "TH-2"}),
+    ("organiser", "propose_delete", {"request": "REQ-12"}),
+    ("organiser", "propose_merge", {"absorbed": "REQ-12", "into": "REQ-12"}),
+    (None, "propose_merge", {"absorbed": "REQ-12", "into": "REQ-11"}),
+]
+
+
+def skill_results(knowledge: Knowledge) -> list[dict[str, Any]]:
+    """The skill-only tools' results as the model reads them, each on a fresh store."""
+    rows = []
+    for skill, tool_name, args in SKILL_CALLS:
+        tool = SKILL_TOOLS[tool_name]
+        env = tool_env(knowledge).with_turn(
+            story_intent=False,
+            rename_intent=False,
+            writable={"request": [11, 12, 14], "theme": [1, 2]},
+            drafted=False,
+            on_step=_no_step,
+            skill=skill,
+        )
+        row: dict[str, Any] = {"skill": skill, "tool": tool_name, "args": args}
+        try:
+            result = asyncio.run(tool.run(tool.spec.args.model_validate(args), env))
+        except ToolError as e:
+            row["refusal"] = render_result(tool_name, {"erreur": str(e)})
+        else:
+            row["rendered"] = render_result(tool_name, result.data)
+            row["result"] = result_of(result)
+        rows.append(row)
+    return rows
 
 
 async def _no_step(_: str) -> None:
@@ -435,6 +550,7 @@ def tool_results(knowledge: Knowledge) -> dict[str, list[dict[str, Any]]]:
                 writable={"request": [11, 12, 14], "theme": [1]},
                 drafted=False,
                 on_step=_no_step,
+                priority_intent=True,
             )
             row: dict[str, Any] = {"tool": tool_name, "args": args}
             try:
@@ -643,6 +759,21 @@ def budget_thread(name: ToolSetName, knowledge: Knowledge) -> list[dict[str, Any
     return c.turns
 
 
+def skill_thread(name: ToolSetName, knowledge: Knowledge) -> list[dict[str, Any]]:
+    """René v2.3 (ADR-091): a command starts « Organiser les demandes », its tools alone are bound, one
+    proposal is written; a second one in the same message is refused; the next turn leaves nothing behind."""
+    c = Conversation(name, knowledge)
+    c.ask(
+        "/organiser REQ-12 et REQ-11 disent la même chose",
+        tool_call("propose_merge", "call-merge", absorbed="REQ-12", into="REQ-11"),
+        tool_call("propose_delete", "call-delete", request="REQ-12"),
+        STOP,
+        answer_json("Je propose de fusionner [SSO SAML](REQ-12) dans [Export Gantt PDF](REQ-11)."),
+    )
+    c.ask("Point suivant ?", STOP, STOP, answer_json("Rien d'autre d'évident."))
+    return c.turns
+
+
 def failure_thread(name: ToolSetName, knowledge: Knowledge) -> list[dict[str, Any]]:
     c = Conversation(name, knowledge, crash=True)
     c.ask("Quels thèmes montent ?", c.call("themes"))
@@ -659,12 +790,16 @@ def snapshot() -> dict[str, Any]:
         "prompts": {name: prompts_contract(TOOLSETS[name]) for name in SETS},
         "constants": constants(),
         "refusals": refusals(),
+        "skills": skills_contract(),
         "tool_results": tool_results(knowledge),
+        "skill_results": skill_results(knowledge),
         "conversations": {
             name: {
                 "main": main_thread(name, knowledge),
                 "budget": budget_thread(name, knowledge),
                 "failure": failure_thread(name, knowledge),
+                # skills are written in v2's tools: on v1 a command starts nothing (`binding.SKILL_SETS`)
+                **({"skill": skill_thread(name, knowledge)} if name in SKILL_SETS else {}),
             }
             for name in SETS
         },
@@ -687,9 +822,11 @@ def test_the_model_sees_exactly_the_frozen_contract() -> None:
 
 
 def test_the_contract_covers_every_tool_of_both_sets() -> None:
-    covered = {name: {row["tool"] for row in rows} for name, rows in tool_results(Knowledge()).items()}
+    knowledge = Knowledge()
+    covered = {name: {row["tool"] for row in rows} for name, rows in tool_results(knowledge).items()}
     for name in SETS:
         assert covered[name] == set(TOOLSETS[name].bound(True)), name
+    assert {row["tool"] for row in skill_results(knowledge)} == set(SKILL_TOOLS)  # the skill-only ones
 
 
 def test_the_contract_is_deterministic() -> None:

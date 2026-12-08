@@ -7,7 +7,7 @@ import asyncio
 import json
 from collections.abc import Collection, Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from app.assistant.memory.focus import card_of
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.args import CompactArgs, compact_schema
 from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.ports import RequestFate
 from app.assistant.tools.readers import items as items_reader
 from app.assistant.tools.readers.activity import SPEC as ACTIVITY_SPEC
 from app.assistant.tools.readers.activity import get_activity
@@ -34,11 +35,11 @@ from app.assistant.tools.sets.toolset import WRITE_TOOLS
 from app.assistant.tools.sets.v1 import V1, V1_TOOLS
 from app.assistant.tools.sets.v2 import ACTIVITY, V2, V2_NAMES, V2_TOOLS, v2_notes, v2_words
 from app.assistant.tools.text import defuse
-from app.assistant.views import SYSTEM
+from app.assistant.views import system_text
 from app.catalog_routes import RequestRow
 from app.core.settings import Settings
 from app.feed_routes import AccountRow, Cursor, FeedCount, FeedFilters, FeedRow
-from app.graphs.stories_store import Status, StoryRow
+from app.stories.store import Status, StoryRow
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_backlog import WORLD as BACKLOG
 from tests.test_assistant_backlog import BacklogData
@@ -181,8 +182,11 @@ class V2Data(FakeData):
     async def stories(self, status: Status | None) -> list[StoryRow]:
         return [s for s in STORIES if status in (None, s.status)]
 
-    async def merged_into(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, ObjectRef]:
-        return {r: self.merged[r] for r in refs if r in self.merged}
+    async def fates(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, RequestFate]:
+        """What became of a request the PO merged (`merged`: absorbed → kept), as the changes service says."""
+        return {
+            r: RequestFate(operation="merge", into=int(self.merged[r].id)) for r in refs if r in self.merged
+        }
 
 
 def run(name: str, args: dict[str, Any], data: V2Data | None = None) -> ToolResult:
@@ -238,9 +242,6 @@ def test_every_v2_description_says_which_questions_it_answers_and_names_no_v1_to
 class Readable:
     """The two reads `get_items` adds to a fetcher's world: nothing merged, no need rows (a world of its own
     for a type `SixData` does not hold: the backlog's, the canon's, the knowledge index's)."""
-
-    async def merged_into(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, ObjectRef]:
-        return {}
 
     async def need_rows(
         self, *, feedback_ids: Collection[int] = (), request_ids: Collection[int] = ()
@@ -326,7 +327,7 @@ def test_a_list_row_keeps_one_shape_with_its_relations_as_counts_and_five_keys()
 
     assert set(row) == {"ref", "type", "label", "facts", "relations"}
     assert (row["ref"], row["type"], row["label"]) == ("REQ-11", "request", "Export Gantt PDF")
-    assert row["facts"]["rank"] == 1
+    assert (row["facts"]["position"], row["facts"]["prochain_sprint"]) == (1, True)
     assert all(len(r["refs"]) <= items_reader.MAX_RELATED for r in row["relations"].values())
 
 
@@ -365,7 +366,7 @@ def test_a_merged_key_is_read_at_its_new_key_and_says_so() -> None:
     data = V2Data(merged={ObjectRef("request", 15): ObjectRef("request", 11)})
     result = run("get_items", {"refs": ["REQ-15"]}, data)
 
-    assert result.data["redirected"] == [{"from": "REQ-15", "to": "REQ-11"}]
+    assert result.data["redirected"] == [{"from": "REQ-15", "to": "REQ-11", "comment": "fusionnée par la PO"}]
     assert result.data["items"][0]["ref"] == "REQ-11" and "note_fusion" in result.data
 
 
@@ -420,7 +421,7 @@ def test_requests_are_the_ranking_by_default_with_a_total_counted_by_code_and_th
     data = result.data
     assert (data["tri"], data["total"], data["count"]) == ("rank", 2, 2)
     assert [i["ref"] for i in data["items"]] == ["REQ-11", "REQ-12"]
-    assert data["items"][0]["facts"]["rank"] == 1
+    assert data["items"][0]["facts"]["position"] == 1
     assert any("1 demande(s)" in n for n in data["notes"])  # REQ-15, a feature not ranked
     assert any("kind=bug" in n for n in data["notes"])  # the bugs set aside, and how to read them
 
@@ -619,8 +620,8 @@ def test_the_descriptions_tell_the_docs_from_the_wiki_the_triage_and_the_period(
 
 
 def test_the_instructions_name_each_set_s_reader() -> None:
-    v1 = SYSTEM.render_system(demo_now="2026-12-04", **V1.prompt_slots)
-    v2 = SYSTEM.render_system(demo_now="2026-12-04", **V2.prompt_slots)
+    v1 = system_text(datetime(2026, 12, 4, tzinfo=UTC), V1)
+    v2 = system_text(datetime(2026, 12, 4, tzinfo=UTC), V2)
     assert "lu avec `get_object` avant toi" in v1 and "`ref` de `get_object` est toujours une clé (" in v1
     assert (
         "lu avec `get_items` avant toi" in v2
@@ -649,8 +650,9 @@ def test_the_flag_picks_v2_by_default_and_v1_stays_selectable_old_names_read_as_
         "search",
         "get_method",
         "get_activity",
+        "simulate_ranking",
         "draft_story",
-    ]
+    ]  # René v2.3: eight with writes off, ten with them on (ADR-091)
     assert ACTIVITY.spec is ACTIVITY_SPEC and ACTIVITY.run is get_activity  # P4's tool, shared by both sets
 
 
@@ -662,8 +664,8 @@ def test_the_env_names_a_set_by_its_old_name_too(monkeypatch: pytest.MonkeyPatch
 
 
 def test_each_set_has_its_name_and_its_revision() -> None:
-    """ADR-084: v1.0 the classic set; v2.0 ADR-068's six, v2.1 lane E5's, v2.2 this lane's."""
-    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v1", "v1.0"), ("v2", "v2.2")]
+    """ADR-084: v1.0 the classic set; v2.0 ADR-068's six, v2.1 lane E5's, v2.2 lane v2.2's, v2.3 ADR-091's."""
+    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v1", "v1.0"), ("v2", "v2.3")]
     assert all(s.revision.startswith(f"{s.name}.") for s in TOOLSETS.values())
     # a stored record's set (a run's stats, the bench's join): an old name read as today's, nothing rewritten
     assert [stored_toolset(v) for v in ("six", "classic", "v2", "", None, "other")] == [
@@ -706,7 +708,7 @@ def test_a_named_object_is_prefetched_with_get_items_and_becomes_the_focus_with_
     focus = asyncio.run(read_focus(chat.saver, THREAD))
     assert focus.primary == ObjectRef("request", 11)
     (card,) = focus.cards
-    assert card.label == "Export Gantt PDF" and ("rank", 1) in card.facts
+    assert card.label == "Export Gantt PDF" and ("position", 1) in card.facts
     assert chat.answers()[0]["fallback"] is False
 
 

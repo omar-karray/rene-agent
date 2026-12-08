@@ -10,6 +10,11 @@
 | `DELETE /assistant/threads/{id}/turn`       | stops the running turn                                       |
 | `GET /assistant/threads/{id}`               | what the PO saw, whether a turn runs, the last `seq`         |
 | `GET`, `PUT /assistant/threads/{id}/focus`  | the focus the chips show and edit (ADR-061)                  |
+| `GET /assistant/skills`                     | the skills the PO may start: name, title, description,       |
+|                                             | command (ADR-091)                                            |
+| `POST /assistant/threads/{id}/skill`        | `{name, target?}` starts a skill: 200 the focus; 404 unknown |
+|                                             | skill or thread, 409 while a turn runs, 422 bad target       |
+| `DELETE /assistant/threads/{id}/skill`      | leaves it (« Quitter »): 200 the focus                       |
 | `GET /assistant/threads?q=&limit=`          | the history, newest activity first (`threads.py`)            |
 | `PATCH /assistant/threads/{id} {title}`     | renames a conversation                                       |
 | `DELETE /assistant/threads/{id}`            | 204: erases its text everywhere; runs and numbers stay       |
@@ -27,8 +32,9 @@ Events carry `seq` (per thread, increasing) and `run_id` (the turn's run row); a
 for the thread (an `EventSource` then stops reconnecting). The events:
 `user{index, text, at, context}`, `status{phase: queued|thinking|tool|answering|checking, tool?, step?}`,
 `tool_call{id, name, args}`, `tool_result{id, name, summary{count, ids, links?, labels?}, ms, story_id?,
-error?}`, `token{text}` (a draft, not checked yet), `reset{reason}`, `answer{text, refs, provider, model,
-seconds, fallback, at}`, `usage{input_tokens, output_tokens, calls, context_tokens, context_window}` (after a
+proposal_id?, preview?, error?}`, `token{text}` (a draft, not checked yet), `reset{reason}`, `answer{text,
+refs, provider, model, seconds, fallback, dropped_links?, tools?, at}`, `usage{input_tokens, output_tokens,
+calls, context_tokens, context_window}` (after a
 model's answer, never after a fallback), `error{turn, detail, summary, retryable}` (a failed turn, also kept
 in the thread, ADR-081) and `done{reason: answered|stopped|failed}`.
 
@@ -48,12 +54,22 @@ from fastapi import APIRouter, Body, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
-from app.assistant.checkpoint import FocusError, read_entries, read_focus, read_thread, write_focus
+from app.assistant.checkpoint import (
+    FocusError,
+    read_entries,
+    read_focus,
+    read_thread,
+    write_focus,
+    write_skill,
+)
 from app.assistant.dependencies import Ctx, Threads, turn_context
+from app.assistant.graph.binding import SKILL_SETS
 from app.assistant.graph.state import MAX_QUESTION_CHARS, AssistantContext, PageContext
 from app.assistant.hub import AssistantHub, Event, Hub
 from app.assistant.memory.focus import MAX_WORKING_SET, Fact, Focus
-from app.assistant.refs import ObjectRef, ObjectType
+from app.assistant.refs import ObjectRef, ObjectType, RefError, parse_ref
+from app.assistant.skills.model import Skill
+from app.assistant.skills.registry import SKILLS, skill_named
 from app.assistant.threads import (
     LIST_MAX,
     Origin,
@@ -322,10 +338,31 @@ class FocusItem(FocusRef):
     facts: dict[str, Fact]
 
 
+class SkillView(BaseModel):
+    """A skill as the chat lists it (the `/` menu, the banner): never its method, only the model reads it."""
+
+    name: str
+    title: str
+    description: str
+    command: str  # « /organiser »
+    version: int
+
+
+def skill_view(skill: Skill) -> SkillView:
+    """A shipped skill as the chat shows it."""
+    return SkillView(
+        name=skill.name,
+        title=skill.title,
+        description=skill.description,
+        command=skill.command,
+        version=skill.version,
+    )
+
+
 class FocusView(BaseModel):
     primary: FocusItem | None
     working_set: list[FocusItem]
-    skill: str | None
+    skill: SkillView | None  # the skill the PO started (ADR-091); None outside one
 
 
 class FocusEdit(BaseModel):
@@ -344,7 +381,7 @@ def focus_view(focus: Focus) -> FocusView:
     return FocusView(
         primary=None if focus.primary is None else _item(focus, focus.primary),
         working_set=[_item(focus, ref) for ref in focus.working_set],
-        skill=focus.skill,
+        skill=None if (skill := skill_named(focus.skill)) is None else skill_view(skill),
     )
 
 
@@ -372,6 +409,66 @@ async def set_focus(thread_id: str, body: FocusEdit, hub: Hub, ctx: Ctx) -> Focu
     finally:
         hub.end_edit(thread_id)
     return focus_view(focus)
+
+
+# ── Skills: the PO starts them, René never does (ADR-091) ─────────────────────────────────────────
+
+
+class SkillStart(BaseModel):
+    name: str
+    target: str | None = Field(default=None, max_length=40)  # a key: « REQ-12 », « TH-3 »
+
+
+SKILL_TARGETS: tuple[ObjectType, ...] = ("request", "theme")
+
+
+@router.get("/skills")
+async def list_skills(ctx: Ctx) -> list[SkillView]:
+    """The skills the PO may start, for the composer's `/` menu: title, description, command. None on a
+    tool set the skills are not written in (`SKILL_SETS`): there a command starts nothing."""
+    if ctx.toolset.name not in SKILL_SETS:
+        return []
+    return [skill_view(s) for s in SKILLS.values()]
+
+
+async def _edit_skill(
+    thread_id: str, hub: AssistantHub, ctx: AssistantContext, name: str | None, target: ObjectRef | None
+) -> FocusView:
+    """Writes the thread's skill between turns: 404 unknown thread, 409 while a turn runs, 422 bad target."""
+    if not thread_id.startswith(CHAT_PREFIX) or not await _exists(hub, ctx, thread_id):
+        raise HTTPException(status_code=404, detail=f"unknown thread {thread_id}")
+    # No await between the running check and the mark: a message cannot start a turn while it is written.
+    if not hub.begin_edit(thread_id):
+        raise HTTPException(status_code=409, detail="a turn of this thread is running: stop it or wait")
+    try:
+        focus = await write_skill(ctx, thread_id, name, target)
+    except FocusError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    finally:
+        hub.end_edit(thread_id)
+    return focus_view(focus)
+
+
+@router.post("/threads/{thread_id}/skill")
+async def start_skill(thread_id: str, body: SkillStart, hub: Hub, ctx: Ctx) -> FocusView:
+    """Starts a skill on the thread (the chat's button; a `/organiser` message does the same in its turn):
+    its tools are bound and its method loaded from the next turn on. `target`, a request or a theme, becomes
+    the subject. 404 for a skill this API does not ship."""
+    if skill_named(body.name) is None or ctx.toolset.name not in SKILL_SETS:
+        raise HTTPException(status_code=404, detail=f"unknown skill {body.name} on this tool set")
+    target: ObjectRef | None = None
+    if body.target is not None:
+        try:
+            target = parse_ref(body.target, SKILL_TARGETS)
+        except RefError as e:
+            raise HTTPException(status_code=422, detail=str(e)) from e
+    return await _edit_skill(thread_id, hub, ctx, body.name, target)
+
+
+@router.delete("/threads/{thread_id}/skill")
+async def leave_skill(thread_id: str, hub: Hub, ctx: Ctx) -> FocusView:
+    """Leaves the thread's skill (« Quitter »): the next turn binds the set's tools again."""
+    return await _edit_skill(thread_id, hub, ctx, None, None)
 
 
 # ── History: list, rename, delete ──────────────────────────────────────────────────────────────────

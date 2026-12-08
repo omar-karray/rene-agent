@@ -20,8 +20,8 @@ from app.assistant.memory.results import data_of, turn_data
 from app.assistant.refs import SECTION_TYPES, ObjectRef, RefError, parse_ref
 from app.assistant.tools.result import figures
 from app.assistant.views import date_text, notes_text
+from app.core.text_checks import numbers_in
 from app.domain.keys import KEY_TYPES, Key
-from app.graphs.prioritize_llm import numbers_in
 
 
 def allowed_figures(state: AssistantState, demo_now: datetime, budget: ContextBudget) -> set[Decimal]:

@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from app.domain.scoring import (
+from app.prioritization.rules.scoring import (
     Candidate,
     ConfidenceRules,
     EffortEstimate,
@@ -26,7 +26,6 @@ from app.domain.scoring import (
     moscow,
     moscow_budget,
     partition_evidence,
-    prioritize,
     quadrants,
     rank,
     reach,
@@ -600,36 +599,6 @@ def test_moscow_item_larger_than_the_must_budget_falls_to_should() -> None:
     assert [d.category for d in decisions] == ["should", "wont"]  # 21 ≤ 24; then 21+13 = 34 > 30
 
 
-# ── prioritize: the whole pass ──────────────────────────────────────────────────────────────────────
-
-
-def test_prioritize_excludes_bugs_ranks_and_applies_the_capacity_rule() -> None:
-    candidates = [
-        feature("FR-small", strong_evidence("S", accounts=5), points=3),  # rice 5/3
-        Candidate(id="BUG-android", kind="bug", evidence=(ev("FB-b", kind="bug"),)),
-        feature("FR-big", strong_evidence("B", accounts=10), level="high", points=13),  # 20/13
-        feature("FR-mid", strong_evidence("M", accounts=6), points=5),  # 6/5
-    ]
-
-    p = prioritize(candidates, RULES, capacity=20, proposals={"FR-mid": "could"})
-
-    # capacity 20 → Must ≤ 12, Must+Should ≤ 16, all ≤ 20
-    assert [(i.rank, i.score.candidate_id, i.moscow.category) for i in p.items] == [
-        (1, "FR-small", "must"),  # 3 ≤ 12
-        (2, "FR-big", "should"),  # Must 16 > 12; Must+Should 16 ≤ 16
-        (3, "FR-mid", "wont"),  # proposed Could, but 21 > 20
-    ]
-    assert [(x.candidate_id, x.reason) for x in p.excluded] == [("BUG-android", "bug_triage")]
-    assert p.capacity == 20
-    assert {i.score.candidate_id: i.quadrant for i in p.items}["FR-big"] == "big_bet"
-
-
-def test_prioritize_with_nothing_to_score() -> None:
-    p = prioritize([], RULES, capacity=40)
-
-    assert (p.items, p.excluded) == ((), ())
-
-
 # ── Planted traps on the real gold labels (docs/DATASET.md §4) ──────────────────────────────────────
 
 
@@ -701,24 +670,14 @@ def test_trap_injection_never_changes_the_score_of_the_feature_it_asks_for() -> 
 
 
 def test_trap_android_bug_cluster_never_enters_rice() -> None:
+    """Bug reports attached to a feature score nothing (the bug request itself is the plan's « Bugs » lane,
+    `rules/plan.py`, never RICE)."""
     bugs = _labels("android_push")
-    gantt = feature("gantt_pdf", _labels("gantt_pdf"), level="high", points=8)
+    gantt = score_feature(feature("gantt_pdf", _labels("gantt_pdf"), level="high", points=8), RULES)
+    mixed = score_feature(feature("mixed", bugs, points=3), RULES)
 
-    p = prioritize(
-        [Candidate(id="android_push", kind="bug", evidence=bugs), gantt, feature("mixed", bugs, points=3)],
-        RULES,
-        capacity=40,
-    )
-
-    assert [x.candidate_id for x in p.excluded] == ["android_push"]
-    mixed = next(i.score for i in p.items if i.score.candidate_id == "mixed")
-    assert mixed.rice == 0  # bug feedback attached to a feature is excluded as evidence too
+    assert mixed.rice == 0  # bug feedback attached to a feature is excluded as evidence
     assert {x.reason for x in mixed.excluded} == {"bug"}
-    top = p.items[0].score
+    top = rank([mixed, gantt])[0]
     assert top.candidate_id == "gantt_pdf"
     assert (top.reach.value, top.confidence.level) == (14, "high")  # 14 accounts, 40 items, 4 channels
-
-
-def test_prioritize_refuses_duplicate_candidates() -> None:
-    with pytest.raises(ValueError, match="duplicate candidate id FR-1"):
-        prioritize([feature("FR-1", ()), feature("FR-1", ())], RULES, capacity=40)

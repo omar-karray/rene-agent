@@ -14,6 +14,7 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, ValidationError
 
 from app.core.llm import LLMRouter, LLMUnavailable
+from app.core.model_io import render_modules
 from app.graphs.analyze_extract import (
     CallReport,
     Extraction,
@@ -21,7 +22,6 @@ from app.graphs.analyze_extract import (
     batch_schema,
     extract_insights,
     messages_for,
-    render_modules,
     system_prompt,
 )
 from app.seed.world import Module, load_world

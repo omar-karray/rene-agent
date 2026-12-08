@@ -195,13 +195,14 @@ REQUEST_VIEW = {
     "kind": "feature",
     "description": "Un long texte " * 40,
     "evidence_count": 7,
-    "priority": {"state": "ranked", "rank": 1, "rice": 4.2, "moscow": {"category": "must"}},
+    "priority": {"state": "ranked", "position": 1, "rice": 4.2, "moscow": {"category": "must"}},
 }
 
 
 def test_a_card_holds_a_label_and_two_or_three_facts() -> None:
     card = card_of(REQ11, REQUEST_VIEW)
-    assert card == Card(REQ11, "Exporter le Gantt en PDF", (("kind", "feature"), ("rank", 1), ("rice", 4.2)))
+    facts = (("kind", "feature"), ("position", 1), ("rice", 4.2))
+    assert card == Card(REQ11, "Exporter le Gantt en PDF", facts)
 
 
 def test_a_feedback_card_never_carries_the_customer_s_words() -> None:
@@ -272,7 +273,8 @@ def test_the_block_shows_the_subject_s_card_the_working_set_and_what_code_resolv
     text, cut = render_focus(focus, follow, limit=400)
     assert cut == 0
     assert (
-        f"sujet : {REQ11} (demande) « Exporter le Gantt en PDF » · kind feature · rank 1 · rice 4.2" in text
+        f"sujet : {REQ11} (demande) « Exporter le Gantt en PDF » · kind feature · position 1 · rice 4.2"
+        in text
     )
     assert f"{FB101} (retour) « Atelier Kaori »" in text
     assert f"« celle-ci » → {REQ11}" in text

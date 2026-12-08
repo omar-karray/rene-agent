@@ -5,6 +5,9 @@ PO would get in the chat, with its events, its run row, its model calls and its 
 Asked alone, a question opens a fresh thread of origin `console`: no history leaks from one question to the
 next. Asked in a conversation (TC.17), it is the next turn of the chat's conversation thread, with its history
 and its focus, as a PO's follow-up in the app. René's history lists the bench's threads with the console's.
+
+`LiveThreads` reads one of René's threads for a set taken from it (TC.31, ADR-093): its entries from its
+checkpoint, whether this process runs a turn of it, its title in the history and its run rows. A read only.
 """
 
 from dataclasses import dataclass
@@ -18,8 +21,9 @@ from app.assistant.checkpoint import read_entries
 from app.assistant.graph.state import AssistantContext, PageContext
 from app.assistant.hub import AssistantHub
 from app.assistant.routes import Message, NewThreadBody, create_thread, start_turn
-from app.assistant.threads import ThreadStore
+from app.assistant.threads import ThreadStore, thread_runs
 from app.bench.model import ModelChoice, RunRecord, TurnEnd, TurnReason, next_turn
+from app.bench.recording import ThreadRead, ThreadRun
 from app.bench.runner import Asked, TurnRefused
 from app.core.llm import LLMRouter
 from app.db.models import Run
@@ -112,3 +116,36 @@ class LiveTurns:
 
     def stop(self, thread_id: str) -> None:
         self.hub.stop(thread_id)
+
+
+@dataclass(frozen=True)
+class LiveThreads:
+    """`recording.ThreadReader` on this process's chat: what the PO saw (the checkpoint), whether a turn of
+    the thread runs here (the hub), its title (René's history) and its runs (`stats.thread_id`, in order)."""
+
+    hub: AssistantHub
+    ctx: AssistantContext
+    threads: ThreadStore
+    sessions: async_sessionmaker[AsyncSession]
+
+    async def read(self, thread_id: str) -> ThreadRead:
+        entries = await read_entries(self.ctx.checkpointer, thread_id)
+        summary = await self.threads.get(thread_id)
+        async with self.sessions() as session:
+            rows = await session.execute(
+                select(Run.id, Run.provider, Run.model, Run.stats)
+                .where(Run.id.in_(thread_runs(thread_id)))
+                .order_by(Run.id)
+            )
+            runs = [
+                ThreadRun(id=i, provider=provider, model=model, stats=stats or {})
+                for i, provider, model, stats in rows.tuples()
+            ]
+        return ThreadRead(
+            thread_id=thread_id,
+            entries=entries,
+            known=self.hub.known(thread_id) or summary is not None,
+            running=self.hub.running(thread_id),
+            title=summary.title if summary is not None else None,
+            runs=runs,
+        )

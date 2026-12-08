@@ -13,6 +13,7 @@ import asyncio
 import json
 import re
 from dataclasses import replace
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
@@ -31,7 +32,7 @@ from app.assistant.tools.readers.objects import fetch_object
 from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.tools.tool import render_result
-from app.assistant.views import ANSWER, NUDGE, SYSTEM
+from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
 from app.request_routes import RequestDetail
 from tests.activity_fakes import FakeActivityLog, event
 from tests.fakes import answer_json, tool_call
@@ -236,9 +237,9 @@ def test_a_section_read_in_an_earlier_turn_is_not_citable() -> None:
 
     first, second = chat.answers()
     assert not first["fallback"] and first["refs"] == [{"type": "wiki", "id": 172}]
-    assert second["fallback"]
-    retry = str(chat.model.seen[-1][-1].content)
-    assert "sections non rendues par un outil dans ce message : wiki:172" in retry
+    # René v2.3 (owner rule B): not cited; the link is dropped by code, its words kept, the run says so
+    assert not second["fallback"] and second["refs"] == [] and second["dropped_links"] == ["wiki:172"]
+    assert second["text"] == "Les bugs sont triés par sévérité (Import Trello : user story)."
 
 
 # ── 4. What code wrote in the screen block is citable ───────────────────────────────────────────────
@@ -315,7 +316,7 @@ def test_no_prompt_and_no_tool_spec_a_model_reads_holds_a_realistic_key() -> Non
     }
     for toolset in (V1, V2):
         read[f"assistant_nudge ({toolset.name})"] = NUDGE.render_user(lecteurs=toolset.readers())
-        system = SYSTEM.render_system(demo_now="2026-12-04", **toolset.prompt_slots)
+        system = system_text(datetime(2026, 12, 4, tzinfo=UTC), toolset)
         read[f"assistant_system ({toolset.name})"] = system + SYSTEM.render_user(**blocks)
         for tool in toolset.bound(True).values():
             spec = json.dumps([tool.spec.description, tool.spec.args.model_json_schema()], ensure_ascii=False)

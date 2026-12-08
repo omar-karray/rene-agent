@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.catalog_routes import get_now
-from app.domain.triage import TriageRules
 from app.main import app
+from app.prioritization.rules.triage import TriageRules
 from app.triage_routes import BugRow, ReportRow, get_triage_reader, get_triage_rules
 
 NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)

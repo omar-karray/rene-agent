@@ -1,5 +1,7 @@
 """The Cadenza canon is consistent (docs/DATASET.md §6) and its derived facts are computed by code."""
 
+from pathlib import Path
+
 import pytest
 
 from app.seed.world import World, check_integrity, load_world, mrr_eur, segment_of
@@ -76,3 +78,18 @@ def test_integrity_check_reports_scoring_rules_outside_d9_and_fibonacci(world: W
     errors = check_integrity(broken)
     assert any("D9" in e for e in errors)
     assert any("T-shirt M" in e for e in errors)
+
+
+def test_the_default_world_follows_the_repo_the_settings_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # TC.32: a runner the console starts in copilot-api calls `load_world()` bare; `/repo` there, not `/seed`
+    from app.core.settings import get_settings
+    from app.seed.world import default_world_dir
+
+    monkeypatch.setenv("REPO_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        assert default_world_dir() == tmp_path / "seed" / "world"
+    finally:
+        get_settings.cache_clear()

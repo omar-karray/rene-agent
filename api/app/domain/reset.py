@@ -18,8 +18,15 @@ often as needed while models and prompts are being tried. A reset puts the pipel
 
 Always kept: the feedback rows, the accounts, the run history and its model calls, the chat threads.
 
+**What the PO shaped is kept too (ADR-065)**, at either scope, unless the reset forgets her decisions (the
+dialog's checkbox, off by default): the themes and requests she shaped keep their ids, texts and needs, a
+theme its requests, a need she set aside (« Pas une demande ») stays aside, and a feedback holding a kept need
+keeps its reading. Forgetting clears those four facts first, then the reset clears everything, as before.
+Which rows that is, in SQL: `app/changes/keep.py`.
+
 Names here are what the console's dialog shows; `app/console_reset.py` maps each one to its rows. The order of
-`CLEARED_ALWAYS` is the deletion order (rows that point at others first).
+`CLEARED_ALWAYS` is the deletion order (rows that point at others first); the PO's facts, when forgotten, are
+cleared before anything else.
 """
 
 from collections.abc import Mapping
@@ -46,6 +53,9 @@ CLEARED_ALWAYS = (
 # Cleared by scope `reading` only: the needs (rows), then the columns of the feedback rows.
 READING = ("needs", "readings", "embeddings")
 KEPT_ALWAYS = ("feedback", "accounts", "runs", "model calls", "chat threads")
+# What the PO shaped (ADR-065): kept by default, its rows with it; cleared (the facts first) when the reset
+# forgets her decisions.
+PO_DECISIONS = ("PO-kept themes", "PO-kept requests", "not-a-request needs", "frozen readings")
 
 
 @dataclass(frozen=True)
@@ -54,14 +64,18 @@ class ResetPlan:
     clears: tuple[str, ...]  # in deletion order
     keeps: tuple[str, ...]
     readings: bool  # the needs, and the feedback rows' readings and vectors, are cleared
+    forget_po: bool = False  # the PO's decisions are cleared too: nothing she shaped is kept
 
 
-def plan(scope: Scope) -> ResetPlan:
-    if scope == "grouping":
-        return ResetPlan(scope, CLEARED_ALWAYS, (*KEPT_ALWAYS, *READING), readings=False)
-    if scope == "reading":
-        return ResetPlan(scope, (*CLEARED_ALWAYS, *READING), KEPT_ALWAYS, readings=True)
-    raise ValueError(f"unknown reset scope {scope!r}: expected one of {SCOPES}")
+def plan(scope: Scope, *, forget_po: bool = False) -> ResetPlan:
+    if scope not in SCOPES:
+        raise ValueError(f"unknown reset scope {scope!r}: expected one of {SCOPES}")
+    readings = scope == "reading"
+    clears = (*CLEARED_ALWAYS, *READING) if readings else CLEARED_ALWAYS
+    keeps = KEPT_ALWAYS if readings else (*KEPT_ALWAYS, *READING)
+    if forget_po:
+        return ResetPlan(scope, (*PO_DECISIONS, *clears), keeps, readings, forget_po=True)
+    return ResetPlan(scope, clears, (*PO_DECISIONS, *keeps), readings)
 
 
 class Line(BaseModel):
@@ -73,6 +87,7 @@ class ResetPreview(BaseModel):
     """The confirmation dialog's content (`GET /console/reset`): nothing is changed to build it."""
 
     scope: Scope
+    forget_po: bool
     clears: list[Line]
     keeps: list[Line]
     next_analysis: str  # what the next Analysis will cost, in plain words
@@ -88,12 +103,17 @@ def preview(chosen: ResetPlan, counts: Mapping[str, int | None], plane_error: st
         return Line(what=what, count=counts.get(what) or 0)
 
     if chosen.readings:
-        reread = counts.get("feedback") or 0
-        cost = f"The next Analysis reads all {reread} feedback again: one model call each, then groups them."
+        reread = (counts.get("feedback") or 0) - (
+            0 if chosen.forget_po else counts.get("frozen readings") or 0
+        )
+        cost = f"The next Analysis reads {reread} feedback again: one model call each, then groups them."
     else:
         cost = "The next Analysis groups the kept readings again: no reading call, only naming and writing."
+    if not chosen.forget_po:
+        cost += " What the PO shaped stays as she left it; new needs may join her requests."
     return ResetPreview(
         scope=chosen.scope,
+        forget_po=chosen.forget_po,
         clears=[line(w) for w in chosen.clears],
         keeps=[line(w) for w in chosen.keeps],
         next_analysis=cost,

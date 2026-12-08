@@ -12,9 +12,9 @@ from fastapi.testclient import TestClient
 
 from app.catalog_routes import RequestRow, ThemeRow
 from app.feed_routes import AccountRow, FeedFilters, FeedRow
-from app.graphs.stories_store import StoryRow
 from app.main import app
 from app.picker_routes import FEEDBACK_HITS, Asked, get_picker_source, read_query
+from app.stories.store import StoryRow
 
 NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
 

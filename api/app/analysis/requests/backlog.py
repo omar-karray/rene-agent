@@ -10,8 +10,8 @@ from collections.abc import Sequence
 
 from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
 from app.analysis.requests.store import SavedRequest, saved_key
+from app.core.model_io import defuse
 from app.domain.requests import SHORTLIST_FLOOR
-from app.graphs.analyze_extract import defuse
 from app.graphs.request_match import Need
 
 # The similarity under which a work item is not shown to the judge (request centroid vs work-item title).

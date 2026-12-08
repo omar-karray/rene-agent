@@ -17,7 +17,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.assistant.answers.answer import Answer, Ref
 from app.assistant.answers.check import check_answer
-from app.assistant.answers.fallback import FALLBACK
+from app.assistant.answers.fallback import CLARIFY, FALLBACK
 from app.assistant.checkpoint import read_thread
 from app.assistant.graph.agent import MAX_ROUNDS
 from app.assistant.graph.state import PAGE_LABEL, AssistantContext, Page, PageContext
@@ -259,20 +259,22 @@ def test_an_unseen_id_is_refused_once_then_the_retry_streams_after_a_reset() -> 
     assert chat.answers()[0]["text"] == "Voir [FB-101](FB-101)."
 
 
-def test_a_ref_of_the_wrong_type_is_refused_with_the_key_to_write() -> None:
+def test_a_link_to_a_ref_the_turn_never_read_is_dropped_by_code_and_its_words_kept() -> None:
+    # René v2.3 (owner rule B): 101 is a feedback the turn read, REQ-101 a request it never read. The link
+    # goes, its words stay plain, the ref goes too; the rest passes the check and the run says what went.
     chat = Chat(
         tool_call("search_feedback", query="Gantt"),
         STOP,
-        answer_json("La demande [x](REQ-101).", [("request", 101)]),  # 101 is a feedback, not a request
-        answer_json("Le retour [FB-101](FB-101).", [("feedback", 101)]),
+        answer_json("La demande [x](REQ-101), voir [FB-101](FB-101).", [("request", 101), ("feedback", 101)]),
     )
-    chat.ask("Quels retours sur le Gantt ?")
+    outcome = chat.ask("Quels retours sur le Gantt ?")
 
-    fed_back = str(chat.model.seen[-1][-1].content)
-    assert (
-        "REQ-101 n'est pas dans les données : le n° 101 rendu est un retour, écris [..](FB-101)" in fed_back
-    )
-    assert chat.answers()[0]["refs"] == [{"type": "feedback", "id": 101}]
+    (answer,) = chat.answers()
+    assert answer["fallback"] is False and "reset" not in chat.kinds()  # no retry spent on it
+    assert answer["text"] == "La demande x, voir [FB-101](FB-101)."
+    assert answer["refs"] == [{"type": "feedback", "id": 101}]
+    assert answer["dropped_links"] == ["REQ-101"]
+    assert chat.runs.runs[outcome.run_id]["stats"]["dropped_links"] == ["REQ-101"]
 
 
 def test_an_old_form_link_in_an_answer_still_cites_its_object() -> None:
@@ -291,9 +293,11 @@ def test_an_invented_figure_twice_gives_the_code_written_answer() -> None:
     outcome = chat.ask("Quels retours sur le Gantt ?")
 
     (answer,) = chat.answers()
-    assert answer["fallback"] is True and answer["text"].startswith(FALLBACK)
-    assert "search_feedback : 3 résultats" in answer["text"]
-    assert answer["refs"][:2] == [{"type": "feedback", "id": 101}, {"type": "feedback", "id": 102}]
+    # René v2.3 (owner rule B): code asks what she is after, from the turn's objects; the tools' lines fold
+    assert answer["fallback"] is True and answer["text"].startswith(CLARIFY) and answer["text"].endswith("?")
+    assert "TH-1" in answer["text"] and FALLBACK not in answer["text"]
+    assert answer["tools"] == ["search_feedback : 3 résultats"]
+    assert answer["refs"] == [{"type": "theme", "id": 1}]
     assert chat.kinds().count("reset") == 2  # the check's, then the fallback's (tokens had been sent)
     assert chat.runs.runs[outcome.run_id]["stats"]["fallback"] is True
 
@@ -719,7 +723,7 @@ def test_a_named_object_is_fetched_by_code_as_a_call_and_its_result_before_the_m
     asked = next(m for m in first if isinstance(m, AIMessage) and m.tool_calls)
     answered = next(m for m in first if isinstance(m, ToolMessage))
     assert asked.tool_calls[0]["id"] == answered.tool_call_id == call["id"]
-    assert '"rank": 1' in str(answered.content) and "<donnees_outil" in str(answered.content)
+    assert '"position": 1' in str(answered.content) and "<donnees_outil" in str(answered.content)
 
     # No reminder after a prefetch: one tool turn, then the answer; no round spent.
     assert len(chat.model.seen) == 2 and "Tu n'as appelé aucun outil" not in everything_seen(chat.model)
@@ -921,19 +925,15 @@ def test_every_screen_is_named_to_the_model_including_flux() -> None:
 
 
 def test_a_selection_that_does_not_exist_is_said_so_and_not_citable() -> None:
-    chat = Chat(
-        STOP,
-        STOP,
-        answer_json("Voir [x](request:404)."),
-        answer_json("Je ne trouve pas cette demande."),
-    )
+    chat = Chat(STOP, STOP, answer_json("Voir [x](request:404)."))
     chat.ask(
         "Explique ce score",
         PageContext.model_validate({"page": "priorisation", "selection": {"type": "request", "id": 404}}),
     )
 
     assert "sélection à l'écran introuvable : demande REQ-404" in chat.screen_seen(0)
-    assert chat.answers()[0]["text"] == "Je ne trouve pas cette demande."
+    # not citable: its link is dropped by code, its words kept (owner rule B)
+    assert chat.answers()[0]["text"] == "Voir x." and chat.answers()[0]["dropped_links"] == ["REQ-404"]
 
 
 def test_a_flagged_text_and_an_author_never_reach_the_model() -> None:

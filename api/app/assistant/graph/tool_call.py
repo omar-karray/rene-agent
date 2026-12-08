@@ -13,6 +13,7 @@ from typing import cast
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import BaseModel, ValidationError
 
+from app.assistant.graph.binding import active_skill, bound_tools
 from app.assistant.graph.events import result_message, tool_chip
 from app.assistant.graph.state import WRITABLE_TYPES, AssistantState, Context
 from app.assistant.memory.budget import Level
@@ -23,8 +24,9 @@ from app.assistant.refs import REF_TYPES, ObjectRef, Refs, RefType
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.sets.toolset import ToolSet
 from app.assistant.tools.tool import Tool
+from app.assistant.tools.writes.priority import asks_to_reprioritize
 from app.assistant.tools.writes.rename import asks_to_rename
-from app.assistant.tools.writes.story import asks_for_story
+from app.assistant.tools.writes.story import NotAsked, asks_for_story
 
 
 async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
@@ -32,7 +34,8 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     ctx = runtime.context
     call = state["pending"]
     assert call is not None  # `agent` sends only a validated call here
-    tool = ctx.toolset.bound(ctx.writes)[call["name"]]
+    skill = active_skill(state, ctx.toolset)
+    tool = bound_tools(ctx.toolset, ctx.writes, skill)[call["name"]]
     args = tool.spec.args.model_validate(call["args"])
     shown_args = args.model_dump(mode="json", exclude_none=True)
     await ctx.emit({"type": "tool_call", "id": call["id"], "name": tool.name, "args": shown_args})
@@ -51,9 +54,14 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
         on_step=on_step,
         focus=focus,
         activity_from=state.get("activity_from"),
+        priority_intent=asks_to_reprioritize(state["question"]),
+        skill=None if skill is None else skill.name,
+        proposed=state.get("proposed", False),
+        confirmed_story=state.get("confirmed_draft"),
     )
     started = time.perf_counter()
     error: str | None = None
+    offered: int | None = None  # René's draft offer, recorded by code (owner rule C)
     # The same read again in this turn: a short note, not a second copy (ADR-072), since a model may re-read
     # the same objects several times at a high token cost. Its data is still in the view, whole or abridged.
     repeated = read_before(state, tool, args, ctx.toolset, ctx.budget.results)
@@ -62,6 +70,8 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     except ToolError as e:
         error = str(e)
         result = ToolResult(data={"erreur": error})
+        if isinstance(e, NotAsked):
+            offered = e.request_id
     ms = round((time.perf_counter() - started) * 1000)
     # Two guards, two questions (rule 11). The working set: was this call chosen before any customer words
     # were read (then the list it returned is René's « last list »)? A write: has nothing of this turn,
@@ -81,6 +91,8 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
         "seen": cast(dict[str, list[int]], result.refs),
         "rounds": state.get("rounds", 0) + 1,
         "drafted": state.get("drafted", False) or result.story_id is not None,
+        "proposed": state.get("proposed", False) or result.proposal_id is not None,
+        "offered_draft": offered if offered is not None else state.get("offered_draft"),
         "writable": writable if customer_read or repeated else _grown(writable, result.refs),
         "customer_read": customer_read,
         "pending": None,

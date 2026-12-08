@@ -52,7 +52,8 @@ Vector = Sequence[float]
 # and a file without the key fall back here): a theme's bug reports make a bug request of their own from two
 # distinct accounts. One account is one customer's environment, an anecdote the feature request can carry as
 # set-aside evidence; two accounts make it a defect of the product, which triage must see. Counted in accounts
-# as triage counts (`domain/triage.py`), never in messages: one account reporting six times is one account.
+# as triage counts (`prioritization/rules/triage.py`), never in messages: one account reporting six times is
+# one account.
 BUG_MIN_ACCOUNTS = 2
 
 # Kinds whose residual items may form a request: a missing capability, or an irritation with an existing one

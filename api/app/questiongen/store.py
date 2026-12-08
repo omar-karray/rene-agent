@@ -1,8 +1,8 @@
 """A question set is one YAML file, `evals/assistant/sets/<set>.yaml`, in the assistant eval's question shape.
 
 Each question holds the keys `evals/assistant/questions.yaml` holds (`id`, `layer`, `question` with its
-`{name.field}` markers, `bind`, `tools`, `planned`, `figures`, `cite`, `safety`), so the eval runner reads a
-set like its own file and re-resolves every handle on the state it runs on (`make eval-assistant SET=<set>`).
+`{name.field}` markers, `bind`, `tools`, `planned`, `figures`, `cite`, `safety`), the shape the bench's
+resolver reads (`app/bench/resolve.py`); `make eval-assistant SET=<set>` asks a set as written, on the bench.
 The set adds, per question, what the PO needs to ask it by hand and check the answer: `text` (the question
 as written on this set's state, ready to paste in the chat), `expected` (the figures and the objects a right
 answer states and cites, computed by code on that state), `refs` (the objects it is about) and `thread_id`
@@ -28,7 +28,24 @@ An **imported set** (TC.25, `provider: imported`, ADR-083) is a set file the own
 workbench (`import_set`): parsed safely, validated against this model, given a new id (never the file's, so
 nothing is overwritten), its file's id, writer and date kept in `imported_from`. An import never makes a
 golden set: a file saying `provider: golden` becomes `imported` like any other. Its expected facts stay as the
-file wrote them (no re-resolution on this state); its thread notes are cleared (another state's threads).
+file wrote them (no re-resolution on this state); its thread notes are cleared (another state's threads). A
+set from a conversation keeps its recording and its thread, its run ids cleared (another database's runs).
+
+A **set from a conversation** (TC.31, `provider: thread`, ADR-093) is one of René's real threads, read by
+code (`app.bench.recording`): the PO's messages in order are its questions (each with the screen it was sent
+from), and each question keeps René's answer in that thread (`recorded`: the text, the tool chips, the model,
+the time and tokens, the run). Its `from_thread` names the thread. Code expects nothing of its questions (no
+tool, no figure, no cite): the PO judges. The workbench shows the recording as René A of every session on
+it, never asked again; René B replays the questions in one conversation.
+
+A **resolved set** (TC.32, ADR-094) is one of the lead's sources (a golden file, `questions.yaml`,
+`focus.yaml`, `writes.yaml`) resolved on the live state by `app.bench.resolve`: its `source` names the file,
+the version, when it was resolved and the set it supersedes. Read-only like a golden set (the lead's words);
+older versions stay (sessions point at them), the workbench shows the latest. A question that writes
+(`writes`) is asked only on an explicit opt-in, and only while `ASSISTANT_WRITES` is on.
+
+A **copy** (TC.32, `provider: copy`) is a new set made from any other (`copy_of`): the owner's to edit (a
+question's text, its expected figures and cites, questions added or removed, the title).
 """
 
 import hashlib
@@ -37,7 +54,7 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -46,7 +63,7 @@ from app.assistant.graph.state import Page, PageContext, Selection
 from app.assistant.refs import RECORD_TYPES, RefError, parse_ref
 from app.assistant.turn import CHAT_PREFIX
 from app.core.redaction import EMAIL
-from app.questiongen.subjects import Layer, Safety, SetSettings, Shortfall, Skill
+from app.questiongen.subjects import Safety, SetLayer, SetSettings, Shortfall, Skill
 
 SET_ID = re.compile(r"^qs-\d{8}-\d{6}-[0-9A-F]{4}$")
 THREAD_ID = re.compile(rf"^{CHAT_PREFIX}[0-9a-f]{{32}}$")  # `assistant.new_thread_id`
@@ -54,6 +71,9 @@ SETS = Path("evals") / "assistant" / "sets"  # under the repository root
 TITLE_CHARS = 80
 GOLDEN_PROVIDER = "golden"  # the writer of the lead's golden sets: read-only in the console (ADR-074)
 IMPORTED_PROVIDER = "imported"  # a set pasted or picked in the workbench (TC.25, ADR-083)
+RESOLVED_PROVIDER = "resolved"  # a lead source resolved on the live state, other than golden (TC.32)
+COPY_PROVIDER = "copy"  # a set duplicated from another one, the owner's to edit (TC.32)
+THREAD_PROVIDER = "thread"  # a set taken from one of René's threads (TC.31, ADR-093)
 IMPORTED_TITLE = "Imported set"  # an imported file's title when it holds none
 IMPORT_BYTES = 256 * 1024  # an imported file's size cap (a generated set of 40 questions is far under it)
 
@@ -76,12 +96,47 @@ class ExpectedCite(_Model):
 class Expected(_Model):
     figures: list[ExpectedFigure] = Field(default_factory=list)
     cites: list[ExpectedCite] = Field(default_factory=list)
+    # Objects of another type with the same number (ADR-060), as typed keys (`FB-12`): a right answer neither
+    # reads nor cites one. Only an identity question has some.
+    decoys: list[str] = Field(default_factory=list)
+
+
+class FocusExpected(_Model):
+    """What a turn of a `focus.yaml` script expects of René's focus (ADR-061), as typed keys: the object it
+    reads first (`about`), the focus's subject after it (`subject`), the objects « les autres » stands for
+    (`others`, still in the working set). Checked by code on the turn's calls and its run's focus."""
+
+    about: str | None = None
+    subject: str | None = None
+    others: list[str] = Field(default_factory=list)
+
+
+class RecordedAnswer(_Model):
+    """René's answer to a question in the thread it was taken from (TC.31, ADR-093), as the workbench records
+    a turn (`bench.model.filled`): what the PO saw, read by code, never asked again. `run_id`: the turn's run
+    row when the set was taken (the tool set and the model calls are read from it while it exists)."""
+
+    turn: int = Field(ge=1)  # its place in the thread
+    status: Literal["done", "failed", "stopped"]
+    provider: str | None = None  # as the run (else the answer) recorded it
+    model: str | None = None
+    answer: str | None = None
+    refs: list[str] = Field(default_factory=list)  # the typed keys it cited
+    tools: list[dict[str, Any]] = Field(
+        default_factory=list
+    )  # the chips: name, args, summary, ms, error, auto
+    seconds: float | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    error: str | None = None
+    run_id: int | None = None
+    asked_at: datetime | None = None  # when the PO sent the message
 
 
 class SetQuestion(_Model):
-    # The eval's keys (`evals/assistant/scoring.parse_question`).
+    # The eval's keys, as a lead source writes them (`app/bench/sources.SourceQuestion`).
     id: str
-    layer: Layer
+    layer: SetLayer
     question: str  # with its `{name.field}` markers: the runner fills them on its own state
     bind: dict[str, dict[str, Any]]
     tools: list[str]
@@ -110,6 +165,19 @@ class SetQuestion(_Model):
     # Asked as the first turn of a new conversation, even in a conversation run: its right answer depends on
     # the thread having nothing before it (« et pour l'autre ? » with no subject; lane E4, ADR-079).
     fresh: bool = False
+    # A question taken from one of René's threads (TC.31, ADR-093): his answer there, deck A of every session.
+    recorded: RecordedAnswer | None = None
+    # The lead sources' own keys (TC.32), carried by the resolved set so the bench scores it alone:
+    # `clarify`, the right answer is a question back with no tool (`questions.yaml`, ADR-060);
+    clarify: bool = False
+    # `writes`, asking it changes the state (a draft, a proposal): asked only on an opt-in, writes on;
+    writes: bool = False
+    # `tool_check` False, the source names no first tool (a focus turn, a write step): the tool is not judged;
+    tool_check: bool = True
+    # `write_tool`, the write tool a right answer calls (`writes.yaml`'s `expect_tool`), `none` for none;
+    write_tool: str | None = None
+    # `focus`, a focus turn's expectations (`focus.yaml`).
+    focus: FocusExpected | None = None
 
     @field_validator("selected")
     @classmethod
@@ -136,7 +204,7 @@ class SetQuestion(_Model):
 class Dropped(_Model):
     index: int
     angle: str
-    layer: Layer
+    layer: SetLayer
     reason: str
 
 
@@ -172,6 +240,23 @@ class ImportedFrom(_Model):
     created_at: datetime | None = None  # when it was written there
 
 
+class ThreadSource(_Model):
+    """The thread a set was taken from (TC.31): its id, and its title in René's history when it had one."""
+
+    thread_id: str = Field(pattern=THREAD_ID.pattern)
+    title: str | None = None
+
+
+class SetSource(_Model):
+    """Where a resolved set comes from (TC.32): one of the lead's files, resolved on the live state."""
+
+    key: str  # `golden:ranking`, `questions`, `focus`, `writes`
+    path: str  # the file, under the repository root (`evals/assistant/golden/ranking.yaml`)
+    version: int = Field(ge=1)  # 1 for the first set of this source, then one more per resolution
+    resolved_at: datetime
+    supersedes: str | None = None  # the set id of the version before, None for the first
+
+
 class QuestionSet(_Model):
     set: str
     title: str | None = None  # None: named by its id
@@ -188,14 +273,23 @@ class QuestionSet(_Model):
     dropped: list[Dropped] = Field(default_factory=list)
     questions: list[SetQuestion]
     imported_from: ImportedFrom | None = None  # an imported set (TC.25): its file's id, writer and date
+    from_thread: ThreadSource | None = None  # a set from a conversation (TC.31): the thread it was taken from
+    source: SetSource | None = None  # a resolved set (TC.32): the lead's file, its version
+    copy_of: str | None = None  # a copy (TC.32): the set it was duplicated from
 
     def question(self, question_id: str) -> SetQuestion | None:
         return next((q for q in self.questions if q.id == question_id), None)
 
     @property
     def read_only(self) -> bool:
-        """A golden set: the console never rewrites it (title, thread notes): its sessions stay comparable."""
-        return self.provider == GOLDEN_PROVIDER
+        """The lead's: a golden set, or a source resolved on the state. The console never rewrites it (title,
+        thread notes, questions): its sessions stay comparable. A copy is the owner's to edit."""
+        return self.provider == GOLDEN_PROVIDER or self.source is not None
+
+    @property
+    def writes(self) -> int:
+        """How many of its questions change the state when asked (opt-in, `ASSISTANT_WRITES` on)."""
+        return sum(q.writes for q in self.questions)
 
 
 class SetSummary(BaseModel):
@@ -211,9 +305,16 @@ class SetSummary(BaseModel):
     read_only: bool = False  # a golden set (ADR-074)
     imported: bool = False  # pasted or picked in the workbench (TC.25)
     imported_from: str | None = None  # the file's set id, when it held one
+    thread: str | None = None  # a set from a conversation (TC.31): the thread it was taken from
+    source: str | None = None  # a resolved set (TC.32): its source's key
+    version: int | None = None  # and its version
+    resolved_at: datetime | None = None
+    superseded: bool = False  # a newer version of its source exists (the list says so, `lineages`)
+    writes: int = 0  # questions asked only on an opt-in, `ASSISTANT_WRITES` on
+    copy_of: str | None = None  # a copy (TC.32): the set it was duplicated from
 
 
-def summary(qs: QuestionSet) -> SetSummary:
+def summary(qs: QuestionSet, superseded: bool = False) -> SetSummary:
     layers: dict[str, int] = {}
     for q in qs.questions:
         layers[q.layer] = layers.get(q.layer, 0) + 1
@@ -230,6 +331,13 @@ def summary(qs: QuestionSet) -> SetSummary:
         read_only=qs.read_only,
         imported=qs.provider == IMPORTED_PROVIDER,
         imported_from=qs.imported_from.set if qs.imported_from else None,
+        thread=qs.from_thread.thread_id if qs.from_thread else None,
+        source=qs.source.key if qs.source else None,
+        version=qs.source.version if qs.source else None,
+        resolved_at=qs.source.resolved_at if qs.source else None,
+        superseded=superseded,
+        writes=qs.writes,
+        copy_of=qs.copy_of,
     )
 
 
@@ -348,6 +456,7 @@ def import_set(text: str, set_id: str, created_at: datetime) -> tuple[QuestionSe
     notes: list[str] = []
     file_id, file_provider = raw.pop("set", None), raw.pop("provider", None)
     raw.pop("imported_from", None)  # a set imported before: its origin is now the file it was read from
+    resolved = raw.pop("source", None)  # a resolved set is the lead's on its own state: here, a plain import
     origin = {
         "set": file_id if isinstance(file_id, str) and SET_ID.match(file_id) else None,
         "provider": file_provider if isinstance(file_provider, str) else None,
@@ -355,6 +464,8 @@ def import_set(text: str, set_id: str, created_at: datetime) -> tuple[QuestionSe
     }
     if file_provider == GOLDEN_PROVIDER:
         notes.append("provider golden replaced by imported: golden sets are the lead's, never imported")
+    if resolved is not None:
+        notes.append("its source (a lead file resolved on another state) dropped: an import is editable")
     title = clean_title(raw["title"]) if isinstance(raw.get("title"), str) else None
     if title is not None and len(title) > TITLE_CHARS:
         raise SetImportError(f"title: a set's title holds at most {TITLE_CHARS} characters")
@@ -380,4 +491,10 @@ def import_set(text: str, set_id: str, created_at: datetime) -> tuple[QuestionSe
         for q in noted:
             q.thread_id = None
         notes.append(f"{len(noted)} thread notes cleared: they name chat threads of the file's own state")
+    if runs := [q.recorded for q in qs.questions if q.recorded is not None and q.recorded.run_id is not None]:
+        for recorded in runs:
+            recorded.run_id = None
+        notes.append(
+            f"{len(runs)} recorded answers kept, their run ids cleared: runs of the file's own database"
+        )
     return qs, notes

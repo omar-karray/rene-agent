@@ -25,7 +25,7 @@ from app.backlog_links import BacklogIndex, LinkReader, RequestOnItem, get_link_
 from app.backlog_snapshot import PlaneItem, PlaneUnavailable, SnapshotCache, UnavailableReason, snapshot_cache
 from app.core.links import work_item_url
 from app.core.settings import Settings, get_settings
-from app.graphs.stories import EXTERNAL_SOURCE
+from app.stories.delivery.plane import EXTERNAL_SOURCE
 
 router = APIRouter(tags=["backlog"])
 

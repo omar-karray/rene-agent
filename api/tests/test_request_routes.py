@@ -1,6 +1,6 @@
-"""`GET /requests/{id}` (TU.3): a request with its theme, its backlog match, its rank or its severity and its
-stories, offline on the fakes of the screens it shares its sources with (catalog, ranking, triage, stories,
-backlog snapshot)."""
+"""`GET /requests/{id}` (TU.3): a request with its theme, its backlog match, its place in the plan or its
+severity and its stories, offline on the fakes of the screens it shares its sources with (catalog, the v2
+plan, triage, stories, backlog snapshot)."""
 
 import asyncio
 from collections.abc import Iterator
@@ -15,23 +15,30 @@ from app.backlog_snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCach
 from app.catalog_routes import get_catalog_reader, get_now
 from app.core.links import work_item_url
 from app.core.settings import get_settings
-from app.domain.triage import TriageRules
-from app.graphs.prioritize_ranking import Ranking
-from app.graphs.stories_store import Status, StoryRow
 from app.main import app
-from app.prioritize_routes import RankingSources, current_ranking, get_ranking_sources
+from app.prioritization import ranking
+from app.prioritization.context import PrioritizationContext
+from app.prioritization.graphs.runner import run_prioritization
+from app.prioritization.routes import get_prioritization_context
+from app.prioritization.rules.triage import TriageRules
+from app.prioritization.views import NotRanked
 from app.request_routes import RequestSources, build_request_detail, feature_priority, get_story_rows
+from app.stories.store import Status, StoryRow
 from app.triage_routes import get_triage_reader, get_triage_rules
 from tests import test_catalog_routes as catalog
 from tests import test_triage_routes as triage
+from tests.prioritization_fakes import MemoryJudgmentStore, MemoryRunStore
+from tests.prioritization_judging_fakes import ScriptedModel, context, need, report, request
 from tests.test_backlog_routes import item
-from tests.test_prioritize_graph import WORLD, MemoryStore, candidate
-from tests.test_prioritize_ranking import SOURCES, judged
 
 # The catalog's requests: 1 a feature of theme 1 matched to CAD-7, 2 a bug of theme 2, 3 a feature in no
-# theme; and two more the ranking cannot place: 5 has no analysed evidence, 6 was saved after the run.
+# theme; and two more the plan cannot place: 5 has no analysed evidence, 6 was saved after the run.
 CATALOG_EXTRA = [catalog.request_row(5, None, evidence_count=0), catalog.request_row(6, None)]
-LATE = candidate("fr-6", "Import Jira", [("j1", "M2", "mid", "email")])
+GANTT = request(1, "Export PDF du Gantt", [need(1, 10, "A", "enterprise"), need(2, 11, "B", "mid")])
+ANDROID = request(2, "Push Android", [], kind="bug")
+JIRA = request(3, "Import Jira", [need(3, 12, "C", "smb")])
+LATE = request(6, "Thème sombre", [need(4, 13, "D", "smb")])
+REPORTS = {2: [report(20, "A", urgency=3), report(21, "C", "enterprise", urgency=3)]}
 RULES = TriageRules(blocking_accounts=2, large_accounts=5)
 
 
@@ -75,18 +82,27 @@ class Plane:
 
 
 @pytest.fixture(scope="module")
-def sources() -> RankingSources:
-    _, scores = asyncio.run(judged(*SOURCES))  # one prioritize run on fr-1..fr-4, offline
-    return RankingSources(MemoryStore([*SOURCES, LATE]), scores, WORLD)
+def plans() -> PrioritizationContext:
+    """One v2 run on 1, 2 and 3, offline; then 6 arrives, not judged yet."""
+    ctx = context(
+        [GANTT, ANDROID, JIRA],
+        ScriptedModel(),
+        reports=REPORTS,
+        judgments=MemoryJudgmentStore(),
+        runs=MemoryRunStore(),
+    )
+    asyncio.run(run_prioritization(ctx))
+    ctx.evidence.requests.append(LATE)  # type: ignore[attr-defined]  # the in-memory store
+    return ctx
 
 
 @pytest.fixture
-def plane(sources: RankingSources) -> Iterator[Plane]:
+def plane(plans: PrioritizationContext) -> Iterator[Plane]:
     reader = catalog.FakeReader()
     reader.request_rows += CATALOG_EXTRA
     fake_plane = Plane()
     app.dependency_overrides[get_catalog_reader] = lambda: reader
-    app.dependency_overrides[get_ranking_sources] = lambda: sources
+    app.dependency_overrides[get_prioritization_context] = lambda: plans
     app.dependency_overrides[get_triage_reader] = triage.FakeReader
     app.dependency_overrides[get_triage_rules] = lambda: RULES
     app.dependency_overrides[get_now] = lambda: triage.NOW
@@ -119,46 +135,29 @@ def test_a_request_is_its_row_in_the_list_with_its_neighbours(plane: Plane) -> N
     assert body["generated_by"]["prompts"] == ["write_requests"]
 
 
-def test_a_feature_says_which_bug_reports_it_sets_aside_and_the_line_they_stayed_below(plane: Plane) -> None:
-    """TU.8: one account's bug reports inside a feature theme stay with its request, unranked; the page says
-    so with the counts and the PO's threshold (`triage.bug_request_min_accounts`)."""
-    assert get("/requests/1")["bugs_aside"] is None  # none in its evidence
-    assert get("/requests/2")["bugs_aside"] is None  # a bug request: its reports are what it is
-
-    app.dependency_overrides[get_triage_rules] = lambda: RULES.model_copy(
-        update={"bug_request_min_accounts": 3}
-    )
-    reader = catalog.FakeReader()
-    reader.request_rows[0] = catalog.request_row(
-        1, 1, status="matched", backlog_match=catalog.CAD_7, bug_reports=3, bug_accounts=1
-    )
-    app.dependency_overrides[get_catalog_reader] = lambda: reader
-
-    body = get("/requests/1")
-    assert body["bugs_aside"] == {"reports": 3, "accounts": 1, "min_accounts": 3}
-    assert (body["bug_reports"], body["bug_accounts"]) == (3, 1)
-
-
-def test_a_ranked_feature_carries_its_item_as_the_ranking_shows_it(plane: Plane) -> None:
-    ranking = get("/prioritize")
+def test_a_planned_feature_carries_its_item_as_priorisation_shows_it(plane: Plane) -> None:
+    plan = get("/prioritize")
     body = get("/requests/1")
 
     assert body["priority"]["state"] == "ranked"
-    assert body["priority"]["item"] == ranking["items"][0]  # one source: the page agrees with Priorisation
-    assert (body["priority"]["out_of"], body["priority"]["lens"]) == (3, None)
-    assert body["priority"]["item"]["rank"] == 1
+    item = next(f for f in plan["features"] if f["request_id"] == 1)
+    assert body["priority"]["item"] == item  # one source: the page agrees with Priorisation
+    assert (body["priority"]["out_of"], body["priority"]["lens"]) == (len(plan["features"]), None)
+    assert "bugs_aside" not in body  # v1's bug policy, gone with it (TV.1 W3)
 
 
-def test_a_lens_ranks_the_request_as_priorisation_does_and_an_unknown_one_is_a_422(plane: Plane) -> None:
-    lens = WORLD.strategy.lenses[0].id
-    ranked = get("/prioritize", lens=lens)["items"]
+def test_a_lens_places_the_request_as_priorisation_does_and_an_unknown_one_is_a_422(
+    plane: Plane, plans: PrioritizationContext
+) -> None:
+    lens = plans.world.strategy.lenses[0].id
+    planned = get("/prioritize", lens=lens)["features"]
     item = get("/requests/3", lens=lens)["priority"]["item"]
-    assert item == next(i for i in ranked if i["request_id"] == 3)
+    assert item == next(i for i in planned if i["request_id"] == 3)
     get("/requests/3", 422, lens="nope")
 
 
-def test_a_feature_with_no_rank_says_why(plane: Plane) -> None:
-    assert get("/requests/6")["priority"] == {"state": "unranked", "reason": "not_assessed"}
+def test_a_feature_outside_the_plan_says_why(plane: Plane) -> None:
+    assert get("/requests/6")["priority"] == {"state": "unranked", "reason": "not_judged"}
     assert get("/requests/5")["priority"] == {"state": "unranked", "reason": "no_evidence"}
 
 
@@ -185,6 +184,13 @@ def test_a_bug_carries_its_triage_and_never_a_rank(plane: Plane) -> None:
     assert (triaged["request_id"], triaged["theme_id"], triaged["severity"]) == (2, 2, "S1")
     same = ("severity", "blocking", "large", "accounts", "reports", "suspicious_excluded", "trend")
     assert {k: triaged[k] for k in same} == {k: listed[k] for k in same}  # the facts `/triage` shows
+    lane = next(b for b in get("/prioritize")["bugs"] if b["request_id"] == 2)
+    assert body["priority"]["lane"] == lane  # its row in Priorisation's « Bugs » lane
+
+
+def test_a_bug_reads_the_same_lane_under_any_lens(plane: Plane, plans: PrioritizationContext) -> None:
+    lens = plans.world.strategy.lenses[0].id
+    assert get("/requests/2", lens=lens)["priority"] == get("/requests/2")["priority"]
 
 
 # ── Its stories ─────────────────────────────────────────────────────────────────────────────────────
@@ -218,20 +224,10 @@ def test_a_request_with_no_pushed_story_never_waits_on_plane(plane: Plane) -> No
 # ── Pure ────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_a_request_the_ranking_does_not_list_has_no_evidence_to_rank() -> None:
-    empty = Ranking.model_validate(
-        {
-            "run_id": None,
-            "scored_at": None,
-            "lens": None,
-            "capacity": 20,
-            "default_capacity": 20,
-            "frameworks": {"value_effort": None, "moscow": []},
-            "items": [],
-            "excluded": [],
-            "unscored": [{"request_id": 9, "title": "t", "reason": "no_scorable_evidence"}],
-        }
-    )
+def test_a_request_the_plan_does_not_list_has_no_evidence_to_place(plans: PrioritizationContext) -> None:
+    plan = asyncio.run(ranking.plan_view(plans, None))
+    left = NotRanked(request_id=9, key="REQ-9", title="t", reason="no_scorable_evidence")
+    empty = plan.model_copy(update={"features": [], "unscored": [left]})
     assert feature_priority(empty, 9).model_dump() == {"state": "unranked", "reason": "no_scorable_evidence"}
     assert feature_priority(empty, 10).model_dump() == {"state": "unranked", "reason": "no_evidence"}
 
@@ -240,26 +236,26 @@ def test_a_request_the_ranking_does_not_list_has_no_evidence_to_rank() -> None:
 
 
 def test_the_builder_the_chat_uses_gives_the_route_s_output_exactly(
-    plane: Plane, sources: RankingSources
+    plane: Plane, plans: PrioritizationContext
 ) -> None:
     """`get_object("request:N")` reads `build_request_detail`; the route is a thin wrapper over it."""
     reader = catalog.FakeReader()
     reader.request_rows += CATALOG_EXTRA
     readers = RequestSources(
         catalog=reader,
-        ranking=partial(current_ranking, sources),
+        plan=partial(ranking.plan_view, plans),
         reports=triage.FakeReader(),
         thresholds=RULES,
         stories=FakeStories(),
         cache=SnapshotCache(plane),
         settings=get_settings(),
     )
-    lens = WORLD.strategy.lenses[0].id
+    lens = plans.world.strategy.lenses[0].id
     for request_id, with_lens in [(1, None), (2, None), (3, lens), (5, None), (6, None)]:
         built = asyncio.run(build_request_detail(readers, request_id, with_lens, triage.NOW))
         assert built is not None
         params = {"lens": with_lens} if with_lens else {}
         assert built.model_dump(mode="json") == get(f"/requests/{request_id}", **params), request_id
     assert asyncio.run(build_request_detail(readers, 404, None, triage.NOW)) is None
-    with pytest.raises(ValueError, match="unknown lens"):
+    with pytest.raises(ValueError, match="lens"):
         asyncio.run(build_request_detail(readers, 1, "nope", triage.NOW))

@@ -6,7 +6,8 @@ from typing import get_args
 
 import pytest
 
-from app.domain.estimation import (
+from app.seed.world import FIBONACCI_POINTS
+from app.stories.estimation.scale import (
     FIBONACCI,
     SPLIT_ABOVE,
     Points,
@@ -16,7 +17,6 @@ from app.domain.estimation import (
     nearest,
     split_suggested,
 )
-from app.seed.world import FIBONACCI_POINTS
 
 
 def ref(rid: str, points: int) -> Reference:

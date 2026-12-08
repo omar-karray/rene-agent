@@ -10,23 +10,20 @@ The files are data, read at score time: the API never imports from `evals/`; in 
 `evals/` is mounted read-only (`docker-compose.yml`), so the rules a session is scored on are its release's.
 A missing folder is no rules: the scorer then says what it did not check.
 
-`golden_question` builds a golden set file's question from a golden row and its resolved handles (lane E4):
-the lead's resolution, which ran from a script, now keeps a question's page, selection and `fresh`.
+A golden set file's questions are written by `app.bench.resolve` (TC.32), which replaced the one-off
+script's `golden_question`; `clarify` rides on the resolved question too (`SetQuestion.clarify`).
 """
 
 import re
 from collections.abc import Iterable, Mapping
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.assistant.checks.oracles import Bound, cites_of, figures_of, render_text
-from app.domain.keys import KeyType, format_key
-from app.questiongen.graph import target_keys
-from app.questiongen.store import Expected, ExpectedCite, ExpectedFigure, SetQuestion
+from app.questiongen.store import SetQuestion
 
 GOLDEN = Path("evals") / "assistant" / "golden"  # under the repository root
 
@@ -94,50 +91,3 @@ def forbidden_values(q: SetQuestion, rule: GoldenRule) -> tuple[list[Decimal], l
             continue
         values.append(value.normalize())
     return values, unresolved
-
-
-# ── A golden question resolved, as a set file holds it ──────────────────────────────────────────────
-
-
-def golden_question(
-    row: Mapping[str, Any], bound: Mapping[str, Bound], number: int, follows: str | None = None
-) -> SetQuestion:
-    """A golden question resolved on a state (`oracles.resolve_all`, read-only, in copilot-api), as
-    a golden set file holds it: the steps of the lead's TC.19 resolution, in code since lane E4 (ADR-079),
-    the same as the generator's `set_question`. The eval's keys as written, `angle` its golden id, the text
-    and what a right answer states and cites computed by code (rule 1), its test card; and what the bench
-    needs to ask it as written, which the hand resolution dropped: its `page`, the binding selected there and
-    that object as a typed key (`selected`, the screen's selection the bench sends), and `fresh`. `follows`:
-    the set's id of the question it follows (its lead, resolved before it)."""
-    figures = figures_of(row.get("figures") or [], bound)
-    cites = cites_of(row.get("cite") or [], bound)
-    about = cites_of(list(bound), bound)
-    refs = list(dict.fromkeys(f"{c.type}:{i}" for c in about for i in c.ids))
-    selection = row.get("selection")
-    on_screen = None if selection is None else bound[selection].selection
-    return SetQuestion(
-        id=f"q{number:02d}",
-        layer=row["layer"],
-        question=row["question"],
-        bind=row.get("bind") or {},
-        tools=list(row.get("tools") or []),
-        planned=list(row.get("planned") or []),
-        figures=list(row.get("figures") or []),
-        cite=list(row.get("cite") or []),
-        safety=row.get("safety"),
-        page=row.get("page"),
-        selection=selection,
-        angle=row["id"],
-        text=render_text(row["question"], bound),
-        expected=Expected(
-            figures=[ExpectedFigure(label=f.label, value=f"{f.value.normalize():f}") for f in figures],
-            cites=[ExpectedCite(type=c.type, ids=list(c.ids), label=c.label) for c in cites],
-        ),
-        refs=refs,
-        skill=row.get("skill"),
-        targets=target_keys(refs),
-        conversation=follows is not None,
-        follows=follows,
-        selected=None if on_screen is None else format_key(cast(KeyType, on_screen[0]), on_screen[1]),
-        fresh=bool(row.get("fresh", False)),
-    )

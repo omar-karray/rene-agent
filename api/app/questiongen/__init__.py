@@ -18,8 +18,8 @@ questions, about the objects the live state holds, with what a right answer stat
   (`{req.key}`) kept verbatim; one structured call per question, checked by code, one retry with the error
   (rule 2, `writer.py`, prompt `questiongen.md`). The PO may add an instruction that steers the wording.
 - **a set is a file** (`store.py`, `evals/assistant/sets/<set>.yaml`) in the eval's question shape: the
-  runner can ask the same questions (`make eval-assistant SET=<set>`), re-resolving each handle on its own
-  state, and the PO can note, per question, the chat thread they asked it in.
+  workbench asks it, and so does `make eval-assistant SET=<set>` (a session of the bench, TC.32); the PO can
+  note, per question, the chat thread they asked it in.
 
 It reads René's state (read-only) and calls the active model, like the chat. It writes nothing but its files.
 """

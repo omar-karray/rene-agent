@@ -4,7 +4,7 @@ per id.
 - One prompt file (`prompts/read_feedback.md`, versioned) and one schema path for every call: a call
   carries `batch_size` items as numbered `<retour_client>` blocks and answers an `InsightBatch`. With
   `batch_size=1` it is the same request with one block, so the batching decision is a measured setting, not
-  two code paths (decision and numbers: `BATCH_SIZE` below, `evals/report.md`, journal T4.1).
+  two code paths (decision and numbers: `BATCH_SIZE` below, the kept `analysis.read` runs, journal T4.1).
 - Code checks what a schema cannot (hard rule 2): one answer per block, and each `key_quote` found in its own
   text and replaced by the customer's verbatim span. A failed check spends the router's single retry, with
   the error fed back; after that the call's items stay unprocessed (`failed`) and the run goes on.
@@ -20,7 +20,6 @@ per id.
   once and keeps what is done (`stopped`): the remaining items are simply not processed yet.
 """
 
-import re
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -31,6 +30,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.model_io import defuse, render_modules
 from app.core.prompts import load_prompt
 from app.domain.insight import FeedbackInsight, ground_quote
 from app.domain.vocabulary import Channel
@@ -39,19 +39,8 @@ from app.seed.world import Module
 PROMPT = load_prompt("read_feedback")
 
 # Items per call. 1, measured against 5 on the same stratified sample on the local model (journal T4.1):
-# see the decision there and in evals/report.md. Kept a parameter so a faster provider can be re-measured.
+# see the decision there and in the kept runs. Kept a parameter so a faster provider can be re-measured.
 BATCH_SIZE = 1
-
-# Every block tag a prompt wraps untrusted text in: feedback (every graph), the need a story or a feature
-# request is drafted from (T6.1, T4.4), the candidate and the computed facts of prioritize (T5.2), the backlog
-# work items a request is matched against (T4.4: Plane text, written by anyone with access), the drafted story
-# and the critic's fixes the stories graph reviews, revises and estimates (T6.2, T6.3: model text written from
-# customer words), the documentation grounding judges needs against (ADR-059: a customer quote must not
-# forge a wiki section), and the requests a theme is named from (ADR-069).
-_DELIMITER = re.compile(
-    r"<(/?)(retour_client|besoin|candidat|faits|ticket|story|critique|documentation|section|demande)",
-    re.IGNORECASE,
-)
 
 
 class FeedbackItem(BaseModel):
@@ -120,28 +109,11 @@ class Extraction:
             raise LLMUnavailable(self.stopped)
 
 
-def defuse(text: str) -> str:
-    """A delimiter written in untrusted text has its `<` swapped for U+2039 (single angle quotation
-    mark): it reads the same to the model but cannot close the block or open another. Shared by every prompt
-    that delimits customer text (extraction, theme naming, story drafting)."""
-    return _DELIMITER.sub("\u2039\\1\\2", text)
-
-
 def render_blocks(items: Sequence[FeedbackItem]) -> str:
     return "\n\n".join(
         f'<retour_client index="{n}" canal="{item.channel}">\n{defuse(item.text)}\n</retour_client>'
         for n, item in enumerate(items, start=1)
     )
-
-
-def render_modules(modules: Sequence[Module]) -> str:
-    """What Cadenza does today: one line per module, its name then its features, as the canon words them.
-    A module the canon marks `absent` is left out (it is not something Cadenza does), and so are the known
-    limits: the list answers "does this exist?", the backlog answers "what is missing?"."""
-    lines = [f"- {m.name} : {', '.join(m.features)}." for m in modules if m.status != "absent"]
-    if not lines:
-        raise ValueError("the product catalogue has no module to describe")
-    return "\n".join(lines)
 
 
 def system_prompt(modules: Sequence[Module]) -> str:

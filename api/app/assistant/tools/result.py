@@ -27,7 +27,7 @@ from app.assistant.refs import (
     parse_ref,
 )
 from app.core.embeddings import EmbeddingError, EmbeddingUnavailable
-from app.graphs.prioritize_llm import numbers_in
+from app.core.text_checks import numbers_in
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +62,9 @@ class ToolResult:
     # The filters a count or a list ran with, by name (`days`, `channel`, `theme`…; ADR-076): the PO's tool
     # row shows them, so a period carried over from the turn before is seen. None: no filters.
     filters: dict[str, Any] | None = None
+    # A priority proposal's what-if, computed by code when proposed (`PreviewView` as JSON: the cut line
+    # before and after, the features that move): the chat's card shows it under the proposal (TV.1).
+    preview: dict[str, Any] | None = None
 
     def figures(self) -> set[Decimal]:
         """The numbers this result lets an answer write (`figures`)."""

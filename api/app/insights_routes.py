@@ -20,9 +20,9 @@ from pydantic import BaseModel
 from app.catalog_routes import Now, ThemeView, build_themes
 from app.catalog_routes import Reader as CatalogReader
 from app.catalog_routes import Rules as ScoringRulesDep
-from app.domain.triage import Severity
 from app.domain.vocabulary import Channel
 from app.feedback_routes import Reader as FeedbackReader
+from app.prioritization.rules.triage import Severity
 from app.triage_routes import Reader as TriageReader
 from app.triage_routes import Rules as TriageRulesDep
 from app.triage_routes import TriageView, build_triage

@@ -123,6 +123,13 @@ def get_knowledge_runner() -> GraphRunner:
     return GraphRunner("knowledge")
 
 
+@lru_cache
+def get_batch_runner() -> GraphRunner:
+    """A batch of story drafts (`POST /stories/batch`, TV.1 S3): minutes of model calls on the requests a
+    reset would clear, so the reset waits for it."""
+    return GraphRunner("draft_stories")
+
+
 def busy_graph(runners: Iterable[GraphRunner]) -> str | None:
     """The graph of the first runner with a run going on, or None when all are idle."""
     return next((r.graph for r in runners if r.busy), None)
@@ -137,4 +144,5 @@ def pipeline_runners() -> tuple[GraphRunner, ...]:
         get_reset_runner(),
         get_analysis_runner(),
         get_prioritize_runner(),
+        get_batch_runner(),
     )

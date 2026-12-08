@@ -24,12 +24,33 @@
 - `GET /console/bench/sessions/{id}/score`: code's verdict on each question's latest answer per chat, with the
   reasons, and the totals per chat and per layer (`score.py`, TC.19, ADR-074); computed on read, no model
   call.
-- `GET /console/bench/compare?before=<id>&after=<id>`: two sessions of one set, question by question, gains
-  and drops marked (`score.compare`); 422 when the sessions are on different sets.
+- `GET /console/bench/compare?before=<id>&after=<id>`: two sessions, question by question, gains and drops
+  marked (`score.compare`): of one set, or of two versions of one lead source (TC.32), its questions then
+  matched by their source id (`angle`); 422 for sessions on unrelated sets.
+- `POST /console/bench/launch {set_id, chats, mode?, limit?, repeat?, writes?, label?}` → 201: the bench's
+  launch with control (TC.32): `repeat` new sessions on the set (one per pass, each scored on its own, two
+  compared), each asking the set's first `limit` questions in each chat given. What `make eval-assistant`
+  calls (`cli.py`), so a run from the terminal is a session here.
+- `GET /console/bench/history?set_id=`: the sessions of the set and of every other version of its source,
+  newest first, each with its set, version, models, prompt versions (rule 6) and code's totals per chat.
+- `POST /console/bench/thread-sets {thread_id}` → 201: one of René's threads as a question set (TC.31,
+  ADR-093, `recording.py`): the PO's messages in order, René's recorded answers, provider `thread`; no model
+  call. 404 for an unknown thread, 409 while a turn of it runs, 422 for a thread with no message of the PO or
+  an id that is not a thread's.
+
+**A session on a thread set** (TC.31) opens with René A's answers already written: the recording, a turn
+each of the source thread, never asked again (`ask` and `ask-all` refuse René A, 409); René B replays the
+questions in one conversation (`alone` is refused, 422), and « New conversation » starts one for René B
+only.
+
+**A question that writes** (`writes`: a draft, a proposal; TC.32) is asked only while `ASSISTANT_WRITES` is
+on: one by hand (`ask`), or every one with the launch's opt-in (`writes: true`); otherwise « launch all »
+skips them and says how many (`skipped`), and a set of nothing else is refused (409) with why.
 
 The turns run in this API process (`runner.py`): a closed tab never stops a « launch all ».
 """
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -62,22 +83,46 @@ from app.bench.model import (
     text_to_send,
     threads_of,
 )
+from app.bench.recording import (
+    RECORDED_SLOT,
+    ThreadReader,
+    is_recording,
+    kept_answers,
+    refusal,
+    thread_set,
+    valid_thread_id,
+)
 from app.bench.report import as_markdown, build
+from app.bench.resolve import Lineages, lineages
 from app.bench.runner import BenchRunner, Conversation, Job, Ports, Turns, lane_of
-from app.bench.score import UNRECORDED_TOOLSET, Comparison, SessionScore, compare, score_session
+from app.bench.score import UNRECORDED_TOOLSET, Comparison, SessionScore, Tally, compare, score_session
 from app.bench.store import BenchStore, FlaggedTexts, SqlBenchStore, SqlFlaggedTexts
-from app.bench.turns import LiveTurns, RunReader, SqlRunReader
+from app.bench.turns import LiveThreads, LiveTurns, RunReader, SqlRunReader
 from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.db.models import BenchMode, BenchSlot
 from app.db.session import get_sessionmaker
 from app.llm_routes import get_llm_router
-from app.questiongen.routes import get_sets_dir
-from app.questiongen.store import Expected, QuestionSet, SetQuestion, read_set
+from app.questiongen.graph import state_read
+from app.questiongen.routes import FactsReader, get_facts_reader, get_sets_dir
+from app.questiongen.store import (
+    Expected,
+    QuestionSet,
+    SetQuestion,
+    SetSummary,
+    ThreadSource,
+    list_sets,
+    new_set_id,
+    read_set,
+    summary,
+    write_set,
+)
 
 router = APIRouter(prefix="/console/bench", tags=["console"])
 
 LABEL_CHARS = 200
+MAX_REPEAT = 10  # passes of one launch: each a session
+WRITES_OFF = "ASSISTANT_WRITES is off: René cannot write, so a question that writes cannot be asked"
 
 
 # ── Dependencies (the tests override them) ──────────────────────────────────────────────────────────
@@ -114,13 +159,20 @@ def get_bench_turns(
     return LiveTurns(hub=hub, ctx=ctx, llm=llm, threads=threads, runs=runs)
 
 
+def get_thread_reader(hub: Hub, ctx: Ctx, threads: Threads) -> ThreadReader:
+    return LiveThreads(hub=hub, ctx=ctx, threads=threads, sessions=get_sessionmaker())
+
+
 Store = Annotated[BenchStore, Depends(get_bench_store)]
 Runner = Annotated[BenchRunner, Depends(get_bench_runner)]
 DirDep = Annotated[Path, Depends(get_sets_dir)]
 LLM = Annotated[LLMRouter, Depends(get_llm_router)]
 TurnsDep = Annotated[Turns, Depends(get_bench_turns)]
 GoldenDep = Annotated[Path, Depends(get_golden_dir)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
 FlaggedDep = Annotated[FlaggedTexts, Depends(get_flagged_texts)]
+ThreadsDep = Annotated[ThreadReader, Depends(get_thread_reader)]
+FactsDep = Annotated[FactsReader, Depends(get_facts_reader)]
 
 
 # ── Reading a session ───────────────────────────────────────────────────────────────────────────────
@@ -175,11 +227,24 @@ class Progress(BaseModel):
 Conversations = dict[BenchSlot, ConversationView]
 
 
+class Recording(BaseModel):
+    """A session on a thread set (TC.31): the chat that shows the recording, and the thread it was taken
+    from."""
+
+    slot: BenchSlot
+    source: ThreadSource
+
+
 class SessionDetail(BaseModel):
     session: SessionView
     questions: list[QuestionView]
     progress: Progress
     conversations: Conversations  # each chat's current one: where a question asked in conversation goes
+    recording: Recording | None = None  # a thread set's: René A is its recording, never asked again
+
+
+def _recording(qs: QuestionSet) -> Recording | None:
+    return Recording(slot=RECORDED_SLOT, source=qs.from_thread) if qs.from_thread is not None else None
 
 
 def _current(
@@ -242,6 +307,7 @@ async def get_session(session_id: int, store: Store, runner: Runner, directory: 
         questions=[_view(q, notes.get(q.id), attempts, pending) for q in qs.questions],
         progress=Progress(queued=states.count("queued"), running=states.count("running")),
         conversations=_conversation_views(runner, session_id, answers),
+        recording=_recording(qs),
     )
 
 
@@ -257,9 +323,13 @@ class NewSession(BaseModel):
 
 @router.post("/sessions", status_code=201)
 async def create_session(body: NewSession, store: Store, directory: DirDep) -> SessionView:
-    _set(directory, body.set_id)  # 404 for a set that does not exist
+    """A new session; on a thread set, René A's answers are the recording, written at once (TC.31)."""
+    qs = _set(directory, body.set_id)  # 404 for a set that does not exist
     label = clean(body.label) or f"Session of {datetime.now(UTC):%Y-%m-%d %H:%M}"
-    return await store.create_session(body.set_id, label)
+    session = await store.create_session(body.set_id, label)
+    if await store.keep_answers(kept_answers(qs, session.id)):
+        return await _session(store, session.id)  # its answers and models counted
+    return session
 
 
 @router.delete("/sessions/{session_id}", status_code=204)
@@ -310,10 +380,34 @@ class AskOne(BaseModel):
 class AskAll(BaseModel):
     chats: dict[BenchSlot, ModelChoice] = Field(min_length=1)  # the chats switched on, each with its model
     mode: BenchMode = BenchMode.ALONE
+    limit: int | None = Field(default=None, ge=1)  # the set's first questions only (TC.32)
+    writes: bool = False  # the opt-in: the questions that write are asked too (ASSISTANT_WRITES on)
 
 
 class Queued(BaseModel):
     queued: int
+    skipped: list[str] = Field(default_factory=list)  # questions that write, left out without the opt-in
+
+
+def _asked(
+    questions: list[SetQuestion], body: AskAll, writes_on: bool
+) -> tuple[list[SetQuestion], list[str]]:
+    """The questions a launch asks, and those it skips: the first `limit`, then the ones that write only
+    with the opt-in, writes on (409 when opted in with writes off, or when nothing else is left)."""
+    chosen = questions[: body.limit] if body.limit else questions
+    writing = [q.id for q in chosen if q.writes]
+    if body.writes and writing and not writes_on:
+        raise HTTPException(status_code=409, detail=WRITES_OFF)
+    if body.writes:
+        return chosen, []
+    kept = [q for q in chosen if not q.writes]
+    if not kept:
+        raise HTTPException(
+            status_code=409,
+            detail="every question asked here writes (a draft, a proposal): opt in to writes,"
+            " with ASSISTANT_WRITES on",
+        )
+    return kept, writing
 
 
 def _context_of(q: SetQuestion) -> PageContext | None:
@@ -328,6 +422,23 @@ def _conversation_of(q: SetQuestion, current: Conversation | None) -> Conversati
     asked alone in a fresh thread, as the first turn of a new conversation (lane E4, ADR-079: « et pour
     l'autre ? » asked after four turns on a request had a subject, so it could not test that René asks)."""
     return None if q.fresh else current
+
+
+def _check_recording(qs: QuestionSet, slots: Iterable[BenchSlot], mode: BenchMode) -> None:
+    """On a thread set (TC.31): René A is the recording, never asked again; René B replays it in one
+    conversation."""
+    if not is_recording(qs):
+        return
+    if RECORDED_SLOT in slots:
+        raise HTTPException(
+            status_code=409,
+            detail=f"René {RECORDED_SLOT.upper()} is the recorded conversation: never asked again",
+        )
+    if mode != BenchMode.CONVERSATION:
+        raise HTTPException(
+            status_code=422,
+            detail="a recorded conversation is replayed in conversation mode, its turns in order",
+        )
 
 
 def _check_models(llm: LLMRouter, choices: list[ModelChoice]) -> None:
@@ -380,10 +491,21 @@ async def _jobs(
 
 @router.post("/sessions/{session_id}/ask", status_code=202)
 async def ask_one(
-    session_id: int, body: AskOne, store: Store, runner: Runner, directory: DirDep, llm: LLM, turns: TurnsDep
+    session_id: int,
+    body: AskOne,
+    store: Store,
+    runner: Runner,
+    directory: DirDep,
+    llm: LLM,
+    turns: TurnsDep,
+    settings: SettingsDep,
 ) -> Queued:
     session = await _session(store, session_id)
-    question = _question(_set(directory, session.set_id), body.question_id)
+    qs = _set(directory, session.set_id)
+    question = _question(qs, body.question_id)
+    _check_recording(qs, [body.slot], body.mode)
+    if question.writes and not settings.assistant_writes:
+        raise HTTPException(status_code=409, detail=f"{question.id} writes: {WRITES_OFF}")
     _check_models(llm, [body.model])
     if (state := runner.state((session_id, question.id, body.slot))) is not None:
         raise HTTPException(
@@ -395,20 +517,77 @@ async def ask_one(
 
 @router.post("/sessions/{session_id}/ask-all", status_code=202)
 async def ask_all(
-    session_id: int, body: AskAll, store: Store, runner: Runner, directory: DirDep, llm: LLM, turns: TurnsDep
+    session_id: int,
+    body: AskAll,
+    store: Store,
+    runner: Runner,
+    directory: DirDep,
+    llm: LLM,
+    turns: TurnsDep,
+    settings: SettingsDep,
 ) -> Queued:
     session = await _session(store, session_id)
     qs = _set(directory, session.set_id)
+    _check_recording(qs, body.chats, body.mode)
+    asked, skipped = _asked(qs.questions, body, settings.assistant_writes)
     _check_models(llm, list(body.chats.values()))
-    jobs = await _jobs(store, runner, session_id, qs.questions, body.chats, body.mode)
-    return Queued(queued=runner.enqueue(jobs, Ports(store, turns)))
+    jobs = await _jobs(store, runner, session_id, asked, body.chats, body.mode)
+    return Queued(queued=runner.enqueue(jobs, Ports(store, turns)), skipped=skipped)
+
+
+class Launch(AskAll):
+    """A launch with control (TC.32): the set, the chats and their models, the mode, the first `limit`
+    questions, `repeat` passes (a session each), the writes opt-in; `label` names the sessions."""
+
+    set_id: str = Field(max_length=40)
+    repeat: int = Field(default=1, ge=1, le=MAX_REPEAT)
+    label: str | None = Field(default=None, max_length=LABEL_CHARS)
+
+
+class Launched(BaseModel):
+    sessions: list[SessionView]  # one per pass, in the order they run
+    queued: int
+    skipped: list[str]
+
+
+@router.post("/launch", status_code=201)
+async def launch(
+    body: Launch,
+    store: Store,
+    runner: Runner,
+    directory: DirDep,
+    llm: LLM,
+    turns: TurnsDep,
+    settings: SettingsDep,
+) -> Launched:
+    """`repeat` sessions on the set, each asking the chosen questions in each chat given: every check runs
+    before the first session is written, so a refused launch leaves nothing behind."""
+    qs = _set(directory, body.set_id)
+    _check_recording(qs, body.chats, body.mode)
+    asked, skipped = _asked(qs.questions, body, settings.assistant_writes)
+    _check_models(llm, list(body.chats.values()))
+    base = clean(body.label) or f"Launch of {datetime.now(UTC):%Y-%m-%d %H:%M}"
+    sessions, queued = [], 0
+    for n in range(1, body.repeat + 1):
+        label = base if body.repeat == 1 else f"{base} · pass {n}/{body.repeat}"
+        session = await store.create_session(qs.set, label)
+        await store.keep_answers(kept_answers(qs, session.id))  # a thread set's René A (TC.31)
+        jobs = await _jobs(store, runner, session.id, asked, body.chats, body.mode)
+        queued += runner.enqueue(jobs, Ports(store, turns))
+        sessions.append(await _session(store, session.id))
+    return Launched(sessions=sessions, queued=queued, skipped=skipped)
 
 
 @router.post("/sessions/{session_id}/conversations", status_code=201)
-async def new_conversations(session_id: int, store: Store, runner: Runner) -> Conversations:
-    """A new conversation in each chat: both start from the same point, so the comparison stays fair."""
-    await _session(store, session_id)
-    if not runner.new_conversations(session_id):
+async def new_conversations(
+    session_id: int, store: Store, runner: Runner, directory: DirDep
+) -> Conversations:
+    """A new conversation in each chat: both start from the same point, so the comparison stays fair. On a
+    thread set, in René B only: René A's conversation is the recording."""
+    session = await _session(store, session_id)
+    recorded = is_recording(_set(directory, session.set_id))
+    slots = [s for s in SLOTS if not (recorded and s == RECORDED_SLOT)]
+    if not runner.new_conversations(session_id, slots):
         raise HTTPException(
             status_code=409, detail="a conversation of this session has turns queued or running: stop first"
         )
@@ -511,6 +690,27 @@ async def score(
     return await _score(store, session, _set(directory, session.set_id), golden, flagged)
 
 
+def _lineages(settings: Settings, directory: Path) -> Lineages:
+    return lineages(settings.repo_dir, list_sets(directory) if directory.is_dir() else [])
+
+
+def _by_angle(score: SessionScore, qs: QuestionSet) -> SessionScore:
+    """A session's score keyed by its questions' source ids (`angle`): how two versions of a source meet."""
+    angle = {q.id: q.angle for q in qs.questions}
+    return score.model_copy(
+        update={
+            "answers": [a.model_copy(update={"question_id": angle[a.question_id]}) for a in score.answers]
+        }
+    )
+
+
+def _versions_questions(was: QuestionSet, now: QuestionSet) -> list[SetQuestion]:
+    """Both versions' questions keyed by source id, the newer's order first, then the ones it dropped."""
+    newer = [q.model_copy(update={"id": q.angle}) for q in now.questions]
+    seen = {q.id for q in newer}
+    return newer + [q.model_copy(update={"id": q.angle}) for q in was.questions if q.angle not in seen]
+
+
 @router.get("/compare")
 async def compare_sessions(
     before: Annotated[int, Query()],
@@ -519,16 +719,98 @@ async def compare_sessions(
     directory: DirDep,
     golden: GoldenDep,
     flagged: FlaggedDep,
+    settings: SettingsDep,
 ) -> Comparison:
     was, now = await _session(store, before), await _session(store, after)
-    if was.set_id != now.set_id:
+    old, new = _set(directory, was.set_id), _set(directory, now.set_id)
+    before_score = await _score(store, was, old, golden, flagged)
+    after_score = await _score(store, now, new, golden, flagged)
+    if was.set_id == now.set_id:
+        return compare(before_score, after_score, new.questions)
+    found = _lineages(settings, directory)
+    source = found.source_of(was.set_id)
+    if source is None or source != found.source_of(now.set_id):
         raise HTTPException(
             status_code=422,
-            detail=f"sessions {before} and {after} are on different sets ({was.set_id}, {now.set_id})",
+            detail=f"sessions {before} and {after} are on unrelated sets ({was.set_id}, {now.set_id}):"
+            " compare sessions of one set, or of two versions of one source",
         )
-    qs = _set(directory, was.set_id)
     return compare(
-        await _score(store, was, qs, golden, flagged),
-        await _score(store, now, qs, golden, flagged),
-        qs.questions,
-    )
+        _by_angle(before_score, old), _by_angle(after_score, new), _versions_questions(old, new)
+    ).model_copy(update={"set_id": source})
+
+
+class HistoryRow(BaseModel):
+    """A session of the set's lineage: which version it ran on, what it compared, with which prompts, and
+    code's totals per chat."""
+
+    session: SessionView
+    set_id: str
+    version: int | None  # None: a set that is no lead source's (generated, imported, a copy)
+    totals: dict[BenchSlot, Tally]
+    tool_choice: dict[BenchSlot, tuple[int, int]]
+
+
+@router.get("/history")
+async def history(
+    set_id: Annotated[str, Query(max_length=40)],
+    store: Store,
+    directory: DirDep,
+    golden: GoldenDep,
+    flagged: FlaggedDep,
+    settings: SettingsDep,
+) -> list[HistoryRow]:
+    """The sessions of the set and of every version of its source, newest first, scored by code."""
+    found = _lineages(settings, directory)
+    source = found.source_of(set_id)
+    versions = found.versions[source] if source else [_set(directory, set_id)]
+    rows = []
+    for number, qs in enumerate(versions, start=1):
+        version = (qs.source.version if qs.source else number) if source else None
+        for session in await store.sessions(qs.set):
+            scored = await _score(store, session, qs, golden, flagged)
+            rows.append(
+                HistoryRow(
+                    session=session,
+                    set_id=qs.set,
+                    version=version,
+                    totals=scored.totals,
+                    tool_choice={slot: m.tool_choice for slot, m in scored.metrics.items()},
+                )
+            )
+    return sorted(rows, key=lambda r: (r.session.created_at, r.session.id), reverse=True)
+
+
+# ── A real conversation into the workbench (TC.31) ──────────────────────────────────────────────────
+
+
+class NewThreadSet(BaseModel):
+    thread_id: str = Field(max_length=100, description="One of René's threads, as the chat's header shows it")
+
+
+class ThreadSetMade(BaseModel):
+    set: SetSummary
+    source: ThreadSource
+    notes: list[str]  # what was changed on the way (an e-mail masked, a screen unread, a run not found)
+
+
+@router.post("/thread-sets", status_code=201)
+async def make_thread_set(
+    body: NewThreadSet, threads: ThreadsDep, facts: FactsDep, directory: DirDep
+) -> ThreadSetMade:
+    """The thread read by code, written as a question set; no model call, nothing written but the set file."""
+    try:
+        thread_id = valid_thread_id(body.thread_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    read = await threads.read(thread_id)
+    if (refused := refusal(read)) is not None:  # before the state is read: a refusal costs nothing
+        raise HTTPException(status_code=refused.status, detail=refused.detail)
+    state = state_read(await facts())
+    created_at = datetime.now(UTC)
+    taken = [p.stem for p in directory.glob("qs-*.yaml")] if directory.is_dir() else []
+    seed = int(thread_id.removeprefix("chat-")[:8], 16)
+    qs, notes = thread_set(read, new_set_id(created_at, seed, taken), created_at, state)
+    write_set(directory, qs)
+    source = qs.from_thread or ThreadSource(thread_id=thread_id)
+    return ThreadSetMade(set=summary(qs), source=source, notes=notes)

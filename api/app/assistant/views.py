@@ -14,11 +14,14 @@ from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
+from app.assistant.graph.binding import SKILL_SETS, active_skill
 from app.assistant.graph.state import AssistantState
 from app.assistant.memory.budget import ContextBudget, estimate_tokens, measure
 from app.assistant.memory.focus import EMPTY
 from app.assistant.memory.history import current, earlier, message_tokens
 from app.assistant.memory.results import fit_results, turn_data
+from app.assistant.skills.model import Skill
+from app.assistant.skills.registry import NONE, active_text, catalogue
 from app.assistant.tools.sets.names import ToolSetName
 from app.assistant.tools.sets.toolset import ToolSet
 from app.assistant.tools.sets.v1 import V1
@@ -58,6 +61,18 @@ def _volatile(state: AssistantState) -> tuple[str, str, str]:
     return notes_text(state.get("notes", [])), state.get("focus_block") or EMPTY, activity
 
 
+def system_text(demo_now: datetime, toolset: ToolSet, skill: Skill | None = None) -> str:
+    """The agent's instructions: the bound set's tool names (`prompt_slots`), the skills the PO may start
+    (titles and descriptions only: progressive disclosure, ADR-091) and the method of the one she started.
+    A set the skills are not written in lists none: a command starts nothing there (`binding.SKILL_SETS`)."""
+    return SYSTEM.render_system(
+        demo_now=date_text(demo_now),
+        competences=catalogue() if toolset.name in SKILL_SETS else NONE,
+        competence_active=active_text(skill),
+        **toolset.prompt_slots,
+    )
+
+
 def tool_view(
     state: AssistantState,
     demo_now: datetime,
@@ -65,12 +80,15 @@ def tool_view(
     *,
     writes: bool = False,
     toolset: ToolSet = V1,
+    skill: Skill | None = None,
 ) -> tuple[list[BaseMessage], Report]:
     """The agent's view and its budget report. The stable part first, so the model server reuses its prompt
-    cache: the instructions, the earlier exchanges (within the history budget); then this turn: its question
-    followed by the screen and the focus, its tool calls and results (within the results budget)."""
+    cache: the instructions (with the skill the PO started, if any: it changes only when she starts or
+    leaves one), the earlier exchanges (within the history budget); then this turn: its question followed by
+    the screen and the focus, its tool calls and results (within the results budget)."""
     messages = state.get("messages", [])
-    system = SYSTEM.render_system(demo_now=date_text(demo_now), **toolset.prompt_slots)
+    system = system_text(demo_now, toolset, skill)
+    bound = toolset.bound(writes, None if skill is None else skill.tools)
     history, history_cut = earlier(messages, budget.history)
     this_turn = current(messages)
     question = str(this_turn[0].content) if this_turn else state["question"]
@@ -80,10 +98,12 @@ def tool_view(
         SYSTEM.render_user(question=question, contexte=screen, focus=focus, activite=activity)
     )
     reminded = state.get("nudged") and state.get("rounds", 0) == 0  # until a tool has run this turn
-    nudge = [HumanMessage(NUDGES[toolset.name].render_user(lecteurs=toolset.readers()))] if reminded else []
+    nudge = (
+        [HumanMessage(NUDGES[toolset.name].render_user(lecteurs=toolset.readers(bound)))] if reminded else []
+    )
     sizes = {
         "instructions": estimate_tokens(system) + sum(message_tokens(m) for m in nudge),
-        "tools": toolset.tokens(writes),
+        "tools": toolset.tokens(writes, None if skill is None else skill.tools),
         "history": sum(message_tokens(m) for m in history),
         "question": estimate_tokens(question),
         "results": sum(message_tokens(m) for m in turn),
@@ -137,6 +157,14 @@ def prompts_sent(state: AssistantState) -> dict[str, str]:
         *([ANSWER] if "answer" in calls else []),
     ]
     return {prompt.name: prompt.version for prompt in sent}
+
+
+def skill_sent(state: AssistantState, toolset: ToolSet) -> str | None:
+    """The skill whose method this turn's agent calls carried (`stats.skill`, ADR-091: « organiser v1 »),
+    beside `stats.prompts`: a skill's body is versioned like a prompt file. None outside one."""
+    calls = {report["call"] for report in state.get("budget_log", [])}
+    skill = active_skill(state, toolset)
+    return skill.ref if skill is not None and "agent" in calls else None
 
 
 def log_budget(report: Report, run_id: int) -> None:

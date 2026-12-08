@@ -24,6 +24,7 @@ from app.analysis_routes import router as analysis_router
 from app.assistant.routes import router as assistant_router
 from app.backlog_routes import router as backlog_router
 from app.bench.routes import router as bench_router
+from app.bench.set_routes import router as bench_sets_router
 from app.catalog_routes import router as catalog_router
 from app.changes_routes import router as changes_router
 from app.console_checks import router as console_checks_router
@@ -39,7 +40,9 @@ from app.console_seed import router as console_seed_router
 from app.core import brand
 from app.core.settings import Settings, get_settings
 from app.db import runs
+from app.db.checkpointer import close_shared_checkpointer
 from app.db.session import dispose_engine, get_sessionmaker
+from app.evalruns.routes import router as evalruns_router
 from app.evidence_routes import router as evidence_router
 from app.feed_routes import router as feed_router
 from app.feedback_routes import router as feedback_router
@@ -50,13 +53,12 @@ from app.insights_routes import router as insights_router
 from app.knowledge_routes import router as knowledge_router
 from app.llm_routes import router as llm_router
 from app.picker_routes import router as picker_router
-from app.prioritize_routes import router as prioritize_router
+from app.prioritization.routes import router as prioritize_router
 from app.questiongen.routes import router as questiongen_router
 from app.request_routes import router as request_router
 from app.seedgen.routes import router as seedgen_router
 from app.simulate_routes import router as simulate_router
 from app.storage_routes import router as storage_router
-from app.stories_routes import close_stories_runtime
 from app.stories_routes import router as stories_router
 from app.strategy_routes import router as strategy_router
 from app.system import router as system_router
@@ -110,7 +112,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         sweep.cancel()
     if refresh is not None and not refresh.done():
         refresh.cancel()  # still reading the state; a rebuild it started belongs to its runner
-    await close_stories_runtime()  # the stories checkpointer's pool, if a story request opened it
+    await close_shared_checkpointer()  # the graphs' checkpointer pool, if a request opened it
     await dispose_engine()  # the engine is built on first use (app/db/session.py); close its pool
 
 
@@ -138,9 +140,11 @@ app.include_router(console_outcomes_router)
 app.include_router(seedgen_router)  # the feedback generator: a dev tool, outside René (TC.7)
 app.include_router(questiongen_router)  # René's question sets: questions to evaluate the chat
 app.include_router(bench_router)  # the question workbench: a set asked to René on two models, judged (TC.15)
+app.include_router(evalruns_router)  # the step evals: launched, recorded, compared (TC.32, ADR-095)
+app.include_router(bench_sets_router)  # the bench's sets: lead sources resolved on the state, copies (TC.32)
 app.include_router(ingest_router)
 app.include_router(simulate_router)
-app.include_router(prioritize_router)
+app.include_router(prioritize_router)  # v2 (TV.1 V3): the plan, the what-if, runs, « Expliquer »
 app.include_router(stories_router)
 app.include_router(catalog_router)
 app.include_router(request_router)

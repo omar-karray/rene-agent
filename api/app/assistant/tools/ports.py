@@ -14,19 +14,21 @@ from app.analysis.views import NeedView
 from app.assistant.refs import Known, ObjectRef, RecordType
 from app.backlog_links import BacklogIndex
 from app.catalog_routes import RequestRow, ThemeView
+from app.changes.ops.base import OperationArgs
 from app.changes.service import Decision, ProposalView
 from app.domain.changes import Target
 from app.domain.method import MethodRules
 from app.domain.vocabulary import Segment
 from app.feed_routes import AccountRow, CountGroup, Cursor, FeedCount, FeedFilters, FeedRow
 from app.feedback_routes import FeedbackRow, RequestLink, ThemeLink
-from app.graphs.prioritize_ranking import Ranking
-from app.graphs.stories_store import Status, StoryRow
+from app.prioritization.overrides.model import Override
+from app.prioritization.views import PlanView, PreviewRequest, PreviewView
 from app.request_routes import RequestDetail
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import SearchHit
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSection, SectionLink
 from app.seed.world import Module
+from app.stories.store import Status, StoryRow
 from app.triage_routes import TriageView
 
 
@@ -43,8 +45,15 @@ class AssistantData(Protocol):
         """The themes as the Thèmes page lists them."""
         ...
 
-    async def ranking(self, lens: str | None) -> Ranking:
-        """The current ranking under `lens` (the default one when None). `ValueError` on an unknown lens."""
+    async def plan(self, lens: str | None) -> PlanView:
+        """The plan as the Priorisation screen reads it (`prioritization.ranking.plan_view`, TV.1): the
+        horizon, the cut line « prochain sprint », the features lane in plan order with their RICE rank, the
+        bugs lane, what is not ranked and why. `ValueError` on an unknown lens."""
+        ...
+
+    async def preview(self, request: PreviewRequest) -> PreviewView:
+        """A what-if over the plan (`prioritization.ranking.preview`): the moves hypothetical overrides would
+        make, computed by code, never saved. `ValueError` on an unknown lens or a horizon out of range."""
         ...
 
     async def triage(self) -> list[TriageView]:
@@ -94,6 +103,12 @@ class AssistantData(Protocol):
 
     async def exists(self, kind: RecordType, ref_id: int) -> bool:
         """Whether the record exists: the PO's selection is checked before the model hears of it."""
+        ...
+
+    async def related(self, ref: ObjectRef) -> frozenset[ObjectRef]:
+        """What an object is about, by code (ADR-091, owner rule A): a request's theme and the modules its
+        needs name; a theme's modules (its requests' needs'); nothing for another type. `prepare` reads the
+        screen's object beside a named one when one is about the other."""
         ...
 
     def clock(self) -> datetime:
@@ -174,10 +189,22 @@ class AssistantData(Protocol):
         """The stories, newest first, as the Stories page lists them."""
         ...
 
-    async def merged_into(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, ObjectRef]:
-        """The objects among `refs` merged into another one, and the one each now lives in. Empty while the
-        schema holds no merge (plan §6 adds `merged_into_id`)."""
+    async def fates(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, "RequestFate"]:
+        """What became of the requests among `refs` that no longer exist, read from the change log
+        (`changes.service.Changes.fate`, ADR-065): merged into another (followed to the one that holds its
+        needs now), or set aside by the PO (« Pas une demande »). A request that exists, or that the log says
+        nothing of, is absent."""
         ...
+
+
+class RequestFate(BaseModel):
+    """What became of a request that no longer exists, as the change log tells it (the web's « fusionnée dans
+    REQ-<n> » page): `merge` with the request that holds its needs now, or `delete` (« Pas une demande »)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    operation: Literal["merge", "delete"]
+    into: int | None = None  # merged: the request that holds its needs now
 
 
 class CustomerAccount(AccountRow):
@@ -278,13 +305,26 @@ class StoryDrafts(Protocol):
 
 
 class Proposals(Protocol):
-    """René's proposals to change the analysis (ADR-063), as the chat reaches them: written by code, decided
-    by the PO only. There is no « apply » here for a tool: `decide` serves the PO's typed « oui » (D2), which
-    `prepare` reads by code before any model call."""
+    """René's proposals to change the analysis (ADR-063, ADR-065), as the chat reaches them: written by code,
+    decided by the PO only. There is no « apply » here for a tool: `decide` serves the PO's typed « oui »
+    (D2), which `prepare` reads by code before any model call."""
 
     async def propose_rename(self, target: Target, title: str, thread_id: str | None) -> ProposalView:
         """Writes a waiting proposal and opens its graph (paused at its `interrupt()`). Raises
         `TargetNotFound`, `TitleRefused`."""
+        ...
+
+    async def propose(self, args: OperationArgs, thread_id: str | None) -> ProposalView:
+        """Any other operation's proposal (merge, move, delete, reprioritize), the same way: the row, then its
+        graph up to the `interrupt()`. Raises `TargetNotFound`, `OperationRefused` (with the reason)."""
+        ...
+
+    async def propose_priority(
+        self, request_id: int, override: Override, thread_id: str | None
+    ) -> ProposalView:
+        """A `reprioritize` proposal (TV.1): the request's whole override state as the PO would have it, its
+        Args `{"operation": "reprioritize", "request": <id>, "override": Override}` (V3's operation); the same
+        way as `propose`."""
         ...
 
     async def in_thread(self, thread_id: str, limit: int) -> list[ProposalView]:

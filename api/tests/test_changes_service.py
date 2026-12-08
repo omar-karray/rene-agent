@@ -191,8 +191,8 @@ def test_a_regenerated_or_deleted_target_makes_the_proposal_stale() -> None:
     async def scenario() -> None:
         regenerated = await proposed(changes)
         gone = await proposed(changes, target=TH, title="Exports")
-        memory.tables.namings[REQ] = Naming("Titre d'une nouvelle analyse")  # a rerun
-        del memory.tables.namings[TH]  # a reset
+        memory.regenerate(REQ, "Titre d'une nouvelle analyse")  # a rerun
+        memory.remove(TH)  # a reset
         assert (await changes.decide(regenerated, Decision(action="apply"))).status == "stale"
         assert (await changes.decide(gone, Decision(action="apply"))).status == "stale"
 
@@ -280,7 +280,7 @@ def test_undo_of_a_deleted_target_or_unknown_entry_is_refused() -> None:
 
     async def scenario() -> None:
         entry = await changes.rename_now(REQ, "Deuxième titre")
-        del memory.tables.namings[REQ]
+        memory.remove(REQ)
         with pytest.raises(UndoRefused) as refused:
             await changes.undo(entry.id)
         assert refused.value.reason == "target_gone"

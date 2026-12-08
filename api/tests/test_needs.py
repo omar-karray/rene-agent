@@ -12,11 +12,9 @@ One small world, read by every test below:
 from datetime import UTC, datetime, timedelta
 
 from app.analysis.requests.evidence import PlacedNeed, derived_evidence
-from app.domain import scoring
 from app.domain.needs import NeedFacts, evidence_kind, feedback_kinds, is_mixed, is_open, open_kinds
-from app.domain.triage import Report, TriageRules, triage
 from app.graphs.outcome import bug_severities
-from app.graphs.prioritize_store import EvidenceRow, candidate_of
+from app.prioritization.rules.triage import Report, TriageRules, triage
 
 NOW = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
 TRIAGE = TriageRules(blocking_accounts=1, large_accounts=5)
@@ -73,34 +71,6 @@ def test_an_evidence_row_takes_the_kind_of_the_needs_it_places_in_that_request()
 # ── Reach: one feedback, two requests, counted once in each ─────────────────────────────────────────
 
 
-def _rows(request_id: int) -> list[EvidenceRow]:
-    return [
-        EvidenceRow(
-            feedback_id=str(f),
-            account_id=ACCOUNT[f],
-            segment=SEGMENT[f],
-            channel="email",
-            kind=str(evidence_kind(FEEDBACK_KIND[f], PLACED[(r, f)])),  # as `SqlRequestCandidates` does
-            sentiment=-0.4,
-            suspicious=False,
-            text=f"retour {f}",
-            quote=f"citation {f}",
-        )
-        for r, f in EVIDENCE
-        if r == request_id
-    ]
-
-
-def test_reach_counts_the_feedback_whose_feature_need_backs_the_request_even_if_it_opens_with_a_bug() -> None:
-    source = candidate_of(FEATURE, "feature", "Export PDF", "", _rows(FEATURE))
-    eligible, excluded = scoring.partition_evidence(source.evidence)
-
-    assert [e.feedback_id for e in eligible] == ["1", "2"] and excluded == ()
-    assert scoring.reach(eligible).accounts == ("ACC-A", "ACC-B")
-    # read from `feedback.kind`, #1 would have been set aside as a bug report: the v1 reading
-    assert scoring.partition_evidence([e.model_copy(update={"kind": "bug"}) for e in eligible[:1]])[1]
-
-
 def test_two_needs_of_one_feedback_in_one_request_are_one_evidence_row_one_account() -> None:
     placed = [
         PlacedNeed(FEATURE, 2, position=1, quote="la seconde"),
@@ -114,12 +84,6 @@ def test_two_needs_of_one_feedback_in_one_request_are_one_evidence_row_one_accou
         (FEATURE, 2, "la première"),
         (BUG, 1, "ça plante"),
     ]
-
-
-def test_a_need_the_documentation_answers_is_not_a_request_for_reach() -> None:
-    row = _rows(BUG)[1]  # #3, its bug need `exists`
-    source = candidate_of(BUG, "feature", "t", "", [row])  # even read as a feature, it is no ask
-    assert scoring.partition_evidence(source.evidence)[1][0].reason == "not_a_request"
 
 
 # ── Triage: the bug need's feedback is a report, the answered one is not ───────────────────────────

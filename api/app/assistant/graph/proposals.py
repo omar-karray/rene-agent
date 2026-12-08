@@ -35,14 +35,31 @@ def _title(text: str) -> str:
     return defuse(capped(text, 120))
 
 
+def _what(view: ProposalView) -> str:
+    """What a proposal does, in a note's words, per operation (René v2.3: merge, move, delete, reprioritize
+    beside rename), from code's diff (`ChangeDetail`): keys and capped titles, never René's wording."""
+    target, detail = view.target, view.detail
+    subject = detail.subject.key if detail.subject is not None else target.key
+    if view.operation == "rename":
+        return (
+            f"renommer {TYPE_LABEL[target.type]} {target.id} ({target.key}) « {_title(view.before)} » en "
+            f"« {_title(view.after)} »"
+        )
+    if view.operation == "merge" and detail.destination is not None:
+        return f"fusionner la demande {subject} dans {detail.destination.key}"
+    if view.operation == "move" and detail.destination is not None:
+        return f"déplacer la demande {subject} vers le thème {detail.destination.key}"
+    if view.operation == "delete":
+        return f"marquer la demande {subject} « Pas une demande »"
+    if view.operation == "reprioritize":
+        return f"changer la priorité de {target.key} : {_title(detail.before)} → {_title(detail.after)}"
+    return f"{view.operation} sur {target.key}"
+
+
 def _proposal_note(view: ProposalView) -> str:
-    """One proposal's trusted note: what it renames, from what to what, and where it stands."""
-    target = view.target
-    note = (
-        f"proposition {view.id} : renommer {TYPE_LABEL[target.type]} {target.id} ({target.key}) "
-        f"« {_title(view.before)} » en « {_title(view.after)} » : {PROPOSAL_STATUS[view.status]}"
-    )
-    if view.applied is not None and view.applied != view.after:
+    """One proposal's trusted note: what it does and where it stands."""
+    note = f"proposition {view.id} : {_what(view)} : {PROPOSAL_STATUS[view.status]}"
+    if view.operation == "rename" and view.applied is not None and view.applied != view.after:
         note += f", avec le titre de la PO « {_title(view.applied)} »"
     return note
 

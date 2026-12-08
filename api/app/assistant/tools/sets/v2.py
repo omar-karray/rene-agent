@@ -7,7 +7,9 @@
 - `search(query, scope, …)`: one search over feedback, requests, themes, backlog, wiki and docs
   (`readers/search.py`);
 - `get_method(topic)` and `get_activity`: the v1 readers, with their own descriptions here;
-- `draft_story`, and `propose_rename` when `ASSISTANT_WRITES` is on, as in v1.
+- `simulate_ranking(changes, lens, horizon_sprints)`: a what-if over the plan, by code, never saved (TV.1,
+  `readers/simulate.py`);
+- `draft_story`, and `propose_rename` and `propose_priority` when `ASSISTANT_WRITES` is on, as in v1.
 
 **One vocabulary per set.** The v2 tools reuse v1's readers, whose notes and refusals name v1 tools
 (« trouve sa clé avec get_themes »): a model bound to v2 would call a tool it does not have. `in_v2_words`
@@ -31,6 +33,7 @@ from app.assistant.tools.readers.items import GetItemsArgs, get_items
 from app.assistant.tools.readers.lists import CountItemsArgs, ListItemsArgs, count_items, list_items
 from app.assistant.tools.readers.method import GetMethodArgs, get_method
 from app.assistant.tools.readers.search import SearchArgs, search
+from app.assistant.tools.readers.simulate import SimulateRankingArgs, simulate_ranking
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.toolset import RENE_GISTS, ToolSet
 from app.assistant.tools.tool import Tool
@@ -196,6 +199,18 @@ V2_TOOLS: dict[str, Tool] = {
         ACTIVITY,
         Tool(
             ToolSpec(
+                "simulate_ranking",
+                "Simule un changement du plan sans rien enregistrer : changes (REQ-<n> avec un autre "
+                "impact_level, effort_points ou moscow), une lentille ou un autre horizon en sprints. "
+                "Le code "
+                "rend la ligne de coupe avant et après et les seules demandes qui changent de place. Pour "
+                "« et si REQ-<n> passait en Must ? », « que changerait un horizon de 2 sprints ? ».",
+                SimulateRankingArgs,
+            ),
+            simulate_ranking,
+        ),
+        Tool(
+            ToolSpec(
                 "draft_story",
                 "Rédige la user story d'une demande (ou rend le brouillon qui attend déjà) : elle attend la "
                 "validation de la PO. Seulement si la PO demande une story dans son message, pour une "
@@ -211,8 +226,10 @@ V2_TOOLS: dict[str, Tool] = {
 
 
 # Revisions (`stats.toolset_revision`): v2.0, the six tools of ADR-068; v2.1, the adjustments of ADR-082;
-# v2.2, one object read by its key is v1's object and `detail` is gone (ADR-084).
-V2_REVISION = "v2.2"
+# v2.2, one object read by its key is v1's object and `detail` is gone (ADR-084); v2.3, the plan (TV.1:
+# position, RICE rank, cut line, « Pas cet horizon »), `simulate_ranking`, a theme's every problem, a removed
+# request's fate, `propose_priority` with writes, and the skills (ADR-091).
+V2_REVISION = "v2.3"
 V2 = ToolSet(
     "v2",
     V2_REVISION,
@@ -233,6 +250,9 @@ V2 = ToolSet(
             "`type=backlog, by_rene=true` : ce que René a poussé dans Plane ; `type=module` : les modules)"
         ),
         "count_items": "un nombre, compté par le code (une période seulement si la question en nomme une)",
+        "simulate_ranking": (
+            "« et si … ? » sur le plan : ce qu'un changement déplacerait, calculé, jamais enregistré"
+        ),
         "search": (
             "un sujet dans un corpus : `scope=feedback` les retours clients, `scope=wiki` le wiki interne "
             "de Cadenza (son produit, ses offres, ses OKR, ses modules), `scope=docs` la documentation de "

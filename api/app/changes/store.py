@@ -6,9 +6,15 @@ entry, run one after the other and the second sees the first's outcome. The uniq
 (`proposal_id`, `undoes_id`) are the last guard: a violation is `AlreadyLogged`, and the service reads what
 won.
 
-A target is a request or a theme; its naming is the generated text and the PO's own (`domain.changes.Naming`).
-`set_own` writes the PO's own and nothing else: this is the one place in the code that writes `po_title` and
-`po_label` (`tests/test_changes_guard.py` holds every other module to it).
+An operation reads the rows it changes as snapshots (`request`, `theme`, `need`: `domain.changes.RequestState`
+and its siblings) and writes through a closed vocabulary (`domain.changes.Write`): the PO's own text
+(`set_own`), the keep mark (`keep`), a request's theme, needs into a request or set aside, a request deleted
+or put back with its id, the PO's override of a request's priority (`set_priority`: a new PO `score` row,
+TV.1 V3). This is the one place in the code that writes `po_title`, `po_label` and the PO's
+four facts of ADR-065 (`po_kept_at`, `excluded_at`; `reading_frozen_at` is cleared only by
+`changes/keep.forget`): `tests/test_changes_guard.py` holds every other module to it. After the writes,
+`refresh` makes what is derived from the needs follow (G2): the requests' centroids and evidence, the themes'
+members and centroids, with the analysis stores' own functions.
 
 `record` writes an activity event in the same transaction (ADR-064): the service records `change.applied` or
 `change.undone` beside each entry, so the feed and the log never disagree.
@@ -21,16 +27,32 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.activity.log import stage
-from app.db.models import ChangeLog, ChangeProposal, ChatThread, CustomerRequest, Theme
+from app.analysis.requests.store import recenter_request, rewrite_evidence
+from app.analysis.themes.store import recenter_theme, rewrite_members
+from app.db.models import (
+    ChangeLog,
+    ChangeProposal,
+    ChatThread,
+    CustomerRequest,
+    FeedbackNeed,
+    Framework,
+    RequestKind,
+    RequestStatus,
+    Score,
+    ScoreSource,
+    Story,
+    Theme,
+)
 from app.domain.activity import NewEvent
-from app.domain.changes import Naming, Target, TargetType
+from app.domain.changes import NeedState, RequestRow, RequestState, Target, TargetType, ThemeState
 from app.domain.vocabulary import ChangeActor, ChangeOperation, ChangeVia, ProposalStatus
+from app.prioritization.overrides.model import Override
 
 
 class AlreadyLogged(RuntimeError):
@@ -84,11 +106,42 @@ class EntryRow(NewEntry):
 class ChangeTx(Protocol):
     """One transaction's reads and writes."""
 
-    async def naming(self, target: Target, *, lock: bool = False) -> Naming | None:
-        """The target's two texts; None when it does not exist (deleted by a reset)."""
+    async def request(self, request_id: int, *, lock: bool = False) -> RequestState | None:
+        """The request, its needs and its stories and PO priority (its current override); None when it does
+        not exist."""
         ...
 
+    async def theme(self, theme_id: int, *, lock: bool = False) -> ThemeState | None: ...
+
+    async def need(self, need_id: int, *, lock: bool = False) -> NeedState | None: ...
+
     async def set_own(self, target: Target, own: str | None) -> None: ...
+
+    async def keep(self, target: Target) -> None:
+        """The keep mark (`po_kept_at`), set once: a row already kept keeps its first mark."""
+        ...
+
+    async def set_theme(self, request_id: int, theme_id: int | None) -> None:
+        """A theme deleted since (by a reset) leaves the request unthemed."""
+        ...
+
+    async def set_needs(self, need_ids: Collection[int], request_id: int | None, excluded: bool) -> None: ...
+
+    async def delete_request(self, request_id: int) -> None: ...
+
+    async def insert_request(self, row: RequestRow) -> None:
+        """The row back with its id; a theme deleted since leaves it unthemed."""
+        ...
+
+    async def set_priority(self, request_id: int, override: Override) -> None:
+        """The request's override as a new PO `score` row: the latest one is the current state (an empty
+        override clears it)."""
+        ...
+
+    async def refresh(self, request_ids: Collection[int]) -> None:
+        """What is derived from the needs, after the writes: these requests' centroids and evidence (those
+        that exist), then every theme's members, and the centroids of the themes whose members changed."""
+        ...
 
     async def add_proposal(self, new: NewProposal) -> ProposalRow:
         """A `waiting` proposal. A thread with no history row (its creation failed) is stored as NULL."""
@@ -169,36 +222,201 @@ def _entry(row: ChangeLog) -> EntryRow:
 
 
 @dataclass(frozen=True)
-class _Naming:
-    """A target type's row and its two texts."""
+class _Columns:
+    """A target type's row: its id, the PO's own text, the keep mark."""
 
     table: type[CustomerRequest] | type[Theme]
     id: InstrumentedAttribute[int]
-    generated: InstrumentedAttribute[str]
     own: InstrumentedAttribute[str | None]
+    kept: InstrumentedAttribute[datetime | None]
 
 
-NAMING_COLUMNS: dict[TargetType, _Naming] = {
-    "request": _Naming(CustomerRequest, CustomerRequest.id, CustomerRequest.title, CustomerRequest.po_title),
-    "theme": _Naming(Theme, Theme.id, Theme.label, Theme.po_label),
+COLUMNS: dict[TargetType, _Columns] = {
+    "request": _Columns(
+        CustomerRequest, CustomerRequest.id, CustomerRequest.po_title, CustomerRequest.po_kept_at
+    ),
+    "theme": _Columns(Theme, Theme.id, Theme.po_label, Theme.po_kept_at),
 }
+
+
+def _existing_theme(theme_id: int | None) -> Any:
+    """The theme's id if it still exists, else NULL (a reset may have deleted it since)."""
+    return None if theme_id is None else select(Theme.id).where(Theme.id == theme_id).scalar_subquery()
 
 
 class SqlChangeTx:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+        self._themes: set[int] = set()  # themes whose requests the writes changed: `refresh` rewrites them
 
-    async def naming(self, target: Target, *, lock: bool = False) -> Naming | None:
-        columns = NAMING_COLUMNS[target.type]
-        query = select(columns.generated, columns.own).where(columns.id == target.id)
-        row = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
-        return None if row is None else Naming(generated=row[0], own=row[1])
+    async def _touch(self, request_ids: Collection[int]) -> None:
+        """The themes these requests are in now: their members change with them."""
+        if request_ids:
+            self._themes |= {
+                t
+                for t in await self._session.scalars(
+                    select(CustomerRequest.theme_id).where(CustomerRequest.id.in_(sorted(request_ids)))
+                )
+                if t is not None
+            }
+
+    async def request(self, request_id: int, *, lock: bool = False) -> RequestState | None:
+        r = CustomerRequest
+        query = select(
+            r.id,
+            r.title,
+            r.description,
+            r.theme_id,
+            r.kind,
+            r.plane_issue_id,
+            r.status,
+            r.backlog_match,
+            r.first_run_id,
+            r.po_title,
+            r.po_kept_at,
+        ).where(r.id == request_id)
+        found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
+        if found is None:
+            return None
+        needs = await self._session.scalars(
+            select(FeedbackNeed.id).where(FeedbackNeed.request_id == request_id).order_by(FeedbackNeed.id)
+        )
+        stories = await self._session.scalar(select(func.count()).where(Story.request_id == request_id))
+        latest_po = await self._session.scalar(
+            select(Score.details)
+            .where(Score.request_id == request_id, Score.source == ScoreSource.PO)
+            .order_by(Score.created_at.desc(), Score.id.desc())
+            .limit(1)
+        )
+        override = Override.model_validate(latest_po or {})
+        i, title, description, theme, kind, plane, status, match, run, own, kept = found
+        return RequestState(
+            row=RequestRow(
+                id=i,
+                title=title,
+                description=description,
+                theme_id=theme,
+                kind=str(kind),
+                plane_issue_id=plane,
+                status=str(status),
+                backlog_match=match,
+                first_run_id=run,
+                po_title=own,
+                po_kept_at=kept,
+            ),
+            need_ids=tuple(needs),
+            stories=stories or 0,
+            po_priority=not override.empty,
+            override=override,
+        )
+
+    async def theme(self, theme_id: int, *, lock: bool = False) -> ThemeState | None:
+        query = select(Theme.id, Theme.label, Theme.po_label, Theme.po_kept_at).where(Theme.id == theme_id)
+        found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
+        return (
+            None
+            if found is None
+            else ThemeState(id=found[0], label=found[1], po_label=found[2], po_kept_at=found[3])
+        )
+
+    async def need(self, need_id: int, *, lock: bool = False) -> NeedState | None:
+        n = FeedbackNeed
+        query = select(n.id, n.feedback_id, n.request_id, n.excluded_at, n.statement).where(n.id == need_id)
+        found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
+        if found is None:
+            return None
+        i, feedback, request, excluded, statement = found
+        return NeedState(
+            id=i, feedback_id=feedback, request_id=request, excluded=excluded is not None, statement=statement
+        )
 
     async def set_own(self, target: Target, own: str | None) -> None:
-        columns = NAMING_COLUMNS[target.type]
+        columns = COLUMNS[target.type]
         await self._session.execute(
             update(columns.table).where(columns.id == target.id).values({columns.own.key: own})
         )
+
+    async def keep(self, target: Target) -> None:
+        columns = COLUMNS[target.type]
+        await self._session.execute(
+            update(columns.table)
+            .where(columns.id == target.id, columns.kept.is_(None))
+            .values({columns.kept.key: func.now()})
+        )
+
+    async def set_theme(self, request_id: int, theme_id: int | None) -> None:
+        await self._touch([request_id])
+        if theme_id is not None:
+            self._themes.add(theme_id)
+        await self._session.execute(
+            update(CustomerRequest)
+            .where(CustomerRequest.id == request_id)
+            .values(theme_id=_existing_theme(theme_id))
+        )
+
+    async def set_needs(self, need_ids: Collection[int], request_id: int | None, excluded: bool) -> None:
+        if not need_ids:
+            return
+        held = select(FeedbackNeed.request_id).where(FeedbackNeed.id.in_(sorted(need_ids)))
+        await self._touch(
+            [r for r in await self._session.scalars(held) if r is not None]
+            + ([request_id] if request_id else [])
+        )
+        await self._session.execute(
+            update(FeedbackNeed)
+            .where(FeedbackNeed.id.in_(sorted(need_ids)))
+            .values(request_id=request_id, excluded_at=func.now() if excluded else None)
+        )
+
+    async def delete_request(self, request_id: int) -> None:
+        await self._touch([request_id])
+        await self._session.execute(delete(CustomerRequest).where(CustomerRequest.id == request_id))
+
+    async def insert_request(self, row: RequestRow) -> None:
+        await self._session.execute(
+            insert(CustomerRequest).values(
+                id=row.id,
+                title=row.title,
+                description=row.description,
+                theme_id=_existing_theme(row.theme_id),
+                kind=RequestKind(row.kind),
+                plane_issue_id=row.plane_issue_id,
+                status=RequestStatus(row.status),
+                backlog_match=row.backlog_match,
+                first_run_id=row.first_run_id,
+                po_title=row.po_title,
+                po_kept_at=row.po_kept_at,
+            )
+        )
+
+    async def set_priority(self, request_id: int, override: Override) -> None:
+        # The columns v1's readers show beside `details` (Effort, ceiling, note), as v1's override wrote them.
+        self._session.add(
+            Score(
+                request_id=request_id,
+                framework=Framework.RICE,
+                effort=override.effort_points,
+                moscow=override.moscow,
+                rationale=override.note,
+                source=ScoreSource.PO,
+                details=override.model_dump(mode="json"),
+            )
+        )
+        await self._session.flush()
+
+    async def refresh(self, request_ids: Collection[int]) -> None:
+        present = list(
+            await self._session.scalars(
+                select(CustomerRequest.id).where(CustomerRequest.id.in_(sorted(set(request_ids))))
+            )
+        )
+        for request_id in present:
+            await recenter_request(self._session, request_id)
+        await rewrite_evidence(self._session, present)
+        await self._touch(present)
+        changes = await rewrite_members(self._session, self._themes)
+        for theme_id in changes.themes:
+            await recenter_theme(self._session, theme_id, None)
 
     async def add_proposal(self, new: NewProposal) -> ProposalRow:
         # The thread's history row may be missing (its creation is best effort): NULL then, never a failure.

@@ -17,9 +17,9 @@ its block nor open another.
 from collections import Counter
 from collections.abc import Sequence
 
+from app.core.model_io import defuse
 from app.domain.clustering import representatives
 from app.domain.requests import Draft, KnownRequest, Voice
-from app.graphs.analyze_extract import defuse
 from app.graphs.analyze_themes import label_key
 
 MAX_NEEDS = 10  # distinct phrasings: past ten they repeat each other in other words

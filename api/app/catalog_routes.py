@@ -4,7 +4,7 @@
   per channel, sentiment sides), its trend on the demo clock (the last 14 days against the 14 before, `spike`
   when it rises sharply: `domain/trends.py`, T4.3, ADR-041) and its last 8 weeks for the sparkline (T7.1), its
   requests (`requests`: at most one per kind, the feature request first, TU.8) and up to three quotes, the
-  members closest to the theme's centroid first (as `graphs/stories_store.py` orders evidence). A member
+  members closest to the theme's centroid first (as v1's stories ordered evidence). A member
   flagged `suspicious_instruction` (signal #7, TT.2) is never quoted: it is listed apart in `flagged` with its
   whole text, line breaks kept, because its key quote is the harmless part and the PO must see what was said
   to the AI. That text is read by the PO only, never by a model, and it may carry the sender's signature; no
@@ -45,9 +45,9 @@ from app.db.models import Account, CustomerRequest, Evidence, Feedback, Feedback
 from app.db.session import get_sessionmaker
 from app.domain.changes import shown
 from app.domain.requests import matched_ref
-from app.domain.scoring import ScoringRules, sentiment_class
 from app.domain.trends import trend, weekly
 from app.need_reader import evidence_kind_sql, need_views, request_need_counts
+from app.prioritization.rules.scoring import ScoringRules, sentiment_class
 from app.provenance import GeneratedBy, RunRow, generated_by, load_runs
 from app.seed.world import load_world
 

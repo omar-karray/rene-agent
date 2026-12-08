@@ -34,7 +34,7 @@ from app.analysis.themes.model import ThemeGroup, UnthemedRequest
 from app.analysis.themes.name import Naming, name_groups
 from app.analysis.themes.store import ThemeStore
 from app.core.embeddings import Vector
-from app.graphs.prioritize_llm import CallReport
+from app.core.model_io import CallReport
 
 
 class ThemesOutput(TypedDict, total=False):

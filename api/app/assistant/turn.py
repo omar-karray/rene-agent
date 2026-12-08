@@ -24,7 +24,7 @@ from app.assistant.graph.build import CompiledAssistant, compiled, thread_config
 from app.assistant.graph.prepare import user_entry
 from app.assistant.graph.state import AssistantContext, AssistantState, PageContext
 from app.assistant.memory.focus import Focus, focus_of
-from app.assistant.views import prompts_sent
+from app.assistant.views import prompts_sent, skill_sent
 from app.core.llm import ModelProvider
 from app.graphs.calls import CallLog
 from app.graphs.recorder import StepRecorder
@@ -139,6 +139,8 @@ async def run_turn(
             context=state.get("budget_log", []),  # tokens per block, per model call (ADR-061)
             focus=focus_stats(focus_of(state)),
             prompts=prompts_sent(state),
+            skill=skill_sent(state, context.toolset),  # the skill whose method the agent read (ADR-091)
+            dropped_links=final.get("dropped_links", []),  # links to unread refs code removed (ADR-091, B)
         ),
     )
     return TurnOutcome(run_id=run_id, thread_id=thread_id, turn=turn, answer=final)

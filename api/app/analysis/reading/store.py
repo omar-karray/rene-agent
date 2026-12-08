@@ -5,7 +5,9 @@ again on purpose), only needs and feedback without a vector are embedded, and a 
 `processed_at` are written together: a re-run with nothing new reads nothing and embeds nothing.
 
 A feedback read again has its needs replaced, not added to (`position` restarts at 0): its old needs and their
-links to requests go, as a reset of the reading would do for every feedback.
+links to requests go, as a reset of the reading would do for every feedback. A feedback whose reading is the
+PO's (`changes/keep.frozen_feedback`: frozen by her, or holding a need she kept or set aside, ADR-065) is
+never read again: a run would otherwise take her request's needs away.
 """
 
 from collections.abc import Collection, Sequence
@@ -13,12 +15,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import delete, distinct, insert, select, update
+from sqlalchemy import delete, distinct, insert, not_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.reading.check import Reading
 from app.analysis.reading.embed import Texts, Vectors, need_document
 from app.analysis.reading.select import UnreadFeedback
+from app.changes.keep import frozen_feedback
 from app.core.embeddings import Vector
 from app.db.models import Feedback, FeedbackNeed
 from app.domain.vocabulary import CHANNELS, Channel
@@ -45,7 +48,7 @@ class SavedReading:
 class ReadingStore(Protocol):
     async def unread(self, ids: Collection[int] = (), *, again: bool = False) -> list[UnreadFeedback]:
         """Feedback never read (or, `again`, the given ids whatever their state), oldest first; `ids` given:
-        only those."""
+        only those. A feedback whose reading the PO froze is never returned."""
         ...
 
     async def unembedded(self) -> Texts:
@@ -115,7 +118,9 @@ class SqlReadingStore:
         self._sessions = sessions
 
     async def unread(self, ids: Collection[int] = (), *, again: bool = False) -> list[UnreadFeedback]:
-        query = select(Feedback.id, Feedback.channel, Feedback.raw_text, Feedback.source_ref)
+        query = select(Feedback.id, Feedback.channel, Feedback.raw_text, Feedback.source_ref).where(
+            not_(frozen_feedback())
+        )
         if not again:
             query = query.where(Feedback.processed_at.is_(None))
         if ids:

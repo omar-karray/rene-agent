@@ -23,9 +23,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.assistant.checks.oracles import PLACEHOLDER
 from app.core.instruction import EMAIL, URL
 from app.core.llm import Check
+from app.core.model_io import defuse
 from app.core.prompts import load_prompt
-from app.graphs.analyze_extract import defuse
-from app.graphs.prioritize_llm import invented_numbers, numbers_in
+from app.core.text_checks import invented_numbers, numbers_in
 from app.questiongen.store import TITLE_CHARS
 from app.questiongen.subjects import ANGLE_BY_KEY, Subject
 

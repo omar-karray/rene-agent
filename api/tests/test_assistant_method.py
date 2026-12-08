@@ -247,4 +247,6 @@ def test_without_a_section_an_invented_one_is_still_refused() -> None:
 
     chat.ask("Où est décrite la formule du score ?")
 
-    assert chat.answers()[0]["fallback"] is True
+    # René v2.3 (owner rule B): never cited: the link is dropped by code, its words kept
+    (answer,) = chat.answers()
+    assert answer["text"] == "Voir Le score RICE." and answer["dropped_links"] == [f"doc:{RICE_SECTION}"]

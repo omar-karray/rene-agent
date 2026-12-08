@@ -383,7 +383,9 @@ def test_a_section_the_tools_never_returned_cannot_be_cited(data: KnowledgeData)
     chat.ask("Le Gantt exporte-t-il en PDF ?")
 
     (answer,) = chat.answers()
-    assert answer["fallback"] and "wiki:4242" not in answer["text"]
+    # René v2.3 (owner rule B): the link is dropped by code before the check, its words kept
+    assert not answer["fallback"] and "wiki:4242" not in answer["text"] and answer["text"] == "Voir la FAQ."
+    assert answer["dropped_links"] == ["wiki:4242"] and answer["refs"] == []
 
 
 # ── GET /knowledge/chunks/{id} ──────────────────────────────────────────────────────────────────────

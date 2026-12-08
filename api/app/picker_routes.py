@@ -45,8 +45,8 @@ from app.db.session import get_sessionmaker
 from app.domain.keys import KeyType, parse_key, prefix
 from app.domain.vocabulary import Channel, Segment
 from app.feed_routes import AccountRow, FeedFilters, FeedRow, SqlFeedReader
-from app.graphs.stories_store import Status, StoryRow
 from app.request_routes import StoryRows, get_story_rows
+from app.stories.store import Status, StoryRow
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 

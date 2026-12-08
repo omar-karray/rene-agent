@@ -33,6 +33,7 @@ run from its opening to its close: the events its graph writes carry its id.
 
 import asyncio
 import contextlib
+from collections.abc import Collection
 from functools import lru_cache, partial
 from typing import Any
 
@@ -177,11 +178,16 @@ async def _stage_interrupted(executor: Executor, closed: list[tuple[str, int]]) 
         await stage(executor, *(interrupted_event(r, g, who.get(r, acting_user())) for g, r in told))
 
 
-async def open_runs(sessions: async_sessionmaker[AsyncSession]) -> list[str]:
+async def open_runs(
+    sessions: async_sessionmaker[AsyncSession], graphs: Collection[str] | None = None
+) -> list[str]:
     """Runs going on, whichever process or host runs them, as « analyze #12 »: what a command that rewrites
-    derived data refuses to run beside. Dead runs are closed on the way (`close_dead_runs`)."""
+    derived data refuses to run beside; `graphs` keeps the runs of those graphs only (a story batch waits for
+    the runs that use the model). Dead runs are closed on the way (`close_dead_runs`)."""
     await close_dead_runs(sessions)
     query = select(Run.graph, Run.id).where(Run.finished_at.is_(None), LIVE).order_by(Run.id)
+    if graphs is not None:
+        query = query.where(Run.graph.in_(graphs))
     async with sessions() as session:
         return [f"{graph} #{run_id}" for graph, run_id in (await session.execute(query)).all()]
 

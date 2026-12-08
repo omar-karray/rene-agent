@@ -73,7 +73,7 @@ class Focus:
 
     primary: ObjectRef | None = None
     working_set: tuple[ObjectRef, ...] = ()
-    skill: str | None = None  # the active skill: reserved for skills, None today
+    skill: str | None = None  # the skill the PO started (`skills/`, ADR-091): set by code, never the model
     cards: tuple[Card, ...] = ()
 
     def refs(self) -> tuple[ObjectRef, ...]:
@@ -264,8 +264,8 @@ _LABEL_KEYS = ("label", "titre", "nom")
 _FACTS: dict[ObjectType, tuple[tuple[str, str], ...]] = {
     "request": (
         ("kind", "kind"),
-        ("rank", "priority.rank"),
-        ("rank", "rank"),
+        ("position", "priority.position"),  # the place in the plan (René v2.3, V3's `PlanView`)
+        ("position", "position"),
         ("rice", "priority.rice"),
         ("rice", "rice"),
         ("moscow", "priority.moscow.category"),

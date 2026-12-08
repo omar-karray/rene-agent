@@ -53,8 +53,8 @@ from app.domain.news import (
     build_news,
     last_visit,
 )
-from app.domain.scoring import ScoringRules
-from app.domain.triage import TriageRules
+from app.prioritization.rules.scoring import ScoringRules
+from app.prioritization.rules.triage import TriageRules
 from app.triage_routes import Reader as TriageDep
 from app.triage_routes import Rules as TriageRulesDep
 from app.triage_routes import TriageReader, build_triage

@@ -4,7 +4,8 @@
 section by words that are not its heading, writes a figure absent from the data, or rewrites a drafted story
 the PO already sees on its card. Its reasons are French: the answer call feeds them back for its one retry.
 `AnswerCheck` runs it across the two attempts and, on the last one, lets code mend an answer whose only faults
-are section links' words (`wording.reword_links`) rather than fall back.
+are section links' words (`wording.reword_links`) rather than fall back. Before each check, code removes the
+links to objects the turn never read, their words kept (`unlink_unread`, ADR-091): the run says so.
 """
 
 import re
@@ -29,8 +30,8 @@ from app.assistant.refs import (
     links,
     parse_ref,
 )
+from app.core.text_checks import invented_numbers
 from app.domain.keys import find_keys
-from app.graphs.prioritize_llm import invented_numbers
 
 LIST_MARKER = re.compile(r"^\s*\d+[.)]\s+", re.MULTILINE)
 
@@ -181,6 +182,40 @@ def check_answer(
     return answer.model_copy(update={"refs": [str(r) for r in dict.fromkeys(cited)]})
 
 
+def unlink_unread(answer: Answer, seen: Mapping[str, Sequence[int]]) -> tuple[Answer, list[str]]:
+    """The answer without its links to objects the turn never read (ADR-091, owner rule B): the link goes,
+    its words stay plain text, and so does a cited ref no tool showed. A model's link to a key it remembered
+    or guessed is not a fact of the answer: dropping it lets the rest pass the check rather than fail the
+    turn. Module refs are left to the check (a subject, set aside there); a target outside the grammar too
+    (refused with the grammar). Returns the answer and the keys dropped, in order."""
+    dropped: list[str] = []
+
+    def unread(raw: str) -> ObjectRef | None:
+        try:
+            ref = parse_ref(raw, REF_TYPES)
+        except RefError:
+            return None
+        return None if ref.id in seen.get(ref.type, ()) else ref
+
+    def plain(match: re.Match[str]) -> str:
+        ref = unread(match.group(2))
+        if ref is None:
+            return match.group(0)
+        dropped.append(str(ref))
+        return match.group(1)
+
+    text = LINK.sub(plain, answer.reponse)
+    kept = []
+    for raw in answer.refs:
+        if (ref := None if _is_module(raw) else unread(raw)) is not None:
+            dropped.append(str(ref))
+        else:
+            kept.append(raw)
+    if not dropped:
+        return answer, []
+    return answer.model_copy(update={"reponse": text, "refs": kept}), list(dict.fromkeys(dropped))
+
+
 @dataclass
 class AnswerCheck:
     """`check_answer` across the answer's two attempts (ADR-079), as the answer node's `check`.
@@ -198,12 +233,16 @@ class AnswerCheck:
     story_shown: bool = False
     last: bool = False
     reworded: list[str] = field(default_factory=list)
+    dropped: list[str] = field(
+        default_factory=list
+    )  # the links to unread refs code removed (`unlink_unread`)
 
     def _check(self, answer: Answer) -> Answer:
         """`check_answer` with this turn's evidence."""
         return check_answer(answer, self.seen, self.allowed, self.sections, story_shown=self.story_shown)
 
     def __call__(self, answer: Answer) -> Answer:
+        answer, self.dropped = unlink_unread(answer, self.seen)
         try:
             return self._check(answer)
         except Refused as refused:

@@ -62,7 +62,8 @@ ENV_FILE = ROOT / ".env"
 # 5: the knowledge index (`knowledge_chunk`, migration 0012, ADR-052) is in the dump and counted.
 # 6: the needs (`feedback_need`, 0014) and the PO's changes (`change_proposal`, `change_log`, 0016, ADR-063).
 # 7: the model chosen per graph in the console (`model_assignment`, 0017, ADR-062).
-FORMAT = 9
+# 10: the step evals' runs (`eval_run`, 0024, TC.32, ADR-095) are counted (the dump always held every table).
+FORMAT = 10
 BUDGET_S = 180  # exit criterion E2: reset in under 3 minutes
 # A run is alive while its process holds its Postgres advisory lock (ADR-056, `api/app/db/runs.py`): keys
 # (RUN_LOCK_SPACE, run id); a process that died, whatever killed it, holds nothing.
@@ -131,6 +132,7 @@ COPILOT_TABLES = (
     "bench_question",
     "bench_answer",
     "activity_event",  # what happened and who did it (P4, ADR-064): the trace, kept by « Reset analysis »
+    "eval_run",  # the step evals' runs (TC.32, ADR-095): the developer's records, from make and the console
 )
 # The knowledge index follows the repository's docs files, not the demo: the API brings it in step with them
 # at start-up (ADR-052, B1.1), so after a restore it may hold more or fewer sections than the bake and add one

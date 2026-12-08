@@ -484,9 +484,7 @@ def _live(sessions: Any) -> SqlAssistantData:
     unused = dict.fromkeys(f.name for f in fields(SqlAssistantData))
     sources = SimpleNamespace(world=WORLD)
     settings = SimpleNamespace(plane_project="CAD")
-    return SqlAssistantData(
-        **unused | {"sessions": sessions, "ranking_sources": sources, "settings": settings}
-    )
+    return SqlAssistantData(**unused | {"sessions": sessions, "world": sources.world, "settings": settings})
 
 
 def test_the_live_reader_joins_the_canon_and_reads_the_activity() -> None:

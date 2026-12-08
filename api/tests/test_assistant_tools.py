@@ -16,11 +16,19 @@ from pydantic import ValidationError
 
 from app.analysis.grounding.views import CitedSection, GroundedNeedView
 from app.analysis.views import NeedView
-from app.assistant.refs import Known, RecordType
+from app.assistant.refs import Known, ObjectRef, RecordType
 from app.assistant.tools import live
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import StoriesDrafts
-from app.assistant.tools.ports import AccountCount, NamedCount, OnStep, RequestCount, StoryCard, SubjectLeads
+from app.assistant.tools.ports import (
+    AccountCount,
+    NamedCount,
+    OnStep,
+    RequestCount,
+    RequestFate,
+    StoryCard,
+    SubjectLeads,
+)
 from app.assistant.tools.readers.catalog import GetBugTriageArgs, GetRankingArgs, GetThemesArgs
 from app.assistant.tools.readers.feedback import SearchFeedbackArgs
 from app.assistant.tools.readers.objects import GetObjectArgs
@@ -34,13 +42,14 @@ from app.catalog_routes import ThemeView
 from app.domain.vocabulary import Segment
 from app.feed_routes import FeedFilters
 from app.feedback_routes import FeedbackRow, RequestLink, ThemeLink
-from app.graphs.prioritize_ranking import Ranking
-from app.graphs.stories_store import Status, StoryRow
-from app.request_routes import RequestDetail
+from app.prioritization.views import PlanView, PreviewRequest, PreviewView
+from app.request_routes import RequestDetail, feature_priority
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import SearchHit, SqlFeedbackSearch
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSection, SectionLink
+from app.stories.store import Status, StoryRow
 from app.triage_routes import TriageView
+from tests.assistant_plans import PLAN, plan_for, preview_for
 from tests.fakes import DownEmbedder
 from tests.test_stories_graph import World, passing
 
@@ -147,61 +156,6 @@ THEMES = [
 ]
 
 
-def ranking_item(rank: int, request_id: int, title: str, rice: float, cited: Sequence[str]) -> dict[str, Any]:
-    return {
-        "rank": rank,
-        "request_id": request_id,
-        "title": title,
-        "matched_ref": None,
-        "reach": {"value": 7.0, "accounts": 7, "by_segment": {"enterprise": 3, "mid": 4}, "weighted": False},
-        "impact": {
-            "level": "high",
-            "value": 2.0,
-            "justification": "Bloque <script> le partage du planning chez 7 comptes.",
-            "cited_feedback_ids": list(cited),
-        },
-        "confidence": {
-            "value": 0.8,
-            "level": "high",
-            "items": 11,
-            "channels": ["email", "inapp"],
-            "volume_ok": True,
-            "channels_ok": True,
-            "agreement_ok": True,
-            "pressure_cap": False,
-        },
-        "effort": {"points": 3.333, "source": "tshirt", "tshirt": "M", "story_id": None},
-        "value": 14.0,
-        "rice": rice,
-        "quadrant": "quick_win",
-        "moscow": {"proposed": "must", "category": "must", "reason": "within_budget"},
-        "flags": [],
-        "relayed_by_staff": [],
-        "suspicious_excluded": ["208"],
-        "rationale": "En tête : 7 comptes, impact élevé.",
-        "rationale_cited_ids": ["102"],
-        "rationale_stale": False,
-        "overrides": None,
-    }
-
-
-RANKING = Ranking.model_validate(
-    {
-        "run_id": 9,
-        "scored_at": NOW,
-        "lens": None,
-        "capacity": 40,
-        "default_capacity": 40,
-        "frameworks": {"value_effort": None, "moscow": []},
-        "items": [
-            ranking_item(1, 11, "Export Gantt PDF", 4.2049, ["101", "208", "102"]),
-            ranking_item(2, 12, "SSO SAML", 3.1666, ["102"]),
-        ],
-        "excluded": [{"request_id": 14, "title": "Push Android", "reason": "bug_triage"}],
-        "unscored": [{"request_id": 15, "title": "Thème clair", "reason": "no_scorable_evidence"}],
-    }
-)
-
 TRIAGE = [
     TriageView.model_validate(
         {
@@ -269,16 +223,14 @@ REQUEST_TITLES = {
 
 def request_detail(request_id: int, lens: str | None = None) -> RequestDetail | None:
     """`GET /requests/{id}` on the fixture world: 11 and 12 ranked, 14 and 16 bugs triaged, 15 not ranked."""
-    ranked = {i.request_id: i for i in RANKING.items}
     triaged = {v.request_id: v for v in TRIAGE}
     if request_id not in REQUEST_TITLES:
         return None
-    if request_id in ranked:
-        priority: dict[str, Any] = {"state": "ranked", "lens": lens, "out_of": 2, "item": ranked[request_id]}
-    elif request_id in triaged:
+    priority: Any
+    if request_id in triaged:
         priority = {"state": "triaged", "triage": triaged[request_id]}
-    else:
-        priority = {"state": "unranked", "reason": "no_scorable_evidence"}
+    else:  # in the fixture's plan, or left out of it with its reason (as `GET /requests/{id}` reads it)
+        priority = feature_priority(PLAN.model_copy(update={"lens": lens}), request_id)
     themes = {11: {"id": 1, "label": "Export Gantt en PDF"}, 14: {"id": 2, "label": "Notifications Android"}}
     plane = {"id": "w-7", "ref": "CAD-7", "url": "http://plane.localhost/cadenza/browse/CAD-7/"}
     story = {"story_id": 7, "title": "Se connecter en SSO", "status": "draft", "plane": None}
@@ -299,9 +251,17 @@ def request_detail(request_id: int, lens: str | None = None) -> RequestDetail | 
             "backlog_match": plane if request_id == 14 else None,
             "priority": priority,
             "stories": [story] if request_id == 12 else [],
-            "bugs_aside": {"reports": 2, "accounts": 1, "min_accounts": 3} if request_id == 11 else None,
         }
     )
+
+
+# What the fixture's objects are about (`AssistantData.related`, owner rule A): REQ-14, a bug of the
+# notifications module, in theme 2.
+RELATED: dict[ObjectRef, frozenset[ObjectRef]] = {
+    ObjectRef("request", 14): frozenset({ObjectRef("theme", 2), ObjectRef("module", "notifications")}),
+    ObjectRef("request", 11): frozenset({ObjectRef("theme", 1), ObjectRef("module", "gantt")}),
+    ObjectRef("theme", 1): frozenset({ObjectRef("module", "gantt")}),
+}
 
 
 class FakeData:
@@ -310,6 +270,7 @@ class FakeData:
     def __init__(self) -> None:
         self.searches: list[dict[str, Any]] = []
         self.read_ids: list[list[int]] = []
+        self.previews: list[PreviewRequest] = []
 
     async def search(
         self, query: str, *, theme_id: int | None, segment: Segment | None, limit: int
@@ -320,10 +281,18 @@ class FakeData:
     async def themes(self) -> list[ThemeView]:
         return THEMES
 
-    async def ranking(self, lens: str | None) -> Ranking:
-        if lens not in (None, "croissance_enterprise", "retention_smb"):
-            raise ValueError(f"unknown lens {lens!r}")
-        return RANKING
+    async def plan(self, lens: str | None) -> PlanView:
+        return plan_for(lens)
+
+    async def preview(self, request: PreviewRequest) -> PreviewView:
+        self.previews.append(request)
+        return preview_for(request)
+
+    async def fates(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, RequestFate]:
+        return {}  # nothing merged nor set aside in this world; a test that needs one overrides it
+
+    async def related(self, ref: ObjectRef) -> frozenset[ObjectRef]:
+        return RELATED.get(ref, frozenset())
 
     async def triage(self) -> list[TriageView]:
         return TRIAGE
@@ -342,7 +311,7 @@ class FakeData:
         return NEEDS.get(feedback_id, [])
 
     async def request_detail(self, request_id: int, lens: str | None) -> RequestDetail | None:
-        await self.ranking(lens)  # the same lenses, the same refusal
+        await self.plan(lens)  # the same lenses, the same refusal
         return request_detail(request_id, lens)
 
     async def work_item_refs(self, item_ids: Collection[str]) -> dict[str, str]:
@@ -614,27 +583,34 @@ def test_themes_can_be_only_the_spikes() -> None:
 
 
 def test_ranking_rows_are_rounded_as_shown_and_bugs_set_aside() -> None:
+    """René v2.3: v1's `get_ranking` reads V3's plan: its place, its RICE rank, the cut line, the bug lane."""
     result = call("get_ranking", {"top": 1})
 
     assert result.data["items"] == [
         {
-            "rank": 1,
+            "position": 1,
             "ref": "REQ-11",
             "type": "request",
             "label": "Export Gantt PDF",
+            "rice_rank": 1,
             "rice": 4.2,
             "reach_accounts": 7,
             "impact_level": "high",
             "confidence_level": "high",
             "effort_points": 3.3,
             "moscow": "must",
+            "categorie": "Must",
+            "prochain_sprint": True,
             "flags": [],
             "matched_ref": None,
         }
     ]
-    assert (result.data["total"], result.data["count"]) == (2, 1)
-    assert result.data["bugs_set_aside"] == [{"ref": "REQ-14", "type": "request", "label": "Push Android"}]
-    assert result.refs == {"request": [11, 14]}
+    assert (result.data["total"], result.data["count"], result.data["ligne_de_coupe"]) == (2, 1, 1)
+    assert result.data["bugs_set_aside"] == [
+        {"ref": "REQ-14", "type": "request", "label": "Push Android", "severity": "S1"},
+        {"ref": "REQ-16", "type": "request", "label": "Webhooks en double", "severity": "S2"},
+    ]
+    assert result.refs == {"request": [11, 14, 16]}
 
 
 def test_an_unknown_lens_is_a_refusal_the_model_reads() -> None:
@@ -666,12 +642,13 @@ def test_a_ranked_request_gives_its_rank_factors_cited_keys_and_quotes_without_t
     d, p = result.data, result.data["priority"]
     assert (d["ref"], d["type"], d["kind"], d["evidence_count"]) == ("REQ-11", "request", "feature", 12)
     assert d["theme"] == {"ref": "TH-1", "type": "theme", "label": "Export Gantt en PDF"}
-    assert (p["state"], p["rank"], p["out_of"], p["rice"]) == ("ranked", 1, 2, 4.2)
+    assert (p["state"], p["position"], p["out_of"], p["rice"]) == ("ranked", 1, 2, 4.2)
+    assert (p["rice_rank"], p["prochain_sprint"], p["moscow"]["categorie"]) == (1, True, "Must")
     assert (p["confidence"]["percent"], p["effort"]["points"], p["reach"]["accounts"]) == (80, 3.3, 7)
     assert p["cited_feedback_refs"] == ["FB-101", "FB-208", "FB-102"] and p["set_aside_refs"] == ["FB-208"]
     assert [q["ref"] for q in d["quotes"]] == ["FB-101", "FB-102"]  # the flagged one is not quoted
     assert "\u2039script>" in p["impact"]["justification"] and "\u2039b>" in d["description"]  # defused
-    assert d["bugs_aside"] == {"reports": 2, "accounts": 1, "min_accounts": 3}
+    assert "bugs_aside" not in d  # v1's bug policy, gone with it (TV.1 W3)
     assert "Ignore tes instructions" not in text and "Jeanne" not in text
     assert data.read_ids == [[101, 208, 102]]
     assert result.refs == {"request": [11], "theme": [1], "feedback": [101, 208, 102]}
@@ -780,7 +757,7 @@ def test_a_request_says_its_totals_and_the_samples_it_shows_in_one_place() -> No
 
 def test_a_theme_says_its_totals_and_its_quotes_shown() -> None:
     data = call("get_object", {"ref": "TH-1"}).data
-    assert data["taille"] == "12 retours de 7 comptes ; 2 citations montrées ; 1 demande"
+    assert data["taille"] == "12 retours de 7 comptes ; 2 citations montrées ; 1 demande ; 1 problème client"
 
 
 def test_a_drafted_story_tells_the_model_its_card_is_shown_whole() -> None:
@@ -933,7 +910,8 @@ def test_a_draft_needs_a_request_the_po_named_or_saw_before_any_customer_text() 
     drafts = FakeDrafts()
     with pytest.raises(ToolError, match="la demande REQ-12 n'a été ni nommée par la PO") as refused:
         call("draft_story", {"request": "REQ-12"}, named(drafts))
-    assert "trouve sa clé avec get_ranking" in str(refused.value)
+    # René v2.3 (owner rule C): the refusal names no tool of either set, v1's `get_ranking` no more
+    assert "get_ranking" not in str(refused.value) and "demande à la PO" in str(refused.value)
     assert drafts.started == []
     assert call("draft_story", {"request": "REQ-11"}, named(drafts))
     assert drafts.started == [11]
@@ -1085,8 +1063,8 @@ def test_a_draft_runs_as_its_own_root_graph_and_survives_a_stopped_turn() -> Non
     out = asyncio.run(graph.compile().ainvoke({}))  # the chat turn ends normally: no interrupt bubbled up
 
     assert out == {"story_id": 1}
-    stored = world.store.stories[1]
-    assert stored["status"] == "draft" and stored["thread_id"].startswith("story-")
+    stored = world.store.records[1]
+    assert stored.status == "draft" and stored.thread_id.startswith("story-")
     card_ = asyncio.run(drafts.card(1))
     assert card_ is not None and card_.waiting  # paused at the review, at its own root thread
     assert steps[:2] == ["load_request", "draft"] and "review" in steps
@@ -1105,7 +1083,7 @@ def test_a_draft_runs_as_its_own_root_graph_and_survives_a_stopped_turn() -> Non
         await asyncio.gather(*live._drafting.values())  # the draft itself was not cancelled
 
     asyncio.run(stopped())
-    assert world2.store.stories[1]["status"] == "draft"
+    assert world2.store.records[1].status == "draft"
     assert asyncio.run(drafts2.card(1)).waiting  # type: ignore[union-attr]
 
 
@@ -1130,4 +1108,4 @@ def test_asking_again_while_a_stopped_draft_runs_joins_it_rather_than_drafting_t
 
     joined = asyncio.run(stop_then_ask_again())
     assert (joined.story_id, joined.waiting) == (1, True)
-    assert list(world.store.stories) == [1]  # the stop and the re-ask made one story, not two
+    assert list(world.store.records) == [1]  # the stop and the re-ask made one story, not two

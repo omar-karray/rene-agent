@@ -23,7 +23,15 @@ class ToolEnv:
     changes: Proposals | None = None  # None: René proposes no change (`ASSISTANT_WRITES` off)
     thread_id: str | None = None  # the conversation, set per turn: where a proposal is shown
     story_intent: bool = False  # the PO's message of this turn asks for a story
+    # The request the PO's short « oui » asked a story for, René having offered one on the turn before
+    # (recorded by code, `state.offered_draft`): a story for that request only.
+    confirmed_story: int | None = None
     rename_intent: bool = False  # the PO's message of this turn asks to rename
+    priority_intent: bool = False  # the PO's message of this turn asks to change a request's priority
+    # The skill the PO started (`skills/`, a command or a button, never the model): its proposal tools are
+    # bound only inside it, and it is their intent (« Organiser les demandes »).
+    skill: str | None = None
+    proposed: bool = False  # a proposal already ran in this turn: one change at a time
     # What a write may name: named by the PO (her message, the screen's selection), in the conversation
     # before this turn, or shown by a tool before this turn read any customer text, so a quote cannot choose
     # the target (rule 11). By type: `request` (a story, a rename), `theme` (a rename).
@@ -55,12 +63,20 @@ class ToolEnv:
         on_step: OnStep,
         focus: Focus = NO_FOCUS,  # the graph always passes the turn's; a tool test may leave it empty
         activity_from: int | None = None,
+        priority_intent: bool = False,
+        skill: str | None = None,
+        proposed: bool = False,
+        confirmed_story: int | None = None,
     ) -> "ToolEnv":
         """This environment with one turn's facts set."""
         return replace(
             self,
             story_intent=story_intent,
+            confirmed_story=confirmed_story,
             rename_intent=rename_intent,
+            priority_intent=priority_intent,
+            skill=skill,
+            proposed=proposed,
             writable={kind: frozenset(ids) for kind, ids in writable.items()},
             drafted=drafted,
             on_step=on_step,

@@ -3,11 +3,13 @@
 Reusing the screens' readers and builders means the chat cannot disagree with them (ADR-054).
 
 - `request` (`fetch_request`): the request's page (`request_routes.build_request_detail`): theme, backlog
-  match, rank and RICE factors (or a bug's triage), stories, the cited feedback's key quotes; its needs
+  match, stories, a bug's triage; a feature's place in the plan (`AssistantData.plan`, TV.1: its position, its
+  RICE rank, the cut line, its category, Won't read « Pas cet horizon », code's « why » lines), the cited
+  feedback's key quotes; a request removed since says where it went (`AssistantData.fates`); its needs
   (`need_rows`), each with what grounding found against the wiki, so René can say « limite connue » and cite
   the section; its first accounts (`accounts_shown`) and its totals beside the samples it shows (`taille`).
 - `theme` (`fetch_theme`): its Analyse row (`catalog_routes.build_themes`): size, accounts, trend, channels,
-  sentiment, requests, quote ids.
+  sentiment, requests, quote ids, and every customer problem the analysis named (1 to 4, TV.1 decision 18).
 - `feedback` (`fetch_feedback`): the feedback sheet's reader: channel, date, account, kind, themes, requests,
   the key quote (none when flagged); its needs, each with its verdict against the wiki (ADR-059, `need_view`),
   the sections cited as `wiki:<id>`; and whether it is in Plane (`backlog.feedback_in_plane`).
@@ -46,8 +48,8 @@ from app.assistant.tools.text import QUOTE_CHARS, customer_text, model_text
 from app.catalog_routes import ThemeView
 from app.domain.trends import WINDOW
 from app.feedback_routes import FeedbackRow
-from app.graphs.prioritize_ranking import Ranking, RankingItem
-from app.request_routes import RankedPriority, RequestDetail, TriagedPriority, UnrankedPriority
+from app.prioritization.views import FeatureItem, PlanView
+from app.request_routes import RequestDetail, TriagedPriority
 from app.triage_routes import TriageView
 
 MAX_QUOTES = 5
@@ -90,20 +92,85 @@ def trend_facts(recent: int, previous: int) -> dict[str, Any]:
     }
 
 
-def ranked_row(item: RankingItem) -> dict[str, Any]:
-    """A ranking row as `get_ranking` lists it."""
+# What the plan calls each MoSCoW category: Won't means « not in this horizon », never « rejected » (TV.1).
+CATEGORY_LABEL: dict[str, str] = {
+    "must": "Must",
+    "should": "Should",
+    "could": "Could",
+    "wont": "Pas cet horizon",
+}
+PLAN_NOTE = (
+    "position : l'ordre du plan (MoSCoW, puis RICE dans chaque catégorie) ; rice_rank : le rang par le seul "
+    "RICE ; prochain_sprint : au-dessus de la ligne de coupe ; « Pas cet horizon » (wont) : hors de la "
+    "capacité de l'horizon, pas rejetée"
+)
+# Said only when the PO pinned something (ADR-092), so a plan without pins reads as before.
+PINS_NOTE = (
+    "epingle_sprint : le choix de la PO sur le prochain sprint ; « in » passe au-dessus de la ligne de coupe "
+    "en premier, quelle que soit sa catégorie, « out » reste dessous ; le code remplit le reste ; la "
+    "catégorie MoSCoW ne change pas"
+)
+
+
+def plan_row(item: FeatureItem) -> dict[str, Any]:
+    """A feature of the plan as a list shows it: its place (position, RICE rank, cut line, category, the
+    PO's pin when she set one), its RICE and the factors' levels, every number as the screen rounds it."""
+    category = item.moscow.category
+    pin = None if item.override is None else item.override.sprint
     return {
-        "rank": item.rank,
+        "position": item.position,
         **keyed("request", item.request_id, model_text(item.title, 120)),
+        "rice_rank": item.rice_rank,
         "rice": round(item.rice, 2),
         "reach_accounts": item.reach.accounts,
         "impact_level": item.impact.level,
         "confidence_level": item.confidence.level,
         "effort_points": round(item.effort.points, 1),
-        "moscow": item.moscow.category,
+        "moscow": category,
+        "categorie": CATEGORY_LABEL[category],
+        "prochain_sprint": item.next_sprint,
+        **({} if pin is None else {"epingle_sprint": pin}),
         "flags": item.flags,
         "matched_ref": item.matched_ref,
     }
+
+
+def plan_head(plan: PlanView) -> dict[str, Any]:
+    """What a plan states besides its rows: the lens, the day it was judged, the horizon and its capacity,
+    the cut line and, when the PO pinned features in, their points against the sprint's; every number
+    code's."""
+    h = plan.horizon
+    pins: dict[str, Any] = {}
+    if any(f.override is not None and f.override.sprint is not None for f in plan.features):
+        pins = {
+            "epingles": {
+                "points": round(plan.pinned_points, 1),
+                "depassent_le_prochain_sprint": plan.pinned_over_capacity,
+            },
+            "note_epingles": PINS_NOTE,
+        }
+    return {
+        "lens": plan.lens,
+        "scored_on": None if plan.run is None else day(plan.run.judged_at),
+        "horizon": {
+            "sprints": h.sprints,
+            "points": round(h.total_points, 1),
+            "reserve_bugs_points": round(h.reserve_points, 1),
+            "fonctionnalites_points": round(h.feature_points, 1),
+            "prochain_sprint_points": round(h.next_sprint_points, 1),
+        },
+        "ligne_de_coupe": plan.cut_line,  # the features above it, from the top: « prochain sprint »
+        "plan_note": PLAN_NOTE,
+        **pins,
+    }
+
+
+def bug_lane_row(plan: PlanView, request_id: int) -> dict[str, Any] | None:
+    """A bug's place in the plan's bug lane (inside the reserve), or None when the lane does not hold it."""
+    bug = next((b for b in plan.bugs if b.request_id == request_id), None)
+    if bug is None:
+        return None
+    return {"position": bug.position, "severity": bug.severity, "a_traiter_maintenant": bug.now}
 
 
 def triage_row(view: TriageView) -> dict[str, Any]:
@@ -180,10 +247,10 @@ def story_view(card: StoryCard) -> dict[str, Any]:
     }
 
 
-async def ranking_or_refusal(env: ToolEnv, lens: str | None) -> Ranking:
-    """The ranking under `lens`; an unknown lens is a refusal that lists the known ones."""
+async def plan_or_refusal(env: ToolEnv, lens: str | None) -> PlanView:
+    """The plan under `lens`; an unknown lens is a refusal that lists the known ones."""
     try:
-        return await env.data.ranking(lens)
+        return await env.data.plan(lens)
     except ValueError as e:
         raise ToolError(unknown_lens(lens)) from e
 
@@ -196,15 +263,32 @@ def unknown_lens(lens: str | None) -> str:
 # ── request: its page, its priority, its needs ──────────────────────────────────────────────────────
 
 
-def _ranked(priority: RankedPriority) -> dict[str, Any]:
-    """Why a feature stands where it does: rank, RICE and its factors, MoSCoW, the rationale, the evidence."""
-    item = priority.item
+def why_lines(item: FeatureItem) -> dict[str, list[str]]:
+    """Code's « why » of a feature's place, in its four blocks (French, every number formatted by code): what
+    sets the place (the plan's rules) comes first, so René says the cause before the factors."""
+    w = item.why
+    return {
+        "ce_qui_fixe_sa_place": [model_text(line, 200) or "" for line in w.placement],
+        "ce_qui_le_porte": [model_text(line, 200) or "" for line in w.carries],
+        "ce_qui_le_freine": [model_text(line, 200) or "" for line in w.holds_back],
+        "ce_qui_le_ferait_monter": [model_text(line, 200) or "" for line in w.would_move],
+    }
+
+
+def _ranked(plan: PlanView, item: FeatureItem) -> dict[str, Any]:
+    """Why a feature stands where it does in the plan: its position and RICE rank, the cut line, RICE and its
+    factors, its category (Won't read « Pas cet horizon »), code's why lines, the rationale, the evidence."""
     c = item.confidence
+    m = item.moscow
+    rationale = item.rationale
     return {
         "state": "ranked",
-        "lens": priority.lens,
-        "out_of": priority.out_of,
-        "rank": item.rank,
+        "lens": plan.lens,
+        "out_of": len(plan.features),
+        "position": item.position,
+        "rice_rank": item.rice_rank,
+        "prochain_sprint": item.next_sprint,
+        "ligne_de_coupe": plan.cut_line,
         "rice": round(item.rice, 2),
         "value": round(item.value, 2),
         "quadrant": item.quadrant,
@@ -218,62 +302,73 @@ def _ranked(priority: RankedPriority) -> dict[str, Any]:
             "level": item.impact.level,
             "value": round(item.impact.value, 2),
             "justification": model_text(item.impact.justification),
+            "okr": item.impact.okr,
         },
         "confidence": {
             "level": c.level,
             "percent": round(c.value * 100),
-            "feedback_counted": c.items,
+            "accounts": c.accounts,
             "channels": c.channels,
             "single_account_pressure": c.pressure_cap,
         },
         "effort": {
             "points": round(item.effort.points, 1),
             "source": item.effort.source,
-            "story_ref": None
-            if item.effort.story_id is None
-            else str(ObjectRef("story", item.effort.story_id)),
+            "story_refs": keys_of("story", item.effort.story_ids),
         },
         "moscow": {
-            "category": item.moscow.category,
-            "ceiling": item.moscow.proposed,
-            "reason": item.moscow.reason,
+            "category": m.category,
+            "categorie": CATEGORY_LABEL[m.category],
+            "ceiling": m.proposed,
+            "capped": m.capped,
+            "reason": m.reason,
         },
+        "pourquoi": why_lines(item),
         "flags": item.flags,
-        "rationale": model_text(item.rationale),
-        "rationale_stale": item.rationale_stale,
+        "rationale": None if rationale is None else model_text(rationale.text),
+        "rationale_stale": None if rationale is None else rationale.stale,
+        "evalue_sur_les_besoins_actuels": item.judged_on_current_needs,
         "cited_feedback_refs": keys_of("feedback", _cited(item)),
         "relayed_by_staff_refs": keys_of("feedback", int_ids(item.relayed_by_staff)),
         "set_aside_refs": keys_of("feedback", int_ids(item.suspicious_excluded)),
-        "po_overrides": None if item.overrides is None else item.overrides.model_dump(exclude_none=True),
+        "po_overrides": None if item.override is None else item.override.model_dump(exclude_none=True),
     }
 
 
-def _cited(item: RankingItem) -> list[int]:
-    """The feedback a ranked item cites (impact and rationale), each once, in order."""
-    return list(dict.fromkeys(int_ids([*item.impact.cited_feedback_ids, *item.rationale_cited_ids])))
+def _cited(item: FeatureItem) -> list[int]:
+    """The feedback a planned feature cites (impact and rationale), each once, in order."""
+    rationale = [] if item.rationale is None else item.rationale.cited_feedback_ids
+    return list(dict.fromkeys(int_ids([*item.impact.cited_feedback_ids, *rationale])))
 
 
-def _priority(detail: RequestDetail) -> tuple[dict[str, Any], Refs]:
-    """A request's priority (ranked, triaged as a bug, or unranked with its reason) and the keys it shows."""
+async def _priority(
+    env: ToolEnv, detail: RequestDetail, lens: str | None
+) -> tuple[dict[str, Any], Refs, FeatureItem | None]:
+    """A request's priority (its place in the plan, triaged as a bug, or unranked with its reason), the keys
+    it shows, and the planned feature when it is one."""
     priority = detail.priority
-    if isinstance(priority, RankedPriority):
-        item = priority.item
-        refs = merge_refs(
-            {
-                "feedback": [
-                    *_cited(item),
-                    *int_ids(item.relayed_by_staff),
-                    *int_ids(item.suspicious_excluded),
-                ]
-            },
-            {"story": [item.effort.story_id] if item.effort.story_id else []},
-        )
-        return _ranked(priority), refs
     if isinstance(priority, TriagedPriority):
-        triage = {"state": "triaged", "note": BUG_NOTE, "triage": triage_row(priority.triage)}
-        return triage, triage_refs([priority.triage])
-    assert isinstance(priority, UnrankedPriority)
-    return {"state": "unranked", "reason": priority.reason}, {}
+        triage: dict[str, Any] = {"state": "triaged", "note": BUG_NOTE, "triage": triage_row(priority.triage)}
+        lane = bug_lane_row(await plan_or_refusal(env, lens), detail.id)
+        if lane is not None:
+            triage["voie_bugs"] = lane
+        return triage, triage_refs([priority.triage]), None
+    plan = await plan_or_refusal(env, lens)
+    item = next((f for f in plan.features if f.request_id == detail.id), None)
+    if item is None:
+        left = next((u for u in plan.unscored if u.request_id == detail.id), None)
+        return {"state": "unranked", "reason": "no_evidence" if left is None else left.reason}, {}, None
+    refs = merge_refs(
+        {
+            "feedback": [
+                *_cited(item),
+                *int_ids(item.relayed_by_staff),
+                *int_ids(item.suspicious_excluded),
+            ]
+        },
+        {"story": list(item.effort.story_ids)},
+    )
+    return _ranked(plan, item), refs, item
 
 
 async def _quotes(env: ToolEnv, ids: Sequence[int]) -> list[dict[str, Any]]:
@@ -313,6 +408,26 @@ def need_rows(needs: Sequence[NeedView]) -> list[dict[str, Any]]:
     return rows
 
 
+FATE_MERGED = (
+    "la demande {ref} n'existe plus : la PO l'a fusionnée dans {into}, qui porte ses besoins ; lis {into}"
+)
+FATE_DELETED = (
+    "la demande {ref} n'existe plus : la PO l'a retirée (« Pas une demande »), ses besoins sont mis de côté"
+)
+NOT_FOUND = "la demande {ref} n'existe pas : trouve sa clé avec get_ranking ou get_themes"
+
+
+async def gone(ref: ObjectRef, env: ToolEnv) -> str:
+    """Why a request cannot be read: what the change log says became of it (merged, set aside by the PO,
+    ADR-065), else that it does not exist."""
+    fate = (await env.data.fates([ref])).get(ref)
+    if fate is None:
+        return NOT_FOUND.format(ref=ref)
+    if fate.operation == "merge" and fate.into is not None:
+        return FATE_MERGED.format(ref=ref, into=ObjectRef("request", fate.into))
+    return FATE_DELETED.format(ref=ref)
+
+
 async def fetch_request(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolResult:
     """A request's object: its page, its priority under `lens`, its needs, quotes, accounts and totals."""
     request_id = _number(ref)
@@ -321,8 +436,8 @@ async def fetch_request(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolR
     except ValueError as e:
         raise ToolError(unknown_lens(lens)) from e
     if detail is None:
-        raise ToolError(f"la demande {ref} n'existe pas : trouve sa clé avec get_ranking ou get_themes")
-    priority, priority_refs = _priority(detail)
+        raise ToolError(await gone(ref, env))
+    priority, priority_refs, planned = await _priority(env, detail, lens)
     match = detail.backlog_match
     stories = [
         {
@@ -346,14 +461,12 @@ async def fetch_request(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolR
         "priority": priority,
         "stories": stories,
     }
-    if detail.bugs_aside is not None:
-        data["bugs_aside"] = detail.bugs_aside.model_dump()
     if detail.needs:
         data["needs"] = need_rows(detail.needs)
         data["needs_count"] = len(detail.needs)
         data["needs_note"] = NEEDS_NOTE
-    if isinstance(detail.priority, RankedPriority):
-        data["quotes"] = await _quotes(env, _cited(detail.priority.item))
+    if planned is not None:
+        data["quotes"] = await _quotes(env, _cited(planned))
     accounts = await env.data.request_accounts(detail.id)  # « qui sont les clients derrière ? »
     data["accounts_shown"] = request_account_rows(accounts, MAX_ACCOUNTS)
     data["taille"] = request_size(detail, data)
@@ -406,9 +519,14 @@ async def fetch_theme(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolRes
     if theme is None:
         raise ToolError(f"le thème {ref} n'existe pas : trouve sa clé avec get_themes")
     s = theme.sentiment
+    problems = theme.user_problems or [theme.user_problem]
     data = {
         **theme_row(theme),
-        "user_problem": model_text(theme.user_problem, QUOTE_CHARS),
+        # every customer problem the analysis named, numbered (TV.1 decision 18), not the first one only
+        "problemes": [
+            {"numero": n, "probleme": model_text(text, QUOTE_CHARS)}
+            for n, text in enumerate(problems, start=1)
+        ],
         "channels": dict(theme.channels),
         "sentiment": {
             "negative": s.negative,
@@ -422,6 +540,7 @@ async def fetch_theme(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolRes
                 f"{amount(theme.size, 'retour', 'retours')} de {amount(theme.accounts, 'compte', 'comptes')}",
                 amount(len(theme.quotes), "citation montrée", "citations montrées"),
                 amount(len(theme.requests), "demande", "demandes"),
+                amount(len(problems), "problème client", "problèmes clients"),
             ]
         ),
     }

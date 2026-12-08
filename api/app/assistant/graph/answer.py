@@ -2,9 +2,10 @@
 
 The answer is a structured call (`Answer`, json_schema, `LLMRouter.stream_structured`): tokens are the growing
 `reponse`, sent as monotonic prefixes only. `AnswerCheck` refuses it with French reasons for one retry (a
-`reset` event), then code writes a fallback that lists what the tools returned. Every model call of the turn
-keeps the tokens its provider reported; after the model's answer, `usage` sums them (null when any call
-reported none). A fallback is code's: no `usage`.
+`reset` event), then code asks a short question built from the turn's objects (ADR-091), the tools' lines
+folded under it. Links to objects the turn never read are removed before each check, their words kept.
+Every model call of the turn keeps the tokens its provider reported; after the model's answer, `usage` sums
+them (null when any call reported none). A fallback is code's: no `usage`.
 """
 
 from collections.abc import Sequence
@@ -15,7 +16,7 @@ from langchain_core.messages import BaseMessage
 from app.assistant.answers.answer import Answer
 from app.assistant.answers.check import AnswerCheck
 from app.assistant.answers.evidence import allowed_figures, citable, key_labels, section_names
-from app.assistant.answers.fallback import fallback
+from app.assistant.answers.fallback import clarifying_question, fallback_details, turn_objects
 from app.assistant.graph.events import say, status
 from app.assistant.graph.state import AssistantContext, AssistantState, Context
 from app.assistant.views import answer_view, log_budget
@@ -68,6 +69,12 @@ async def _streamed(
     return result, sent
 
 
+async def _bugs(ctx: AssistantContext, state: AssistantState) -> frozenset[int]:
+    """Which of the turn's requests are bugs: the fallback's question says « le bug REQ-264 »."""
+    requests = [r.id for r in turn_objects(state) if r.type == "request" and isinstance(r.id, int)]
+    return frozenset([i for i in requests if await ctx.tools.data.request_kind(i) == "bug"])
+
+
 async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     """The `answer` node: the checked answer (or code's fallback), sent to the PO with the turn's usage."""
     ctx = runtime.context
@@ -81,7 +88,7 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     # A drafted story's card is the story: the answer only introduces it.
     checker = AnswerCheck(seen, allowed, sections, story_shown=state.get("drafted", False))
     result, sent = await _streamed(ctx, view, checker, spent)
-    final = result.value if result is not None else fallback(state)
+    final = result.value if result is not None else clarifying_question(state, await _bugs(ctx, state), seen)
     # « Nom(ACC-05) » made the link it means, by code, once the check passed (a fallback is code's own text)
     if result is not None:
         final = final.model_copy(update={"reponse": linked_names(final.reponse, key_labels(state))})
@@ -96,6 +103,10 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
         "fallback": result is None,
         # the section links code renamed on the last attempt (`AnswerCheck`), in the run row's stats too
         **({"reworded": checker.reworded} if result is not None and checker.reworded else {}),
+        # the links to refs the turn never read, removed by code before the check (owner rule B): provenance
+        **({"dropped_links": checker.dropped} if result is not None and checker.dropped else {}),
+        # a fallback is a question; what the tools returned stays folded under it
+        **(fallback_details(state) if result is None else {}),
     }
     # A fallback is code's: no model answer to count.
     usage = None if result is None else turn_usage(spent, ctx.budget.window)

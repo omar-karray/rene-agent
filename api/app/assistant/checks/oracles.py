@@ -15,9 +15,10 @@ read now:
   `resolve_all` resolves a question's bindings in order and raises `Unresolved` when the state holds no such
   object (no ranking yet, no flagged intake item).
 
-Two users, one truth (code computes, rule 1): the assistant eval (`evals/assistant/oracles.py` turns a bound
-question into what a right answer states and cites) and the question-set generator (`app/questiongen`: code
-picks the handles, the model only words the question, the expected facts come from here).
+Two users, one truth (code computes, rule 1): the bench's resolver (`app/bench/resolve.py` turns a lead
+source's question into what a right answer states and cites, TC.32) and the question-set generator
+(`app/questiongen`: code picks the handles, the model only words the question, the expected facts come from
+here).
 
 A figure equal to 0 is not expected as a number: French says « aucun ».
 """
@@ -33,10 +34,10 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
+from app.core.text_checks import numbers_in
 from app.domain.keys import account_number, format_key
 from app.domain.needs import NeedFacts, feedback_kinds
 from app.domain.vocabulary import FeedbackKind, NeedKind, Resolution
-from app.graphs.prioritize_llm import numbers_in
 
 if TYPE_CHECKING:
     from app.assistant.tools.live import SqlAssistantData
@@ -150,10 +151,13 @@ class RequestFact:
     title: str
     kind: str  # feature | bug
     evidence: tuple[int, ...]  # feedback ids
-    rank: int | None = None  # in the current ranking (no lens); None: not ranked (a bug, or no run)
+    rank: int | None = None  # its position in the plan (no lens, TV.1); None: not ranked (a bug, or no run)
     rice: float | None = None
     reach: int | None = None  # distinct accounts
     theme_id: int | None = None  # the theme grouping it (analysis v2, ADR-069); None: not grouped
+    rice_rank: int | None = None  # its rank by RICE alone (the plan's column)
+    category: str | None = None  # must | should | could | wont (« Pas cet horizon »)
+    next_sprint: bool = False  # above the plan's cut line
 
 
 @dataclass(frozen=True)
@@ -229,6 +233,10 @@ class Facts:
     plans: Mapping[str, tuple[str, ...]]  # plan id → what it includes
     rules: Mapping[str, Mapping[str, tuple[str, Decimal]]]  # topic → name → (label, value)
     runs: Mapping[str, int | None] = field(default_factory=dict)  # graph → latest run id
+    # The plan's horizon (TV.1): sprints, its points, the cut line (features above it); empty: no plan.
+    horizon: Mapping[str, float] = field(default_factory=dict)
+    # Requests the PO merged away, read from the change log (ADR-065): absorbed id → the one holding it now.
+    merged: Mapping[int, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -306,6 +314,19 @@ def resolve_request(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
         found = next((r for r in pool if r.rank == spec["rank"]), None)
         if found is None:
             raise Unresolved(f"no request at rank {spec['rank']} (no prioritize run on this state?)")
+    elif "cut" in spec:  # `last`: the last feature above the cut line; `first_out`: the first below it
+        planned = sorted((r for r in pool if r.rank is not None), key=lambda r: r.rank or 0)
+        inside = [r for r in planned if r.next_sprint]
+        outside = [r for r in planned if not r.next_sprint]
+        side = inside[-1:] if spec["cut"] == "last" else outside[:1]
+        if not side:
+            raise Unresolved(f"no feature {spec['cut']} of the cut line (no plan on this state?)")
+        found = side[0]
+    elif "category" in spec:  # the first feature of the plan in that category (`wont`: « Pas cet horizon »)
+        planned = sorted((r for r in pool if r.category == spec["category"]), key=lambda r: r.rank or 0)
+        if not planned:
+            raise Unresolved(f"no feature in category {spec['category']} in this plan")
+        found = planned[0]
     elif "gold" in spec:
         scored = [(_gold_counts(r.evidence, facts)[spec["gold"]], r) for r in pool]
         best = max(scored, key=lambda x: (x[0], -x[1].id), default=(0, None))
@@ -318,11 +339,15 @@ def resolve_request(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
             raise Unresolved(f"no request title mentions {spec['title_has']}")
         found = max(matches, key=lambda r: (len(r.evidence), -r.id))
     else:
-        raise ValueError(f"request handle needs rank, gold, title_has, most_evidence or id: {dict(spec)}")
+        raise ValueError(
+            f"request handle needs rank, cut, category, gold, title_has, most_evidence or id: {dict(spec)}"
+        )
     assert found is not None
     figures = {"evidence": _figure("retours derrière la demande", len(set(found.evidence)))}
     if found.rank is not None:
         figures["rank"] = _figure("rang", found.rank)
+    if found.rice_rank is not None:
+        figures["rice_rank"] = _figure("rang RICE", found.rice_rank)
     if found.rice is not None:
         figures["rice"] = _figure("RICE", round(found.rice, 2))
     if found.reach is not None:
@@ -787,7 +812,38 @@ def resolve_run(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
     return Bound(key=run, fields={"id": key}, cites=(Cite("run", (run,), f"run {key}", (key,)),))
 
 
+def resolve_horizon(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
+    """The plan's horizon (TV.1): its sprints, its points and the cut line (features in the next sprint)."""
+    h = facts.horizon
+    if not h:
+        raise Unresolved("no plan on this state (no prioritize run?)")
+    return Bound(
+        figures={
+            "sprints": _figure("sprints de l'horizon", h["sprints"]),
+            "points": _figure("points de l'horizon", h["points"]),
+            "cut_line": _figure("demandes au-dessus de la ligne de coupe", h["cut_line"]),
+        }
+    )
+
+
+def resolve_merged(spec: Spec, facts: Facts, _: Mapping[str, Bound]) -> Bound:
+    """A request the PO merged into another (the change log's fate, ADR-065): the question names the one
+    that is gone (`key`); the right answer cites the request that holds its needs now (`into`)."""
+    if not facts.merged:
+        raise Unresolved("no merged request on this state (the PO merged none)")
+    absorbed = min(facts.merged)
+    into = facts.merged[absorbed]
+    title = next((r.title for r in facts.requests if r.id == into), format_key("request", into))
+    return Bound(
+        key=absorbed,
+        fields={"key": format_key("request", absorbed), "into": format_key("request", into)},
+        cites=(Cite("request", (into,), f"demande « {title} »"),),
+    )
+
+
 RESOLVERS: dict[str, Resolver] = {
+    "horizon": resolve_horizon,
+    "merged": resolve_merged,
     "request": resolve_request,
     "theme": resolve_theme,
     "feedback": resolve_feedback,
@@ -870,12 +926,14 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
     from sqlalchemy import func, select
 
     from app.analysis.views import cited_sections
+    from app.assistant.refs import ObjectRef
     from app.backlog_links import BacklogIndex, SqlLinkReader
     from app.backlog_routes import backlog_view
     from app.backlog_snapshot import PlaneUnavailable, snapshot_cache
     from app.core.settings import get_settings
     from app.db.models import (
         Account,
+        ChangeLog,
         Evidence,
         Feedback,
         FeedbackNeed,
@@ -987,8 +1045,23 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
         )
         for r in rows
     )
-    ranking = await data.ranking(None)
-    ranked = {i.request_id: i for i in ranking.items}
+    plan = await data.plan(None)  # the plan the screen shows (TV.1): plan order, RICE rank, cut line
+    ranked = {i.request_id: i for i in plan.features}
+    horizon = {
+        "sprints": plan.horizon.sprints,
+        "points": round(plan.horizon.total_points, 1),
+        "cut_line": plan.cut_line,
+    }
+    async with sessions() as session:  # the merges not undone, read as `Changes.fate` reads them
+        merges = (
+            await session.execute(select(ChangeLog.targets).where(ChangeLog.operation == "merge"))
+        ).scalars()
+        absorbed_ids = {int(t[1].removeprefix("REQ-")) for t in merges if len(t) == 2}
+    merged: dict[int, int] = {}
+    for rid in sorted(absorbed_ids):
+        fate = (await data.fates([ObjectRef("request", rid)])).get(ObjectRef("request", rid))
+        if fate is not None and fate.operation == "merge" and fate.into is not None:
+            merged[rid] = fate.into
     evidence_of: dict[int, list[int]] = {}
     for rid, fid in evidence:
         evidence_of.setdefault(rid, []).append(fid)
@@ -1031,10 +1104,13 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
                 title=r.title,
                 kind=str(r.kind),
                 evidence=tuple(evidence_of.get(r.id, ())),
-                rank=None if (item := ranked.get(r.id)) is None else item.rank,
+                rank=None if (item := ranked.get(r.id)) is None else item.position,
                 rice=None if item is None else item.rice,
                 reach=None if item is None else item.reach.accounts,
                 theme_id=r.theme_id,
+                rice_rank=None if item is None else item.rice_rank,
+                category=None if item is None else item.moscow.category,
+                next_sprint=item is not None and item.next_sprint,
             )
             for r in requests
         ),
@@ -1060,4 +1136,6 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
             },
         },
         runs=runs,
+        horizon=horizon,
+        merged=merged,
     )

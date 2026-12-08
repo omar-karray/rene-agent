@@ -1,0 +1,162 @@
+"""What « Reset analysis » keeps of what the PO shaped (ADR-065), and what the reading leaves alone.
+
+The PO's changes write four facts, one timestamp each, and nothing else does (`tests/test_changes_guard.py`):
+`theme.po_kept_at`, `request.po_kept_at` (she renamed, merged into, moved or placed into it),
+`feedback_need.excluded_at` (« Pas une demande ») and `feedback.reading_frozen_at` (the reading is hers).
+
+One cascade, derived here rather than stored, so it always reads the rows as they are now:
+- a kept theme keeps its requests;
+- a kept request keeps its needs, and a need set aside is kept too (so it stays set aside);
+- a kept need freezes its feedback's reading: otherwise a reset of the readings would empty a kept request.
+
+`kept` is the cascade in Python (the in-memory fakes and the tests read it); `kept_themes`, `kept_requests`,
+`kept_need` and `frozen_feedback` are its SQL twins, read by the reset (`console_reset.py`) and the reading
+(`analysis/reading/store.py`: reading again never replaces a frozen reading). `clears` says, for each name of
+`domain/reset.py`, which rows a reset that keeps the PO's work deletes or unlinks; `forget` clears the four
+facts, for the reset that forgets them (the console's « Also forget the PO's decisions »), after which the
+same statements clear everything, as before P6a.
+"""
+
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+
+from sqlalchemy import ColumnElement, Select, and_, false, not_, or_, select, true, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
+
+from app.db.models import (
+    CustomerRequest,
+    Evidence,
+    Feedback,
+    FeedbackNeed,
+    Score,
+    ScoreSource,
+    Theme,
+    feedback_theme,
+)
+
+# The four facts, by the name the reset dialog shows (`domain/reset.PO_DECISIONS`).
+MARKS: dict[str, InstrumentedAttribute[object]] = {
+    "PO-kept themes": Theme.po_kept_at,
+    "PO-kept requests": CustomerRequest.po_kept_at,
+    "not-a-request needs": FeedbackNeed.excluded_at,
+    "frozen readings": Feedback.reading_frozen_at,
+}
+
+
+# ── The cascade, pure ───────────────────────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Kept:
+    themes: frozenset[int]
+    requests: frozenset[int]
+    needs: frozenset[int]
+    feedback: frozenset[int]  # whose reading is frozen
+
+
+@dataclass(frozen=True)
+class NeedFacts:
+    feedback_id: int
+    request_id: int | None
+    excluded: bool
+
+
+def kept(
+    kept_themes: Collection[int],
+    requests: Mapping[int, tuple[bool, int | None]],
+    needs: Mapping[int, NeedFacts],
+    frozen: Collection[int] = (),
+) -> Kept:
+    """`requests`: id → (marked kept, its theme); `needs`: id → its facts; `frozen`: feedback whose reading
+    the PO froze herself."""
+    themes = frozenset(kept_themes)
+    kept_requests = frozenset(
+        i for i, (marked, theme) in requests.items() if marked or (theme is not None and theme in themes)
+    )
+    kept_needs = frozenset(
+        i
+        for i, n in needs.items()
+        if n.excluded or (n.request_id is not None and n.request_id in kept_requests)
+    )
+    feedback = frozenset(frozen) | {needs[i].feedback_id for i in kept_needs}
+    return Kept(themes, kept_requests, kept_needs, feedback)
+
+
+# ── Its SQL twins ───────────────────────────────────────────────────────────────────────────────────
+
+
+def kept_themes() -> Select[int]:
+    return select(Theme.id).where(Theme.po_kept_at.is_not(None)).correlate(None)
+
+
+def kept_requests() -> Select[int]:
+    return (
+        select(CustomerRequest.id)
+        .where(or_(CustomerRequest.po_kept_at.is_not(None), CustomerRequest.theme_id.in_(kept_themes())))
+        .correlate(None)
+    )  # never the statement's own row: these subqueries read the whole table
+
+
+def kept_need() -> ColumnElement[bool]:
+    return or_(FeedbackNeed.excluded_at.is_not(None), FeedbackNeed.request_id.in_(kept_requests()))
+
+
+def frozen_feedback() -> ColumnElement[bool]:
+    """A feedback whose reading is the PO's: frozen by her, or holding a kept need."""
+    return or_(
+        Feedback.reading_frozen_at.is_not(None),
+        Feedback.id.in_(select(FeedbackNeed.feedback_id).where(kept_need()).correlate(None)),
+    )
+
+
+def clears(name: str, *, keep: bool) -> ColumnElement[bool]:
+    """The rows a reset clears under `name` (a name of `domain/reset.py`), all of them when it forgets the
+    PO's decisions (`keep` False). Unknown names clear nothing."""
+    if not keep:
+        return true()
+    conditions: dict[str, ColumnElement[bool]] = {
+        # The agent's scores go; the PO's priority stays on a request she kept (TV.1 decision 15).
+        "scores": not_(and_(Score.source == ScoreSource.PO, Score.request_id.in_(kept_requests()))),
+        "stories": true(),  # René's drafts and his Plane items always go (`console_reset.py`)
+        "evidence": Evidence.request_id.not_in(kept_requests()),
+        "need links": FeedbackNeed.request_id.not_in(kept_requests()),
+        "requests": CustomerRequest.id.not_in(kept_requests()),
+        "theme links": feedback_theme.c.theme_id.not_in(kept_themes()),
+        "themes": Theme.id.not_in(kept_themes()),
+        "needs": not_(
+            FeedbackNeed.feedback_id.in_(select(Feedback.id).where(frozen_feedback()).correlate(None))
+        ),
+        "readings": not_(frozen_feedback()),
+    }
+    return conditions.get(name, false())
+
+
+def detached() -> ColumnElement[bool]:
+    """A kept request whose theme is not kept: it stays, unthemed, and the next run themes it again."""
+    return and_(
+        CustomerRequest.id.in_(kept_requests()),
+        CustomerRequest.theme_id.is_not(None),
+        CustomerRequest.theme_id.not_in(kept_themes()),
+    )
+
+
+async def forget(session: AsyncSession) -> dict[str, int]:
+    """Clears the four facts; returns how many rows held each."""
+    cleared: dict[str, int] = {}
+    for name, column in MARKS.items():
+        result = await session.execute(
+            update(column.class_).where(column.is_not(None)).values({column.key: None})
+        )
+        cleared[name] = result.rowcount  # type: ignore[attr-defined]
+    return cleared
+
+
+def counted(name: str) -> ColumnElement[bool]:
+    """The rows each fact keeps, for the reset's preview: the cascade's, not only the marked rows."""
+    return {
+        "PO-kept themes": Theme.po_kept_at.is_not(None),
+        "PO-kept requests": CustomerRequest.id.in_(kept_requests()),
+        "not-a-request needs": FeedbackNeed.excluded_at.is_not(None),
+        "frozen readings": frozen_feedback(),
+    }[name]

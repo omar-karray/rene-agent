@@ -9,15 +9,16 @@ from pydantic import Field, field_validator
 from app.assistant.tools.args import StrictArgs, clamp
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.objects import (
-    ranked_row,
-    ranking_or_refusal,
+    plan_head,
+    plan_or_refusal,
+    plan_row,
     theme_refs,
     theme_row,
     triage_refs,
     triage_row,
 )
 from app.assistant.tools.result import ToolResult, merge_refs
-from app.assistant.tools.rows import day, keyed
+from app.assistant.tools.rows import keyed
 from app.assistant.tools.text import model_text
 
 
@@ -52,24 +53,25 @@ async def get_themes(args: GetThemesArgs, env: ToolEnv) -> ToolResult:
 
 
 async def get_ranking(args: GetRankingArgs, env: ToolEnv) -> ToolResult:
-    """The ranking's top requests under a lens, and the bugs it sets aside; a note when none is computed."""
-    ranking = await ranking_or_refusal(env, args.lens)
-    shown = ranking.items[: args.top]
+    """The plan's first features under a lens (TV.1: plan order, the cut line, the horizon), and its bug lane;
+    a note when none is computed."""
+    plan = await plan_or_refusal(env, args.lens)
+    shown = plan.features[: args.top]
     data: dict[str, Any] = {
-        "lens": ranking.lens,
-        "scored_on": day(ranking.scored_at),
-        "total": len(ranking.items),
-        "count": len(shown),  # « le top 5 »: the rows shown, the ranking's first
-        "items": [ranked_row(i) for i in shown],
+        **plan_head(plan),
+        "total": len(plan.features),
+        "count": len(shown),  # « le top 5 »: the rows shown, the plan's first
+        "items": [plan_row(i) for i in shown],
         "bugs_set_aside": [
-            keyed("request", b.request_id, model_text(b.title, 120)) for b in ranking.excluded
+            {**keyed("request", b.request_id, model_text(b.title, 120)), "severity": b.severity}
+            for b in plan.bugs
         ],
     }
-    if ranking.run_id is None:
+    if plan.run is None:
         data["note"] = "aucune priorisation calculée : la PO lance « Calculer » sur l'écran Priorisation"
     refs = merge_refs(
         {"request": [i.request_id for i in shown]},
-        {"request": [b.request_id for b in ranking.excluded]},
+        {"request": [b.request_id for b in plan.bugs]},
     )
     return ToolResult(data=data, refs=refs, count=len(shown))
 

@@ -10,7 +10,7 @@ quotes of the needs closest to its centre.
 Code checks what a schema cannot (hard rule 2), on the router's single retry with the problems fed back:
 - the partition (`model.partition_problems`): every bucket in exactly one request, no unknown key;
 - a title of its own: not a saved request's, not one written earlier in the run, not twice in the plan;
-- no figure absent from what the model read (`prioritize_llm.invented_numbers`): counts are code's.
+- no figure absent from what the model read (`core/text_checks.invented_numbers`): counts are code's.
 
 Still wrong after the retry (plan §13): when the last answer's text is sound, code completes its partition (an
 unknown or doubled key dropped, a bucket left out joins the request of the group whose centroid is nearest,
@@ -44,10 +44,10 @@ from app.analysis.requests.model import (
     unit_mean,
 )
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.model_io import CallReport, defuse
 from app.core.prompts import load_prompt
+from app.core.text_checks import invented_numbers, numbers_in
 from app.domain.clustering import representatives
-from app.graphs.analyze_extract import defuse
-from app.graphs.prioritize_llm import CallReport, invented_numbers, numbers_in
 
 PROMPT = load_prompt("write_requests")
 

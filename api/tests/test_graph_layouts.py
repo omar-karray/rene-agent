@@ -19,8 +19,9 @@ from langgraph.graph.state import CompiledStateGraph
 
 from app import console_knowledge
 from app.analysis.graphs import pipeline
-from app.graphs import ingest, prioritize
+from app.graphs import ingest
 from app.graphs.drawing import drawn
+from app.prioritization.graphs import prioritize
 from app.prompt_usage import USAGES
 
 LAYOUTS_FILE = Path(__file__).resolve().parents[2] / "web/app/console/runs/graph-layouts.json"

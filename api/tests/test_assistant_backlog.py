@@ -45,7 +45,7 @@ from app.connectors.plane import NewWorkItem, State
 from app.connectors.relay import Sender, relayed_html
 from app.feed_routes import AccountRow, SqlFeedReader
 from app.feedback_routes import FeedbackRow
-from app.graphs.stories_store import Status, StoryRow
+from app.stories.store import Status, StoryRow
 from tests.fakes import FakePlane, answer_json
 from tests.test_assistant_graph import STOP, Chat, everything_seen
 from tests.test_assistant_tools import DRAFTS, INJECTION, SIGNATURE, FakeData, FakeDrafts, row
@@ -199,9 +199,6 @@ class BacklogData(FakeData):
     ) -> Known:  # as `SqlAssistantData.known`: Plane read for a BL key only
         snapshot = self.world.snapshot if self.world and writes_external(question) else None
         return backlog_known("CAD", snapshot)
-
-    async def merged_into(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, ObjectRef]:
-        return {}  # the six's `get_items` reads it first; nothing merged in this world
 
     async def need_rows(self, *, feedback_ids: Any = (), request_ids: Any = ()) -> list[Any]:
         return []  # a feedback read by `get_items` adds its need rows (lane v2.2); none in this world
@@ -501,7 +498,7 @@ def test_the_live_reader_reads_plane_for_the_resolver_only_when_a_bl_key_is_writ
     unused = dict.fromkeys(f.name for f in fields(SqlAssistantData))
     sources = SimpleNamespace(world=SimpleNamespace(modules=[]))
     data = SqlAssistantData(
-        **unused | {"snapshot": SnapshotCache(load), "settings": settings, "ranking_sources": sources}
+        **unused | {"snapshot": SnapshotCache(load), "settings": settings, "world": sources.world}
     )
 
     plain = asyncio.run(data.known("Où en est la demande 34 ?"))

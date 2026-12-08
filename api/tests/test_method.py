@@ -14,9 +14,9 @@ from app.analysis.requests import group as need_groups
 from app.analysis.requests.model import MAX_REQUESTS_PER_GROUP
 from app.analysis.themes import group as theme_groups
 from app.analysis.themes.model import MAX_USER_PROBLEMS
+from app.core.text_checks import numbers_in
 from app.domain import clustering, method, trends
 from app.domain.method import KEYS, MethodRules, Topic, catalogue, find, fold, num, pct
-from app.graphs.prioritize_llm import numbers_in
 from app.retrieval.chunking import Slugger, front_matter, plain
 from app.seed.world import load_world
 
@@ -232,8 +232,9 @@ def test_numbers_and_shares_as_each_language_writes_them() -> None:
 def test_every_label_map_covers_its_vocabulary() -> None:
     from typing import get_args
 
-    from app.domain import requests, scoring
+    from app.domain import requests
     from app.domain.vocabulary import FEEDBACK_KINDS
+    from app.prioritization.rules import scoring
 
     assert set(method.KIND_TEXT) == set(FEEDBACK_KINDS)
     assert set(method.EXCLUSION_TEXT) == set(get_args(scoring.EvidenceExclusion))

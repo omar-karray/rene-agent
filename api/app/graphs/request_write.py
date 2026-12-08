@@ -8,7 +8,7 @@ description.
   verbatim quotes, never a flagged item.
 - Code checks what a schema cannot (hard rule 2), on the router's single retry: a title that reads like
   another request's (in the database or earlier in this run) is refused, and so is any figure absent from the
-  brief (`prioritize_llm.invented_numbers`): counts are code's, a model's « 12 clients » would be invented.
+  brief (`core/text_checks.invented_numbers`): counts are code's, a model's « 12 clients » would be invented.
 - A request whose writing fails after the retry is not saved: its theme or items stay ungathered and the next
   run forms the same draft again and retries. An unreachable provider stops the step at once.
 """
@@ -19,10 +19,11 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from app.core.llm import LLMRouter
+from app.core.model_io import Answers, CallReport, Request, ask_each
 from app.core.prompts import load_prompt
+from app.core.text_checks import invented_numbers, numbers_in
 from app.domain.requests import Draft
 from app.graphs.analyze_themes import label_key
-from app.graphs.prioritize_llm import Answers, CallReport, Request, ask_each, invented_numbers, numbers_in
 from app.graphs.request_llm import render_need
 
 PROMPT = load_prompt("write_requests")

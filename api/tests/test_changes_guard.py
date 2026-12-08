@@ -5,6 +5,8 @@ request's title or a theme's label shows hers when she set one.
   analysis, `app/analysis/` as v2 builds it, prioritize, the stories, the seeds, the console) is read as code
   (AST) and may name `po_title` / `po_label` only to read them: never as a keyword (`values(po_title=…)`,
   `CustomerRequest(po_title=…)`), an assigned attribute (`row.po_title = …`), a dict key (`{"po_title": …}`).
+- The PO's keep facts (ADR-065: `po_kept_at`, `excluded_at`, `reading_frozen_at`) are written the same way
+  by two modules only: the change store, which sets them, and `app/changes/keep.py`, whose reset forgets them.
 - Reads: the generated columns (`CustomerRequest.title`, `Theme.label`) are selected only by the shown-title
   helpers, the catalog (which selects both, to show « titre généré »), the change store, and the pipeline
   (which reads what it generated). Any other reader goes through `app/changes/shown.py`.
@@ -17,7 +19,6 @@ import asyncio
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -25,11 +26,12 @@ from sqlalchemy.dialects import postgresql
 
 from app.catalog_routes import SqlCatalogReader
 from app.changes.shown import request_title, theme_label
-from app.graphs.stories_store import SqlStoriesStore
 
 APP = Path(__file__).resolve().parents[1] / "app"
 PO_COLUMNS = {"po_title", "po_label"}
 WRITER = APP / "changes" / "store.py"
+KEEP_COLUMNS = {"po_kept_at", "excluded_at", "reading_frozen_at"}
+KEEP_WRITERS = {WRITER, APP / "changes" / "keep.py"}
 # The modules that may select the generated columns themselves (see the module docstring).
 GENERATED_READERS = {
     "changes/shown.py",
@@ -45,17 +47,17 @@ def modules() -> Iterator[Path]:
     yield from sorted(p for p in APP.rglob("*.py") if "migrations" not in p.parts)
 
 
-def po_writes(source: str) -> list[str]:
-    """Where a module writes a PO column: a keyword, an assigned attribute, a dict key."""
+def po_writes(source: str, columns: set[str] = PO_COLUMNS) -> list[str]:
+    """Where a module writes one of the columns: a keyword, an assigned attribute, a dict key."""
     found = []
     for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.keyword) and node.arg in PO_COLUMNS:
+        if isinstance(node, ast.keyword) and node.arg in columns:
             found.append(f"line {node.value.lineno}: keyword {node.arg}=")
-        elif isinstance(node, ast.Attribute) and node.attr in PO_COLUMNS and isinstance(node.ctx, ast.Store):
+        elif isinstance(node, ast.Attribute) and node.attr in columns and isinstance(node.ctx, ast.Store):
             found.append(f"line {node.lineno}: assigns .{node.attr}")
         elif isinstance(node, ast.Dict):
             for key in node.keys:
-                if isinstance(key, ast.Constant) and key.value in PO_COLUMNS:
+                if isinstance(key, ast.Constant) and key.value in columns:
                     found.append(f"line {key.lineno}: dict key {key.value!r}")
     return found
 
@@ -74,13 +76,26 @@ def test_no_module_but_the_change_store_writes_the_pos_titles(path: Path) -> Non
     assert po_writes(path.read_text()) == []
 
 
+@pytest.mark.parametrize(
+    "path", [p for p in modules() if p not in KEEP_WRITERS], ids=lambda p: str(p.relative_to(APP))
+)
+def test_no_module_but_the_change_store_and_the_reset_write_the_keep_facts(path: Path) -> None:
+    assert po_writes(path.read_text(), KEEP_COLUMNS) == []
+
+
+def test_the_keep_guard_sees_each_way_of_writing() -> None:
+    source = "values(po_kept_at=now)\nneed.excluded_at = now\nupdate(F).values({'reading_frozen_at': now})\n"
+    assert len(po_writes(source, KEEP_COLUMNS)) == 3
+    assert po_writes("select(Theme.po_kept_at)\nFeedbackNeed.excluded_at.is_(None)\n", KEEP_COLUMNS) == []
+
+
 def test_the_pipeline_modules_are_among_those_guarded() -> None:
     guarded = {str(p.relative_to(APP)) for p in modules() if p != WRITER}
     pipeline = {
         "graphs/analyze.py",
         "graphs/analyze_store.py",
         "graphs/request_store.py",
-        "graphs/prioritize.py",
+        "prioritization/graphs/prioritize.py",
     }
     assert pipeline <= guarded
     assert any(p.startswith("analysis/requests/") for p in guarded)
@@ -168,13 +183,3 @@ def test_the_catalog_shows_the_pos_title_and_keeps_the_generated_one() -> None:
         ("Export PDF et PNG", "Export PDF"),
         ("Import Jira", None),
     ]
-
-
-def test_the_story_draft_reads_the_pos_title() -> None:
-    request = SimpleNamespace(
-        id=34, title="Export PDF", po_title="Export PDF et PNG", description="D", theme_id=None
-    )
-    evidence = [(1, "email", "smb", "Le texte du client", False, "feature_request")]
-    session = Session([evidence], {"CustomerRequest": request})
-    loaded = asyncio.run(SqlStoriesStore(sessions(session)).request(34))
-    assert loaded.request.title == "Export PDF et PNG"

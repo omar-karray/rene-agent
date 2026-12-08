@@ -13,7 +13,8 @@ Both parts are templates: send `render_system(…)` and `render_user(…)`, neve
 filled in one pass, so a value is never scanned for placeholders. Only trusted context (the canon) goes in the
 system part; customer text only ever goes in the user part (hard rule 11).
 
-The version travels with every eval run, so a delta in `evals/report.md` is attributable to a prompt change.
+The version travels with every eval run, so a delta between two runs (the console's eval history, ADR-095) is
+attributable to a prompt change.
 """
 
 import re

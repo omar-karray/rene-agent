@@ -3,7 +3,6 @@ so tested. Every section a gold file names must exist in what the chunker makes 
 renamed heading breaks `make test` rather than the eval."""
 
 import importlib.util
-import json
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -142,70 +141,6 @@ def test_a_verdict_is_scored_on_the_need_that_matched() -> None:
         "skipped": 1,
         "seconds_per_need": 1.5,
     }
-
-
-def test_the_report_shows_the_grounding_of_the_cases_and_its_retrieval(
-    run: ModuleType, tmp_path: Path
-) -> None:
-    runs = tmp_path / "runs"
-    runs.mkdir()
-    cases = {
-        "meta": {"model": "gemma", "date": "2026-12-07", "prompt": "read_feedback v5"},
-        "summary": {
-            "cases": 1,
-            "passed": 1,
-            "needs_found": [1, 1],
-            "pairs_separated": [0, 0],
-            "no_need_cases_clean": [0, 0],
-        },
-        "grounding": {
-            "prompt": "judge_needs v1",
-            "ground_k": 4,
-            "ground_floor": 0.3,
-            "stopped": None,
-            "verdicts_right": [0, 1],
-            "resolutions": {"defect": 1},
-            "needs_grounded": 1,
-            "skipped": 0,
-            "seconds_per_need": 4.2,
-        },
-        "cases": [{"id": "asana-attachments", "passed": True, "needs_read": 1, "problems": []}],
-        "verdicts": [
-            {
-                "id": "asana-attachments",
-                "passed": False,
-                "problems": ["« attachments » defect, expected known_limit"],
-            }
-        ],
-    }
-    retrieval = {
-        "meta": {"embeddings": "gemma-embed", "date": "2026-12-07", "ground_k": 4, "ground_floor": 0.3},
-        "summary": {
-            "pairs": 2,
-            "documented": 1,
-            "recall_at": {"1": 1.0, "4": 1.0},
-            "mrr": 1.0,
-            "floor": {
-                "floor": 0.55,
-                "documented_best": [0.55, 0.55],
-                "undocumented_best": [0.4, 0.4],
-                "undocumented_below": [1, 1],
-            },
-        },
-        "pairs": [
-            {"id": "gantt-pdf", "documented": True, "rank": 1, "best": 0.553, "hits": []},
-            {"id": "sms", "documented": False, "rank": None, "best": 0.4, "hits": []},
-        ],
-    }
-    (runs / "cases-20261207T100000+0000.json").write_text(json.dumps(cases), encoding="utf-8")
-    (runs / "grounding-20261207T100000+0000.json").write_text(json.dumps(retrieval), encoding="utf-8")
-    text = run.write_report(tmp_path, runs).read_text(encoding="utf-8")
-    assert (
-        "verdicts right 0/1; resolutions defect 1; decided by code below the floor 0/1; 4.2 s per need"
-        in text
-    )
-    assert "| asana-attachments | **no** | 1 | « attachments » defect, expected known_limit |" in text
-    assert "Floor: suggested 0.55" in text and "| gantt-pdf | yes | 1 | 0.553 |" in text
 
 
 def test_the_view_leaves_out_a_cited_section_gone_from_the_index() -> None:

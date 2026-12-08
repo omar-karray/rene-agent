@@ -72,6 +72,7 @@ from pydantic import BaseModel
 from app.core.clock import now
 from app.core.embeddings import Embedder, EmbeddingError, get_embedder
 from app.core.llm import LLMRouter
+from app.core.model_io import CallReport
 from app.core.settings import Settings, get_settings
 from app.db.session import dispose_engine, get_sessionmaker
 from app.domain.clustering import (
@@ -100,7 +101,6 @@ from app.graphs.analyze_themes import Naming, name_clusters
 from app.graphs.call_numbers import CallNumbers
 from app.graphs.calls import CallLog, CallSink, SqlCallSink
 from app.graphs.outcome import OutcomeSource, SqlOutcomeSource, analysis_outcome
-from app.graphs.prioritize_llm import CallReport
 from app.graphs.recorder import StepRecorder
 from app.graphs.request_match import (
     Backlog,

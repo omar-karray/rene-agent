@@ -74,9 +74,6 @@ class WikiCanon(CanonData):
             )
         ]
 
-    async def merged_into(self, refs: Sequence[Any]) -> dict[Any, Any]:
-        return {}  # the six's `get_items` reads it first; nothing merged here
-
     async def knowledge_section(self, section_id: int) -> KnowledgeSection | None:
         if section_id != LIMITS_ID:
             return None

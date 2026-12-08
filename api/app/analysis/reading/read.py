@@ -27,8 +27,8 @@ from app.analysis.reading.check import problems
 from app.analysis.reading.schema import FeedbackReading
 from app.analysis.reading.select import UnreadFeedback
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.model_io import defuse
 from app.core.prompts import load_prompt
-from app.graphs.analyze_extract import defuse
 from app.seed.world import Module
 
 PROMPT = load_prompt("read_feedback")

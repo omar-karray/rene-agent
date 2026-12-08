@@ -12,6 +12,13 @@ ran. A chat also picks its tool set (ADR-073: `v1`, the classic tools, or `v2`, 
 A chat asks either alone (a fresh thread per question) or in its conversation (TC.17: one thread per chat, the
 questions asked in it in order, each answer a turn of it). `threads_of` and `conversation_view` read a chat's
 conversations back from its answers: the conversation is the thread, its answers share `thread_id`.
+
+A session on a set taken from one of René's threads (TC.31, ADR-093) holds René A's answers from the start:
+the recording (`KeptAnswer`), written when the session opens, a turn each of the source thread.
+
+What else the run row says of an answer (`RunFacts`: the prompt versions it sent, code's question back, the
+calls refused, the focus after the turn) is read from it like the tool set, never copied (TC.32): the score
+reads it, a session lists its prompt versions (rule 6: a prompt delta is read there).
 """
 
 from collections import Counter
@@ -68,6 +75,7 @@ class SessionView(BaseModel):
     updated_at: datetime
     answers: int = 0  # every attempt, both chats
     models: dict[BenchSlot, list[str]] = Field(default_factory=dict)  # `models_of` its answers
+    prompts: list[str] = Field(default_factory=list)  # `prompts_of` its answers: « assistant_system v18 »
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -96,6 +104,17 @@ def models_of(answers: Iterable["AnswerView"]) -> dict[BenchSlot, list[str]]:
     return out
 
 
+def prompt_refs(prompts: Mapping[str, str]) -> list[str]:
+    """A run's prompt versions as the console names them: « assistant_system v18 »."""
+    return [f"{name} v{version}" for name, version in sorted(prompts.items())]
+
+
+def prompts_of(answers: Iterable["AnswerView"]) -> list[str]:
+    """The prompt versions a session's answers were asked with, each once, sorted: two versions of one
+    prompt side by side say the session straddles a prompt change (rule 6)."""
+    return sorted({ref for a in answers for ref in prompt_refs(a.ran.prompts)})
+
+
 def session_name(label: str, models: Mapping[BenchSlot, Sequence[str]]) -> str:
     """« A gemma-4-26b-a4b-qat · B mistral-small-2603 → mistral-medium-2604 »: what each chat answered on, a
     model switched during the session after an arrow, the provider's prefix (« google/ ») left out;
@@ -121,6 +140,18 @@ class Notes(_Strict):
 class NoteView(Notes):
     question_id: str
     updated_at: datetime
+
+
+class RunFacts(BaseModel):
+    """What an answer's run row says beyond the answer's own row (`run.stats`, read joined): the prompt files
+    its model calls sent with their versions (rule 6, ADR-075), whether code asked the PO back (`clarified`,
+    ADR-060), the tool calls refused, René's focus after the turn (ADR-061: `primary`, `working_set`). Empty
+    when the run is gone, or older than the key."""
+
+    prompts: dict[str, str] = Field(default_factory=dict)
+    clarified: bool | None = None
+    invalid_calls: int | None = None
+    focus: dict[str, Any] | None = None
 
 
 class AnswerView(BaseModel):
@@ -151,6 +182,7 @@ class AnswerView(BaseModel):
     # Read from its run row (`run.stats.toolset`, ADR-073; an old name read as today's); None: it does not say
     toolset: StoredToolSet = None
     toolset_revision: str | None = None  # `run.stats.toolset_revision` (ADR-084); None: a run before it
+    ran: RunFacts = Field(default_factory=RunFacts)  # the rest its run row says (TC.32)
 
 
 class Judgement(_Strict):
@@ -175,6 +207,18 @@ class NewAnswer(BaseModel):
     run_id: int | None = None
     status: BenchStatus = BenchStatus.RUNNING
     error: str | None = None
+
+
+class KeptAnswer(NewAnswer):
+    """A row written whole at once: René's recorded answer to a question of a set taken from one of his
+    threads (TC.31, ADR-093), deck A of a session on it. Never a turn of the bench: no model call."""
+
+    answer: str | None = None
+    refs: list[str] = Field(default_factory=list)
+    tools: list[dict[str, Any]] = Field(default_factory=list)
+    seconds: float | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class AnswerFill(BaseModel):

@@ -285,3 +285,16 @@ def test_a_bench_answer_knows_its_mode_and_its_turn(offline_sql: str) -> None:
     assert "ADD COLUMN mode VARCHAR(12) DEFAULT 'alone' NOT NULL" in upgrade
     assert "CONSTRAINT ck_bench_answer_mode CHECK (mode IN ('alone', 'conversation'))" in upgrade
     assert "ADD COLUMN turn SMALLINT DEFAULT '1' NOT NULL" in upgrade
+
+
+def test_a_step_eval_run_is_one_row_its_export_kept_once(offline_sql: str) -> None:
+    """0024 (TC.32, ADR-095): `eval_run`, its vocabularies checked, the kept file's path unique (the import
+    runs once), the history read by kind and time."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0023 -> 0024") :]
+    table = _statement(upgrade, "CREATE TABLE eval_run (")
+    statuses = "'running', 'done', 'failed', 'stopped', 'interrupted'"
+    assert f"CONSTRAINT ck_eval_run_status CHECK (status IN ({statuses}))" in table
+    assert "CONSTRAINT ck_eval_run_source CHECK (source IN ('make', 'console', 'import'))" in table
+    assert "CONSTRAINT ck_eval_run_provider CHECK (provider IN ('local', 'mistral'))" in table
+    assert "CONSTRAINT uq_eval_run_export UNIQUE (export)" in table
+    assert "CREATE INDEX ix_eval_run_kind_started_at ON eval_run (kind, started_at)" in upgrade

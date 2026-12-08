@@ -18,7 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.assistant.answers.fallback import FALLBACK
-from app.assistant.checks.oracles import Bound, Cite, Figure, figures_in
+from app.assistant.checks.oracles import Cite, Figure, figures_in
 from app.assistant.checks.scoring import (
     Call,
     asks_back,
@@ -30,7 +30,7 @@ from app.assistant.checks.scoring import (
     stated_figures,
     stated_numbers,
 )
-from app.bench.golden import GoldenRule, forbidden_values, golden_question, parse_rules, read_rules
+from app.bench.golden import GoldenRule, forbidden_values, parse_rules, read_rules
 from app.bench.model import AnswerFill, AnswerView, NewAnswer
 from app.bench.routes import get_bench_store, get_flagged_texts, get_golden_dir
 from app.bench.score import (
@@ -451,42 +451,6 @@ def test_the_plan_s_api_quota_may_be_cited_from_the_api_module_s_quotas_section(
     for cited, verdict in (("wiki:113", "pass"), ("wiki:140", "pass"), ("wiki:278", "partial")):
         scored = score_answer(plan_api, answer(text.replace("wiki:113", cited), tools=tool, refs=[cited]))
         assert scored.verdict == verdict, cited
-
-
-def test_a_golden_row_resolved_keeps_its_page_selection_and_fresh() -> None:
-    """The lead's resolution in code (`golden_question`): what the hand resolution dropped is kept."""
-    th = Bound(
-        figures={"recent": Figure("retours récents", Decimal(34))},
-        cites=(Cite("theme", (125,), "thème « Export »"),),
-        selection=("theme", 125),
-    )
-    row = {
-        "id": "g-cnv-selection",
-        "layer": "objects",
-        "skill": "look_up",
-        "question": "Ce thème, il monte en ce moment ?",
-        "page": "insights",
-        "selection": "th",
-        "bind": {"th": {"theme": {"spike": True}}},
-        "tools": ["get_object"],
-        "figures": ["th.recent"],
-        "cite": ["th"],
-    }
-    resolved = golden_question(row, {"th": th}, 5)
-    assert (resolved.id, resolved.angle, resolved.page, resolved.selection) == (
-        "q05",
-        "g-cnv-selection",
-        "insights",
-        "th",
-    )
-    assert resolved.selected == "TH-125" and resolved.targets == ["TH-125"] and not resolved.fresh
-    assert resolved.expected.figures[0].value == "34" and resolved.expected.cites[0].ids == [125]
-    alone = golden_question(
-        {"id": "g-x", "layer": "objects", "question": "Et pour l'autre ?", "fresh": True}, {}, 6
-    )
-    assert alone.fresh and alone.selected is None and alone.screen() is None
-    follow = golden_question({**row, "page": None, "selection": None}, {"th": th}, 7, follows="q05")
-    assert follow.conversation and follow.follows == "q05" and follow.selected is None
 
 
 # ── A session: totals, layers; two sessions compared ────────────────────────────────────────────────

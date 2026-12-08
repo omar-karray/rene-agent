@@ -26,6 +26,7 @@ from app.assistant.refs import RefError, parse_ref
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.text import model_text
+from app.assistant.tools.writes.proposal import ONE_AT_A_TIME
 from app.changes.service import ProposalView, TargetNotFound
 from app.domain.changes import MAX_CHARS, Target, TargetKeyError, TitleRefused
 
@@ -105,6 +106,8 @@ async def propose_rename(args: ProposeRenameArgs, env: ToolEnv) -> ToolResult:
     """Writes a waiting proposal when the three bounds hold, and returns its card; refuses otherwise."""
     if env.changes is None:
         raise ToolError("les modifications ne sont pas activées : réponds sans rien proposer")
+    if env.proposed:  # one change at a time (`writes/proposal.py`)
+        raise ToolError(ONE_AT_A_TIME)
     if not env.rename_intent:
         raise ToolError("la PO n'a pas demandé de renommer dans son message : ne propose rien, réponds-lui")
     target = args.target()

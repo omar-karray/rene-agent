@@ -17,8 +17,8 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
         plane-password \
         test lint lint-api lint-web docs docs-build docs-lint docs-deploy method-docs \
         cadenza cadenza-build cadenza-deploy \
-        seed ingest analyze analysis analysis-read analysis-ground reanalyze studio e2e eval eval-grounding eval-report eval-match eval-baseline eval-assistant \
-        eval-analysis sweep-themes \
+        seed ingest analyze analysis analysis-read analysis-ground reanalyze studio e2e eval eval-prioritization eval-stories eval-grounding eval-match eval-import eval-baseline \
+        eval-assistant bench-resolve eval-analysis sweep-themes \
         demo-bake demo-reset \
         clean nuke
 
@@ -154,9 +154,8 @@ lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (doc
 lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + the eval runners)
 	cd api && uv run ruff check . ../scripts ../infra ../evals && uv run ruff format --check . ../scripts ../infra ../evals
 	cd api && uv run mypy && uv run mypy ../evals/run.py && uv run mypy ../evals/stories/run.py \
+	  && uv run mypy ../evals/prioritization/run.py \
 	  && uv run mypy ../evals/match.py && uv run mypy ../evals/baseline/run.py && uv run mypy ../evals/knowledge/run.py \
-	  && uv run mypy ../evals/assistant/run.py ../evals/assistant/oracles.py ../evals/assistant/scoring.py \
-	    ../evals/assistant/focus.py \
 	  && uv run mypy ../evals/embeddings/parity.py && uv run mypy ../evals/analysis/themes.py
 
 lint-web: ## eslint + tsc (web)
@@ -260,59 +259,90 @@ e2e: ## Whole chain from zero, checked against the labels: make e2e STAGE=prepar
 	@test -n "$(STAGE)" || { echo "usage: make e2e STAGE=prepare|run|check|restore"; exit 2; }
 	@$(UV_SCRIPT) scripts/e2e.py $(STAGE)
 
-eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=40|all] [CASES=1: the multi-need cases, read then grounded]
+# TC.32 (ADR-095): every step eval runs in copilot-api (database, embedder and model servers at hand) through
+# `python -m app.evalruns run <kind>`, the same command the console's Utilities page launches; the runner
+# records the run in the `eval_run` table (the console's history) and prints its JSON, kept here as the export:
+# <folder>/<time>_<kind>[_<provider>].json (the container mounts evals read-only). One local job at a time: a
+# local run is refused while the self-hosted server is busy (a graph run, the bench, another local eval).
+# $(1) kind, $(2) folder, $(3) the run's parameters, $(4) a suffix for the file name.
+REVISION = $(shell git rev-parse --short HEAD 2>/dev/null)$(shell test -n "$$(git status --porcelain 2>/dev/null)" && echo +dirty)
+define eval_kept
+	@out=$(2)/$$(date -u +%Y%m%dT%H%M%SZ)_$(1)$(4).json; \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app -e EVAL_EXPORT=$$out -e EVAL_REVISION=$(REVISION) copilot-api \
+	    python -m app.evalruns run $(1) $(3) > $$out.part \
+	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }
+endef
+
+eval: ## Reading step on the gold set: make eval PROVIDER=local|mistral [LIMIT=40|all] [CASES=1: the multi-need cases, read then grounded]
 	@test -n "$(PROVIDER)" || { echo "usage: make eval PROVIDER=local|mistral [LIMIT=40|all] [CASES=1]"; exit 2; }
-	cd api && PYTHONPATH=. uv run python ../evals/run.py --provider $(PROVIDER) \
-	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(CASES),--cases)
+	$(call eval_kept,$(if $(CASES),analysis.cases,analysis.read),evals/runs,--provider $(PROVIDER) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
 
-eval-grounding: ## Grounding retrieval on gold pairs (host, embeddings only, no LLM call): recall@k, MRR, the floor
-	cd api && PYTHONPATH=. uv run python ../evals/run.py --grounding
+# TV.1 W3: prioritization v2's three model steps on planted cases (evals/prioritization/cases.yaml), each through
+# its production function, scored by code. One call per case per round (a retry is a second call); REPEAT=3 for
+# the stability; LIMIT=n the kind's first n cases.
+eval-prioritization: ## Prioritization v2's model steps: make eval-prioritization PROVIDER=local|mistral KIND=assess|moscow|explain [REPEAT=3] [LIMIT=n]
+	@test -n "$(PROVIDER)" -a -n "$(KIND)" || { echo "usage: make eval-prioritization PROVIDER=local|mistral KIND=assess|moscow|explain [REPEAT=n] [LIMIT=n]"; exit 2; }
+	$(call eval_kept,prioritization.$(KIND),evals/prioritization/runs,--provider $(PROVIDER) $(if $(REPEAT),--repeat $(REPEAT)) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
 
-# Analysis v2 measured on the live data, no model call (ADR-069): run in copilot-api (database, Plane at hand),
-# kept as evals/runs/analysis-themes[-sweep]-<time>.json, then rendered on the host into evals/analysis/report.md.
+# T6.2, T6.3, TV.1 S1: the stories graph's model steps (evals/stories/): the draft on requests frozen from the
+# golden state, the INVEST critic on the canon's references and broken variants, the leave-one-out estimate.
+eval-stories: ## Stories' model steps: make eval-stories PROVIDER=local|mistral KIND=draft|critic|estimate [REPEAT=3 (estimate)] [LIMIT=n]
+	@test -n "$(PROVIDER)" -a -n "$(KIND)" || { echo "usage: make eval-stories PROVIDER=local|mistral KIND=draft|critic|estimate [REPEAT=n] [LIMIT=n]"; exit 2; }
+	$(call eval_kept,stories.$(KIND),evals/stories/runs,--provider $(PROVIDER) $(if $(REPEAT),--repeat $(REPEAT)) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
+
+eval-grounding: ## Grounding retrieval on gold pairs (embeddings only, no LLM call): recall@k, MRR, the floor
+	$(call eval_kept,analysis.grounding,evals/runs,,)
+
+# Analysis v2 measured on the live data, no model call (ADR-069), then rendered on the host into
+# evals/analysis/report.md.
 define analysis_kept
-	@out=evals/runs/analysis-themes$(2)-$$(date -u +%Y%m%dT%H%M%SZ).json; \
-	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/analysis/themes.py $(1) > $$out.part \
-	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }; \
-	  cd api && PYTHONPATH=. uv run python ../evals/analysis/themes.py report ../$$out
+	$(call eval_kept,$(1),evals/runs,,)
+	@latest=$$(ls -t evals/runs/*_$(1).json | head -1); \
+	  cd api && PYTHONPATH=. uv run python ../evals/analysis/themes.py report ../$$latest
 endef
 
 eval-analysis: ## Analysis v2's themes against the gold (0 model calls): count, requests per theme, family and topic purity
-	$(call analysis_kept,score,)
+	$(call analysis_kept,analysis.themes)
 
 sweep-themes: ## THEME_DISTANCE swept on the stored request centroids vs the gold families (0 calls): the plateau
-	$(call analysis_kept,sweep,-sweep)
+	$(call analysis_kept,analysis.sweep)
 
-eval-report: ## Re-render evals/report.md from the kept runs (extract, e2e, match, baseline, assistant): 0 model calls
-	@cd api && PYTHONPATH=. uv run python ../evals/run.py --report
+eval-match: ## Backlog matching on the live data: make eval-match VARIANT=shortlist (0 calls)|v1|v2 (~24 calls, local)
+	@test -n "$(VARIANT)" || { echo "usage: make eval-match VARIANT=shortlist|v1|v2"; exit 2; }
+	$(call eval_kept,match.$(VARIANT),evals/runs,$(if $(filter-out shortlist,$(VARIANT)),--provider local),)
 
-# TR.2 / TB.1: measured in copilot-api (database, Plane, model URL at hand); the JSON is kept on the host as
-# evals/runs/<name>-<time>.json (the container mounts evals read-only), then the report is re-rendered.
+eval-import: ## Load the step-eval runs kept before TC.32 into the console's history, once (idempotent; lists what it cannot map)
+	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.evalruns import
+
+# TB.1: measured in copilot-api (database, Plane, model URL at hand); the JSON is kept on the host as
+# evals/runs/<name>-<time>.json (the container mounts evals read-only).
 define in_api_kept
 	@out=evals/runs/$(1)-$$(date -u +%Y%m%dT%H%M%SZ)$(2).json; \
 	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python $(3) > $$out.part \
 	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }
-	@$(MAKE) --no-print-directory eval-report
 endef
-
-eval-match: ## Backlog matching on the live data: make eval-match VARIANT=shortlist (0 calls)|v1|v2 (~24 calls)
-	@test -n "$(VARIANT)" || { echo "usage: make eval-match VARIANT=shortlist|v1|v2"; exit 2; }
-	$(call in_api_kept,match,-$(VARIANT),/repo/evals/match.py $(VARIANT))
 
 eval-baseline: ## Free-agent baseline (TB.1): make eval-baseline [RUNS=3] (≤ 10 calls per run, + 10)
 	$(call in_api_kept,baseline,,/repo/evals/baseline/run.py run --runs $(or $(RUNS),3))
 
-# TU.4 lane A0: René's real chat turn on the live data, one question at a time (~2 to 4 model calls each), the
-# expected figures and objects computed by code at run time. Kept as evals/runs/assistant-<time>.json, then
-# scored on the host into evals/assistant/report.{json,md}; BASELINE=1 makes a full run the baseline.
-eval-assistant: ## René's chat, by layer: make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=v2] (~15-20 min)
+# TC.32 (ADR-094): the lead's sources (evals/assistant/golden/*.yaml, questions.yaml, focus.yaml, writes.yaml)
+# resolved on today's state, each written as its next version in evals/assistant/sets/ (0 model calls; refused
+# while a pipeline run changes the state). The console's « Resolve on today's state » runs the same route.
+bench-resolve: ## Resolve René's lead sets on today's state: make bench-resolve [SOURCE=golden|golden:ranking|questions|focus|writes] (0 calls)
+	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.bench.cli resolve $(if $(SOURCE),--source $(SOURCE))
+
+# TC.32 (ADR-094): René's chat on the bench, a session of the workbench (live on its screen), scored by the
+# bench's code (app/bench/score.py) with the owner's gates. SET: a lead source (its latest resolved version;
+# make bench-resolve first) or a set id. MODELS: one or two chats, René A then René B. Kept as
+# evals/runs/assistant-<time>.json (score and JSON export per session); STRICT=1 fails when a gate is not met.
+eval-assistant: ## René's chat on the bench: make eval-assistant [SET=questions|golden|golden:<area>|focus|writes|qs-…] [MODELS=local,mistral] [LIMIT=5] [REPEAT=3] [MODE=auto] [TOOLS=v2] [WRITES=1] [STRICT=1]
 	@out=evals/runs/assistant-$$(date -u +%Y%m%dT%H%M%SZ).json; \
-	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/assistant/run.py run \
-	    $(if $(LAYER),--layer $(LAYER)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(SET),--set $(SET)) \
-    $(if $(TOOLS),--tools $(TOOLS)) > $$out.part \
-	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }; \
-	  cd api && PYTHONPATH=. uv run python ../evals/assistant/run.py report ../$$out $(if $(BASELINE),--save-baseline)
-	@$(MAKE) --no-print-directory eval-report
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.bench.cli run --set $(or $(SET),questions) \
+	    --models $(or $(MODELS),local) $(if $(LIMIT),--limit $(LIMIT)) $(if $(REPEAT),--repeat $(REPEAT)) \
+	    $(if $(MODE),--mode $(MODE)) $(if $(TOOLS),--tools $(TOOLS)) $(if $(WRITES),--writes) \
+	    $(if $(STRICT),--strict) > $$out.part; status=$$?; \
+	  if [ -s $$out.part ]; then mv $$out.part $$out && echo "→ $$out"; else rm -f $$out.part; fi; \
+	  test $$status -eq 0
 
 # The snapshot lives in infra/backups/demo/golden (git-ignored: dumps hold password hashes and the Plane token);
 # what it holds and why: scripts/demo_state.py. Reset refuses before touching anything if no bake exists, the

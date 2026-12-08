@@ -6,7 +6,7 @@ ADR-054).
 | `search_feedback`     | the feedback search by meaning (`readers/feedback.py`, pgvector cosine)     |
 | `count_feedback`      | Flux's counts (`readers/counts.py`)                                         |
 | `get_themes`          | `catalog_routes.build_themes` (`readers/catalog.py`)                        |
-| `get_ranking`         | `prioritize_routes.current_ranking` (`readers/catalog.py`)                  |
+| `get_ranking`         | the plan, `prioritization.ranking.plan_view` (`readers/catalog.py`)        |
 | `get_object`          | one fetcher per type (`readers/objects.py`): a request with its rank and    |
 |                       | RICE factors, a theme, a feedback, a story, a backlog item, a wiki or docs  |
 |                       | section, an account, a module                                               |

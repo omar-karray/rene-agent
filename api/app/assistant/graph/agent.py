@@ -1,9 +1,10 @@
 """The `agent` node: one model call with the bound tools (`LLMRouter.tool_turn`, native tool calling).
 
-All the set's tools are bound, never `tool_choice` (LM Studio ignores it). Only the first call of a message is
-kept, validated with the tool's Pydantic model; an unknown tool or invalid arguments get one retry per turn
-through an error tool message. A message with no tool call ends the loop and its text is never shown (rule
-2); with nothing read yet this turn, the model is reminded once which tool answers what.
+The set's tools are bound (inside a skill the PO started, the skill's alone, ADR-091), never `tool_choice`
+(LM Studio ignores it). Only the first call of a message is kept, validated with the tool's Pydantic
+model; an unknown tool or invalid arguments get one retry per turn through an error tool message. A
+message with no tool call ends the loop and its text is never shown (rule 2); with nothing read yet this
+turn, the model is reminded once which tool answers what.
 """
 
 from collections.abc import Mapping
@@ -13,6 +14,7 @@ from uuid import uuid4
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 
+from app.assistant.graph.binding import active_skill, bound_tools
 from app.assistant.graph.events import status
 from app.assistant.graph.state import AssistantState, Context
 from app.assistant.tools.tool import Tool, render_result
@@ -41,8 +43,11 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
     if state.get("rounds", 0) >= MAX_ROUNDS or state.get("tool_turns", 0) >= MAX_TOOL_TURNS:
         return {"next": "answer"}
     await status(ctx, "thinking")
-    bound = ctx.toolset.bound(ctx.writes)
-    view, report = tool_view(state, ctx.demo_now, ctx.budget, writes=ctx.writes, toolset=ctx.toolset)
+    skill = active_skill(state, ctx.toolset)  # inside a skill, its tools alone (ADR-091)
+    bound = bound_tools(ctx.toolset, ctx.writes, skill)
+    view, report = tool_view(
+        state, ctx.demo_now, ctx.budget, writes=ctx.writes, toolset=ctx.toolset, skill=skill
+    )
     log_budget(report, ctx.run_id)
     turn = await ctx.router.tool_turn(view, tuple(t.spec for t in bound.values()))
     counted: AssistantState = {

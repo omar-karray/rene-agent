@@ -26,12 +26,14 @@ from app.analysis.context import RUN_GRAPH, AnalysisContext, live_context
 from app.analysis.reading.select import Selection
 from app.core.settings import get_settings
 from app.db.session import dispose_engine
+from app.graph_runs import get_prioritize_runner
 from app.graphs.call_numbers import CallNumbers
 from app.graphs.calls import CallLog
 from app.graphs.outcome import analysis_outcome
 from app.graphs.recorder import StepRecorder
 from app.graphs.trace import TraceHandler, TraceHub
 from app.model_assignments import live_router
+from app.prioritization.graphs.runner import start_after_analysis
 
 # The reading loop takes five graph steps per chunk; LangGraph's default limit (25) would stop a run after
 # five chunks. This one allows ~5 000 items in one run.
@@ -199,6 +201,14 @@ async def main(graph: AnyGraph, argv: Sequence[str]) -> int:
     try:
         context = live_context(get_settings(), live_router(), lambda line: print(line, flush=True))
         report = await run_analysis(context, graph, selection=selection)
+        # As after the console's run: changed requests start the prioritization, awaited here (a background
+        # task would die with this process).
+        chained = await start_after_analysis(report.run_id, report.model_dump(mode="json"))
+        if chained is not None:
+            print(f"requests changed: prioritization run {chained}", flush=True)
+            task = get_prioritize_runner().task
+            if task is not None:
+                await task
     finally:
         await dispose_engine()
     print(report.model_dump_json(indent=2))

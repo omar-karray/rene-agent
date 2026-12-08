@@ -6,10 +6,11 @@ on first. Deleting a session deletes its notes and answers by the foreign keys' 
 runs and their model calls belong to the console's history. An answer's tool set (ADR-073) has no column:
 it is read from its run row (`run.stats.toolset`, with its revision `run.stats.toolset_revision`, ADR-084),
 joined, so a session compares tool sets without a migration; an old name (`classic`, `six`) is read as
-today's (`v1`, `v2`), the row never rewritten.
+today's (`v1`, `v2`), the row never rewritten. The same join reads the rest the score needs (`RunFacts`: the
+prompt versions, code's question back, the calls refused, the focus; TC.32), so the record stays one.
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from typing import Any, Protocol, cast
 
 from pydantic import BaseModel
@@ -22,12 +23,15 @@ from app.bench.model import (
     AnswerFill,
     AnswerView,
     Judgement,
+    KeptAnswer,
     NewAnswer,
     Notes,
     NoteView,
+    RunFacts,
     SessionView,
     edited_text,
     model_and_tools,
+    prompt_refs,
 )
 from app.db.models import (
     BenchAnswer,
@@ -83,6 +87,12 @@ class BenchStore(Protocol):
     ) -> NoteView: ...
     async def answers(self, session_id: int) -> list[AnswerView]: ...
     async def add_answer(self, new: NewAnswer) -> int: ...
+    async def keep_answers(self, rows: Sequence[KeptAnswer]) -> int:
+        """Writes whole rows at once (a thread set's recording, TC.31), in their order; a run id the
+        database no longer holds (or never did: a set imported from another one) is written as none. Returns
+        how many."""
+        ...
+
     async def finish_answer(self, answer_id: int, fill: AnswerFill) -> None: ...
     async def judge(self, session_id: int, answer_id: int, judgement: Judgement) -> AnswerView | None: ...
     async def settle_orphans(self, session_id: int, pending: Collection[tuple[str, str]], error: str) -> int:
@@ -97,20 +107,44 @@ class BenchStore(Protocol):
 
 RUN_TOOLSET = Run.stats["toolset"].astext  # the tool set an answer's run answered with (ADR-073)
 RUN_REVISION = Run.stats["toolset_revision"].astext  # and that set's revision (ADR-084)
+RUN_PROMPTS = Run.stats["prompts"]  # the prompt files its calls sent, with their versions (ADR-075)
+# What the score reads besides (TC.32), each a JSON value or null: code asked back, calls refused, the focus.
+RUN_FACTS = (
+    RUN_TOOLSET,
+    RUN_REVISION,
+    RUN_PROMPTS,
+    Run.stats["clarified"],
+    Run.stats["invalid_calls"],
+    Run.stats["focus"],
+)
 
 
-def answers_query(*where: Any) -> Select[BenchAnswer, str | None, str | None]:
-    """Answers with their run's tool set and its revision, in the order they were asked."""
+def answers_query(*where: Any) -> Select[Any]:
+    """Answers with what their run row says (`RUN_FACTS`), in the order they were asked."""
     return (
-        select(BenchAnswer, RUN_TOOLSET, RUN_REVISION)
+        select(BenchAnswer, *RUN_FACTS)
         .outerjoin(Run, Run.id == BenchAnswer.run_id)
         .where(*where)
         .order_by(BenchAnswer.asked_at, BenchAnswer.id)
     )
 
 
-def _view(row: BenchAnswer, toolset: str | None, revision: str | None) -> AnswerView:
-    ran = {"toolset": stored_toolset(toolset), "toolset_revision": revision}  # an old name read as today's
+def run_facts(prompts: Any = None, clarified: Any = None, invalid: Any = None, focus: Any = None) -> RunFacts:
+    """The run's stats as the score reads them; a value of another shape (an older run) reads as none."""
+    return RunFacts(
+        prompts={str(k): str(v) for k, v in prompts.items()} if isinstance(prompts, dict) else {},
+        clarified=clarified if isinstance(clarified, bool) else None,
+        invalid_calls=invalid if isinstance(invalid, int) and not isinstance(invalid, bool) else None,
+        focus=focus if isinstance(focus, dict) else None,
+    )
+
+
+def _view(row: BenchAnswer, toolset: Any = None, revision: Any = None, *facts: Any) -> AnswerView:
+    ran = {
+        "toolset": stored_toolset(toolset),  # an old name read as today's
+        "toolset_revision": revision,
+        "ran": run_facts(*facts),
+    }
     return AnswerView.model_validate(row, from_attributes=True).model_copy(update=ran)
 
 
@@ -153,6 +187,16 @@ class SqlBenchStore:
             named = models.setdefault(session_id, {}).setdefault(BenchSlot(slot), [])
             if (name := model_and_tools(model, toolset, revision)) not in named:
                 named.append(name)
+        # The prompt versions each session's answers were asked with (rule 6), once each.
+        sent = await session.execute(
+            select(BenchAnswer.session_id, RUN_PROMPTS)
+            .join(Run, Run.id == BenchAnswer.run_id)
+            .where(BenchAnswer.session_id.in_([s.id for s, _ in found]))
+            .distinct()
+        )
+        prompts: dict[int, set[str]] = {}
+        for session_id, versions in sent.tuples():
+            prompts.setdefault(session_id, set()).update(prompt_refs(run_facts(versions).prompts))
         return [
             SessionView(
                 id=s.id,
@@ -162,6 +206,7 @@ class SqlBenchStore:
                 updated_at=s.updated_at,
                 answers=n,
                 models=models.get(s.id, {}),
+                prompts=sorted(prompts.get(s.id, ())),
             )
             for s, n in found
         ]
@@ -223,7 +268,7 @@ class SqlBenchStore:
     async def answers(self, session_id: int) -> list[AnswerView]:
         async with self._sessions() as session:
             rows = await session.execute(answers_query(BenchAnswer.session_id == session_id))
-            return [_view(row, toolset, revision) for row, toolset, revision in rows.tuples()]
+            return [_view(*row) for row in rows.tuples()]
 
     async def add_answer(self, new: NewAnswer) -> int:
         async with self._sessions() as session, session.begin():
@@ -232,6 +277,25 @@ class SqlBenchStore:
             await session.flush()
             await session.execute(_touch(new.session_id))
             return row.id
+
+    async def keep_answers(self, rows: Sequence[KeptAnswer]) -> int:
+        if not rows:
+            return 0
+        wanted = {r.run_id for r in rows if r.run_id is not None}
+        async with self._sessions() as session, session.begin():
+            found = (
+                set(await session.scalars(select(Run.id).where(Run.id.in_(sorted(wanted)))))
+                if wanted
+                else set()
+            )
+            for row in rows:
+                values = row.model_dump()
+                if values["run_id"] not in found:
+                    values["run_id"] = None
+                session.add(BenchAnswer(**values))
+                await session.flush()  # one by one: the ids keep the recording's order (one `asked_at`)
+            await session.execute(_touch(rows[0].session_id))
+        return len(rows)
 
     async def finish_answer(self, answer_id: int, fill: AnswerFill) -> None:
         ran = {"provider", "model", "toolset", "toolset_revision"}  # no column (the run row says)
@@ -254,11 +318,9 @@ class SqlBenchStore:
             ran = (
                 None
                 if row.run_id is None
-                else (
-                    await session.execute(select(RUN_TOOLSET, RUN_REVISION).where(Run.id == row.run_id))
-                ).first()
+                else (await session.execute(select(*RUN_FACTS).where(Run.id == row.run_id))).first()
             )
-            return _view(row, *(ran or (None, None)))
+            return _view(row, *(ran or ()))
 
     async def settle_orphans(self, session_id: int, pending: Collection[tuple[str, str]], error: str) -> int:
         async with self._sessions() as session, session.begin():

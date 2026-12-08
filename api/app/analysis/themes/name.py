@@ -12,14 +12,14 @@ Code checks what a schema cannot (hard rule 2), on the router's single retry wit
   close = the same words once case, accents and punctuation are ignored, or the same significant words in any
   order (« Export du planning en PDF » = « Export PDF du planning »): two themes that would read the same to
   the PO are the failure this catches (v1's guard, widened to word order);
-- no figure absent from what the model read (`prioritize_llm.invented_numbers`).
+- no figure absent from what the model read (`core/text_checks.invented_numbers`).
 
 Still wrong after the retry, the group is not saved: its requests stay unthemed and the next run forms the
 same group again (grouping is deterministic) and retries (v1's rule, ADR-032). An unreachable provider stops
 the naming at once and keeps what is named.
 
 Titles and descriptions are model text written from customer words, quotes are customer words: all of it sits
-in `<demande>` blocks, defused (`analyze_extract.defuse`), never in the instructions.
+in `<demande>` blocks, defused (`core/model_io.defuse`), never in the instructions.
 """
 
 import time
@@ -32,9 +32,9 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from app.analysis.reading.check import statement_key
 from app.analysis.themes.model import QUOTES_PER_REQUEST, ThemeGroup, ThemeName, UnthemedRequest
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.model_io import CallReport, defuse
 from app.core.prompts import load_prompt
-from app.graphs.analyze_extract import defuse
-from app.graphs.prioritize_llm import CallReport, invented_numbers, numbers_in
+from app.core.text_checks import invented_numbers, numbers_in
 
 PROMPT = load_prompt("name_themes")
 

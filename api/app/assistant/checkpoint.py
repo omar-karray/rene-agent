@@ -4,6 +4,7 @@ The checkpoint is the thread's record (the graph's state, saved by the checkpoin
 functions open it through the compiled graph, so they read exactly what the next turn resumes from."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any, cast
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -72,6 +73,23 @@ async def write_focus(
             raise FocusError(str(e)) from e
         cards.append(card_of(ref, result.data))
     focus = with_cards(wanted, cards)
+    graph = compiled(context.checkpointer)
+    await graph.aupdate_state(thread_config(thread_id), {"focus": focus.to_state()}, as_node="answer")
+    return focus
+
+
+async def write_skill(
+    context: AssistantContext, thread_id: str, skill: str | None, target: ObjectRef | None = None
+) -> Focus:
+    """Starts a skill (`skill`: its name) or leaves it (None) in the thread's checkpoint (ADR-091); the next
+    turn binds its tools and loads its method. `target`, the object the PO started it on, becomes the subject
+    (checked and given its card like a chip's object). The skill's name is checked by the caller; call it
+    only between turns (the API refuses while one runs)."""
+    current = await read_focus(context.checkpointer, thread_id)
+    focus = replace(current, skill=skill)
+    if target is not None:
+        focus = await write_focus(context, thread_id, target, focus.working_set)
+        focus = replace(focus, skill=skill)
     graph = compiled(context.checkpointer)
     await graph.aupdate_state(thread_config(thread_id), {"focus": focus.to_state()}, as_node="answer")
     return focus

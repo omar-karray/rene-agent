@@ -112,6 +112,14 @@ def test_launch_all_asks_the_chats_with_a_model_and_the_label_names_them() -> No
     assert run(f"m.sessionLabel({js({'a': None, 'b': None})}, {js(PROVIDERS)})") is None
 
 
+def test_a_recorded_chat_is_never_asked_whatever_its_menu_holds() -> None:
+    """TC.31: on a set from a real conversation, René A is the recording; « Launch all » asks René B only."""
+    both = {"a": LOCAL, "b": SMALL}
+    assert run(f"m.askable({js(both)}, 'a')") == {"a": None, "b": SMALL}
+    assert run(f"m.chosen(m.askable({js(both)}, 'a'))") == {"b": SMALL}
+    assert run(f"m.askable({js(both)}, null)") == both  # any other set: as chosen
+
+
 def test_a_chat_picks_its_tool_set_kept_across_a_model_change_and_named_in_the_label() -> None:
     """ADR-073: one model on the classic tools (v1) in A and on the six (v2) in B; the browser's key keeps it.
     A choice kept before ADR-084 names a set by its old name: read as today's."""

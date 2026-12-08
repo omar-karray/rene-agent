@@ -32,7 +32,8 @@ Its citable refs are the fetcher's (`ToolResult.refs`).
 
 **`get_items(refs, expand)`** reads 1 to 8 keys of any types through `get_object`'s fetchers:
 - `missing`: the keys no object answers (with the fetcher's reason in `notes`); `redirected`: the keys of an
-  object merged into another (`AssistantData.merged_into`), read at their new key;
+  request the PO merged into another (`AssistantData.fates`, the change log), read at the key that holds its
+  needs now; one she set aside (« Pas une demande ») is missing, its note says so;
 - `expand`: the related objects of each object, read as rows (≤ `MAX_RELATED` per relation, ≤
   `MAX_EXPANDED` reads per call).
 
@@ -99,10 +100,13 @@ SUMMARY: dict[ObjectType, tuple[tuple[str, str], ...]] = {
         ("evidence_count", "evidence_count"),
         ("accounts", "accounts"),
         ("state", "priority.state"),
-        ("rank", "priority.rank"),
+        ("position", "priority.position"),
+        ("rice_rank", "priority.rice_rank"),
         ("out_of", "priority.out_of"),
         ("rice", "priority.rice"),
         ("moscow", "priority.moscow.category"),
+        ("categorie", "priority.moscow.categorie"),
+        ("prochain_sprint", "priority.prochain_sprint"),
         ("severity", "priority.triage.severity"),
         ("needs_count", "needs_count"),
         ("taille", "taille"),  # the totals and what the view shows of them, in one field
@@ -440,7 +444,12 @@ async def _expand(
 async def get_items(args: GetItemsArgs, env: ToolEnv) -> ToolResult:
     """The objects behind the keys asked, whole within the result's size, the rest as rows."""
     asked = args.objects()
-    moved = await env.data.merged_into(asked)
+    fates = await env.data.fates(asked)
+    moved = {
+        ref: ObjectRef("request", fate.into)
+        for ref, fate in fates.items()
+        if fate.operation == "merge" and fate.into is not None
+    }
     items: list[dict[str, Any]] = []
     missing: list[str] = []
     notes: list[str] = []
@@ -451,8 +460,8 @@ async def get_items(args: GetItemsArgs, env: ToolEnv) -> ToolResult:
     used = 0
     for asked_ref in asked:
         ref = moved.get(asked_ref, asked_ref)
-        if ref != asked_ref:
-            redirected.append({"from": str(asked_ref), "to": str(ref)})
+        if ref != asked_ref:  # « fusionnée dans REQ-<n> »: the change log's fate (ADR-065)
+            redirected.append({"from": str(asked_ref), "to": str(ref), "comment": "fusionnée par la PO"})
         try:
             result, view = await read_object(ref, env)
         except ToolError as e:

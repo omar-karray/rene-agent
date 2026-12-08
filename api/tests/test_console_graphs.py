@@ -95,12 +95,15 @@ def test_graphs_are_described_by_langgraph_itself() -> None:
     views = {g["name"]: g for g in TestClient(app).get("/console/graphs").json()}
     # René's graphs in pipeline order, then the owner's tools: the feedback generator (TC.7), question sets,
     # then v1's analysis until the cutover to v2 (ADR-057)
-    rene = ["ingest", "analyze", "prioritize", "stories", "assistant", "changes"]
+    rene = ["ingest", "analyze", "prioritize", "stories", "draft_stories", "assistant", "changes"]
     assert list(views) == [*rene, "seedgen", "questiongen", "analyze_v1"]
+    batch = {(e["source"], e["target"], e["conditional"]) for e in views["draft_stories"]["edges"]}
+    assert {("draft_each", "draft_each", True), ("select_requests", "report", True)} <= batch
     chat = {(e["source"], e["target"], e["conditional"]) for e in views["assistant"]["edges"]}
     assert {("agent", "tools", True), ("agent", "agent", True), ("tools", "agent", False)} <= chat
-    edges = {(e["source"], e["target"]) for e in views["prioritize"]["edges"]}
-    assert {("assess_impact", "__end__"), ("propose_moscow", "__end__")} <= edges  # the provider-lost exits
+    edges = {(e["source"], e["target"], e["conditional"]) for e in views["prioritize"]["edges"]}
+    # v2 (TV.1): one line, a lost provider leaves the later model steps nothing to ask, the plan still saved
+    assert ("explain_ranks", "save_judgments", False) in edges and not any(c for _, _, c in edges)
     ingest = views["ingest"]
     assert {"fetch_mailpit", "normalize_messages", "archive_payloads"} <= set(ingest["nodes"])
     assert not any(n.startswith("__") for n in ingest["nodes"])

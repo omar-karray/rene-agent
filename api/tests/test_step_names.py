@@ -12,7 +12,8 @@ import pytest
 from langgraph.graph import StateGraph
 
 from app import console_knowledge
-from app.graphs import analyze, ingest, prioritize
+from app.graphs import analyze, ingest
+from app.prioritization.graphs import prioritize
 from app.prompt_usage import USAGES
 
 # Names the steps carried before TC.11, or would carry if named by a bare verb: each says what, never on what.

@@ -40,7 +40,7 @@ from app.analysis.reading.select import (
 )
 from app.analysis.reading.store import SavedReading, need_key
 from app.core.embeddings import EmbeddingError
-from app.graphs.analyze_extract import defuse
+from app.core.model_io import defuse
 from app.graphs.request_match import BacklogUnavailable
 
 

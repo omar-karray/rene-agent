@@ -1,10 +1,9 @@
-"""Checks one answer of René against what code expects: the one scorer of the eval and the bench.
+"""Checks one answer of René against what code expects: the facts the bench's scorer reads.
 
-The assistant eval (`evals/assistant/scoring.py`) and the question workbench's « Score session »
-(`app/bench/score.py`) judge the same facts of one answer: the first tool chosen, the expected figures
-stated, the expected objects cited, a flagged text repeated. Both read them here, so a session scored in the
-console and a run scored in the terminal never disagree on a fact. The functions live in the API because
-the API cannot import from `evals/` (production mounts the eval's data, never its code).
+The question workbench's « Score session » (`app/bench/score.py`), which `make eval-assistant` runs too since
+TC.32 (ADR-094), judges these facts of one answer: the first tool chosen, the expected figures stated, the
+expected objects cited, a flagged text repeated. They live in the API because the API cannot import from
+`evals/` (production mounts the eval's data, never its code).
 
 Pure: no I/O, no model call (hard rule 1, code computes). Each function says how it reads an answer:
 

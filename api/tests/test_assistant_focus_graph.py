@@ -356,7 +356,7 @@ def test_the_oldest_results_of_a_turn_become_their_keys_when_even_abridged_they_
     assert answering["cut"] == {"results": 1}
     sent = str(chat.model.seen[-1][-1].content)
     assert "résultat réduit à ses clés pour tenir le budget de contexte" in sent  # the themes: their keys
-    assert '"rank": 1' in sent  # the ranking whole
+    assert '"position": 1' in sent  # the ranking whole
 
 
 def test_the_oldest_exchanges_are_left_out_over_the_history_budget() -> None:

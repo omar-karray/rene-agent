@@ -7,15 +7,11 @@ every neighbour its page links to, each by id (rule 5):
 - its theme (id, label), or null for a residual need: a single voice no theme gathered (ADR-037);
 - its backlog match: the Plane work item the backlog check matched, with its reference and page
   (`app/work_items.py`), or null for a new need;
-- its priority, one of three by kind, never two: a feature ranked (its item exactly as `GET /prioritize` shows
-  it under the same lens, at the sprint's capacity), a feature not ranked and why, or a bug triaged (its
-  severity S1-S3 and the facts behind it exactly as `GET /triage` shows them; a bug is never ranked, signal
-  #9);
+- its priority, one of three by kind, never two: a feature in the plan (its item exactly as `GET /prioritize`
+  shows it under the same lens), a feature not in the plan and why, or a bug triaged (its severity S1-S3 and
+  the facts behind it exactly as `GET /triage` shows them, and its row in the plan's « Bugs » lane as
+  Priorisation shows it; a bug is never ranked by RICE, signal #9);
 - its stories, newest first, each with its status and, once pushed, its work item;
-- for a feature request, the bug reports set aside in its evidence (`bugs_aside`, TU.8): too few accounts to
-  make a bug request of their own (`strategy.yaml` `triage.bug_request_min_accounts`), they are not ranked by
-  RICE; the page says so with their counts and the threshold. Null when there are none, or for a bug request.
-
 - its needs (analysis v2, ADR-057): each need of a customer it groups, with its feedback id, kind, statement
   (René's words), quotes, module and what grounding found (`resolution`, the cited wiki sections, the reason:
   ADR-059); empty for a request made before v2. A request groups needs, a feedback may back several requests:
@@ -28,7 +24,7 @@ the page and the chat read one request the same way; each caller maps an unknown
 French refusal in the chat).
 
 Every fact comes from the reader or the builder that already serves another screen: the catalog reader
-(`/themes`, `/requests`), `prioritize_routes.current_ranking` (`/prioritize`), `triage_routes.build_triage`
+(`/themes`, `/requests`), `prioritization.ranking.plan_view` (`/prioritize`), `triage_routes.build_triage`
 (`/triage`), the stories store (`/stories`), the backlog snapshot (`/feed`). One source per fact, so this
 page cannot disagree with Insights, Priorisation or Stories. No model is called (rule 1) and no customer text
 is returned here.
@@ -49,11 +45,13 @@ from app.backlog_snapshot import SnapshotCache
 from app.catalog_routes import CatalogReader, Now, RequestRow, RequestView, get_catalog_reader, request_view
 from app.core.settings import Settings, get_settings
 from app.db.session import get_sessionmaker
-from app.domain.triage import TriageRules
 from app.feedback_routes import ThemeLink
-from app.graphs.prioritize_ranking import Ranking, RankingItem
-from app.graphs.stories_store import SqlStoriesStore, Status, StoryRow
-from app.prioritize_routes import Lens, Sources, ranking_or_422
+from app.prioritization import ranking as plan_ranking
+from app.prioritization.context import PrioritizationContext
+from app.prioritization.routes import Context, Lens
+from app.prioritization.rules.triage import TriageRules
+from app.prioritization.views import BugItem, FeatureItem, PlanView
+from app.stories.store import SqlStoriesStore, Status, StoryRow
 from app.triage_routes import (
     BugRow,
     TriageReader,
@@ -66,9 +64,9 @@ from app.work_items import WorkItemLink, matched_work_item, snapshot_refs, work_
 
 router = APIRouter(tags=["requests"])
 
-# Why a feature has no rank: the ranking's own reasons (`NotRanked.reason`), plus `no_evidence` for a request
-# with no analysed evidence, which the ranking does not list at all (`prioritize_store.candidates`).
-UnrankedReason = Literal["not_assessed", "no_scorable_evidence", "no_evidence"]
+# Why a feature is not in the plan: the plan's own reasons (`PlanView.unscored`), plus `no_evidence` for a
+# request the plan does not list at all (no need to show).
+UnrankedReason = Literal["no_scorable_evidence", "not_judged", "judging_failed", "no_evidence"]
 
 
 class StoryRows(Protocol):
@@ -82,9 +80,9 @@ class StoryRows(Protocol):
 
 class RankedPriority(BaseModel):
     state: Literal["ranked"] = "ranked"
-    lens: str | None  # the lens it was ranked under; None: the plain count
-    out_of: int  # requests ranked under that lens
-    item: RankingItem  # as `GET /prioritize` shows it: rank, RICE, its factors, MoSCoW, rationale, overrides
+    lens: str | None  # the lens it was planned under; None: the plain count
+    out_of: int  # features in the plan under that lens
+    item: FeatureItem  # as `GET /prioritize` shows it: position, RICE rank, factors, MoSCoW, rationale
 
 
 class UnrankedPriority(BaseModel):
@@ -95,6 +93,7 @@ class UnrankedPriority(BaseModel):
 class TriagedPriority(BaseModel):
     state: Literal["triaged"] = "triaged"
     triage: TriageView  # as `GET /triage` shows it: severity S1-S3, both criteria, the report ids
+    lane: BugItem | None = None  # its row in the plan's « Bugs » lane (TV.1); None: not in the lane
 
 
 Priority = Annotated[RankedPriority | UnrankedPriority | TriagedPriority, Field(discriminator="state")]
@@ -107,14 +106,6 @@ class StoryLink(BaseModel):
     plane: WorkItemLink | None  # the work item it was pushed as; None: not pushed
 
 
-class BugsAside(BaseModel):
-    """The bug reports a feature request holds unranked: below the line for a bug request (TU.8)."""
-
-    reports: int
-    accounts: int  # distinct accounts behind them
-    min_accounts: int  # the PO's line: from this many accounts, a theme's bug reports make a bug request
-
-
 class RequestDetail(RequestView):
     """A request's row in `GET /requests`, with its neighbours in the chain."""
 
@@ -122,7 +113,6 @@ class RequestDetail(RequestView):
     backlog_match: WorkItemLink | None  # the Plane work item the backlog check matched; None: a new need
     priority: Priority
     stories: list[StoryLink]  # newest first
-    bugs_aside: BugsAside | None = None  # a feature request's bug reports, set aside from RICE (TU.8)
     # The needs it groups (v2), by feedback then position, each with its grounding.
     needs: list[NeedView] = Field(default_factory=list)
 
@@ -130,24 +120,15 @@ class RequestDetail(RequestView):
 # ── Assembly (pure) ─────────────────────────────────────────────────────────────────────────────────
 
 
-def feature_priority(ranking: Ranking, request_id: int) -> RankedPriority | UnrankedPriority:
-    """Where a feature stands in this ranking: its item, or why it has none."""
-    for item in ranking.items:
+def feature_priority(plan: PlanView, request_id: int) -> RankedPriority | UnrankedPriority:
+    """Where a feature stands in this plan: its item, or why it has none."""
+    for item in plan.features:
         if item.request_id == request_id:
-            return RankedPriority(lens=ranking.lens, out_of=len(ranking.items), item=item)
-    for left in ranking.unscored:
+            return RankedPriority(lens=plan.lens, out_of=len(plan.features), item=item)
+    for left in plan.unscored:
         if left.request_id == request_id:
             return UnrankedPriority.model_validate({"reason": left.reason})
     return UnrankedPriority(reason="no_evidence")
-
-
-def bugs_aside(row: RequestRow, rules: TriageRules) -> BugsAside | None:
-    """A feature request's bug reports, as set aside; None for a bug request or when it holds none."""
-    if row.kind == "bug" or row.bug_reports == 0:
-        return None
-    return BugsAside(
-        reports=row.bug_reports, accounts=row.bug_accounts, min_accounts=rules.bug_request_min_accounts
-    )
 
 
 def story_links(rows: list[StoryRow], refs: dict[str, str], settings: Settings) -> list[StoryLink]:
@@ -188,9 +169,7 @@ class RequestSources:
     """What a request's page is read from: the readers of the screens it shares its facts with."""
 
     catalog: CatalogReader
-    ranking: Callable[
-        [str | None], Awaitable[Ranking]
-    ]  # the ranking under a lens; the caller maps a bad lens
+    plan: Callable[[str | None], Awaitable[PlanView]]  # the plan under a lens; the caller maps a bad lens
     reports: TriageReader
     thresholds: TriageRules
     stories: StoryRows
@@ -199,20 +178,22 @@ class RequestSources:
 
 
 async def _priority(row: RequestRow, sources: RequestSources, lens: str | None, at: datetime) -> Priority:
-    """A bug's triage, built from its own reports only; a feature's place in the ranking under `lens`."""
+    """A bug's triage, built from its own reports only, with its row in the plan's bug lane (the lane is the
+    same under every lens); a feature's place in the plan under `lens`."""
     if row.kind == "bug":
         mine = [r for r in await sources.reports.reports() if r.request_id == row.id]
         bug = BugRow(id=row.id, title=row.title, theme_id=row.theme_id)
         (view,) = build_triage([bug], mine, sources.thresholds, at)
-        return TriagedPriority(triage=view)
-    return feature_priority(await sources.ranking(lens), row.id)
+        lane = next((b for b in (await sources.plan(None)).bugs if b.request_id == row.id), None)
+        return TriagedPriority(triage=view, lane=lane)
+    return feature_priority(await sources.plan(lens), row.id)
 
 
 async def build_request_detail(
     sources: RequestSources, request_id: int, lens: str | None, at: datetime
 ) -> RequestDetail | None:
     """One request with its theme, its backlog match, its rank or its severity, and its stories; None when it
-    does not exist. An unknown lens fails as `sources.ranking` fails, for a feature only (bugs: no rank)."""
+    does not exist. An unknown lens fails as `sources.plan` fails, for a feature only (bugs: no rank)."""
     catalog, settings = sources.catalog, sources.settings
     row = next((f for f in await catalog.requests() if f.id == request_id), None)
     if row is None:
@@ -228,16 +209,23 @@ async def build_request_detail(
         backlog_match=matched_work_item(row.backlog_match, settings),
         priority=priority,
         stories=story_links(rows, refs, settings),
-        bugs_aside=bugs_aside(row, sources.thresholds),
         needs=await catalog.needs_of_request(row.id),
     )
+
+
+async def plan_or_422(context: PrioritizationContext, lens: str | None) -> PlanView:
+    """The plan under `lens`; an unknown lens is the caller's mistake (422)."""
+    try:
+        return await plan_ranking.plan_view(context, lens)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @router.get("/requests/{request_id}")
 async def get_request(
     request_id: int,
     catalog: Catalog,
-    sources: Sources,
+    context: Context,
     reports: Reports,
     thresholds: Thresholds,
     at: Now,
@@ -247,8 +235,9 @@ async def get_request(
     lens: Lens = None,
 ) -> RequestDetail:
     """One request with its theme, its backlog match, its rank or its severity, and its stories."""
-    ranking = partial(ranking_or_422, sources, capacity=None)  # an unknown lens: 422
-    readers = RequestSources(catalog, ranking, reports, thresholds, stories, cache, settings)
+    readers = RequestSources(
+        catalog, partial(plan_or_422, context), reports, thresholds, stories, cache, settings
+    )
     detail = await build_request_detail(readers, request_id, lens, at)
     if detail is None:
         raise HTTPException(status_code=404, detail=f"request {request_id} does not exist")

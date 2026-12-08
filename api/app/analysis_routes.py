@@ -2,7 +2,8 @@
 
 The run is analysis v2 (ADR-057, `app/analysis/graphs/pipeline.py`): the reading stage, the grounding, then
 the requests and themes stages (ADR-059, ADR-069). v1 (`app/graphs/analyze.py`) stays `make analyze` until
-the cutover.
+the cutover. When a run ends having created or changed requests, code starts the v2 prioritization after it
+(`prioritization.graphs.runner.start_after_analysis`, TV.1 W3): the plan never reads stale requests.
 
 - `POST /analysis/run` starts a run in the background and answers at once (202) with its id: a full run is
   minutes of model calls, longer than any HTTP request should wait. One analysis at a time per process
@@ -22,7 +23,8 @@ names and numbers only (`graphs/trace.py`).
 """
 
 import json
-from collections.abc import AsyncIterator, Callable
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -30,21 +32,32 @@ from fastapi.responses import StreamingResponse
 
 from app.analysis.context import AnalysisContext, live_context
 from app.analysis.graphs import pipeline
-from app.analysis.graphs.runner import run_analysis
+from app.analysis.graphs.runner import AnalysisReport, run_analysis
 from app.core.settings import Settings, get_settings
 from app.graph_runs import (
     GraphRunner,
     RunStatus,
     Started,
     get_analysis_runner,
+    get_batch_runner,
     get_prioritize_runner,
     get_reset_runner,
     get_trace_hub,
 )
 from app.graphs.trace import TraceHub
 from app.llm_routes import Router
+from app.prioritization.graphs.runner import start_after_analysis
 
+log = logging.getLogger(__name__)
 router = APIRouter(tags=["analysis"])
+
+# What follows an analysis: its run id and stats in, the chained prioritization's run id (or None) out.
+AfterAnalysis = Callable[[int, dict[str, object]], Awaitable[int | None]]
+
+
+def get_after_analysis() -> AfterAnalysis:
+    """The v2 prioritization after an analysis that changed requests (the tests override this)."""
+    return start_after_analysis
 
 
 def get_context_factory(
@@ -64,21 +77,34 @@ async def analysis_run(
     runner: Annotated[GraphRunner, Depends(get_analysis_runner)],
     prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
     reset: Annotated[GraphRunner, Depends(get_reset_runner)],
+    batch: Annotated[GraphRunner, Depends(get_batch_runner)],
     make_context: Annotated[Callable[..., AnalysisContext], Depends(get_context_factory)],
+    after: Annotated[AfterAnalysis, Depends(get_after_analysis)],
 ) -> Started:
-    """Starts `analyze` on the active provider; follow it at `GET /runs/{run_id}/trace`."""
+    """Starts `analyze` on the active provider; follow it at `GET /runs/{run_id}/trace`. A run that changed
+    requests starts a prioritization when it ends (its own run, followed the same way)."""
     if runner.busy:
         raise HTTPException(status_code=409, detail="an analysis is already running")
     if prioritize.busy:
         raise HTTPException(status_code=409, detail="a prioritize run is running: analyze once it is done")
     if reset.busy:
         raise HTTPException(status_code=409, detail="a reset is running: analyze once it is done")
+    if batch.busy:  # a story batch drafts on the model from requests this run would rewrite
+        raise HTTPException(status_code=409, detail="a story batch is drafting: analyze once it is done")
     context = make_context(llm)
-    return Started(
-        run_id=await runner.launch(
-            lambda on_started: run_analysis(context, pipeline.GRAPH, trace=hub, on_started=on_started)
-        )
-    )
+
+    async def run(on_started: Callable[[int], None]) -> AnalysisReport:
+        report = await run_analysis(context, pipeline.GRAPH, trace=hub, on_started=on_started)
+        try:  # the analysis stands whatever happens next: its run is closed and its trace has ended
+            chained = await after(report.run_id, report.model_dump(mode="json"))
+        except Exception:
+            log.exception("analysis run %s: the prioritization after it did not start", report.run_id)
+        else:
+            if chained is not None:
+                log.info("analysis run %s changed requests: prioritization run %s", report.run_id, chained)
+        return report
+
+    return Started(run_id=await runner.launch(run))
 
 
 @router.get("/analysis/run")

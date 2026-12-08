@@ -222,7 +222,7 @@ services:
       - copilot-storage:/data/storage   # `local` storage backend (fallback; s3 = silo)
       # console (/console/*): project docs and dataset read-only; the review verdicts and generated batches are writable
       - ./docs:/repo/docs:ro
-      - ./evals:/repo/evals:ro   # the eval report, shown in the console's Plan & docs (TC.3)
+      - ./evals:/repo/evals:ro   # the evals' runners and case files, run here by make and the console (TC.32)
       - ./evals/assistant/sets:/repo/evals/assistant/sets   # René's question sets, written from the console
       - ./api/langgraph.json:/app/langgraph.json:ro   # `make studio` (TC.5): the graphs LangGraph Studio serves
       - ./seed:/repo/seed:ro

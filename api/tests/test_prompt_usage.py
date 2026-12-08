@@ -15,8 +15,8 @@ from app.assistant.tools.sets.v2 import V2
 from app.assistant.tools.tool import render_result
 from app.console_graphs import GRAPHS, graph_view
 from app.core.llm import RETRY_PROMPT
+from app.core.model_io import defuse
 from app.core.prompts import PROMPTS_DIR
-from app.graphs.analyze_extract import defuse
 from app.prompt_usage import (
     USAGES,
     USER_SLOTS,

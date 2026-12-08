@@ -41,7 +41,7 @@ from app.analysis.requests.store import RequestStore, SavedRequest
 from app.analysis.requests.write import Writing
 from app.analysis.requests.write import write_requests as write_texts
 from app.core.embeddings import EmbeddingError
-from app.graphs.prioritize_llm import CallReport
+from app.core.model_io import CallReport
 from app.graphs.request_match import BacklogMatch, BacklogUnavailable, match_needs
 
 

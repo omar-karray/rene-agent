@@ -292,3 +292,14 @@ def test_eval_scores_tell_two_models_of_one_provider_apart(tmp_path: Path) -> No
         ("mistral", MEDIUM, 0.96),
         ("mistral", SMALL, 0.94),
     ]
+
+
+def test_eval_scores_read_the_runs_make_keeps_since_tc32(tmp_path: Path) -> None:
+    """TC.32 (ADR-095): make keeps `<time>_analysis.read_<provider>.json`; it counts like the older names."""
+    newer = "runs/20261208T100000Z_analysis.read_local.json"
+    write(tmp_path / "runs/a_read_feedback-1.json", reading_run("local", "2026-12-06T10:00:00+00:00", 0.90))
+    write(tmp_path / newer, reading_run("local", "2026-12-08T10:00:00+00:00", 0.92))
+
+    (score,) = latest_scores(tmp_path, "analyze")
+
+    assert (score.value, score.source) == (0.92, newer)

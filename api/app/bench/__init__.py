@@ -18,5 +18,5 @@ or two models side by side and judges each answer.
   facts, the PO's notes, every attempt and the run's model calls while they exist.
 
 These are the PO's evaluation records: « Reset analysis » never touches them; `make demo-bake` keeps them.
-Not `make eval-assistant` (the owner's scored eval): here a person judges.
+`make eval-assistant` launches here too (TC.32, `cli.py`): code scores every session, a person judges.
 """

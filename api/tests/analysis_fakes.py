@@ -438,28 +438,41 @@ class StoredRequest:
     run_id: int
     recovered: bool = False
     po_title: str | None = None  # the PO's own title (ADR-063): what the themes stage shows the namer
+    po_kept_at: datetime | None = None  # the PO shaped it (ADR-065): a reset keeps it
 
 
 @dataclass
 class MemoryRequestStore:
     """`RequestStore`'s contract in memory: needs and requests, `request_id` set on save, evidence derived
-    from the needs. `unrequestable`: need ids whose grounding resolution asks for nothing (or none yet)."""
+    from the needs. `unrequestable`: need ids whose grounding resolution asks for nothing (or none yet);
+    `excluded`: those the PO set aside (« Pas une demande », ADR-065), never open again."""
 
     needs: list[OpenNeed] = field(default_factory=list)
     rows: list[StoredRequest] = field(default_factory=list)
     unrequestable: set[int] = field(default_factory=set)
+    excluded: set[int] = field(default_factory=set)
     evidence: list[EvidenceRow] = field(default_factory=list)
     saves: int = 0
+    serial: int = 0  # the last request id given
 
     def needs_of(self, request_id: int) -> list[int]:
         return [n.id for n in self.needs if n.request_id == request_id]
+
+    def next_id(self) -> int:
+        """A serial id: never one used before, even by a row deleted since."""
+        self.serial = max([self.serial, *(r.id for r in self.rows)]) + 1
+        return self.serial
 
     def row(self, request_id: int) -> StoredRequest:
         return next(r for r in self.rows if r.id == request_id)
 
     async def open_needs(self) -> list[OpenNeed]:
         return sorted(
-            (n for n in self.needs if n.request_id is None and n.id not in self.unrequestable),
+            (
+                n
+                for n in self.needs
+                if n.request_id is None and n.id not in self.unrequestable and n.id not in self.excluded
+            ),
             key=lambda n: n.id,
         )
 
@@ -495,7 +508,7 @@ class MemoryRequestStore:
         self.saves += 1
         ids: list[int] = []
         for request in new:
-            ids.append(len(self.rows) + 1)
+            ids.append(self.next_id())
             self.rows.append(
                 StoredRequest(
                     ids[-1],
@@ -546,6 +559,7 @@ class StoredTheme:
     first_run_id: int
     last_run_id: int
     po_label: str | None = None
+    po_kept_at: datetime | None = None  # the PO shaped it (ADR-065): a reset keeps it and its requests
 
 
 @dataclass
@@ -560,6 +574,7 @@ class MemoryThemeStore:
     theme_of: dict[int, int] = field(default_factory=dict)  # request id → theme id
     members: set[Member] = field(default_factory=set)  # (feedback id, theme id)
     saves: int = 0
+    serial: int = 0  # the last theme id given
 
     def row(self, theme_id: int) -> StoredTheme:
         return next(t for t in self.rows if t.id == theme_id)
@@ -616,7 +631,8 @@ class MemoryThemeStore:
         self.saves += 1
         ids = []
         for group, name in new:
-            ids.append(len(self.rows) + 1)
+            self.serial = max([self.serial, *(t.id for t in self.rows)]) + 1
+            ids.append(self.serial)
             self.rows.append(
                 StoredTheme(
                     ids[-1],

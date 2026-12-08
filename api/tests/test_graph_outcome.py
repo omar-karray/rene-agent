@@ -5,12 +5,13 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.run_outcome import AnalysisOutcome, PrioritizeOutcome, RankedTitle, parse_outcome
+from app.domain.run_outcome import AnalysisOutcome, PrioritizeOutcome, parse_outcome
 from app.graphs.analyze import run_analyze
 from app.graphs.outcome import RETRY_MARKER, DataState
-from app.graphs.prioritize import run_prioritize
+from app.prioritization.graphs.runner import run_prioritization
 from tests import test_analyze_graph as analyze_tests
-from tests import test_prioritize_graph as prioritize_tests
+from tests.prioritization_fakes import MemoryRunStore
+from tests.prioritization_judging_fakes import ScriptedModel, context, need, request
 
 pytestmark = pytest.mark.anyio
 
@@ -72,19 +73,17 @@ async def test_without_a_source_no_summary_is_kept() -> None:
     assert "outcome" not in store.runs[report.run_id]["stats"]
 
 
-async def test_a_prioritize_run_keeps_its_ranking_by_title_with_the_bugs_set_aside() -> None:
-    store = prioritize_tests.MemoryStore(
-        [prioritize_tests.GANTT, prioritize_tests.SSO, prioritize_tests.TEAMS, prioritize_tests.ANDROID]
-    )
-    context = prioritize_tests.context(store, prioritize_tests.ScriptedModel(), outcome=FakeSource())
-    report = await run_prioritize(context)
+async def test_a_prioritize_run_keeps_its_plan_by_title_with_the_bugs_set_aside() -> None:
+    runs = MemoryRunStore()
+    sms = request(1, "Rappels par SMS", [need(1, 10, "A", "smb"), need(2, 11, "B", "mid")])
+    fax = request(2, "Envoi des plannings par télécopie", [need(3, 12, "C", "enterprise")])
+    crash = request(3, "Plantage à l'export", [need(4, 13, "D", "smb")], kind="bug")
+    ctx = replace(context([sms, fax, crash], ScriptedModel(), runs=runs), outcome=FakeSource())
+    summary = await run_prioritization(ctx)
 
-    outcome = parse_outcome(store.runs[report.run_id]["stats"])
+    outcome = parse_outcome(runs.stats[summary.run_id])
     assert isinstance(outcome, PrioritizeOutcome)
-    assert outcome.top == [
-        RankedTitle(rank=1, title="Export PDF du Gantt", rice=2.0, moscow="should"),
-        RankedTitle(rank=2, title="SSO SAML", rice=0.56, moscow="must"),
-        RankedTitle(rank=3, title="Intégration Teams", rice=0.25, moscow="could"),
-    ]
-    assert (outcome.candidates, outcome.ranked, outcome.unscored, outcome.set_aside) == (4, 3, 0, 1)
-    assert outcome.lens is None and outcome.cost.retries == 3
+    assert [t.title for t in outcome.top] == ["Rappels par SMS", "Envoi des plannings par télécopie"]
+    assert [t.rank for t in outcome.top] == [1, 2]
+    assert (outcome.candidates, outcome.ranked, outcome.unscored, outcome.set_aside) == (3, 2, 0, 1)
+    assert outcome.lens is None

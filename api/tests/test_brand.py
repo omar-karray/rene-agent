@@ -10,9 +10,10 @@ from pathlib import Path
 from app import digest
 from app.core import brand
 from app.core.prompts import load_prompt
-from app.domain.story import Criterion, UserStory, to_html, to_markdown
-from app.graphs.stories import EXTERNAL_SOURCE
 from app.main import app
+from app.stories.delivery.plane import EXTERNAL_SOURCE
+from app.stories.delivery.render import to_html, to_markdown
+from app.stories.model import Criterion, UserStory
 
 REPO = Path(__file__).resolve().parents[2]
 OLD_NAME = "PO Copilot"

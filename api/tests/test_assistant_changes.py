@@ -158,7 +158,8 @@ def test_no_proposal_when_the_writes_are_off() -> None:
 @pytest.mark.parametrize("toolset", TOOLSETS.values(), ids=list(TOOLSETS))
 def test_the_flag_binds_the_write_tool_and_nothing_applies(toolset: ToolSet) -> None:
     assert "propose_rename" not in toolset.reads and "propose_rename" not in toolset.bound(False)
-    assert set(toolset.bound(True)) == {*toolset.reads, "propose_rename"}
+    assert set(toolset.bound(True)) == {*toolset.reads, "propose_rename", "propose_priority"}
+    assert not {"propose_merge", "propose_move", "propose_delete"} & set(toolset.bound(True))  # skill only
     model_visible = {*toolset.bound(True)}
     assert not {n for n in model_visible if any(w in n for w in ("apply", "decide", "undo", "applique"))}
 

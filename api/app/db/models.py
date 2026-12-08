@@ -251,6 +251,25 @@ class BenchVerdict(StrEnum):
     WRONG = "wrong"
 
 
+class EvalStatus(StrEnum):
+    """A step eval's run (TC.32, ADR-095): `interrupted` when its owner's process went away mid-run (its
+    lock gone, `app/evalruns/store.py`), never left `running`."""
+
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"  # the runner ended on an error, or stopped early (`error` says which)
+    STOPPED = "stopped"  # the PO stopped it from the console, or Ctrl-C under make
+    INTERRUPTED = "interrupted"
+
+
+class EvalSource(StrEnum):
+    """Who started a step eval's run: the same runner, three doors."""
+
+    MAKE = "make"  # `make eval*`, recorded by the runner itself
+    CONSOLE = "console"  # the Utilities page: the API opened the row, then launched the runner
+    IMPORT = "import"  # a JSON run kept before TC.32, loaded once by `make eval-import`
+
+
 class ActivityType(StrEnum):
     """What happened (René v2 P4, ADR-064): one event per fact, written in the fact's own transaction."""
 
@@ -404,6 +423,9 @@ class Feedback(Base):
     embedding: Mapped[Embedding | None] = mapped_column(Vector(EMBEDDING_DIM))
     embedding_model: Mapped[str | None] = mapped_column(String(100))
     processed_at: Mapped[datetime | None]
+    # The PO froze this feedback's reading (P6a, 0023, ADR-065): the reading never replaces it, and a reset of
+    # the readings keeps it. A kept need freezes its feedback too, by code (`app/changes/keep.py`).
+    reading_frozen_at: Mapped[datetime | None]
 
 
 class Theme(Base):
@@ -422,6 +444,9 @@ class Theme(Base):
     # The PO's own label (René v2 P3, 0016, ADR-063): shown instead of `label` when set; never written by a
     # run, so a rerun that relabels the theme keeps what the PO chose. NULL: the generated label stands.
     po_label: Mapped[str | None] = mapped_column(String(200))
+    # The PO shaped this theme (P6a, 0023, ADR-065): « Reset analysis » keeps it and its requests, unless the
+    # reset forgets the PO's decisions. Written by `app/changes/` only.
+    po_kept_at: Mapped[datetime | None]
 
 
 # A pure link (no columns of its own): a theme's members, and the evidence behind its counts and trends.
@@ -462,6 +487,9 @@ class CustomerRequest(Base):
     # The PO's own title (René v2 P3, 0016, ADR-063): shown instead of `title` when set; never written by a
     # run.
     po_title: Mapped[str | None] = mapped_column(String(300))
+    # The PO shaped this request (P6a, 0023, ADR-065): « Reset analysis » keeps it, its id, texts and needs,
+    # unless the reset forgets the PO's decisions. Written by `app/changes/` only.
+    po_kept_at: Mapped[datetime | None]
 
 
 class FeedbackNeed(Base):
@@ -498,6 +526,8 @@ class FeedbackNeed(Base):
     resolution: Mapped[Resolution | None] = mapped_column(choice(Resolution, "resolution"))
     grounding: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     grounded_run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id"))
+    # « Pas une demande » (P6a, 0023, ADR-065): the PO set this need aside; grouping never reads it again.
+    excluded_at: Mapped[datetime | None]
 
 
 class Evidence(Base):
@@ -513,18 +543,18 @@ class Evidence(Base):
 
 
 class Score(Base):
-    """One scoring of a request in one framework. Factors are computed by code (`domain/scoring.py`);
-    the LLM only supplies Impact, the effort size, the MoSCoW ceiling and the rationale. An agent row belongs
-    to a prioritize run (`run_id`) and keeps the model's judgment in `details`, so code can re-rank without
-    the model (T5.3, `graphs/prioritize_ranking.py`). A PO override is a new row with `source=po` holding the
-    full override state in `details`; the agent's rows stay visible."""
+    """One scoring of a request in one framework. Factors are computed by code
+    (`prioritization/rules/scoring.py`); the LLM only supplies Impact, the effort size, the MoSCoW ceiling and
+    the rationale. An agent row belongs to a prioritize run (`run_id`) and keeps the model's judgment in
+    `details`, so code rebuilds the plan without the model (TV.1, `prioritization/ranking.py`). The PO's
+    overrides are the change log's (`prioritization/overrides/`)."""
 
     __tablename__ = "score"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     request_id: Mapped[int] = mapped_column(ForeignKey("request.id", ondelete="CASCADE"), index=True)
     framework: Mapped[Framework] = mapped_column(choice(Framework, "framework"))
-    # Units and formulas are those of app/domain/scoring.py, which computes every factor.
+    # Units and formulas are those of app/prioritization/rules/scoring.py, which computes every factor.
     reach: Mapped[float | None]  # distinct accounts, segment-weighted under a strategy lens (e.g. 2.5)
     impact: Mapped[float | None]
     confidence: Mapped[float | None]
@@ -774,6 +804,37 @@ class BenchAnswer(Base):
     verdict: Mapped[BenchVerdict | None] = mapped_column(choice(BenchVerdict, "verdict"))
     comment: Mapped[str | None] = mapped_column(Text)
     asked_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class EvalRun(Base):
+    """One run of a step eval (TC.32, ADR-095): which step it measured (`kind`, « prioritization.assess »),
+    on which provider and model, with which prompt versions and parameters, who started it and how it ended;
+    its summary, its per-case results and what it spent, as its runner computed them (hard rule 1). The one
+    record `make eval*` and the console's Utilities page both write; the JSON a make run keeps under the
+    runner's `runs/` folder is its export (`export`, unique: `make eval-import` loads a kept file once).
+
+    The developer's evaluation records: « Reset analysis » never touches them; `make demo-bake` keeps them.
+    Linked to nothing: an eval reads frozen cases or the live data, it never writes René's tables."""
+
+    __tablename__ = "eval_run"
+    __table_args__ = (Index(None, "kind", "started_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(40))  # a kind of `app/evalruns/kinds.py`
+    provider: Mapped[AssignedProvider | None] = mapped_column(choice(AssignedProvider, "provider"))
+    model: Mapped[str | None] = mapped_column(String(100))  # None: no chat model (0 calls)
+    prompts: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")  # « assess_impact v3 »
+    params: Mapped[dict[str, Any]] = mapped_column(server_default="{}")  # repeat, limit…
+    source: Mapped[EvalSource] = mapped_column(choice(EvalSource, "source"))
+    status: Mapped[EvalStatus] = mapped_column(choice(EvalStatus, "status"), server_default="running")
+    started_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[datetime | None]
+    revision: Mapped[str | None] = mapped_column(String(40))  # the code's git revision, when make knew it
+    summary: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")  # one per case (round)
+    usage: Mapped[dict[str, Any]] = mapped_column(server_default="{}")  # calls, tokens, seconds
+    error: Mapped[str | None] = mapped_column(Text)
+    export: Mapped[str | None] = mapped_column(String(200), unique=True)  # « evals/…/runs/<file>.json »
 
 
 class ActivityEvent(Base):

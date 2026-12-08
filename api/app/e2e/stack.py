@@ -49,10 +49,10 @@ from app.e2e.facts import (
     TriageFact,
 )
 from app.e2e.labels import dataset_id
-from app.graphs.stories import EXTERNAL_SOURCE as STORY_SOURCE
 from app.need_reader import facts_of, request_needs
 from app.seed.load import EXTERNAL_SOURCE as SEED_SOURCE
 from app.seed.world import load_world
+from app.stories.delivery.plane import EXTERNAL_SOURCE as STORY_SOURCE
 
 API = "http://127.0.0.1:8000"
 POLL_S = 2.0

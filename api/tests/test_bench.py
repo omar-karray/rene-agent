@@ -12,7 +12,7 @@ import asyncio
 import itertools
 import time
 from collections import Counter
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -33,6 +33,7 @@ from app.bench.model import (
     AnswerFill,
     AnswerView,
     Judgement,
+    KeptAnswer,
     ModelChoice,
     NewAnswer,
     Notes,
@@ -145,6 +146,7 @@ class MemoryBench:
         self.answers_: dict[int, AnswerView] = {}
         self.runs: dict[int, RunCalls] = {}
         self.prompts: dict[str, str] = {}
+        self.known_runs: set[int] = set()  # the run rows `keep_answers` finds
         self._ids = itertools.count(1)
         self._ticks = itertools.count(1)
 
@@ -219,6 +221,18 @@ class MemoryBench:
         )
         self._touch(new.session_id)
         return answer_id
+
+    async def keep_answers(self, rows: Sequence[KeptAnswer]) -> int:
+        """As the SQL store does: whole rows in their order, a run id it does not hold written as none."""
+        for row in rows:
+            answer_id = next(self._ids)
+            values = row.model_dump() | {"run_id": row.run_id if row.run_id in self.known_runs else None}
+            self.answers_[answer_id] = AnswerView(
+                id=answer_id, **values, verdict=None, comment=None, asked_at=self._now()
+            )
+        if rows:
+            self._touch(rows[0].session_id)
+        return len(rows)
 
     async def finish_answer(self, answer_id: int, fill: AnswerFill) -> None:
         values = fill.model_dump(exclude_none=True, exclude={"provider", "model"})
@@ -640,7 +654,7 @@ def test_ask_all_sends_the_edited_text_in_each_chat_switched_on(bench: Bench) ->
     asked = bench.client.post(
         f"/console/bench/sessions/{sid}/ask-all", json={"chats": {"a": {"provider": "local"}}}
     )
-    assert asked.status_code == 202 and asked.json() == {"queued": 2}
+    assert asked.status_code == 202 and asked.json() == {"queued": 2, "skipped": []}
 
     detail = bench.settle(sid)
     assert [t for _, t in bench.turns.started] == ["Combien de retours au thème 72 ?", "Et le thème 73 ?"]
@@ -1184,9 +1198,9 @@ def test_launch_all_with_one_model_and_two_tool_sets_names_the_session_by_both(b
     latest = {s: detail["questions"][0]["chats"][s]["latest"] for s in "ab"}
     assert {s: (a["toolset"], a["toolset_revision"]) for s, a in latest.items()} == {
         "a": ("v1", "v1.0"),
-        "b": ("v2", "v2.2"),
+        "b": ("v2", "v2.3"),
     }
-    assert detail["session"]["name"] == "A mistral-medium-test · v1.0 · B mistral-medium-test · v2.2"
+    assert detail["session"]["name"] == "A mistral-medium-test · v1.0 · B mistral-medium-test · v2.3"
     bad = {"a": {**medium, "tools": "nine"}}
     assert _ask_all(bench, sid, bad, "alone").status_code == 422
 
@@ -1197,7 +1211,7 @@ def test_launch_all_in_conversation_asks_in_order_then_one_question_appends_the_
     sid = bench.session()
     chats = {"a": {"provider": "local"}, "b": {"provider": "mistral", "model": "mistral-small-test"}}
     asked = _ask_all(bench, sid, chats)
-    assert asked.status_code == 202 and asked.json() == {"queued": 4}
+    assert asked.status_code == 202 and asked.json() == {"queued": 4, "skipped": []}
 
     conversations = bench.settle(sid)["conversations"]
     assert [conversations[s]["number"] for s in "ab"] == [1, 1]
@@ -1244,7 +1258,7 @@ def test_one_chat_alone_holds_a_whole_conversation_and_the_empty_one_stays_untou
     """« No model » in René A: the PO asks René B only, in conversation; A keeps no thread and no turn, and a
     new conversation still starts in both chats (the comparison stays fair once A gets a model)."""
     sid = bench.session()
-    assert _ask_all(bench, sid, {"b": {"provider": "mistral"}}).json() == {"queued": 2}
+    assert _ask_all(bench, sid, {"b": {"provider": "mistral"}}).json() == {"queued": 2, "skipped": []}
     detail = bench.settle(sid)
 
     assert [r.slot for r in rows_of(bench.store)] == [B, B]

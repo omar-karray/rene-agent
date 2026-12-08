@@ -2,9 +2,10 @@
 inputs behind it. The single source for both screens: Insights (the theme card's badge) and Priorisation (the
 bugs set aside from the ranking) join it by `request_id`; nothing copies a severity elsewhere.
 
-Computed on read by `domain/triage.py`, at the demo clock (`catalog_routes.get_now`, rule 13), with the PO's
-thresholds from `strategy.yaml`: nothing stored, nothing to bake. No model is called. No author field and no
-text is returned: the counts, the dates and the feedback ids (rule 5) are enough to open the evidence.
+Computed on read by `prioritization/rules/triage.py`, at the demo clock (`catalog_routes.get_now`, rule 13),
+with the PO's thresholds from `strategy.yaml`: nothing stored, nothing to bake. No model is called. No author
+field and no text is returned: the counts, the dates and the feedback ids (rule 5) are enough to open the
+evidence.
 
 A report's kind is the feedback's kind in that bug request (`domain/needs.evidence_kind`, analysis v2): its
 needs placed there. So a feedback whose bug need backs the request is a bug report even when it opens with a
@@ -28,9 +29,9 @@ from app.core.settings import get_settings
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, RequestKind
 from app.db.session import get_sessionmaker
 from app.domain.needs import evidence_kind
-from app.domain.triage import Report, Severity, Triage, TriageRules, sort_key, triage
 from app.domain.vocabulary import FeedbackKind, Segment
 from app.need_reader import own_kind, request_needs
+from app.prioritization.rules.triage import Report, Severity, Triage, TriageRules, sort_key, triage
 from app.seed.world import load_world
 
 router = APIRouter(tags=["triage"])

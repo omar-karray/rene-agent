@@ -11,14 +11,15 @@
   409 while another set is written or while a pipeline run (ingest, analysis, prioritize, reset) changes the
   state it would read.
 - `GET /console/question-sets/job`: the current (or last) set: each step's progress, the error if it failed.
-- `GET /console/question-sets/sets`: every set file, newest first, with its counts.
+- `GET /console/question-sets/sets`: every set file, newest first, with its counts; a resolved set a
+  newer version of its source replaces says `superseded` (TC.32: the workbench shows the latest).
 - `GET /console/question-sets/sets/{set}`: one set, whole (questions, expected facts, the state read).
 - `PUT /console/question-sets/sets/{set}/questions/{question}` (`ThreadNote`): the chat thread the PO asked
   the question in (`chat-…`, copied from the chat's header), or null to clear it.
 - `PUT /console/question-sets/sets/{set}/title` (`TitleNote`): the owner's title for the set (one line, at
   most 80 characters), or null to clear it (its id names it again); the set is marked `title_edited`.
-- Both `PUT` answer 409 on a golden set (`provider: golden`, `read_only` in the list): the lead's, shipped
-  with each release, never edited from the console (ADR-074).
+- Both `PUT` answer 409 on a read-only set (`read_only` in the list): a golden set (the lead's, shipped
+  with each release, ADR-074) or a lead source resolved on the state (TC.32); « Duplicate » makes a copy.
 - `POST /console/question-sets/sets/import` (`SetImport`: a set file's YAML text, at most 256 KB): writes it
   as a new set (TC.25, ADR-083) and answers 201 with its summary, the file's origin and what the import
   changed. A new id, never the file's (no set is overwritten); `provider: imported`, even for a file saying
@@ -46,6 +47,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.assistant.checks.oracles import Facts, load_facts
 from app.assistant.dependencies import live_assistant_data
+from app.bench.editing import refusal
+from app.bench.resolve import lineages
 from app.core.instruction import MAX_INSTRUCTION
 from app.core.llm import LLMError, LLMRouter
 from app.core.settings import Settings, get_settings
@@ -398,18 +401,21 @@ def _read(directory: Path, set_id: str) -> QuestionSet:
 
 
 def _writable(directory: Path, set_id: str) -> QuestionSet:
-    """The set, to rewrite: 409 for a golden set, which the console reads and never edits (ADR-074)."""
+    """The set, to rewrite: 409 for a read-only set, which the console reads and never edits (ADR-074)."""
     current = _read(directory, set_id)
-    if current.read_only:
-        raise HTTPException(
-            status_code=409, detail=f"{set_id} is a golden set: read-only in the console (ADR-074)"
-        )
+    if (why := refusal(current)) is not None:
+        raise HTTPException(status_code=409, detail=why)
     return current
 
 
 @router.get("/sets")
-async def sets(directory: DirDep) -> list[SetSummary]:
-    return [summary(s) for s in list_sets(directory)] if directory.is_dir() else []
+async def sets(directory: DirDep, settings: Annotated[Settings, Depends(get_settings)]) -> list[SetSummary]:
+    """Every set, newest first; a set a newer version of its source replaces is marked `superseded`."""
+    if not directory.is_dir():
+        return []
+    found = list_sets(directory)
+    replaced = lineages(settings.repo_dir, found).superseded()
+    return [summary(s, superseded=s.set in replaced) for s in found]
 
 
 class SetImport(BaseModel):

@@ -5,18 +5,23 @@
   where each story of the thread stands, the thread's proposals (`proposals`);
 - settles a bare number (« #382 ») by code (ADR-060): the one object of that number, or the one already in
   the conversation or on screen; when it still names several objects, the turn goes to `clarify`;
-- resolves what the PO's words point at (the focus, ADR-061) and prefetches it (`prefetch`);
+- starts the skill a command of the PO's message names (`/organiser`, ADR-091);
+- resolves what the PO's words point at (the focus, ADR-061) and prefetches it (`prefetch`), with the
+  screen's object when it is about what she named (`on_screen_about`, never the subject);
+- reads her short « oui » as the story René offered on the turn before (`offered_draft`, owner rule C);
 - decides what a write may name this turn (`writable`), and what the answer may cite (`seen`);
 - tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064).
 """
 
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any, cast
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from app.assistant.answers.answer import wire
+from app.assistant.graph.binding import SKILL_SETS
 from app.assistant.graph.prefetch import prefetch
 from app.assistant.graph.proposals import proposals
 from app.assistant.graph.state import (
@@ -49,11 +54,13 @@ from app.assistant.refs import (
     pick,
     resolve,
 )
+from app.assistant.skills.commands import command_in
 from app.assistant.tools.ports import AssistantData, StoryCard, StoryDrafts
 from app.assistant.tools.readers.objects import FETCHABLE
 from app.assistant.tools.result import merge_refs
 from app.assistant.tools.tool import render_result
-from app.graphs.prioritize_llm import numbers_in
+from app.assistant.tools.writes.story import confirms
+from app.core.text_checks import numbers_in
 
 STORY_STATUS: dict[str, str] = {
     "draft": "brouillon",
@@ -170,6 +177,22 @@ async def _story_notes(drafts: StoryDrafts, story_ids: Sequence[int]) -> tuple[l
     return notes, stories
 
 
+async def on_screen_about(
+    data: AssistantData, named: Sequence[ObjectRef], selected: ObjectRef | None
+) -> ObjectRef | None:
+    """The object on screen when it is about one the PO named, or one she named is about it (owner rule A,
+    ADR-091): its theme or one of its modules is the named object (REQ-264 on screen, « Spart AI » named),
+    or the reverse (TH-12 on screen, one of its requests named). None otherwise: the screen is not read for
+    a message about something else, and a named object is never read twice."""
+    if selected is None or not named or selected in named:
+        return None
+    about_screen = await data.related(selected)
+    for ref in named:
+        if ref in about_screen or selected in await data.related(ref):
+            return selected
+    return None
+
+
 def _writable(
     question: str, earlier: Mapping[str, list[int]], seen: Refs, follow: FollowUp
 ) -> dict[str, list[int]]:
@@ -214,6 +237,18 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # A bare number is settled by code (ADR-060): against what the conversation is about first (the focus, and
     # the screen), then against everything the thread showed.
     before = focus_of(state)
+    # A command in the PO's own message starts a skill (ADR-091): code sets it, never the model (rule 11).
+    # On a set the skills are not written in, it starts nothing (`SKILL_SETS`).
+    started = command_in(question) if ctx.toolset.name in SKILL_SETS else None
+    if started is not None:
+        before = replace(before, skill=started.name)
+        notes.append(f"la PO a lancé la compétence « {started.title} » ({started.command})")
+    # Her short « oui » asks for the story René offered on the turn before, for that request only (owner rule
+    # C); a « oui » that decided a waiting proposal answered the proposal.
+    offered = state.get("offered_draft")
+    confirmed = offered if offered is not None and not decided and confirms(question) else None
+    if confirmed is not None:
+        notes.append(f"la PO a confirmé le brouillon de story proposé pour {ObjectRef('request', confirmed)}")
     on_screen = cast(dict[str, list[int]], seen)
     in_focus_before: dict[str, list[int]] = {
         t: [int(r.id) for r in before.refs() if r.type == t] for t in RECORD_TYPES
@@ -228,6 +263,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
             **_turn_start(state, turn, notes, seen, ambiguous),
             "messages": [*_dangling(state.get("messages", [])), HumanMessage(question)],
             "entries": [entry, *decided],
+            "focus": before.to_state(),  # a skill her command started holds for the next message
             "focus_block": block,
             "focus_cut": cut,
             "named": [],
@@ -238,8 +274,17 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # named; only what they named becomes the subject.
     follow = follow_up(question, before, selected, objects)
     pointed = list(dict.fromkeys([*objects, *follow.refs]))[:MAX_PREFETCH]
+    # The screen's object about what she named (or the reverse) is read too, never made the subject (owner
+    # rule A): « que se passe-t-il avec Spart AI ? » with REQ-264, a Spart AI bug, on screen.
+    beside = await on_screen_about(ctx.tools.data, pointed, selected)
+    if beside is not None:
+        notes.append(
+            f"l'objet à l'écran {beside} concerne ce que la PO a nommé : le code l'a lu aussi, mais le sujet "
+            "reste ce qu'elle a nommé"
+        )
+    read = list(dict.fromkeys([*pointed, *([beside] if beside else [])]))[:MAX_PREFETCH]
     focus = start_turn(before, named=objects)
-    fetched, chips, found, cards = await prefetch(ctx, pointed, turn)
+    fetched, chips, found, cards = await prefetch(ctx, read, turn)
     focus = with_cards(focus, cards)
     focus_block, focus_cut = render_focus(focus, follow, limit=ctx.budget.focus)
     writable = _writable(question, state.get("seen", {}), seen, follow)
@@ -257,7 +302,8 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         # stories with their requests (ADR-072). A section: only once a tool of the turn renders it.
         "seen": cast(dict[str, list[int]], merge_refs(seen, stories, found, in_focus, awareness.refs)),
         "focus": focus.to_state(),
-        "named": [ref_json(r) for r in pointed],
+        "named": [ref_json(r) for r in pointed],  # the screen's object read beside is not hers (rule A)
+        "confirmed_draft": confirmed,
         "focus_block": focus_block,
         "focus_cut": focus_cut,
         "writable": writable,  # what a prefetch shows never joins: customer words read
@@ -291,6 +337,9 @@ def _turn_start(
         "tool_turns": 0,
         "invalid": 0,
         "drafted": False,
+        "proposed": False,
+        "offered_draft": None,  # René's offer lives one message: read above, then forgotten
+        "confirmed_draft": None,
         "customer_read": False,
         "nudged": False,
         "prefetched": False,

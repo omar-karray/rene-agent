@@ -14,10 +14,10 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.estimation import FIBONACCI
-from app.domain.scoring import ScoringRules
-from app.domain.triage import TriageRules
 from app.domain.vocabulary import Segment
+from app.prioritization.rules.factors import PriorityRules
+from app.prioritization.rules.triage import TriageRules
+from app.stories.estimation.scale import FIBONACCI
 
 FIBONACCI_POINTS = frozenset(FIBONACCI)  # one scale, estimation's (T6.3)
 EXPECTED_ACCOUNTS = 43
@@ -26,6 +26,9 @@ EXPECTED_PERSONAS = 6
 EXPECTED_BACKLOG_ITEMS = 35
 EXPECTED_REFERENCE_STORIES = 5
 MUST_MAX_SHARE = 0.6  # PLAN D9: Must never takes more than 60 % of the capacity
+# The weak-signal cap (TV.1 decision 3) lowers a ceiling into the horizon: a Must cap lowers nothing, a Won't
+# cap would push a weak signal out of the plan, which is the PO's call, not a rule's.
+CEILING_CAPS = frozenset({"should", "could"})
 # Themes matched to existing items: planted signals #5 and #4, wave 2 (API tokens, Jira/Asana import), wave 3
 # (search filters, client portal, Spart AI, MCP tools, API lists, Discord threads).
 MATCH_TARGETS = (
@@ -150,7 +153,9 @@ class Strategy(_Model):
     okrs: list[Okr]
     lenses: list[Lens]
     delivery: Delivery
-    scoring: ScoringRules  # validated by the domain model itself (scales complete and ordered)
+    # validated by the domain model itself (scales complete and ordered, confidence levels, the cap's types);
+    # v1's `ScoringRules` plus prioritization's keys, so v1 readers keep reading it unchanged
+    scoring: PriorityRules
     triage: TriageRules  # bug severity thresholds (TT.4), positive by the domain model
     principles: list[str]
 
@@ -217,8 +222,12 @@ class World(_Model):
 
 
 def default_world_dir() -> Path:
-    """`seed/world/` at the repository root (api/app/seed/world.py → ../../../seed/world)."""
-    return Path(__file__).resolve().parents[3] / "seed" / "world"
+    """`seed/world/` of the repository the settings name (`REPO_DIR`: `/repo` in copilot-api, the checkout
+    otherwise), so a runner the console starts in the container reads the same world as on the host (TC.32:
+    the file's own place pointed at `/seed/world` there)."""
+    from app.core.settings import get_settings
+
+    return get_settings().repo_dir / "seed" / "world"
 
 
 def _read(path: Path) -> dict[str, object]:
@@ -337,6 +346,11 @@ def check_integrity(world: World) -> list[str]:
     for size, points in scoring.effort_tshirt_points.items():
         if points not in FIBONACCI_POINTS:
             err(f"scoring: T-shirt {size} = {points} points is not on the Fibonacci scale")
+    cap = scoring.ceiling_cap
+    if cap.cap not in CEILING_CAPS:
+        err(f"scoring: ceiling_cap {cap.cap} must be one of {sorted(CEILING_CAPS)} (decision 3)")
+    if len(set(cap.flags)) != len(cap.flags):
+        err(f"scoring: ceiling_cap lists a flag twice ({', '.join(cap.flags)})")
 
     # backlog
     if len(world.backlog) != EXPECTED_BACKLOG_ITEMS:

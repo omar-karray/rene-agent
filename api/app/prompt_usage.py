@@ -46,20 +46,22 @@ from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
 from app.core.llm import RETRY_PROMPT_FILE
 from app.core.prompts import PROMPTS_DIR, Prompt, load_prompt, placeholders
 from app.graphs import (
-    prioritize,
-    prioritize_assess,
-    prioritize_explain,
-    prioritize_moscow,
     request_match,
-    stories,
-    stories_critic,
-    stories_draft,
-    stories_estimate,
 )
+from app.prioritization.graphs import prioritize
+from app.prioritization.judging import assess as prioritize_assess
+from app.prioritization.judging import explain as prioritize_explain
+from app.prioritization.judging import propose as prioritize_moscow
+from app.prioritization.judging.schema import ImpactAnswer, MoscowAnswer, RationaleAnswer
 from app.questiongen import graph as questiongen
 from app.questiongen import writer as questiongen_writer
 from app.seedgen import graph as seedgen
 from app.seedgen import writers as seedgen_writers
+from app.stories.drafting import draft as stories_drafting
+from app.stories.drafting.schema import StoryDraft
+from app.stories.estimation import estimate as story_estimate
+from app.stories.graphs import story
+from app.stories.review import critic as story_critic
 
 Scope = Literal["graph", "shared", "eval"]
 SentAs = Literal["instructions", "message"]
@@ -133,53 +135,59 @@ USAGES: tuple[Usage, ...] = (
         "A label, a summary and 1 to 4 user problems for one group of requests formed by code; code "
         "refuses a label that reads like another theme's.",
     ),
+    # Prioritize v2's prompts (TV.1 V2), the only prioritization since the W3 cutover.
     _node(
         prioritize.GRAPH,
         "assess_impact",
         prioritize_assess.PROMPT,
-        prioritize_assess.Assessment,
-        "An Impact level and an effort size per request; RICE is computed by code.",
+        ImpactAnswer,
+        "An Impact level, the OKR it serves and an effort size per request, from its needs; RICE is computed "
+        "by code.",
     ),
     _node(
         prioritize.GRAPH,
         "propose_moscow",
         prioritize_moscow.PROMPT,
-        prioritize_moscow.MoscowProposal,
-        "A MoSCoW category proposed per request, from the strategy.",
+        MoscowAnswer,
+        "A MoSCoW ceiling proposed per request, from the strategy and code's facts; code caps weak signals.",
     ),
     _node(
         prioritize.GRAPH,
         "explain_ranks",
         prioritize_explain.PROMPT,
-        prioritize_explain.Rationale,
-        "The rationale of a ranked request, from facts computed by code.",
+        RationaleAnswer,
+        "Two or three sentences on a planned request's need and trade-off, citing needs; code writes the "
+        "facts.",
     ),
     _node(
-        stories.GRAPH,
+        story.GRAPH,
         "draft",
-        stories_draft.PROMPT,
-        stories_draft.StoryDraft,
-        "A user story with acceptance criteria, citing the feedback that justifies it.",
+        stories_drafting.PROMPT,
+        StoryDraft,
+        "A user story with acceptance criteria from a request's needs, citing the needs that justify it and "
+        "naming the theme problem it solves by its number; code checks both and refuses a customer's name.",
     ),
     _node(
-        stories.GRAPH,
+        story.GRAPH,
         "invest_critic",
-        stories_critic.PROMPT,
-        stories_critic.InvestCritique,
-        "An INVEST verdict per criterion (ok / fragile / ko), with a fix.",
+        story_critic.PROMPT,
+        story_critic.InvestCritique,
+        "An INVEST verdict per criterion (ok / fragile / ko), with a fix, read against the cited needs and "
+        "the request's other stories.",
     ),
     _node(
-        stories.GRAPH,
+        story.GRAPH,
         "revise",
-        stories_draft.REVISE_PROMPT,
-        stories_draft.StoryDraft,
-        "The story rewritten on the critic's fixes, checked exactly as a draft.",
+        stories_drafting.REVISE_PROMPT,
+        StoryDraft,
+        "The story rewritten on the critic's fixes, under the draft's need and problem numbers, checked "
+        "exactly as a draft.",
     ),
     _node(
-        stories.GRAPH,
+        story.GRAPH,
         "estimate",
-        stories_estimate.PROMPT,
-        stories_estimate.EstimateAnswer,
+        story_estimate.PROMPT,
+        story_estimate.EstimateAnswer,
         "Fibonacci points, by comparison with the canon's reference stories.",
     ),
     _node(
@@ -330,16 +338,25 @@ class SlotSource:
 
 
 USER_SLOTS: Mapping[str, SlotSource] = {
-    "retours": SlotSource("customer feedback, one block each", True, "retour_client"),
+    "retours": SlotSource(
+        "customer feedback, one block each (for a story: one need read in a feedback, René's statement and "
+        "the customer's quotes)",
+        True,
+        "retour_client",
+    ),
     "besoin": SlotSource(
         "the need(s): René's statements in buckets, or a request's title and description, customer quotes",
         True,
         "besoin",
     ),
     "besoins": SlotSource(
-        "one feedback's needs: René's statements written from customer text, the customer's quotes",
+        "one feedback's or one request's needs: René's statements written from customer text, the "
+        "customer's quotes",
         True,
         "besoin",
+    ),
+    "problemes": SlotSource(
+        "a theme's user problems, numbered: model text written from customer words", True, "problemes"
     ),
     "demandes": SlotSource(
         "the requests of one group: titles and descriptions written from customer words, customer quotes",
@@ -347,7 +364,8 @@ USER_SLOTS: Mapping[str, SlotSource] = {
         "demande",
     ),
     "documentation": SlotSource(
-        "the Cadenza wiki's sections code retrieved for the needs: published product documentation",
+        "the Cadenza wiki's sections code retrieved for the needs, or what grounding found of each need (its "
+        "verdict and the cited sections' titles): published product documentation, written by code",
         False,
         "documentation",
     ),
@@ -363,6 +381,11 @@ USER_SLOTS: Mapping[str, SlotSource] = {
     "tickets": SlotSource("backlog work items: text anyone with Plane access wrote", True, "ticket"),
     "story": SlotSource("the drafted story: model text written from customer words", True),
     "critique": SlotSource("the INVEST critic's fixes: model text about the story", True),
+    "besoins_cites": SlotSource(
+        "the needs a story cites: René's statements, written from customer text, one per line", True
+    ),
+    "probleme": SlotSource("the theme problem a story solves: model text written from customer words", True),
+    "autres_stories": SlotSource("the titles of the request's other stories: model text", True),
     "donnees": SlotSource("the tools' results, customer quotes included", True, "donnees_outil"),
     "question": SlotSource("the PO's own message", False),
     # René's volatile blocks, at the end of the PO's message (ADR-061: the prompt cache)

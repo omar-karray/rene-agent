@@ -163,7 +163,7 @@ class SqlThemeStore:
         ids: list[int] = []
         async with self._sessions() as session, session.begin():
             for group, name in new:
-                centroid = await self._feedback_centroid(session, group.feedback_ids) or group.centroid
+                centroid = await feedback_centroid(session, group.feedback_ids) or group.centroid
                 row = new_theme(name, centroid, run_id)
                 session.add(row)
                 await session.flush()
@@ -171,9 +171,9 @@ class SqlThemeStore:
                 await self._place(session, row.id, [r.id for r in group.requests])
             for theme_id, request_ids in joins.items():
                 await self._place(session, theme_id, request_ids)
-            changes = await self._rewrite_members(session)
+            changes = await rewrite_members(session)
             for theme_id in set(changes.themes) - set(ids):
-                await self._recenter(session, theme_id, run_id)
+                await recenter_theme(session, theme_id, run_id)
         return ids
 
     @staticmethod
@@ -186,71 +186,78 @@ class SqlThemeStore:
                 .values(theme_id=theme_id)
             )
 
-    @staticmethod
-    async def _feedback_centroid(session: AsyncSession, feedback_ids: Collection[int]) -> Vector | None:
-        """The unit mean of these feedback's own vectors; None when none has one."""
-        vectors = (
-            await session.scalars(
-                select(Feedback.embedding).where(
-                    Feedback.id.in_(sorted(feedback_ids)), Feedback.embedding.is_not(None)
-                )
-            )
-        ).all()
-        found = [_vector(v) for v in vectors if v is not None]
-        return unit_mean(found) if found else None
 
-    @staticmethod
-    async def _rewrite_members(session: AsyncSession) -> MemberChanges:
-        """`feedback_theme` of the themes holding a v2 request, as their requests' needs make it."""
-        scope = set(
-            (
-                await session.scalars(
-                    select(CustomerRequest.theme_id)
-                    .where(CustomerRequest.theme_id.is_not(None), CustomerRequest.centroid.is_not(None))
-                    .distinct()
-                )
-            ).all()
+# ── Derived from the needs: shared with the PO's changes (`app/changes/store.py`) ─────────────────
+
+
+async def feedback_centroid(session: AsyncSession, feedback_ids: Collection[int]) -> Vector | None:
+    """The unit mean of these feedback's own vectors; None when none has one."""
+    vectors = (
+        await session.scalars(
+            select(Feedback.embedding).where(
+                Feedback.id.in_(sorted(feedback_ids)), Feedback.embedding.is_not(None)
+            )
         )
-        if not scope:
-            return MemberChanges((), (), ())
-        wanted = (
-            await session.execute(
-                select(FeedbackNeed.feedback_id, CustomerRequest.theme_id)
-                .join(CustomerRequest, CustomerRequest.id == FeedbackNeed.request_id)
-                .where(CustomerRequest.theme_id.in_(scope))
+    ).all()
+    found = [_vector(v) for v in vectors if v is not None]
+    return unit_mean(found) if found else None
+
+
+async def rewrite_members(session: AsyncSession, touched: Collection[int] = ()) -> MemberChanges:
+    """`feedback_theme` of the themes holding a v2 request, and of `touched` (themes a change of the PO's may
+    have emptied), as their requests' needs make it."""
+    scope = set(
+        (
+            await session.scalars(
+                select(CustomerRequest.theme_id)
+                .where(CustomerRequest.theme_id.is_not(None), CustomerRequest.centroid.is_not(None))
                 .distinct()
             )
-        ).tuples()
-        current = (
-            await session.execute(
-                select(feedback_theme.c.feedback_id, feedback_theme.c.theme_id).where(
-                    feedback_theme.c.theme_id.in_(scope)
-                )
-            )
-        ).tuples()
-        changes = member_changes(
-            set(current), {(f, t) for f, t in wanted if t is not None}, {t for t in scope if t is not None}
-        )
-        if changes.removed:
-            await session.execute(
-                delete(feedback_theme).where(
-                    tuple_(feedback_theme.c.feedback_id, feedback_theme.c.theme_id).in_(changes.removed)
-                )
-            )
-        if changes.added:
-            await session.execute(
-                insert(feedback_theme), [{"feedback_id": f, "theme_id": t} for f, t in changes.added]
-            )
-        return changes
-
-    async def _recenter(self, session: AsyncSession, theme_id: int, run_id: int) -> None:
-        """A saved theme whose members changed: its centroid over its members now, this run as its last."""
-        members = (
-            await session.scalars(
-                select(feedback_theme.c.feedback_id).where(feedback_theme.c.theme_id == theme_id)
-            )
         ).all()
-        values: dict[str, object] = {"last_run_id": run_id}
-        if (centroid := await self._feedback_centroid(session, members)) is not None:
-            values["centroid"] = centroid
+    ) | set(touched)
+    if not scope:
+        return MemberChanges((), (), ())
+    wanted = (
+        await session.execute(
+            select(FeedbackNeed.feedback_id, CustomerRequest.theme_id)
+            .join(CustomerRequest, CustomerRequest.id == FeedbackNeed.request_id)
+            .where(CustomerRequest.theme_id.in_(scope))
+            .distinct()
+        )
+    ).tuples()
+    current = (
+        await session.execute(
+            select(feedback_theme.c.feedback_id, feedback_theme.c.theme_id).where(
+                feedback_theme.c.theme_id.in_(scope)
+            )
+        )
+    ).tuples()
+    changes = member_changes(
+        set(current), {(f, t) for f, t in wanted if t is not None}, {t for t in scope if t is not None}
+    )
+    if changes.removed:
+        await session.execute(
+            delete(feedback_theme).where(
+                tuple_(feedback_theme.c.feedback_id, feedback_theme.c.theme_id).in_(changes.removed)
+            )
+        )
+    if changes.added:
+        await session.execute(
+            insert(feedback_theme), [{"feedback_id": f, "theme_id": t} for f, t in changes.added]
+        )
+    return changes
+
+
+async def recenter_theme(session: AsyncSession, theme_id: int, run_id: int | None) -> None:
+    """A saved theme whose members changed: its centroid over its members now; a run's id as its last run
+    (None: a change of the PO's, which is no run)."""
+    members = (
+        await session.scalars(
+            select(feedback_theme.c.feedback_id).where(feedback_theme.c.theme_id == theme_id)
+        )
+    ).all()
+    values: dict[str, object] = {} if run_id is None else {"last_run_id": run_id}
+    if (centroid := await feedback_centroid(session, members)) is not None:
+        values["centroid"] = centroid
+    if values:
         await session.execute(update(Theme).where(Theme.id == theme_id).values(**values))

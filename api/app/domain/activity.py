@@ -158,7 +158,7 @@ CHANNEL_LABELS: dict[Channel, str] = {
     "comment": "commentaire",
     "inapp": "in-app",
 }
-OPERATION_LABELS = {"rename": "renommage"}
+OPERATION_LABELS = {"rename": "renommage", "reprioritize": "changement de priorité"}
 SCOPE_LABELS = {"grouping": "regroupement", "reading": "lecture et regroupement"}
 SETTING_GRAPHS = {  # whose model changed (`PUT /console/models/{graph}`)
     "analyze": "de l'analyse",
@@ -214,7 +214,7 @@ STORY_ACTIONS = {"approve": "validée", "reject": "rejetée", "regenerate": "ré
 MOSCOW_WORDS = {"must": "Must", "should": "Should", "could": "Could", "wont": "Won't"}  # in this order
 COMMITTED = ("must", "should", "could")  # the categories that take capacity (`scoring.COMMITTED`)
 REQUEST_KINDS = (("feature", "fonctionnalité", "fonctionnalités"), ("bug", "bug", "bugs"))
-# A prioritize candidate's id (`prioritize_store`: « fr-<request id> »), so a ranked item reads as its key.
+# A v1 prioritize candidate's id (« fr-<request id> », past runs' stats): a ranked item reads as its key.
 CANDIDATE = re.compile(r"fr-(\d+)")
 # The events a run's own line tells, by the run's graph: the run said it, not a line of its own.
 FOLDED: dict[ActivityType, str] = {
@@ -381,11 +381,47 @@ def _number(value: Any) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
+def plan_results(stats: Mapping[str, Any]) -> list[str]:
+    """How a v2 prioritization ended, from its stats (`prioritization.views.RunSummary`): the features placed
+    in the plan and their MoSCoW split under the horizon, the bug lane, the first requests by key, the
+    requests left unscored, the capacity committed, and what the run judged against what it reused (review
+    §5.4). The same lines as v1's where v1 said the same thing."""
+    categories = stats["categories"]
+    split = {m: _count(categories, m) for m in MOSCOW_WORDS}
+    n = sum(split.values())
+    out = [plural(n, "demande classée", "demandes classées")] if n else []
+    if n:
+        out.append(", ".join(f"{word} {split[m]}" for m, word in MOSCOW_WORDS.items()))
+    by_severity = stats.get("bugs")
+    bugs = sum(_count(by_severity, s) for s in by_severity) if isinstance(by_severity, Mapping) else 0
+    if bugs:
+        out.append(plural(bugs, "bug trié par gravité", "bugs triés par gravité"))
+    top = stats.get("top")
+    keys = [format_key("request", r) for r in top if isinstance(r, int)] if isinstance(top, list) else []
+    if keys:
+        out.append(f"en tête {', '.join(keys)}")
+    if unscored := _count(stats, "unscored"):
+        out.append(plural(unscored, "demande sans score", "demandes sans score"))
+    capacity, committed = _number(stats.get("capacity")), _number(stats.get("committed"))
+    if capacity is not None and committed is not None:
+        out.append(f"{points(committed)} points engagés sur {points(capacity)} de capacité")
+    judged, reused = _count(stats, "judged"), _count(stats, "reused")
+    if judged or reused:
+        out.append(
+            f"{plural(judged, 'demande évaluée', 'demandes évaluées')}, "
+            f"{plural(reused, 'évaluation reprise', 'évaluations reprises')}"
+        )
+    return out
+
+
 def ranking_results(stats: Mapping[str, Any], told: Sequence[Event]) -> list[str]:
     """How a prioritization ended, from its stats (`PrioritizeReport.stats`): requests ranked, the MoSCoW
     split, the bugs set aside for triage, the first requests by key, requests left unscored, and the capacity:
     the points committed (Must + Should + Could) out of it when the run kept each item's effort, else the
-    capacity alone. Every figure is counted here."""
+    capacity alone. Every figure is counted here. A v2 run (its stats carry `categories`) reads
+    `plan_results`."""
+    if isinstance(stats.get("categories"), Mapping):
+        return plan_results(stats)
     rankings = [e for e in told if e.type == "ranking.updated"]
     items = (
         [r for r in stats.get("ranked", ()) if isinstance(r, Mapping)]

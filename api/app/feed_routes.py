@@ -56,10 +56,10 @@ from app.changes.shown import request_title, theme_label
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackNeed, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.needs import NeedFacts, feedback_kinds, is_mixed
-from app.domain.scoring import sentiment_class
 from app.domain.vocabulary import Channel, FeedbackKind, Resolution, Segment
 from app.feedback_routes import RequestLink, SentimentView, ThemeLink
 from app.need_reader import counts_under, facts_of, kind_rows
+from app.prioritization.rules.scoring import sentiment_class
 
 router = APIRouter(tags=["feed"])
 

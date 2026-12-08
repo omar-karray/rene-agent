@@ -44,6 +44,8 @@ def tool_chip(call_id: str, name: str, result: ToolResult, ms: int, error: str |
         chip["story_id"] = result.story_id
     if result.proposal_id is not None:
         chip["proposal_id"] = result.proposal_id
+    if result.preview is not None:  # a priority proposal's moves, computed by code: its card shows them
+        chip["preview"] = result.preview
     if error is not None:
         chip["error"] = error
     return chip

@@ -7,8 +7,9 @@ Per type: where the rows come from, the sorts (the first is the default), the fi
   theme, account, segment, channel, days.
 - `need`: a request's needs (`need_reader`), by feedback then position; request (required), status (verdict),
   kind.
-- `request`: the Demandes page (`catalog_routes`); `rank` reads the ranking (with its lens), `severity` the
-  bug triage, `size` the evidence; status, kind, theme.
+- `request`: the Demandes page (`catalog_routes`); `rank` reads the plan (`AssistantData.plan`, TV.1: plan
+  order, with the RICE rank, the cut line and the horizon; with its lens), `severity` the bug triage, `size`
+  the evidence; status, kind, theme.
 - `theme`: the Analyse page (`build_themes`); `size`, `trend`; no filter.
 - `story`: the Stories page; `recent`; status, request.
 - `backlog`: `search_backlog`'s list (the Plane snapshot); `size` (the feedback behind); status (state group),
@@ -59,8 +60,9 @@ from app.assistant.tools.readers.items import ItemType, as_ref, items_refs, rend
 from app.assistant.tools.readers.objects import (
     NEEDS_NOTE,
     need_rows,
-    ranked_row,
-    ranking_or_refusal,
+    plan_head,
+    plan_or_refusal,
+    plan_row,
     theme_row,
     triage_row,
 )
@@ -70,7 +72,7 @@ from app.assistant.tools.text import customer_text, model_text
 from app.catalog_routes import RequestKind, RequestRow, RequestStatus, ThemeView
 from app.domain.vocabulary import Channel, FeedbackKind, NeedKind, Resolution, Segment
 from app.feed_routes import MAX_DAYS, Cursor, FeedRow
-from app.graphs.stories_store import Status
+from app.stories.store import Status
 
 ItemStatus = Literal[
     "new",  # a request (also a need's verdict: nothing documented)
@@ -155,7 +157,10 @@ ACCOUNT_SORTS: dict[Sort, AccountSort] = {"size": "retours", "recent": "recents"
 NO_GROUP = "aucun"
 
 NOT_RANKED = "{n} demande(s) de ces filtres ne sont pas classées par RICE : sort=size les liste toutes"
-BUGS_ASIDE = "les bugs ne sont pas classés par RICE : kind=bug les trie par sévérité"
+BUGS_ASIDE = (
+    "les bugs ne sont pas classés par RICE : ils ont leur voie, dans la réserve de l'horizon ; kind=bug les "
+    "trie par sévérité"
+)
 NOTHING_RANKED = "aucune priorisation calculée : la PO lance « Calculer » sur l'écran Priorisation"
 NEEDS_BY_REQUEST = (
     "les besoins se listent par demande (request=REQ-<n>) ; ceux d'un retour se lisent avec get_items, dans "
@@ -356,15 +361,14 @@ async def _requests(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: s
     if sort == "severity":
         views = [v for v in await env.data.triage() if v.request_id in kept]
         return Pool([row_item(triage_row(v)) for v in views], sort)
-    ranking = await ranking_or_refusal(env, lens)
-    ranked = [i for i in ranking.items if i.request_id in kept]
-    notes = [NOTHING_RANKED] if ranking.run_id is None else []
+    plan = await plan_or_refusal(env, lens)
+    ranked = [i for i in plan.features if i.request_id in kept]
+    notes = [NOTHING_RANKED] if plan.run is None else []
     if unranked := sum(r.kind == "feature" for r in rows) - len(ranked):
         notes.append(NOT_RANKED.format(n=unranked))
     if args.kind is None and any(r.kind == "bug" for r in rows):
         notes.append(BUGS_ASIDE)
-    head = {"lens": ranking.lens, "scored_on": day(ranking.scored_at)}
-    return Pool([row_item(ranked_row(i)) for i in ranked], sort, tuple(notes), head)
+    return Pool([row_item(plan_row(i)) for i in ranked], sort, tuple(notes), plan_head(plan))
 
 
 async def _themes(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: str | None) -> Pool:

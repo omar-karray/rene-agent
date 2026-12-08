@@ -5,6 +5,7 @@ import pytest
 from app.domain.reset import (
     CLEARED_ALWAYS,
     KEPT_ALWAYS,
+    PO_DECISIONS,
     READING,
     SCOPES,
     ResetPlan,
@@ -18,14 +19,14 @@ def test_grouping_clears_what_rene_grouped_and_keeps_his_readings() -> None:
     assert grouping.clears == CLEARED_ALWAYS
     assert not grouping.readings
     assert set(READING).isdisjoint(grouping.clears)
-    assert grouping.keeps == (*KEPT_ALWAYS, *READING)
+    assert grouping.keeps == (*PO_DECISIONS, *KEPT_ALWAYS, *READING)  # what the PO shaped is kept too
 
 
 def test_reading_also_clears_the_readings_and_their_vectors() -> None:
     reading = plan("reading")
     assert reading.readings
     assert reading.clears == (*CLEARED_ALWAYS, *READING)
-    assert reading.keeps == KEPT_ALWAYS
+    assert reading.keeps == (*PO_DECISIONS, *KEPT_ALWAYS)
 
 
 @pytest.mark.parametrize("scope", SCOPES)
@@ -94,8 +95,32 @@ def test_a_plane_it_cannot_read_leaves_the_count_unknown_and_says_why() -> None:
 
 def test_a_plan_is_a_value() -> None:
     assert plan("grouping") == ResetPlan(
-        scope="grouping", clears=CLEARED_ALWAYS, keeps=(*KEPT_ALWAYS, *READING), readings=False
+        scope="grouping",
+        clears=CLEARED_ALWAYS,
+        keeps=(*PO_DECISIONS, *KEPT_ALWAYS, *READING),
+        readings=False,
     )
+
+
+@pytest.mark.parametrize("scope", SCOPES)
+def test_forgetting_the_pos_decisions_clears_them_first(scope: str) -> None:
+    """ADR-065: the dialog's checkbox, off by default. Ticked, the four facts are cleared before anything
+    else, then every row as before P6a."""
+    kept, forgotten = plan(scope), plan(scope, forget_po=True)  # type: ignore[arg-type]
+    assert not kept.forget_po and set(PO_DECISIONS) <= set(kept.keeps)
+    assert forgotten.forget_po and forgotten.clears == (*PO_DECISIONS, *kept.clears)
+    assert set(PO_DECISIONS).isdisjoint(forgotten.keeps)
+    assert set(forgotten.keeps) == set(kept.keeps) - set(PO_DECISIONS)
+
+
+def test_the_preview_says_what_a_kept_decision_means_for_the_next_analysis() -> None:
+    counts = {"feedback": 316, "frozen readings": 16}
+    kept = preview(plan("reading"), counts, plane_error=None)
+    assert "300" in kept.next_analysis and "PO shaped" in kept.next_analysis
+    assert [line.what for line in kept.keeps][:4] == list(PO_DECISIONS)
+    forgotten = preview(plan("reading", forget_po=True), counts, plane_error=None)
+    assert forgotten.forget_po and "316" in forgotten.next_analysis
+    assert "PO shaped" not in forgotten.next_analysis
 
 
 def test_grouping_reopens_the_needs_and_reading_deletes_them() -> None:

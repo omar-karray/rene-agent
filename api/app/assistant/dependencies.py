@@ -19,22 +19,25 @@ from app.assistant.tools.sets.names import ToolSetName
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.backlog_routes import get_snapshot_cache
 from app.catalog_routes import SqlCatalogReader, get_scoring_rules
-from app.changes_routes import get_changes_context
+from app.changes_routes import get_changes, get_changes_context
 from app.core.clock import now
 from app.core.embeddings import get_embedder
 from app.core.settings import get_settings
+from app.db.checkpointer import shared_checkpointer
 from app.db.runs import finish_run, start_run
 from app.db.session import get_sessionmaker
 from app.feedback_routes import SqlFeedbackReader
 from app.graphs.calls import SqlCallSink
 from app.graphs.changes import ChangesContext
-from app.graphs.stories import StoriesContext
 from app.llm_routes import Router
-from app.prioritize_routes import get_ranking_sources
+from app.model_assignments import live_router
+from app.prioritization.context import live_context
 from app.request_routes import get_story_rows
 from app.retrieval.feedback_search import SqlFeedbackSearch
 from app.retrieval.knowledge_search import RENE_LEAVES_OUT, KnowledgeSearch, SqlChunkQueries
-from app.stories_routes import get_stories_context, get_stories_runtime
+from app.stories.context import StoriesContext
+from app.stories_routes import get_stories_context
+from app.strategy_routes import get_world
 from app.triage_routes import SqlTriageReader, get_triage_rules
 
 
@@ -61,7 +64,10 @@ def live_assistant_data() -> SqlAssistantData:
         sessions=sessions,
         searcher=SqlFeedbackSearch(sessions, get_embedder),
         catalog=SqlCatalogReader(sessions),
-        ranking_sources=get_ranking_sources(),
+        world=get_world(),
+        # the plan is read by code, no model call: the router is the context's, never called here
+        plans=live_context(get_settings(), live_router(), log_call=lambda line: None),
+        changes=get_changes(),
         triage_reader=SqlTriageReader(sessions),
         feedback_reader=SqlFeedbackReader(sessions),
         scoring_rules=get_scoring_rules(),
@@ -95,7 +101,7 @@ async def get_assistant_context(
             activity=get_activity_log(),  # the digest and `get_activity` (ADR-064)
             activity_zone=ZoneInfo(settings.demo_timezone),
         ),
-        checkpointer=await get_stories_runtime().checkpointer(),
+        checkpointer=await shared_checkpointer(),
         runs=SqlRuns(),
         demo_now=now(),
         calls=SqlCallSink(get_sessionmaker()),
