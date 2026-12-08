@@ -21,6 +21,7 @@ import {
 } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { AiText } from "../_components/ai";
+import { BacklogSentence } from "../_components/backlog-key";
 import { errorMessage } from "../_components/error-note";
 import { PanelLink } from "../_components/feedback-sheet";
 import { SignalBadge } from "../_components/status";
@@ -180,7 +181,11 @@ function RiceRow({ item, scope, moved, onMoved, onWhy, isolated, locale, t }: { 
         <p className="font-medium">
           <RequestLink id={item.request_id} title={item.title} t={t} />
         </p>
-        {item.matched_ref && <p className="text-xs text-muted-foreground">{t.ranking.matched(item.matched_ref)}</p>}
+        {item.matched_ref && (
+          <p className="text-xs text-muted-foreground">
+            <BacklogSentence text={t.ranking.matched(item.matched_ref)} refText={item.matched_ref} />
+          </p>
+        )}
         {isolated.has(item.request_id) && <IsolatedTag t={t} />}
         {save.isError && (
           <p role="alert" className="text-xs text-bad">

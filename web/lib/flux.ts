@@ -1,7 +1,7 @@
 /**
- * The Flux page's endpoints (T7.6), as copilot-api answers them: `GET /feed` (app/feed_routes.py) and
- * `GET /backlog` (app/backlog_routes.py). Kept apart from lib/api.ts and lib/product.ts so the page stays one
- * self-contained addition; `request` is the shared client.
+ * The Flux page's endpoints (T7.6), as copilot-api answers them: `GET /feed` (app/feed_routes.py),
+ * `GET /backlog` (app/backlog_routes.py) and `GET /system/links` (app/system.py, TU.10). Kept apart from lib/api.ts
+ * and lib/product.ts so the page stays one self-contained addition; `request` is the shared client.
  */
 import { request } from "./api";
 import type { Channel, FeedbackKind, RequestKind, Segment, SentimentView } from "./product";
@@ -131,7 +131,14 @@ export class PlaneUnavailableError extends Error {
 
 type BacklogError = { reason: "unreachable" | "no_project"; detail: string };
 
+// ── GET /system/links ───────────────────────────────────────────────────────────────────────────────
+
+/** The tools Flux opens in a new tab, on their public hosts (app/core/links.py); null: not set, no button. */
+export type ToolLinks = { mailpit: string | null; plane: string | null };
+
 export const flux = {
+  /** Mailpit's inbox (the customers' e-mails) and Plane's workspace (the backlog), from the API's settings. */
+  toolLinks: () => request<ToolLinks>("/system/links"),
   /** One page of the feed, newest first; `cursor` is the previous page's `next_cursor`. */
   feed: (filters: FeedFilters, cursor: string | null) => request<FeedPage>(`/feed?${feedQuery(filters, cursor)}`),
   /** The Plane project's work items, most backed first; `refresh` reads Plane again instead of the cache. */

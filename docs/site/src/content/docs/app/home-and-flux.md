@@ -10,19 +10,17 @@ customers actually wrote and where each message led in the backlog.
 
 ## Tableau de bord
 
-The home screen, at `/`. Its subtitle sets the contract: « Ce qui vous attend aujourd'hui. Le code compte les
-retours, trie les bugs et repère ce qui monte ; René lit chaque retour et rédige les thèmes, les demandes et les
-stories. » (*What needs you today. Code counts the feedback, triages the bugs and spots what is rising; René reads
-every feedback item and writes the themes, the requests and the stories.*) No model is called to draw this page:
-every number on it comes from the API as counted.
+The home screen, at `/`. Its subtitle speaks to the PO: « Ce qui a changé depuis votre dernière visite, et ce qui
+vous attend en premier. » (*What has changed since your last visit, and what needs you first.*) No model is called to
+draw this page: every number on it comes from the API as counted.
 
 ### Since your last visit
 
-The top right reads « Depuis votre dernière visite » (*Since your last visit*) with its dates. In the demo, the last
+Under the subtitle, « Depuis votre dernière visite » (*Since your last visit*) with its dates. In the demo, the last
 visit is fixed at 7 days before the demo clock, so the window is the same on every run.
 
-Beside it, « Envoyer le digest » (*Send the digest*) e-mails this summary to the PO's fictional address through the
-demo mail server: titles, counts and links, never a customer's text. A link then opens the mailbox to read it.
+The weekly digest, the same summary by e-mail, has no button on this page: the API still sends it
+(`POST /digest/send`).
 
 ### Today's figures
 
@@ -64,6 +62,11 @@ link), and the model answering now.
 Flux puts both ends of the chain on one screen: « Les retours clients à gauche, à mesure qu'ils arrivent, avec la
 lecture de René ; le backlog Plane à droite. » (*Customer feedback on the left as it arrives, with René's reading; the
 Plane backlog on the right.*) Each side answers the other.
+
+Two quiet buttons in the header open the tools behind the page in a new tab: « Ouvrir Mailpit » (*Open Mailpit*), the
+support inbox where customers' e-mails arrive, and « Ouvrir Plane » (*Open Plane*), the team's workspace with the
+backlog. Their addresses come from the API (`GET /system/links`, read from `MAILPIT_PUBLIC_URL` and
+`PLANE_PUBLIC_URL`); a tool with no address, such as Mailpit in production, shows no button.
 
 <figure class="diagram">
 

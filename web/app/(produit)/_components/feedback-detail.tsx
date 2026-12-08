@@ -10,8 +10,8 @@ import { useRequestDetail } from "@/lib/objects";
 import type { FeedbackDetail, RankingItem, WorkItemLink } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { AiChip, AiText, Computed } from "./ai";
+import { BacklogKey } from "./backlog-key";
 import { SeverityBadge } from "./bug-triage";
-import { ChainBreadcrumb, requestChain, type ChainStep } from "./chain";
 import { PanelLink } from "./feedback-sheet";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
@@ -83,16 +83,8 @@ export function FeedbackFacts({
 }) {
   const ft = t.feedback;
   const ids = useId();
-  // The chain goes through the first theme and the first request; every one is listed under « Où il a mené ».
-  const first = f.requests[0] ?? null;
-  const request = useRequestDetail(first?.id ?? null);
-  const chain: ChainStep[] = [{ kind: "feedback", id: f.id }];
-  if (request.data) chain.push(...requestChain(request.data));
-  else if (f.themes[0]) chain.push({ kind: "theme", id: f.themes[0].id, label: f.themes[0].label });
   return (
     <div className="flex flex-col gap-7">
-      <ChainBreadcrumb steps={chain} current="feedback" />
-
       <section aria-labelledby={`${ids}-text`} className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
           <SectionLabel id={`${ids}-text`}>{ft.text}</SectionLabel>
@@ -376,6 +368,8 @@ function RequestRoute({
 /** A work item's reference, linked to its page in Plane once known. */
 export function PlaneRef({ item, t, className }: { item: WorkItemLink; t: Dictionary; className?: string }) {
   const label = item.ref ?? t.objects.chain.planeUnknown;
+  // A known key: its card on hover, the same chip as everywhere else (backlog-key.tsx).
+  if (item.ref) return <BacklogKey refText={item.ref} url={item.url} external className={cn("font-mono", className)} />;
   if (!item.url) return <Num className={className}>{label}</Num>;
   return (
     <a

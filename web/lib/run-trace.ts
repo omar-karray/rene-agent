@@ -73,27 +73,10 @@ export const ITEM_STEPS: Record<string, Record<string, ItemSpec>> = {
 };
 
 /**
- * The PO's steps of the two runs the Analyse page follows (TT.8, TS.4), over the graphs' nodes: ingest (api/app/graphs/
- * ingest.py, no model) and analyze (api/app/analysis/graphs/pipeline.py), in the run's order: read, check each need
- * against the product's documentation (ADR-059), write the requests, match them to the backlog, group them into themes.
- * `read` holds `read_feedback`, so it shows « 7/12 ».
+ * The PO's steps of the analysis run Analyse follows (TT.8), over the graph's nodes (api/app/analysis/graphs/
+ * pipeline.py), in the run's order: read, check each need against the product's documentation (ADR-059), write the
+ * requests, match them to the backlog, group them into themes. `read` holds `read_feedback`, so it shows « 7/12 ».
  */
-export const INGEST_STEPS = [
-  {
-    id: "collect",
-    nodes: [
-      "fetch_mailpit",
-      "fetch_plane_intake",
-      "fetch_plane_comments",
-      "fetch_storage_drops",
-      "normalize_messages",
-      "drop_duplicates",
-      "save_feedback",
-      "attribute_relayed",
-      "archive_payloads",
-    ],
-  },
-] as const;
 export const ANALYZE_STEPS = [
   { id: "read", nodes: ["load_unread_feedback", "read_feedback", "check_readings", "embed_needs", "save_readings"] },
   { id: "ground", nodes: ["load_ungrounded_needs", "retrieve_sections", "judge_needs", "save_groundings"] },

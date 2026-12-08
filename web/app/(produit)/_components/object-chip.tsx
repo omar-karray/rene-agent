@@ -143,12 +143,15 @@ export function PanelChip({
   id,
   fallback = null,
   current = false,
+  onOpen,
   className,
 }: {
   type: RecordType;
   id: number;
   fallback?: string | null;
   current?: boolean;
+  /** Instead of opening it one step deeper: the panel's trail goes back to it. */
+  onOpen?: () => void;
   className?: string;
 }) {
   const openPanel = useOpenPanel();
@@ -161,7 +164,7 @@ export function PanelChip({
       title={title}
       mark={name.title !== null && name.byRene}
       current={current}
-      onOpen={openPanel ? () => openPanel({ kind: type, id }) : undefined}
+      onOpen={onOpen ?? (openPanel ? () => openPanel({ kind: type, id }) : undefined)}
       panelTrigger
       className={className}
     />

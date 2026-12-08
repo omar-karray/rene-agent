@@ -203,11 +203,11 @@ export function ChatWindow() {
         className={cn(
           "fixed z-[60] flex-col overflow-hidden bg-background",
           shown ? "flex" : "hidden",
-          where.kind === "bottom-sheet" && "inset-x-0 bottom-0 h-[85dvh] rounded-t-2xl border shadow-[0_-12px_40px_-12px_rgb(0_0_0/0.25)]",
+          where.kind === "bottom-sheet" && "inset-x-0 bottom-0 h-[85dvh] rounded-t-2xl border border-ai/25 dark:border-ai/30 shadow-[0_-12px_40px_-12px_rgb(0_0_0/0.25)]",
           where.kind === "window" && (closing ? "chat-pop-out pointer-events-none" : "chat-pop-in"),
           where.kind === "window" &&
-            "rounded-2xl border shadow-[0_12px_40px_-12px_rgb(0_0_0/0.25),0_2px_6px_rgb(0_0_0/0.06)] dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.8),0_2px_6px_rgb(0_0_0/0.4)]",
-          where.kind === "docked" && "bottom-0 left-0 border-r shadow-[4px_0_16px_-12px_rgb(0_0_0/0.2)]",
+            "rounded-2xl border border-ai/25 dark:border-ai/30 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.25),0_2px_6px_rgb(0_0_0/0.06)] dark:shadow-[0_16px_48px_-12px_rgb(0_0_0/0.8),0_2px_6px_rgb(0_0_0/0.4)]",
+          where.kind === "docked" && "bottom-0 left-0 border-r border-ai/25 dark:border-ai/30 shadow-[4px_0_16px_-12px_rgb(0_0_0/0.2)]",
           dragging
             ? "select-none"
             : "transition-[width,height,left,top] duration-200 ease-out motion-reduce:transition-none",
@@ -484,7 +484,7 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
       title={[title && t.chat.titled(title), keys && t.chat.shortcut(keys)].filter(Boolean).join("\n") || undefined}
       style={at ? { left: at.x, top: at.y } : undefined}
       className={cn(
-        "fixed z-[60] inline-flex h-10 touch-none items-center gap-2 rounded-full border bg-background pr-3 pl-3.5 text-sm font-medium select-none",
+        "fixed z-[60] inline-flex h-10 touch-none items-center gap-2 rounded-full border border-ai/25 bg-background bg-linear-to-r from-ai/[0.08] via-ai/[0.03] to-transparent hover:border-ai/40 hover:from-ai/[0.12] dark:border-ai/30 dark:from-ai/[0.14] dark:via-ai/[0.05] pr-3 pl-3.5 text-sm font-medium select-none",
         !at && "bottom-4 left-4",
         "shadow-[0_6px_20px_-8px_rgb(0_0_0/0.25)] outline-none hover:shadow-[0_10px_24px_-8px_rgb(0_0_0/0.3)] dark:shadow-[0_8px_24px_-8px_rgb(0_0_0/0.8)]",
         "focus-visible:ring-3 focus-visible:ring-ai/40",

@@ -36,7 +36,6 @@ export function StoryPanel({ id }: { id: number }) {
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-4">
-        <StoryChain view={view} />
         <header className="flex flex-col gap-2">
           <p className="flex flex-wrap items-center gap-2">
             <Badge variant={view.status === "rejected" ? "destructive" : view.waiting ? "outline" : "secondary"}>
@@ -96,15 +95,12 @@ function Lead({ children }: { children: string }) {
   return <span className="text-muted-foreground">{children}</span>;
 }
 
-/** The story's chain: its request's theme, its request, itself, then its work item once pushed. */
+/** The story's breadcrumb on the Stories page: its request's theme, its request, itself (parents only). */
 export function StoryChain({ view }: { view: StoryView }) {
   const request = useRequestDetail(view.request_id);
   const theme = request.data?.theme;
   const steps: ChainStep[] = [];
   if (theme) steps.push({ kind: "theme", id: theme.id, label: theme.label });
   steps.push({ kind: "request", id: view.request_id }, { kind: "story", id: view.story_id });
-  if (view.plane_issue_id) {
-    steps.push({ kind: "plane", item: { id: view.plane_issue_id, ref: view.plane_ref ?? null, url: view.plane_url ?? null } });
-  }
   return <ChainBreadcrumb steps={steps} current="story" />;
 }

@@ -6,7 +6,7 @@
 
 /* Design tokens (shadcn names, plus René's own): a light and a dark set, switched by `.dark` on <html> (lib/theme.ts,
    set before first paint). René's identity is black, white and greys; the violet `--ai` is only for what the model
-   wrote; the amber `--gen` only for the console's generators; the signal colours (warn, bad, ok, info, replay)
+   wrote, and for one light outline around René's own window and bubble (owner, 2026-12-08: « make René clear »); the amber `--gen` only for the console's generators; the signal colours (warn, bad, ok, info, replay)
    only for a meaning, always with text. */
 
 @theme inline {

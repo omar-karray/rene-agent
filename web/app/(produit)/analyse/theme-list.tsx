@@ -2,15 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { MessageSquareText } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, MessageSquareText } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { CHANNELS, themeRequest, type BugTriage, type Theme } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip, AiText } from "../_components/ai";
+import { BacklogSentence } from "../_components/backlog-key";
 import { useCreatedItem, useRequests } from "../_components/catalog";
 import { SeverityBadge, useTriage } from "../_components/bug-triage";
 import { ErrorNote } from "../_components/error-note";
@@ -18,7 +17,8 @@ import { PanelLink, useFeedbackSheet } from "../_components/feedback-sheet";
 import { PanelChip } from "../_components/object-chip";
 import { SIGNAL_TEXT, SignalBadge } from "../_components/status";
 import { Num, SectionLabel } from "../_components/text";
-import type { Fresh } from "./inject-signal";
+import type { Fresh } from "./analysis-run";
+import { ChannelIcon } from "../flux/channel-icon";
 import { Sparkline } from "./sparkline";
 
 const SENTIMENT_SIDES = ["negative", "neutral", "positive", "unknown"] as const;
@@ -130,12 +130,13 @@ function ThemeCard({
       className={cn(
         // The whole card opens the theme's panel: the title's button stretches over it (`after:inset-0`), and the
         // card's other controls sit above that layer (`relative z-10`), so each keeps its own action.
-        "relative flex flex-col gap-3 rounded-xl border bg-background p-5 transition-colors hover:border-foreground/20",
+        "relative flex flex-col gap-4 rounded-xl border bg-background p-5 transition-colors hover:border-foreground/20",
         isNew && "border-info-dot ring-2 ring-info-line",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        {/* Written by the model (name_themes), French in both locales: its thin violet rule. */}
+      <div className="flex items-start justify-between gap-4">
+        {/* What René wrote (name_themes), French in both locales: its thin violet rule, his provenance chip under
+            it, above the card's stretched link. */}
         <AiBlock className="flex min-w-0 flex-col gap-1">
           <h3 id={titleId} className="leading-snug font-semibold">
             <PanelLink
@@ -153,42 +154,46 @@ function ThemeCard({
           {theme.user_problems.length > 1 && (
             <p className="text-xs text-muted-foreground">{t.themes.moreProblems(theme.user_problems.length - 1)}</p>
           )}
+          <AiChip by={theme.generated_by} className="relative z-10 mt-1.5 w-fit" />
         </AiBlock>
         <Sparkline weeks={theme.trend.weeks} spike={theme.trend.spike} label={t.themes.weeks(theme.trend.weeks)} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10">
-        <AiChip by={theme.generated_by} />
-        {isNew && <Badge className="bg-sky-600 text-white">{t.simulate.newTheme}</Badge>}
-        {joined > 0 && <Badge variant="secondary">{t.simulate.joined(joined)}</Badge>}
-        <ThemeBadges theme={theme} bug={bug} t={t} />
+      {/* Where the theme stands, by code: its signals on their own row (none: no row), then its numbers. */}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+          {isNew && <SignalBadge signal="info">{t.analysisRun.newTheme}</SignalBadge>}
+          {joined > 0 && <SignalBadge signal="neutral">{t.analysisRun.joined(joined)}</SignalBadge>}
+          <ThemeBadges theme={theme} bug={bug} t={t} />
+        </div>
+        <ThemeCounts theme={theme} t={t} volume={false} tone={false} />
       </div>
-      <ThemeCounts theme={theme} t={t} volume={false} />
 
-      {/* Where the theme comes from (its feedback, opened in the panel), then what René made of it (its request). */}
-      <div className="mt-auto flex flex-col gap-3 border-t pt-3">
-        <p className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-muted-foreground">{t.themes.builtFrom(theme.size, theme.accounts)}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => sheet?.open({ kind: "theme", id: theme.id, focus: "feedback" })}
-            aria-haspopup="dialog"
-            data-panel-trigger=""
-            className="relative z-10 shrink-0"
-          >
-            <MessageSquareText aria-hidden />
-            {t.themes.seeAll(theme.size)}
-          </Button>
-        </p>
-        <div className="flex flex-col gap-1 text-sm">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {t.themes.requestFrom(Math.max(requests.length, 1))}
-          </p>
+      {/* Where it comes from (its feedback, opened in the panel: the sentence is the action), then what René made of
+          it (its requests). */}
+      <div className="flex flex-col gap-4 pt-1">
+        <button
+          type="button"
+          onClick={() => sheet?.open({ kind: "theme", id: theme.id, focus: "feedback" })}
+          aria-haspopup="dialog"
+          data-panel-trigger=""
+          title={t.themes.seeAll(theme.size)}
+          className={cn(
+            "group/from relative z-10 inline-flex w-fit items-center gap-1.5 rounded text-left text-sm",
+            "text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline",
+            "focus-visible:ring-3 focus-visible:ring-ring/50",
+          )}
+        >
+          <MessageSquareText className="size-3.5 shrink-0" aria-hidden />
+          {t.themes.builtFrom(theme.size, theme.accounts)}
+          <ArrowRight className="size-3.5 shrink-0 transition-transform group-hover/from:translate-x-0.5" aria-hidden />
+        </button>
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-medium text-muted-foreground">{t.objects.theme.request(requests.length)}</p>
           {requests.length > 0 ? (
-            // Each request as the chat's chip (its key, René's mark, its title; its card, with its kind, on hover):
-            // above the card's stretched link, so a chip opens its request, not the theme.
-            <ul className="flex min-w-0 flex-wrap gap-1">
+            // Each request as the chat's chip (its key, René's mark, its title; its card, with its kind, on hover),
+            // one per line: above the card's stretched link, so a chip opens its request, not the theme.
+            <ul className="flex min-w-0 flex-col items-start gap-1.5">
               {requests.map((request) => (
                 <li key={request.id} className="relative z-10 flex max-w-full min-w-0">
                   <PanelChip type="request" id={request.id} fallback={request.title} className="max-w-full" />
@@ -196,7 +201,7 @@ function ThemeCard({
               ))}
             </ul>
           ) : (
-            <span className="text-muted-foreground">{t.themes.noRequest}</span>
+            <p className="text-sm text-muted-foreground">{t.themes.noRequest}</p>
           )}
         </div>
       </div>
@@ -205,8 +210,9 @@ function ThemeCard({
 }
 
 /**
- * A theme's badges, the same on its card, its panel and its page: rising, its bug request's severity, its feature
- * request's state (in the backlog, or not yet), its flagged feedback. A theme with both requests (TU.8) shows both.
+ * A theme's badges, the same on its card, its panel and its page, all one chip family (status.tsx): rising, its bug
+ * request's severity, its feature request's state (in the backlog, or not yet), its flagged feedback. A theme with
+ * both requests (TU.8) shows both.
  */
 export function ThemeBadges({ theme, bug, t }: { theme: Theme; bug: BugTriage | undefined; t: Dictionary }) {
   const request = themeRequest(theme, "feature") ?? null;
@@ -217,13 +223,19 @@ export function ThemeBadges({ theme, bug, t }: { theme: Theme; bug: BugTriage | 
       {themeRequest(theme, "bug") &&
         (bug ? <SeverityBadge bug={bug} t={t} /> : <SignalBadge signal="S3">{t.themes.bug}</SignalBadge>)}
       {request?.matched_ref ? (
-        <Badge variant="secondary">{t.themes.matched(request.matched_ref)}</Badge>
+        <SignalBadge signal="neutral">
+          <BacklogSentence text={t.themes.matched(request.matched_ref)} refText={request.matched_ref} />
+        </SignalBadge>
       ) : created ? (
-        <Badge variant="secondary" title={t.objects.request.createdHint(created.story)}>
-          {created.ref ? t.themes.created(created.ref) : t.themes.createdNoRef(created.story)}
-        </Badge>
+        <SignalBadge signal="neutral" title={t.objects.request.createdHint(created.story)}>
+          {created.ref ? (
+            <BacklogSentence text={t.themes.created(created.ref)} refText={created.ref} />
+          ) : (
+            t.themes.createdNoRef(created.story)
+          )}
+        </SignalBadge>
       ) : request ? (
-        <Badge variant="outline">{t.themes.newNeed}</Badge>
+        <SignalBadge signal="quiet">{t.themes.newNeed}</SignalBadge>
       ) : null}
       {theme.flagged.length > 0 && (
         <SignalBadge signal="attention" title={t.themes.flaggedWhy}>
@@ -239,9 +251,23 @@ export function ThemeBadges({ theme, bug, t }: { theme: Theme; bug: BugTriage | 
  * A theme's numbers, computed by code: the rise when there is one, then one labelled row each for the volume, the
  * channels and the sentiment. `volume` false: the card says it in its footer (« Créé à partir de … »).
  */
-export function ThemeCounts({ theme, t, volume = true }: { theme: Theme; t: Dictionary; volume?: boolean }) {
+/** A figure in a theme's numbers: the value stands out, its label (a word, an icon) stays muted. */
+const VALUE = "font-medium text-foreground";
+
+export function ThemeCounts({
+  theme,
+  t,
+  volume = true,
+  tone = true,
+}: {
+  theme: Theme;
+  t: Dictionary;
+  volume?: boolean;
+  /** The tone of the feedback (René's reading of each item, sorted and counted by code): the panel and the page. */
+  tone?: boolean;
+}) {
   const rows = t.themes.countsRows;
-  const sides = SENTIMENT_SIDES.filter((side) => theme.sentiment[side] > 0);
+  const sides = tone ? SENTIMENT_SIDES.filter((side) => theme.sentiment[side] > 0) : [];
   return (
     <>
       {theme.trend.spike && (
@@ -257,23 +283,31 @@ export function ThemeCounts({ theme, t, volume = true }: { theme: Theme; t: Dict
           </>
         )}
         <dt className="text-muted-foreground">{rows.channels}</dt>
-        <dd>
-          {CHANNELS.filter((c) => theme.channels[c]).map((c, i) => (
-            <span key={c}>
-              {i > 0 && <span className="text-muted-foreground"> · </span>}
-              {t.common.channels[c]} <Num>{theme.channels[c]}</Num>
+        {/* Each channel by its Flux icon (its name on hover and for a screen reader), the count beside it. */}
+        <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {CHANNELS.filter((c) => theme.channels[c]).map((c) => (
+            <span key={c} title={t.common.channels[c]} className="inline-flex items-center gap-1">
+              <ChannelIcon channel={c} className="text-muted-foreground" />
+              <span className="sr-only">{t.common.channels[c]}</span>
+              <Num className={VALUE}>{theme.channels[c]}</Num>
             </span>
           ))}
         </dd>
         {sides.length > 0 && (
           <>
-            <dt className="text-muted-foreground">{rows.sentiment}</dt>
-            <dd>
-              {sides.map((side, i) => (
+            <dt
+              title={t.themes.toneHint}
+              className="cursor-help text-muted-foreground underline decoration-dotted underline-offset-4"
+            >
+              {rows.sentiment}
+            </dt>
+            <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {sides.map((side) => (
                 <span key={side}>
-                  {i > 0 && <span className="text-muted-foreground"> · </span>}
-                  <Num>{theme.sentiment[side]}</Num>{" "}
-                  {theme.sentiment[side] > 1 ? t.themes.sentiment.sidesMany[side] : t.themes.sentiment.sides[side]}
+                  <Num className={VALUE}>{theme.sentiment[side]}</Num>{" "}
+                  <span className="text-muted-foreground">
+                    {theme.sentiment[side] > 1 ? t.themes.sentiment.sidesMany[side] : t.themes.sentiment.sides[side]}
+                  </span>
                 </span>
               ))}
             </dd>

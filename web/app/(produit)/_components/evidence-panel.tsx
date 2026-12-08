@@ -27,8 +27,6 @@ import { Num, SectionLabel } from "./text";
 
 /** The anchor of the panel on the request's page. */
 export const EVIDENCE_ANCHOR = "preuves";
-/** How many pieces of evidence the side panel shows before « Voir les n preuves ». */
-const EVIDENCE_PREVIEW = 5;
 
 /** The classes of a text link that opens the evidence in the panel. */
 const OPEN_LINK =
@@ -37,17 +35,20 @@ const OPEN_LINK =
 export function EvidencePanel({
   requestId,
   inPanel = false,
+  pageSize = EVIDENCE_PAGE_SIZE,
 }: {
   requestId: number;
   /** In the side panel: no page anchor, a tighter frame. On the request's page: the `#preuves` section. */
   inPanel?: boolean;
+  /** Rows a page: 20 on the page and in « Preuves de REQ-x », fewer inside a request's panel among its sections. */
+  pageSize?: number;
 }) {
   const t = useT();
   const locale = useLocale();
   const e = t.objects.evidence;
   const titleId = useId();
   const [offset, setOffset] = useState(0);
-  const page = useRequestEvidence(requestId, offset);
+  const page = useRequestEvidence(requestId, offset, pageSize);
   const section = useRef<HTMLElement>(null);
   // Arriving by its anchor (`#preuves`, the panel's ↗): the page renders after its data, so the browser's own jump
   // to the anchor found nothing yet.
@@ -108,6 +109,7 @@ export function EvidencePanel({
             total={total}
             busy={page.isFetching}
             onMove={move}
+            pageSize={pageSize}
             t={t}
           />
         </>
@@ -195,48 +197,6 @@ function EvidenceRow({ item, locale, t }: { item: EvidenceItem; locale: Locale; 
         {item.internal_author && <span>· {e.relayed}</span>}
       </p>
     </li>
-  );
-}
-
-/** In the side panel: the request's newest pieces of evidence, then « Voir les 53 preuves », one step deeper. */
-export function EvidencePreview({ requestId, title }: { requestId: number; title: string }) {
-  const t = useT();
-  const locale = useLocale();
-  const e = t.objects.evidence;
-  const page = useRequestEvidence(requestId, 0, EVIDENCE_PREVIEW);
-  const total = page.data?.total ?? 0;
-  return (
-    <section aria-labelledby="panel-evidence" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <SectionLabel id="panel-evidence">{e.title}</SectionLabel>
-        {total > 0 && (
-          <Num className="text-xs text-muted-foreground">{e.newest(Math.min(EVIDENCE_PREVIEW, total), total)}</Num>
-        )}
-      </div>
-      {page.isPending ? (
-        <Skeleton className="h-48 w-full rounded-lg" />
-      ) : page.isError ? (
-        <ErrorNote error={page.error} />
-      ) : total === 0 ? (
-        <p className="text-sm text-muted-foreground">{e.empty}</p>
-      ) : (
-        <>
-          <ol className="flex flex-col divide-y rounded-lg border">
-            {page.data.items.map((item) => (
-              <EvidenceRow key={item.feedback_id} item={item} locale={locale} t={t} />
-            ))}
-          </ol>
-          <PanelLink
-            to={{ kind: "evidence", id: requestId }}
-            aria-label={e.linkLabel(total, title)}
-            className={OPEN_LINK}
-          >
-            {e.seeAll(total)}
-            <ChevronRight className="size-3.5" aria-hidden />
-          </PanelLink>
-        </>
-      )}
-    </section>
   );
 }
 

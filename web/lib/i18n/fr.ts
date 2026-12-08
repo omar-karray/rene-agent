@@ -52,6 +52,14 @@ export const fr = {
     themeCurrent: (name: string) => `Thème : ${name}`,
     themes: { light: "Clair", dark: "Sombre", system: "Système" } satisfies Record<ThemeChoice, string>,
     menu: "Ouvrir le menu des écrans",
+    account: {
+      open: "Ouvrir le menu du compte",
+      signedOut: "Non connecté",
+      soon: "Bientôt disponible",
+      settings: "Paramètres du compte",
+      signIn: "Se connecter",
+      signOut: "Se déconnecter",
+    },
     tagline: BRAND.short.fr,
   },
   /*
@@ -62,7 +70,9 @@ export const fr = {
     accueil: {
       label: "Tableau de bord",
       title: "Tableau de bord",
-      subtitle: `Ce qui vous attend aujourd'hui. Le code compte les retours, trie les bugs et repère ce qui monte ; ${BRAND.name} lit chaque retour et rédige les thèmes, les demandes et les stories. Ouvrez une ligne pour l'aperçu.`,
+      subtitle:
+        "Ce qui a changé depuis votre dernière visite, et ce qui vous attend en premier. " +
+        "Ouvrez une ligne pour l'aperçu.",
     },
     flux: {
       label: "Flux",
@@ -72,17 +82,17 @@ export const fr = {
     analyse: {
       label: "Analyse",
       title: "Analyse",
-      subtitle: `Ce que ${BRAND.name} a compris des retours. ${BRAND.name} lit chaque retour, le code regroupe ceux qui disent la même chose, ${BRAND.name} nomme chaque groupe ; ce qui ne forme aucun thème est dans « Hors thème ». Cliquez un thème pour l'aperçu, ↗ pour sa page.`,
+      subtitle: `${BRAND.name} a lu chaque retour de vos clients, en a tiré les besoins exprimés et les a transformés en demandes, rapprochées de votre backlog et rassemblées par thème. Les demandes qui ne rejoignent aucun thème sont dans « Hors thème ». Ouvrez un thème pour l'aperçu, ↗ pour sa page.`,
     },
     demandes: {
       label: "Demandes",
       title: "Demandes",
-      subtitle: `Toutes les demandes rédigées par ${BRAND.name} : jusqu'à deux par thème, une fonctionnalité et un bug (quand ses signalements viennent d'assez de comptes, règle du code), ou une par besoin isolé. Leur ordre se décide dans Priorisation. Cliquez une demande pour l'aperçu, ↗ pour sa page.`,
+      subtitle: `Toutes les demandes que ${BRAND.name} a tirées des retours de vos clients : les fonctionnalités qu'ils attendent et les bugs que plusieurs comptes signalent. Leur ordre se décide dans Priorisation. Ouvrez une demande pour l'aperçu, ↗ pour sa page.`,
     },
     priorisation: {
       label: "Priorisation",
       title: "Priorisation",
-      subtitle: `Dans quel ordre construire. Le code classe les fonctionnalités (RICE, MoSCoW, valeur/effort) ; ${BRAND.name} juge l'Impact, et la taille quand le backlog n'en donne pas. Les bugs ne sont jamais classés : le code les trie par gravité. Cliquez une demande pour l'aperçu, ↗ pour sa page.`,
+      subtitle: `Dans quel ordre construire. Les fonctionnalités sont classées selon trois méthodes (RICE, MoSCoW, valeur/effort), par des formules fixes et vérifiables ; ${BRAND.name} évalue l'Impact, et la taille quand le backlog n'en donne pas. Les bugs ne sont pas classés : ils sont triés par gravité. Ouvrez une demande pour l'aperçu, ↗ pour sa page.`,
     },
     stories: {
       label: "Stories",
@@ -93,7 +103,7 @@ export const fr = {
       label: "Réglages",
       title: "Réglages",
       subtitle:
-        "Le modèle qui répond et le stockage utilisé. Un changement s'applique tout de suite, sans redémarrage, jusqu'au prochain redémarrage de l'API.",
+        `Le modèle qui vous répond dans la conversation avec ${BRAND.name}, et l'état des services dont il dépend.`,
     },
     etat: {
       label: "État du système",
@@ -159,13 +169,6 @@ export const fr = {
       model: (model: string) => `modèle ${model}`,
     },
   },
-  digest: {
-    send: "Envoyer le digest",
-    hint: "Envoie ce résumé par e-mail à une adresse fictive, via Mailpit : titres, chiffres et liens, jamais le texte d'un retour.",
-    sent: (to: string) => `Digest envoyé à ${to}.`,
-    open: "Ouvrir Mailpit",
-    failed: "Le serveur d'e-mail (Mailpit) ne répond pas : le digest n'est pas parti.",
-  },
   strategy: {
     title: (name: string) => `Ce que change la lentille « ${name} »`,
     noneTitle: "Sans lentille",
@@ -213,8 +216,6 @@ export const fr = {
     noRequest: "Aucune demande liée pour l'instant.",
     builtFrom: (n: number, accounts: number) =>
       `Créé à partir ${n === 1 ? "d'un retour" : `de ${n} retours`}, de ${plural(accounts, "compte", "comptes")}`,
-    requestFrom: (n: number) =>
-      n > 1 ? `Demandes produites par ${BRAND.name} à partir de ce thème` : `Demande produite par ${BRAND.name} à partir de ce thème`,
     outside: (n: number) => `${plural(n, "demande hors thème", "demandes hors thème")} →`,
     outsideHint: "Des demandes nées de retours trop isolés pour former un thème : l'onglet « Hors thème » les liste.",
     matched: (ref: string) => `Déjà au backlog : ${ref}`,
@@ -236,7 +237,9 @@ export const fr = {
       sidesMany: { negative: "négatifs", neutral: "neutres", positive: "positifs", unknown: "non analysés" },
     },
     // The numbers block (card, panel, page): one labelled row each, values computed by code.
-    countsRows: { volume: "Retours", channels: "Canaux", sentiment: "Sentiment" },
+    countsRows: { volume: "Retours", channels: "Canaux", sentiment: "Ton des retours" },
+    toneHint:
+      "René lit le ton de chaque retour, de -1 (exaspéré) à +1 (enthousiaste) : sa température, pas la gravité du sujet. Le code les classe en négatifs, neutres et positifs autour d'une bande neutre fixée dans la stratégie, et les compte.",
     volume: (n: number, accounts: number) => `${n} ${n > 1 ? "retours" : "retour"} de ${plural(accounts, "compte", "comptes")}`,
     flaggedCount: (n: number) => plural(n, "retour signalé", "retours signalés"),
     seeAll: (n: number) => (n === 1 ? "Voir le retour" : `Voir les ${n} retours`),
@@ -247,13 +250,10 @@ export const fr = {
   analyse: {
     tabs: { label: "Vue de l'analyse", themes: "Thèmes", outside: "Hors thème" },
     outside: {
-      feedbackLabel: "Retours hors thème",
-      feedback: (n: number, total: number) =>
-        `${n} ${n > 1 ? "retours" : "retour"} sur ${total} ne ${n > 1 ? "sont" : "est"} dans aucun thème.`,
-      feedbackHint:
-        "Le code ne les a rapprochés d'aucun groupe : trop isolés, ou trop différents des autres. Ils restent dans le Flux ; certains portent à eux seuls une demande, ci-dessous.",
-      requestsLabel: "Demandes hors thème",
-      requestsHint: `Nées de retours trop isolés pour former un thème (« signal isolé ») : rédigées par ${BRAND.name} comme les autres, et classées avec elles dans Priorisation.`,
+      headline: (n: number) => (n > 1 ? `${n} demandes hors thème` : n === 1 ? "1 demande hors thème" : "Demandes hors thème"),
+      why: (n: number, total: number) =>
+        `${n} ${n > 1 ? "retours" : "retour"} sur ${total} ne rejoignent aucun thème : des besoins exprimés par peu de clients, ou trop différents des autres. ${BRAND.name} en a tout de même tiré ces demandes, classées avec les autres dans Priorisation ; les retours restent consultables dans le Flux.`,
+      views: { label: "Affichage", cards: "Cartes", list: "Liste" },
       requestsEmpty: "Aucune demande hors thème.",
     },
   },
@@ -265,7 +265,30 @@ export const fr = {
     clearSearch: "Effacer la recherche",
     count: (shown: number, total: number) =>
       shown === total ? plural(total, "demande", "demandes") : `${shown} sur ${plural(total, "demande", "demandes")}`,
-    order: "Les plus de comptes d'abord, puis les plus de retours.",
+    sortedBy: {
+      title: "par titre",
+      accounts: "les plus de comptes d'abord, puis les plus de retours",
+      evidence: "par nombre de retours",
+      rank: "par rang",
+    },
+    sortLabel: (column: string) => `Trier par ${column.toLowerCase()}`,
+    sortMenu: {
+      label: "Trier les demandes",
+      accounts: "Les plus de comptes",
+      evidence: "Les plus de retours",
+      rank: "Par rang",
+      title: "Par titre (A → Z)",
+    },
+    filters: {
+      label: "Filtres",
+      allThemes: "Tous les thèmes",
+      noTheme: "Hors thème",
+      theme: "Thème",
+      backlog: { label: "Backlog", all: "Backlog : tout", in: "Au backlog", out: "Pas encore au backlog" },
+      stories: { label: "Stories", all: "Stories : toutes", with: "Avec stories", without: "Sans story", review: "Stories à relire" },
+      severity: { label: "Gravité", all: "Toutes gravités", S1: "S1", S2: "S2", S3: "S3", untriaged: "Non trié" },
+      reset: "Réinitialiser",
+    },
     columns: {
       kind: "Type",
       request: "Demande",
@@ -377,43 +400,9 @@ export const fr = {
     suspicious: (ids: number[]) =>
       `${ids.map((id) => `Retour ${formatKey("feedback", id)}`).join(", ")} écarté : il contient des instructions adressées à l'IA.`,
   },
-  simulate: {
-    label: "Simulation",
-    button: "Injecter un signal",
-    buttonHint: `Simulation : des clients fictifs écrivent maintenant, puis ${BRAND.name} collecte et analyse leurs retours.`,
-    busy: "Une analyse est en cours : injectez un signal une fois qu'elle est terminée.",
-    title: "Injecter un signal",
-    description:
-      `Le simulateur joue des clients fictifs qui écrivent maintenant. ${BRAND.name} n'écrit rien dans Plane : il collecte puis analyse ces retours comme tous les autres.`,
-    signal: "Signal",
-    writes: (intake: number, inapp: number) =>
-      `${plural(intake, "ticket Intake", "tickets Intake")} dans Plane, ${plural(inapp, "commentaire in-app", "commentaires in-app")}`,
-    accounts: (names: string[]) => `Comptes : ${names.join(", ")}`,
-    stepsTitle: "Ce qui va se passer",
-    steps: [
-      "Le simulateur écrit les retours, datés d'aujourd'hui, comme des clients le feraient.",
-      `${BRAND.name} collecte les nouveaux retours, sans modèle.`,
-      `${BRAND.name} les analyse avec le modèle : lecture, regroupement en thèmes, rapprochement avec le backlog.`,
-    ],
-    idempotent: "Un second clic n'écrit rien de plus : chaque retour a une clé fixe.",
-    cancel: "Annuler",
-    confirm: "Injecter et analyser",
-    close: "Fermer",
-    panelTitle: "Signal injecté : collecte puis analyse",
-    stepNames: { inject: "Écriture des retours (simulateur)", collect: "Collecte des retours" },
-    injecting: "Le simulateur écrit les retours…",
-    collecting: `${BRAND.name} collecte les nouveaux retours…`,
-    collectFailed: "La collecte a échoué : rien n'a été analysé. Les retours écrits restent en place ; relancez l'injection.",
-    written: (written: number, already: number) =>
-      `Simulateur : ${plural(written, "retour écrit", "retours écrits")}${already > 0 ? `, ${plural(already, "déjà en place", "déjà en place")}` : ""}.`,
-    conflict: "Une collecte, une analyse des retours ou des priorités est en cours : réessayez une fois qu'elle est terminée.",
-    sourceDown:
-      "Plane ou le stockage n'a pas répondu : ce qui est déjà écrit reste en place, et un nouveau clic n'écrit que le reste.",
+  analysisRun: {
     newTheme: "Nouveau thème",
     joined: (n: number) => `+${n} au dernier run`,
-    seeTheme: (label: string) => `Voir le thème « ${label} »`,
-  },
-  analysisRun: {
     title: (id: number) => `Analyse des retours · ${formatKey("run", id)}`,
     steps: {
       read: "Lecture des retours",
@@ -793,7 +782,7 @@ export const fr = {
   settings: {
     model: {
       title: "Modèle de la conversation",
-      hint: `Le modèle qui vous répond dans la conversation avec ${BRAND.name}, dans ce navigateur. L'analyse, la priorisation et les stories suivent chacune le modèle choisi pour elle dans la console.`,
+      hint: `Le modèle qui vous répond dans la conversation avec ${BRAND.name}, sur ce navigateur.`,
       label: "Modèle de la conversation",
       options: {
         default: {
@@ -815,51 +804,14 @@ export const fr = {
         model_missing: "Modèle absent",
       },
       lockedStatus: "Verrouillé",
-      recordings: (n: number) => plural(n, "réponse enregistrée", "réponses enregistrées"),
-      latency: "Temps de réponse",
       active: "Actif",
     },
-    replay: {
-      title: "Rejeu (démo)",
-      hint: `Le repli de démo, pour tout ${BRAND.name} : actif, chaque traitement rejoue des réponses enregistrées, sans appeler de modèle. Un traitement déjà lancé garde son modèle.`,
-      label: "Rejeu",
-      options: {
-        off: { name: "Modèles en direct", text: "Chaque traitement appelle le modèle choisi pour lui." },
-        on: {
-          name: "Rejeu",
-          text: "Réponses enregistrées : aucun modèle n'est appelé, et la conversation est suspendue.",
-        },
-      },
-    },
-    storage: {
-      title: "Stockage",
-      hint: `Où ${BRAND.name} archive les retours bruts et les exports.`,
-      label: "Stockage actif",
-      options: {
-        s3: { name: "S3 (silo)", text: "Le stockage objet partagé avec Plane." },
-        local: { name: "Local", text: "Un dossier du serveur de l'API : le repli si S3 ne répond plus." },
-      },
-      status: { ok: "Opérationnel", unreachable: "Injoignable", misconfigured: "Mal configuré" },
-    },
-    health: {
-      title: "Santé",
-      seeAll: "Voir le détail de chaque service",
-    },
-    switching: "Changement en cours…",
-    switched: (name: string) => `C'est fait : ${name} est actif.`,
   },
   badge: {
-    text: (value: string) => `Modèle : ${value}`,
-    providers: { local: "Local", mistral: "Mistral", replay: "Rejeu" },
-    apiDown: "API injoignable",
-    apiDownTitle: `L'API de ${BRAND.name} ne répond pas.`,
-    pendingTitle: "Vérification en cours.",
-    recordings: (n: number) => `${n} enregistrement${n > 1 ? "s" : ""}`,
-    replayTitle: "Les réponses sont rejouées depuis des enregistrements : aucun modèle n'est appelé.",
-    unknownTitle: "État du modèle inconnu.",
-    responds: (model: string) => `${model} répond.`,
+    providers: { local: "Local", mistral: "Mistral", replay: "Démonstration" },
     problems: { unreachable: "injoignable", misconfigured: "mal configuré", model_missing: "modèle absent" },
   },
+
   health: {
     overall: {
       ok: { label: "Tout fonctionne", description: "Tous les services répondent normalement." },
@@ -921,7 +873,7 @@ export const fr = {
     po: "fixé par la PO",
     legend: "En violet, ce que le modèle a jugé ou écrit. Le reste est calculé par le code.",
     draft: "Brouillon écrit par le modèle : relisez-le et corrigez-le avant de valider.",
-    providers: { local: "Serveur auto-hébergé", mistral: "Mistral (cloud)", replay: "Rejeu" } as Record<string, string>,
+    providers: { local: "Serveur auto-hébergé", mistral: "Mistral (cloud)", replay: "Démonstration" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },
     /** Short readable names of model families (TC.14), by `modelFamily`; an unknown family shows as is. */
@@ -1003,8 +955,7 @@ export const fr = {
     hint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
     /** The same keys where the conversation cannot be reduced (the console's fixed panel). */
     hintFixed: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter",
-    replay: "Le rejeu sert des réponses enregistrées : il ne converse pas. Choisissez un modèle dans",
-    replayLink: "Réglages",
+    paused: "La conversation est momentanément indisponible. Réessayez dans un instant.",
     /**
      * The subject bar above the composer (ADR-061, amended 2026-12-07): the one object the conversation is about,
      * chosen by the PO only, and the object open on screen as a hint they may make the subject or stop sending.
@@ -1155,7 +1106,7 @@ export const fr = {
       byDefaultHint: "Choisi dans la console",
       locked: "Verrouillé tant que les données ne sont pas pseudonymisées",
       noKey: "Aucune clé d'API sur le serveur",
-      replay: "Le rejeu est actif : la conversation est suspendue",
+      replay: "La conversation est momentanément suspendue",
       tokens: (n: string) => `${n} jetons`,
       tokensLabel: (n: string) => `${n} jetons pour la dernière réponse : voir le détail`,
       last: "Dernière réponse",
@@ -1254,7 +1205,9 @@ export const fr = {
       openInStories: "Ouvrir dans Stories",
     },
     chain: {
-      label: "Chaîne : retour, thème, demande, story, élément du backlog",
+      label: "Ce dont il fait partie",
+      trail: "Votre chemin dans le panneau",
+      backTo: (name: string) => `Revenir à ${name}`,
       theme: "Thème",
       planeOpen: (ref: string) => `Ouvrir ${ref} dans Plane`,
       planeUnknown: "élément du backlog",
@@ -1263,7 +1216,6 @@ export const fr = {
       tag: "Demande",
       title: "Demande",
       notFound: "Cette demande est introuvable : elle a peut-être été remplacée lors d'une nouvelle analyse.",
-      bugKind: "Bug",
       priority: "Priorité",
       rank: (rank: number, of: number) => `n° ${rank} sur ${of}`,
       lens: (name: string) => `Classement sous la lentille « ${name} ».`,
@@ -1404,6 +1356,14 @@ export const fr = {
   },
   flux: {
     tabs: { label: "Colonne affichée", feed: "Retours", backlog: "Backlog Plane" },
+    // The two tools behind the page, each in a new tab (TU.10): a button is hidden when the API has no URL for it.
+    tools: {
+      label: "Ouvrir les outils",
+      mailpit: "Ouvrir Mailpit",
+      mailpitHint: "La boîte support : les e-mails des clients, tels qu'ils arrivent. S'ouvre dans un nouvel onglet.",
+      plane: "Ouvrir Plane",
+      planeHint: "Le backlog de l'équipe, dans Plane. S'ouvre dans un nouvel onglet.",
+    },
     feed: {
       label: "Retours clients",
       search: "Rechercher dans le texte des retours",

@@ -7,6 +7,7 @@ import { ObjectKey } from "@/components/object-key";
 import type { FeedItem } from "@/lib/flux";
 import { formatDate } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
+import { BacklogKey } from "../_components/backlog-key";
 import { PANEL_TRIGGER } from "../_components/feedback-sheet";
 import { Num } from "../_components/text";
 import { ChannelIcon } from "./channel-icon";
@@ -82,7 +83,7 @@ export function FeedRow({ item, selected, onOpen }: Props) {
               {item.backlog_refs.map((ref, i) => (
                 <span key={ref.id}>
                   {ref.ref ? (
-                    <ObjectKey type="backlog" label={ref.ref} title={ref.title} />
+                    <BacklogKey refText={ref.ref} link={false} />
                   ) : (
                     <Num>{t.feedback.unknownRef}</Num>
                   )}

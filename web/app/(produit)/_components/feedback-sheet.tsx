@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -17,7 +18,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, Check, Copy, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,9 @@ import { useChat, useChatSelection } from "./chat/chat-context";
 import { ErrorNote } from "./error-note";
 import { EVIDENCE_ANCHOR, EvidencePanel, Pager } from "./evidence-panel";
 import { FeedbackFacts, type FluxBacklog } from "./feedback-detail";
-import { PanelChip } from "./object-chip";
+import { FadeRow } from "./fade-row";
+import { CHIP, PanelChip } from "./object-chip";
+import { ObjectHover } from "./object-hover";
 import { RequestPanel } from "./request-detail";
 import { StoryPanel } from "./story-detail";
 import { SignalBadge } from "./status";
@@ -49,8 +52,8 @@ import { OnUrlSearch } from "./url-param";
  * The side panel (T7.1, TU.3, TU.6): one panel for every object of the chain, so a list never sends the PO away from
  * the page. A row, a title or an id opens the object here, at the right edge; ↗ « Ouvrir la page » goes to its full
  * page (a theme, a request, a story) for deep work; ✕ or Esc closes it and gives the focus back to what opened it.
- * A link inside the panel (the chain breadcrumb, a request's theme, a theme's feedback) replaces the panel's content,
- * and ← walks the panel's own history back.
+ * A link inside the panel (a request's theme, a theme's feedback, a chip) replaces the panel's content, and ← walks
+ * the panel's own history back; the trail above the content shows that history and goes back to any step of it.
  *
  * Every object view has an address on the page it opens over, one at a time: `?feedback=397`, `?theme=1`,
  * `?request=1`, `?story=1`; so has a request's evidence (`?evidence=1`, TU.9: « Preuves de REQ-1 », 20 at a time).
@@ -272,6 +275,24 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
     writeAddress(next.at(-1)?.view ?? null, "replace");
   }, [commit]);
 
+  // The trail: back to any earlier step at once. Steps that added a browser history entry are walked back by the
+  // browser (the address reader then cuts the panel's history to the address it lands on), the others by hand.
+  const backTo = useCallback(
+    (index: number) => {
+      const current = stackRef.current;
+      if (index < 0 || index >= current.length - 1) return;
+      const pushed = current.slice(index + 1).filter((e) => e.pushed).length;
+      if (pushed > 0 && addressOf(current[index].view) !== "") {
+        window.history.go(-pushed);
+        return;
+      }
+      const next = current.slice(0, index + 1);
+      commit(next);
+      writeAddress(next.at(-1)?.view ?? null, "replace");
+    },
+    [commit],
+  );
+
   // The address leads: on arrival (a reload, a shared link, René's links), on back and forward, on a new page.
   const fromUrl = useCallback(
     (params: URLSearchParams, pathname: string) => {
@@ -285,8 +306,9 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
       }
       const key = addressOf(wanted ?? undefined);
       if (addressOf(current.at(-1)?.view) === key) return; // the panel wrote it, or nothing changed
-      const below = current.at(-2);
-      if (below && addressOf(below.view) === key) commit(current.slice(0, -1)); // back
+      // Back, one step (←, the browser) or several (the trail): the panel's history down to the address landed on.
+      const at = current.findLastIndex((e, i) => i < current.length - 1 && addressOf(e.view) === key);
+      if (at >= 0) commit(current.slice(0, at + 1));
       else if (!wanted) commit([]);
       else if (current.length === 0) commit([{ view: wanted, pushed: false }]);
       else commit([...current, { view: wanted, pushed: true }]); // forward
@@ -347,7 +369,14 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
             {top && (
               <PanelPageContext.Provider value={page}>
                 <InPanelContext.Provider value>
-                  <SheetBody view={top.view} below={stack.at(-2)?.view ?? null} onBack={back} onClose={close} />
+                  <SheetBody
+                    view={top.view}
+                    below={stack.at(-2)?.view ?? null}
+                    trail={stack.map((e) => e.view)}
+                    onBack={back}
+                    onBackTo={backTo}
+                    onClose={close}
+                  />
                 </InPanelContext.Provider>
               </PanelPageContext.Provider>
             )}
@@ -383,23 +412,35 @@ export function FeedbackRef({ id, className }: { id: number | string; className?
   const locale = useLocale();
   const n = Number(id);
   if (!Number.isInteger(n)) return <Num className={className}>{id}</Num>;
-  if (!openPanel) return <ObjectKey type="feedback" id={n} className={className} />;
+  // Its card on hover and focus, as every object chip (TU.9): channel, date, account, the first words of the text.
+  const value = { type: "feedback", id: n } as const;
+  if (!openPanel) {
+    return (
+      <ObjectHover value={value}>
+        <span tabIndex={0} className={cn("rounded outline-none focus-visible:ring-3 focus-visible:ring-ring/50", className)}>
+          <ObjectKey type="feedback" id={n} />
+        </span>
+      </ObjectHover>
+    );
+  }
   return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      aria-label={DICTIONARIES[locale].feedback.open(n)}
-      onClick={() => openPanel({ kind: "feedback", id: n })}
-      {...{ [PANEL_TRIGGER]: "" }}
-      className={cn(
-        "inline-flex items-center rounded border bg-muted/50 px-1 font-mono text-xs tabular-nums text-foreground",
-        "transition-colors hover:border-foreground/40 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
-        "outline-none",
-        className,
-      )}
-    >
-      <ObjectKey type="feedback" id={n} />
-    </button>
+    <ObjectHover value={value}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={DICTIONARIES[locale].feedback.open(n)}
+        onClick={() => openPanel({ kind: "feedback", id: n })}
+        {...{ [PANEL_TRIGGER]: "" }}
+        className={cn(
+          "inline-flex items-center rounded border bg-muted/50 px-1 font-mono text-xs tabular-nums text-foreground",
+          "transition-colors hover:border-foreground/40 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+          "outline-none",
+          className,
+        )}
+      >
+        <ObjectKey type="feedback" id={n} />
+      </button>
+    </ObjectHover>
   );
 }
 
@@ -460,6 +501,69 @@ export function SheetLink({ onClick, ...props }: ComponentProps<typeof Link>) {
 }
 
 // ── The panel's body ────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The panel's breadcrumb (owner, 2026-12-08): the PO's own path in the panel, never the objects around the one on
+ * screen (a theme's requests are listed in its body). Nothing for a panel opened on one object; « TH-1 › REQ-1 » once
+ * a request was opened from the theme. Each step is the chat's chip; a click goes back to it (several steps at once,
+ * as ← does one); the view on screen is the filled one. One line, no scrollbar: its edges fade where there is
+ * more, and it opens on the last step (`FadeRow`).
+ */
+function PanelTrail({
+  views,
+  onBackTo,
+  t,
+}: {
+  views: readonly SheetView[];
+  onBackTo: (index: number) => void;
+  t: Dictionary;
+}) {
+  if (views.length < 2) return null;
+  const last = views.length - 1;
+  return (
+    <nav aria-label={t.objects.chain.trail} className="mb-5 min-w-0 text-sm">
+      <FadeRow deps={views.length}>
+        {views.map((view, i) => (
+          <Fragment key={`${i}:${addressOf(view)}`}>
+            {i > 0 && (
+              <li aria-hidden className="flex shrink-0">
+                <ChevronRight className="size-3.5 opacity-60" />
+              </li>
+            )}
+            <li className="flex shrink-0 items-center">
+              {view.kind === "list" || view.kind === "evidence" ? (
+                i === last ? (
+                  <span aria-current="page" className={cn(CHIP, "bg-muted font-medium text-foreground")}>
+                    {viewName(view, t)}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onBackTo(i)}
+                    aria-label={t.objects.chain.backTo(viewName(view, t))}
+                    className={cn(
+                      CHIP,
+                      "cursor-pointer transition-colors outline-none hover:border-foreground/40 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+                    )}
+                  >
+                    {viewName(view, t)}
+                  </button>
+                )
+              ) : (
+                <PanelChip
+                  type={view.kind}
+                  id={view.id}
+                  current={i === last}
+                  onOpen={i === last ? undefined : () => onBackTo(i)}
+                />
+              )}
+            </li>
+          </Fragment>
+        ))}
+      </FadeRow>
+    </nav>
+  );
+}
 
 /** A view's name in the header and in « Revenir à … »: « Thème TH-1 », « Preuves de REQ-1 », or a list's title. */
 function viewName(view: SheetView, t: Dictionary): string {
@@ -538,12 +642,17 @@ function CopyRef({ reference }: { reference: string }) {
 function SheetBody({
   view,
   below,
+  trail,
   onBack,
+  onBackTo,
   onClose,
 }: {
   view: SheetView;
   below: SheetView | null;
+  /** The panel's history, oldest first, the view on screen last. */
+  trail: readonly SheetView[];
   onBack: () => void;
+  onBackTo: (index: number) => void;
   onClose: () => void;
 }) {
   const locale = useLocale();
@@ -607,6 +716,7 @@ function SheetBody({
         </HeaderButton>
       </SheetHeader>
       <div className="scroll-thin flex-1 overflow-y-auto p-5">
+        <PanelTrail views={trail} onBackTo={onBackTo} t={t} />
         {view.kind === "feedback" ? (
           <FeedbackView id={view.id} locale={locale} t={t} />
         ) : view.kind === "theme" ? (

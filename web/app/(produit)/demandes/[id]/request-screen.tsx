@@ -18,7 +18,13 @@ import { useChatSelection } from "../../_components/chat/chat-context";
 import { ErrorNote } from "../../_components/error-note";
 import { EvidencePanel } from "../../_components/evidence-panel";
 import { PanelLink, usePanelPage, type PanelPage } from "../../_components/feedback-sheet";
-import { BugsAside, RequestBacklog, RequestStories, RequestTag } from "../../_components/request-detail";
+import {
+  BugsAside,
+  RequestBacklog,
+  RequestKindBadge,
+  RequestStories,
+  RequestTag,
+} from "../../_components/request-detail";
 import { SignalBadge } from "../../_components/status";
 import { Num, SectionLabel } from "../../_components/text";
 import { IsolatedTag } from "../../priorisation/framework-tabs";
@@ -80,18 +86,13 @@ export function RequestScreen({ id, lens }: { id: string; lens: string | null })
 }
 
 function Header({ request, t }: { request: RequestDetail; t: Dictionary }) {
-  const r = t.objects.request;
-  const triaged = request.priority.state === "triaged" ? request.priority.triage : null;
+  const triaged = request.priority.state === "triaged" ? request.priority.triage : undefined;
   return (
     <header className="flex flex-col gap-3">
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <RequestTag t={t} />
         <ObjectKey type="request" id={request.id} />
-        {triaged ? (
-          <SeverityBadge bug={triaged} t={t} />
-        ) : (
-          request.kind === "bug" && <SignalBadge signal="S3">{r.bugKind}</SignalBadge>
-        )}
+        <RequestKindBadge kind={request.kind} bug={triaged} t={t} />
         {request.theme === null && <IsolatedTag t={t} />}
       </p>
       {/* Written by the model (write_requests), French in both locales: its thin violet rule. The title is the PO's

@@ -1,6 +1,7 @@
 /**
- * The Tableau de bord (TT.7, TU.7: tiles, « À traiter », « Qui parle », René's line) and the weekly digest (T8.3),
- * as copilot-api answers them (app/home_routes.py, app/domain/news.py). Every count, window and order is the API's.
+ * The Tableau de bord (TT.7, TU.7: tiles, « À traiter », « Qui parle », René's line), as copilot-api answers them
+ * (app/home_routes.py, app/domain/news.py). Every count, window and order is the API's. The weekly digest (T8.3) has
+ * no button in the product since TU.10: the API keeps `POST /digest/send`.
  */
 import { request } from "./api";
 import type { Channel, Segment, Severity } from "./product";
@@ -70,18 +71,7 @@ export type News = {
   last_runs: LastRuns;
 };
 
-export type DigestSent = {
-  to: string;
-  subject: string;
-  message_id: string;
-  since: string;
-  until: string;
-  mailbox_url: string;
-};
-
 export const homeApi = {
   /** What changed since the last visit, on the demo clock. No model call. */
   since: () => request<News>("/home/since"),
-  /** Sends the same news as a mail to the PO's fictional address, through Mailpit; 502 when SMTP fails. */
-  sendDigest: () => request<DigestSent>("/digest/send", { method: "POST" }),
 };

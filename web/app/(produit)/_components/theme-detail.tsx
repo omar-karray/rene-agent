@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
-import { useRequestDetail, useThemeDetail } from "@/lib/objects";
+import { useThemeDetail } from "@/lib/objects";
 import type { Quote, Theme } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { Sparkline } from "../analyse/sparkline";
@@ -14,7 +14,6 @@ import { ThemeBadges, ThemeCounts, triageOf } from "../analyse/theme-list";
 import { AiBlock, AiChip } from "./ai";
 import { useTriage } from "./bug-triage";
 import { useRequests } from "./catalog";
-import { ChainBreadcrumb, themeChain } from "./chain";
 import { ErrorNote } from "./error-note";
 import { EvidenceLink } from "./evidence-panel";
 import { FeedbackList, FeedbackRef, QuoteList, useOpenPanel } from "./feedback-sheet";
@@ -25,7 +24,7 @@ import { SectionLabel } from "./text";
 
 /*
  * A theme in the side panel (TU.6), condensed from its page (/analyse/themes/[id]): what the customers say, grouped by code
- * and named by René. In reading order: the chain it leads into, its name and summary (the model's, violet, with the
+ * and named by René. In reading order: its name and summary (the model's, violet, with the
  * run that named it), the user problem, its figures (all counted by the API), the requests it led to (each opening in
  * the panel), its quotes, the feedback flagged as instructions to an AI, then every feedback of the theme. The pieces
  * shared with the page (its request, its flagged feedback) live here.
@@ -36,8 +35,6 @@ export function ThemePanel({ id, focus }: { id: number; focus: "feedback" | null
   const t = DICTIONARIES[locale];
   const query = useThemeDetail(id);
   const theme = query.data;
-  // The chain goes on through the theme's request when it has one; with two it forks (`themeChain`).
-  const request = useRequestDetail(theme?.requests.length === 1 ? theme.requests[0].id : null);
   const triage = useTriage();
   const list = useRef<HTMLDivElement>(null);
   const ready = query.isSuccess;
@@ -49,12 +46,10 @@ export function ThemePanel({ id, focus }: { id: number; focus: "feedback" | null
   if (query.isError || !theme) {
     return <ErrorNote error={query.error ?? new Error("no theme")} byStatus={{ 404: t.objects.theme.notFound }} />;
   }
-  const chain = themeChain(theme, request.data);
   const bug = triageOf(theme, triage);
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-4">
-        <ChainBreadcrumb steps={chain} current="theme" />
         <header className="flex flex-col gap-2">
           {/* Named and summarised by the model (name_themes), French in both locales; the name is the panel's title. */}
           <AiBlock>

@@ -23,13 +23,21 @@ export const en = {
     themeCurrent: (name: string) => `Theme: ${name}`,
     themes: { light: "Light", dark: "Dark", system: "System" },
     menu: "Open the screens menu",
+    account: {
+      open: "Open the account menu",
+      signedOut: "Not signed in",
+      soon: "Coming soon",
+      settings: "Account settings",
+      signIn: "Sign in",
+      signOut: "Sign out",
+    },
     tagline: BRAND.short.en,
   },
   screens: {
     accueil: {
       label: "Dashboard",
       title: "Dashboard",
-      subtitle: `What needs you today. Code counts the feedback, triages the bugs and spots what is rising; ${BRAND.name} reads every feedback item and writes the themes, the requests and the stories. Open a line for a preview.`,
+      subtitle: "What has changed since your last visit, and what needs you first. Open a line for a preview.",
     },
     flux: {
       label: "Flux",
@@ -39,17 +47,17 @@ export const en = {
     analyse: {
       label: "Analysis",
       title: "Analysis",
-      subtitle: `What ${BRAND.name} understood of the feedback. ${BRAND.name} reads every feedback item, code groups the ones that say the same thing, ${BRAND.name} names each group; what forms no theme is under "No theme". Click a theme for a preview, ↗ for its page.`,
+      subtitle: `${BRAND.name} read every piece of your customers' feedback, drew out the needs they express and turned them into requests, matched against your backlog and gathered into themes. Requests that join no theme are under "No theme". Open a theme for a preview, ↗ for its page.`,
     },
     demandes: {
       label: "Requests",
       title: "Requests",
-      subtitle: `Every request written by ${BRAND.name}: up to two per theme, a feature and a bug (when its reports come from enough accounts, a code rule), or one per isolated need. Their order is decided in Prioritization. Click a request for a preview, ↗ for its page.`,
+      subtitle: `Every request ${BRAND.name} drew from your customers' feedback: the features they ask for and the bugs several accounts report. Their order is decided in Prioritization. Open a request for a preview, ↗ for its page.`,
     },
     priorisation: {
       label: "Prioritization",
       title: "Prioritization",
-      subtitle: `In what order to build. Code ranks the features (RICE, MoSCoW, value/effort); ${BRAND.name} judges Impact, and size when the backlog gives none. Bugs are never ranked: code triages them by severity. Click a request for a preview, ↗ for its page.`,
+      subtitle: `In what order to build. Features are ranked by three methods (RICE, MoSCoW, value/effort), with fixed, checkable formulas; ${BRAND.name} assesses Impact, and size when the backlog gives none. Bugs are not ranked: they are sorted by severity. Open a request for a preview, ↗ for its page.`,
     },
     stories: {
       label: "Stories",
@@ -60,7 +68,7 @@ export const en = {
       label: "Settings",
       title: "Settings",
       subtitle:
-        "The model that answers and the storage in use. A change applies at once, without a restart, until the API restarts.",
+        `The model that answers you in the chat with ${BRAND.name}, and the state of the services it depends on.`,
     },
     etat: {
       label: "System status",
@@ -126,13 +134,6 @@ export const en = {
       model: (model: string) => `model ${model}`,
     },
   },
-  digest: {
-    send: "Send the digest",
-    hint: "Emails this summary to a fictional address, through Mailpit: titles, counts and links, never a feedback's text.",
-    sent: (to: string) => `Digest sent to ${to}.`,
-    open: "Open Mailpit",
-    failed: "The mail server (Mailpit) does not answer: the digest was not sent.",
-  },
   strategy: {
     title: (name: string) => `What the « ${name} » lens changes`,
     noneTitle: "No lens",
@@ -175,8 +176,6 @@ export const en = {
     noRequest: "No linked request yet.",
     builtFrom: (n: number, accounts: number) =>
       `Built from ${plural(n, "feedback item", "feedback items")}, from ${plural(accounts, "account", "accounts")}`,
-    requestFrom: (n: number) =>
-      n > 1 ? `Requests ${BRAND.name} produced from this theme` : `Request ${BRAND.name} produced from this theme`,
     outside: (n: number) => `${plural(n, "request outside any theme", "requests outside any theme")} →`,
     outsideHint: "Requests born from feedback too isolated to form a theme: the \"No theme\" tab lists them.",
     matched: (ref: string) => `Already in the backlog: ${ref}`,
@@ -197,7 +196,9 @@ export const en = {
       sidesMany: { negative: "negative", neutral: "neutral", positive: "positive", unknown: "not analysed" },
     },
     // The numbers block (card, panel, page): one labelled row each, values computed by code.
-    countsRows: { volume: "Feedback", channels: "Channels", sentiment: "Sentiment" },
+    countsRows: { volume: "Feedback", channels: "Channels", sentiment: "Tone of the feedback" },
+    toneHint:
+      "René reads the tone of each feedback item, from -1 (exasperated) to +1 (enthusiastic): its temperature, not how serious the subject is. Code sorts them into negative, neutral and positive around a neutral band set in the strategy, and counts them.",
     volume: (n: number, accounts: number) => `${plural(n, "item", "items")} from ${plural(accounts, "account", "accounts")}`,
     flaggedCount: (n: number) => plural(n, "flagged item", "flagged items"),
     seeAll: (n: number) => (n === 1 ? "See the feedback" : `See the ${n} feedback items`),
@@ -207,13 +208,10 @@ export const en = {
   analyse: {
     tabs: { label: "Analysis view", themes: "Themes", outside: "No theme" },
     outside: {
-      feedbackLabel: "Feedback in no theme",
-      feedback: (n: number, total: number) =>
-        `${n} of ${total} feedback items ${n === 1 ? "is" : "are"} in no theme.`,
-      feedbackHint:
-        "Code grouped them with nothing: too isolated, or too different from the others. They stay in the Flux; some carry a request on their own, below.",
-      requestsLabel: "Requests in no theme",
-      requestsHint: `Born from feedback too isolated to form a theme ("single signal"): written by ${BRAND.name} like the others, and ranked with them in Prioritization.`,
+      headline: (n: number) => (n > 1 ? `${n} requests outside any theme` : n === 1 ? "1 request outside any theme" : "Requests outside any theme"),
+      why: (n: number, total: number) =>
+        `${n} of ${total} feedback items join no theme: needs voiced by few customers, or too different from the others. ${BRAND.name} still drew these requests from them, ranked with the others in Prioritization; the feedback stays in the Flux.`,
+      views: { label: "View", cards: "Cards", list: "List" },
       requestsEmpty: "No request outside a theme.",
     },
   },
@@ -224,7 +222,30 @@ export const en = {
     clearSearch: "Clear the search",
     count: (shown: number, total: number) =>
       shown === total ? plural(total, "request", "requests") : `${shown} of ${plural(total, "request", "requests")}`,
-    order: "Most accounts first, then most feedback.",
+    sortedBy: {
+      title: "by title",
+      accounts: "most accounts first, then most feedback",
+      evidence: "by number of feedback items",
+      rank: "by rank",
+    },
+    sortLabel: (column: string) => `Sort by ${column.toLowerCase()}`,
+    sortMenu: {
+      label: "Sort the requests",
+      accounts: "Most accounts",
+      evidence: "Most feedback",
+      rank: "By rank",
+      title: "By title (A → Z)",
+    },
+    filters: {
+      label: "Filters",
+      allThemes: "All themes",
+      noTheme: "No theme",
+      theme: "Theme",
+      backlog: { label: "Backlog", all: "Backlog: all", in: "In the backlog", out: "Not in the backlog yet" },
+      stories: { label: "Stories", all: "Stories: all", with: "With stories", without: "No story", review: "Stories to review" },
+      severity: { label: "Severity", all: "All severities", S1: "S1", S2: "S2", S3: "S3", untriaged: "Not triaged" },
+      reset: "Reset",
+    },
     columns: {
       kind: "Kind",
       request: "Request",
@@ -335,42 +356,9 @@ export const en = {
     suspicious: (ids: number[]) =>
       `${ids.map((id) => `Feedback ${formatKey("feedback", id)}`).join(", ")} set aside: it contains instructions addressed to the AI.`,
   },
-  simulate: {
-    label: "Simulation",
-    button: "Inject a signal",
-    buttonHint: `Simulation: fictional customers write now, then ${BRAND.name} collects and analyses their feedback.`,
-    busy: "An analysis is running: inject a signal once it has finished.",
-    title: "Inject a signal",
-    description:
-      `The simulator plays fictional customers who write now. ${BRAND.name} writes nothing to Plane: it collects then analyses this feedback like any other.`,
-    signal: "Signal",
-    writes: (intake: number, inapp: number) =>
-      `${plural(intake, "Intake ticket", "Intake tickets")} in Plane, ${plural(inapp, "in-app comment", "in-app comments")}`,
-    accounts: (names: string[]) => `Accounts: ${names.join(", ")}`,
-    stepsTitle: "What happens next",
-    steps: [
-      "The simulator writes the feedback, dated today, as customers would.",
-      `${BRAND.name} collects the new feedback, without the model.`,
-      `${BRAND.name} analyses it with the model: reading, grouping into themes, matching with the backlog.`,
-    ],
-    idempotent: "A second click writes nothing more: each item has a fixed key.",
-    cancel: "Cancel",
-    confirm: "Inject and analyse",
-    close: "Close",
-    panelTitle: "Signal injected: collect then analyse",
-    stepNames: { inject: "Writing the feedback (simulator)", collect: "Collecting the feedback" },
-    injecting: "The simulator is writing the feedback…",
-    collecting: `${BRAND.name} is collecting the new feedback…`,
-    collectFailed: "Collecting failed: nothing was analysed. The written feedback stays in place; inject again.",
-    written: (written: number, already: number) =>
-      `Simulator: ${plural(written, "item written", "items written")}${already > 0 ? `, ${already} already in place` : ""}.`,
-    conflict: "A collection, a feedback analysis or a prioritize run is going on: try again once it has finished.",
-    sourceDown: "Plane or the storage did not answer: what is written stays in place, and a new click writes only the rest.",
+  analysisRun: {
     newTheme: "New theme",
     joined: (n: number) => `+${n} in the last run`,
-    seeTheme: (label: string) => `See the theme “${label}”`,
-  },
-  analysisRun: {
     title: (id: number) => `Feedback analysis · ${formatKey("run", id)}`,
     steps: {
       read: "Reading the feedback",
@@ -702,7 +690,7 @@ export const en = {
   settings: {
     model: {
       title: "Chat model",
-      hint: `The model that answers you in the chat with ${BRAND.name}, in this browser. Analysis, prioritization and stories each follow the model chosen for them in the console.`,
+      hint: `The model that answers you in the chat with ${BRAND.name}, in this browser.`,
       label: "Chat model",
       options: {
         default: {
@@ -723,48 +711,14 @@ export const en = {
         model_missing: "Model missing",
       },
       lockedStatus: "Locked",
-      recordings: (n: number) => plural(n, "recorded answer", "recorded answers"),
-      latency: "Response time",
       active: "Active",
     },
-    replay: {
-      title: "Replay (demo)",
-      hint: `The demo fallback, for all of ${BRAND.name}: on, every run replays recorded answers and calls no model. A run already started keeps its model.`,
-      label: "Replay",
-      options: {
-        off: { name: "Live models", text: "Each run calls the model chosen for it." },
-        on: { name: "Replay", text: "Recorded answers: no model is called, and the chat is paused." },
-      },
-    },
-    storage: {
-      title: "Storage",
-      hint: `Where ${BRAND.name} archives the raw feedback and the exports.`,
-      label: "Active storage",
-      options: {
-        s3: { name: "S3 (silo)", text: "The object storage shared with Plane." },
-        local: { name: "Local", text: "A folder on the API server: the fallback when S3 stops answering." },
-      },
-      status: { ok: "Operational", unreachable: "Unreachable", misconfigured: "Misconfigured" },
-    },
-    health: {
-      title: "Health",
-      seeAll: "See every service in detail",
-    },
-    switching: "Switching…",
-    switched: (name: string) => `Done: ${name} is active.`,
   },
   badge: {
-    text: (value: string) => `Model: ${value}`,
-    providers: { local: "Local", mistral: "Mistral", replay: "Replay" },
-    apiDown: "API unreachable",
-    apiDownTitle: `${BRAND.name}'s API is not responding.`,
-    pendingTitle: "Checking.",
-    recordings: (n: number) => `${n} recording${n === 1 ? "" : "s"}`,
-    replayTitle: "Answers are replayed from recordings: no model is called.",
-    unknownTitle: "Model state unknown.",
-    responds: (model: string) => `${model} is responding.`,
+    providers: { local: "Local", mistral: "Mistral", replay: "Demo" },
     problems: { unreachable: "unreachable", misconfigured: "misconfigured", model_missing: "model missing" },
   },
+
   health: {
     overall: {
       ok: { label: "All systems working", description: "Every service is responding normally." },
@@ -826,7 +780,7 @@ export const en = {
     po: "set by the PO",
     legend: "In violet, what the model judged or wrote. The rest is computed by code.",
     draft: "Draft written by the model: read it and correct it before approving.",
-    providers: { local: "Self-hosted server", mistral: "Mistral (cloud)", replay: "Replay" } as Record<string, string>,
+    providers: { local: "Self-hosted server", mistral: "Mistral (cloud)", replay: "Demo" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },
     modelNames: { "mistral-medium": "medium", "mistral-small": "small", "mistral-large": "large" } as Record<
@@ -903,8 +857,7 @@ export const en = {
     stop: "Stop the answer",
     hint: "Enter to send · Shift+Enter for a new line · Esc to stop or minimize",
     hintFixed: "Enter to send · Shift+Enter for a new line · Esc to stop",
-    replay: "Replay serves recorded answers: it cannot hold a conversation. Pick a model in",
-    replayLink: "Settings",
+    paused: "The chat is unavailable for a moment. Try again shortly.",
     subject: {
       label: "Topic",
       hint: `The item you are talking about with ${BRAND.name}. It changes when you write a key (or mention it with @), pick the item on screen, or remove it: ${BRAND.name} never changes it on its own.`,
@@ -1039,7 +992,7 @@ export const en = {
       byDefaultHint: "Chosen in the console",
       locked: "Locked until the data is pseudonymized",
       noKey: "No API key on the server",
-      replay: "Replay is on: the chat is paused",
+      replay: "The chat is paused for a moment",
       tokens: (n: string) => `${n} tokens`,
       tokensLabel: (n: string) => `${n} tokens for the last answer: see the detail`,
       last: "Last answer",
@@ -1132,7 +1085,9 @@ export const en = {
       openInStories: "Open in Stories",
     },
     chain: {
-      label: "Chain: feedback, theme, request, story, backlog item",
+      label: "What it belongs to",
+      trail: "Your path in the panel",
+      backTo: (name: string) => `Back to ${name}`,
       theme: "Theme",
       planeOpen: (ref: string) => `Open ${ref} in Plane`,
       planeUnknown: "backlog item",
@@ -1141,7 +1096,6 @@ export const en = {
       tag: "Request",
       title: "Request",
       notFound: "This request cannot be found: a new analysis may have replaced it.",
-      bugKind: "Bug",
       priority: "Priority",
       rank: (rank: number, of: number) => `No. ${rank} of ${of}`,
       lens: (name: string) => `Ranked under the “${name}” lens.`,
@@ -1266,6 +1220,13 @@ export const en = {
   },
   flux: {
     tabs: { label: "Column shown", feed: "Feedback", backlog: "Plane backlog" },
+    tools: {
+      label: "Open the tools",
+      mailpit: "Open Mailpit",
+      mailpitHint: "The support inbox: the customers' e-mails, as they arrive. Opens in a new tab.",
+      plane: "Open Plane",
+      planeHint: "The team's backlog, in Plane. Opens in a new tab.",
+    },
     feed: {
       label: "Customer feedback",
       search: "Search the feedback text",

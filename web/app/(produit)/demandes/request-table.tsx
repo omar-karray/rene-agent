@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { useStories } from "@/lib/objects";
 import type { BugTriage, CustomerRequest, StoryListItem } from "@/lib/product";
+import type { RequestSort, SortKey } from "@/lib/requests";
+import { cn } from "@/lib/utils";
 import { AiText } from "../_components/ai";
 import { useTriage } from "../_components/bug-triage";
 import { useThemes } from "../_components/catalog";
@@ -17,7 +20,7 @@ import { TITLE_LINK } from "../priorisation/ranking-table";
 import { useRanking } from "../priorisation/use-ranking";
 
 /** What a row joins to its request, each from the endpoint that owns it. */
-type Joins = {
+export type Joins = {
   themes: ReadonlyMap<number, string>;
   triage: ReadonlyMap<number, BugTriage> | undefined;
   ranks: ReadonlyMap<number, number>;
@@ -54,8 +57,32 @@ export function useJoins(): Joins {
  * and evidence behind it, where it stands in the backlog, its stories, and its rank in the plain ranking (opening the
  * request's panel at « Pourquoi ce rang ? »). Demandes lists every request in it; Analyse › Hors thème the ones no theme carries.
  */
-export function RequestTable({ requests, joins, t }: { requests: readonly CustomerRequest[]; joins: Joins; t: Dictionary }) {
+export function RequestTable({
+  requests,
+  joins,
+  t,
+  isolatedTag = true,
+  sort,
+  onSort,
+}: {
+  requests: readonly CustomerRequest[];
+  joins: Joins;
+  t: Dictionary;
+  /** « signal isolé » under a request with no theme; off where every row has none (Analyse's « Hors thème »). */
+  isolatedTag?: boolean;
+  /** The sort shown on the headers, and what a header's click asks for; without them the headers are plain. */
+  sort?: RequestSort;
+  onSort?: (key: SortKey) => void;
+}) {
   const c = t.catalogue.columns;
+  const head = (key: SortKey, label: string, align: "left" | "right" = "left"): ReactNode =>
+    sort && onSort ? (
+      <SortHeader column={key} label={label} sort={sort} onSort={onSort} align={align} t={t} />
+    ) : (
+      <th scope="col" className={cn("px-3 py-2 font-medium", align === "right" && "text-right")}>
+        {label}
+      </th>
+    );
   return (
     <section className="overflow-x-auto rounded-xl border bg-background">
       <table className="w-full text-sm">
@@ -64,29 +91,21 @@ export function RequestTable({ requests, joins, t }: { requests: readonly Custom
             <th scope="col" className="px-3 py-2 font-medium">
               {c.kind}
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
-              {c.request}
-            </th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">
-              {c.accounts}
-            </th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">
-              {c.evidence}
-            </th>
+            {head("title", c.request)}
+            {head("accounts", c.accounts, "right")}
+            {head("evidence", c.evidence, "right")}
             <th scope="col" className="px-3 py-2 font-medium">
               {c.backlog}
             </th>
             <th scope="col" className="px-3 py-2 font-medium">
               {c.stories}
             </th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">
-              {c.rank}
-            </th>
+            {head("rank", c.rank, "right")}
           </tr>
         </thead>
         <tbody className="divide-y">
           {requests.map((request) => (
-            <RequestRow key={request.id} request={request} joins={joins} t={t} />
+            <RequestRow key={request.id} request={request} joins={joins} t={t} isolatedTag={isolatedTag} />
           ))}
         </tbody>
       </table>
@@ -94,7 +113,62 @@ export function RequestTable({ requests, joins, t }: { requests: readonly Custom
   );
 }
 
-function RequestRow({ request, joins, t }: { request: CustomerRequest; joins: Joins; t: Dictionary }) {
+/**
+ * A sortable column's header: a button with the column's name and the sort's arrow (both arrows, faint, when another
+ * column sorts); `aria-sort` says the order to a screen reader.
+ */
+function SortHeader({
+  column,
+  label,
+  sort,
+  onSort,
+  align,
+  t,
+}: {
+  column: SortKey;
+  label: string;
+  sort: RequestSort;
+  onSort: (key: SortKey) => void;
+  align: "left" | "right";
+  t: Dictionary;
+}) {
+  const active = sort.key === column;
+  const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th
+      scope="col"
+      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+      className={cn("px-3 py-1.5 font-medium", align === "right" && "text-right")}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(column)}
+        title={t.catalogue.sortLabel(label)}
+        className={cn(
+          "inline-flex items-center gap-1 rounded px-1 py-0.5 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+          align === "right" && "-mr-1 flex-row-reverse",
+          align === "left" && "-ml-1",
+          active && "text-foreground",
+        )}
+      >
+        {label}
+        <Arrow className={cn("size-3", !active && "opacity-40")} aria-hidden />
+      </button>
+    </th>
+  );
+}
+
+function RequestRow({
+  request,
+  joins,
+  t,
+  isolatedTag,
+}: {
+  request: CustomerRequest;
+  joins: Joins;
+  t: Dictionary;
+  isolatedTag: boolean;
+}) {
   const c = t.catalogue;
   const bug = joins.triage?.get(request.id);
   const themeLabel = request.theme_id === null ? undefined : joins.themes.get(request.theme_id);
@@ -129,7 +203,7 @@ function RequestRow({ request, joins, t }: { request: CustomerRequest; joins: Jo
               <span lang="fr">{themeLabel ?? t.objects.panel.name("theme", request.theme_id)}</span>
             </PanelLink>
           ) : (
-            <IsolatedTag t={t} />
+            isolatedTag && <IsolatedTag t={t} />
           )}
         </p>
       </td>

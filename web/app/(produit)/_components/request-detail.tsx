@@ -5,7 +5,6 @@ import { useEffect, useRef } from "react";
 import { Sparkles } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -23,11 +22,11 @@ import { cn } from "@/lib/utils";
 import { IsolatedTag } from "../priorisation/framework-tabs";
 import { useRanking } from "../priorisation/use-ranking";
 import { AiBlock, AiChip, AiText } from "./ai";
+import { BacklogSentence } from "./backlog-key";
 import { SeverityBadge, TriageFacts } from "./bug-triage";
 import { useCreatedItem } from "./catalog";
-import { ChainBreadcrumb, requestChain } from "./chain";
 import { ErrorNote } from "./error-note";
-import { EvidencePreview } from "./evidence-panel";
+import { EvidencePanel } from "./evidence-panel";
 import { NO_SCOPE, PlaneRef } from "./feedback-detail";
 import { PanelLink, usePanelPageContext } from "./feedback-sheet";
 import { Evidence, Factors, Formula, PoDecision, Rationale } from "./request-why";
@@ -62,17 +61,14 @@ export function RequestTag({ t, className }: { t: Dictionary; className?: string
 
 /**
  * A request's kind, the same wherever it is listed (the Demandes table, a theme's « Ses demandes », a chip's card): a
- * feature in a neutral outline, a bug by its severity once triaged (`GET /triage`), else plain « Bug ».
+ * feature in a quiet neutral outline, a bug by its severity once triaged (`GET /triage`, status.tsx draws S1 and S2
+ * with their red mark), else plain « Bug ».
  */
 export function RequestKindBadge({ kind, bug, t }: { kind: RequestKind; bug?: BugTriage; t: Dictionary }) {
   if (kind === "bug") {
     return bug ? <SeverityBadge bug={bug} t={t} /> : <SignalBadge signal="S3">{t.catalogue.bug}</SignalBadge>;
   }
-  return (
-    <Badge variant="outline" className="font-normal text-muted-foreground">
-      {t.catalogue.feature}
-    </Badge>
-  );
+  return <SignalBadge signal="quiet">{t.catalogue.feature}</SignalBadge>;
 }
 
 /**
@@ -81,11 +77,21 @@ export function RequestKindBadge({ kind, bug, t }: { kind: RequestKind; bug?: Bu
  */
 export function RequestBacklogState({ request, t }: { request: CustomerRequest; t: Dictionary }) {
   const created = useCreatedItem(request);
-  if (request.matched_ref) return <span>{t.catalogue.inBacklog(request.matched_ref)}</span>;
+  if (request.matched_ref) {
+    return (
+      <span>
+        <BacklogSentence text={t.catalogue.inBacklog(request.matched_ref)} refText={request.matched_ref} />
+      </span>
+    );
+  }
   if (created) {
     return (
       <span title={t.objects.request.createdHint(created.story)}>
-        {created.ref ? t.catalogue.inBacklog(created.ref) : t.themes.createdNoRef(created.story)}
+        {created.ref ? (
+          <BacklogSentence text={t.catalogue.inBacklog(created.ref)} refText={created.ref} />
+        ) : (
+          t.themes.createdNoRef(created.story)
+        )}
       </span>
     );
   }
@@ -117,7 +123,6 @@ export function RequestPanel({ id, focus }: { id: number; focus: "why" | null })
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-4">
-        <ChainBreadcrumb steps={requestChain(request)} current="request" />
         <RequestHeading request={request} t={t} />
       </div>
 
@@ -157,27 +162,24 @@ export function RequestPanel({ id, focus }: { id: number; focus: "why" | null })
         <RequestStories request={request} t={t} />
       </section>
 
-      <EvidencePreview requestId={request.id} title={request.title} />
+      {/* Every piece of evidence, a page at a time, in place (owner, 2026-12-08: no « Voir les n preuves » step). */}
+      <EvidencePanel requestId={request.id} inPanel pageSize={10} />
     </div>
   );
 }
 
-/** The request's kind tags, then its description (the model's; the title is the panel's), with the run that wrote them. */
+/**
+ * The request's kind (the same chip as in every list), then its description (the model's; the title is the panel's),
+ * with the run that wrote them.
+ */
 function RequestHeading({ request, t }: { request: RequestDetail; t: Dictionary }) {
-  const triaged = request.priority.state === "triaged" ? request.priority.triage : null;
-  const tags = triaged || request.kind === "bug" || request.theme === null;
+  const triaged = request.priority.state === "triaged" ? request.priority.triage : undefined;
   return (
     <header className="flex flex-col gap-2">
-      {tags && (
-        <p className="flex flex-wrap items-center gap-2 text-xs">
-          {triaged ? (
-            <SeverityBadge bug={triaged} t={t} />
-          ) : (
-            request.kind === "bug" && <SignalBadge signal="S3">{t.objects.request.bugKind}</SignalBadge>
-          )}
-          {request.theme === null && <IsolatedTag t={t} />}
-        </p>
-      )}
+      <p className="flex flex-wrap items-center gap-2 text-xs">
+        <RequestKindBadge kind={request.kind} bug={triaged} t={t} />
+        {request.theme === null && <IsolatedTag t={t} />}
+      </p>
       {/* Written by the model (write_requests), French in both locales; the title is the panel's title. */}
       <AiBlock>
         <p className="text-sm text-muted-foreground">{request.description}</p>

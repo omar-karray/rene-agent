@@ -12,6 +12,7 @@ import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
 import { AiText } from "./ai";
 import { useTriage } from "./bug-triage";
 import { useBacklogItem, useKnowledgeSection, useRequests, useStoryCatalog, useThemes } from "./catalog";
+import { PANEL_TRIGGER, useFeedbackSheet, useOpenPanel } from "./feedback-sheet";
 import { RequestBacklogState, RequestKindBadge } from "./request-detail";
 import { SignalBadge } from "./status";
 import { Num } from "./text";
@@ -25,8 +26,9 @@ import { Num } from "./text";
  * addressed to an AI) says so and shows no extract, as the evidence rows do. Customer words are data: plain, never
  * René's violet. René's titles carry his mark; the PO's own (ADR-063) carry « fixé par la PO ».
  *
- * Radix's tooltip, not its hover card: it opens on keyboard focus too. The chip stays the click target; the card is
- * read, not clicked.
+ * Radix's tooltip, not its hover card: it opens on keyboard focus too. The chip stays the click target; in the card,
+ * the key opens the object in the side panel too (owner, 2026-12-08). No card for the object the panel already shows:
+ * the PO is reading it.
  */
 
 /** How long the pointer rests on a chip before its card opens (the app's plain tooltips wait 200 ms). */
@@ -45,6 +47,9 @@ export function ObjectHover({
   /** The chip: one element that takes a ref (a button, a link, a span). */
   children: ReactElement;
 }) {
+  const sheet = useFeedbackSheet();
+  const shown = sheet?.view;
+  if (shown && shown.kind === value.type && shown.id === value.id) return children; // open in the panel already
   return (
     <TooltipPrimitive.Root delayDuration={OPEN_DELAY_MS}>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
@@ -90,9 +95,28 @@ function CardBody({ value }: { value: Ref }) {
 /** The card's first line: the object's key in its type's ink, then what follows it (a kind, a status). */
 function Head({ value, children }: { value: Ref; children?: ReactNode }) {
   const keyType = keyTypeOf(value.type);
+  const openPanel = useOpenPanel();
+  const t = DICTIONARIES[useLocale()];
+  const type = value.type;
+  const key = keyType ? <ObjectKey type={keyType} id={value.id} className="text-[11px]" /> : refLabel(value);
+  // The key opens the object in the side panel, for the objects that have a panel view.
+  const opens = openPanel && (type === "feedback" || type === "theme" || type === "request" || type === "story");
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-      {keyType ? <ObjectKey type={keyType} id={value.id} className="text-[11px]" /> : refLabel(value)}
+      {opens ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={t.chat.refTitles[type](value.id)}
+          onClick={() => openPanel({ kind: type, id: value.id })}
+          {...{ [PANEL_TRIGGER]: "" }}
+          className="cursor-pointer rounded underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {key}
+        </button>
+      ) : (
+        key
+      )}
       {children}
     </p>
   );

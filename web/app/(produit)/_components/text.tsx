@@ -18,12 +18,33 @@ export function SectionLabel({ children, id, className }: { children: ReactNode;
   );
 }
 
-/** A page title and its one-line subtitle. */
-export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
+/**
+ * A page's header, the same on every page (TU.10): an optional small line above the title (`eyebrow`), the title, its
+ * subtitle, an optional quiet line under it (`children`: the dashboard's window), and the page's few actions on the
+ * right (`actions`), which wrap under the text on a narrow screen.
+ */
+export function PageHeader({
+  title,
+  subtitle,
+  eyebrow,
+  actions,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  eyebrow?: string;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-1">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="max-w-4xl text-muted-foreground">{subtitle}</p>
+    <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+      <div className="flex max-w-4xl min-w-0 flex-col gap-1">
+        {eyebrow && <p className="text-xs font-medium text-muted-foreground">{eyebrow}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <p className="text-muted-foreground">{subtitle}</p>
+        {children && <div className="pt-2 text-sm text-muted-foreground">{children}</div>}
+      </div>
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

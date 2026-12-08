@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
 import { ArrowUp, Loader2, Square } from "lucide-react";
 import { useLocale } from "@/components/locale";
@@ -103,7 +102,7 @@ export function ChatThread({
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [assistant.chat, frameKey, notices]);
 
-  // The live health first: replay may have been switched (Réglages, the console) since the thread was read.
+  // The live health first: the console's demo switch may have changed since the thread was read.
   const canChat = llm.data ? !llm.data.replay.on : assistant.canChat;
   // The PO's own model for the chat, sent with each message when it can answer; else the console's (ADR-062).
   const choice = useChatModel();
@@ -229,15 +228,8 @@ export function ChatThread({
         <p id={HINT_ID} title={keys} className="mt-1.5 truncate px-1 text-[11px] text-muted-foreground max-sm:sr-only">
           {keys}
         </p>
-        {canChat === false && (
-          <p className="mt-2 text-xs text-warn">
-            {t.chat.replay}{" "}
-            <Link href="/reglages" className="underline underline-offset-2">
-              {t.chat.replayLink}
-            </Link>
-            .
-          </p>
-        )}
+        {/* The console's demo switch (recorded answers) holds no conversation: the app only says it is paused. */}
+        {canChat === false && <p className="mt-2 text-xs text-warn">{t.chat.paused}</p>}
       </form>
     </RefLinks>
   );

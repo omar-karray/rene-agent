@@ -15,7 +15,8 @@ import {
 } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
-import { KeyTitle, sideways } from "../object-chip";
+import { FadeRow } from "../fade-row";
+import { KeyTitle } from "../object-chip";
 import { ObjectHover } from "../object-hover";
 import { useRefFace } from "./refs";
 
@@ -159,9 +160,11 @@ export function SubjectBar({
       <span className="shrink-0 text-muted-foreground" title={t.chat.subject.hint}>
         {t.chat.subject.label}
       </span>
-      <div
-        className="scroll-thin flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden"
-        onWheel={sideways}
+      <FadeRow
+        as="div"
+        align="start"
+        deps={`${item?.ref ?? ""}|${screen ? `${screen.type}:${screen.id}` : ""}`}
+        className="flex-1 gap-1.5 text-inherit"
       >
         {item && (
           // The card opens on the chip's hover and when its × takes the focus (focus events bubble to the chip).
@@ -216,7 +219,7 @@ export function SubjectBar({
             )}
           </span>
         )}
-      </div>
+      </FadeRow>
       {subject.failed && (
         <span className="text-bad" role="status" title={subject.failed}>
           {t.chat.subject.failed}

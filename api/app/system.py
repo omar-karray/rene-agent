@@ -24,6 +24,7 @@ from app.core.embeddings import (
     own_server,
     server_config,
 )
+from app.core.links import ToolLinks, tool_links
 from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.core.storage import Storage
@@ -397,3 +398,9 @@ async def system_overview(
 ) -> Overview:
     async with httpx.AsyncClient(timeout=httpx.Timeout(PROBE_TIMEOUT_S, connect=2.0)) as client:
         return await collect(settings, client, llm, storage, api_version=__version__)
+
+
+@router.get("/system/links")
+async def system_links(settings: Annotated[Settings, Depends(get_settings)]) -> ToolLinks:
+    """The two tools Flux opens in a new tab (TU.10): read from the settings, no service is reached."""
+    return tool_links(settings)

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ConsoleMark, ConsoleMenu, ConsoleNav, ReneAppLink } from "./_components/nav";
 import { Providers } from "@/components/providers";
+import { AccountMenu } from "@/components/account-menu";
 import { ThemeMenu } from "@/components/theme-menu";
 import { pageTitle } from "@/lib/brand";
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 /**
  * Developer console (owner's tool, in English, ADR-025; product screens stay in French, AGENTS.md rule 10). The top
  * bar is built like René's (h-14, sticky, translucent with a blur, a hairline below) with its own mark, the sections,
- * a link back to René's app and the theme menu; no language menu.
+ * a link to René's app (a new tab), the theme menu and the account's avatar; no language menu.
  */
 export default function ConsoleLayout({ children }: LayoutProps<"/console">) {
   return (
@@ -24,6 +25,7 @@ export default function ConsoleLayout({ children }: LayoutProps<"/console">) {
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <ReneAppLink className="mr-1" />
             <ThemeMenu locale="en" />
+            <AccountMenu locale="en" className="ml-1" />
             <ConsoleMenu className="ml-1 lg:hidden" />
           </div>
         </div>

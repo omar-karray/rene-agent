@@ -1,12 +1,11 @@
 /**
  * The health contracts of copilot-api and how the product UI reads them.
  *
- * Pure functions only (no React, no fetch, no path aliases): parsing, tones and the model badge live here, so they can
+ * Pure functions only (no React, no fetch, no path aliases): parsing, tones and the chat model's choice live here, so they can
  * be checked without a browser. Words come from the dictionaries in ./i18n.
  */
 import type { ChatChoice } from "./chat-choice";
 import type { Dictionary } from "./i18n/fr";
-import { DICTIONARIES, formatLatency, type Locale } from "./i18n/locale";
 
 // ── GET /api/health ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -214,40 +213,4 @@ export function modelFamily(model: string): string {
   const tokens = shortModel(model).split(":")[0].split("-");
   const end = tokens.findIndex((token, i) => i > 0 && MODEL_DETAIL.test(token));
   return (end === -1 ? tokens : tokens.slice(0, end)).join("-");
-}
-
-/** `value`: what follows « Modèle : » (the header shows it alone beside the dot); `text`: the full sentence. */
-export type ModelBadge = { text: string; value: string; tone: Tone; title: string };
-
-/**
- * The header badge: which model René's chat answers on right now (`chatProvider`). `failed`: the last call to
- * /api/health/llm failed. `choice`: the PO's own choice, kept by this browser.
- */
-export function modelBadge(
-  llm: LlmHealth | undefined,
-  failed: boolean,
-  locale: Locale,
-  choice: ChatChoice | null = null,
-): ModelBadge {
-  const b = DICTIONARIES[locale].badge;
-  const badge = (value: string, tone: Tone, title: string): ModelBadge => ({ text: b.text(value), value, tone, title });
-  if (failed) return badge(b.apiDown, "bad", b.apiDownTitle);
-  if (!llm) return badge("…", "pending", b.pendingTitle);
-  const active = chatProvider(llm, choice);
-  const name = b.providers[active];
-  if (active === "replay") {
-    return badge(`${name} · ${b.recordings(llm.replay.recordings)}`, "replay", b.replayTitle);
-  }
-  const provider = llm.providers.find((p) => p.provider === active);
-  if (!provider) return badge(name, "off", b.unknownTitle);
-  const model = chatModel(llm, choice) ?? provider.model;
-  if (provider.status === "ok") {
-    const latency = provider.latency_ms === null ? "" : ` (${formatLatency(provider.latency_ms, locale)})`;
-    return badge(`${name} · ${shortModel(model)}`, "ok", b.responds(model + latency));
-  }
-  return badge(
-    `${name} · ${b.problems[provider.status]}`,
-    "bad",
-    [provider.model, provider.detail].filter(Boolean).join(" · "),
-  );
 }

@@ -6,8 +6,9 @@ import { cn } from "@/lib/utils";
 /*
  * The only place the product maps a meaning to a colour, through the signal tokens of app/globals.css (a light and a
  * dark value each). Colour is for signal only, and always comes with text:
- * amber = attention (a spike, single-account pressure, a flagged message), red = bugs (S1 solid, S2 outline,
- * S3 neutral), emerald = ok or approved, violet = replay. Everything else stays neutral.
+ * amber = attention (a spike, single-account pressure, a flagged message), red = bugs (S1 tinted with a solid mark,
+ * S2 outlined with a hollow mark, S3 neutral), sky = what the last run just made, emerald = ok or approved, violet =
+ * replay. Everything else stays neutral.
  */
 
 /** Tone → colours, for statuses (health, model badge, run outcomes). */
@@ -51,18 +52,30 @@ export function StatusPill({ tone, label, className }: { tone: Tone; label: stri
 
 /**
  * A signal: what a badge or a line of text means, mapped to its colour here and nowhere else. A bug's severity is
- * its own signal (ADR-042): S1 solid red, S2 red outline, S3 neutral outline.
+ * its own signal (ADR-042), in one family with the feature chip (TU.10: a solid red block shouted over every soft
+ * chip): S1 a red tint with a solid red mark, S2 a red outline with a hollow mark, S3 and « quiet » (a feature, a plain
+ * kind) a neutral outline. The label always says the severity; the mark only repeats it.
  */
-export type Signal = "attention" | Severity | "ok" | "replay" | "neutral";
+export type Signal = "attention" | Severity | "ok" | "replay" | "info" | "neutral" | "quiet";
+
+const QUIET = "border-border bg-background text-muted-foreground";
 
 const SIGNAL_BADGE: Record<Signal, string> = {
   attention: "border-warn-dot/50 bg-warn-subtle text-warn",
-  S1: "border-bad-solid bg-bad-solid text-white",
-  S2: "border-bad-dot/50 bg-background text-bad",
-  S3: "border-border bg-background text-muted-foreground",
+  S1: "border-bad-dot/40 bg-bad-subtle text-bad",
+  S2: "border-bad-dot/40 bg-background text-bad",
+  S3: QUIET,
   ok: "border-ok-line bg-ok-subtle text-ok",
   replay: "border-replay-line bg-replay-subtle text-replay",
+  info: "border-info-line bg-info-subtle text-info",
   neutral: "border-border bg-background text-foreground",
+  quiet: QUIET,
+};
+
+/** The small mark before a severity's label: solid for S1, hollow for S2; S3 has none. */
+const SEVERITY_MARK: Partial<Record<Signal, string>> = {
+  S1: "bg-bad-solid",
+  S2: "border-[1.5px] border-bad-dot",
 };
 
 /** SVG fill of a chart mark (sparkline bars, quadrant dots): neutral unless it carries a signal. */
@@ -80,7 +93,9 @@ export const SIGNAL_TEXT: Record<Signal, string> = {
   S3: "text-muted-foreground",
   ok: "text-ok",
   replay: "text-replay",
+  info: "text-info",
   neutral: "text-foreground",
+  quiet: "text-muted-foreground",
 };
 
 /** A small labelled badge in its signal's colour. The label is the meaning; the colour only repeats it. */
@@ -104,6 +119,9 @@ export function SignalBadge({
         className,
       )}
     >
+      {SEVERITY_MARK[signal] && (
+        <span className={cn("size-1.5 shrink-0 rounded-full", SEVERITY_MARK[signal])} aria-hidden />
+      )}
       {children}
     </span>
   );

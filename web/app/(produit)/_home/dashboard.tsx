@@ -2,10 +2,8 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { ExternalLink, Mail } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocale } from "@/components/locale";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useChatModel } from "@/lib/chat-model";
@@ -25,10 +23,10 @@ import { ToDoList } from "./to-do-list";
 import { Rising, WhoSpeaks } from "./trends";
 
 /**
- * The Tableau de bord (/, TU.7): « what needs me today? ». In reading order: the window since the last visit and the
- * digest button; five small tiles, one number and one line each, every one a link to its page; « À traiter », one
- * line per item in an order code fixes (lib/dashboard.ts), each opening its side panel; « Ce qui monte » and « Qui
- * parle »; René's status on one quiet line. Every number is the API's (`GET /home/since`, `/insights/summary`,
+ * The Tableau de bord (/, TU.7): « what needs me today? ». In reading order: the header with the window since the
+ * last visit (TU.10: the digest's button left the page, the API still sends it); five small tiles, one number and
+ * one line each, every one a link to its page; « À traiter », one line per item in an order code fixes
+ * (lib/dashboard.ts), each opening its side panel; « Ce qui monte » and « Qui parle »; René's status on one quiet line. Every number is the API's (`GET /home/since`, `/insights/summary`,
  * `/requests`, `/stories`, `/themes`), shown as given: no model is called to draw this page.
  */
 export function Dashboard() {
@@ -39,26 +37,17 @@ export function Dashboard() {
   const until = formatDate(news.data?.until ?? null, locale);
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="flex flex-col gap-1">
-          <p className="text-xs font-medium text-muted-foreground">{t.dashboard.tagline}</p>
-          <PageHeader title={t.screens.accueil.title} subtitle={t.screens.accueil.subtitle} />
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-            <p className="text-sm text-muted-foreground" title={t.dashboard.windowHint}>
-              {t.dashboard.window}
-              {since && until && (
-                <>
-                  {" · "}
-                  <span className="font-medium text-foreground">{t.dashboard.windowDates(since, until)}</span>
-                </>
-              )}
-            </p>
-            <DigestButton t={t} />
-          </div>
-        </div>
-      </div>
+      <PageHeader eyebrow={t.dashboard.tagline} title={t.screens.accueil.title} subtitle={t.screens.accueil.subtitle}>
+        <p title={t.dashboard.windowHint}>
+          {t.dashboard.window}
+          {since && until && (
+            <>
+              {" · "}
+              <span className="font-medium text-foreground">{t.dashboard.windowDates(since, until)}</span>
+            </>
+          )}
+        </p>
+      </PageHeader>
 
       {news.isError ? (
         <ErrorNote error={news.error} />
@@ -73,33 +62,6 @@ export function Dashboard() {
           <ReneLine runs={news.data?.last_runs} locale={locale} t={t} />
         </>
       )}
-    </div>
-  );
-}
-
-function DigestButton({ t }: { t: Dictionary }) {
-  const send = useMutation({ mutationFn: homeApi.sendDigest });
-  return (
-    <div className="flex max-w-md flex-col items-end gap-2">
-      <Button variant="outline" size="sm" onClick={() => send.mutate()} disabled={send.isPending} title={t.digest.hint}>
-        <Mail aria-hidden />
-        {t.digest.send}
-      </Button>
-      {send.isSuccess && (
-        <p role="status" className="text-right text-sm text-muted-foreground">
-          {t.digest.sent(send.data.to)}{" "}
-          <a
-            href={send.data.mailbox_url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-foreground underline-offset-2 hover:underline"
-          >
-            {t.digest.open}
-            <ExternalLink className="size-3" aria-hidden />
-          </a>
-        </p>
-      )}
-      {send.isError && <ErrorNote error={send.error} byStatus={{ 502: t.digest.failed }} />}
     </div>
   );
 }

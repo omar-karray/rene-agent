@@ -10,17 +10,17 @@ les clients ont réellement écrit et où chaque message a mené dans le backlog
 
 ## Tableau de bord
 
-L'écran d'accueil, à l'adresse `/`. Son sous-titre fixe le contrat : « Ce qui vous attend aujourd'hui. Le code compte
-les retours, trie les bugs et repère ce qui monte ; René lit chaque retour et rédige les thèmes, les demandes et les
-stories. » Aucun modèle n'est appelé pour dessiner cette page : chaque nombre vient de l'API tel qu'il a été compté.
+L'écran d'accueil, à l'adresse `/`. Son sous-titre parle au PO : « Ce qui a changé depuis votre dernière visite, et
+ce qui vous attend en premier. » Aucun modèle n'est appelé pour dessiner cette page : chaque nombre vient de
+l'API tel qu'il a été compté.
 
 ### Depuis votre dernière visite
 
-En haut à droite, « Depuis votre dernière visite » et ses dates. Dans la démo, la dernière visite est fixée à 7 jours
+Sous le sous-titre, « Depuis votre dernière visite » et ses dates. Dans la démo, la dernière visite est fixée à 7 jours
 avant l'horloge de démo : la fenêtre est la même à chaque exécution.
 
-À côté, « Envoyer le digest » envoie ce résumé par e-mail à l'adresse fictive du PO, par le serveur d'e-mail de la
-démo : titres, chiffres et liens, jamais le texte d'un client. Un lien ouvre ensuite la boîte pour le lire.
+Le digest hebdomadaire, le même résumé par e-mail, n'a pas de bouton sur cette page : l'API l'envoie toujours
+(`POST /digest/send`).
 
 ### Les chiffres du jour
 
@@ -62,6 +62,11 @@ modèle qui répond en ce moment.
 
 Flux met les deux bouts de la chaîne sur un même écran : « Les retours clients à gauche, à mesure qu'ils arrivent,
 avec la lecture de René ; le backlog Plane à droite. » Chaque côté répond à l'autre.
+
+Deux boutons discrets dans l'en-tête ouvrent les outils derrière la page dans un nouvel onglet : « Ouvrir Mailpit », la
+boîte support où arrivent les e-mails des clients, et « Ouvrir Plane », l'espace de l'équipe avec le backlog. Leurs
+adresses viennent de l'API (`GET /system/links`, lues dans `MAILPIT_PUBLIC_URL` et `PLANE_PUBLIC_URL`) ; un outil
+sans adresse, comme Mailpit en production, n'a pas de bouton.
 
 <figure class="diagram">
 

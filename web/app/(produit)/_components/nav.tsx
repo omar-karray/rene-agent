@@ -41,7 +41,7 @@ export function ProductNav({ className }: { className?: string }) {
             <span
               className={cn(
                 "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors",
-                "group-hover:bg-muted group-hover:text-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring",
+                "group-hover:text-foreground group-focus-visible:ring-1 group-focus-visible:ring-ring/40",
                 active ? "text-foreground" : "text-muted-foreground",
               )}
             >
@@ -99,7 +99,7 @@ export function SettingsLink() {
       aria-label={t.shell.settings}
       title={t.shell.settings}
       aria-current={active ? "page" : undefined}
-      className={cn(HEADER_CONTROL, "w-8 px-0", active && "bg-muted text-foreground")}
+      className={cn(HEADER_CONTROL, "w-8 px-0", active && "text-foreground")}
     >
       <Settings className="size-4" aria-hidden />
     </Link>

@@ -4,10 +4,9 @@ import { useLocale } from "@/components/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { DICTIONARIES } from "@/lib/i18n/locale";
-import { useRequestDetail, useThemeDetail } from "@/lib/objects";
+import { useThemeDetail } from "@/lib/objects";
 import { AiBlock, AiChip } from "../../../_components/ai";
 import { useTriage } from "../../../_components/bug-triage";
-import { ChainBreadcrumb, themeChain } from "../../../_components/chain";
 import { ChangeHistory, NamedHeading } from "../../../_components/changes";
 import { useChatSelection } from "../../../_components/chat/chat-context";
 import { ErrorNote } from "../../../_components/error-note";
@@ -18,7 +17,7 @@ import { Sparkline } from "../../sparkline";
 import { ThemeBadges, ThemeCounts, triageOf } from "../../theme-list";
 
 /*
- * A theme (/analyse/themes/[id], TU.3; /themes/[id] before TU.7): what the customers say, grouped. In reading order: the chain it leads into, its name
+ * A theme (/analyse/themes/[id], TU.3; /themes/[id] before TU.7): what the customers say, grouped. In reading order: its name
  * and summary (the model's, violet, with the run that named it), the user problem, its figures as its card on Thèmes
  * shows them (all counted by the API), the requests it led to (one, or two: its feature asks and its bug reports;
  * each opens in the side panel, its evidence is on its page), its quotes, the feedback flagged as instructions to an AI (never quoted here: the whole message opens in the
@@ -31,8 +30,6 @@ export function ThemeScreen({ id }: { id: string }) {
   const themeId = /^\d+$/.test(id) ? Number(id) : null;
   const query = useThemeDetail(themeId);
   const theme = query.data;
-  // The chain goes on through the theme's request when it has one; with two it forks (`themeChain`).
-  const request = useRequestDetail(theme?.requests.length === 1 ? theme.requests[0].id : null);
   const triage = useTriage();
   useChatSelection("theme", themeId); // René's context: « this theme »
 
@@ -53,12 +50,10 @@ export function ThemeScreen({ id }: { id: string }) {
   if (query.isError || !theme) {
     return <ErrorNote error={query.error ?? new Error("no theme")} byStatus={{ 404: t.objects.theme.notFound }} />;
   }
-  const chain = themeChain(theme, request.data);
   const bug = triageOf(theme, triage);
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
-        <ChainBreadcrumb steps={chain} current="theme" />
         <header className="flex flex-col gap-3">
           <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="inline-flex h-4 items-center rounded border bg-background px-1 text-[10px] leading-none font-medium tracking-wide uppercase">

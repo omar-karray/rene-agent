@@ -12,6 +12,8 @@ Message-ID we keep as `source_ref`. Until then the link is null and the screen s
 from collections.abc import Mapping
 from urllib.parse import quote
 
+from pydantic import BaseModel
+
 from app.core.settings import Settings
 from app.domain.vocabulary import Channel
 
@@ -54,4 +56,29 @@ def work_item_url(ref: str, settings: Settings, template: str = WORK_ITEM_URL) -
         plane=settings.plane_public_url.rstrip("/"),
         workspace=quote(settings.plane_workspace_slug, safe=""),
         ref=quote(ref, safe=""),
+    )
+
+
+# The tools themselves, as the Flux page opens them (TU.10): Mailpit's inbox, and Plane's workspace on its
+# projects (the route `:workspaceSlug/projects` of the same manifest; a project's own page needs its UUID,
+# which the settings do not hold, so the backlog is one click away).
+MAILPIT_URL = "{mailpit}/"
+PLANE_URL = "{plane}/{workspace}/projects/"
+
+
+class ToolLinks(BaseModel):
+    """Where a browser opens each tool; None when its public URL is not set (production may lack Mailpit)."""
+
+    mailpit: str | None
+    plane: str | None
+
+
+def tool_links(settings: Settings) -> ToolLinks:
+    """The customers' inbox and the backlog's workspace, on their public hosts."""
+    mailpit = settings.mailpit_public_url.strip().rstrip("/")
+    plane = settings.plane_public_url.strip().rstrip("/")
+    workspace = quote(settings.plane_workspace_slug, safe="")
+    return ToolLinks(
+        mailpit=MAILPIT_URL.format(mailpit=mailpit) if mailpit else None,
+        plane=PLANE_URL.format(plane=plane, workspace=workspace) if plane else None,
     )

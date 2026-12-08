@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import type { StoryOutcome } from "@/lib/product";
+import { BacklogSentence } from "../_components/backlog-key";
 import { ErrorNote } from "../_components/error-note";
 import { EvidenceLink } from "../_components/evidence-panel";
 import { SectionLabel } from "../_components/text";
@@ -61,7 +62,12 @@ export function DraftPanel({
         <div className="flex flex-col gap-1">
           <p className="text-sm text-muted-foreground">
             <span lang="fr">{request.description}</span>
-            {request.matched_ref && ` · ${t.ranking.matched(request.matched_ref)}`}
+            {request.matched_ref && (
+              <>
+                {" · "}
+                <BacklogSentence text={t.ranking.matched(request.matched_ref)} refText={request.matched_ref} />
+              </>
+            )}
           </p>
           <EvidenceLink requestId={request.id} count={request.evidence_count} title={request.title} />
         </div>

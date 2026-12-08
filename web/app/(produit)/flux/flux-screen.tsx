@@ -10,12 +10,16 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLink, Inbox, SquareKanban } from "lucide-react";
 import { useT } from "@/components/locale";
+import { Button } from "@/components/ui/button";
 import { SplitDivider } from "@/components/workspace/split-divider";
-import { NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
+import { flux, NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
 import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
 import { useFeedbackSheet, usePanelPage, type PanelPage } from "../_components/feedback-sheet";
+import { PageHeader } from "../_components/text";
 import { BacklogColumn } from "./backlog-column";
 import { FeedColumn } from "./feed-column";
 import { SPLIT, useWorkspaceLayout, WIDE_QUERY, type PaneId } from "./workspace";
@@ -30,6 +34,9 @@ import { SPLIT, useWorkspaceLayout, WIDE_QUERY, type PaneId } from "./workspace"
  * - a work item chosen on the right keeps only the feedback behind it on the left, under a dismissible chip (a
  *   folded feed unfolds to show the result).
  * Esc closes the panel, then clears the chosen feedback, then the work-item filter.
+ *
+ * The header is every page's (`PageHeader`, TU.10), with the two tools behind the page as quiet links on its right. No
+ * count tiles: each pane's header already counts its side, and the workspace keeps the viewport's height.
  *
  * Layout (globals.css, « Flux workspace »):
  * - ≥ 1100 px, a two-pane workspace that fills the viewport: the document never scrolls, each pane does. A divider
@@ -183,16 +190,13 @@ export function FluxScreen() {
   const transition = animated && preview === null && "transition-[width] duration-200 ease-out motion-reduce:transition-none";
 
   return (
-    <div ref={root} className="flex flex-col gap-4 md:min-h-0 md:flex-1" onKeyDown={onKeyDown}>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="text-xl font-semibold tracking-tight">{t.screens.flux.title}</h1>
-          <p className="max-w-4xl text-sm text-muted-foreground">{t.screens.flux.subtitle}</p>
-        </div>
+    <div ref={root} className="flex flex-col gap-6 md:min-h-0 md:flex-1" onKeyDown={onKeyDown}>
+      <PageHeader title={t.screens.flux.title} subtitle={t.screens.flux.subtitle} actions={<ToolButtons />} />
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1">
         <div
           role="tablist"
           aria-label={t.flux.tabs.label}
-          className="inline-flex shrink-0 rounded-lg border bg-muted/60 p-0.5 min-[1100px]:hidden"
+          className="inline-flex shrink-0 self-start rounded-lg border bg-muted/60 p-0.5 min-[1100px]:hidden"
         >
           {(["feed", "backlog"] as const).map((id) => (
             <button
@@ -217,69 +221,97 @@ export function FluxScreen() {
             </button>
           ))}
         </div>
-      </div>
-      <div
-        ref={frame}
-        className={cn(
-          "flux-workspace flex flex-col rounded-xl border bg-background",
-          "md:min-h-0 md:flex-1 md:overflow-hidden min-[1100px]:flex-row",
-        )}
-      >
         <div
-          style={{ "--feed-w": feedWidth } as CSSProperties}
+          ref={frame}
           className={cn(
-            "min-w-0 md:min-h-0 md:max-[1099px]:flex-1 min-[1100px]:w-(--feed-w)",
-            collapsed === null && "min-[1100px]:min-w-[25rem]",
-            tab !== "feed" && "max-[1099px]:hidden",
-            transition,
+            "flux-workspace flex flex-col rounded-xl border bg-background",
+            "md:min-h-0 md:flex-1 md:overflow-hidden min-[1100px]:flex-row",
           )}
         >
-          <FeedColumn
-            id={FEED_ID}
-            filters={filters}
-            onFilters={setFilters}
-            selectedId={selectedId}
-            onSelect={openFeedback}
-            collapsible={wide}
-            collapsed={collapsed === "feed"}
-            onToggle={() => togglePane("feed")}
+          <div
+            style={{ "--feed-w": feedWidth } as CSSProperties}
+            className={cn(
+              "min-w-0 md:min-h-0 md:max-[1099px]:flex-1 min-[1100px]:w-(--feed-w)",
+              collapsed === null && "min-[1100px]:min-w-[25rem]",
+              tab !== "feed" && "max-[1099px]:hidden",
+              transition,
+            )}
+          >
+            <FeedColumn
+              id={FEED_ID}
+              filters={filters}
+              onFilters={setFilters}
+              selectedId={selectedId}
+              onSelect={openFeedback}
+              collapsible={wide}
+              collapsed={collapsed === "feed"}
+              onToggle={() => togglePane("feed")}
+            />
+          </div>
+          <SplitDivider
+            orientation="vertical"
+            frame={frame}
+            controls={FEED_ID}
+            split={split}
+            limits={SPLIT}
+            minFirstPx={MIN_FEED_PX}
+            minSecondPx={MIN_BACKLOG_PX}
+            onPreview={setPreview}
+            onCommit={setSplit}
+            disabled={collapsed !== null}
+            label={t.flux.workspace.resize}
+            hint={t.flux.workspace.resizeHint}
+            className="hidden min-[1100px]:block"
           />
-        </div>
-        <SplitDivider
-          orientation="vertical"
-          frame={frame}
-          controls={FEED_ID}
-          split={split}
-          limits={SPLIT}
-          minFirstPx={MIN_FEED_PX}
-          minSecondPx={MIN_BACKLOG_PX}
-          onPreview={setPreview}
-          onCommit={setSplit}
-          disabled={collapsed !== null}
-          label={t.flux.workspace.resize}
-          hint={t.flux.workspace.resizeHint}
-          className="hidden min-[1100px]:block"
-        />
-        <div
-          className={cn(
-            "min-w-0 md:min-h-0 md:flex-1",
-            collapsed === null && "min-[1100px]:min-w-[20rem]",
-            tab !== "backlog" && "max-[1099px]:hidden",
-          )}
-        >
-          <BacklogColumn
-            id={BACKLOG_ID}
-            activeId={filters.backlogItem?.id ?? null}
-            highlighted={highlighted}
-            scroll={scroll}
-            onSelect={selectBacklogItem}
-            collapsible={wide}
-            collapsed={collapsed === "backlog"}
-            onToggle={() => togglePane("backlog")}
-          />
+          <div
+            className={cn(
+              "min-w-0 md:min-h-0 md:flex-1",
+              collapsed === null && "min-[1100px]:min-w-[20rem]",
+              tab !== "backlog" && "max-[1099px]:hidden",
+            )}
+          >
+            <BacklogColumn
+              id={BACKLOG_ID}
+              activeId={filters.backlogItem?.id ?? null}
+              highlighted={highlighted}
+              scroll={scroll}
+              onSelect={selectBacklogItem}
+              collapsible={wide}
+              collapsed={collapsed === "backlog"}
+              onToggle={() => togglePane("backlog")}
+            />
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * « Ouvrir Mailpit » and « Ouvrir Plane »: the customers' inbox and the backlog, each in a new tab, at the URLs the API
+ * holds (`GET /system/links`); a tool without one (production may run without Mailpit) shows no button.
+ */
+function ToolButtons() {
+  const t = useT();
+  const tools = useQuery({ queryKey: ["system-links"], queryFn: flux.toolLinks, staleTime: Infinity });
+  const d = t.flux.tools;
+  const links = [
+    { id: "mailpit", url: tools.data?.mailpit, label: d.mailpit, hint: d.mailpitHint, Icon: Inbox },
+    { id: "plane", url: tools.data?.plane, label: d.plane, hint: d.planeHint, Icon: SquareKanban },
+  ].filter((link) => link.url);
+  if (links.length === 0) return null;
+  return (
+    <nav aria-label={d.label} className="flex flex-wrap items-center gap-2">
+      {links.map(({ id, url, label, hint, Icon }) => (
+        <Button key={id} asChild variant="outline" size="sm" className="text-muted-foreground hover:text-foreground">
+          <a href={url ?? undefined} target="_blank" rel="noreferrer" title={hint}>
+            <Icon aria-hidden />
+            {label}
+            <ExternalLink className="size-3 opacity-60" aria-hidden />
+          </a>
+        </Button>
+      ))}
+    </nav>
   );
 }
 

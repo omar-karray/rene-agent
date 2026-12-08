@@ -76,7 +76,7 @@ export function ConsoleMark() {
   return (
     <Link
       href={ARCHITECTURE.href}
-      className="-mx-1.5 flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="-mx-1.5 flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring/40"
     >
       <span className="text-[15px] leading-none font-semibold tracking-tight">{BRAND.name}</span>
       <span aria-hidden className="text-muted-foreground/50">
@@ -92,7 +92,7 @@ export function ConsoleMark() {
 
 const LINK = "group relative flex items-center px-0.5 text-sm font-medium whitespace-nowrap outline-none";
 const LINK_FACE =
-  "flex items-center gap-1 rounded-md px-2.5 py-1.5 transition-colors group-hover:bg-muted group-hover:text-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring group-data-[state=open]:bg-muted group-data-[state=open]:text-foreground";
+  "flex items-center gap-1 rounded-md px-2.5 py-1.5 transition-colors group-hover:text-foreground group-focus-visible:ring-1 group-focus-visible:ring-ring/40 group-data-[state=open]:text-foreground";
 
 /** The 2 px rule on the bar's bottom hairline under the active section; `className` gives it another ink. */
 function Underline({ on, className }: { on: boolean; className?: string }) {
@@ -218,12 +218,18 @@ export function ConsoleMenu({ className }: { className?: string }) {
   );
 }
 
-/** The way back to the product: René's app, from its home page. */
+/** René's app, from its home page, in a new tab: the console stays where it is. */
 export function ReneAppLink({ className }: { className?: string }) {
   return (
-    <Link href="/" className={cn(HEADER_CONTROL, "gap-1.5 px-2.5 text-sm font-medium", className)} title={`Open ${BRAND.name}`}>
-      {BRAND.name}
+    <a
+      href="/"
+      target="_blank"
+      rel="noreferrer"
+      className={cn(HEADER_CONTROL, "gap-1.5 px-2.5 text-sm font-medium", className)}
+      title={`Open ${BRAND.name} in a new tab`}
+    >
+      Open {BRAND.name}
       <ArrowUpRight className="size-3.5 opacity-60" aria-hidden />
-    </Link>
+    </a>
   );
 }
