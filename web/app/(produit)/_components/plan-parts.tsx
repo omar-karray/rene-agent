@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, LogIn, LogOut } from "lucide-react";
 import { ObjectKey } from "@/components/object-key";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -142,6 +143,43 @@ function Chip({ label, ai = false, children }: { label: string; ai?: boolean; ch
       <span className={ai ? "text-ai/80" : "text-muted-foreground"}>{label}</span>
       {children}
     </span>
+  );
+}
+
+/** One move in words, its key aside (« passe de 7 à 1 et entre dans le prochain sprint »): the API's numbers only. */
+export function moveSaid(move: MoveView, t: Dictionary): string {
+  const category = (value: Moscow | null) => (value === null ? null : t.plan.category[value]);
+  return t.plan.whatIf.said({
+    before: move.before_position,
+    after: move.after_position,
+    beforeCategory: category(move.before_category),
+    afterCategory: category(move.after_category),
+    crossed: move.crossed ?? null,
+  });
+}
+
+/**
+ * A what-if's moves as one sentence (TU.12): « REQ-208 passe de 7 à 1 et entre dans le prochain sprint ; REQ-245 passe
+ * de 3 à 4 et sort du prochain sprint ». Each key opens its request in the side panel. In the API's order.
+ */
+export function MovesInWords({ moves, t }: { moves: readonly MoveView[]; t: Dictionary }) {
+  if (moves.length === 0) return <p className="text-sm text-muted-foreground">{t.plan.whatIf.noMoves}</p>;
+  return (
+    <p className="text-sm leading-relaxed">
+      {moves.map((move, i) => (
+        <Fragment key={move.request_id}>
+          {i > 0 && " ; "}
+          <PanelLink
+            to={{ kind: "request", id: move.request_id }}
+            aria-label={t.objects.panel.openRequest(move.title)}
+            className="rounded outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <ObjectKey type="request" id={move.request_id} className="text-xs" />
+          </PanelLink>{" "}
+          <span className={cn(move.crossed && "font-medium")}>{moveSaid(move, t)}</span>
+        </Fragment>
+      ))}
+    </p>
   );
 }
 

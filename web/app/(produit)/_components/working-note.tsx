@@ -37,7 +37,7 @@ export function WorkingNote({ kind }: { kind: "draft" | "regenerate" }) {
 }
 
 /** Whole seconds since the component mounted, ticking every second. */
-function useElapsed(): number {
+export function useElapsed(): number {
   const [started] = useState(() => Date.now());
   const [now, setNow] = useState(started);
   useEffect(() => {

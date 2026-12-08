@@ -81,6 +81,16 @@ type ChatApi = {
   setSelection: Dispatch<SetStateAction<Selection | null>>;
   /** The last final answer, for screen readers: tokens are never announced one by one. */
   announcement: string;
+  /**
+   * The window registers its draft's setter while mounted (returns the unregister), so `compose` can write in it. The
+   * draft stays the window's own state: typing re-renders the window alone, not every user of this context.
+   */
+  registerDraft: (setter: (text: string) => void) => () => void;
+  /**
+   * Puts `text` in the composer and opens the window on it (« Demander à René » under a simulation, TU.12): the PO
+   * reads, edits and sends it herself; nothing is sent alone.
+   */
+  compose: (text: string) => void;
   root: RefObject<HTMLDivElement | null>;
   launcher: RefObject<HTMLButtonElement | null>;
   composer: RefObject<HTMLTextAreaElement | null>;
@@ -191,6 +201,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const draftSetter = useRef<((text: string) => void) | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -265,6 +276,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       writePrefs({ ...readPrefs(), ...patch }, options?.transient === true),
     [],
   );
+  const registerDraft = useCallback((setter: (text: string) => void) => {
+    draftSetter.current = setter;
+    return () => {
+      if (draftSetter.current === setter) draftSetter.current = null;
+    };
+  }, []);
+  const compose = useCallback(
+    (text: string) => {
+      draftSetter.current?.(text);
+      if (readPrefs().mode === "open") composer.current?.focus();
+      else setMode("open"); // the focus follows once the window is open
+    },
+    [setMode],
+  );
   const yieldToPage = useCallback(() => {
     if (where.kind === "bottom-sheet") setMode("closed");
   }, [where.kind, setMode]);
@@ -300,6 +325,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       selection,
       setSelection,
       announcement,
+      registerDraft,
+      compose,
       root,
       launcher,
       composer,
@@ -318,6 +345,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       page,
       selection,
       announcement,
+      registerDraft,
+      compose,
     ],
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

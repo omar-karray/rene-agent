@@ -13,6 +13,7 @@ import { ApiError, jsonBody, request } from "./api";
 import { invalidateAfterWrite, type WriteKind } from "./changes";
 import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
+import type { WhatIfAsked } from "./plan";
 import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
 
 // ── Contract (api/app/assistant/routes.py) ──────────────────────────────────────────────────────────
@@ -229,6 +230,8 @@ export type MoveView = {
 
 /** What a priority change would do to the plan: the cut line before and after, and the requests that move. */
 export type PreviewView = {
+  /** The what-if it answers, as René asked it: « Voir sur le plan » opens it on the screen. Absent from older threads. */
+  request?: WhatIfAsked;
   lens: string;
   horizon: Record<string, unknown>;
   cut_line_before: number;

@@ -44,6 +44,7 @@ import type {
   CutLineCrossing,
   EffortSource,
   MoveKind,
+  MoveWords,
   NotRankedReason,
   PlanFlag,
   PlanStep,
@@ -51,6 +52,7 @@ import type {
   StaleFact,
 } from "../plan";
 import type { MatchRelation, StateGroup, Via } from "../flux";
+import type { GuidedNote, GuidedOutcome, PauseReason } from "../guided";
 import type { ThemeChoice } from "../theme";
 import type { Locale } from "./locale";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
@@ -208,6 +210,14 @@ export const fr = {
   },
   common: {
     loading: "Chargement…",
+    /* A two-pane workspace's controls (Flux, Priorisation). */
+    panes: {
+      collapse: (pane: string) => `Replier « ${pane} »`,
+      expand: (pane: string) => `Déplier « ${pane} »`,
+      resize: "Largeur des colonnes",
+      resizeHint:
+        "Glisser pour régler la largeur, double-clic pour revenir à la répartition par défaut (flèches au clavier).",
+    },
     retry: "Réessayer",
     technicalDetail: "Détail technique :",
     channels: {
@@ -640,6 +650,17 @@ export const fr = {
       `Horizon : ${plural(sprints, "sprint", "sprints")} · ${total} points · ${reserve} réservés aux bugs · ${features} pour les fonctionnalités`,
     horizonTrial: "Horizon d'essai, rien n'est enregistré : l'horizon se règle dans la stratégie.",
     nextSprint: (points: string) => `Prochain sprint : ${points} points`,
+    /* The plan's three settings, each in one line (TU.12): every number is the API's, formatted. */
+    explain: {
+      label: "Réglages du plan",
+      lensNone: "Aucune : chaque compte qui exprime le besoin compte pour 1 dans Reach.",
+      lens: "Pondère Reach par segment de client. Impact, Confiance et Effort ne bougent pas.",
+      horizon: (sprints: number, sprint: string, total: string) =>
+        `Combien de sprints le plan couvre : ${plural(sprints, "sprint", "sprints")} de ${sprint} points, ${total} en tout. Ce qui n'y tient pas passe en « Pas cet horizon ».`,
+      lineLabel: "Ligne du prochain sprint",
+      line: (sprint: string, reserve: string, points: string) =>
+        `Ce qui tient dans un sprint en partant du haut du plan : ${sprint} points par sprint, ${reserve} réservés aux bugs, il en reste ${points}.`,
+    },
     capacity: {
       label: "Capacité de l'horizon",
       segments: {
@@ -655,12 +676,16 @@ export const fr = {
         `${committed} points engagés sur ${features} pour les fonctionnalités`,
     },
     tabs: { label: "Vue du plan", plan: "Plan", valueEffort: "Valeur / effort" },
+    lanes: "Voies du plan",
     features: "Fonctionnalités",
+    featureCount: (n: number) => plural(n, "fonctionnalité", "fonctionnalités"),
     featuresHint:
       "Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête.",
     bugs: "Bugs",
     bugsHint: "Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités.",
     bugsNow: (n: number) => `${plural(n, "bug S1", "bugs S1")} à traiter maintenant`,
+    bugsNowShort: (n: number) => `${n} S1`,
+    bugCount: (n: number) => plural(n, "bug", "bugs"),
     bugsEmpty: "Aucun bug en triage.",
     bugFacts: {
       blocking: "bloquant",
@@ -804,8 +829,35 @@ export const fr = {
       lost: "Le suivi en direct de ce run n'est plus disponible. Rechargez le plan dans quelques minutes.",
     },
     whatIf: {
-      title: "Simulation",
-      hint: "Rien n'est enregistré : le plan montre où iraient les demandes. « Appliquer » enregistre vos corrections, chacune annulable dans l'historique de sa demande.",
+      banner: "Simulation : rien n'est enregistré",
+      hint: "Le plan montre où iraient les demandes. « Appliquer » enregistre vos corrections, chacune annulable dans l'historique de sa demande.",
+      fromChat: `Ouverte depuis la conversation avec ${BRAND.name}.`,
+      tried: "Ce que vous essayez",
+      trialHorizon: (n: number) => `Horizon d'essai : ${plural(n, "sprint", "sprints")}`,
+      effects: "Ce que ça change",
+      said: ({ before, after, beforeCategory, afterCategory, crossed }: MoveWords) => {
+        const categories = beforeCategory !== afterCategory ? ` (${beforeCategory ?? "—"} → ${afterCategory ?? "—"})` : "";
+        const place =
+          before === null
+            ? `entre dans le plan en n° ${after}`
+            : after === null
+              ? "sort du plan"
+              : before !== after
+                ? `passe de ${before} à ${after}${categories}`
+                : `passe de ${beforeCategory} à ${afterCategory}`;
+        const line =
+          crossed === "into_next_sprint"
+            ? " et entre dans le prochain sprint"
+            : crossed === "out_of_next_sprint"
+              ? " et sort du prochain sprint"
+              : "";
+        return place + line;
+      },
+      details: "Détail des déplacements",
+      askRene: `Demander à ${BRAND.name}`,
+      askReneHint: `Met cette simulation dans la conversation, à envoyer : pour en discuter, ou pour que ${BRAND.name} en fasse une proposition de priorités.`,
+      askMessage: (tried: string[], effects: string[], cutLine: string) =>
+        `Je simule sur le plan (rien n'est enregistré) : ${tried.join(" ; ")}. Résultat calculé : ${effects.length > 0 ? effects.join(" ; ") : "aucune demande ne change de place"}. ${cutLine} Qu'en penses-tu ? Si c'est une bonne idée, propose-moi ces priorités.`,
       simulate: "Simuler",
       simulateHint: "Essayez une autre valeur : le plan montre les déplacements, sans rien enregistrer.",
       impact: "Impact",
@@ -814,7 +866,6 @@ export const fr = {
       current: "valeur actuelle",
       remove: (key: string) => `Retirer ${key} de la simulation`,
       field: (label: string, before: string, after: string) => `${label} : ${before} → ${after}`,
-      moves: "Déplacements",
       noMoves: "Ce changement ne déplace aucune demande.",
       cutLine: (before: number, after: number) =>
         before === after
@@ -836,7 +887,7 @@ export const fr = {
       apply: "Appliquer",
       applying: "Enregistrement…",
       horizonOnly: "L'horizon d'essai ne s'enregistre pas : il se règle dans la stratégie.",
-      discard: "Abandonner la simulation",
+      discard: "Abandonner",
       loading: "Calcul des déplacements…",
       tooMany: (max: number) => `Au plus ${max} demandes à la fois : retirez-en une pour en essayer une autre.`,
       refused: (key: string) => `${key} : cette correction ne s'applique plus, rechargez le plan.`,
@@ -1418,6 +1469,8 @@ export const fr = {
     moves: {
       label: "Effet sur le classement",
       simulation: "Simulation : rien n'a changé dans le classement.",
+      showOnPlan: "Voir sur le plan",
+      showOnPlanHint: "Ouvre cette simulation dans Priorisation : rien n'est enregistré.",
       proposed: "Si vous appliquez la proposition :",
       none: "Aucune demande ne change de place.",
       cutLine: (before: number, after: number) =>
@@ -1756,6 +1809,7 @@ export const fr = {
         place: "Rattachement",
         reanalyse: "Nouvelle lecture",
         reprioritize: "Priorité",
+        create: "Nouvelle demande",
       } satisfies Record<ChangeOperation, string>,
       undid: (id: number) => `annule la modification #${id}`,
       undoneBy: (id: number) => `annulée (#${id})`,
@@ -1780,6 +1834,7 @@ export const fr = {
         place: "Proposition de rattachement",
         reanalyse: "Proposition de nouvelle lecture",
         reprioritize: "Proposition de priorité",
+        create: "Proposition de nouvelle demande",
       } satisfies Record<ChangeOperation, string>,
       priority: "Priorité",
       appliedChange: "Appliquée.",
@@ -1812,6 +1867,11 @@ export const fr = {
       loading: "Chargement de la proposition…",
       notFound: "Cette proposition est introuvable.",
       conflict: "Cette proposition ne peut plus être décidée d'ici.",
+      /* A new request the assistant wrote (P7): its title and description are his, the needs his words of each. */
+      newTitle: "Titre",
+      newDescription: "Description",
+      newNeeds: (n: number) => (n > 1 ? `Les ${n} besoins qu'elle rangera` : "Le besoin qu'elle rangera"),
+      recovered: "Complétée par le code : le modèle n'a pas répondu deux fois.",
     },
     /* The PO's operations on a page (ADR-065): propose → confirm → apply, each one logged and undoable. */
     edit: {
@@ -1861,6 +1921,7 @@ export const fr = {
         has_po_priority: "Vous avez fixé la priorité de cette demande : elle ne peut pas disparaître.",
         is_bug: "C'est un bug : sa place vient de sa gravité, pas d'une priorité.",
         same_priority: "C'est déjà la priorité de cette demande.",
+        not_open: "Un de ses besoins a été rangé ou mis de côté entre-temps.",
       } satisfies Record<Refusal, string>,
       conflict: "L'analyse a changé entre l'aperçu et la confirmation : rien n'a été appliqué.",
       kept: "Gardé par « Réinitialiser l'analyse », sauf si la réinitialisation oublie vos décisions.",
@@ -1875,6 +1936,8 @@ export const fr = {
         `${request} n'est pas une demande : ${plural(needs, "besoin mis de côté", "besoins mis de côté")}`,
       place: (need: string, from: string | null, to: string) =>
         from ? `Le besoin de ${need} passe de ${from} à ${to}` : `Le besoin de ${need} rejoint ${to}`,
+      create: (request: string, needs: number) =>
+        `${request} créée : ${plural(needs, "besoin rangé", "besoins rangés")}`,
     },
     needs: {
       title: (n: number) => (n > 1 ? `Ses ${n} besoins` : "Son besoin"),
@@ -1965,13 +2028,63 @@ export const fr = {
       story: (id: number) => `story ${formatKey("story", id)}`,
     },
     workspace: {
-      collapse: (pane: string) => `Replier « ${pane} »`,
-      expand: (pane: string) => `Déplier « ${pane} »`,
-      resize: "Largeur des colonnes",
-      resizeHint:
-        "Glisser pour régler la largeur, double-clic pour revenir à la répartition par défaut (flèches au clavier).",
       linked: (n: number) => plural(n, "élément lié", "éléments liés"),
       columns: { ticket: "Élément", title: "Titre", feedback: "Retours" },
+    },
+    /*
+     * The guided analysis (P7), in a panel in place of the backlog column: the assistant reads the
+     * unread feedback one by one and proposes where each need goes; nothing changes without the PO's decision.
+     */
+    guided: {
+      open: `Analyser avec ${BRAND.name}`,
+      openHint: `${BRAND.name} lit un à un les retours pas encore lus et vous propose où ranger chaque besoin.`,
+      title: `Analyser avec ${BRAND.name}`,
+      close: "Fermer le panneau",
+      closeHint: "La session reste où elle en est : rouvrez le panneau pour la reprendre.",
+      intro: `${BRAND.name} lit un à un les retours pas encore lus, puis propose où ranger chacun de leurs besoins : dans une demande existante, ou dans une nouvelle demande qu'il rédige. Chaque proposition attend votre décision ; rien ne change sans vous.`,
+      unread: (n: number) =>
+        n === 0 ? "Tous les retours sont lus." : `${plural(n, "retour", "retours")} pas encore ${n > 1 ? "lus" : "lu"}.`,
+      start: "Commencer",
+      restart: "Analyser les nouveaux retours",
+      loading: "Chargement de la session…",
+      working: `${BRAND.name} lit le retour et prépare sa proposition…`,
+      workingNote: "Lecture, besoins, puis rangement : quelques appels au modèle.",
+      progress: (taken: number, total: number) => `Retour ${taken} sur ${total}`,
+      progressLabel: "Avancement de la file",
+      current: "Retour en cours",
+      step: (step: number, steps: number) => `Proposition ${step} sur ${steps}`,
+      skip: "Passer ce retour",
+      skipHint: "Ignore cette proposition et les suivantes de ce retour : ses besoins restent ouverts.",
+      stop: "Arrêter",
+      stopHint: "La session s'arrête ici, la proposition reste en attente : « Reprendre » y revient.",
+      stopAfter: "Arrêter après ce retour",
+      stopping: "La session s'arrêtera après ce retour.",
+      resume: "Reprendre",
+      paused: {
+        po: "Session arrêtée. « Reprendre » revient où vous en étiez.",
+        provider: "Le serveur du modèle ne répond plus. « Reprendre » relit le même retour quand il répond.",
+        quiet: `${BRAND.name} a passé quelques retours sans rien à proposer. « Reprendre » continue la file.`,
+      } satisfies Record<PauseReason, string>,
+      done: "La file est terminée : chaque retour a été lu.",
+      busy: "Une analyse est déjà en cours : attendez qu'elle se termine.",
+      tally: {
+        applied: (n: number) => plural(n, "appliquée", "appliquées"),
+        edited: (n: number) => plural(n, "modifiée", "modifiées"),
+        rejected: (n: number) => plural(n, "ignorée", "ignorées"),
+        skipped: (n: number) => plural(n, "passée", "passées"),
+        stale: (n: number) => plural(n, "périmée", "périmées"),
+      } satisfies Record<GuidedOutcome, (n: number) => string>,
+      tallyLabel: "Vos décisions",
+      seen: "Retours vus",
+      proposals: (n: number) => (n === 0 ? "aucune proposition" : plural(n, "proposition", "propositions")),
+      notes: {
+        read_failed: "Lecture invalide deux fois : ce retour reste non lu.",
+        nothing_to_place: "Rien à ranger : ce retour n'exprime aucune demande.",
+        flagged: `Retour signalé (consigne suspecte) : ${BRAND.name} ne rédige rien à partir de ses mots.`,
+        flagged_only: "Ses besoins ne rejoignent aucune demande existante : ils restent ouverts.",
+        recovered: `Une demande complétée par le code : le modèle n'a pas répondu deux fois.`,
+      } satisfies Record<GuidedNote, string>,
+      left: (n: number) => plural(n, "retour restant", "retours restants"),
     },
   },
 };

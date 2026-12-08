@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -96,6 +97,9 @@ export function ChatWindow() {
   const [pillSize, setPillSize] = useState<Size>(PILL_FALLBACK); // measured by the pill, kept while the window shows
   const sheetOpen = useFeedbackSheet()?.shown ?? false;
   const view = useViewport();
+  // A page may write in the composer (« Demander à René », `compose`): the draft stays this window's.
+  const registerDraft = chat?.registerDraft;
+  useEffect(() => registerDraft?.(setDraft), [registerDraft]);
   if (!chat) return null;
   const { layout: where, assistant, prefs, setMode, setPrefs, root, closing, page, selection, setSelection } = chat;
   const shown = where.kind !== "launcher";

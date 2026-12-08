@@ -111,7 +111,7 @@ export function FeedColumn({
       collapsible={collapsible}
       collapsed={collapsed}
       onToggle={onToggle}
-      labels={t.flux.workspace}
+      labels={t.common.panes}
       shortcut="["
       scrollerRef={scroller}
     >

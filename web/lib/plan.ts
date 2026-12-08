@@ -257,6 +257,22 @@ export type ChangeInput = {
 
 export type PreviewRequest = { lens?: string | null; horizon_sprints?: number | null; changes?: ChangeInput[] };
 
+/**
+ * A what-if as the API echoes it back (`PreviewView.request`): the request it answers, null where nothing was set.
+ * René's simulation in the chat carries it, so « Voir sur le plan » opens the very same one on the screen (TU.12).
+ */
+export type WhatIfAsked = {
+  lens?: string | null;
+  horizon_sprints?: number | null;
+  changes?: {
+    request_id: number;
+    impact_level?: ImpactLevel | null;
+    effort_points?: number | null;
+    moscow?: Moscow | null;
+    sprint?: SprintChange | null;
+  }[];
+};
+
 /** One feature whose place changes (the ghost arrow). */
 export type MoveView = {
   request_id: number;
@@ -269,7 +285,18 @@ export type MoveView = {
   crossed?: CutLineCrossing | null;
 };
 
+/** One move as the dictionaries say it (« passe de 7 à 1 et entre dans le prochain sprint »): the API's values, categories named. */
+export type MoveWords = {
+  before: number | null;
+  after: number | null;
+  beforeCategory: string | null;
+  afterCategory: string | null;
+  crossed: CutLineCrossing | null;
+};
+
 export type PreviewView = {
+  /** The what-if this answers, as asked. Absent from an older API. */
+  request?: WhatIfAsked;
   lens: string | null;
   horizon: HorizonView;
   cut_line_before: number;
@@ -406,7 +433,7 @@ export function movesById(preview: PreviewView | null | undefined): Map<number, 
 export type Draft = { impact_level?: ImpactLevel; effort_points?: number; moscow?: Moscow };
 
 /** The value a field shows now: the PO's override when set, else the plan's. */
-function currentOf(item: FeatureItem): Required<Draft> {
+export function currentOf(item: FeatureItem): Required<Draft> {
   return {
     impact_level: item.override?.impact_level ?? item.impact.level,
     effort_points: item.override?.effort_points ?? item.effort.points,
@@ -432,6 +459,22 @@ export function changeInputs(drafts: ReadonlyMap<number, Draft>, features: reado
     if (Object.keys(input).length > 1) inputs.push(input);
   }
   return inputs;
+}
+
+/**
+ * A what-if's changes as the screen's drafts (René's simulation opened on the plan): only the fields it sets. A pin is
+ * left out: the screen's simulation tries values, the pin has its own « Mettre dans le prochain sprint ».
+ */
+export function draftsOf(asked: WhatIfAsked): Map<number, Draft> {
+  const drafts = new Map<number, Draft>();
+  for (const change of asked.changes ?? []) {
+    const draft: Draft = {};
+    if (change.impact_level != null) draft.impact_level = change.impact_level;
+    if (change.effort_points != null) draft.effort_points = change.effort_points;
+    if (change.moscow != null) draft.moscow = change.moscow;
+    if (Object.keys(draft).length > 0) drafts.set(change.request_id, draft);
+  }
+  return drafts;
 }
 
 /**

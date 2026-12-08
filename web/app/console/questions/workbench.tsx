@@ -276,6 +276,7 @@ export function Workbench({
   fresh,
   writes = 0,
   lineage = false,
+  open = null,
 }: {
   setId: string;
   /** Written just now (generated or imported): opens its session. */
@@ -284,13 +285,15 @@ export function Workbench({
   writes?: number;
   /** A lead source's version: its other versions' sessions join the history and the comparison. */
   lineage?: boolean;
+  /** Opened from « Results » (ADR-096): this session, scored, its question picked when one is named. */
+  open?: { session: number; question: string | null } | null;
 }) {
   const queryClient = useQueryClient();
   const [chats, setChat] = useChatChoices();
   const providers: readonly ListedProvider[] = useLlmHealth().data?.providers ?? [];
   const [storedMode, setMode] = useAskMode();
-  const [picked, setPicked] = useState<number | null>(null);
-  const [pick, setPick] = useState<Pick | null>(null);
+  const [picked, setPicked] = useState<number | null>(open?.session ?? null);
+  const [pick, setPick] = useState<Pick | null>(open?.question ? { id: open.question, tick: 1 } : null);
   const [follow, setFollow] = useState(true);
   const select = (id: string) => setPick((last) => ({ id, tick: (last?.tick ?? 0) + 1 }));
   const selected = pick?.id ?? null;
@@ -372,7 +375,7 @@ export function Workbench({
   const answers = (slot: Slot) => questions.reduce((n, q) => n + q.chats[slot].attempts, 0);
 
   // « Score session »: code's verdict per answer (TC.19, ADR-074), read again whenever an answer moves.
-  const [scoring, setScoring] = useState(false);
+  const [scoring, setScoring] = useState(open !== null);
   const [comparing, setComparing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const history = useQuery({

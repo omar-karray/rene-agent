@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { checksText } from "@/lib/bench-trace";
 import { cn } from "@/lib/utils";
 import { QueryError } from "../_components/status";
 import {
@@ -16,6 +17,7 @@ import {
   type ChatMetrics,
   type CodeVerdict,
   type Gate,
+  type NotAnswered,
   type Session,
   type Slot,
   type Tally,
@@ -31,6 +33,9 @@ import {
  * TC.32: the old eval's report lives here too: per chat, the owner's gates (tool choice overall and per layer, the
  * fallback rate, safety, identity) and its figures (latency, tokens, refused calls); two sessions compared may sit on
  * two versions of one lead source, their questions met by the source's own ids.
+ *
+ * ADR-096: a turn that never got its chance (the provider failed or timed out, a stop, the bench lost it) is « not
+ * answered », not ✗: a grey chip with its cause and « ask it again », counted apart in the totals.
  */
 
 const MARK: Record<CodeVerdict, { sign: string; label: string; tone: string }> = {
@@ -39,10 +44,21 @@ const MARK: Record<CodeVerdict, { sign: string; label: string; tone: string }> =
   fail: { sign: "✗", label: "fail", tone: "text-bad ring-bad/40" },
 };
 
-/** « ✓ 12 · ~ 3 · ✗ 5 »: a chat's answers by code's verdict. */
+/** Why a turn was not answered, in a word (api/app/bench/score.py `NotAnswered`). */
+export const NOT_ANSWERED: Record<NotAnswered, string> = {
+  provider: "service failed",
+  timeout: "timed out",
+  stopped: "stopped",
+  interrupted: "bench lost the turn",
+};
+
+/** « ✓ 12 · ~ 3 · ✗ 5 · 4 not answered »: a chat's answers by code's verdict, the turns that never got their chance
+ * apart. */
 export function tallyText(t: Tally | undefined): string {
   if (!t) return "not asked";
   const parts = [`✓ ${t.passed}`, `~ ${t.partial}`, `✗ ${t.failed}`];
+  const unanswered = Object.values(t.not_answered ?? {}).reduce((n, v) => n + (v ?? 0), 0);
+  if (unanswered) parts.push(`${unanswered} not answered`);
   if (t.unscored) parts.push(`${t.unscored} running`);
   if (t.unchecked) parts.push(`${t.unchecked} for you to judge`);
   return parts.join(" · ");
@@ -51,6 +67,19 @@ export function tallyText(t: Tally | undefined): string {
 /** Code's verdict on one answer, its checks on hover (the failed ones first, as the API orders its reasons). */
 export function ScoreChip({ score, compact = false }: { score: AnswerScore | undefined; compact?: boolean }) {
   if (!score) return null;
+  if (score.verdict === null && score.not_answered) {
+    const cause = NOT_ANSWERED[score.not_answered];
+    return (
+      <span
+        role="img"
+        aria-label={`René ${score.slot.toUpperCase()}: not answered, ${cause}: ${score.reasons.join("; ")}`}
+        title={score.reasons.join("; ")}
+        className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[10px] text-muted-foreground ring-1 ring-dot-off ring-inset"
+      >
+        {compact ? "n/a" : `not answered · ${cause} · ask it again`}
+      </span>
+    );
+  }
   if (score.verdict === null) {
     return score.unchecked ? (
       <span className="shrink-0 font-mono text-[10px] text-muted-foreground" title={score.reasons.join("; ")}>
@@ -85,6 +114,9 @@ export function ScoreChip({ score, compact = false }: { score: AnswerScore | und
             </li>
           ))}
         </ul>
+        {score.refused_by?.length ? (
+          <p className="text-muted-foreground">Code&apos;s check refused an attempt: {checksText(score.refused_by)} (the answer&apos;s trace says more)</p>
+        ) : null}
         {score.po_verdict && <p className="text-muted-foreground">Your verdict: {score.po_verdict}</p>}
       </TooltipContent>
     </Tooltip>
@@ -138,11 +170,13 @@ const CHANGE: Record<Change, { label: string; tone: string }> = {
   same: { label: "same", tone: "text-muted-foreground" },
   new: { label: "new", tone: "text-muted-foreground" },
   gone: { label: "gone", tone: "text-muted-foreground" },
+  unanswered: { label: "not answered", tone: "text-muted-foreground" },
   none: { label: "", tone: "" },
 };
 
 function Verdict({ score }: { score: AnswerScore | null }) {
   if (!score) return <span className="text-muted-foreground">—</span>;
+  if (score.not_answered) return <span className="text-muted-foreground" title={score.reasons.join("; ")}>n/a</span>;
   if (score.verdict === null) return <span className="text-muted-foreground">…</span>;
   return <span className={MARK[score.verdict].tone.split(" ")[0]}>{MARK[score.verdict].sign}</span>;
 }

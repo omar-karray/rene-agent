@@ -1,12 +1,14 @@
 /** Typed client for the question workbench (api/app/bench/routes.py): `/console/bench/*`. */
 import { jsonBody, request } from "@/lib/api";
+import type { NotAnswered, Results } from "@/lib/bench-results";
+import type { RefusalCheck, Trace } from "@/lib/bench-trace";
 import type { SetQuestion, ThreadSetMade, ThreadSource } from "./api";
 import { SLOT_NAMES, type ChatSlotName, type ModelChoice, type TurnPlace } from "./bench-chats";
 import type { AskMode } from "./bench-layout";
 
 export const SLOTS = SLOT_NAMES;
 export type Slot = ChatSlotName;
-export type { ModelChoice };
+export type { ModelChoice, NotAnswered };
 export type BenchStatus = "running" | "done" | "failed" | "stopped";
 export type Verdict = "ok" | "partial" | "wrong";
 export type Pending = "queued" | "running";
@@ -51,6 +53,8 @@ export type BenchAnswer = {
   input_tokens: number | null;
   output_tokens: number | null;
   error: string | null;
+  /** Why a turn has no answer (ADR-096): René's own failure (`rene`, a fail), or a turn that never got its chance. */
+  error_kind?: NotAnswered | "rene" | null;
   verdict: Verdict | null;
   comment: string | null;
   asked_at: string;
@@ -59,6 +63,8 @@ export type BenchAnswer = {
   toolset: string | null;
   /** That set's revision, « v2.2 » (ADR-084); null: a run before revisions were recorded. */
   toolset_revision?: string | null;
+  /** What René did on the way and what code refused (TC.34a), computed by the API from the chips and the run. */
+  trace?: Trace;
 };
 
 /** A question in one chat: its latest attempt, how many, and every turn it was asked as in a conversation. */
@@ -133,14 +139,27 @@ export type AnswerScore = {
   verdict: CodeVerdict | null;
   /** Code expects nothing of the question (one from a real conversation, TC.31): the PO's verdict judges it. */
   unchecked?: boolean;
+  /** The turn never got its chance (ADR-096): the provider failed or timed out, a stop, the bench lost it. No
+   * verdict; `reasons` says why; ask it again. */
+  not_answered?: NotAnswered | null;
   /** Why it is not ✓: the failed checks, then the unchecked ones. */
   reasons: string[];
   checks: ScoreCheck[];
   figures: [number, number];
   cites: [number, number];
   po_verdict: Verdict | null;
+  /** The checks of code's answer check that refused an attempt of it (TC.34a), beside the score's own. */
+  refused_by?: RefusalCheck[];
 };
-export type Tally = { passed: number; partial: number; failed: number; unscored: number; unchecked?: number };
+export type Tally = {
+  passed: number;
+  partial: number;
+  failed: number;
+  unscored: number;
+  unchecked?: number;
+  /** Turns that never got their chance, by why (ADR-096): out of the three verdicts. */
+  not_answered?: Partial<Record<NotAnswered, number>>;
+};
 export type SessionScore = {
   session_id: number;
   set_id: string;
@@ -157,6 +176,8 @@ export type SessionScore = {
 export type Count = [number, number];
 export type ChatMetrics = {
   answers: number;
+  /** René had his turn, of the questions asked (ADR-096): the rest were not answered. */
+  answered?: Count;
   tool_choice: Count;
   layers: Record<string, Count>;
   fallbacks: number;
@@ -197,7 +218,7 @@ export type LaunchBody = {
   label: string | null;
 };
 export type Launched = { sessions: Session[]; queued: number; skipped: string[] };
-export type Change = "gain" | "drop" | "same" | "new" | "gone" | "none";
+export type Change = "gain" | "drop" | "same" | "new" | "gone" | "unanswered" | "none";
 export type SlotChange = { before: AnswerScore | null; after: AnswerScore | null; change: Change; what: string[] };
 export type Comparison = {
   set_id: string;
@@ -240,6 +261,9 @@ export const benchApi = {
   score: (id: number) => request<SessionScore>(`${one(id)}/score`),
   /** One of René's threads as a question set (TC.31): code reads it, no model call. */
   fromThread: (threadId: string) => request<ThreadSetMade>("/console/bench/thread-sets", jsonBody("POST", { thread_id: threadId })),
+  /** One pass across sets, model against model (ADR-096): the latest golden pass, or the sessions given. */
+  results: (sessions: number[] | null) =>
+    request<Results>(`/console/bench/results${sessions?.length ? `?${new URLSearchParams({ sessions: sessions.join(",") })}` : ""}`),
   compare: (before: number, after: number) =>
     request<Comparison>(`/console/bench/compare?${new URLSearchParams({ before: String(before), after: String(after) })}`),
 };

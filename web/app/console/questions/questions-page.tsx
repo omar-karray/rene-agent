@@ -3,11 +3,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { OpenAt } from "@/lib/bench-results";
 import { BRAND } from "@/lib/brand";
 import { GeneratorHeader } from "../_components/generated";
 import { QueryError } from "../_components/status";
 import { questionSetsApi, type Imported, type ResolvedSet, type SetSettings, type ThreadSetMade } from "./api";
 import { GeneratorCard } from "./generator-card";
+import { BenchResults } from "./bench-results";
 import { ResolvedReport } from "./lead-sets";
 import { SetForm } from "./set-form";
 import { Workbench } from "./workbench";
@@ -21,6 +24,8 @@ import { Workbench } from "./workbench";
  * (`evals/assistant/sets/`); `make eval-assistant` launches one as a session of this workbench (TC.32). A set
  * generated or imported here lands in the workbench with a session opened, ready to launch, and the card folds; the
  * card opens by itself while there is no set. The lead's sets are resolved on today's state from here too (TC.32).
+ * Beside the workbench, « Results » (ADR-096): one bench pass across sets, model against model; a click there opens a
+ * session's Score here (the workbench stays mounted while Results is shown, so nothing in it is lost).
  */
 
 export function QuestionsPage() {
@@ -67,6 +72,16 @@ export function QuestionsPage() {
     if (result) setResolved(result);
     setPicked(open);
   };
+  // « Workbench | Results »; a click in Results opens its session scored, the workbench drawn anew on it.
+  const [tab, setTab] = useState<"workbench" | "results">("workbench");
+  const [openAt, setOpenAt] = useState<(OpenAt & { tick: number }) | null>(null);
+  const onOpen = (at: OpenAt) => {
+    setPicked(at.setId);
+    setOpenAt((last) => ({ ...at, tick: (last?.tick ?? 0) + 1 }));
+    setCardOpen(false);
+    setTab("workbench");
+  };
+  const opened = openAt && openAt.setId === setId ? openAt : null;
 
   const start = useMutation({
     mutationFn: (settings: SetSettings) => questionSetsApi.start(settings),
@@ -104,77 +119,89 @@ export function QuestionsPage() {
         <code className="font-mono text-xs">make eval-assistant SET=golden|questions|focus|writes|&lt;set&gt;</code>.
       </GeneratorHeader>
 
-      {sets.error && <QueryError error={sets.error} />}
-      {current.error && <QueryError error={current.error} />}
-      {sets.data ? (
-        <GeneratorCard
-          sets={sets.data}
-          setId={setId}
-          current={current.data ?? null}
-          onPick={setPicked}
-          open={open}
-          onToggle={() => setCardOpen(!open)}
-          onImported={onImported}
-          onThreadSet={onThreadSet}
-          onResolved={onResolved}
-        >
-          {options.data ? (
-            <SetForm
-              options={options.data}
-              job={job.data}
-              starting={start.isPending}
-              error={start.error?.message ?? null}
-              onStart={(settings) => start.mutate(settings)}
-            />
+      <Tabs value={tab} onValueChange={(v) => setTab(v === "results" ? "results" : "workbench")}>
+        <TabsList>
+          <TabsTrigger value="workbench">Workbench</TabsTrigger>
+          <TabsTrigger value="results">Results</TabsTrigger>
+        </TabsList>
+        <TabsContent value="results">
+          <BenchResults onOpen={onOpen} />
+        </TabsContent>
+        <TabsContent value="workbench" forceMount className="space-y-4 data-[state=inactive]:hidden">
+          {sets.error && <QueryError error={sets.error} />}
+          {current.error && <QueryError error={current.error} />}
+          {sets.data ? (
+            <GeneratorCard
+              sets={sets.data}
+              setId={setId}
+              current={current.data ?? null}
+              onPick={setPicked}
+              open={open}
+              onToggle={() => setCardOpen(!open)}
+              onImported={onImported}
+              onThreadSet={onThreadSet}
+              onResolved={onResolved}
+            >
+              {options.data ? (
+                <SetForm
+                  options={options.data}
+                  job={job.data}
+                  starting={start.isPending}
+                  error={start.error?.message ?? null}
+                  onStart={(settings) => start.mutate(settings)}
+                />
+              ) : (
+                <Skeleton className="h-64" />
+              )}
+            </GeneratorCard>
           ) : (
-            <Skeleton className="h-64" />
+            <Skeleton className="h-12" />
           )}
-        </GeneratorCard>
-      ) : (
-        <Skeleton className="h-12" />
-      )}
 
-      {imported && imported.set.set === setId && (
-        <p role="status" className="text-xs text-muted-foreground">
-          Imported as <code className="font-mono">{imported.set.set}</code>
-          {imported.imported_from.set && (
-            <>
-              {" "}
-              from <code className="font-mono">{imported.imported_from.set}</code>
-            </>
+          {imported && imported.set.set === setId && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Imported as <code className="font-mono">{imported.set.set}</code>
+              {imported.imported_from.set && (
+                <>
+                  {" "}
+                  from <code className="font-mono">{imported.imported_from.set}</code>
+                </>
+              )}
+              : {imported.set.questions} questions, expected facts as the file wrote them.
+              {imported.notes.map((note) => (
+                <span key={note} className="block text-warn">
+                  {note}
+                </span>
+              ))}
+            </p>
           )}
-          : {imported.set.questions} questions, expected facts as the file wrote them.
-          {imported.notes.map((note) => (
-            <span key={note} className="block text-warn">
-              {note}
-            </span>
-          ))}
-        </p>
-      )}
 
-      {resolved && <ResolvedReport resolved={resolved} onPick={setPicked} />}
+          {resolved && <ResolvedReport resolved={resolved} onPick={setPicked} />}
 
-      {threadSet && threadSet.set.set === setId && (
-        <p role="status" className="text-xs text-muted-foreground">
-          Taken from <code className="font-mono">{threadSet.source.thread_id}</code>: {threadSet.set.questions} messages,
-          René&apos;s answers kept as René A. Choose René B&apos;s model, then « Launch all ».
-          {threadSet.notes.map((note) => (
-            <span key={note} className="block text-warn">
-              {note}
-            </span>
-          ))}
-        </p>
-      )}
+          {threadSet && threadSet.set.set === setId && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Taken from <code className="font-mono">{threadSet.source.thread_id}</code>: {threadSet.set.questions} messages,
+              René&apos;s answers kept as René A. Choose René B&apos;s model, then « Launch all ».
+              {threadSet.notes.map((note) => (
+                <span key={note} className="block text-warn">
+                  {note}
+                </span>
+              ))}
+            </p>
+          )}
 
-      {setId && (
-        <Workbench
-          key={setId}
-          setId={setId}
-          fresh={fresh === setId}
-          writes={sets.data?.find((s) => s.set === setId)?.writes ?? 0}
-          lineage={Boolean(sets.data?.find((s) => s.set === setId)?.source)}
-        />
-      )}
+          {setId && (
+            <Workbench
+              key={`${setId}-${opened?.tick ?? 0}`}
+              setId={setId}
+              fresh={fresh === setId}
+              writes={sets.data?.find((s) => s.set === setId)?.writes ?? 0}
+              lineage={Boolean(sets.data?.find((s) => s.set === setId)?.source)}
+              open={opened && { session: opened.session, question: opened.question }}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

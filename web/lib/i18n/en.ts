@@ -2,6 +2,7 @@
 import { BRAND } from "../brand";
 import type { FeedbackKind, Severity, UnrankedReason } from "../product";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
+import type { MoveWords } from "../plan";
 import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
 
@@ -149,6 +150,12 @@ export const en = {
   },
   common: {
     loading: "Loading…",
+    panes: {
+      collapse: (pane: string) => `Collapse “${pane}”`,
+      expand: (pane: string) => `Expand “${pane}”`,
+      resize: "Column width",
+      resizeHint: "Drag to set the width, double-click to restore the default split (arrow keys from the keyboard).",
+    },
     retry: "Retry",
     technicalDetail: "Technical detail:",
     channels: { email: "Email", intake: "Intake ticket", comment: "Plane comment", inapp: "In-app" },
@@ -549,6 +556,16 @@ export const en = {
       `Horizon: ${plural(sprints, "sprint", "sprints")} · ${total} points · ${reserve} reserved for bugs · ${features} for features`,
     horizonTrial: "Trial horizon, nothing is saved: the horizon is set in the strategy.",
     nextSprint: (points: string) => `Next sprint: ${points} points`,
+    explain: {
+      label: "Plan settings",
+      lensNone: "None: each account that voices the need counts 1 in Reach.",
+      lens: "Weights Reach by customer segment. Impact, Confidence and Effort do not move.",
+      horizon: (sprints: number, sprint: string, total: string) =>
+        `How many sprints the plan covers: ${plural(sprints, "sprint", "sprints")} of ${sprint} points, ${total} in all. What does not fit reads « Not this horizon ».`,
+      lineLabel: "Next-sprint line",
+      line: (sprint: string, reserve: string, points: string) =>
+        `What fits one sprint from the top of the plan: ${sprint} points a sprint, ${reserve} kept for bugs, ${points} left.`,
+    },
     capacity: {
       label: "Horizon capacity",
       segments: { must: "Must", should: "Should", could: "Could", free: "Free", reserve: "Bug reserve" },
@@ -557,12 +574,16 @@ export const en = {
       committed: (committed: string, features: string) => `${committed} points committed of ${features} for features`,
     },
     tabs: { label: "Plan view", plan: "Plan", valueEffort: "Value / effort" },
+    lanes: "Plan lanes",
     features: "Features",
+    featureCount: (n: number) => plural(n, "feature", "features"),
     featuresHint:
       "In plan order: MoSCoW first, RICE inside each category. The RICE rank stays as a column. Requests pinned to the next sprint come first.",
     bugs: "Bugs",
     bugsHint: "Sorted by severity, inside the reserve. A bug is never ranked with the features.",
     bugsNow: (n: number) => `${plural(n, "S1 bug", "S1 bugs")} to fix now`,
+    bugsNowShort: (n: number) => `${n} S1`,
+    bugCount: (n: number) => plural(n, "bug", "bugs"),
     bugsEmpty: "No bug in triage.",
     bugFacts: {
       blocking: "blocking",
@@ -688,8 +709,35 @@ export const en = {
       lost: "The live view of this run is no longer available. Reload the plan in a few minutes.",
     },
     whatIf: {
-      title: "Simulation",
-      hint: "Nothing is saved: the plan shows where the requests would go. « Apply » saves your corrections, each one undoable in its request's history.",
+      banner: "Simulation: nothing is saved",
+      hint: "The plan shows where the requests would go. « Apply » saves your corrections, each one undoable in its request's history.",
+      fromChat: `Opened from the conversation with ${BRAND.name}.`,
+      tried: "What you are trying",
+      trialHorizon: (n: number) => `Trial horizon: ${plural(n, "sprint", "sprints")}`,
+      effects: "What it changes",
+      said: ({ before, after, beforeCategory, afterCategory, crossed }: MoveWords) => {
+        const categories = beforeCategory !== afterCategory ? ` (${beforeCategory ?? "—"} → ${afterCategory ?? "—"})` : "";
+        const place =
+          before === null
+            ? `enters the plan at no. ${after}`
+            : after === null
+              ? "leaves the plan"
+              : before !== after
+                ? `moves from ${before} to ${after}${categories}`
+                : `goes from ${beforeCategory} to ${afterCategory}`;
+        const line =
+          crossed === "into_next_sprint"
+            ? " and enters the next sprint"
+            : crossed === "out_of_next_sprint"
+              ? " and leaves the next sprint"
+              : "";
+        return place + line;
+      },
+      details: "Move by move",
+      askRene: `Ask ${BRAND.name}`,
+      askReneHint: `Puts this simulation in the conversation, for you to send: to discuss it, or to have ${BRAND.name} turn it into a priority proposal.`,
+      askMessage: (tried: string[], effects: string[], cutLine: string) =>
+        `I am simulating on the plan (nothing is saved): ${tried.join("; ")}. Computed result: ${effects.length > 0 ? effects.join("; ") : "no request changes place"}. ${cutLine} What do you think? If it is a good idea, propose these priorities to me.`,
       simulate: "Simulate",
       simulateHint: "Try another value: the plan shows the moves, without saving anything.",
       impact: "Impact",
@@ -698,7 +746,6 @@ export const en = {
       current: "current value",
       remove: (key: string) => `Remove ${key} from the simulation`,
       field: (label: string, before: string, after: string) => `${label}: ${before} → ${after}`,
-      moves: "Moves",
       noMoves: "This change moves no request.",
       cutLine: (before: number, after: number) =>
         before === after
@@ -711,7 +758,7 @@ export const en = {
       apply: "Apply",
       applying: "Saving…",
       horizonOnly: "The trial horizon is not saved: it is set in the strategy.",
-      discard: "Discard the simulation",
+      discard: "Discard",
       loading: "Computing the moves…",
       tooMany: (max: number) => `At most ${max} requests at a time: remove one to try another.`,
       refused: (key: string) => `${key}: this correction no longer applies, reload the plan.`,
@@ -1231,6 +1278,8 @@ export const en = {
     moves: {
       label: "Effect on the ranking",
       simulation: "Simulation: nothing changed in the ranking.",
+      showOnPlan: "See on the plan",
+      showOnPlanHint: "Opens this simulation in Prioritization: nothing is saved.",
       proposed: "If you apply the proposal:",
       none: "No request changes place.",
       cutLine: (before: number, after: number) => (before === after ? `Cut line: ${before}` : `Cut line: ${before} → ${after}`),
@@ -1542,6 +1591,7 @@ export const en = {
         place: "Placement",
         reanalyse: "New reading",
         reprioritize: "Priority",
+        create: "New request",
       },
       undid: (id: number) => `undoes change #${id}`,
       undoneBy: (id: number) => `undone (#${id})`,
@@ -1565,6 +1615,7 @@ export const en = {
         place: "Placement proposal",
         reanalyse: "Re-reading proposal",
         reprioritize: "Priority proposal",
+        create: "New request proposal",
       },
       priority: "Priority",
       appliedChange: "Applied.",
@@ -1592,6 +1643,10 @@ export const en = {
       loading: "Loading the proposal…",
       notFound: "This proposal cannot be found.",
       conflict: "This proposal can no longer be decided from here.",
+      newTitle: "Title",
+      newDescription: "Description",
+      newNeeds: (n: number) => (n === 1 ? "The need it will hold" : `The ${n} needs it will hold`),
+      recovered: "Completed by code: the model failed to answer twice.",
     },
     edit: {
       menu: "Edit",
@@ -1640,6 +1695,7 @@ export const en = {
         has_po_priority: "You set this request's priority: it cannot disappear.",
         is_bug: "This is a bug: its place comes from its severity, not from a priority.",
         same_priority: "This is already this request's priority.",
+        not_open: "One of its needs was placed or set aside meanwhile.",
       },
       conflict: "The analysis changed between the preview and the confirmation: nothing was applied.",
       kept: "Kept by « Reset analysis », unless the reset forgets your decisions.",
@@ -1653,6 +1709,7 @@ export const en = {
         `${request} is not a request: ${plural(needs, "need set aside", "needs set aside")}`,
       place: (need: string, from: string | null, to: string) =>
         from ? `The need of ${need} moves from ${from} to ${to}` : `The need of ${need} joins ${to}`,
+      create: (request: string, needs: number) => `${request} created: ${plural(needs, "need placed", "needs placed")}`,
     },
     needs: {
       title: (n: number) => (n === 1 ? "Its need" : `Its ${n} needs`),
@@ -1741,12 +1798,58 @@ export const en = {
       story: (id: number) => `story ${formatKey("story", id)}`,
     },
     workspace: {
-      collapse: (pane: string) => `Collapse “${pane}”`,
-      expand: (pane: string) => `Expand “${pane}”`,
-      resize: "Column width",
-      resizeHint: "Drag to set the width, double-click to restore the default split (arrow keys from the keyboard).",
       linked: (n: number) => plural(n, "linked item", "linked items"),
       columns: { ticket: "Item", title: "Title", feedback: "Feedback" },
+    },
+    guided: {
+      open: `Analyse with ${BRAND.name}`,
+      openHint: `${BRAND.name} reads the unread feedback one by one and proposes where each need goes.`,
+      title: `Analyse with ${BRAND.name}`,
+      close: "Close the panel",
+      closeHint: "The session stays where it is: open the panel again to resume it.",
+      intro: `${BRAND.name} reads the unread feedback one by one, then proposes where each of its needs goes: into an existing request, or into a new request it writes. Each proposal waits for your decision; nothing changes without you.`,
+      unread: (n: number) => (n === 0 ? "All the feedback is read." : `${plural(n, "feedback", "feedback")} not read yet.`),
+      start: "Start",
+      restart: "Analyse the new feedback",
+      loading: "Loading the session…",
+      working: `${BRAND.name} is reading the feedback and preparing its proposal…`,
+      workingNote: "Reading, needs, then placing: a few model calls.",
+      progress: (taken: number, total: number) => `Feedback ${taken} of ${total}`,
+      progressLabel: "Queue progress",
+      current: "Current feedback",
+      step: (step: number, steps: number) => `Proposal ${step} of ${steps}`,
+      skip: "Skip this feedback",
+      skipHint: "Ignores this proposal and the next ones of this feedback: its needs stay open.",
+      stop: "Stop",
+      stopHint: "The session stops here, the proposal stays waiting: « Resume » comes back to it.",
+      stopAfter: "Stop after this feedback",
+      stopping: "The session will stop after this feedback.",
+      resume: "Resume",
+      paused: {
+        po: "Session stopped. « Resume » comes back where you were.",
+        provider: "The model server stopped answering. « Resume » reads the same feedback again once it answers.",
+        quiet: `${BRAND.name} passed over a few feedback with nothing to propose. « Resume » goes on with the queue.`,
+      },
+      done: "The queue is done: every feedback was read.",
+      busy: "An analysis is already running: wait for it to finish.",
+      tally: {
+        applied: (n: number) => `${n} applied`,
+        edited: (n: number) => `${n} edited`,
+        rejected: (n: number) => `${n} ignored`,
+        skipped: (n: number) => `${n} skipped`,
+        stale: (n: number) => `${n} stale`,
+      },
+      tallyLabel: "Your decisions",
+      seen: "Feedback seen",
+      proposals: (n: number) => (n === 0 ? "no proposal" : plural(n, "proposal", "proposals")),
+      notes: {
+        read_failed: "Reading invalid twice: this feedback stays unread.",
+        nothing_to_place: "Nothing to place: this feedback asks for nothing.",
+        flagged: `Flagged feedback (suspicious instruction): ${BRAND.name} writes nothing from its words.`,
+        flagged_only: "Its needs join no existing request: they stay open.",
+        recovered: "A request completed by code: the model failed to answer twice.",
+      },
+      left: (n: number) => `${n} feedback left`,
     },
   },
 } satisfies Dictionary;

@@ -442,6 +442,8 @@ export function changeLine(operation: ChangeOperation, detail: ChangeDetail, t: 
       return subject ? d.delete(subject, detail.needs ?? 0) : null;
     case "place":
       return detail.need && destination ? d.place(detail.need.feedback_key, source, destination) : null;
+    case "create":
+      return subject ? d.create(subject, detail.needs ?? 0) : null;
     default:
       return null;
   }

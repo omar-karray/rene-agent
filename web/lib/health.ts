@@ -87,8 +87,11 @@ export type ProviderHealth = {
   label?: string;
   /** The default model, the one `status` checks as served. */
   model: string;
-  /** The models that may be chosen (TC.14: `MISTRAL_MODELS`; the self-hosted server: its one). Absent from an older API. */
+  /** The product's models, those René's chat may choose (TC.14: `MISTRAL_MODELS`; the self-hosted server: its one).
+   * Absent from an older API. */
   models?: string[];
+  /** The lab's extra models (TC.30: `MISTRAL_LAB_MODELS`), for the question workbench only. Absent from an older API. */
+  lab_models?: string[];
   latency_ms: number | null;
   detail: string;
   /** Refused by the app whatever its health: the cloud provider until PII masking exists (TT.1). */

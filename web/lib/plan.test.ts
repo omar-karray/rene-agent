@@ -6,6 +6,7 @@ import {
   capacityBar,
   changeInputs,
   cutLineAfter,
+  draftsOf,
   featureSections,
   hasOverride,
   moveKind,
@@ -203,4 +204,24 @@ test("runReport reads the counts defensively", () => {
     failed: 2,
     stopped: "budget",
   });
+});
+
+test("draftsOf turns a what-if into the screen's drafts: only the fields it sets, the pin left out", () => {
+  const drafts = draftsOf({
+    lens: "croissance_enterprise",
+    horizon_sprints: 2,
+    changes: [
+      { request_id: 7, impact_level: "massive", effort_points: null, moscow: null, sprint: null },
+      { request_id: 9, effort_points: 3, moscow: "must" },
+      { request_id: 4, sprint: "in" }, // the screen's simulation has no pin field: nothing left to try
+    ],
+  });
+  assert.deepEqual(
+    [...drafts],
+    [
+      [7, { impact_level: "massive" }],
+      [9, { effort_points: 3, moscow: "must" }],
+    ],
+  );
+  assert.equal(draftsOf({}).size, 0);
 });

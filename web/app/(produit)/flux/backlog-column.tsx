@@ -118,7 +118,7 @@ export function BacklogColumn({ id, activeId, highlighted, scroll, onSelect, col
       collapsible={collapsible}
       collapsed={collapsed}
       onToggle={onToggle}
-      labels={t.flux.workspace}
+      labels={t.common.panes}
       shortcut="]"
     >
       {backlog.isPending ? (

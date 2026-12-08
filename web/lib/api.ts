@@ -12,6 +12,7 @@ import type {
   ProposalView,
   TargetType,
 } from "./changes";
+import type { GuidedAction, GuidedView } from "./guided";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
 import type {
@@ -185,4 +186,23 @@ export const api = {
   /** The PO's decision on it; `title` with `edit` only. A second decision answers the first. */
   decideProposal: (id: number, action: DecisionAction, title?: string) =>
     request<ProposalView>(`/proposals/${id}/decision`, jsonBody("POST", title === undefined ? { action } : { action, title })),
+
+  /** « Analyser avec René » (P7): the session as the Flux panel shows it; no model call. */
+  guided: () => request<GuidedView>("/analysis/guided"),
+  /**
+   * A new session over the unread feedback, run to its first proposal (synchronous: a few model calls); a session that
+   * waits is answered as it is. 409 while another analysis runs or a step is running.
+   */
+  startGuided: () => request<GuidedView>("/analysis/guided/start", { method: "POST" }),
+  /**
+   * The PO's answer to the proposal on screen (`title` with `edit` only), then on to the next. An answer to another
+   * proposal moves nothing. 422: the title is refused; 409: a step is running.
+   */
+  decideGuided: (proposalId: number, action: GuidedAction, title?: string) =>
+    request<GuidedView>(
+      "/analysis/guided/decision",
+      jsonBody("POST", title === undefined ? { proposal_id: proposalId, action } : { proposal_id: proposalId, action, title }),
+    ),
+  /** « Reprendre »: a paused session goes on where it stopped. */
+  resumeGuided: () => request<GuidedView>("/analysis/guided/resume", { method: "POST" }),
 };

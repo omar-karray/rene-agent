@@ -259,7 +259,7 @@ export type SourceView = {
   versions: { set: string; version: number; created_at: string; questions: number }[];
 };
 
-/** `POST /resolve`'s answer, per source: the new version, and what this state could not resolve. */
+/** `POST /resolve`'s answer, per source: the new version (or the latest, `unchanged`), and what this state could not resolve. */
 export type ResolvedSet = {
   set: SetSummary;
   source: string;
@@ -267,6 +267,8 @@ export type ResolvedSet = {
   supersedes: string | null;
   dropped: Dropped[];
   shortfall: Shortfall[];
+  /** The latest version already held this resolution: nothing was written, `set` is that version. */
+  unchanged: boolean;
 };
 
 /** A copy's question rewritten: its words (literal from now on) and, when given, its expected facts. */

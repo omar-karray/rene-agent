@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Pencil, Undo2, X } from "lucide-react";
 import { useT } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import type { PreviewView } from "@/lib/assistant";
 import {
   MAX_TITLE,
   cleanTitle,
+  createAnnex,
   invalidateAfterWrite,
   titleProblem,
   useHistory,
@@ -21,7 +23,8 @@ import {
   type ProposalView,
 } from "@/lib/changes";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { AiText } from "../ai";
+import { parseKey } from "@/lib/keys";
+import { AiBlock, AiChip, AiText } from "../ai";
 import { changeLine } from "../analysis-edit";
 import { ErrorNote } from "../error-note";
 import { PANEL_TRIGGER } from "../feedback-sheet";
@@ -29,14 +32,25 @@ import { MovesList } from "./moves-list";
 import { useOpenRef } from "./refs";
 
 /**
- * A change René proposed in the chat (ADR-063, René v2.3): one card for every operation (rename, merge, move,
- * « Pas une demande », priority). It shows the diff, then Appliquer / Ignorer, and Modifier for a rename only (the PO
- * writes her own title; the other operations have nothing to edit). The decision goes to
- * `POST /proposals/{id}/decision`, the only way to resume the proposal's graph: the model never applies anything.
- * René's proposed title is his text (violet); the diff of the other operations is code's (keys, titles as shown, the
- * needs it moves), and so are a priority proposal's moves (`preview`, computed when it was proposed): neutral ink.
+ * A change René proposed (ADR-063, René v2.3, P7): one card for every operation (rename, merge, move, « Pas une
+ * demande », priority, a new request). It shows the diff, then Appliquer / Ignorer, and Modifier where there is a title
+ * to write (a rename, a new request: the PO writes her own; the other operations have nothing to edit). In the chat the
+ * decision goes to `POST /proposals/{id}/decision`, the only way to resume the proposal's graph; in the guided analysis
+ * (`onDecide`) to the session, which applies it and moves on: the model never applies anything. René's words are
+ * violet (a proposed title, a new request's description and needs, with who wrote them); the diff of the other
+ * operations is code's (keys, titles as shown, the needs it moves), and so are a priority proposal's moves (`preview`,
+ * computed when it was proposed): neutral ink.
  */
-export function ProposalCard({ proposalId, preview }: { proposalId: number; preview?: PreviewView }) {
+export function ProposalCard({
+  proposalId,
+  preview,
+  onDecide,
+}: {
+  proposalId: number;
+  preview?: PreviewView;
+  /** Where the decision goes instead of the proposal's own route (the guided analysis, P7). */
+  onDecide?: (action: DecisionAction, title?: string) => Promise<unknown>;
+}) {
   const t = useT();
   const p = t.changes.proposal;
   const queryClient = useQueryClient();
@@ -44,11 +58,15 @@ export function ProposalCard({ proposalId, preview }: { proposalId: number; prev
   const proposal = useProposal(proposalId);
   const [editing, setEditing] = useState(false);
   const decide = useMutation({
-    mutationFn: ({ action, title }: { action: DecisionAction; title?: string }) =>
-      api.decideProposal(proposalId, action, title),
-    onSuccess: (view: ProposalView) => {
-      queryClient.setQueryData(["proposal", proposalId], view);
+    mutationFn: async ({ action, title }: { action: DecisionAction; title?: string }) => {
+      if (!onDecide) return api.decideProposal(proposalId, action, title);
+      await onDecide(action, title); // the session refreshes what its decision touched
+      return null;
+    },
+    onSuccess: (view: ProposalView | null) => {
       setEditing(false);
+      if (view === null) return;
+      queryClient.setQueryData(["proposal", proposalId], view);
       // Applied: every screen that shows the touched objects goes stale (the page behind the chat shows the change).
       if (view.status === "applied") void invalidateAfterWrite(queryClient, view.operation);
     },
@@ -60,6 +78,9 @@ export function ProposalCard({ proposalId, preview }: { proposalId: number; prev
   const { target } = view;
   const waiting = view.status === "waiting";
   const rename = view.operation === "rename";
+  const editable = rename || view.operation === "create";
+  // A new request exists once applied: until then its key names nothing to open.
+  const exists = view.operation !== "create" || view.status === "applied";
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
@@ -67,16 +88,22 @@ export function ProposalCard({ proposalId, preview }: { proposalId: number; prev
         <h3 className="flex flex-wrap items-center gap-2 font-semibold">
           {p.titles[view.operation]}
           {/* The target opens in the side panel, beside René's window (TU.9): the page stays where it is. */}
-          <button
-            type="button"
-            onClick={() => openRef({ type: target.type, id: target.id })}
-            aria-label={p.open(target.key)}
-            aria-haspopup="dialog"
-            {...{ [PANEL_TRIGGER]: "" }}
-            className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {p.types[target.type]} {target.key}
-          </button>
+          {exists ? (
+            <button
+              type="button"
+              onClick={() => openRef({ type: target.type, id: target.id })}
+              aria-label={p.open(target.key)}
+              aria-haspopup="dialog"
+              {...{ [PANEL_TRIGGER]: "" }}
+              className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {p.types[target.type]} {target.key}
+            </button>
+          ) : (
+            <span className="font-mono text-xs font-medium text-muted-foreground">
+              {p.types[target.type]} {target.key}
+            </span>
+          )}
         </h3>
         <Badge variant={waiting ? "secondary" : "outline"}>{p.statuses[view.status]}</Badge>
       </header>
@@ -91,7 +118,7 @@ export function ProposalCard({ proposalId, preview }: { proposalId: number; prev
               <Check aria-hidden />
               {decide.isPending && decide.variables.action === "apply" ? p.applying : p.apply}
             </Button>
-            {rename && (
+            {editable && (
               <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => setEditing(true)}>
                 <Pencil aria-hidden />
                 {p.edit}
@@ -104,7 +131,7 @@ export function ProposalCard({ proposalId, preview }: { proposalId: number; prev
           </footer>
         </>
       )}
-      {waiting && editing && rename && (
+      {waiting && editing && editable && (
         <EditForm
           view={view}
           pending={decide.isPending}
@@ -141,6 +168,7 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
       </dl>
     );
   }
+  if (view.operation === "create") return <CreateDiff view={view} t={t} />;
   if (view.operation === "reprioritize") {
     return (
       <div className="flex flex-col gap-2">
@@ -162,6 +190,63 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
   );
 }
 
+/**
+ * A new request René wrote (P7): its title, its description and the needs it would hold, all his words (violet), with
+ * who wrote them (the chip: the step's run, provider and model). The needs' feedback keys open in the side panel.
+ */
+function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
+  const p = t.changes.proposal;
+  const annex = createAnnex(view);
+  const openRef = useOpenRef();
+  return (
+    <div className="flex flex-col gap-2.5" lang="fr">
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5">
+        <dt className="text-xs text-muted-foreground">{p.newTitle}</dt>
+        <dd className="flex flex-wrap items-center gap-2">
+          <AiText lang="fr" className="font-medium">
+            {view.detail.subject?.title}
+          </AiText>
+          {annex && <AiChip by={annex.generated_by} showRun />}
+        </dd>
+        {annex?.description && (
+          <>
+            <dt className="text-xs text-muted-foreground">{p.newDescription}</dt>
+            <dd>
+              <AiBlock className="text-sm">{annex.description}</AiBlock>
+            </dd>
+          </>
+        )}
+      </dl>
+      {annex && annex.needs.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h4 className="text-xs text-muted-foreground">{p.newNeeds(annex.needs.length)}</h4>
+          <ul className="flex flex-col gap-1">
+            {annex.needs.map((need) => (
+              <li key={need.id} className="flex items-baseline gap-2 text-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const key = parseKey(need.feedback_key);
+                    if (key) openRef(key);
+                  }}
+                  aria-label={p.open(need.feedback_key)}
+                  aria-haspopup="dialog"
+                  {...{ [PANEL_TRIGGER]: "" }}
+                  className="shrink-0 rounded outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <ObjectKey type="feedback" label={need.feedback_key} className="text-xs" />
+                </button>
+                <AiText lang="fr">{need.statement}</AiText>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {annex?.recovered && <p className="text-xs text-muted-foreground">{p.recovered}</p>}
+    </div>
+  );
+}
+
 function EditForm({
   view,
   pending,
@@ -175,9 +260,11 @@ function EditForm({
 }) {
   const t = useT();
   const p = t.changes.proposal;
-  const [text, setText] = useState(view.after);
-  // Checked against the title the card shows as « before », as the API checks it.
-  const problem = titleProblem(text, view.target.type, view.before);
+  // A rename: René's title, checked against the one shown before it; a new request: René's title, checked against
+  // itself (the PO's own must differ). As the API checks them.
+  const proposed = view.operation === "create" ? (view.detail.subject?.title ?? "") : view.after;
+  const [text, setText] = useState(proposed);
+  const problem = titleProblem(text, view.target.type, view.operation === "create" ? proposed : view.before);
   const note =
     problem === "too_long"
       ? t.changes.problems.too_long(MAX_TITLE[view.target.type])

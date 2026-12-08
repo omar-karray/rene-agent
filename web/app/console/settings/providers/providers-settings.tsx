@@ -73,9 +73,14 @@ function ProviderCard({ provider: p }: { provider: ProviderView }) {
         <Fact term="Default model" mono>
           {p.model || "not set"}
         </Fact>
-        <Fact term="Allowed models" mono>
+        <Fact term="Product models" mono>
           {p.models.join(", ") || "none"}
         </Fact>
+        {p.lab_models.length > 0 && (
+          <Fact term="Lab models" mono>
+            {p.lab_models.join(", ")}
+          </Fact>
+        )}
         <Fact term="Concurrency">{p.concurrency} at a time</Fact>
         <Fact term="PII masking">{p.masked ? "every call (rule 12)" : "not needed: the text stays on our server"}</Fact>
       </dl>
@@ -159,6 +164,7 @@ function CheckResult({ result: r }: { result: ProviderCheck }) {
             <li key={m.model} className="flex flex-wrap gap-x-2">
               <span className="font-mono">{m.model}</span>
               {m.default && <span className="text-muted-foreground">default</span>}
+              {m.lab && <span className="text-muted-foreground">lab only</span>}
               <span className={m.served ? "text-ok" : "text-bad"}>{m.served ? "served" : "not served"}</span>
             </li>
           ))}

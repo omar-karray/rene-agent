@@ -1,7 +1,10 @@
 "use client";
 
 import { Fragment } from "react";
+import { Bug, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Pane } from "@/components/workspace/pane";
+import type { PaneFold } from "@/components/workspace/two-panes";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatDate, formatNumber, type Locale } from "@/lib/i18n/locale";
 import { featureSections, pinOf, type BugItem, type FeatureItem, type MoveView, type PlanNotRanked, type PlanView } from "@/lib/plan";
@@ -22,17 +25,60 @@ import { PinMarker, PinnedOverCapacity } from "../_components/plan-pin";
 import { IsolatedTag, TITLE_LINK } from "../_components/request-tags";
 import { SignalBadge } from "../_components/status";
 import { Num, SectionLabel } from "../_components/text";
+import { BUGS_PANE_ID, PLAN_PANE_ID } from "./workspace";
 
 const COLUMNS = 10; // the features table's columns, for the section and cut-line rows
 
 /**
- * « Fonctionnalités » (review §7.5 point 2): the plan in plan order, cut into its MoSCoW categories (Won't reads « Pas
- * cet horizon »), the RICE rank as a column, the next-sprint line drawn after the `cut_line`-th row. The PO's pinned
- * rows carry a pin (her pinned-in ones open the plan, ADR-092), and the lane says when they exceed the sprint's points.
- * A what-if's moves show as ghost arrows on the rows they move (« irait en n° 2 »): nothing is saved. Every number is
- * the API's.
+ * « Fonctionnalités » (review §7.5 point 2), the workspace's left pane (TU.12): the plan in plan order, cut into its
+ * MoSCoW categories (Won't reads « Pas cet horizon »), the RICE rank as a column, the next-sprint line drawn after the
+ * `cut_line`-th row; under it, the requests not ranked and why. The PO's pinned rows carry a pin (her pinned-in ones
+ * open the plan, ADR-092), and the pane says when they exceed the sprint's points. A what-if's moves show as ghost
+ * arrows on the rows they move (« irait en n° 2 »): nothing is saved. Every number is the API's.
  */
-export function FeatureLane({
+export function PlanPane({
+  plan,
+  moves,
+  fold,
+  locale,
+  t,
+}: {
+  plan: PlanView;
+  moves: ReadonlyMap<number, MoveView>;
+  fold: PaneFold;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  return (
+    <Pane
+      id={PLAN_PANE_ID}
+      label={t.plan.features}
+      title={t.plan.features}
+      icon={ListOrdered}
+      side="left"
+      count={plan.features.length}
+      countLabel={t.plan.featureCount(plan.features.length)}
+      toolbar={
+        <div className="flex flex-col gap-1 px-4 pb-3">
+          <p className="text-xs text-muted-foreground">{t.plan.featuresHint}</p>
+          <PinnedOverCapacity view={plan} locale={locale} t={t} />
+        </div>
+      }
+      labels={t.common.panes}
+      shortcut="["
+      {...fold}
+    >
+      {plan.features.length === 0 ? (
+        <p className="border-t p-5 text-sm text-muted-foreground">{t.plan.empty}</p>
+      ) : (
+        <FeatureTable plan={plan} moves={moves} locale={locale} t={t} />
+      )}
+      <NotRankedList items={plan.unscored} t={t} />
+    </Pane>
+  );
+}
+
+function FeatureTable({
   plan,
   moves,
   locale,
@@ -48,84 +94,74 @@ export function FeatureLane({
   const budgets = new Map(plan.capacity.budgets.map((b) => [b.category, b]));
   const sheet = useFeedbackSheet();
   const indexOf = new Map(plan.features.map((f, i) => [f.request_id, i])); // plan order, for the cut line
-  if (plan.features.length === 0) {
-    return <p className="rounded-xl border border-dashed bg-background p-5 text-sm text-muted-foreground">{t.plan.empty}</p>;
-  }
   return (
-    <section aria-labelledby="plan-features" className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-col gap-0.5">
-        <SectionLabel id="plan-features">{t.plan.features}</SectionLabel>
-        <p className="text-xs text-muted-foreground">{t.plan.featuresHint}</p>
-        <PinnedOverCapacity view={plan} locale={locale} t={t} />
-      </div>
-      <div className="overflow-x-auto rounded-xl border bg-background">
-        <table className="w-full text-sm">
-          <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-3 py-2 text-right font-medium">{c.position}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{c.title}</th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">{c.riceRank}</th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">{c.rice}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{c.reach}</th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                <AiText>{c.impact}</AiText>
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">{c.confidence}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{c.effort}</th>
-              <th scope="col" className="px-3 py-2 font-medium">{c.movement}</th>
-              <th scope="col" className="px-3 py-2">
-                <span className="sr-only">{t.plan.why}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {featureSections(plan.features).map((section) => {
-              const budget = budgets.get(section.category);
-              return (
-                <Fragment key={`${section.category}-${section.items[0].request_id}`}>
-                  <tr className="border-y bg-muted/20">
-                    <th scope="colgroup" colSpan={COLUMNS} className="px-3 py-1.5 text-left text-xs font-medium">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <CategoryBadge category={section.category} t={t} />
-                        {budget ? (
-                          <Num className="font-normal text-muted-foreground">{t.plan.categoryPoints(n(budget.points))}</Num>
-                        ) : section.category === "wont" ? (
-                          <span className="font-normal text-muted-foreground">{t.plan.wontHint}</span>
-                        ) : null}
-                      </span>
-                    </th>
-                  </tr>
-                  {section.items.map((item) => {
-                    const index = indexOf.get(item.request_id) ?? -1;
-                    return (
-                      <Fragment key={item.request_id}>
-                        <FeatureRow
-                          item={item}
-                          move={moves.get(item.request_id)}
-                          onWhy={() => sheet?.open({ kind: "request", id: item.request_id, focus: "why" })}
-                          locale={locale}
-                          t={t}
-                        />
-                        {index === plan.cut_line - 1 && index < plan.features.length - 1 && (
-                          <tr aria-hidden>
-                            <td colSpan={COLUMNS} className="relative h-6 px-3">
-                              <span className="absolute inset-x-3 top-1/2 border-t-2 border-dashed border-info" />
-                              <span className="relative ml-6 bg-background px-2 text-xs text-info">
-                                <Num>{t.plan.cutLine(n(plan.horizon.next_sprint_points))}</Num>
-                              </span>
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <div className="overflow-x-auto border-t">
+      <table className="w-full text-sm">
+        <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+          <tr>
+            <th scope="col" className="px-3 py-2 text-right font-medium">{c.position}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{c.title}</th>
+            <th scope="col" className="px-3 py-2 text-right font-medium">{c.riceRank}</th>
+            <th scope="col" className="px-3 py-2 text-right font-medium">{c.rice}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{c.reach}</th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              <AiText>{c.impact}</AiText>
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">{c.confidence}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{c.effort}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{c.movement}</th>
+            <th scope="col" className="px-3 py-2">
+              <span className="sr-only">{t.plan.why}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {featureSections(plan.features).map((section) => {
+            const budget = budgets.get(section.category);
+            return (
+              <Fragment key={`${section.category}-${section.items[0].request_id}`}>
+                <tr className="border-y bg-muted/20">
+                  <th scope="colgroup" colSpan={COLUMNS} className="px-3 py-1.5 text-left text-xs font-medium">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <CategoryBadge category={section.category} t={t} />
+                      {budget ? (
+                        <Num className="font-normal text-muted-foreground">{t.plan.categoryPoints(n(budget.points))}</Num>
+                      ) : section.category === "wont" ? (
+                        <span className="font-normal text-muted-foreground">{t.plan.wontHint}</span>
+                      ) : null}
+                    </span>
+                  </th>
+                </tr>
+                {section.items.map((item) => {
+                  const index = indexOf.get(item.request_id) ?? -1;
+                  return (
+                    <Fragment key={item.request_id}>
+                      <FeatureRow
+                        item={item}
+                        move={moves.get(item.request_id)}
+                        onWhy={() => sheet?.open({ kind: "request", id: item.request_id, focus: "why" })}
+                        locale={locale}
+                        t={t}
+                      />
+                      {index === plan.cut_line - 1 && index < plan.features.length - 1 && (
+                        <tr aria-hidden>
+                          <td colSpan={COLUMNS} className="relative h-6 px-3">
+                            <span className="absolute inset-x-3 top-1/2 border-t-2 border-dashed border-info" />
+                            <span className="relative ml-6 bg-background px-2 text-xs text-info">
+                              <Num>{t.plan.cutLine(n(plan.horizon.next_sprint_points))}</Num>
+                            </span>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -231,25 +267,37 @@ function FeatureRow({
   );
 }
 
-/** « Bugs » by severity, inside the reserve, S1 first with its banner (review §7.5 point 2). */
-export function BugLane({ bugs, locale, t }: { bugs: BugItem[]; locale: Locale; t: Dictionary }) {
+/**
+ * « Bugs », the workspace's right pane (TU.12): by severity, inside the reserve, S1 first with its banner (review §7.5
+ * point 2). Folded, its rail still says how many S1 wait.
+ */
+export function BugPane({ bugs, fold, locale, t }: { bugs: BugItem[]; fold: PaneFold; locale: Locale; t: Dictionary }) {
   const now = bugs.filter((b) => b.now).length;
   const f = t.plan.bugFacts;
   return (
-    <section aria-labelledby="plan-bugs" className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-col gap-0.5">
-        <SectionLabel id="plan-bugs">{t.plan.bugs}</SectionLabel>
-        <p className="text-xs text-muted-foreground">{t.plan.bugsHint}</p>
-      </div>
+    <Pane
+      id={BUGS_PANE_ID}
+      label={t.plan.bugs}
+      title={t.plan.bugs}
+      icon={Bug}
+      side="right"
+      count={bugs.length}
+      countLabel={t.plan.bugCount(bugs.length)}
+      railNote={now > 0 ? t.plan.bugsNowShort(now) : null}
+      toolbar={<p className="px-4 pb-3 text-xs text-muted-foreground">{t.plan.bugsHint}</p>}
+      labels={t.common.panes}
+      shortcut="]"
+      {...fold}
+    >
       {now > 0 && (
-        <p role="status" className="rounded-md border border-bad-line bg-bad-subtle px-3 py-2 text-sm font-medium text-bad">
+        <p role="status" className="mx-3 mb-3 rounded-md border border-bad-line bg-bad-subtle px-3 py-2 text-sm font-medium text-bad">
           {t.plan.bugsNow(now)}
         </p>
       )}
       {bugs.length === 0 ? (
-        <p className="rounded-xl border border-dashed bg-background p-5 text-sm text-muted-foreground">{t.plan.bugsEmpty}</p>
+        <p className="border-t p-5 text-sm text-muted-foreground">{t.plan.bugsEmpty}</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border bg-background">
+        <ul className="flex flex-col divide-y border-t">
           {bugs.map((bug) => {
             const last = bug.last ? formatDate(bug.last, locale) : null;
             const segments = SEGMENTS.filter((s) => bug.accounts[s]);
@@ -283,15 +331,15 @@ export function BugLane({ bugs, locale, t }: { bugs: BugItem[]; locale: Locale; 
           })}
         </ul>
       )}
-    </section>
+    </Pane>
   );
 }
 
-/** « Non classées », each with its reason, in French. */
-export function NotRankedList({ items, t }: { items: PlanNotRanked[]; t: Dictionary }) {
+/** « Non classées », each with its reason, in French: the plan pane's last block. */
+function NotRankedList({ items, t }: { items: PlanNotRanked[]; t: Dictionary }) {
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="plan-unscored" className="flex flex-col gap-3 rounded-xl border bg-background p-5">
+    <section aria-labelledby="plan-unscored" className="flex flex-col gap-3 border-t p-4">
       <div className="flex flex-col gap-0.5">
         <SectionLabel id="plan-unscored">{t.plan.unscored}</SectionLabel>
         <p className="text-xs text-muted-foreground">{t.plan.unscoredHint}</p>

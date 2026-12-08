@@ -1,25 +1,26 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Play, RefreshCw } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TwoPanes, useTwoPaneWorkspace } from "@/components/workspace/two-panes";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import {
   changeInputs,
-  HORIZON_MAX,
-  HORIZON_MIN,
+  draftsOf,
   MAX_CHANGES,
   movesById,
   type Draft,
   type PlanView,
   type PreviewRequest,
+  type WhatIfAsked,
 } from "@/lib/plan";
+import { receiveSimulations } from "@/lib/plan-handoff";
 import { cn } from "@/lib/utils";
 import { AiChip } from "../_components/ai";
 import { ErrorNote } from "../_components/error-note";
@@ -28,26 +29,31 @@ import { SignalBadge } from "../_components/status";
 import { PageHeader } from "../_components/text";
 import { HorizonCard } from "./horizon-card";
 import { LensExplainer, useStrategy } from "./lens-explainer";
-import { BugLane, FeatureLane, NotRankedList } from "./plan-lanes";
+import { PlanControls } from "./plan-controls";
+import { BugPane, PlanPane } from "./plan-lanes";
 import { PrioritizeProgress, usePrioritizeRun } from "./prioritize-run";
 import { QuadrantChart } from "./quadrant-chart";
 import { usePlan, usePlanPreview, type WhatIf } from "./use-plan";
 import { WhatIfBar } from "./what-if-bar";
+import { BUGS_PANE_ID, PLAN_PANE_ID, PLAN_SHORTCUTS, PLAN_WORKSPACE, type PlanPaneId } from "./workspace";
 
-const NO_LENS = "none"; // Radix Select needs a non-empty value
-const DEFAULT_HORIZON = "default";
-const HORIZONS = Array.from({ length: HORIZON_MAX - HORIZON_MIN + 1 }, (_, i) => HORIZON_MIN + i);
+/** Below these widths a pane stops being readable: the divider stops there. */
+const MIN_PLAN_PX = 520;
+const MIN_BUGS_PX = 280;
 
 /**
- * Priorisation (/priorisation, TV.1 review §7.5): the plan over the horizon. Top to bottom: the run that judged it and
- * what waits (new requests not assessed, assessments older than their feedback), « Relancer la priorisation » and its
- * progress; the lens and a trial horizon; the horizon sentence and its capacity bar; the simulation, when the PO tries
- * something; then the plan: features in plan order with the next-sprint line, bugs by severity in their reserve, the
- * requests not ranked and why; the value/effort chart as the other tab.
+ * Priorisation (/priorisation, TV.1 review §7.5; TU.12's clarity pass): the plan over the horizon. Top to bottom: the
+ * run that judged it and what waits (new requests not assessed, assessments older than their feedback), « Relancer la
+ * priorisation » and its progress; the plan's three settings, each saying what it changes (the lens, the horizon, the
+ * next-sprint line); the simulation, when the PO tries something, as a mode with its banner; the horizon sentence and
+ * its capacity bar; then the plan in a two-pane workspace like Flux's (features in plan order with the next-sprint line
+ * and the requests not ranked, beside the bugs by severity in their reserve: resizable, foldable, remembered); the
+ * value/effort chart as the other tab.
  *
  * A request's title or « Pourquoi ? » opens its side panel (`?request=`): its place, why, René's explanation and the
- * « Simuler » fields, which write into this page's simulation (lent through `usePanelPage`). Nothing is saved until
- * « Appliquer », through the change log. Every number is the API's.
+ * « Simuler » fields, which write into this page's simulation (lent through `usePanelPage`). René's own simulation
+ * opens here too, from the chat's « Voir sur le plan » (`lib/plan-handoff.ts`), and the page's can go back to him
+ * (« Demander à René »). Nothing is saved until « Appliquer », through the change log. Every number is the API's.
  */
 export function PriorisationScreen() {
   const locale = useLocale();
@@ -56,6 +62,7 @@ export function PriorisationScreen() {
   const [horizon, setHorizon] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<ReadonlyMap<number, Draft>>(new Map());
   const [applied, setApplied] = useState<number | null>(null);
+  const [fromChat, setFromChat] = useState(false);
 
   const plan = usePlan(lens);
   const strategy = useStrategy();
@@ -74,6 +81,16 @@ export function PriorisationScreen() {
   );
   const preview = usePlanPreview(body);
   const shownPreview = body ? preview.data : undefined;
+
+  // René's simulation from the chat (« Voir sur le plan »): it replaces the page's, lens and horizon included.
+  const openAsked = useCallback((asked: WhatIfAsked) => {
+    setApplied(null);
+    setLens(asked.lens ?? null);
+    setHorizon(asked.horizon_sprints ?? null);
+    setDrafts(draftsOf(asked));
+    setFromChat(true);
+  }, []);
+  useEffect(() => receiveSimulations(openAsked), [openAsked]);
 
   const setField = useCallback<WhatIf["setField"]>((requestId, field, value) => {
     setApplied(null);
@@ -104,6 +121,7 @@ export function PriorisationScreen() {
   const discard = () => {
     setDrafts(new Map());
     setHorizon(null);
+    setFromChat(false);
   };
 
   return (
@@ -152,51 +170,19 @@ export function PriorisationScreen() {
         />
       )}
 
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">{t.plan.lens}</span>
-          <Select value={lens ?? NO_LENS} onValueChange={(v) => setLens(v === NO_LENS ? null : v)}>
-            <SelectTrigger className="min-w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_LENS}>{t.plan.lensNone}</SelectItem>
-              {strategy.data?.lenses.map((l) => (
-                <SelectItem key={l.id} value={l.id} lang="fr">
-                  {l.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">{t.plan.horizon}</span>
-          <Select
-            value={horizon === null ? DEFAULT_HORIZON : String(horizon)}
-            onValueChange={(v) => {
-              setApplied(null);
-              setHorizon(v === DEFAULT_HORIZON ? null : Number(v));
-            }}
-            disabled={!plan.data}
-          >
-            <SelectTrigger className="min-w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={DEFAULT_HORIZON}>
-                {plan.data
-                  ? `${t.plan.horizonOption(plan.data.horizon.default_sprints)} ${t.plan.horizonDefault}`
-                  : t.plan.horizonDefault}
-              </SelectItem>
-              {HORIZONS.filter((h) => h !== plan.data?.horizon.default_sprints).map((h) => (
-                <SelectItem key={h} value={String(h)}>
-                  {t.plan.horizonOption(h)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
+      <PlanControls
+        lenses={strategy.data?.lenses ?? []}
+        lens={lens}
+        onLens={setLens}
+        horizon={(trialHorizon ? shownPreview?.horizon : null) ?? plan.data?.horizon ?? null}
+        trial={horizon}
+        onTrial={(sprints) => {
+          setApplied(null);
+          setHorizon(sprints);
+        }}
+        locale={locale}
+        t={t}
+      />
 
       {strategy.isError && <ErrorNote error={strategy.error} byStatus={{ 500: t.strategy.unavailable }} tone="warn" />}
       {selectedLens && strategy.data && <LensExplainer lens={selectedLens} strategy={strategy.data} locale={locale} t={t} />}
@@ -207,7 +193,6 @@ export function PriorisationScreen() {
         <ErrorNote error={plan.error} />
       ) : (
         <div className={cn("flex flex-col gap-6 transition-opacity", plan.isPlaceholderData && "opacity-60")} aria-busy={plan.isPlaceholderData}>
-          <HorizonCard plan={plan.data} trial={trialHorizon ? (shownPreview?.horizon ?? null) : null} locale={locale} t={t} />
           {applied !== null && (
             <p role="status" className="text-sm text-ok">
               {t.plan.whatIf.applied(applied)}
@@ -217,7 +202,8 @@ export function PriorisationScreen() {
             <WhatIfBar
               plan={plan.data}
               changes={changes}
-              trialHorizon={trialHorizon}
+              trialHorizon={trialHorizon ? horizon : null}
+              fromChat={fromChat}
               preview={shownPreview}
               previewPending={preview.isFetching}
               previewError={preview.error}
@@ -225,13 +211,15 @@ export function PriorisationScreen() {
               onDiscard={discard}
               onApplied={(count) => {
                 setDrafts(new Map());
+                setFromChat(false);
                 setApplied(count);
               }}
               locale={locale}
               t={t}
             />
           )}
-          <PlanTabs plan={plan.data} moves={movesById(shownPreview)} locale={locale} t={t} />
+          <HorizonCard plan={plan.data} trial={trialHorizon ? (shownPreview?.horizon ?? null) : null} locale={locale} t={t} />
+          <PlanTabs plan={plan.data} simulating={body !== null} moves={movesById(shownPreview)} locale={locale} t={t} />
         </div>
       )}
     </div>
@@ -253,29 +241,59 @@ function RunLine({ plan, locale, t }: { plan: PlanView; locale: Locale; t: Dicti
   );
 }
 
+/**
+ * The plan and the value/effort chart as two tabs. The plan is the two-pane workspace (TU.12): features left, bugs
+ * right, growing with their rows (the page scrolls, not the panes); while a simulation runs, its frame is dashed like
+ * the banner, so the ghost moves read as the simulation's.
+ */
 function PlanTabs({
   plan,
+  simulating,
   moves,
   locale,
   t,
 }: {
   plan: PlanView;
+  simulating: boolean;
   moves: ReturnType<typeof movesById>;
   locale: Locale;
   t: Dictionary;
 }) {
+  const workspace = useTwoPaneWorkspace(PLAN_WORKSPACE);
+  const [tab, setTab] = useState<PlanPaneId>("plan");
   return (
     <Tabs defaultValue="plan" className="gap-4">
       <TabsList variant="line" aria-label={t.plan.tabs.label}>
         <TabsTrigger value="plan">{t.plan.tabs.plan}</TabsTrigger>
         <TabsTrigger value="value_effort">{t.plan.tabs.valueEffort}</TabsTrigger>
       </TabsList>
-      <TabsContent value="plan" className="flex flex-col gap-6">
-        <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_24rem]">
-          <FeatureLane plan={plan} moves={moves} locale={locale} t={t} />
-          <BugLane bugs={plan.bugs} locale={locale} t={t} />
-        </div>
-        <NotRankedList items={plan.unscored} t={t} />
+      <TabsContent value="plan">
+        <TwoPanes
+          workspace={workspace}
+          tab={tab}
+          onTab={setTab}
+          tabsLabel={t.plan.lanes}
+          resizeLabel={t.common.panes.resize}
+          resizeHint={t.common.panes.resizeHint}
+          shortcuts={PLAN_SHORTCUTS}
+          className={cn(simulating && "border-dashed border-info-line")}
+          slots={[
+            {
+              pane: "plan",
+              id: PLAN_PANE_ID,
+              tab: t.plan.features,
+              minPx: MIN_PLAN_PX,
+              render: (fold) => <PlanPane plan={plan} moves={moves} fold={fold} locale={locale} t={t} />,
+            },
+            {
+              pane: "bugs",
+              id: BUGS_PANE_ID,
+              tab: t.plan.bugs,
+              minPx: MIN_BUGS_PX,
+              render: (fold) => <BugPane bugs={plan.bugs} fold={fold} locale={locale} t={t} />,
+            },
+          ]}
+        />
       </TabsContent>
       <TabsContent value="value_effort">
         {plan.value_effort && plan.features.length > 0 ? (

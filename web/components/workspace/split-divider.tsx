@@ -2,19 +2,17 @@
 
 import { useRef, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { cn } from "@/lib/utils";
+import type { SplitLimits } from "@/lib/workspace-layout";
 
 /*
- * The hairline between two panes of a workspace, draggable (Flux's feed and backlog, the console's question workbench).
- * Vertical, it sits between a left and a right pane and sets the left one's share of the width; horizontal, between a
- * top and a bottom pane and sets the top one's share of the height. Its words come from the screen that uses it: the
- * product's dictionaries in Flux, English in the console.
+ * The hairline between two panes of a workspace, draggable (Flux's feed and backlog, Priorisation's plan and bugs, the
+ * console's question workbench). Vertical, it sits between a left and a right pane and sets the left one's share of the
+ * width; horizontal, between a top and a bottom pane and sets the top one's share of the height. Its words come from
+ * the screen that uses it: the product's dictionaries, English in the console.
  */
 
 const STEP = 0.02;
 const BIG_STEP = 0.1;
-
-/** The shares the divider moves between, and the one Enter or a double-click puts back. */
-export type SplitLimits = { min: number; max: number; initial: number };
 
 type Props = {
   orientation: "vertical" | "horizontal";

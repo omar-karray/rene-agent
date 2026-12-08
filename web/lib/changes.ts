@@ -1,7 +1,8 @@
 /**
  * The PO's changes to the analysis (René v2 P3, ADR-063, ADR-065, `api/app/changes_routes.py`): her own title for a
  * request or a theme; merge, move, « Pas une demande » and place on a page (previewed, then confirmed); René's
- * proposals in the chat; the change log, its undo, and what became of a request that no longer exists.
+ * proposals in the chat and in the guided analysis (P7: a new request René wrote, `create`); the change log, its
+ * undo, and what became of a request that no longer exists.
  *
  * Keys: `["changes", target]` (a target's history), `["proposal", id]` (a chat card), `["change-preview", args]`,
  * `["fate", target]`. A rename, a decision or an undo changes a title every screen shows: `invalidateTitles` marks
@@ -15,6 +16,7 @@ import {
 } from "@tanstack/react-query";
 import { api } from "./api";
 import type { OverrideInput } from "./plan";
+import type { GeneratedBy } from "./product";
 
 export type TargetType = "request" | "theme";
 /** A request or a theme as a change names it: its typed key (REQ-34, TH-12). */
@@ -28,7 +30,9 @@ export type ChangeOperation =
   | "delete"
   | "place"
   | "reanalyse"
-  | "reprioritize";
+  | "reprioritize"
+  /** A new request René wrote in the guided analysis (P7): proposed only, never run from a page. */
+  | "create";
 /** What the PO runs from a request's or a theme's page besides rename (ADR-065). */
 export type PageOperation = "merge" | "move" | "delete" | "place";
 export type UndoRefusal =
@@ -41,7 +45,9 @@ export type Refusal =
   | "has_story"
   | "has_po_priority"
   | "is_bug"
-  | "same_priority";
+  | "same_priority"
+  /** create: a need it would hold was placed or set aside meanwhile. */
+  | "not_open";
 export type ProposalStatus = "waiting" | "applied" | "rejected" | "stale";
 export type DecisionAction = "apply" | "edit" | "reject";
 
@@ -125,11 +131,29 @@ export type ProposalView = {
   applied: string | null;
   /** The operation's diff, as a history line shows it: the card words it per operation. */
   detail: ChangeDetail;
+  /** What the proposer computed beside the diff (a new request: `CreateAnnex`); null for the other operations. */
+  annex: Record<string, unknown> | null;
   entry_id: number | null;
   thread_id: string | null;
   created_at: string;
   decided_at: string | null;
 };
+
+/**
+ * What a new request's card shows beside its title (`api/app/analysis/guided/drafts.py`): René's description, the
+ * needs it would hold (René's words of each), whether code completed it after the model failed twice, who wrote it.
+ */
+export type CreateAnnex = {
+  description: string;
+  needs: NeedNamed[];
+  recovered: boolean;
+  generated_by: GeneratedBy | null;
+};
+
+/** A `create` proposal's annex; null for any other proposal. */
+export function createAnnex(view: ProposalView): CreateAnnex | null {
+  return view.operation === "create" && view.annex ? (view.annex as CreateAnnex) : null;
+}
 
 /** The columns' lengths (`request.po_title`, `theme.po_label`). */
 export const MAX_TITLE: Record<TargetType, number> = {

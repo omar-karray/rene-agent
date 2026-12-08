@@ -1,11 +1,16 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ListOrdered } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useT } from "@/components/locale";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { MoveView, PreviewView } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatNumber } from "@/lib/i18n/locale";
+import type { WhatIfAsked } from "@/lib/plan";
+import { handOffSimulation } from "@/lib/plan-handoff";
+import { useChat } from "./chat-context";
 import { RefChip } from "./refs";
 
 /**
@@ -13,7 +18,8 @@ import { RefChip } from "./refs";
  * after, then each request that moves, its position before → after and whether it enters or leaves the next sprint.
  * Shown under a priority proposal's card (what applying would do) and alone after « Simuler le classement » (a
  * simulation: nothing changed). When the PO's pinned-in points would exceed the sprint's, it says so (ADR-092). Every
- * number here is code's: neutral ink, never René's violet.
+ * number here is code's: neutral ink, never René's violet. A simulation offers « Voir sur le plan » (TU.12): the same
+ * what-if, opened on the Priorisation screen.
  */
 export function MovesList({ preview, simulation = false }: { preview: PreviewView; simulation?: boolean }) {
   const t = useT();
@@ -43,7 +49,32 @@ export function MovesList({ preview, simulation = false }: { preview: PreviewVie
           )}
         </p>
       )}
+      {simulation && preview.request && <ShowOnPlan asked={preview.request} t={t} />}
     </section>
+  );
+}
+
+const PLAN_PATH = "/priorisation";
+
+/**
+ * « Voir sur le plan »: René's what-if handed to the Priorisation screen, which opens it as its own simulation (the
+ * moves on the rows, « Appliquer » or « Abandonner »). Product only: the console's bench has no plan beside it.
+ */
+function ShowOnPlan({ asked, t }: { asked: WhatIfAsked; t: Dictionary }) {
+  const chat = useChat();
+  const router = useRouter();
+  const pathname = usePathname();
+  if (!chat) return null;
+  const show = () => {
+    handOffSimulation(asked);
+    chat.yieldToPage(); // a phone's bottom sheet steps down to show the plan
+    if (pathname !== PLAN_PATH) router.push(PLAN_PATH);
+  };
+  return (
+    <Button variant="outline" size="xs" className="self-start" onClick={show} title={t.chat.moves.showOnPlanHint}>
+      <ListOrdered aria-hidden />
+      {t.chat.moves.showOnPlan}
+    </Button>
   );
 }
 

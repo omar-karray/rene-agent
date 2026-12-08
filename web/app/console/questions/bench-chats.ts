@@ -41,7 +41,10 @@ export type ListedProvider = {
   /** « Mac mini », « Mistral » (TC.21); absent from an older API. */
   label?: string;
   model: string | null;
+  /** The product's models. */
   models?: string[];
+  /** The lab's extra models (TC.30): the workbench may ask on them too, the product never. */
+  lab_models?: string[];
   refusal?: string | null;
 };
 
@@ -118,12 +121,12 @@ export function withModel(current: ModelChoice | null, picked: ModelChoice | nul
   return picked === null ? null : { ...picked, tools: current?.tools ?? null };
 }
 
-/** What a chat's menu offers: per provider its configured model (null), then its other models; the current choice
- * always among them, even when the API no longer lists it. */
+/** What a chat's menu offers: per provider its configured model (null), then its other models, the lab's last (the
+ * workbench is the lab, TC.30); the current choice always among them, even when the API no longer lists it. */
 export function modelOptions(providers: readonly ListedProvider[], current: ModelChoice | null): ModelChoice[] {
   const options: ModelChoice[] = PROVIDERS.flatMap((provider) => {
     const listed = providers.find((p) => p.provider === provider);
-    const others = (listed?.models ?? []).filter((m) => m !== listed?.model);
+    const others = [...(listed?.models ?? []), ...(listed?.lab_models ?? [])].filter((m) => m !== listed?.model);
     return [{ provider, model: null, tools: null }, ...others.map((model) => ({ provider, model, tools: null }))];
   });
   const known = current === null || options.some((o) => optionValue(o) === optionValue(current));

@@ -60,16 +60,19 @@ export function DuplicateButton({ setId, onDuplicated }: { setId: string; onDupl
   );
 }
 
-/** What the last « Resolve » wrote: each source's new version, and what today's data could not resolve. */
+/** What the last « Resolve » wrote: each source's new version (or « unchanged » at its latest), and what today's data could not resolve. */
 export function ResolvedReport({ resolved, onPick }: { resolved: ResolvedSet[]; onPick: (setId: string) => void }) {
   return (
     <div role="status" className="space-y-1 text-xs text-muted-foreground">
-      <p>Resolved on today&apos;s state, each source as its next version (the older versions stay, with their sessions):</p>
+      <p>
+        Resolved on today&apos;s state, each source as its next version (the older versions stay, with their sessions); a source whose
+        latest version already holds the same is unchanged, nothing written:
+      </p>
       <ul className="space-y-0.5">
         {resolved.map((r) => (
           <li key={r.source}>
             <button type="button" className="font-mono text-foreground underline-offset-2 hover:underline" onClick={() => onPick(r.set.set)}>
-              {r.source} v{r.version}
+              {r.unchanged ? `${r.source} unchanged (v${r.version})` : `${r.source} v${r.version}`}
             </button>{" "}
             · {r.set.questions} questions
             {r.set.writes ? ` (${r.set.writes} write)` : ""}

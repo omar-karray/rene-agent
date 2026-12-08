@@ -24,6 +24,7 @@ import {
 import { turnIn } from "./bench-chats";
 import type { AskMode } from "./bench-layout";
 import { ScoreChip } from "./bench-score";
+import { AnswerTrace } from "./bench-trace";
 import { Expected } from "./expected";
 import { TestCard } from "./test-card";
 
@@ -34,7 +35,8 @@ import { TestCard } from "./test-card";
  * expects (neutral), the PO's expected answer and observation, and per chat the latest answer's status with the PO's
  * verdict and comment. Every field the PO types is saved when it loses focus. Its id is a button (the whole card
  * too, by pointer): it shows the question's answers in the chats, alone or in conversation (its turn there).
- * Once the session is scored, code's verdict sits beside each chat's dot and on its line (`bench-score.tsx`).
+ * Once the session is scored, code's verdict sits beside each chat's dot and on its line (`bench-score.tsx`). Under each
+ * chat's line, the answer's trace, folded (`bench-trace.tsx`, TC.34a): its tool calls, what code refused, the fallback.
  * A chat with « No model » is left out of ▶ and ↻. In conversation, ▶ and ↻ ask the question as the next turn of each chat's conversation (↻ asks it again as a new
  * turn: replaying the conversation up to it comes later, with the scenarios). On a set taken from a real conversation
  * (TC.31), the recorded chat is never asked, and code expects nothing of the question: the PO's verdict judges it.
@@ -459,19 +461,26 @@ export function BenchQuestionCard({
 
           {shownSlots.length > 0 && (
             <div className="space-y-1 border-t pt-2">
-              {shownSlots.map((s) => (
-                <SlotLine
-                  key={s}
-                  sessionId={sessionId}
-                  slot={s}
-                  chat={question.chats[s]}
-                  model={models[s]}
-                  recorded={s === recorded}
-                  mode={mode}
-                  score={scores?.[s]}
-                  onRelaunch={() => onAsk([s])}
-                />
-              ))}
+              {shownSlots.map((s) => {
+                const latest = question.chats[s].latest;
+                return (
+                  <div key={s} className="space-y-0.5">
+                    <SlotLine
+                      sessionId={sessionId}
+                      slot={s}
+                      chat={question.chats[s]}
+                      model={models[s]}
+                      recorded={s === recorded}
+                      mode={mode}
+                      score={scores?.[s]}
+                      onRelaunch={() => onAsk([s])}
+                    />
+                    {latest && question.chats[s].pending === null && latest.status !== "running" && (
+                      <AnswerTrace key={latest.id} answer={latest} score={scores?.[s]} />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

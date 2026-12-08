@@ -331,6 +331,8 @@ export type ProviderView = {
   base_url: string | null;
   model: string;
   models: string[];
+  /** The lab's extra models (`MISTRAL_LAB_MODELS`, TC.30): the generators and the question workbench only. */
+  lab_models: string[];
   configured: boolean;
   /** Its calls are pseudonymised on the way out (every cloud call, rule 12). */
   masked: boolean;
@@ -353,7 +355,7 @@ export type ProviderCheck = {
   detail: string;
   /** Every model id the server lists, sorted. */
   served: string[];
-  models: { model: string; default: boolean; served: boolean }[];
+  models: { model: string; default: boolean; lab: boolean; served: boolean }[];
   /** `local` with the server backend only. */
   embeddings: {
     model: string;
