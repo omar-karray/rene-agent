@@ -1275,6 +1275,40 @@ export const en = {
       leaving: "…",
       leaveFailed: "The skill could not be left: try again once the answer is done.",
     },
+    guided: {
+      label: "Guided analysis",
+      said: {
+        apply: "Apply",
+        edit: (title: string) => `Edit: « ${title} »`,
+        reject: "Ignore",
+        skip: "Skip",
+        stop: "Stop",
+        resume: "Resume",
+      },
+      moved: {
+        apply: "Proposal applied.",
+        edit: "Proposal applied with your title.",
+        reject: "Proposal ignored.",
+        skip: "Feedback skipped: its needs stay open.",
+      },
+      refused: {
+        not_on_screen:
+          "This proposal is no longer the one on screen: the session moved on (from Flux or another message). Here is where it stands.",
+        nothing_waiting: "No proposal is waiting for your decision.",
+        not_paused: "The session is not paused: nothing to resume.",
+        busy: "An analysis is already running: try again once it is done.",
+        title: "Title refused, nothing changed:",
+        unavailable: "The guided analysis is not available here.",
+      },
+      titleProblems: {
+        empty: "the title is empty.",
+        too_long: "the title is too long.",
+        unchanged: "the title is the proposed one.",
+        not_editable: "this proposal has no title to edit.",
+      },
+      nothing: "No feedback to analyse: all of it has been read.",
+      feedback: "Current feedback",
+    },
     moves: {
       label: "Effect on the ranking",
       simulation: "Simulation: nothing changed in the ranking.",

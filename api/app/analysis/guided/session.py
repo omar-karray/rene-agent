@@ -1,5 +1,5 @@
-"""The guided analysis as the Flux panel sees it (P7, G9/G10): one session on the checkpointer, its view, and
-the three ways the PO moves it on: start, decide, resume.
+"""The guided analysis as the Flux panel and René's chat see it (P7, G9/G10, TC.37): one session on the
+checkpointer, its view, and the three ways the PO moves it on: start, decide, resume.
 
 **One session.** The PO has one guided analysis at a time, on one checkpointed thread (`THREAD`): it survives
 a restart, and « Reprendre » finds it where it stopped, whatever page or day. A session that went through its

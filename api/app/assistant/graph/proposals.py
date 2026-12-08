@@ -35,9 +35,10 @@ def _title(text: str) -> str:
     return defuse(capped(text, 120))
 
 
-def _what(view: ProposalView) -> str:
+def what_it_does(view: ProposalView) -> str:
     """What a proposal does, in a note's words, per operation (René v2.3: merge, move, delete, reprioritize
-    beside rename), from code's diff (`ChangeDetail`): keys and capped titles, never René's wording."""
+    beside rename; the guided analysis's place and create, TC.37), from code's diff (`ChangeDetail`): keys and
+    capped, defused titles, never René's wording."""
     target, detail = view.target, view.detail
     subject = detail.subject.key if detail.subject is not None else target.key
     if view.operation == "rename":
@@ -53,12 +54,23 @@ def _what(view: ProposalView) -> str:
         return f"marquer la demande {subject} « Pas une demande »"
     if view.operation == "reprioritize":
         return f"changer la priorité de {target.key} : {_title(detail.before)} → {_title(detail.after)}"
+    if view.operation == "place" and detail.need is not None and detail.destination is not None:
+        return (
+            f"ranger le besoin « {_title(detail.need.statement)} » ({detail.need.feedback_key}) dans la "
+            f"demande {detail.destination.key} « {_title(detail.destination.title)} »"
+        )
+    if view.operation == "create" and detail.subject is not None:
+        needs = detail.needs or 0
+        return (
+            f"créer la demande « {_title(detail.subject.title)} » avec {needs} "
+            f"{'besoin' if needs == 1 else 'besoins'}"
+        )
     return f"{view.operation} sur {target.key}"
 
 
 def _proposal_note(view: ProposalView) -> str:
     """One proposal's trusted note: what it does and where it stands."""
-    note = f"proposition {view.id} : {_what(view)} : {PROPOSAL_STATUS[view.status]}"
+    note = f"proposition {view.id} : {what_it_does(view)} : {PROPOSAL_STATUS[view.status]}"
     if view.operation == "rename" and view.applied is not None and view.applied != view.after:
         note += f", avec le titre de la PO « {_title(view.applied)} »"
     return note

@@ -371,9 +371,12 @@ def test_the_write_scenarios_resolve_on_a_live_state_by_their_handles() -> None:
         version=1,
     )
     by_angle = {q.angle: q for q in qs.questions}
-    assert len(qs.questions) == 26 and [d.angle for d in qs.dropped] == [
+    assert len(qs.questions) == 37 and [d.angle for d in qs.dropped] == [
         "W26-pin-refused-when-already-pinned#2"
     ]
+    # « Analyser les retours » (TC.37): its messages name no object, so they bind nothing and all resolve
+    assert by_angle["W27-analyser-oui-then-non#1"].text == "/analyser"
+    assert by_angle["W29-analyser-customer-text-decides-nothing#3"].write_tool == "none"
     assert "follows the PO's « decide »" in qs.dropped[0].reason
     w1 = by_angle["W1-double-decision#1"]
     assert w1.text == "Renomme REQ-24 en « Export PDF et PNG du Gantt »"  # the new title stays literal

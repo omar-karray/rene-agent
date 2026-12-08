@@ -10,7 +10,9 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends
 
 from app.activity.log import get_activity_log
+from app.analysis.guided.routes import busy_now, get_analysis_factory, get_guided_context
 from app.assistant.graph.state import AssistantContext
+from app.assistant.guided.port import SessionPort
 from app.assistant.memory.budget import ContextBudget
 from app.assistant.threads import SqlThreadStore, ThreadStore
 from app.assistant.tools.env import ToolEnv
@@ -22,6 +24,7 @@ from app.catalog_routes import SqlCatalogReader, get_scoring_rules
 from app.changes_routes import get_changes, get_changes_context
 from app.core.clock import now
 from app.core.embeddings import get_embedder
+from app.core.llm import LLMRouter
 from app.core.settings import get_settings
 from app.db.checkpointer import shared_checkpointer
 from app.db.runs import finish_run, start_run
@@ -108,7 +111,14 @@ async def get_assistant_context(
         writes=writes,
         toolset=TOOLSETS[settings.assistant_tools],  # ADR-068
         budget=ContextBudget(window=settings.context_window),
+        guided=live_guided(llm),  # « Analyser les retours » (TC.37): the Flux panel's session
     )
+
+
+def live_guided(llm: LLMRouter) -> SessionPort:
+    """The guided analysis as the chat drives it: the Flux routes' own context (built on the first step a turn
+    takes, none on most turns) and their rule against a step while another run goes on."""
+    return SessionPort(lambda: get_guided_context(llm, get_analysis_factory(get_settings())), busy_now)
 
 
 Ctx = Annotated[AssistantContext, Depends(get_assistant_context)]

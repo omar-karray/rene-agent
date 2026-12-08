@@ -21,8 +21,10 @@ from pydantic import BaseModel
 
 from app.assistant.failure import TurnFailure, describe_failure
 from app.assistant.graph.build import CompiledAssistant, compiled, thread_config
+from app.assistant.graph.guide import guided_stats
 from app.assistant.graph.prepare import user_entry
 from app.assistant.graph.state import AssistantContext, AssistantState, PageContext
+from app.assistant.guided.moves import GuidedButton
 from app.assistant.memory.focus import Focus, focus_of
 from app.assistant.views import prompts_sent, skill_sent
 from app.core.llm import ModelProvider
@@ -66,13 +68,15 @@ async def run_turn(
     *,
     chosen: ModelProvider | None = None,
     chosen_model: str | None = None,
+    button: GuidedButton | None = None,
 ) -> TurnOutcome:
     """One PO message, from the first tool to the answer, recorded as a `run` (graph `assistant`).
 
     `chosen`: the PO's own model for the chat (the app sends it, checked by the route); without it, the
     console's choice for `assistant`, else the environment default (ADR-062). `chosen_model`: one of that
     provider's allowed models; without it, the console's model when its provider is `chosen`, else
-    the provider's default. `run.model` records the one that answered."""
+    the provider's default. `run.model` records the one that answered. `button`: the guided entry's button
+    the PO pressed with this message (TC.37): code runs that step of the guided analysis."""
     llm = await context.router.for_graph("assistant", chosen=chosen, chosen_model=chosen_model)
     run_id = await context.runs.start_run(llm.provider, llm.model_name, thread_id)
     if on_started is not None:
@@ -86,6 +90,7 @@ async def run_turn(
     graph_input: AssistantState = {
         "question": question,
         "context": None if page is None else page.model_dump(mode="json"),
+        "guided_button": None if button is None else button.model_dump(mode="json"),
     }
     started = time.perf_counter()
 
@@ -144,6 +149,8 @@ async def run_turn(
             refused=final.get("refused", []),  # each refused attempt's reasons: why a fallback fell back
             steered=state.get("steered"),  # the tool offered alone in the first round (a what-if, ADR-099)
             refused_calls=state.get("refused_calls", []),  # each call code refused, and why (ADR-100)
+            # a step of the guided analysis code ran instead of the model (TC.37); absent on other turns
+            **({"guided": guided_stats(final)} if "guided" in final else {}),
         ),
     )
     return TurnOutcome(run_id=run_id, thread_id=thread_id, turn=turn, answer=final)

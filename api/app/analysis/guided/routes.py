@@ -14,6 +14,10 @@
 
 409 while a step runs, and while another run that uses the model or rewrites the analysis goes on (an
 analysis, a prioritization, a story batch, a reset): the same rule as `POST /analysis/run`.
+
+René's chat drives the same session (« Analyser les retours », TC.37, `app/assistant/guided/`): it builds its
+context with `get_guided_context` and asks `busy_now` before a step, so the panel and the chat move one
+session under one rule.
 """
 
 from collections.abc import Callable, Coroutine
@@ -71,18 +75,33 @@ async def get_guided_context(
 Guided = Annotated[GuidedContext, Depends(get_guided_context)]
 
 
+def busy_reason(
+    analysis: GraphRunner, prioritize: GraphRunner, reset: GraphRunner, batch: GraphRunner
+) -> str | None:
+    """Why a step cannot run now, or None: a step reads and places on the one model, from the requests another
+    run rewrites, so one at a time. The panel's routes and René's chat (TC.37) ask the same question."""
+    for runner, what in ((analysis, "an analysis"), (prioritize, "a prioritize run"), (reset, "a reset")):
+        if runner.busy:
+            return f"{what} is running: continue once it is done"
+    if batch.busy:
+        return "a story batch is drafting: continue once it is done"
+    return None
+
+
+def busy_now() -> str | None:
+    """`busy_reason` on this process's runners, for a caller outside a route (René's chat, TC.37)."""
+    return busy_reason(get_analysis_runner(), get_prioritize_runner(), get_reset_runner(), get_batch_runner())
+
+
 def refuse_while_busy(
     analysis: Annotated[GraphRunner, Depends(get_analysis_runner)],
     prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
     reset: Annotated[GraphRunner, Depends(get_reset_runner)],
     batch: Annotated[GraphRunner, Depends(get_batch_runner)],
 ) -> None:
-    """A step reads and places on the one model, from the requests another run rewrites: one at a time."""
-    for runner, what in ((analysis, "an analysis"), (prioritize, "a prioritize run"), (reset, "a reset")):
-        if runner.busy:
-            raise HTTPException(status_code=409, detail=f"{what} is running: continue once it is done")
-    if batch.busy:
-        raise HTTPException(status_code=409, detail="a story batch is drafting: continue once it is done")
+    """409 with `busy_reason`'s words while another run goes on."""
+    if (why := busy_reason(analysis, prioritize, reset, batch)) is not None:
+        raise HTTPException(status_code=409, detail=why)
 
 
 Free = Depends(refuse_while_busy)

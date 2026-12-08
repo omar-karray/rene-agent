@@ -351,7 +351,7 @@ def test_the_base_set_binds_eight_tools_and_ten_with_writes_on() -> None:
 
 
 def test_every_shipped_skill_parses_binds_at_most_seven_known_tools_and_is_listed_by_title() -> None:
-    assert set(SKILLS) == {"organiser", "point"}
+    assert set(SKILLS) == {"analyser", "organiser", "point"}  # TC.37: « Analyser les retours »
     known = {*V2.reads, *WRITE_TOOLS, *SKILL_TOOLS}
     for skill in SKILLS.values():
         assert 1 <= len(skill.tools) <= MAX_TOOLS and set(skill.tools) <= known, skill.name
@@ -433,7 +433,11 @@ def test_a_customer_text_naming_a_command_starts_nothing() -> None:
 def test_the_skill_api_starts_and_leaves_a_skill_between_turns() -> None:
     chat = V2Chat(STOP, STOP, answer_json("Bonjour."))
     for client in connect(chat):
-        assert [s["command"] for s in client.get("/assistant/skills").json()] == ["/organiser", "/point"]
+        assert [s["command"] for s in client.get("/assistant/skills").json()] == [
+            "/analyser",
+            "/organiser",
+            "/point",
+        ]
         thread = thread_of(client)
         url = f"/assistant/threads/{thread}/skill"
         assert client.post(url, json={"name": "inconnue"}).status_code == 404

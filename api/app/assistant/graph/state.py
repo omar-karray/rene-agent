@@ -18,6 +18,7 @@ from langgraph.graph.message import add_messages
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict
 
+from app.assistant.guided.port import GuidedSession
 from app.assistant.memory.budget import ContextBudget
 from app.assistant.refs import RecordType
 from app.assistant.tools.env import ToolEnv
@@ -80,6 +81,8 @@ class AssistantState(TypedDict, total=False):
 
     question: str  # a turn's input
     context: dict[str, Any] | None  # a turn's input: PageContext as JSON
+    # A turn's input: the button of a guided entry the PO pressed (`guided.moves.GuidedButton` as JSON, TC.37)
+    guided_button: dict[str, Any] | None
     turn: int
     messages: Annotated[list[AnyMessage], add_messages]  # what the model was told, whole
     entries: Annotated[list[dict[str, Any]], operator.add]  # what the PO saw: messages, chips, answers
@@ -104,6 +107,9 @@ class AssistantState(TypedDict, total=False):
     spent: list[Tokens | None]  # each model call of this turn, in order: its tokens (None: not reported)
     pending: dict[str, Any] | None  # the validated tool call `tools` runs
     clarify: dict[str, Any] | None  # a bare number names several objects: the question code asks (ADR-060)
+    guided: dict[str, Any] | None  # this turn's step of the guided analysis (`guided.moves.Step`), code's
+    # The proposal the thread's last guided step showed (TC.37), kept across turns: a typed « oui » answers it
+    guided_shown: int | None
     next: Literal["tools", "agent", "answer"]
     # What the PO and René are talking about (`memory/focus.py`, ADR-061), kept across turns; read it with
     # `focus_of(state)`.
@@ -157,6 +163,9 @@ class AssistantContext:
     runs: RunLog
     demo_now: datetime  # what « nous sommes le … » says (rule 13)
     writes: bool = False  # `ASSISTANT_WRITES` (D7): the write tool is bound, René may propose changes
+    # The guided analysis the Flux panel shows (TC.37): « Analyser les retours » drives it by code. None: no
+    # session here (a test of something else): the command says so.
+    guided: GuidedSession | None = None
     # `ASSISTANT_TOOLS` (ADR-068, ADR-084): the read tool set, `v1` (thirteen named tools) or `v2` (six
     # general ones). The product always passes the setting's set (`dependencies.py`, v2 by default,
     # ADR-082); this default is the graph's own, v1, the set the graph tests' fixture world is written in.

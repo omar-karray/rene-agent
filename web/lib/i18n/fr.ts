@@ -52,7 +52,7 @@ import type {
   StaleFact,
 } from "../plan";
 import type { MatchRelation, StateGroup, Via } from "../flux";
-import type { GuidedNote, GuidedOutcome, PauseReason } from "../guided";
+import type { GuidedNote, GuidedOutcome, GuidedRefusal, PauseReason } from "../guided";
 import type { ThemeChoice } from "../theme";
 import type { Locale } from "./locale";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
@@ -1461,6 +1461,46 @@ export const fr = {
       leaveLabel: (title: string) => `Quitter la compétence « ${title} »`,
       leaving: "…",
       leaveFailed: "La compétence n'a pas pu être quittée : réessayez une fois la réponse terminée.",
+    },
+    /**
+     * « Analyser les retours » in the chat (TC.37): the steps code runs on the guided analysis, drawn from their data
+     * (no model: neutral ink, no chip). The session is the Flux panel's, so its words (`flux.guided`) say the progress,
+     * the notes, the pauses and the tally; these are the chat's own.
+     */
+    guided: {
+      label: "Analyse guidée",
+      /** What the PO's message shows when she presses a button (code reads the button, not these words). */
+      said: {
+        apply: "Appliquer",
+        edit: (title: string) => `Modifier : « ${title} »`,
+        reject: "Ignorer",
+        skip: "Passer",
+        stop: "Arrêter",
+        resume: "Reprendre",
+      },
+      moved: {
+        apply: "Proposition appliquée.",
+        edit: "Proposition appliquée avec votre titre.",
+        reject: "Proposition ignorée.",
+        skip: "Retour passé : ses besoins restent ouverts.",
+      },
+      refused: {
+        not_on_screen:
+          "Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est.",
+        nothing_waiting: "Aucune proposition n'attend votre décision.",
+        not_paused: "La session n'est pas en pause : rien à reprendre.",
+        busy: "Une analyse est déjà en cours : réessayez quand elle sera terminée.",
+        title: "Titre refusé, rien n'a changé :",
+        unavailable: "L'analyse guidée n'est pas disponible ici.",
+      } satisfies Record<GuidedRefusal, string>,
+      titleProblems: {
+        empty: "le titre est vide.",
+        too_long: "le titre est trop long.",
+        unchanged: "le titre est celui proposé.",
+        not_editable: "cette proposition n'a pas de titre à modifier.",
+      } as Record<string, string>,
+      nothing: "Aucun retour à analyser : tous sont déjà lus.",
+      feedback: "Retour en cours",
     },
     /**
      * What a priority change does to the plan, computed by code (`ranking.preview`): beside a priority proposal, or

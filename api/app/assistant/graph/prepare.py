@@ -6,6 +6,9 @@
 - settles a bare number (« #382 ») by code (ADR-060): the one object of that number, or the one already in
   the conversation or on screen; when it still names several objects, the turn goes to `clarify`;
 - starts the skill a command of the PO's message names (`/organiser`, ADR-091);
+- hands a step of the guided analysis to `guide` (`/analyser`, a guided button, or inside « Analyser les
+  retours » a typed « oui » / « non », « Passer », « Arrêter », « Reprendre », TC.37) before anything else is
+  read; on a free question inside that skill, notes where the session stands;
 - resolves what the PO's words point at (the focus, ADR-061) and prefetches it (`prefetch`), with the
   screen's object when it is about what she named (`on_screen_about`, never the subject);
 - reads her short « oui » as the story René offered on the turn before (`offered_draft`, owner rule C);
@@ -24,6 +27,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 
 from app.assistant.answers.answer import wire
 from app.assistant.graph.binding import SKILL_SETS, active_skill, bound_tools
+from app.assistant.graph.guide import guided_step, session_notes
 from app.assistant.graph.hints import turn_hints
 from app.assistant.graph.prefetch import prefetch
 from app.assistant.graph.proposals import proposals
@@ -35,6 +39,8 @@ from app.assistant.graph.state import (
     PageContext,
     merge_seen,
 )
+from app.assistant.guided.moves import SKILL as GUIDED_SKILL
+from app.assistant.guided.moves import Step
 from app.assistant.memory.activity import Awareness, catch_up
 from app.assistant.memory.focus import (
     FollowUp,
@@ -237,6 +243,9 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ».
     sent = {"index": turn, "text": question, "at": entry["at"], "context": entry["context"]}
     await ctx.emit({"type": "user", **sent})
+    # A step of the guided analysis (TC.37): code runs it in `guide`, no model call, nothing else read.
+    if (step := guided_step(state, ctx.toolset)) is not None:
+        return _guided_turn(state, turn, entry, step)
     proposal_notes, decided, targets = await proposals(ctx, question, turn)
     notes.extend(proposal_notes)
     seen = merge_refs(seen, targets)
@@ -252,6 +261,13 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     if started is not None:
         before = replace(before, skill=started.name)
         notes.append(f"la PO a lancé la compétence « {started.title} » ({started.command})")
+    # Inside « Analyser les retours », a free question: René answers, the session waits; he is told where it
+    # stands, and what it shows is citable (TC.37).
+    skill = active_skill({"focus": before.to_state()}, ctx.toolset)
+    if skill is not None and skill.name == GUIDED_SKILL:
+        guided_notes, guided_refs = await session_notes(ctx.guided)
+        notes += guided_notes
+        seen = merge_refs(seen, guided_refs)
     # Her short « oui » asks for the story René offered on the turn before, for that request only (owner rule
     # C); a « oui » that decided a waiting proposal answered the proposal.
     offered = state.get("offered_draft")
@@ -259,7 +275,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     if confirmed is not None:
         notes.append(f"la PO a confirmé le brouillon de story proposé pour {ObjectRef('request', confirmed)}")
     # What her own words ask that a small model misroutes (ADR-099): a what-if, a computation, René's docs.
-    bound = bound_tools(ctx.toolset, ctx.writes, active_skill({"focus": before.to_state()}, ctx.toolset))
+    bound = bound_tools(ctx.toolset, ctx.writes, skill)
     notes += turn_hints(question, bound, ctx.toolset.prompt_slots.get("recherche_docs", "search_docs"))
     on_screen = cast(dict[str, list[int]], seen)
     in_focus_before: dict[str, list[int]] = {
@@ -343,6 +359,21 @@ def user_entry(turn: int, question: str, page: PageContext | None, at: datetime)
     }
 
 
+def _guided_turn(state: AssistantState, turn: int, entry: dict[str, Any], step: Step) -> AssistantState:
+    """A turn that is a step of the guided analysis: the PO's message kept, the thread in the skill (the
+    command and a button put it there), and the step for `guide`. Nothing is read, no model is called."""
+    focus = replace(focus_of(state), skill=GUIDED_SKILL)
+    return {
+        **_turn_start(state, turn, [], {}, None),
+        "messages": [*_dangling(state.get("messages", [])), HumanMessage(state["question"])],
+        "entries": [entry],
+        "focus": focus.to_state(),
+        "named": [],
+        "writable": {},
+        "guided": step.model_dump(mode="json"),
+    }
+
+
 def _turn_start(
     state: AssistantState, turn: int, notes: list[str], seen: Refs, asked: dict[str, Any] | None
 ) -> AssistantState:
@@ -367,4 +398,5 @@ def _turn_start(
         "spent": [],
         "pending": None,
         "clarify": asked,
+        "guided": None,
     }

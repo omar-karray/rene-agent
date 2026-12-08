@@ -67,3 +67,53 @@ export function progressShare(progress: GuidedProgress | null): number {
   if (!progress || progress.total === 0) return 0;
   return Math.min(1, progress.taken / progress.total);
 }
+
+/** The session's query, shared by the Flux panel and the chat (TC.37): one session, whichever way it started. */
+export const GUIDED_KEY = ["analysis-guided"] as const;
+
+// ── In René's chat (TC.37, `api/app/assistant/guided/`) ──────────────────────────────────────────────
+
+/** The status a guided step runs under (`status{phase: tool}`, `graph.guide.GUIDED_TOOL`): no tool row, code's step. */
+export const GUIDED_TOOL = "guided_analysis";
+
+/** What a guided turn did:`open` is the command `/analyser`; the others are the PO's answers, typed or pressed. */
+export type GuidedMove = "open" | GuidedAction | "resume";
+/** Why code refused the step (`guided.drive.Refusal`): nothing moved, the session is as the entry shows it. */
+export type GuidedRefusal = "not_on_screen" | "nothing_waiting" | "not_paused" | "busy" | "title" | "unavailable";
+/** A button of a guided entry, sent with the PO's message (`Message.guided`): code runs that step, not the model. */
+export type GuidedButton = { action: GuidedAction | "resume"; proposal_id?: number; title?: string };
+
+/** A guided entry's data (`answer.guided`): the move, a refusal and its detail, and the session after the step. */
+export type GuidedStep = {
+  move: GuidedMove;
+  refused: GuidedRefusal | null;
+  /** `title`: the title's problem (`empty`, `too_long`, `unchanged`, `not_editable`); `busy`: the API's reason. */
+  detail: string | null;
+  view: Omit<GuidedView, "seen"> | null;
+};
+
+/** The answers an entry offers: on its card, and beside it. */
+export type StepButtons = { decide: boolean; aside: ("skip" | "stop" | "resume")[] };
+
+/**
+ * Whether an entry still shows where the session stands: the same status, feedback, proposal and place in the queue.
+ * Only such an entry offers buttons; an older one is the thread's memory (the panel or a later message moved on).
+ */
+export function isCurrent(step: GuidedStep, live: GuidedView | undefined): boolean {
+  const shown = step.view;
+  if (!shown || !live) return false;
+  return (
+    shown.status === live.status &&
+    shown.feedback_id === live.feedback_id &&
+    shown.proposal_id === live.proposal_id &&
+    (shown.progress?.taken ?? null) === (live.progress?.taken ?? null)
+  );
+}
+
+/** A current entry waiting on a card: the card's answers, « Passer » and « Arrêter »; paused: « Reprendre ». */
+export function stepButtons(step: GuidedStep, live: GuidedView | undefined): StepButtons {
+  if (!live || !isCurrent(step, live)) return { decide: false, aside: [] };
+  if (live.status === "waiting" && live.proposal_id !== null) return { decide: true, aside: ["skip", "stop"] };
+  if (live.status === "paused") return { decide: false, aside: ["resume"] };
+  return { decide: false, aside: [] };
+}

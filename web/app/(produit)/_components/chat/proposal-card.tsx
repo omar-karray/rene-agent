@@ -45,11 +45,14 @@ export function ProposalCard({
   proposalId,
   preview,
   onDecide,
+  decidable = true,
 }: {
   proposalId: number;
   preview?: PreviewView;
-  /** Where the decision goes instead of the proposal's own route (the guided analysis, P7). */
+  /** Where the decision goes instead of the proposal's own route (the guided analysis, P7; René's chat, TC.37). */
   onDecide?: (action: DecisionAction, title?: string) => Promise<unknown>;
+  /** False: the card shows, without its answers (a chat entry the guided session moved past, TC.37). */
+  decidable?: boolean;
 }) {
   const t = useT();
   const p = t.changes.proposal;
@@ -77,6 +80,7 @@ export function ProposalCard({
   const view = proposal.data;
   const { target } = view;
   const waiting = view.status === "waiting";
+  const answerable = waiting && decidable;
   const rename = view.operation === "rename";
   const editable = rename || view.operation === "create";
   // A new request exists once applied: until then its key names nothing to open.
@@ -110,7 +114,7 @@ export function ProposalCard({
 
       <Diff view={view} preview={preview} t={t} />
 
-      {waiting && !editing && (
+      {answerable && !editing && (
         <>
           <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">{p.waiting}</p>
           <footer className="flex flex-wrap items-center gap-2">
@@ -131,7 +135,7 @@ export function ProposalCard({
           </footer>
         </>
       )}
-      {waiting && editing && editable && (
+      {answerable && editing && editable && (
         <EditForm
           view={view}
           pending={decide.isPending}

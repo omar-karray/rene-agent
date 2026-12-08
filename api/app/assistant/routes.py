@@ -19,13 +19,14 @@
 | `PATCH /assistant/threads/{id} {title}`     | renames a conversation                                       |
 | `DELETE /assistant/threads/{id}`            | 204: erases its text everywhere; runs and numbers stay       |
 
-A message is `{text, context?, provider?, model?, tools?}`. `context` is the PO's page and selection, rendered
-by code as data. `provider` and `model` are the PO's own model for the chat (ADR-062); without them the turn
-runs on the console's choice for `assistant`, else the environment default; 409 when that provider cannot
-answer or the model is not one it allows, 422 for a model without its provider. `tools` (`v1` | `v2`, older
-stored names read as them, ADR-084) is the turn's tool set, sent by the question workbench only; without it,
-`ASSISTANT_TOOLS` (ADR-068). A message, a focus edit and a delete are refused with 409 while a turn of the
-thread runs.
+A message is `{text, context?, provider?, model?, tools?, guided?}`. `context` is the PO's page and
+selection, rendered by code as data. `provider` and `model` are the PO's own model for the chat (ADR-062);
+without them the turn runs on the console's choice for `assistant`, else the environment default; 409 when
+that provider cannot answer or the model is not one it allows, 422 for a model without its provider.
+`tools` (`v1` | `v2`, older stored names read as them, ADR-084) is the turn's tool set, sent by the question
+workbench only; without it, `ASSISTANT_TOOLS` (ADR-068). `guided` is the button of a guided entry the PO
+pressed (TC.37: `{action, proposal_id?, title?}`): code runs that step of « Analyser les retours », no model
+call. A message, a focus edit and a delete are refused with 409 while a turn of the thread runs.
 
 Events carry `seq` (per thread, increasing) and `run_id` (the turn's run row); a client resumes after
 `Last-Event-ID` or `?after=`, and its reducer ignores a `seq` it has seen. 204 when this process has no turn
@@ -33,7 +34,8 @@ for the thread (an `EventSource` then stops reconnecting). The events:
 `user{index, text, at, context}`, `status{phase: queued|thinking|tool|answering|checking, tool?, step?}`,
 `tool_call{id, name, args}`, `tool_result{id, name, summary{count, ids, links?, labels?}, ms, story_id?,
 proposal_id?, preview?, error?}`, `token{text}` (a draft, not checked yet), `reset{reason}`, `answer{text,
-refs, provider, model, seconds, fallback, dropped_links?, tools?, at}`, `usage{input_tokens, output_tokens,
+refs, provider, model, seconds, fallback, dropped_links?, tools?, guided?, at}` (`guided`: a step of the
+guided analysis code ran, TC.37), `usage{input_tokens, output_tokens,
 calls, context_tokens, context_window}` (after a
 model's answer, never after a fallback), `error{turn, detail, summary, retryable}` (a failed turn, also kept
 in the thread, ADR-081) and `done{reason: answered|stopped|failed}`.
@@ -65,6 +67,7 @@ from app.assistant.checkpoint import (
 from app.assistant.dependencies import Ctx, Threads, turn_context
 from app.assistant.graph.binding import SKILL_SETS
 from app.assistant.graph.state import MAX_QUESTION_CHARS, AssistantContext, PageContext
+from app.assistant.guided.moves import GuidedButton
 from app.assistant.hub import AssistantHub, Event, Hub
 from app.assistant.memory.focus import MAX_WORKING_SET, Fact, Focus
 from app.assistant.refs import ObjectRef, ObjectType, RefError, parse_ref
@@ -109,6 +112,9 @@ class Message(BaseModel):
     # The turn's tool set, from the question workbench only (ADR-073); None: the global `ASSISTANT_TOOLS`.
     # `v1` | `v2`, older stored names read as them (ADR-084).
     tools: ToolSetChoice | None = None
+    # The button of a guided entry the PO pressed (TC.37): its card's decision, « Passer », « Arrêter »,
+    # « Reprendre »; `text` is what her message shows. Code runs that step of the guided analysis.
+    guided: GuidedButton | None = None
 
     @model_validator(mode="after")
     def _model_has_its_provider(self) -> "Message":
@@ -247,7 +253,14 @@ async def _turn(
         except Exception:
             log.exception("chat_thread: could not record a question in %s", thread_id)
         await run_turn(
-            ctx, thread_id, body.text, body.context, on_started, chosen=body.provider, chosen_model=body.model
+            ctx,
+            thread_id,
+            body.text,
+            body.context,
+            on_started,
+            chosen=body.provider,
+            chosen_model=body.model,
+            button=body.guided,
         )
     except asyncio.CancelledError as e:
         unblock(e)

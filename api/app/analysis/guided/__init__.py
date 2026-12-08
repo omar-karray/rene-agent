@@ -16,5 +16,6 @@ graph.py     the graph: read → ground → place → propose → wait for the P
 session.py   the session on the checkpointer: its view, start, decide, resume; one run row per step
 routes.py    the Flux panel's endpoints
 
-Started by a button on the Flux page (code starts it, never the model); René's chat is not involved.
+Started by a button on the Flux page, or by `/analyser` in René's chat (« Analyser les retours », TC.37,
+`app/assistant/guided/`): code starts and moves it either way, never the model, and both show the one session.
 """

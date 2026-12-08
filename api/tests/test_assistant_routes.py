@@ -48,6 +48,7 @@ def connect(
             clock=base.clock,
             budget=budget or ContextBudget(),
             toolset=base.toolset,
+            guided=base.guided,
         )
 
     app.dependency_overrides[get_assistant_context] = context

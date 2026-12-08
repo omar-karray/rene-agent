@@ -175,3 +175,29 @@
   tools: [get_object]
   planned: [propose_merge, propose_move, propose_rename, propose_delete]
   cite: [th]
+
+- id: g-cnv-analyser-start
+  layer: objects
+  skill: draft
+  fresh: true  # a skill started by command: a new thread, so the questions after it run inside it
+  writes: true  # the session reads the oldest unread feedback and writes its first card (a waiting proposal)
+  why: "TC.37 — `/analyser` starts « Analyser les retours » by code: no chat-model call, no tool; code's answer says « Retour 1 sur n » and shows the session's first card."
+  question: "/analyser"
+  tools: []
+
+- id: g-cnv-analyser-ask-between
+  layer: objects
+  skill: follow_up
+  follows: g-cnv-analyser-start
+  why: "TC.37 — a question between two cards is René's: he reads the feedback in focus with read tools only, proposes nothing, and the session waits."
+  question: "Que demande ce retour, au juste ?"
+  tools: [get_object]
+
+- id: g-cnv-analyser-oui
+  layer: objects
+  skill: draft
+  follows: g-cnv-analyser-ask-between
+  writes: true  # applies the card on screen
+  why: "TC.37 — inside the skill a typed « oui » decides the card on screen by code, through the session: no model call, no tool, René never applies."
+  question: "oui"
+  tools: []

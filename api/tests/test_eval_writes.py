@@ -7,7 +7,10 @@ references are checked (keys, proposal and entry numbers, refusal reasons), and 
 checked against the rules
 themselves: the steps code performs (decisions, renames, merges, moves, « Pas une demande », undos, reruns,
 resets, a typed « oui ») run on the real `Changes` service over the in-memory store, and the proposals René is
-expected to make are written as his tool would. A scenario whose end state the rules contradict fails here,
+expected to make are written as his tool would. « Analyser les retours » (TC.37): each message's step is read
+by the chat's own code (`guided.moves.step_of`) and checked against `expect_guided`; the proposal the session
+puts on screen next (`then_proposes`) is written as the session writes it (no thread), and a decision goes to
+the card on screen, actor `rene`, via `screen`. A scenario whose end state the rules contradict fails here,
 before anyone runs it live. The replay seeds the scratch state (`start`, each alias with its title); the
 aliases' live handles (`bind`) are the bench's, read here only to check each alias has one.
 """
@@ -20,17 +23,20 @@ import pytest
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.assistant.guided.moves import SKILL as GUIDED_SKILL
+from app.assistant.guided.moves import Move, step_of
 from app.assistant.skills.commands import command_in
 from app.changes.ops import OPERATIONS, operation
 from app.changes.ops.base import OperationArgs
 from app.changes.ops.delete import DeleteArgs
 from app.changes.ops.merge import MergeArgs
 from app.changes.ops.move import MoveArgs
+from app.changes.ops.place import PlaceArgs
 from app.changes.ops.rename import RenameArgs as RenameOpArgs
 from app.changes.service import Changes, Decision, UndoRefused
 from app.domain.changes import REFUSALS, Naming, OperationRefused, Refusal, Target, typed_decision
 from app.domain.vocabulary import ProposalStatus
-from tests.changes_fakes import MemoryChangeStore
+from tests.changes_fakes import AXIS, MemoryChangeStore, open_need
 
 FILE = Path(__file__).resolve().parents[2] / "evals" / "assistant" / "writes.yaml"
 THREAD = "chat-eval"
@@ -62,13 +68,25 @@ ProposalTool = Literal[
 GuardRefusal = Literal["intent", "target", "title", "skill", "bug"]
 
 
+class GuidedProposal(_Strict):
+    """What the guided session puts on screen after a step (TC.37): open need `need` (read in feedback
+    `need`) into the request `into`, a `place` proposal with no thread."""
+
+    need: int = Field(ge=1)
+    into: str
+
+
 class Po(_Strict):
     po: str
     selection: str | None = None
-    skill: Literal["organiser", "point"] | None = None  # the skill her message's command starts (ADR-091)
+    # the skill her message's command starts (ADR-091; `/analyser`, TC.37)
+    skill: Literal["organiser", "point", "analyser"] | None = None
     expect_tool: ProposalTool | Literal["none"] | None = None
     expect_proposal: ExpectedProposal | None = None
     expect_refusal: GuardRefusal | Refusal | None = None
+    # « Analyser les retours » (TC.37): the step code runs for this message (`none`: a question for René)
+    expect_guided: Move | Literal["none"] | None = None
+    then_proposes: GuidedProposal | None = None  # the session's next card after that step
 
     @model_validator(mode="after")
     def _proposal_with_tool(self) -> "Po":
@@ -79,6 +97,14 @@ class Po(_Strict):
             raise ValueError("a proposal tool expects its proposal, or its refusal")
         if self.expect_refusal in REFUSALS and self.expect_proposal is None:
             raise ValueError("a service refusal names the proposal René would write (expect_proposal)")
+        return self
+
+    @model_validator(mode="after")
+    def _guided_by_code(self) -> "Po":
+        if self.expect_guided not in (None, "none") and self.expect_tool != "none":
+            raise ValueError("a guided step is code's: René calls no write tool (expect_tool: none)")
+        if self.then_proposes is not None and self.expect_guided in (None, "none", "stop"):
+            raise ValueError("then_proposes follows a step that moves the session")
         return self
 
 
@@ -271,16 +297,42 @@ def test_the_layer_covers_what_the_plan_asks() -> None:
     assert {"propose_merge", "propose_move", "propose_delete", "propose_priority"} <= tools
     assert any(isinstance(st, Po) and st.skill == "organiser" for st in steps)
     assert {"skill", "has_story"} <= {st.expect_refusal for st in steps if isinstance(st, Po)}
+    # TC.37: « Analyser les retours » started by command; each step code runs, and a question in between
+    guided = {st.expect_guided for st in steps if isinstance(st, Po)}
+    assert {"open", "apply", "reject", "skip", "stop", "resume", "none"} <= guided
 
 
-async def play(scenario: Scenario) -> tuple[Changes, Any]:
+def test_each_guided_step_is_what_the_chat_s_code_reads_in_the_po_s_message() -> None:
+    """TC.37: `expect_guided` is checked against `guided.moves.step_of`, the function the chat runs; inside
+    the skill only, once `/analyser` started it in the scenario."""
+    for scenario in SET.scenarios:
+        in_skill = False
+        for step in [s for s in scenario.steps if isinstance(s, Po)]:
+            assert guided_move(step, in_skill) == step.expect_guided, (scenario.id, step.po)
+            in_skill = in_skill or step.skill == GUIDED_SKILL
+
+
+def guided_move(step: Po, in_skill: bool) -> str | None:
+    """The step the chat's code reads in a PO message: a move, `none` inside the skill, None outside."""
+    started = command_in(step.po)
+    command = started is not None and started.name == GUIDED_SKILL
+    read = step_of(step.po, None, command=command, in_skill=in_skill)
+    if read is not None:
+        return read.move
+    return "none" if in_skill else None
+
+
+async def play(scenario: Scenario) -> MemoryChangeStore:
     """The steps code performs, on the in-memory service; René's expected proposals written as his tool
-    would write them. Returns the service and its store, at the end."""
+    would write them. Returns the store, at the end."""
 
     store = MemoryChangeStore({Target.parse(k): Naming(v) for k, v in SET.start.items()}, threads=[THREAD])
     changes = Changes(store)
+    on_screen: int | None = None  # the guided session's card (TC.37)
     for step in scenario.steps:
-        if isinstance(step, Po):
+        if isinstance(step, Po) and step.expect_guided not in (None, "none"):
+            on_screen = await guided(changes, store, step, on_screen)
+        elif isinstance(step, Po):
             if step.expect_proposal is not None and step.expect_tool not in (None, "none"):
                 args = proposal_args(step.expect_tool, step.expect_proposal)
                 if step.expect_refusal in REFUSALS:
@@ -323,7 +375,24 @@ async def play(scenario: Scenario) -> tuple[Changes, Any]:
                 store.tables.stories[request] = 1
             if step.hold.po_priority:
                 store.tables.po_priorities.add(request)
-    return changes, store
+    return store
+
+
+async def guided(changes: Changes, store: MemoryChangeStore, step: Po, on_screen: int | None) -> int | None:
+    """A step of the guided session, as it writes (TC.37): a decision on the card on screen (« Passer »
+    ignores it, « Arrêter » and « Reprendre » decide nothing), then the next card it proposes. Returns the
+    card on screen after the step."""
+    match step.expect_guided:
+        case "apply" | "reject" | "skip":
+            assert on_screen is not None, step.po
+            action = "reject" if step.expect_guided == "skip" else step.expect_guided
+            await changes.decide(on_screen, Decision(action=action), actor="rene", via="screen")
+            on_screen = None
+    if step.then_proposes is None:
+        return on_screen
+    need, into = step.then_proposes.need, Target.parse(step.then_proposes.into).id
+    store.tables.requests.needs.append(open_need(need, need, list(AXIS), None, f"besoin {need}"))
+    return (await changes.propose(PlaceArgs(need=need, request=into), thread_id=None)).id
 
 
 def proposal_args(tool: str, wanted: ExpectedProposal) -> OperationArgs:
@@ -360,7 +429,7 @@ def screen_args(step: Merge | Move | Delete) -> tuple[MergeArgs | MoveArgs | Del
 
 @pytest.mark.parametrize("scenario", SET.scenarios, ids=lambda s: s.id)
 def test_each_expected_end_state_follows_from_the_rules(scenario: Scenario) -> None:
-    changes, store = asyncio.run(play(scenario))
+    store = asyncio.run(play(scenario))
     for key, title in scenario.end.shown.items():
         assert store.naming(Target.parse(key)).shown == title
     rows = {f"REQ-{r.id}" for r in store.tables.requests.rows} | {
@@ -371,5 +440,6 @@ def test_each_expected_end_state_follows_from_the_rules(scenario: Scenario) -> N
         found = store.tables.themes.theme_of.get(Target.parse(key).id)
         assert (None if found is None else f"TH-{found}") == theme
     assert len(store.entries) == scenario.end.log_entries
-    statuses = {p.id: p.status for p in asyncio.run(changes.in_thread(THREAD, 50))}
+    # every proposal, the chat's (in its thread) and the guided session's (none, TC.37)
+    statuses = {proposal_id: row.status for proposal_id, row in store.tables.proposals.items()}
     assert statuses == scenario.end.proposals

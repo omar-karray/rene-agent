@@ -41,6 +41,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip } from "../ai";
+import { GuidedStep, type OnGuided } from "./guided-step";
 import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
 import { MovesList } from "./moves-list";
 import { ProposalCard } from "./proposal-card";
@@ -103,15 +104,26 @@ function Time({ at, locale }: { at: string | null; locale: Locale }) {
   );
 }
 
-/** One line of the thread (the tool calls are `ToolGroup`'s). `onRetry` resends a question whose turn failed. */
-export function Entry({ entry, onRetry }: { entry: OtherEntry; onRetry: (question: string) => void }) {
+/**
+ * One line of the thread (the tool calls are `ToolGroup`'s). `onRetry` resends a question whose turn failed;
+ * `onGuided` sends the answer a guided entry's button gives (TC.37); none, its buttons do not show.
+ */
+export function Entry({
+  entry,
+  onRetry,
+  onGuided,
+}: {
+  entry: OtherEntry;
+  onRetry: (question: string) => void;
+  onGuided?: OnGuided;
+}) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
   switch (entry.kind) {
     case "user":
       return <UserMessage entry={entry} locale={locale} />;
     case "answer":
-      return <Answer entry={entry} locale={locale} />;
+      return <Answer entry={entry} locale={locale} onGuided={onGuided} />;
     case "stopped":
       return (
         <div className="space-y-1">
@@ -344,7 +356,15 @@ function Sources({ refs, candidates, t }: { refs: readonly Ref[]; candidates: bo
   );
 }
 
-function Answer({ entry, locale }: { entry: Extract<ChatEntry, { kind: "answer" }>; locale: Locale }) {
+function Answer({
+  entry,
+  locale,
+  onGuided,
+}: {
+  entry: Extract<ChatEntry, { kind: "answer" }>;
+  locale: Locale;
+  onGuided?: OnGuided;
+}) {
   const t = DICTIONARIES[locale];
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -358,8 +378,9 @@ function Answer({ entry, locale }: { entry: Extract<ChatEntry, { kind: "answer" 
   };
   const took = entry.seconds !== null ? formatLatency(entry.seconds * 1000, locale) : undefined;
   // A fallback is code's: the tools' results, laid out without the model, its warning first. So is a clarifying
-  // question (a number that names several objects): no violet, no chip, and no warning either, nothing failed.
-  const byCode = entry.fallback || entry.clarify === true;
+  // question (a number that names several objects), and a step of the guided analysis (TC.37), drawn from its data:
+  // no violet, no chip, and no warning either, nothing failed.
+  const byCode = entry.fallback || entry.clarify === true || entry.guided !== undefined;
   const by = byCode
     ? null
     : { provider: entry.provider, model: entry.model, run_id: entry.run_id ?? null, at: entry.at, prompts: ANSWER_PROMPTS };
@@ -373,9 +394,13 @@ function Answer({ entry, locale }: { entry: Extract<ChatEntry, { kind: "answer" 
           {entry.tools !== undefined ? t.chat.fallbackQuestion : t.chat.fallback}
         </p>
       )}
-      <Body lang="fr">
-        <AnswerMarkdown text={entry.text} allowed={entry.refs} />
-      </Body>
+      {entry.guided ? (
+        <GuidedStep step={entry.guided} onGuided={onGuided} />
+      ) : (
+        <Body lang="fr">
+          <AnswerMarkdown text={entry.text} allowed={entry.refs} />
+        </Body>
+      )}
       {entry.tools !== undefined && entry.tools.length > 0 && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer select-none">{t.chat.fallbackTools(entry.tools.length)}</summary>
@@ -386,7 +411,8 @@ function Answer({ entry, locale }: { entry: Extract<ChatEntry, { kind: "answer" 
           </ul>
         </details>
       )}
-      <Sources refs={entry.refs} candidates={entry.clarify === true} t={t} />
+      {/* A guided step shows its feedback's key and its card: its refs are those, no list under it. */}
+      {!entry.guided && <Sources refs={entry.refs} candidates={entry.clarify === true} t={t} />}
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
         {by && <AiChip by={by} />}
         {/* René v2.3: code removed links to objects the turn never read; the words stayed, the PO is told */}

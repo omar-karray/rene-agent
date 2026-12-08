@@ -15,6 +15,7 @@ import {
 import type { RunNotice } from "@/lib/activity";
 import { useChatModel } from "@/lib/chat-model";
 import { segments } from "@/lib/chat-view";
+import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
 import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
@@ -113,6 +114,13 @@ export function ChatThread({
     void assistant.send(question, context, llm.data ? usableChoice(llm.data, choice) : choice);
   }
 
+  /** A guided entry's button (TC.37): the PO's answer, as her message, with the step code runs. */
+  async function answerGuided(button: GuidedButton, said: string): Promise<void> {
+    if (running) return;
+    stick.current = true;
+    await assistant.send(said, context, llm.data ? usableChoice(llm.data, choice) : choice, button);
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault();
     send(draft);
@@ -162,7 +170,12 @@ export function ChatThread({
             segment.kind === "tools" ? (
               <ToolGroup key={`tools-${segment.turn}-${i}`} tools={segment.tools} working={atWork && i === laid.length - 1} />
             ) : (
-              <Entry key={`${segment.entry.kind}-${segment.entry.turn}-${i}`} entry={segment.entry} onRetry={send} />
+              <Entry
+                key={`${segment.entry.kind}-${segment.entry.turn}-${i}`}
+                entry={segment.entry}
+                onRetry={send}
+                onGuided={readOnly ? undefined : answerGuided}
+              />
             ),
           )
         )}
@@ -300,6 +313,7 @@ function toolsAtWork(live: Live): boolean {
 function liveLabel(live: Live, t: Dictionary): string | null {
   const status = live.status;
   if (status === null) return t.chat.phases.thinking;
+  if (status.phase === "tool" && status.tool === GUIDED_TOOL) return t.flux.guided.working; // no tool row: code's step
   if (status.phase === "tool" && status.tool === "draft_story") {
     return [t.chat.drafting, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · ");
   }

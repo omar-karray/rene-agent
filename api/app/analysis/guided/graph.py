@@ -29,7 +29,8 @@ placement a proposal the PO decides at an `interrupt()`.
   the feedback the model server failed on (read again: each stage skips what it already did), or the queue.
 
 No node writes PO-shaped data but `apply_decision`, and only on the PO's resume (hard rule 4's spirit). The
-model never resumes anything: the panel's buttons do (`session.py`).
+model never resumes anything: the panel's buttons do, and the chat's messages code reads (`session.py`,
+`app/assistant/guided/`, TC.37).
 """
 
 from dataclasses import dataclass

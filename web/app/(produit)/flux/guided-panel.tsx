@@ -10,6 +10,7 @@ import { Pane } from "@/components/workspace/pane";
 import { api } from "@/lib/api";
 import { invalidateAfterWrite, type DecisionAction } from "@/lib/changes";
 import {
+  GUIDED_KEY,
   canStart,
   progressShare,
   resumesItself,
@@ -28,8 +29,9 @@ import { useElapsed } from "../_components/working-note";
 /*
  * « Analyser avec René » (P7, G10): the guided analysis in Flux's right pane, in place of the backlog while it is open.
  * René reads the unread feedback one by one and proposes where each need goes (a saved request, or a new one he
- * writes); each proposal is P3's card, and nothing changes until the PO answers it. The panel's buttons are the only
- * way the session moves (`POST /analysis/guided/…`): code starts it, never the model.
+ * writes); each proposal is P3's card, and nothing changes until the PO answers it. The panel's buttons
+ * (`POST /analysis/guided/…`) and René's chat (`/analyser`, TC.37) move the same session: code starts it, never the
+ * model. A step from the chat refreshes this panel (`GUIDED_KEY`), and the other way round.
  *
  * One step at a time: « Commencer », an answer, « Passer » or « Reprendre » runs the session until it waits for the PO
  * again (a few model calls, synchronous), while the panel says René is working. A `quiet` pause (a step passed over a
@@ -37,7 +39,6 @@ import { useElapsed } from "../_components/working-note";
  * Closing the panel leaves the session where it is: it lives on the server (`guided-analysis` thread).
  */
 
-const GUIDED_KEY = ["analysis-guided"] as const;
 type Move = "start" | "resume" | "skip" | "stop";
 
 type Props = {

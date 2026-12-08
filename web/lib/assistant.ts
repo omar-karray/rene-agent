@@ -8,11 +8,12 @@
  * replaying a turn's events over what the checkpoint already showed never doubles a line.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "./api";
 import { invalidateAfterWrite, type WriteKind } from "./changes";
 import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
+import { GUIDED_KEY, type GuidedButton, type GuidedStep } from "./guided";
 import type { WhatIfAsked } from "./plan";
 import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
 
@@ -73,6 +74,7 @@ export type ToolSummary = {
 /**
  * `clarify`: a question code wrote, not the model (a bare number that names several objects: « FB-382 ou REQ-382 ? »);
  * no provider, no model, its refs the candidates. Shown as code's, as a fallback is, without the fallback's warning.
+ * `guided`: a step of « Analyser les retours » code ran (TC.37), drawn from its data, no model either.
  */
 export type AnswerBody = {
   text: string;
@@ -86,6 +88,7 @@ export type AnswerBody = {
   dropped_links?: string[];
   // A fallback is now a question code asks; what each tool returned is folded under it, one line per call
   tools?: string[];
+  guided?: GuidedStep;
   at: string;
 };
 /**
@@ -280,14 +283,22 @@ export const assistantApi = {
   /**
    * 202 at once: the turn runs on the API; 409 while one runs, or when the chosen model cannot answer.
    * `choice`: the PO's own provider and model for the chat (`chat-model.ts`); none, the console's (ADR-062, TC.14).
+   * `guided`: the button of a guided entry the PO pressed (TC.37); `text` is what her message shows.
    */
-  send: (id: string, text: string, context: PageContext | null, choice: ChatChoice | null = null) =>
+  send: (
+    id: string,
+    text: string,
+    context: PageContext | null,
+    choice: ChatChoice | null = null,
+    guided: GuidedButton | null = null,
+  ) =>
     request<{ turn_id: number }>(
       `/assistant/threads/${encodeURIComponent(id)}/messages`,
       jsonBody("POST", {
         text,
         ...(context ? { context } : {}),
         ...(choice ? { provider: choice.provider, ...(choice.model ? { model: choice.model } : {}) } : {}),
+        ...(guided ? { guided } : {}),
       }),
     ),
   stop: (id: string) =>
@@ -418,7 +429,7 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       // The draft is cleared, never kept beside its correction: the PO reads one text at a time.
       return { ...seen, live: { ...live, text: "", retried: live.retried || action.reason === "check" } };
     case "answer": {
-      const { text, refs, provider, model, seconds, fallback, clarify, dropped_links, tools, at } = action;
+      const { text, refs, provider, model, seconds, fallback, clarify, dropped_links, tools, guided, at } = action;
       const answer: ChatEntry = {
         kind: "answer",
         turn,
@@ -432,6 +443,7 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
         ...(clarify ? { clarify } : {}),
         ...(dropped_links?.length ? { dropped_links } : {}),
         ...(tools ? { tools } : {}),
+        ...(guided ? { guided } : {}),
         at,
       };
       return { ...seen, entries: [...state.entries, answer], live: { ...live, text: "", status: null, retried: false } };
@@ -554,7 +566,8 @@ export type Assistant = {
   running: boolean;
   provider: string | null;
   /** `choice`: the PO's own model for the chat, when it can answer (`usableChoice`); null: the console's. */
-  send: (text: string, context: PageContext | null, choice?: ChatChoice | null) => Promise<void>;
+  /** `guided`: the button of a guided entry the PO pressed (TC.37), `text` what her message shows. */
+  send: (text: string, context: PageContext | null, choice?: ChatChoice | null, guided?: GuidedButton | null) => Promise<void>;
   /** The current thread's id, created first when there is none (a subject chosen before the first message). */
   ensureThread: () => Promise<string>;
   stop: () => Promise<void>;
@@ -595,6 +608,16 @@ function writeOf(event: AssistantEvent): WriteKind | null {
   if (event.story_id !== undefined) return "story";
   if (event.name === "decide_proposal" && event.proposal_id !== undefined) return "proposal";
   return null;
+}
+
+/**
+ * A guided step (TC.37) may have read feedback, written proposals and applied the PO's answer: the session, the cards
+ * and the feed go stale, as after a step from the Flux panel, which shows the same session.
+ */
+function refreshAfterGuided(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: GUIDED_KEY });
+  void queryClient.invalidateQueries({ queryKey: ["feed"] });
+  void invalidateAfterWrite(queryClient, "proposal");
 }
 
 function detailOf(e: unknown): { detail: string; retryable: boolean } {
@@ -655,6 +678,7 @@ export function useAssistant(
         dispatch(event);
         const written = writeOf(event);
         if (written !== null) void invalidateAfterWrite(queryClient, written);
+        if (event.type === "answer" && event.guided) refreshAfterGuided(queryClient);
         onEventRef.current?.(event);
         if (event.type === "done") es.close();
       };
@@ -700,12 +724,12 @@ export function useAssistant(
   }, [threadId, storageKey, origin]);
 
   const send = useCallback(
-    async (text: string, context: PageContext | null, choice: ChatChoice | null = null) => {
+    async (text: string, context: PageContext | null, choice: ChatChoice | null = null, guided: GuidedButton | null = null) => {
       dispatch({ type: "local:sent", text, context });
       let id = threadId;
       try {
         id = await ensureThread();
-        await assistantApi.send(id, text, context, choice);
+        await assistantApi.send(id, text, context, choice, guided);
         attach(id);
       } catch (e) {
         const { detail, retryable } = detailOf(e);

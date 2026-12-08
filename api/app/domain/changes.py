@@ -590,9 +590,15 @@ _TYPED: dict[str, TypedDecision] = {
 }
 
 
-def typed_decision(message: str) -> TypedDecision | None:
-    """« oui » → apply, « non » → reject, when the whole message is one of a few phrasings; else None."""
+def typed_words(message: str) -> str:
+    """A whole typed message as a closed list of phrasings is matched against: lower case, no accents, its
+    words joined by one space, punctuation dropped (« Oui ! » → « oui », « Vas-y » → « vas y »)."""
     folded = "".join(
         c for c in unicodedata.normalize("NFKD", message) if not unicodedata.combining(c)
     ).lower()
-    return _TYPED.get(" ".join(re.findall(r"[a-z]+", folded)))
+    return " ".join(re.findall(r"[a-z]+", folded))
+
+
+def typed_decision(message: str) -> TypedDecision | None:
+    """« oui » → apply, « non » → reject, when the whole message is one of a few phrasings; else None."""
+    return _TYPED.get(typed_words(message))
