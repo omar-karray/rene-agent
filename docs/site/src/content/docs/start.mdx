@@ -4,11 +4,11 @@ description: The problem, the approach and how René is built, one choice at a t
 hero:
   tagline: An AI agent that helps a SaaS Product Owner understand customer feedback, prioritize requests and write user stories, then pushes them to the backlog once the PO has approved them.
   actions:
-    - text: The product
-      link: /product/overview/
+    - text: René App
+      link: /app/
       icon: right-arrow
-    - text: The decisions
-      link: /decisions/
+    - text: Core
+      link: /core/
       variant: minimal
 ---
 
@@ -85,7 +85,7 @@ flowchart TD
 
 To make the demo concrete, the customer company is fictional but complete: **Cadenza**, which sells a project
 management SaaS, with 43 customer accounts and 486 feedback items written in French
-([the dataset](/foundations/dataset/)).
+([the dataset](/legacy/foundations/dataset/)).
 
 ## The principles behind every choice
 
@@ -103,27 +103,27 @@ management SaaS, with 43 customer accounts and 486 feedback items written in Fre
 ## How the work is run
 
 The project is built by AI coding agents directed by a human owner, from a reviewed plan, with a journal entry and a
-proving command for every task. [How AI was used and checked](/approach/ai/) says who does what and what each
+proving command for every task. [How AI was used and checked](/legacy/approach/ai/) says who does what and what each
 control caught.
 
 ## What the journal tells
 
-Every change of course was triggered by a measurement or a checked fact. [From problem to agent](/approach/path/)
+Every change of course was triggered by a measurement or a checked fact. [From problem to agent](/legacy/approach/path/)
 tells the path in phases, the measured iterations, the dead ends and what is still unproven.
 
 ## Where the project stands
 
 | Part | Status |
 |---|---|
-| [Stack and infrastructure](/foundations/stack/) | Built |
-| [LLM layer](/foundations/llm/) | Built |
-| [Storage](/foundations/storage/) | Built |
-| [The Cadenza dataset](/foundations/dataset/) | Generated; human review of every text in progress |
-| [Spikes and measurements](/foundations/spikes/) | Done; the free-agent baseline is measured on [Evaluations](/foundations/evaluations/#a-free-agent-measured-the-baseline) |
-| [Understand](/product/understand/) | Partly: collection, extraction, themes (stable as new feedback arrives), rising themes, feature requests, backlog matching and bug triage by severity built and measured; tracking how long a bug stays open coming |
-| [Prioritize](/product/prioritize/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; on screen in Priorisation (*Prioritization*), every request listed in Demandes (*Requests*), with a page per request; a deeper interface pass coming |
-| [Formalize](/product/formalize/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; reviewed on the Stories page, linked to its request and to Plane; a deeper interface pass coming |
-| [The Flux page](/product/flux/) | Built: every feedback item beside the Plane backlog, the links between them shown; the Plane link format to confirm by one click |
-| [Assistant](/product/assistant/) | Built: the chat window on every screen, docked or floating, six tools, answers checked by code, live-proven on the local model |
-| [Trust and security](/product/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |
-| [Evaluations](/foundations/evaluations/) | Partly: extraction, the stories' critique and estimate, backlog matching and a free-agent baseline measured on the local model; cloud model coming |
+| [Stack and infrastructure](/legacy/foundations/stack/) | Built |
+| [LLM layer](/legacy/foundations/llm/) | Built |
+| [Storage](/legacy/foundations/storage/) | Built |
+| [The Cadenza dataset](/legacy/foundations/dataset/) | Generated; human review of every text in progress |
+| [Spikes and measurements](/legacy/foundations/spikes/) | Done; the free-agent baseline is measured on [Evaluations](/legacy/foundations/evaluations/#a-free-agent-measured-the-baseline) |
+| [Understand](/legacy/product/understand/) | Partly: collection, extraction, themes (stable as new feedback arrives), rising themes, feature requests, backlog matching and bug triage by severity built and measured; tracking how long a bug stays open coming |
+| [Prioritize](/legacy/product/prioritize/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; on screen in Priorisation (*Prioritization*), every request listed in Demandes (*Requests*), with a page per request; a deeper interface pass coming |
+| [Formalize](/legacy/product/formalize/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; reviewed on the Stories page, linked to its request and to Plane; a deeper interface pass coming |
+| [The Flux page](/legacy/product/flux/) | Built: every feedback item beside the Plane backlog, the links between them shown; the Plane link format to confirm by one click |
+| [Assistant](/legacy/product/assistant/) | Built: the chat window on every screen, docked or floating, thirteen tools (counts, backlog reads, wiki and docs search, product modules, customer accounts and the method included), answers checked by code, live-proven on the local model |
+| [Trust and security](/legacy/product/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |
+| [Evaluations](/legacy/foundations/evaluations/) | Partly: extraction, the stories' critique and estimate, backlog matching and a free-agent baseline measured on the local model; cloud model coming |

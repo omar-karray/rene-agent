@@ -1,534 +1,572 @@
-// The product film: René's story for a Product Owner, the landing's short film (README.md, "The landing"). Six short
-// chapters, drawn at build time with the system film's own primitives and cues (./scenes.ts) and played by the same
-// player (./player.ts) at its own pace (./timing.ts, PACES.product). Minimal and René-first (the owner, 2026-12-05):
+// The product film: the landing's film (README.md, "The landing"). One continuous scene of about 35 s that shows the
+// system as a whole, how René is built and what it does, following the demo's scenario, then fades and plays again.
+// Drawn at build time with the system film's primitives and cues (./scenes.ts) and played by the same player
+// (./player.ts). The owner, 2026-12-05: « the main animation in the centre, well worked; the stack as little cubes
+// stacked under René; use the left and the right; no graphs: show the console, the web app and Plane; no steps at
+// the bottom; the system as a whole, how René is built, then all the interactions, following the scenario ».
 //
-// - René is the chip: the model chip (`model`, labelled « René », « self-hosted LLM »), centred and steady in every
-//   chapter, René's violet. Under it, the box of the stack it is built with (the LLM server, Postgres + pgvector,
-//   storage, Plane): it drops in fast in the opening chapter, then stays, its bricks lighting when the story uses
-//   them (Postgres keeps the feedback, the server runs the model, Plane receives the story).
-// - On the left, the channels (e-mails, Intake, comments, in-app) arriving into René; to its right, the story, one or
-//   two marks per step (ids, themes, a ranking, a story at the PO's gate, an answer).
-// - On the right, the machine: the chapter's real graph drawn with the spheres (`tile`), model steps violet, code's
-//   grey, the PO's gate white; the node doing the work lights and shows its real name (the add_node names in
-//   api/app/graphs/), and the run's token travels the edges. Keep it TRUE to the code, as the system film: ingest.py,
-//   analyze.py, prioritize.py, stories.py and assistant.py (main path; the system film draws every branch).
+// The layout, on a stage wider than the docs film's (PRODUCT_VIEW):
+// - Centre, René: the model chip (`model`), larger, named « René » over its sub-line; its top lights while the model
+//   works (no orbit or halo around it: the owner, 2026-12-05). Under it, the stack it is built with, as slabs in the
+//   chip's style stacked in one column (its graphs, the LLM server, Postgres + pgvector, storage), dropping in at the
+//   start; a slab lights when the story uses it (the « LLM server » one whenever the model works).
+//   René sits midway between the channels and the frames, so it reads as the centre of the composition.
+// - Left, what comes in: the four channels (e-mails, Intake, comments, in-app), wired to René's left corner.
+// - Right, where it shows up: three minimal product frames on one bus from René's right corner: the developer
+//   console (a run per graph, its steps lighting as pips, the step's real node name beside them: no node graph), the
+//   PO's web app (its real screens and words: Flux, Analyse, Priorisation, Stories, the chat) and Plane (the
+//   backlog, where the approved story lands).
+// - A caption of a few words under the stack, one per moment, and a quiet legend of the colours, bottom left.
 //
-// Colour (SystemFilm.astro, .sf-product): the model and what it writes in René's violet (the `ext` kind); code and the
-// numbers it computes neutral (`src`, `step`); the Product Owner in white (`po`).
+// The scenario, on the real clock (no subtitles to hold, so the scene is authored directly in seconds; no
+// ./timing.ts clock): René and its stack (0–1.5), collect (1.5: the first message rides in), understand (6.3),
+// prioritize (11.5), write and the PO's approval (16.7), ask René (24.7), the whole system held (30–35). Keep it
+// TRUE to the code: the console's node names are the add_node names of api/app/graphs/ (ingest, analyze, prioritize,
+// stories, assistant; main path), the web app's words those of web/lib/i18n/.
+//
+// Colour (SystemFilm.astro, .sf-product): René and what it writes in René's violet (`ext`); code and its numbers
+// neutral (`src`, `step`); the Product Owner in white (`po`). Evidence ids travel with the work: the same four
+// feedback ids from the channels to the themes, the story, Plane and the chat's answer.
+// Reduced motion: the markup is the final frame, which shows the whole system: René on its stack, the channels, every
+// console run done, the story sent to Plane, and the chat's answer with its ids.
 // Words are in ./product-text.ts (and the shared ones in ./text.ts), English and French.
 
-import { HOP, MAX_WORDS, PACES, clock, words as count, type PaceName } from './timing';
+import { words as count } from './timing';
 import type { Words } from './text';
 import type { ProductWords } from './product-text';
-import {
-	brick,
-	call,
-	chip,
-	cue,
-	dot,
-	drawScene,
-	g,
-	header,
-	line,
-	litTop,
-	model,
-	onTop,
-	r,
-	retime,
-	text,
-	tile,
-	token,
-	type Cue,
-	type Kind,
-	type Node,
-	type Pt,
-	type Step,
-} from './scenes';
+import { box, cue, drawScene, footprint, g, line, litTop, model, onTop, r, text, type Cue, type Kind, type Pt } from './scenes';
 
-/** The authored moment each step fires: one every 1.2 authored seconds, so every chapter reads at the same rhythm. */
-const A = [1.0, 2.2, 3.4];
-/** The feedback ids that run through the whole film: the same messages are kept, grouped, cited and pushed. */
+/** The product film's stage, wider than the docs film's (720 × 400): the landing gives it the full width. 960 units
+ * wide, so at 1440 px (a 1344 px film) one unit is 1.4 px and the frames' smallest text (10 units) is 14 px. */
+export const PRODUCT_VIEW = { w: 960, h: 480 };
+/** Its length in seconds; then the player fades it out and plays it again. */
+const LENGTH = 35;
+/** A caption is a few words near the action: at most this many, or the build fails. */
+const CAPTION_WORDS_MAX = 8;
+/** The feedback ids that run through the whole film: kept, grouped, cited, pushed, quoted. */
 const IDS = ['#128', '#305', '#411', '#517'];
-const PO_WORDS_MAX = 8; // a product subtitle is shorter than the system film's (MAX_WORDS): it is read in 2.15 s
-/** Present from the chapter's first frame: what stays put from one chapter to the next (the scene itself fades in). */
-const STILL: Cue = { fx: 'fade', at: 0, dur: 0.01 };
+const STORY_IDS = [IDS[0], IDS[2]];
+const PLANE_REF = 'CAD-58';
 
-// ─── The frame: René, its stack, the channels ────────────────────────────────────────────────────────
+const C = 0.8660254; // the isometric view's cos 30° (./scenes.ts)
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const fade = (at: number, out?: number, dur = 0.35): Cue => ({ fx: 'fade', at, dur, out });
+const pop = (at: number, out?: number): Cue => ({ fx: 'pop', at, dur: 0.35, out });
 
-const CHIP: Pt = [230, 128]; // René's mark, the model chip
-const CHIP_W = 52;
-const DOOR: Pt = [190, 124]; // where the channels come in (the chip's left corner)
-const OUT: Pt = [270, 122]; // where René's work goes out (its right corner)
-const STACK_Y = 262;
-const STACK_X = [143, 201, 259, 317]; // LLM server, Postgres, storage, Plane
-const STACK_KIND: Kind[] = ['ext', 'src', 'src', 'src'];
-const [POSTGRES, PLANE] = [1, 3];
-const CH_X = 104;
-const CH_Y = [86, 114, 142, 170];
-/** The story's column, between René and the graph. */
-const SX0 = 368;
-const SX1 = 536;
+// ─── Where things sit ────────────────────────────────────────────────────────────────────────────────
 
-/** René: the model chip, labelled « René », its sub-line saying what it is. */
-const rene = (t: Words, p: ProductWords, c: Cue) => model(CHIP[0], CHIP[1], { ...t, activeModel: p.selfHosted }, 0, { label: 'René', w: CHIP_W, c });
+const CX = 380; // René's chip: midway between the channels' icons (x 152) and the frames (x 618)
+const CY = 172;
+const CHIP_W = 84;
+const HALF = CHIP_W * C; // half the chip's width on screen
+const DOOR: Pt = [r(CX - HALF - 8), CY]; // where the channels come in
+const EXIT: Pt = [r(CX + HALF + 8), CY]; // where René's work goes out
+/** The stack, top to bottom: its graphs (code), the LLM server (the model's), Postgres, storage. */
+const SLAB_W = 66;
+const SLAB_H = 13;
+const SLAB_Y = [232, 262, 292, 322];
+const SLAB_KIND: Kind[] = ['step', 'ext', 'src', 'src'];
+const [, SERVER, POSTGRES, STORAGE] = [0, 1, 2, 3];
+/** The channels, on the left. */
+const ICON_X = 140;
+const CH_Y = [112, 152, 192, 232];
+/** The frames, on the right, on one bus from René. */
+const BUS = 592;
+const FX = 618;
+const FW = 326;
+const CON = { x: FX, y: 34, h: 116 }; // the developer console
+const APP = { x: FX, y: 176, h: 190 }; // the PO's web app
+const PLN = { x: FX, y: 388, h: 84 }; // Plane
+const CAPTION_Y = 408;
 
-/** The box under René: the stack it is built with. `drop`: its bricks fall in fast (the opening); otherwise steady. */
-function stack(p: ProductWords, drop?: number): string {
-	const box: Cue = drop === undefined ? STILL : { fx: 'fade', at: drop - 0.25, dur: 0.3 };
-	let s = line([CHIP[0], CHIP[1] + 34], [CHIP[0], 192], 'edge faint', box);
-	s += g(`<rect class="zone" x="104" y="192" width="252" height="126" rx="10"/>`, '', box);
-	onTop(text(118, 210, p.builtWith, { cls: 'sub', anchor: 'start' }), box);
-	p.stack.forEach(([name, sub], i) => {
-		const c: Cue = drop === undefined ? STILL : { fx: 'drop', at: drop + i * 0.1, dur: 0.35 };
-		s += brick(STACK_X[i], STACK_Y, STACK_KIND[i], { w: 24, h: 16, c });
-		onTop(text(STACK_X[i], 289, name, { cls: 'sub stack-t' }) + text(STACK_X[i], 302, sub, { cls: 'sub' }), c);
+// ─── Small marks ─────────────────────────────────────────────────────────────────────────────────────
+
+/** A dot (or any mark drawn at the origin) travelling along points, its time spread by distance. */
+function travel(points: Pt[], at: number, dur: number, body: string, cls: string, stay = false): string {
+	const legs = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+	const total = legs.reduce((a, b) => a + b, 0) || 1;
+	let t = at;
+	const path = points.map(([x, y], i) => {
+		if (i) t += (legs[i - 1] / total) * dur;
+		return `${r(x)},${r(y)}@${Math.round(t * 100) / 100}`;
 	});
-	return s;
+	return `<g class="${cls} sf-moving"${cue({ fx: 'move', path: path.join(' ') })}${stay ? ' data-stay="1"' : ''}>${body}</g>`;
 }
+const dotMark = (kind: Kind, rad = 3.5) => `<circle class="sf-dot k-${kind}" r="${rad}" cx="0" cy="0"/>`;
+const flow = (points: Pt[], at: number, dur: number, kind: Kind, rad = 3.5) => travel(points, at, dur, dotMark(kind, rad), '');
 
-/** René thinking: its chip glows while the model works (a model step), violet. */
-const thinks = (at: number, next?: number) => litTop(CHIP[0], CHIP[1], 'ext', CHIP_W, 5, at, next);
-
-/** A stack brick lit while the story uses it. */
-const useBrick = (i: number, at: number, next?: number) => litTop(STACK_X[i], STACK_Y, STACK_KIND[i], 24, 16, at, next);
-
-/** The four channels on the left, each a small message; quieter once their chapter is told. */
-function channels(p: ProductWords, quiet: boolean): string {
-	const body = p.channels
-		.map(
-			(label, i) =>
-				`<rect class="chip" x="${CH_X - 12}" y="${CH_Y[i] - 8}" width="24" height="16" rx="3"/>` +
-				`<line class="txt thin" x1="${CH_X - 6}" y1="${CH_Y[i]}" x2="${CH_X + 6}" y2="${CH_Y[i]}"/>` +
-				text(CH_X - 20, CH_Y[i] + 4, label, { cls: 'sub', anchor: 'end' }),
-		)
-		.join('');
-	return g(body, `k-src${quiet ? ' dim' : ''}`, quiet ? STILL : { fx: 'fade', at: 0.2, dur: 0.4 });
+/** A feedback id as code keeps it: a small neutral pill. Centred on (x, y). */
+const ID_W = 40; // an id pill's width (its text is the frames' smallest: 10 units)
+function idTag(x: number, y: number, id: string, c?: Cue): string {
+	return g(`<rect class="idc" x="${r(x - ID_W / 2)}" y="${r(y - 8)}" width="${ID_W}" height="16" rx="8"/>` + text(x, y + 3.5, id, { cls: 'idc-t mono' }), '', c);
 }
+/** An id riding along a path (the evidence travelling with the work). */
+const idRide = (points: Pt[], id: string, at: number, dur: number) =>
+	travel(points, at, dur, `<rect class="idc" x="${-ID_W / 2}" y="-8" width="${ID_W}" height="16" rx="8"/>` + text(0, 3.5, id, { cls: 'idc-t mono' }), '');
 
-/** Every chapter after the opening: René, its stack and the channels, where they were. */
-const frame = (t: Words, p: ProductWords, quiet = true) => rene(t, p, STILL) + stack(p) + channels(p, quiet);
+/** A line of text as the product shows it, without the words: neutral (a customer's) or violet (René's). */
+const bar = (x1: number, x2: number, y: number, cls: string, c?: Cue) =>
+	`<line class="${cls}" x1="${r(x1)}" y1="${r(y)}" x2="${r(x2)}" y2="${r(y)}"${cue(c)}/>`;
 
-// ─── On the right: the chapter's graph ───────────────────────────────────────────────────────────────
+/** A small tick (done, checked). */
+const tick = (x: number, y: number, cls = 'tick') => `<path class="${cls}" d="M${r(x - 4)},${r(y)} l3,3 l6,-7"/>`;
 
-const GX = [582, 634, 686]; // the graph's columns
-const GY = [100, 162, 224, 286]; // its rows (a row runs left to right, the next back: the run snakes down)
-
-interface GNode {
-	id: string; // the real node name
-	x: number;
-	y: number;
-	kind?: Kind;
-}
-interface Name {
-	id: string;
-	above?: boolean; // the name above the sphere (default: below)
-	text?: string; // shown instead of the id (`fetch_*`)
-	x?: number; // centred on this x instead of the node's (a group of nodes)
-}
-interface Light {
-	ids: string[]; // the nodes doing the work at this step
-	names?: Name[]; // the names shown (default: the last id's, below)
-	via?: string[]; // nodes the run passes through on its way in
-	late?: Record<string, number>; // a node lit later in the step (authored seconds after it fires)
-}
-interface Graph {
-	graph: string;
-	nodes: GNode[];
-	edges: [string, string][];
-	lights: Light[]; // one per step of the chapter
-	noModel?: boolean;
-	run?: { id: string; t: number; leave?: number }[]; // the token's own path, when a step visits nodes in turn
-}
-
-/** The panel's spheres: smaller than the docs film's (15, the PO's 18), so a graph fits its narrow column and
- * every lit name stays clear of the next row. */
-const orb = (kind?: Kind) => (kind === 'po' ? 12 : 10);
-
-/** The chapter's real graph, on the right, under its name (« ingest graph »). */
-function graph(t: Words, e: Graph): string {
-	const at = (id: string) => {
-		const n = e.nodes.find((m) => m.id === id);
-		if (!n) throw new Error(`product film: unknown node ${id} in ${e.graph}`);
-		return n;
-	};
-	const steps = e.lights.length;
-	const next = (k: number) => (k + 1 < steps ? A[k + 1] : undefined);
-	let s = g(`<line class="divider" x1="550" y1="36" x2="550" y2="330"/>`, '', { fx: 'fade', at: 0, dur: 0.4 });
-	onTop(header(566, 50, e.graph, t) + (e.noModel ? text(566, 65, t.noModel, { cls: 'sub', anchor: 'start' }) : ''), { fx: 'fade', at: 0.1 });
-	for (const [a, b] of e.edges) {
-		const [na, nb] = [at(a), at(b)];
-		s += line([na.x, na.y], [nb.x, nb.y], 'edge', { fx: 'fade', at: 0.3 });
-	}
-	// Each node lights at the step it does the work and goes out when the story moves on.
-	const lit = new Map<string, number>();
-	e.lights.forEach((l, k) => l.ids.forEach((id) => lit.set(id, k)));
-	const late = (k: number, id: string) => e.lights[k].late?.[id] ?? 0;
-	e.nodes.forEach((n, i) => {
-		const k = lit.get(n.id);
-		const node: Node = { id: '', x: n.x, y: n.y, kind: n.kind ?? 'step', rad: orb(n.kind) };
-		if (k !== undefined) Object.assign(node, { t: A[k] + late(k, n.id), next: next(k) });
-		s += tile(node, 0.15 + i * 0.03);
-	});
-	// The working node's real name, while its step is told.
-	e.lights.forEach((l, k) => {
-		const names = l.names ?? [{ id: l.ids[l.ids.length - 1] }];
-		for (const nm of names) {
-			const n = at(nm.id);
-			const rad = orb(n.kind);
-			const x = nm.x ?? n.x;
-			const y = nm.above ? n.y - rad - 9 : n.y + rad + 15;
-			const anchor = nm.x !== undefined ? 'middle' : x < GX[1] - 10 ? 'start' : x > GX[1] + 10 ? 'end' : 'middle';
-			const tx = anchor === 'start' ? x - 16 : anchor === 'end' ? x + 16 : x;
-			onTop(text(tx, y, nm.text ?? nm.id, { cls: 'lbl mono node lit-name', anchor }), { fx: 'fade', at: A[k] + late(k, nm.id) + 0.05, dur: 0.3, out: next(k) });
-		}
-	});
-	// The run: from working node to working node, through the nodes between on the way.
-	let path: { x: number; y: number; t: number; leave?: number }[] = [];
-	if (e.run) path = e.run.map((p) => ({ x: at(p.id).x, y: at(p.id).y, t: p.t, leave: p.leave }));
-	else
-		e.lights.forEach((l, k) => {
-			const via = (l.via ?? []).map(at);
-			via.forEach((v, m) => {
-				const tv = A[k] - HOP + ((m + 1) * HOP) / (via.length + 1);
-				path.push({ x: v.x, y: v.y, t: r(tv), leave: r(tv + 0.02) });
-			});
-			const ns = l.ids.map(at);
-			const x = ns.reduce((sum, n) => sum + n.x, 0) / ns.length;
-			const y = ns.reduce((sum, n) => sum + n.y, 0) / ns.length;
-			path.push({ x, y, t: A[k], leave: k + 1 < steps ? r(A[k + 1] - HOP) : undefined });
-		});
-	if (path.length > 1) s += token(path);
-	return s;
-}
-
-/** The edges of a chain of nodes. */
-const chainEdges = (ids: string[]): [string, string][] => ids.slice(1).map((id, i) => [ids[i], id]);
-/** Nodes laid out in reading order, row after row, each row turning back (the run snakes down the panel). */
-function snake(list: [string, Kind?][]): GNode[] {
-	return list.map(([id, kind], i) => {
-		const row = Math.floor(i / 3);
-		const col = row % 2 ? 2 - (i % 3) : i % 3;
-		return { id, x: GX[col], y: GY[row], kind };
-	});
-}
-
-// ─── Small things of the story ───────────────────────────────────────────────────────────────────────
-
-/** A message as René keeps it: a row with its id and a line of text. */
-function message(y: number, c: Cue): string {
+/** A product frame: its outline, its title bar and the words in it (`title`, svg). */
+function frame(f: { x: number; y: number; h: number }, title: string, at: number): string {
 	return g(
-		`<rect class="chat" x="${SX0}" y="${y - 12}" width="${SX1 - SX0}" height="24" rx="6"/>` +
-			`<line class="txt" x1="${SX0 + 58}" y1="${y}" x2="${SX1 - 14}" y2="${y}"/>`,
+		`<rect class="frame" x="${f.x}" y="${f.y}" width="${FW}" height="${f.h}" rx="9"/>` +
+			`<line class="frame-rule" x1="${f.x}" y1="${f.y + 24}" x2="${f.x + FW}" y2="${f.y + 24}"/>` +
+			title,
 		'',
-		c,
+		{ fx: 'rise', at, dur: 0.5 },
 	);
 }
-const ROWS = [90, 120, 150, 180];
-/** A feedback id, as code keeps it (neutral). */
-const idChip = (x: number, y: number, id: string, c: Cue) => chip(x, y, id, 'src', c, true, 44);
-const messages = (c: (i: number) => Cue) => ROWS.map((y, i) => message(y, c(i)) + idChip(SX0 + 29, y, IDS[i], c(i))).join('');
 
-// ─── 0. René (the opening) ──────────────────────────────────────────────────────────────────────────
+// ─── René and its stack ──────────────────────────────────────────────────────────────────────────────
 
-function opening(t: Words, p: ProductWords): string {
-	// René rises and glows while it is named; then the stack it is built with drops in, fast, under it.
-	let s = rene(t, p, { fx: 'rise', at: A[0] - HOP - 0.2, dur: 0.6 });
-	s += thinks(A[0], A[1]);
-	s += stack(p, A[1] - 0.15);
-	// On the right, where each chapter's graph will run: René's five graphs, quiet.
-	const graphs = ['ingest', 'analyze', 'prioritize', 'stories', 'assistant'];
-	s += g(`<line class="divider" x1="550" y1="36" x2="550" y2="330"/>`, '', { fx: 'fade', at: A[1] + 0.3 });
-	onTop(text(566, 50, p.graphs, { cls: 'hdr', anchor: 'start' }), { fx: 'fade', at: A[1] + 0.3 });
-	graphs.forEach((name, i) => {
-		const y = 92 + i * 52;
-		const c: Cue = { fx: 'fade', at: A[1] + 0.4 + i * 0.08 };
-		s += g(tile({ id: '', x: GX[0], y }, A[1] + 0.4 + i * 0.08), 'dim', c);
-		onTop(text(GX[0] + 26, y + 4, name, { cls: 'lbl mono node', anchor: 'start' }), c);
-	});
+/** What the story asks of each slab (lit faces) and of the chip (lit top), collected while the timeline is written
+ * and drawn with the tower, so an upper slab still hides the slab under it. */
+const slabLights: string[][] = [[], [], [], []];
+const chipLights: string[] = [];
+
+/** A slab of the stack lit from `at` to `until`: its two front faces and its top, breathing. */
+function useSlab(k: number, at: number, until: number) {
+	const [x, y, w, h] = [CX, SLAB_Y[k], SLAB_W, SLAB_H];
+	const [, b0, c0, d0] = footprint(x, y, w, w, 0);
+	const [a1, b1, c1, d1] = footprint(x, y, w, w, h);
+	const p = (list: Pt[]) => list.map(([px, py]) => `${r(px)},${r(py)}`).join(' ');
+	slabLights[k].push(
+		`<g class="k-${SLAB_KIND[k]}"${cue({ fx: 'fade', at, dur: 0.3, out: until, breathe: true })}>` +
+			`<polygon class="hl" points="${p([d0, c0, c1, d1])}"/><polygon class="hl" points="${p([c0, b0, b1, c1])}"/><polygon class="hl" points="${p([a1, b1, c1, d1])}"/></g>`,
+	);
+}
+
+/** René thinking: the chip's top lit and breathing, the LLM server under it at work. */
+function thinks(at: number, until: number) {
+	chipLights.push(litTop(CX, CY, 'ext', CHIP_W, 5, at, until));
+	useSlab(SERVER, at, until);
+}
+
+/** The tower: the slabs from the bottom up (each hides the back of the one under it), then René's chip on top. */
+function tower(t: Words, p: ProductWords): string {
+	let s = '';
+	for (let k = SLAB_Y.length - 1; k >= 0; k--) {
+		const c: Cue = { fx: 'drop', at: 0.45 + (SLAB_Y.length - 1 - k) * 0.1, dur: 0.4 };
+		s += g(box(CX, SLAB_Y[k], SLAB_W, SLAB_W, SLAB_H), `sf-brick k-${SLAB_KIND[k]}`, c) + slabLights[k].join('');
+		const [name, sub] = p.stack[k];
+		onTop(
+			`<text class="stack-t" x="${r(CX + SLAB_W * C + 12)}" y="${SLAB_Y[k] - 2}">${esc(name)}<tspan class="stack-sub mono" dx="6">${esc(sub)}</tspan></text>`,
+			{ fx: 'fade', at: c.at! + 0.15, dur: 0.3 },
+		);
+	}
+	s += model(CX, CY, t, 0, { w: CHIP_W, c: { fx: 'rise', at: 0.1, dur: 0.6 }, bare: true });
+	s += chipLights.join('');
+	onTop(text(CX, CY - 84, 'René', { cls: 'hero-t' }) + text(CX, CY - 65, p.selfHosted, { cls: 'hero-sub' }), { fx: 'rise', at: 0.2, dur: 0.6 });
 	return s;
 }
 
-// ─── 1. Every channel, one inbox (ingest) ───────────────────────────────────────────────────────────
+// ─── Left: the channels ──────────────────────────────────────────────────────────────────────────────
 
-function collect(t: Words, p: ProductWords): string {
-	let s = rene(t, p, STILL) + stack(p) + channels(p, false);
-	// Every channel into René.
-	CH_Y.forEach((y, i) => (s += dot([[CH_X + 14, y], DOOR], A[0] + i * 0.1, 0.5, 'src', 3)));
-	// A repeat (the same e-mail again, as a comment) is dropped at René's door; each message is kept once, with its id.
-	s += dot([[CH_X + 14, CH_Y[2]], [DOOR[0] - 16, DOOR[1] + 4]], A[1] - HOP, HOP, 'src', 3);
-	s += `<circle class="sf-drop" cx="${DOOR[0] - 16}" cy="${DOOR[1] + 4}" r="8"${cue({ fx: 'fade', at: A[1] + 0.02, dur: 0.2, out: A[1] + 0.1 })}/>`;
-	ROWS.forEach((y, i) => (s += dot([OUT, [SX0 - 2, y]], A[1] + 0.05 + i * 0.06, 0.3, 'src', 3)));
-	s += messages((i) => ({ fx: 'pop', at: A[1] + 0.3 + i * 0.08 }));
-	s += useBrick(POSTGRES, A[1] + 0.2);
-	return (
-		s +
-		graph(t, {
-			graph: 'ingest',
-			noModel: true,
-			nodes: [
-				{ id: 'fetch_mailpit', x: 564, y: GY[0] },
-				{ id: 'fetch_plane_intake', x: 604, y: GY[0] },
-				{ id: 'fetch_plane_comments', x: 644, y: GY[0] },
-				{ id: 'fetch_storage_drops', x: 684, y: GY[0] },
-				...snake([['normalize_messages'], ['drop_duplicates'], ['save_feedback'], ['attribute_relayed'], ['archive_payloads']]).map((n) => ({ ...n, y: n.y + GY[1] - GY[0] })),
-			],
-			edges: [
-				['fetch_mailpit', 'normalize_messages'],
-				['fetch_plane_intake', 'normalize_messages'],
-				['fetch_plane_comments', 'normalize_messages'],
-				['fetch_storage_drops', 'normalize_messages'],
-				...chainEdges(['normalize_messages', 'drop_duplicates', 'save_feedback', 'attribute_relayed', 'archive_payloads']),
-			],
-			lights: [
-				{ ids: ['fetch_mailpit', 'fetch_plane_intake', 'fetch_plane_comments', 'fetch_storage_drops'], names: [{ id: 'fetch_mailpit', text: 'fetch_*', x: 624 }] },
-				{ ids: ['save_feedback'], via: ['normalize_messages', 'drop_duplicates'] },
-			],
-		})
-	);
+/** The four channels' small marks: an envelope, a ticket, a comment, an app window. Centred on (x, y). */
+function icon(i: number, x: number, y: number): string {
+	const rim = `<rect class="icon" x="${x - 12}" y="${y - 8}" width="24" height="16" rx="3"/>`;
+	if (i === 0) return rim + `<path class="icon-l" d="M${x - 12},${y - 7} l12,8 l12,-8"/>`;
+	if (i === 1) return rim + `<line class="icon-l" x1="${x - 4}" y1="${y - 8}" x2="${x - 4}" y2="${y + 8}" stroke-dasharray="2 2"/>`;
+	if (i === 2) return `<path class="icon" d="M${x - 12},${y - 8} h24 a3,3 0 0 1 3,3 v8 a3,3 0 0 1 -3,3 h-14 l-5,4 v-4 h-5 a3,3 0 0 1 -3,-3 v-8 a3,3 0 0 1 3,-3 z"/>`;
+	return rim + `<line class="icon-l" x1="${x - 12}" y1="${y - 3}" x2="${x + 12}" y2="${y - 3}"/>`;
 }
 
-// ─── 2. René understands (analyze) ──────────────────────────────────────────────────────────────────
-
-function understand(t: Words, p: ProductWords): string {
-	let s = frame(t, p) + messages(() => STILL);
-	// René reads each message (violet: the model, and what it makes of each one).
-	ROWS.forEach((y, i) => {
-		s += call(OUT, [SX0 + 50, y - 6], A[0] + i * 0.08);
-		s += `<line class="txt ai" x1="${SX0 + 58}" y1="${y}" x2="${SX1 - 14}" y2="${y}"${cue({ fx: 'grow', at: A[0] + 0.2 + i * 0.08, dur: 0.35 })}/>`;
+function channels(p: ProductWords): string {
+	let s = '';
+	p.channels.forEach((label, i) => {
+		const y = CH_Y[i];
+		s += g(icon(i, ICON_X, y), 'k-src', fade(0.85 + i * 0.06));
+		onTop(text(ICON_X - 22, y + 4, label, { cls: 'side-t', anchor: 'end' }), fade(0.85 + i * 0.06));
 	});
-	s += thinks(A[0], A[1]);
-	// Themes: code groups the alike (the ids gather), René names them (violet), code finds the one rising.
-	const themes: { c: Pt; label: string; rows: number[]; rising?: boolean }[] = [
-		{ c: [404, 256], label: t.themeGantt, rows: [0, 2], rising: true },
-		{ c: [500, 256], label: p.themeWebhooks, rows: [1] },
-	];
-	themes.forEach((th, ti) => {
-		s += `<ellipse class="theme-ring${th.rising ? ' rising' : ''}" cx="${th.c[0]}" cy="${th.c[1]}" rx="26" ry="18"${cue({ fx: 'fade', at: A[1] + 0.1 })}/>`;
-		th.rows.forEach((row, k) => {
-			const end: Pt = [th.c[0] + (th.rows.length > 1 ? (k ? 8 : -8) : 0), th.c[1]];
-			const path = `${SX0 + 29},${ROWS[row]}@${r(A[1] - HOP + 0.05 * k)} ${end[0]},${end[1]}@${r(A[1] + 0.35 + ti * 0.08)}`;
-			s += `<circle class="vec k-${th.rising ? 'step' : 'src'} sf-moving" r="3.5" cx="0" cy="0"${cue({ fx: 'move', path })} data-stay="1"/>`;
-			s += `<circle class="vec k-${th.rising ? 'step' : 'src'} sf-still-only" r="3.5" cx="${end[0]}" cy="${end[1]}"/>`;
-		});
-		onTop(text(th.c[0], th.c[1] + 33, th.label, { cls: 'sub model-t' }), { fx: 'fade', at: A[1] + 0.55 + ti * 0.08 });
-		onTop(text(th.c[0], th.c[1] + 47, th.rows.map((row) => IDS[row]).join(' · '), { cls: 'sub mono' }), { fx: 'fade', at: A[1] + 0.65 });
+	onTop(text(ICON_X - 22, CH_Y[0] - 30, p.feedback, { cls: 'surface-t', anchor: 'end' }), fade(0.85));
+	return s;
+}
+
+// ─── Right: the console ──────────────────────────────────────────────────────────────────────────────
+
+interface Run {
+	graph: string;
+	steps: [string, Kind, number][]; // node name, who does it, when it lights
+	done: number; // when the run ends (its tick)
+	wait?: [number, number]; // the stories run waits for the PO: from, until
+}
+const PIP_X = CON.x + 88;
+const STEP_X = CON.x + 198;
+
+/** One run of the console: the graph's name, one pip per step lighting in turn (and staying lit), the step at work
+ * named beside them, then a tick. A model step's pip is violet, code's grey, the PO's white. */
+function run(k: number, e: Run): string {
+	const y = CON.y + 40 + k * 15;
+	const start = e.steps[0][2] - 0.3;
+	let s = g(text(CON.x + 14, y + 3, e.graph, { cls: 'con-t mono', anchor: 'start' }) + e.steps.map((_, j) => `<circle class="pip" cx="${PIP_X + j * 10}" cy="${y}" r="3"/>`).join(''), 'k-src', fade(start));
+	e.steps.forEach(([name, kind, at], j) => {
+		const next = j + 1 < e.steps.length ? e.steps[j + 1][2] : e.done;
+		const x = PIP_X + j * 10;
+		s += `<circle class="pip-on k-${kind}" cx="${x}" cy="${y}" r="3"${cue(pop(at))}/>`;
+		s += `<circle class="pip-ring k-${kind}" cx="${x}" cy="${y}" r="6"${cue({ fx: 'fade', at, dur: 0.2, out: next, breathe: kind === 'po' })}/>`;
+		onTop(text(STEP_X, y + 3, name, { cls: `con-step mono${kind === 'ext' ? ' model-t' : kind === 'po' ? ' po-t' : ''}`, anchor: 'start' }), { fx: 'fade', at, dur: 0.15, out: next - 0.2 });
 	});
-	s += call(OUT, [themes[0].c[0], themes[0].c[1] - 20], A[1] + 0.45);
-	s += thinks(A[1] + 0.45);
-	const rg = themes[0].c;
-	s += g(`<path class="rise-arrow" d="M${rg[0] + 34},${rg[1] - 4} l0,-20 m-5,5 l5,-5 l5,5"/>`, '', { fx: 'pop', at: A[1] + 0.8 });
-	return (
-		s +
-		graph(t, {
-			graph: 'analyze',
-			nodes: snake([
-				['load_unread_feedback'],
-				['read_feedback', 'ext'],
-				['embed_feedback'],
-				['assign_to_themes'],
-				['group_new_themes'],
-				['name_themes', 'ext'],
-				['save_themes'],
-				['plan_requests'],
-				['match_to_backlog', 'ext'],
-				['write_requests', 'ext'],
-				['save_requests'],
-			]),
-			edges: chainEdges(['load_unread_feedback', 'read_feedback', 'embed_feedback', 'assign_to_themes', 'group_new_themes', 'name_themes', 'save_themes', 'plan_requests', 'match_to_backlog', 'write_requests', 'save_requests']),
-			lights: [
-				{ ids: ['read_feedback'] },
-				{ ids: ['group_new_themes', 'name_themes'], names: [{ id: 'group_new_themes', above: true }, { id: 'name_themes' }], via: ['embed_feedback', 'assign_to_themes'] },
-			],
-		})
-	);
+	if (e.wait) onTop(text(STEP_X + 46, y + 3, 'interrupt()', { cls: 'con-step mono po-t', anchor: 'start' }), fade(e.wait[0] + 0.1, e.wait[1] - 0.2, 0.25));
+	s += g(tick(CON.x + FW - 16, y, 'tick'), '', pop(e.done));
+	return s;
 }
 
-// ─── 3. Ranked, with reasons (prioritize) ───────────────────────────────────────────────────────────
-
-function prioritize(t: Words, p: ProductWords): string {
-	let s = frame(t, p);
-	const ys = [84, 158, 232];
-	const scores = ['42.0', '18.5', '6.2'];
-	const bars = [128, 56, 19];
-	ys.forEach((y, i) => {
-		// The requests, as René wrote them (violet).
-		onTop(text(SX0 + 16, y, p.requests[i], { cls: 'sub model-t strong-t', anchor: 'start' }), { fx: 'fade', at: 0.3 + i * 0.05 });
-		// René judges impact and effort: words and levels, never a number it computed.
-		s += call(OUT, [SX0 + 10, y - 4], A[0] + i * 0.08);
-		onTop(text(SX0 + 16, y + 16, p.judged[i], { cls: 'sub model-t', anchor: 'start' }), { fx: 'pop', at: A[0] + 0.2 + i * 0.08 });
-		// Code computes: the RICE score and the rank (neutral).
-		onTop(text(SX0, y, String(i + 1), { cls: 'sub mono', anchor: 'start' }) + text(SX1, y, scores[i], { cls: 'sub mono', anchor: 'end' }), {
-			fx: 'fade',
-			at: A[1] + 0.1 + i * 0.1,
-		});
-		s += `<rect class="bar" x="${SX0 + 16}" y="${y + 24}" width="${bars[i]}" height="5" rx="2"${cue({ fx: 'grow', at: A[1] + 0.15 + i * 0.1, dur: 0.4 })}/>`;
-	});
-	s += thinks(A[0], A[1]);
-	// Why: René writes the rank's rationale from the computed facts (violet), with its evidence (the ids, neutral).
-	s += call(OUT, [SX0 + 16, ys[0] + 40], A[2]);
-	s += `<path class="scribble" d="M${SX0 + 16},${ys[0] + 42} q10,-5 20,0 t20,0 t20,0"${cue({ fx: 'draw', at: A[2] + 0.15, dur: 0.5 })} pathLength="1"/>`;
-	onTop(text(SX1, ys[0] + 45, `${IDS[0]} · ${IDS[2]}`, { cls: 'sub mono', anchor: 'end' }), { fx: 'fade', at: A[2] + 0.5 });
-	s += thinks(A[2]);
-	return (
-		s +
-		graph(t, {
-			graph: 'prioritize',
-			nodes: snake([
-				['load_requests'],
-				['select_evidence'],
-				['assess_impact', 'ext'],
-				['score_rice'],
-				['propose_moscow', 'ext'],
-				['rank_requests'],
-				['explain_ranks', 'ext'],
-				['save_scores'],
-			]),
-			edges: chainEdges(['load_requests', 'select_evidence', 'assess_impact', 'score_rice', 'propose_moscow', 'rank_requests', 'explain_ranks', 'save_scores']),
-			lights: [
-				{ ids: ['assess_impact'], via: ['load_requests', 'select_evidence'] },
-				{ ids: ['score_rice', 'rank_requests'], names: [{ id: 'score_rice', above: true }, { id: 'rank_requests' }] },
-				{ ids: ['explain_ranks'] },
-			],
-		})
-	);
-}
-
-// ─── 4. A story, then your call (stories) ───────────────────────────────────────────────────────────
-
-function write(t: Words, p: ProductWords): string {
-	let s = frame(t, p);
-	const [x0, y0, w, h] = [SX0, 46, SX1 - SX0, 128];
-	const gate: Pt = [452, 252];
-	const wait: Pt = [gate[0], gate[1] - 36];
-	const plane: Pt = [STACK_X[PLANE], STACK_Y - 22];
-	// René drafts the story (violet), resting on the ids of its feedback (neutral).
-	s += call(OUT, [x0, y0 + 30], A[0]);
-	s += g(
-		`<rect class="card ai" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="10"/>` +
-			text(x0 + 14, y0 + 24, t.userStory, { cls: 'lbl model-t', anchor: 'start' }) +
-			[0, 1].map((i) => `<line class="txt" x1="${x0 + 14}" y1="${y0 + 44 + i * 14}" x2="${x0 + (i ? 110 : w - 14)}" y2="${y0 + 44 + i * 14}"/>`).join('') +
-			text(x0 + 14, y0 + 86, 'Given · When · Then', { cls: 'sub mono model-t', anchor: 'start' }),
-		'',
-		{ fx: 'rise', at: A[0] + 0.05 },
-	);
-	s += idChip(x0 + 38, y0 + 108, IDS[0], { fx: 'pop', at: A[0] + 0.35 }) + idChip(x0 + 88, y0 + 108, IDS[1], { fx: 'pop', at: A[0] + 0.42 });
-	s += thinks(A[0], A[1]);
-	// Your call: the run stops and waits for the Product Owner (white). Nothing goes to Plane without them.
-	s += `<ellipse class="gate-ring" cx="${gate[0]}" cy="${gate[1]}" rx="30" ry="19"${cue({ fx: 'fade', at: A[1] - HOP })}/>`;
-	s += `<ellipse class="gate-ring" cx="${gate[0]}" cy="${gate[1]}" rx="30" ry="19"${cue({ fx: 'fade', at: A[1], dur: 0.3, out: A[2], breathe: true })}/>`;
-	onTop(text(gate[0], gate[1] + 4, 'PO', { cls: 'lbl po-t' }), { fx: 'fade', at: A[1] - HOP, out: A[2] - HOP });
-	onTop(text(gate[0], gate[1] + 38, 'interrupt()', { cls: 'lbl mono po-t' }), { fx: 'fade', at: A[1] + 0.05 });
-	onTop(text(gate[0], gate[1] + 53, p.waitsForYou, { cls: 'sub po-t' }), { fx: 'fade', at: A[1] + 0.1, out: A[2] - HOP });
-	// The story travels to the gate, waits for the PO's decision, and only then goes down into Plane.
-	const path = [`${gate[0]},${y0 + h}@${r(A[1] - HOP)}`, `${wait[0]},${wait[1]}@${A[1]}`, `${wait[0]},${wait[1]}@${r(A[2] - 0.05)}`, `${plane[0]},${plane[1]}@${r(A[2] + 0.35)}`].join(' ');
-	s += `<rect class="mini-card k-ext sf-moving" x="-9" y="-6" width="18" height="12" rx="2"${cue({ fx: 'move', path })}/>`;
-	s += g(
-		`<circle class="po-badge" cx="${gate[0]}" cy="${gate[1]}" r="11"/><path class="tick po" d="M${gate[0] - 6},${gate[1]} l4,4 l8,-9"/>` +
-			text(gate[0], gate[1] + 53, t.approved, { cls: 'sub po-t' }),
-		'',
-		{ fx: 'pop', at: A[2] - HOP },
-	);
-	s += useBrick(PLANE, A[2] + 0.35);
-	return (
-		s +
-		graph(t, {
-			graph: 'stories',
-			nodes: [
-				...snake([['load_request'], ['draft', 'ext'], ['invest_critic', 'ext'], ['estimate', 'ext'], ['review', 'po'], ['approve', 'po'], ['push_to_plane'], ['export']]).map((n) => ({ ...n, y: n.y + 14 })),
-				{ id: 'revise', x: GX[2], y: GY[0] - 38, kind: 'ext' },
-			],
-			edges: [...chainEdges(['load_request', 'draft', 'invest_critic', 'estimate', 'review', 'approve', 'push_to_plane', 'export']), ['invest_critic', 'revise']],
-			lights: [{ ids: ['draft'], via: ['load_request'] }, { ids: ['review'], via: ['invest_critic', 'estimate'] }, { ids: ['push_to_plane'], via: ['approve'] }],
-		})
-	);
-}
-
-// ─── 5. Ask René (assistant) ────────────────────────────────────────────────────────────────────────
-
-function ask(t: Words, p: ProductWords): string {
-	let s = frame(t, p);
-	// The question (the PO's: white).
-	const qw = t.question.length * 6.6 + 26;
-	s += g(`<rect class="bubble q" x="${r(SX1 - qw)}" y="40" width="${r(qw)}" height="28" rx="14"/>` + text(SX1 - 13, 58, t.question, { cls: 'bubble-t', anchor: 'end' }), '', {
-		fx: 'pop',
-		at: A[0] - 0.15,
-	});
-	s += dot([[SX1 - qw, 54], OUT], A[0] + 0.05, 0.4, 'po', 3);
-	// René picks one of its tools; code runs it against René's own data, in Postgres (neutral)...
-	const db: Pt = [STACK_X[POSTGRES] + 14, STACK_Y - 26];
-	s += line(OUT, db, 'beam db', { fx: 'fade', at: A[1] - 0.05, dur: 0.2, out: A[1] + 0.3 });
-	s += dot([OUT, db, OUT], A[1], 0.45, 'src', 3);
-	s += useBrick(POSTGRES, A[1]);
-	// ...and answers (violet: written by the model), citing the feedback ids it rests on; code checks each one.
-	s += call(OUT, [SX0, 120], A[1] + 0.4);
-	s += thinks(A[1]);
-	s += g(
-		`<rect class="bubble a" x="${SX0}" y="92" width="${SX1 - SX0}" height="84" rx="14"/>` +
-			text(SX0 + 14, 116, `${t.themeGantt} ↑`, { cls: 'bubble-t', anchor: 'start' }) +
-			`<line class="txt" x1="${SX0 + 14}" y1="132" x2="${SX1 - 30}" y2="132"/>`,
-		'',
-		{ fx: 'pop', at: A[1] + 0.5 },
-	);
-	s += idChip(SX0 + 38, 156, IDS[0], { fx: 'pop', at: A[1] + 0.65 }) + idChip(SX0 + 88, 156, IDS[2], { fx: 'pop', at: A[1] + 0.72 });
-	s += g(`<path class="tick" d="M${SX0 + 4},196 l4,4 l8,-9"/>` + text(SX0 + 22, 202, t.idsChecked, { cls: 'sub', anchor: 'start' }), '', { fx: 'pop', at: A[1] + 0.9 });
-	const T = A[1];
-	return (
-		s +
-		graph(t, {
-			graph: 'assistant',
-			nodes: [
-				{ id: 'prepare', x: GX[0], y: GY[0] },
-				{ id: 'agent', x: GX[1], y: GY[0], kind: 'ext' },
-				{ id: 'answer', x: GX[2], y: GY[0], kind: 'ext' },
-				{ id: 'tools', x: GX[1], y: GY[1] },
-			],
-			edges: [
-				['prepare', 'agent'],
-				['agent', 'answer'],
-				['agent', 'tools'],
-			],
-			lights: [{ ids: ['prepare'] }, { ids: ['tools', 'answer'], names: [{ id: 'tools' }, { id: 'answer' }], late: { answer: 0.5 } }],
-			// The agent asks for a tool, code runs it, the agent reads the result and answers.
-			run: [
-				{ id: 'prepare', t: A[0], leave: r(T - HOP) },
-				{ id: 'agent', t: r(T - 0.12), leave: r(T - 0.1) },
-				{ id: 'tools', t: T, leave: r(T + 0.25) },
-				{ id: 'agent', t: r(T + 0.35), leave: r(T + 0.37) },
-				{ id: 'answer', t: r(T + 0.5) },
-			],
-		})
-	);
-}
-
-// ─── The film ────────────────────────────────────────────────────────────────────────────────────────
-
-/** The chapters, in order. */
-export const PRODUCT_CHAPTERS = ['rene', 'collect', 'understand', 'prioritize', 'write', 'ask'] as const;
-const DRAW = [opening, collect, understand, prioritize, write, ask];
-/** What fires at each step (the colour of its name in the subtitle): violet the model, grey code, white the PO. */
-const KINDS: Kind[][] = [
-	['ext', 'src'],
-	['src', 'step'],
-	['ext', 'step'],
-	['ext', 'step', 'ext'],
-	['ext', 'po', 'step'],
-	['po', 'ext'],
+const RUNS: Run[] = [
+	{
+		graph: 'ingest',
+		steps: [
+			['fetch_*', 'src', 1.9],
+			['normalize_messages', 'step', 2.45],
+			['drop_duplicates', 'step', 3.0],
+			['save_feedback', 'step', 3.5],
+			['attribute_relayed', 'step', 4.0],
+			['archive_payloads', 'step', 4.4],
+		],
+		done: 5.0,
+	},
+	{
+		graph: 'analyze',
+		steps: [
+			['load_unread_feedback', 'step', 6.6],
+			['read_feedback', 'ext', 6.9],
+			['embed_feedback', 'step', 7.8],
+			['assign_to_themes', 'step', 8.1],
+			['group_new_themes', 'step', 8.4],
+			['name_themes', 'ext', 8.7],
+			['save_themes', 'step', 9.2],
+			['plan_requests', 'step', 9.5],
+			['match_to_backlog', 'ext', 9.8],
+			['write_requests', 'ext', 10.2],
+			['save_requests', 'step', 10.7],
+		],
+		done: 11.0,
+	},
+	{
+		graph: 'prioritize',
+		steps: [
+			['load_requests', 'step', 11.7],
+			['select_evidence', 'step', 12.0],
+			['assess_impact', 'ext', 12.3],
+			['score_rice', 'step', 13.5],
+			['propose_moscow', 'ext', 13.8],
+			['rank_requests', 'step', 14.4],
+			['explain_ranks', 'ext', 14.8],
+			['save_scores', 'step', 15.8],
+		],
+		done: 16.1,
+	},
+	{
+		graph: 'stories',
+		steps: [
+			['load_request', 'step', 16.9],
+			['draft', 'ext', 17.2],
+			['invest_critic', 'ext', 17.8],
+			['estimate', 'ext', 18.4],
+			['review', 'po', 19.1],
+			['approve', 'po', 22.1],
+			['push_to_plane', 'step', 22.5],
+			['export', 'step', 23.3],
+		],
+		done: 23.6,
+		wait: [19.1, 22.1],
+	},
+	{
+		graph: 'assistant',
+		steps: [
+			['prepare', 'step', 26.4],
+			['agent', 'ext', 26.8],
+			['tools', 'step', 27.4],
+			['answer', 'ext', 28.3],
+		],
+		done: 29.1,
+	},
 ];
 
-/** The drawing sits a little lower in the frame, so it is centred in it (the stage is the system film's, 720 × 400). */
-const LIFT = 26;
+function consoleFrame(p: ProductWords): string {
+	const title = text(CON.x + 14, CON.y + 16, 'Console', { cls: 'frame-t', anchor: 'start' }) + text(CON.x + 78, CON.y + 16, 'Runs', { cls: 'nav-t', anchor: 'start' });
+	onTop(text(CON.x, CON.y - 8, p.surfaces[1], { cls: 'surface-t', anchor: 'start' }), fade(1.0));
+	return frame(CON, title, 1.0) + RUNS.map((e, k) => run(k, e)).join('');
+}
 
-/** One chapter of the product film, numbered `as`: its SVG, its steps on the real clock and its length. */
-export function buildProductScene(t: Words, p: ProductWords, i: number, as = i, pace: PaceName = 'product'): { svg: string; steps: Step[]; length: number } {
-	const { shapes, built } = drawScene(() => DRAW[i](t, p));
-	const texts = p.chapterList[i].steps;
-	const kinds = KINDS[i];
-	if (texts.length !== kinds.length) throw new Error(`product film: chapter ${PRODUCT_CHAPTERS[i]} has ${texts.length} step texts for ${kinds.length} steps`);
-	for (const [label, words] of texts)
-		if (count(words) > Math.min(MAX_WORDS, PO_WORDS_MAX)) throw new Error(`product film: the step "${label}" (${PRODUCT_CHAPTERS[i]}) has ${count(words)} words, more than ${PO_WORDS_MAX}`);
-	const real = clock(A.slice(0, kinds.length), built, PACES[pace]);
-	const steps = texts.map(([label, words], k) => ({ label, text: words, kind: kinds[k], ...real.steps[k] }));
-	const length = Math.round(real.length * 10) / 10;
-	const svg = `<g class="sf-scene" data-scene="${as}" data-length="${length}" data-fx="fade" data-at="0" data-dur="0.4"><g transform="translate(0,${LIFT})">${retime(shapes, real, PACES[pace].DUR_CAP)}</g></g>`;
-	return { svg, steps, length };
+// ─── Right: the web app ──────────────────────────────────────────────────────────────────────────────
+
+const AX = APP.x;
+const AY = APP.y;
+/** Its screens, as the menu names them, and when each is on screen (the last stays). */
+const SCREENS: [number, number | undefined][] = [
+	[1.2, 8.5],
+	[8.5, 11.8],
+	[11.8, 17.0],
+	[17.0, undefined],
+];
+
+/** The web app's title bar: the product's name and its menu, the current screen in white and underlined. */
+function appBar(p: ProductWords): string {
+	let s = text(AX + 14, AY + 16, 'René', { cls: 'frame-t', anchor: 'start' });
+	let x = AX + 62;
+	p.nav.forEach((label, i) => {
+		const w = label.length * 4.9; // about the label's width at 10.5 units (Plex Sans)
+		s += text(x, AY + 16, label, { cls: 'nav-t', anchor: 'start' });
+		const [at, out] = SCREENS[i];
+		onTop(
+			text(x, AY + 16, label, { cls: 'nav-t on', anchor: 'start' }) + `<line class="nav-on" x1="${r(x)}" y1="${AY + 24}" x2="${r(x + w)}" y2="${AY + 24}"/>`,
+			fade(at, out, 0.25),
+		);
+		x += w + 14;
+	});
+	return s;
+}
+
+/** Flux: the feedback as it arrives (neutral, the customer's words), then René's reading under each (violet). */
+function flux(): string {
+	let s = '';
+	IDS.forEach((id, k) => {
+		const y = AY + 46 + k * 32;
+		s += g(idTag(AX + 34, y, id) + bar(AX + 64, AX + FW - 18 - k * 14, y, 'txt-n'), '', { fx: 'pop', at: 3.65 + k * 0.25, dur: 0.35, out: 8.4 });
+		s += bar(AX + 64, AX + 196 - k * 12, y + 11, 'txt-ai', { fx: 'grow', at: 7.55 + k * 0.15, dur: 0.4, out: 8.4 });
+	});
+	return s;
+}
+
+/** Analyse: the themes. Code groups the ids first (neutral), René names each group (violet), code flags the rising. */
+function themes(t: Words, p: ProductWords): string {
+	const out = 11.7;
+	let s = g(`<rect class="pane" x="${AX + 14}" y="${AY + 38}" width="${FW - 28}" height="64" rx="7"/>` + `<rect class="pane" x="${AX + 14}" y="${AY + 110}" width="${FW - 28}" height="46" rx="7"/>`, '', fade(8.6, out));
+	s += [IDS[0], IDS[2], IDS[3]].map((id, i) => idTag(AX + 46 + i * 46, AY + 84, id, pop(8.8 + i * 0.06, out))).join('');
+	s += idTag(AX + 46, AY + 142, IDS[1], pop(8.9, out));
+	onTop(text(AX + 28, AY + 60, t.themeGantt, { cls: 'app-ai strong', anchor: 'start' }), fade(9.2, out));
+	onTop(text(AX + 28, AY + 128, t.themeWebhooks, { cls: 'app-ai strong', anchor: 'start' }), fade(9.35, out));
+	s += g(`<path class="rise" d="M${AX + FW - 92},${AY + 62} v-12 m-4,4 l4,-4 l4,4"/>` + text(AX + FW - 82, AY + 60, p.rising, { cls: 'app-n', anchor: 'start' }), '', pop(9.6, out));
+	return s;
+}
+
+/** Priorisation: René's requests and judgements (violet), code's rank, RICE score and bar (neutral), then René's
+ * reason for the first, with its ids. */
+function ranking(p: ProductWords): string {
+	const out = 16.9;
+	const scores = ['42.0', '18.5', '6.2'];
+	const widths = [96, 42, 14];
+	let s = '';
+	onTop(text(AX + FW - 18, AY + 42, 'RICE', { cls: 'app-n mono', anchor: 'end' }), fade(11.9, out));
+	p.requests.forEach((title, k) => {
+		const y = AY + 62 + k * 42;
+		onTop(text(AX + 34, y, title, { cls: 'app-ai strong', anchor: 'start' }), fade(12.0 + k * 0.1, out));
+		onTop(text(AX + 34, y + 14, p.judged[k], { cls: 'app-ai small', anchor: 'start' }), fade(12.9 + k * 0.15, out));
+		onTop(text(AX + 18, y, String(k + 1), { cls: 'app-n mono', anchor: 'start' }) + text(AX + FW - 18, y, scores[k], { cls: 'app-n mono', anchor: 'end' }), fade(14.1 + k * 0.12, out));
+		s += `<rect class="score" x="${AX + FW - 18 - widths[k]}" y="${y + 9}" width="${widths[k]}" height="4" rx="2"${cue({ fx: 'grow', at: 14.15 + k * 0.12, dur: 0.45, out })}/>`;
+	});
+	const y = AY + 62 + 27;
+	s += bar(AX + 34, AX + 120, y, 'txt-ai', { fx: 'grow', at: 15.1, dur: 0.45, out });
+	onTop(text(AX + 130, y + 3, STORY_IDS.join(' · '), { cls: 'app-n mono', anchor: 'start' }), fade(15.5, out));
+	return s;
+}
+
+/** The story's button, where the PO clicks (on the left, so the PO's pointer comes in from the right). */
+const BTN = { x: AX + 14, y: AY + 158, w: 190, h: 22 };
+const BTN_C: Pt = [BTN.x + BTN.w / 2, BTN.y + BTN.h / 2];
+
+/** Stories: René's story (violet) resting on its ids, at the PO's gate; the PO approves; then the status. */
+function story(t: Words, p: ProductWords): string {
+	const out = 23.3; // the story stays, approved, until it has landed in Plane
+	const [x, y, w] = [AX + 14, AY + 36, FW - 28];
+	let s = g(
+		`<rect class="card ai" x="${x}" y="${y}" width="${w}" height="114" rx="8"/>` +
+			text(x + 12, y + 16, t.userStory, { cls: 'app-ai small', anchor: 'start' }) +
+			text(x + 12, y + 34, t.themeGantt, { cls: 'app-ai strong', anchor: 'start' }),
+		'',
+		{ fx: 'rise', at: 17.5, dur: 0.5, out },
+	);
+	s += bar(x + 12, x + w - 30, y + 50, 'txt-ai', { fx: 'grow', at: 17.8, dur: 0.4, out });
+	s += bar(x + 12, x + 170, y + 62, 'txt-ai', { fx: 'grow', at: 18.0, dur: 0.4, out });
+	onTop(text(x + 12, y + 80, p.given, { cls: 'app-ai small mono', anchor: 'start' }), fade(18.3, out));
+	s += STORY_IDS.map((id, i) => idTag(x + 32 + i * 46, y + 98, id, pop(18.5 + i * 0.1, out))).join('');
+	// The gate: the story waits for the PO (white); the button is theirs.
+	const tw = p.toReview.length * 4.6 + 16;
+	s += g(`<rect class="po-pill" x="${r(x + w - 12 - tw)}" y="${y + 7}" width="${r(tw)}" height="15" rx="7.5"/>` + text(x + w - 12 - tw / 2, y + 18, p.toReview, { cls: 'po-pill-t' }), '', pop(19.2, 21.2));
+	s += g(`<rect class="btn" x="${BTN.x}" y="${BTN.y}" width="${BTN.w}" height="${BTN.h}" rx="11"/>` + text(BTN_C[0], BTN_C[1] + 3.5, p.approve, { cls: 'btn-t' }), '', fade(19.3, out));
+	s += g(`<rect class="btn-on" x="${BTN.x}" y="${BTN.y}" width="${BTN.w}" height="${BTN.h}" rx="11"/>` + text(BTN_C[0], BTN_C[1] + 3.5, p.approve, { cls: 'btn-on-t' }), '', fade(21.2, out, 0.15));
+	// Sent: the web app says where it went (code's status, neutral).
+	onTop(g(tick(AX + 24, AY + 44, 'tick') + text(AX + 36, AY + 48, p.pushed(PLANE_REF), { cls: 'app-n', anchor: 'start' })), fade(23.5));
+	return s;
+}
+
+/** The PO's pointer (white), from the corner of the web app to the button, a click. */
+function poClick(): string {
+	const arrow = `<path class="cursor" d="M0,0 v15 l4,-3.6 l3,6.4 l2.6,-1.2 l-3,-6.2 h5.2 z"/>` + text(12, 13, 'PO', { cls: 'po-t cursor-t', anchor: 'start' });
+	const start: Pt = [AX + FW - 30, AY + 112];
+	const end: Pt = [BTN.x + BTN.w - 12, BTN.y + BTN.h - 8];
+	const path = [`${start[0]},${start[1]}@19.9`, `${end[0]},${end[1]}@20.8`, `${end[0]},${end[1]}@21.7`].join(' ');
+	return (
+		`<g class="sf-moving"${cue({ fx: 'move', path })}>${arrow}</g>` +
+		`<circle class="click" cx="${end[0]}" cy="${end[1]}" r="11"${cue({ fx: 'pop', at: 21.1, dur: 0.25, out: 21.4 })}/>`
+	);
+}
+
+/** The chat (the web app's floating window, bottom left): the PO's question (white), René's answer (violet) citing
+ * its ids (neutral), which code checks. */
+function chat(t: Words, p: ProductWords): string {
+	const [x, y, w, h] = [AX + 12, AY + 60, 240, 124];
+	let s = g(
+		`<rect class="chat-win" x="${x}" y="${y}" width="${w}" height="${h}" rx="9"/>` +
+			`<circle class="ai-dot" cx="${x + 14}" cy="${y + 13}" r="3"/>` +
+			text(x + 24, y + 17, p.ask, { cls: 'frame-t', anchor: 'start' }) +
+			`<line class="frame-rule" x1="${x}" y1="${y + 26}" x2="${x + w}" y2="${y + 26}"/>`,
+		'',
+		{ fx: 'rise', at: 24.9, dur: 0.5 },
+	);
+	const qw = t.question.length * 5.2 + 24;
+	s += g(`<rect class="bubble-po" x="${r(x + w - 10 - qw)}" y="${y + 34}" width="${r(qw)}" height="20" rx="10"/>` + text(x + w - 21, y + 48, t.question, { cls: 'bubble-t', anchor: 'end' }), '', pop(25.5));
+	s += g(
+		`<rect class="bubble a" x="${x + 10}" y="${y + 62}" width="${w - 30}" height="54" rx="10"/>` +
+			text(x + 22, y + 80, `${t.themeGantt} ↑`, { cls: 'bubble-t', anchor: 'start' }),
+		'',
+		pop(29.1),
+	);
+	s += STORY_IDS.map((id, i) => idTag(x + 40 + i * 46, y + 100, id, pop(29.4 + i * 0.1))).join('');
+	s += g(tick(x + 118, y + 100, 'tick') + text(x + 128, y + 103.5, t.idsChecked, { cls: 'app-n', anchor: 'start' }), '', pop(29.9));
+	return s;
+}
+
+function appFrame(t: Words, p: ProductWords): string {
+	onTop(text(AX, AY - 8, p.surfaces[0], { cls: 'surface-t', anchor: 'start' }), fade(1.1));
+	return frame(APP, appBar(p), 1.1) + flux() + themes(t, p) + ranking(p) + story(t, p) + poClick() + chat(t, p);
+}
+
+// ─── Right: Plane ────────────────────────────────────────────────────────────────────────────────────
+
+function planeFrame(t: Words, p: ProductWords): string {
+	onTop(text(PLN.x, PLN.y - 8, p.surfaces[2], { cls: 'surface-t', anchor: 'start' }), fade(1.2));
+	let s = frame(PLN, text(PLN.x + 14, PLN.y + 16, 'Plane', { cls: 'frame-t', anchor: 'start' }) + text(PLN.x + 62, PLN.y + 16, 'Backlog', { cls: 'nav-t', anchor: 'start' }), 1.2);
+	// The backlog's items (neutral); when the approved story lands at the top, they move down a row.
+	const row = (y: number, ref: string, len: number) => text(PLN.x + 14, y + 3, ref, { cls: 'app-n mono', anchor: 'start' }) + bar(PLN.x + 66, PLN.x + 66 + len, y, 'txt-n');
+	const items = row(PLN.y + 40, 'CAD-41', 150) + row(PLN.y + 58, 'CAD-37', 110);
+	s += `<g class="sf-moving"${cue({ fx: 'move', path: `0,0@1.4 0,0@23.1 0,18@23.4` })} data-stay="1">${items}</g>`;
+	s += `<g class="sf-still-only" transform="translate(0,18)">${items}</g>`;
+	// The story, now a work item: written by René (violet), with its evidence (the ids).
+	const y = PLN.y + 40;
+	s += g(
+		text(PLN.x + 14, y + 3, PLANE_REF, { cls: 'app-n mono', anchor: 'start' }) + text(PLN.x + 66, y + 3, t.themeGantt, { cls: 'app-ai strong', anchor: 'start' }),
+		'',
+		pop(23.35),
+	);
+	s += STORY_IDS.map((id, i) => idTag(PLN.x + FW - 78 + i * 46, y, id, pop(23.55 + i * 0.08))).join('');
+	return s;
+}
+
+// ─── The scene ───────────────────────────────────────────────────────────────────────────────────────
+
+/** The wires: each channel into René, René onto the bus, the bus to each frame. Quiet, always there. */
+function wires(): string {
+	let s = CH_Y.map((y) => line([ICON_X + 18, y], DOOR, 'wire')).join('');
+	s += line(EXIT, [BUS, CY], 'wire') + line([BUS, CON.y + 50], [BUS, PLN.y + 40], 'wire');
+	for (const y of [CON.y + 50, APP.y + 96, PLN.y + 40]) s += line([BUS, y], [FX, y], 'wire');
+	return g(s, '', fade(0.8, undefined, 0.5));
+}
+const toFrame = (y: number): Pt[] => [EXIT, [BUS, CY], [BUS, y], [FX, y]];
+const TO_CON = toFrame(CON.y + 50);
+const TO_APP = toFrame(APP.y + 96);
+const TO_PLANE: Pt[] = [...toFrame(PLN.y + 40), [FX + 40, PLN.y + 40]]; // onto the backlog's first row
+const back = (points: Pt[]) => [...points].reverse();
+
+/** The moving parts of the scenario: messages in, work out, the PO's click and question back to René. */
+function flows(): string {
+	let s = '';
+	// Collect: two messages a channel, four of them carrying their id; one is a repeat, dropped at René's door.
+	const msgs: [number, number, string?][] = [
+		[0, 1.5, IDS[0]],
+		[1, 1.7, IDS[1]],
+		[2, 1.9, IDS[2]],
+		[3, 2.1, IDS[3]],
+		[0, 2.4],
+		[1, 2.6],
+		[3, 3.0],
+	];
+	for (const [ch, at, id] of msgs) {
+		const from: Pt = [ICON_X + 18, CH_Y[ch]];
+		s += id ? idRide([from, DOOR], id, at, 1.0) : flow([from, DOOR], at, 1.0, 'src', 3);
+	}
+	const dup: Pt = [DOOR[0] - 70, r(CH_Y[2] + (CY - CH_Y[2]) * 0.72)];
+	s += flow([[ICON_X + 18, CH_Y[2]], dup], 2.8, 0.6, 'src', 3);
+	s += `<circle class="sf-drop" cx="${dup[0]}" cy="${dup[1]}" r="9"${cue({ fx: 'fade', at: 3.4, dur: 0.15, out: 3.65 })}/>`;
+	useSlab(POSTGRES, 3.5, 4.0); // save_feedback
+	useSlab(STORAGE, 4.4, 4.9); // archive_payloads
+	// Each run starts on René's word to the console (neutral: code runs the graph).
+	for (const at of [1.6, 6.3, 11.4, 16.6, 26.1]) s += flow(TO_CON, at, 0.5, 'step', 3);
+	// The messages, kept with their ids, appear in the web app's Flux.
+	IDS.forEach((id, k) => (s += idRide(TO_APP, id, 2.9 + k * 0.25, 0.8)));
+	// Understand: René reads (violet to the web app), names the themes.
+	thinks(6.9, 7.8);
+	[0, 1, 2, 3].forEach((k) => (s += flow(TO_APP, 7.0 + k * 0.15, 0.55, 'ext', 3)));
+	thinks(8.7, 9.2);
+	s += flow(TO_APP, 8.7, 0.5, 'ext', 3);
+	thinks(9.8, 10.7);
+	// Prioritize: René judges (violet), code computes (neutral), René explains (violet).
+	thinks(12.3, 13.4);
+	s += flow(TO_APP, 12.5, 0.45, 'ext', 3);
+	s += flow(TO_APP, 13.6, 0.45, 'step', 3);
+	thinks(13.8, 14.3);
+	thinks(14.8, 15.7);
+	s += flow(TO_APP, 14.65, 0.45, 'ext', 3);
+	// Write: René drafts the story (violet), then waits.
+	thinks(17.2, 18.9);
+	s += flow(TO_APP, 17.1, 0.45, 'ext', 3);
+	// The PO's approval goes back to René (white); only then does the story go to Plane (violet, written by René).
+	s += flow(back(TO_APP), 21.35, 0.6, 'po', 3.5);
+	s += travel(TO_PLANE, 22.45, 0.85, `<rect class="mini-card" x="-10" y="-7" width="20" height="14" rx="2"/>`, 'k-ext');
+	// Ask: the question to René (white); a tool reads Postgres (code, neutral); René answers (violet).
+	s += flow(back(TO_APP), 25.75, 0.6, 'po', 3.5);
+	thinks(26.8, 27.3);
+	useSlab(POSTGRES, 27.4, 28.1);
+	thinks(28.3, 29.0);
+	s += flow(TO_APP, 28.5, 0.55, 'ext', 3);
+	return s;
+}
+
+/** The captions: a few words under René, one per moment. */
+function captions(p: ProductWords): string {
+	const when: [number, number][] = [
+		[1.6, 6.1],
+		[6.4, 11.3],
+		[11.6, 16.5],
+		[16.8, 19.8],
+		[19.9, 24.5],
+		[24.9, 34.0], // the last one stays through the final hold
+	];
+	p.beats.forEach((words, i) => {
+		if (count(words) > CAPTION_WORDS_MAX) throw new Error(`product film: the caption "${words}" has ${count(words)} words, more than ${CAPTION_WORDS_MAX}`);
+		onTop(text(CX, CAPTION_Y, words, { cls: 'caption-t' }), fade(when[i][0], when[i][1], 0.4));
+	});
+	return '';
+}
+
+/** The colours, said once, bottom left: René writes (violet), code computes (grey), you decide (white). */
+function legend(p: ProductWords): string {
+	const kinds: Kind[] = ['ext', 'step', 'po'];
+	let x = 40;
+	let s = '';
+	p.legend.forEach((words, i) => {
+		s += `<circle class="sf-dot k-${kinds[i]}" cx="${x}" cy="${PRODUCT_VIEW.h - 18}" r="3.5"/>` + text(x + 9, PRODUCT_VIEW.h - 14, words, { cls: 'legend-t', anchor: 'start' });
+		x += 9 + words.length * 4.9 + 22; // about the words' width at 10 units
+	});
+	return g(s, '', fade(1.4, undefined, 0.6));
+}
+
+function scene(t: Words, p: ProductWords): string {
+	slabLights.forEach((l) => (l.length = 0));
+	chipLights.length = 0;
+	const moving = flows(); // registers the lights the tower draws
+	return wires() + channels(p) + tower(t, p) + consoleFrame(p) + appFrame(t, p) + planeFrame(t, p) + legend(p) + captions(p) + moving;
+}
+
+/** The product film: one scene, its SVG and its length (seconds). */
+export function buildProductFilm(t: Words, p: ProductWords): { svg: string; length: number } {
+	const { shapes, built } = drawScene(() => scene(t, p));
+	if (built > LENGTH) throw new Error(`product film: the scene builds until ${built} s, past its length (${LENGTH} s)`);
+	const svg = `<g class="sf-scene" data-scene="0" data-length="${LENGTH}" data-fx="fade" data-at="0" data-dur="0.4">${shapes}</g>`;
+	return { svg, length: LENGTH };
 }

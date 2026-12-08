@@ -1,0 +1,498 @@
+---
+banner:
+  content: 'Page historique, gardée le temps de reconstruire la documentation en trois sections : <a href="/fr/core/">Core</a>, <a href="/fr/console/">Console</a> et <a href="/fr/app/">René App</a>.'
+pagefind: false
+title: L'assistant
+description: "Une fenêtre de conversation sur chaque écran, ancrée ou flottante : des outils sur les données du produit, une réponse vérifiée par le code, une story rédigée seulement à la demande du PO et jamais envoyée."
+---
+
+import SystemFilm from '../../../../../components/SystemFilm.astro';
+
+:::note[Construit et prouvé en réel]
+La fenêtre de l'assistant, ses outils et la réponse vérifiée sont construits, relus et exécutés sur le modèle
+local à travers la pile (mesures plus bas ; les outils ajoutés après la porte A, de `search_wiki` à `get_method`,
+attendent leur évaluation en réel). Il
+répond en français, comme le reste du contenu généré.
+:::
+
+Dans l'interface, l'assistant, c'est René lui-même : la fenêtre porte son nom, et ses deux prompts commencent par
+« Tu es René, le copilote des Product Owners de Cadenza ».
+
+Les trois blocs sont des workflows : chaque étape est fixe, et le modèle y apporte des jugements
+([pourquoi](/fr/core/decisions/#lagent)). Mais un PO a aussi des questions pour lesquelles personne n'a écrit d'écran :
+« que disent les clients du Gantt ? », « qu'est-ce qui monte ? », « pourquoi celle-ci est-elle en tête ? ».
+L'assistant y répond à partir des mêmes données que les écrans, chaque chiffre vérifié par le code. Il peut rédiger
+une story ; il ne peut jamais en envoyer une dans Plane.
+
+<SystemFilm chapter="assistant" />
+
+## La fenêtre
+
+- **Une pastille, puis une fenêtre.** Sur chaque écran, une pastille (en bas à gauche tant que le PO ne la déplace
+  pas ; elle se tire à la souris ou aux flèches, et sa place est mémorisée) dit « Demander à René » ; un
+  clic, ou ⌘K / Ctrl+K, ouvre la fenêtre, et un seul bouton « Réduire » la ramène à la pastille. Il n'y a que ces
+  deux états. Pendant qu'une réponse s'écrit, la pastille affiche « Réponse en cours… » avec un point violet ; une
+  réponse terminée que le PO n'a pas vue y laisse un point.
+- **Ancrée ou flottante, au choix du PO.** Ancrée, la fenêtre est un panneau pleine hauteur à gauche, sous la barre
+  du haut, qui pousse la page vers la droite ; on tire son bord pour la redimensionner (360 px au moins, 45 % de
+  l'écran au plus). Flottante, elle se déplace partout à l'écran par son en-tête, se redimensionne par ses bords,
+  s'agrandit avec « Agrandir », et se déplace ou se redimensionne aussi aux flèches du clavier. Sur un téléphone,
+  c'est un panneau qui monte du bas. Placement, taille et position sont mémorisés par navigateur.
+- **Elle ne cache jamais ce que le PO a ouvert.** Le panneau latéral de droite (un retour, un thème, une demande)
+  s'ouvre à côté de la fenêtre, jamais à sa place : ouvrir un retour ne ferme ni ne réduit jamais la conversation.
+- **Elle persiste.** Le cadre du produit la porte : une réponse continue de s'afficher pendant que le PO change
+  d'écran, et la conversation ouverte survit à un rechargement (le navigateur retient laquelle est ouverte ;
+  « Nouvelle conversation » en ouvre une autre, et les [conversations précédentes](#conversations-précédentes)
+  restent à un clic).
+- **Elle connaît la page, et le dit en mots.** La fenêtre envoie l'écran courant et ce que le PO a ouvert (un
+  retour, un thème, une demande, une story) ; le code les vérifie dans la base et les donne au modèle comme des
+  données, jamais comme des instructions. Une ligne de contexte le montre en clair, par exemple « Contexte :
+  Demandes · Demande #1 — … », et le PO peut cesser d'envoyer la sélection d'un clic. Elle connaît chaque page de la
+  navigation, [Flux](/fr/legacy/product/flux/) compris, et la page propre d'un thème ou d'une demande (ce thème, cette
+  demande).
+- **À quoi ressemble un tour.** Le message du PO ; une pastille par outil appelé (« Recherche dans les retours »),
+  dépliable sur ses paramètres et les identifiants trouvés ; la réponse, affichée au fil de l'écriture, puis
+  vérifiée, dans le violet de ce que le modèle a écrit, avec sa puce « René · gemma-4 · run #n »
+  ([provenance IA](/fr/legacy/product/trust/#ce-que-le-modèle-a-écrit-en-violet)) ; une ligne « Sources ». La réponse est
+  en Markdown, le HTML brut ignoré ; ses liens ne mènent qu'à des identifiants vérifiés.
+- **Arrêter.** Le bouton d'envoi devient Arrêter pendant une réponse. Échap arrête d'abord une réponse en cours,
+  puis réduit la fenêtre.
+- **Elle s'ouvre depuis la pastille.** Flottante, la fenêtre grandit depuis l'endroit où se trouve la pastille, vers
+  le milieu de l'écran (pastille en bas à gauche : le coin bas gauche de la fenêtre sur la pastille ; en haut à
+  droite : son coin haut droit ; entre les deux, en proportion), à la taille que le PO lui a donnée ; « Réduire » la
+  ramène dans la pastille, qui reste à sa place. Pas d'animation quand le système demande moins de mouvement. La
+  pastille se tient à gauche d'un panneau de retour ouvert.
+- **Dans le cadre de saisie : le modèle et les jetons.** Une rangée dans le cadre, sous le texte, comme dans un
+  assistant de code ; l'aide clavier est sous le cadre. À gauche, le
+  modèle qui répond, en violet (« gemma-4 · Local ») ; son menu liste chaque fournisseur avec l'identifiant complet de
+  son modèle et change le fournisseur actif, exactement comme les Réglages, pour tout René et pas seulement la
+  conversation. Un fournisseur qui ne peut pas converser est grisé, avec sa raison : le modèle cloud reste verrouillé
+  tant que les retours ne sont pas pseudonymisés, le rejeu ne contient pas de conversations. À droite, à côté du bouton d'envoi, ce qu'a coûté
+  la dernière réponse (« 5,2 k jetons »), avec au survol l'entrée, la sortie, le nombre d'appels au modèle et le total
+  de la conversation. Ce sont les comptes du fournisseur lui-même, additionnés par le code sur tous les appels du tour
+  (étapes d'outils, tentative refusée, réponse), jamais estimés : si un appel ne rapporte rien, aucun chiffre n'est
+  affiché plutôt qu'un chiffre trop bas, et une réponse de secours (écrite par le code) n'en affiche pas.
+
+### Où mène une référence
+
+Un retour, un thème ou une demande cités dans une réponse s'ouvrent dans le panneau latéral de droite, à côté de la
+fenêtre, sans quitter la page ; une story ouvre l'éditeur. Depuis le panneau, un thème et une demande mènent chacun
+à leur propre page.
+
+- **Une demande se lit comme une demande.** Le retour 12 n'est pas la demande 12 : une demande n'apparaît donc
+  jamais comme un simple numéro. Elle porte une petite étiquette « DEMANDE », son numéro et son titre (lu dans les
+  demandes, pas dans les mots de la réponse).
+- **La vue d'une demande.** Ouverte depuis une référence, ou depuis « Où il a mené » d'un retour, elle dit en une
+  ligne ce qu'est une demande, puis donne son rang et son RICE marqués « calculé », son Impact avec sa puce René, ou
+  « fixé par la PO » une fois qu'elle l'a corrigé, l'explication du rang par le modèle, son thème (il s'ouvre dans
+  le même panneau, « Revenir » ramène), le nombre de ses preuves (« 53 retours à l'appui », un lien vers le panneau
+  des preuves sur sa page), son rapprochement avec le backlog, puis « Ouvrir la page de la demande » et « Voir au
+  classement ». Une demande de type bug dit qu'elle est triée à part, jamais classée.
+- **Un élément du backlog s'ouvre dans Plane.** Un élément cité en `[CAD-17](backlog:17)` s'affiche « CAD-17 » avec
+  son titre et s'ouvre dans Plane dans un nouvel onglet, au lien que portait le résultat de l'outil (le modèle ne le
+  voit jamais) ; la page du backlog quand Plane n'a pas pu être lu.
+- **Une section du wiki ou de la documentation ouvre sa page publique.** Une section citée en
+  `[Vue Gantt : limites connues](wiki:123)` s'affiche « Wiki » (ou « Doc ») et son intertitre, lu dans l'index par
+  son identifiant, et ouvre le wiki Cadenza ou ce site dans un nouvel onglet, à cet intertitre. Le lien vient du
+  résultat de l'outil, construit par l'API à partir des adresses publiques des deux sites ; le modèle ne le voit
+  jamais.
+- **Un nom sans page reste une étiquette.** Un compte s'affiche par sa clé (« ACC-05 ») mais n'ouvre rien : la
+  page Flux ne filtre pas encore par compte, il n'y a donc nulle part d'honnête où l'envoyer. Un module est un
+  argument, jamais une puce.
+
+## Conversations précédentes
+
+René garde chaque conversation, et le PO peut en retrouver une, la renommer ou la supprimer. Cela fonctionne de la
+même façon dans la fenêtre de René et dans la page Assistant de la console développeur.
+
+- **L'en-tête nomme la conversation.** Il affiche « René · » suivi du titre de la conversation, coupé par « … »
+  quand il est long et montré en entier au survol ; seulement « René » avant la première question.
+- **Une horloge ouvre la liste.** L'icône d'horloge à côté de « Nouvelle conversation » ouvre « Conversations
+  précédentes » dans le cadre. En haut, un champ de recherche : il ignore la casse et les accents, et cherche dans le
+  titre et dans le texte des questions et des réponses. Les conversations sont groupées selon leur dernière
+  activité, la plus récente d'abord : « Aujourd'hui », « Hier », « Cette semaine », « Plus ancien » (« cette
+  semaine » veut dire les sept derniers jours). Chaque ligne montre son titre, il y a combien de temps elle a bougé,
+  son nombre d'échanges (« 3 échanges ») et une étiquette « console » quand elle a été commencée dans la console.
+  Les flèches parcourent la liste, Entrée ouvre, Échap ferme.
+- **Ouvrir, renommer, supprimer.** Un clic ouvre une conversation dans la fenêtre, avec tout ce que le PO a vu.
+  « Renommer » modifie le titre sur place (Entrée enregistre, Échap annule). « Supprimer » demande d'abord :
+  « Supprimer cette conversation ? Son texte est effacé partout. » Supprimer la conversation ouverte vide la
+  fenêtre. Tant qu'une réponse de cette conversation est en cours, la suppression est désactivée : il faut d'abord
+  arrêter la réponse.
+
+**Le titre est écrit par le code, jamais par le modèle.** C'est la première question du PO, espaces regroupés,
+coupée à une limite de mot pour tenir en 60 caractères, « … » compris. Ce sont donc les mots du PO, et le titre
+n'est pas en violet. Un nouveau nom (1 à 80 caractères) le remplace et est gardé ensuite.
+
+**Où c'est enregistré.** Le checkpoint de LangGraph reste l'archive d'une conversation. À côté, une ligne
+`chat_thread` par conversation contient ce dont la liste a besoin : le titre, l'endroit où elle a commencé
+(`product` ou `console`), quand elle a commencé et quand elle a bougé pour la dernière fois, le nombre d'échanges,
+et le texte des questions et des réponses pour la recherche. Le code écrit cette ligne à partir du checkpoint au
+début et à la fin de chaque tour ; aucun appel au modèle. Les conversations plus anciennes que la table sont listées
+par `make migrate`, qui ajoute seulement les lignes manquantes : il n'écrase jamais un nouveau nom, et le relancer
+ne change rien. En réel, il a listé 11 conversations plus anciennes ; un second passage en a listé 0. Elles n'ont
+pas d'étiquette « console », car leur origine n'était pas enregistrée. La table fait partie de l'état de démo de
+référence (`make demo-bake`, `make demo-reset`).
+
+**La suppression est réelle.** Elle efface le texte de la conversation partout et garde les nombres : le détail est
+dans [Confiance et sécurité](/fr/legacy/product/trust/#supprimer-une-conversation). Seules les conversations peuvent être
+supprimées : l'identifiant de fil d'une story reçoit 404.
+
+**Pas encore de durée de conservation.** Les conversations sont gardées jusqu'à ce que le PO les supprime. Une durée
+de conservation est prévue plus tard.
+
+**Prouvé en réel** (2026-12-04) : une nouvelle conversation, une question ; elle a été listée avec son titre et
+l'étiquette « console » ; renommée (un nom vide refusé, 422) ; supprimée (204). Elle avait disparu de la liste,
+l'ouvrir donnait 404, ses 4 appels au modèle étaient gardés avec des textes vides, et son exécution était gardée et
+marquée effacée. Une seconde suppression a donné 404.
+
+```
+GET    /assistant/threads?q=&limit=          les conversations avec une question, activité la plus récente d'abord (limit de 1 à 100, 50 par défaut)
+PATCH  /assistant/threads/{id}  {title}      renommer : 1 à 80 caractères, 422 sinon
+DELETE /assistant/threads/{id}               supprimer : 204 ; 409 pendant un tour ; 404 si inconnue
+POST   /assistant/threads  {origin?}         une nouvelle conversation ; origine product (par défaut) ou console
+```
+
+## Nommer un objet
+
+Une seule grammaire nomme un objet partout : dans la question du PO, dans ce que le modèle demande à un outil, et
+dans les liens d'une réponse. Le PO écrit des mots en français ; le modèle et les liens écrivent `type:id`.
+
+| Objet | Le PO écrit | `ref` et lien | Lu aujourd'hui |
+|---|---|---|---|
+| Retour | « retour 397 », « #397 » | `fb:397` | oui |
+| Demande | « demande 34 » | `request:34` | oui |
+| Thème | « thème 12 » | `theme:12` | oui |
+| Story | « story 5 » | `story:5` | oui |
+| Élément du backlog | « CAD-17 », « BL-11 » (l'identifiant externe de Plane) | `backlog:17` | oui |
+| Compte | « ACC-05 », ou son nom complet (« Logistique Varenne ») | `account:5` | oui |
+| Section du wiki ou de la documentation | (trouvée par `search_wiki`, `search_docs`) | `wiki:123`, `doc:456` | oui |
+| Module | sa clé (« Gantt », « API »), ou son nom quand il a deux mots ou plus (« Portail client ») | `module:gantt` (un argument seulement) | oui |
+
+**Le code trouve les objets que le PO a nommés, puis les lit avant que le modèle réfléchisse.** Quand la question en
+nomme un (« Pourquoi la demande 34 est-elle à ce rang ? »), le code le lit avec `get_object` avant le premier appel
+au modèle, et place cette lecture dans la conversation comme si le modèle l'avait demandée. Le modèle part des faits
+au lieu de dépenser un tour à les chercher. Dans la fenêtre, cette lecture est une puce d'outil ordinaire, avec la
+mention « trouvé par René ».
+
+- **Jamais un nombre seul.** Un nom suivi de son numéro (« demande 34 », « thème n° 12 »), « #397 » ou une clé
+  Plane sont des noms ; « 34 comptes », « version 4.12 » ou « les 30 derniers jours » ne nomment rien. Les accents
+  et la casse ne comptent pas (« thème », « THEME »).
+- **Les noms viennent des données, et un nom ambigu ne nomme rien.** Le code connaît le nom complet de chaque
+  compte client (les comptes de René) et la clé et le nom de chaque module du produit (le catalogue du produit).
+  Deux comptes ou deux modules nommés dans une même question n'en nomment aucun : le code ne choisit pas. Un nom de
+  module d'un seul mot comme « Recherche » est trop souvent un mot ordinaire : seule sa clé compte. Une partie du
+  nom d'un compte (« Hexalis ») est laissée au modèle, dont les outils refusent un nom ambigu.
+- **Trois au plus** par message, dans l'ordre où ils sont écrits.
+- **La sélection compte quand le PO la désigne.** « Pourquoi ce rang ? » ou « cette demande », avec une demande
+  sélectionnée à l'écran, lit cette demande. Une sélection que la question ne désigne pas est laissée au modèle.
+- **Un objet absent est une note, pas un échec.** « la demande 999 n'existe pas » part au modèle comme résultat de
+  la lecture ; une lecture qui échoue donne « lecture impossible pour le moment ». Le tour continue dans les deux cas.
+- **Ce que demande le modèle est strict.** `get_object` prend `type:id` et rien d'autre. Une référence fausse est un
+  appel invalide : son unique nouvel essai montre toute la grammaire.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: Comment un objet nommé arrive au modèle
+  accDescr: La question du PO passe par le résolveur, écrit en code. Il trouve au plus trois objets nommés. Le code lit chacun avec get_object et place la lecture dans la conversation avant le premier appel de l'agent. L'agent choisit ensuite ses propres outils, et une étape séparée écrit la réponse.
+  q([La question du PO])
+  resolve[resolve :<br/>les objets nommés, 3 au plus]
+  read[get_object, lancé par le code :<br/>« trouvé par René »]
+  agent[agent]
+  answer[answer]
+  q --> resolve --> read --> agent --> answer
+  class q src
+  class resolve,read,agent,answer step
+```
+
+<figcaption>Le code trouve et lit ce que le PO a nommé ; le modèle part de là.</figcaption>
+</figure>
+
+## Treize outils, un seul qui écrit
+
+| Outil | Répond à | Écrit |
+|---|---|---|
+| `search_feedback` | Ce que disent les clients sur un sujet, éventuellement pour un thème ou un segment (recherche par cosinus sur des embeddings calculés sur notre machine) | rien |
+| `count_feedback` | Combien de retours, et leur répartition : par thème, canal, type, segment, compte, sur les N derniers jours ; répartition par canal, type ou segment | rien |
+| `get_themes` | Les thèmes, leur taille, ce qui monte | rien |
+| `get_ranking` | Le classement RICE actuel et MoSCoW, éventuellement sous une lentille stratégique | rien |
+| `get_object` | Un objet par sa référence. Une demande : son rang, son RICE et ses facteurs, MoSCoW, l'explication, les retours cités et écartés, son thème, son rapprochement avec le backlog, ses stories (un bug : son triage). Un retour, un thème, une story, un élément du backlog, une section du wiki ou de la documentation en entier, un compte client, un module du produit | rien |
+| `search_backlog` | Le backlog Plane par mots ou par clé, filtré par état ou « créé par René » ([Questions sur le backlog](#questions-sur-le-backlog)) | rien |
+| `search_wiki` | Ce que dit le wiki Cadenza : un module et ses limites, une version, les objectifs, les offres et leurs SLA, la FAQ ([Questions sur le wiki et la documentation](#questions-sur-le-wiki-et-la-documentation)) | rien |
+| `search_docs` | Comment René travaille, d'après ce site : la méthode, le RICE, la gravité, les thèmes, les retours signalés | rien |
+| `get_product_modules` | Les modules de Cadenza tels que le catalogue du produit les décrit : statut, limites connues ; un module avec ses fonctionnalités ([Questions sur le produit et les clients](#questions-sur-le-produit-et-les-clients)) | rien |
+| `list_accounts` | Les comptes clients avec leur offre, leurs sièges, leur MRR, leur santé et leurs retours comptés par le code ; filtres et tri | rien |
+| `get_bug_triage` | Les bugs et leur gravité, de S1 à S3 | rien |
+| `get_method` | Comment René travaille : une règle de sa méthode avec ses chiffres exacts, lus dans le code, et un exemple calculé par lui ([Questions de méthode](#questions-de-méthode)) | rien |
+| `draft_story` | Une story pour une demande | un brouillon, qui attend le PO |
+
+Chaque outil enveloppe le code qu'utilisent déjà les écrans : la conversation et les écrans ne se contredisent
+jamais. Les résultats portent des identifiants partout et des nombres tels que les écrans les montrent. Les mots des
+clients n'y apparaissent que sous forme de la citation clé de l'extraction, limitée à 280 caractères, chaque `<`
+neutralisé pour qu'aucun texte ne puisse fermer le bloc de données qui le contient. Un retour signalé comme
+instructions adressées à une IA garde son signalement mais jamais son texte : le modèle ne peut pas le lire. Ni nom
+d'auteur ni e-mail ne sont jamais sélectionnés.
+
+### Les questions de comptage
+
+« Combien d'e-mails sur les 30 derniers jours ? » reçoit une réponse du code, jamais du modèle (règle 1).
+`count_feedback` traduit ses arguments en filtres de la page Flux elle-même et exécute sa propre requête `count` :
+pour un même canal, un même type et une même période, le nombre de René et le total de la page sont un seul nombre,
+par construction et par test. Trois filtres que Flux n'offre pas encore rejoignent les mêmes conditions : un thème,
+un segment (celui du compte) et un compte. La répartition est un `group by` SQL, les comptes distincts un
+`count(distinct)` ; aucune ligne n'est lue puis comptée.
+
+- **Les périodes sont les N derniers jours** (1 à 366), comptés depuis l'horloge de la démo, comme sur Flux. Pas de
+  mois calendaires.
+- **Un compte par sa clé ou par son nom** : « ACC-05 », ou un nom, accents et casse ignorés. Un nom qui convient à
+  plusieurs comptes (« Atelier ») est refusé avec le nom et la clé de chaque candidat : René demande lequel plutôt
+  que de choisir.
+- **Un nombre écrit dans la réponse doit figurer dans les données d'un outil**
+  ([Ce que le code vérifie dans une réponse](#ce-que-le-code-vérifie-dans-une-réponse)) : un total deviné à partir
+  des résultats d'une recherche est refusé.
+
+**Aucun outil n'écrit dans Plane.** Une story n'arrive dans Plane que par la pause du graphe des stories, reprise par
+le PO ([Formaliser](/fr/legacy/product/formalize/)) ; `search_backlog` et `get_object` ne font que le lire.
+
+### Questions de méthode
+
+« Comment est calculé le RICE ? », « Qu'est-ce qui fait qu'un bug est S1 ? », « Quand un thème est-il en pic ? » :
+René répond à partir de sa propre méthode, telle que le code l'applique, jamais de mémoire. `get_method` lit un sujet
+d'un catalogue écrit dans le code (`api/app/domain/method.py`) : la règle en quelques phrases, chaque seuil avec sa
+valeur et l'endroit où il vit (la politique du PO dans `strategy.yaml`, ou une constante du code), et un exemple
+calculé par la vraie fonction. Un seuil modifié change la réponse de René le jour même, sans prompt à retoucher.
+
+- **Dix-huit sujets** : les thèmes, les thèmes en hausse, les demandes, le rapprochement avec le backlog, RICE et
+  chacun de ses facteurs, la vue valeur / effort, MoSCoW et la capacité, les lentilles, le tri des bugs,
+  l'estimation, INVEST, la validation avant Plane, les retours signalés, les preuves. Appelé sans sujet, il les liste.
+- **Un mot suffit** : le modèle peut passer une clé (`triage`) ou un mot qui en nomme une (« S1 », « pic »,
+  « capacité »), accents et casse ignorés. Un mot qui nomme deux sujets est refusé avec les deux clés : le modèle
+  les demande un par un, le code ne choisit jamais.
+- **Les chiffres sont ceux du code** : la réponse peut donc les écrire. La vérification des chiffres accepte
+  « 2 comptes » seulement parce que les données de l'outil contiennent ce 2.
+- **Le même catalogue est publié** : [La méthode de René, règle par règle](/fr/app/method/) en est générée, en
+  anglais et en français, et un test échoue quand la page et le code divergent. Les pages produit expliquent pourquoi
+  chaque règle est construite ainsi ; `get_method` et cette page disent exactement ce qu'elle est.
+
+## Questions sur le backlog
+
+René lit le backlog Plane comme la page Flux : le même instantané (gardé une minute), joint aux retours derrière
+chaque élément. Rien n'est écrit dans Plane.
+
+- **Une clé tapée par le PO est lue d'abord.** « CAD-17 » est `backlog:17`. « BL-11 », la clé du jeu de données que
+  Plane garde comme identifiant externe de l'élément, est cherchée dans l'instantané et devient le numéro de cet
+  élément ; une clé que l'instantané ne contient pas ne nomme rien (le code ne devine pas). Le code lit l'élément
+  avant le modèle, comme tout objet nommé.
+- **`get_object("backlog:17")`** donne le titre de l'élément, sa description (texte brut, 600 caractères au plus),
+  son état, s'il a été créé par René et depuis quelle story, les demandes qui lui sont liées avec le verdict du
+  rapprochement, le nombre de retours derrière lui et jusqu'à trois citations clés.
+- **`search_backlog`** trouve des éléments par mots (« export PDF ») : accents et casse ignorés, un mot du titre
+  compte double par rapport à un mot de la description, une clé écrite dans la requête passe en premier. Filtres :
+  un état, « créé par René ». Huit éléments au plus, avec le total ; sans mot, le backlog dans l'ordre de Flux, le
+  plus de retours d'abord.
+- **Un ticket intake est un texte client.** Son retour est retrouvé par son identifiant intake. Signalé comme
+  instructions adressées à une IA, le titre et le texte de l'élément sont retenus (`signale: true`) ; pas encore lu
+  par René, ils sont retenus aussi. Sa description, le message entier du client avec la ligne de l'expéditeur,
+  n'est jamais montrée : ses mots n'arrivent que comme citation clé, comme pour tout retour. Une adresse e-mail
+  restée dans une description est remplacée.
+- **Plane indisponible est une phrase, pas un échec.** Le modèle lit « le backlog Plane est injoignable pour le
+  moment » et répond sans lui.
+
+## Questions sur le wiki et la documentation
+
+Deux outils lisent l'[index de connaissances](/fr/legacy/product/knowledge/), les deux sites publics découpés en sections :
+`search_wiki` pour le wiki produit de Cadenza (« Le Gantt exporte-t-il en PDF ? », « Qu'est-ce qui est sorti dans la
+4.12 ? », les objectifs, le SLA d'une offre), `search_docs` pour ce site (« Comment est calculé le RICE ? »,
+« Qu'est-ce qui fait qu'un bug est S1 ? »). La réponse cite la section dont elle se sert, et sa puce ouvre la page à
+cet intertitre.
+
+- **Recherche par le sens, cinq sections au plus.** Les mots de la question sont comparés au cosinus à chaque
+  section d'un site et d'une langue, le mode que l'index a mesuré comme le meilleur (rappel à 5 : 100 %). Chaque
+  section arrive avec sa page, son intertitre, un extrait de 700 caractères au plus et son rang.
+- **Le français d'abord.** Le wiki est écrit en français ; ce site est cherché en français aussi, parce que le PO
+  écrit en français et que chaque page a sa jumelle française. L'anglais n'est cherché que si l'index français ne
+  contient aucune section, et le résultat le dit.
+- **Une section lue en entier.** `get_object("wiki:123")` ou `get_object("doc:456")` donne la section (2 500
+  caractères au plus), sa page, et les autres intertitres de sa page avec leur identifiant, à lire ensuite. Une
+  section demandée sous le mauvais type est refusée avec le bon (« lis-la avec doc:456 ») ; un identifiant inconnu
+  nomme la recherche à lancer.
+- **Les dates viennent du code.** La date d'une note de version et son ancienneté en jours sont calculées à partir
+  de l'horloge de la démo, jamais par le modèle.
+- **Elles décrivent, elles ne comptent pas.** Un nombre de retours, un score ou un rang vient toujours des autres
+  outils ; la recherche dans la documentation le rappelle dans son résultat.
+- **Nos propres pages, mais des données.** Leur texte est limité et chaque `<` neutralisé comme pour tout résultat
+  d'outil, et une adresse e-mail dans une section est remplacée : le modèle n'en lit jamais.
+- **Ne rien trouver est une phrase.** Un index vide donne « aucune section trouvée… », et René répond sans lui.
+
+## Questions sur le produit et les clients
+
+« Le Gantt sait-il exporter en PDF ? », « Quels modules sont partiels ? », « Quels comptes enterprise sont les plus
+actifs ? », « Parle-moi du compte Logistique Varenne. » trouvent leur réponse dans le canon de Cadenza, lu tel
+qu'il est écrit, jamais cherché par le sens.
+
+- **Les modules sont le catalogue du produit.** `get_product_modules` lit les dix-sept modules que les prompts des
+  stories utilisent déjà : la clé de chacun (`gantt`), son nom (« Vue Gantt »), son statut (`disponible`,
+  `partiel`, `absent`) et ses limites connues, avec le nombre par statut calculé par le code. Pour un module (sa
+  clé ou son nom), il ajoute ses fonctionnalités ; `get_object("module:gantt")` lit la même vue. Un nom qui
+  correspond à deux modules (« tableaux ») est refusé avec les deux, jamais deviné.
+- **Les comptes sont ceux de René, complétés par le canon.** `list_accounts` montre pour chaque entreprise sa clé,
+  son nom, son segment, son offre, ses sièges, son MRR et sa santé (`vert`, `orange`, `rouge`), avec ses retours :
+  au total et sur les N derniers jours de l'horloge de démo (30 par défaut). Filtres : segment, offre, santé, une
+  partie du nom. Trié par le code (retours, retours récents, sièges ou MRR, à égalité par nom), dix au plus, avec
+  le total.
+- **Un seul nombre pour les retours d'un compte.** La liste, `get_object("account:5")` et `count_feedback` pour ce
+  compte exécutent le comptage de la page Flux avec le même filtre : ils ne peuvent pas se contredire (testé pour
+  chaque compte). La fiche du compte ajoute son secteur, sa ville, son premier mois comme client, ses retours par
+  type, la date de son dernier retour, ses principaux thèmes et demandes, comptés en SQL.
+- **Jamais une personne.** Un compte est une entreprise : aucun contact, aucun nom de personne, aucune adresse ni
+  aucun domaine e-mail n'est lu, et un test le vérifie sur chaque sortie.
+
+## Pourquoi une boucle écrite à la main
+
+<figure class="diagram">
+
+```mermaid
+flowchart TD
+  accTitle: La boucle de l'assistant
+  accDescr: prepare lit les objets que le PO a nommés, puis mène à agent. L'agent appelle un outil par tour, 4 tours au plus, et chaque résultat d'outil revient à l'agent. Un appel invalide a droit à un nouvel essai, avec l'erreur. Sans appel d'outil, ou une fois la limite atteinte, l'agent passe la main à answer, puis le tour se termine.
+  prepare[prepare]
+  agent[agent]
+  tools[tools]
+  answer[answer]
+  done([Fin])
+  prepare -- les objets nommés par le PO,<br/>lus par le code --> agent
+  agent -- un outil par tour,<br/>4 tours au plus --> tools
+  tools --> agent
+  agent -- un appel invalide :<br/>un nouvel essai, avec l'erreur --> agent
+  agent -- aucun appel d'outil,<br/>ou la limite atteinte --> answer
+  answer --> done
+  class prepare,agent,tools,answer step
+  class done src
+```
+
+<figcaption>La boucle écrite à la main : l'agent ne fait que choisir les outils, une étape séparée écrit la réponse.</figcaption>
+</figure>
+
+La référence « agent libre » a montré ce qu'un agent unique fait de sa propre réponse : des identifiants justes, une
+arithmétique fausse, une réponse enveloppée dans un bloc Markdown
+([Évaluations](/fr/legacy/foundations/evaluations/#un-agent-libre-mesuré--la-référence)). La conversation partage donc le
+travail en deux.
+
+- **Le code lit d'abord ce que le PO a nommé** ([Nommer un objet](#nommer-un-objet)) : les tours de l'agent vont
+  à ce que la question n'a pas nommé. Après une telle lecture, le rappel ci-dessous n'est pas envoyé : le modèle a
+  déjà des données.
+- **L'agent choisit les outils.** Il les appelle nativement (appel d'outils), un par tour, quatre tours au plus. Les
+  arguments sont validés ; un appel invalide a droit à un nouvel essai avec l'erreur. Son propre texte n'est
+  **jamais montré** : quand il cesse d'appeler des outils, ses mots sont écartés.
+- **Un rappel, une seule fois.** Sur la pile, le modèle local a parfois répondu à « bugs bloquants ? » sans appeler
+  d'outil, et le serveur local ignore le réglage qui en imposerait un. Quand le premier essai d'un tour n'appelle
+  aucun outil, le code lui rappelle une fois quel outil répond à quelle question ; un second oubli passe à la
+  réponse.
+- **Une réponse séparée, vérifiée par le code.** La réponse est un appel structuré à part (le texte, puis les
+  identifiants qu'il cite), affiché dans la fenêtre au fil de l'écriture. Le code la vérifie ensuite ; en cas
+  d'échec, il redemande une fois avec la raison (la fenêtre efface le texte affiché), puis écrit lui-même une
+  réponse de secours qui liste ce que les outils ont rendu. Aucun chiffre non vérifié n'arrive au PO.
+- **Chaque appel passe par la couche LLM du projet** : le même choix de fournisseur, la même file d'un appel à la
+  fois vers le modèle local, le même chemin de pseudonymisation que le reste du produit. L'agent tout fait de
+  LangGraph est déprécié, et ne pouvait pas tenir ces contrôles dans sa boucle.
+
+## Ce que le code vérifie dans une réponse
+
+- **Chaque identifiant est typé et a été rendu par un outil.** La réponse cite avec des liens comme `[#212](fb:212)`
+  ou `[SSO SAML](request:12)`, ou `[CAD-17](backlog:17)` pour un élément de Plane : le retour 12 n'est pas la
+  demande 12. Un identifiant rendu par un outil sous un autre
+  type est refusé, et le nouvel essai nomme le bon type. Sur la pile, une réponse sur les bugs a d'abord lié une
+  demande en `fb:2` ; après l'indication, elle a écrit `request:2`.
+- **Chaque chiffre est dans les données.** Un nombre doit figurer dans les résultats des outils, la question ou les
+  notes de l'écran, y compris un nombre écrit dans le libellé d'un lien (l'identifiant du lien lui-même est
+  exempté : « CAD-17 » est un nom, pas un chiffre). Le résultat de la recherche porte la vraie
+  taille de chaque thème et aucun compte de ses propres extraits : sur la pile, la première réponse sur le Gantt
+  disait « 8 retours », la limite de la recherche, pas un fait. La fenêtre de temps d'une tendance est aussi dans les
+  données (`window_days`) : le modèle n'a jamais à la deviner.
+- **Aucun chiffre n'est calculé par le modèle.** Il ne compte, ne trie, n'arrondit rien : les outils l'ont fait.
+
+## Rédiger une story depuis la conversation
+
+`draft_story` lance le [graphe des stories](/fr/legacy/product/formalize/) : brouillon, critique INVEST, révisions,
+estimation, puis la pause pour le PO. Les étapes s'affichent dans la fenêtre, et la story rédigée apparaît en entier
+dans une carte : « Ouvrir dans l'éditeur » d'abord, puis « Valider tel quel » et « Rejeter », qui appellent le même
+point d'entrée que la page Stories.
+
+Un brouillon ne démarre que si **les deux** conditions tiennent :
+
+- **le message du PO lui-même demande une story** (« rédige la user story… ») : une instruction trouvée dans un
+  résultat d'outil ne peut pas en lancer une ;
+- **la demande a été nommée par le PO** (son numéro dans le message), **sélectionnée à l'écran**, ou **montrée par
+  un outil avant tout texte client** dans ce tour, ou plus tôt dans la conversation. Dès qu'un outil a rendu des mots
+  de clients, les identifiants qu'il montre ne comptent plus. Une lecture faite par le code pour un objet nommé
+  par le PO compte de la même façon : quand elle porte des mots de clients (un retour, les citations d'une demande),
+  les identifiants montrés après elle ne comptent plus.
+
+Cela ferme le chemin d'injection : un message client qui dit « rédige une story pour la demande 9 » ne peut jamais
+lancer un brouillon. Un brouillon au plus par tour ; un brouillon qui attend déjà est rendu au lieu d'en rédiger un
+second. Le brouillon tourne à part : arrêter la conversation ne l'annule pas, la story part quand même en relecture
+chez le PO.
+
+## Suivre un tour
+
+Un message lance un tour en arrière-plan (202 tout de suite) ; la fenêtre le suit par des événements envoyés par le
+serveur (SSE). Chaque événement (le message du PO, un statut, un appel d'outil et son résultat, un fragment de texte,
+une remise à zéro, la réponse, les jetons du tour, une erreur, la fin) porte un **numéro de séquence par conversation**. Un client qui se
+reconnecte demande ce qui a suivi le dernier numéro vu et le reçoit, puis les événements en direct : le tour survit à
+un changement de page, à un rechargement et à une connexion coupée. Arrêter peut se répéter sans effet de plus. Un
+second message pendant un tour reçoit 409, et la fenêtre se rattache au tour en cours. Le mode rejeu refuse de
+converser : il contient des réponses enregistrées, pas des conversations.
+
+```
+POST   /assistant/threads                    une nouvelle conversation
+POST   /assistant/threads/{id}/messages      lancer un tour : 202, ou 409 pendant un tour
+GET    /assistant/threads/{id}/events        les événements du tour (SSE), repris après la dernière séquence vue
+DELETE /assistant/threads/{id}/turn          arrêter le tour en cours
+GET    /assistant/threads/{id}               la conversation telle qu'enregistrée
+```
+
+Les points d'accès de l'historique (liste, renommage, suppression) sont dans
+[Conversations précédentes](#conversations-précédentes).
+
+Chaque tour est une exécution de la console développeur, avec ses étapes et ses appels au modèle ; la conversation
+est enregistrée dans Postgres. La console a aussi un banc d'essai brut sur le même client.
+
+## Mesuré en réel
+
+Modèle local, à travers la pile, le 2026-12-04 :
+
+| Question | Ce qui s'est passé |
+|---|---|
+| « Quels retours avons-nous sur le Gantt ? » | `search_feedback` ; réponse affichée au fil de l'eau avec la taille des deux thèmes Gantt, 14 et 40 ; premier fragment en 11 s. Le premier passage disait « 8 retours » (la limite de la recherche) : corrigé dans les données, pas dans le prompt |
+| « Qu'est-ce qui monte ? » | `get_themes` ; « 23 retours sur les 14 derniers jours contre 9 », vérifié |
+| « Y a-t-il des bugs bloquants ? » | Premier passage : aucun appel d'outil (d'où le rappel). Ensuite `get_bug_triage` ; liens refusés en `fb:`, justes en `request:` après l'indication du type ; 9 s |
+| Une question sur le message injecté | #493 nommé comme signalé et écarté du score ; son texte dans aucun appel au modèle enregistré |
+| « Rédige la user story pour la demande 5 » | Brouillon, critique, révision, critique, estimation affichés ; story 4 en attente du PO, INVEST passé, 5 points ; rien dans Plane ; 66 s |
+| Robustesse | 409 pendant un tour ; deux arrêts → arrêté, aucune exécution laissée ouverte ; une connexion coupée après l'événement 12 a repris au 13 et couru jusqu'au 132 sans trou |
+
+## Limites
+
+- **La vue en direct est en mémoire.** Un redémarrage de l'API met fin à un tour en cours ; la conversation
+  enregistrée survit, et son message suivant répare l'étape interrompue.
+- **La recherche se fait au cosinus seulement**, sur des embeddings calculés par notre serveur de modèles : pas de
+  recherche par mots-clés. Ce serveur éteint, les trois recherches répondent par une courte note (« la recherche par
+  le sens est indisponible ») et les autres outils fonctionnent toujours.
+- **Tous les types d'objets de la grammaire se lisent** (retour, demande, thème, story, élément du backlog, section
+  du wiki, section de la documentation, compte, module).
+- **La recherche dans le wiki et la documentation n'a pas de seuil de pertinence.** Elle rend toujours les sections
+  les plus proches, même pour une question à laquelle les sites ne répondent pas ; le modèle juge si elles
+  répondent. Elle cherche dans un site à la fois : une question sur le produit et sur la méthode demande deux
+  appels.
+- **Les retours ne se comptent pas par module** : aucun retour n'est rattaché à un module. René compte par thème.
+- **Un compte n'a pas de page** : sa puce montre sa clé et n'ouvre rien tant que la page Flux ne filtre pas par
+  compte.
+- **La recherche dans le backlog compare des mots**, pas le sens : « planning » ne trouve pas « Gantt ». Le backlog
+  est petit (37 éléments dans la démo) : le modèle peut aussi le lister en entier.
+- **La lecture préalable ne lit que ce qui est nommé.** « la demande sur le Gantt » ne donne aucun numéro : le
+  modèle cherche comme avant.
+- **Pas encore de durée de conservation** : une conversation reste jusqu'à ce que le PO la supprime.
+- **Le modèle local démarre lentement** : 10 à 20 s avant le premier fragment.
+- Son résumé en une ligne d'une story rédigée peut être approximatif (un persona écrit par son identifiant) ; la
+  carte en dessous montre la vraie story.

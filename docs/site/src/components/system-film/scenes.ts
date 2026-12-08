@@ -315,12 +315,14 @@ function header(x: number, y: number, graph: string, t: Words, anchor: 'start' |
 	return `<text x="${x}" y="${y}" class="hdr" text-anchor="${anchor}">${words}</text>`;
 }
 
-/** The model chip's options: its name (default « LLM »), its width (default 40) and its cue (default: rises at
- * `at`). The landing's product film draws René's mark with them (./product-scenes.ts): « René », larger, steady. */
+/** The model chip's options: its name (default « LLM »), its width (default 40), its cue (default: rises at `at`)
+ * and `bare` (no words: the caller writes its own). The landing's product film draws René's chip with them
+ * (./product-scenes.ts): larger, bare, its name set above it in the film's own hero type. */
 interface ModelOpts {
 	label?: string;
 	w?: number;
 	c?: Cue;
+	bare?: boolean; // no name or sub-line: the caller sets its own words (the landing's hero chip)
 }
 
 /** The model in the graph scenes, whichever provider is active (the Stack chapter shows which): a chip lying flat
@@ -351,7 +353,7 @@ function model(x: number, y: number, t: Words, at = 0.3, o: ModelOpts = {}): str
 	const body = `<path class="pin" d="${pins.trim()}"/>` + box(x, y, w, w, slab) + box(x, y, die, die, 4, slab);
 	const top = y - w / 2 - slab; // the slab's back corner, its highest point
 	const c = o.c ?? { fx: 'rise', at };
-	onTop(text(x, top - 21, o.label ?? 'LLM', { cls: 'lbl' }) + text(x, top - 8, t.activeModel, { cls: 'sub' }), c);
+	if (!o.bare) onTop(text(x, top - 21, o.label ?? 'LLM', { cls: 'lbl' }) + text(x, top - 8, t.activeModel, { cls: 'sub' }), c);
 	return g(body, 'sf-brick k-ext', c);
 }
 
@@ -958,5 +960,5 @@ export function drawScene(draw: () => string): { shapes: string; built: number }
 	return { shapes, built };
 }
 
-export { r, cue, g, onTop, text, brick, tile, litTop, token, dot, line, call, chip, padlock, header, model, retime };
+export { r, cue, g, onTop, text, brick, tile, litTop, token, dot, line, call, chip, padlock, header, model, retime, box, footprint };
 export type { Kind, Pt, Node, Cue };

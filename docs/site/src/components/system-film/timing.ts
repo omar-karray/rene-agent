@@ -13,10 +13,10 @@
 // and something that leaves (`out`) during step k leaves when the run moves on, so a beam or a highlight stays
 // for the whole dwell. After the last dwell, END, and the chapter ends: its progress bar is full exactly then.
 //
-// Three paces share these rules. READ, on the docs pages: every subtitle is held long enough to be read, the six
+// Two paces share these rules. READ, on the docs pages: every subtitle is held long enough to be read, the six
 // chapters in about 3 min. OVERVIEW: the whole system at a glance, in about 75 s; same order and same eased travel,
-// shorter dwells, the subtitles then act as labels. PRODUCT, the landing's product film (./product-scenes.ts): six
-// short chapters, fourteen steps of a few words each, in about 39 s.
+// shorter dwells, the subtitles then act as labels. The landing's product film (./product-scenes.ts) has no
+// subtitles to hold: it is authored directly on the real clock and uses none of these paces.
 
 export const HOP = 0.3; // authored seconds before an anchor that belong to the move
 export const BREATH = 1.75; // seconds: one slow breath of the lit node while it is lit (only when there is time)
@@ -31,9 +31,6 @@ export interface Pace {
 export const PACES = {
 	read: { MOVE: 0.5, DWELL: 2.8, INTRO: 1.2, END: 1.0, DUR_CAP: 1.8 },
 	overview: { MOVE: 0.3, DWELL: 1.0, INTRO: 0.6, END: 0.5, DUR_CAP: 1.2 },
-	// The landing's product film (./product-scenes.ts): fourteen steps in about 39 s, each subtitle (8 words at most)
-	// short enough to be read in its 2.15 s.
-	product: { MOVE: 0.45, DWELL: 1.7, INTRO: 0.8, END: 0.9, DUR_CAP: 1.5 },
 } satisfies Record<string, Pace>;
 export type PaceName = keyof typeof PACES;
 

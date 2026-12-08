@@ -171,7 +171,7 @@ const en: Words = {
 			short: 'Stack',
 			caption:
 				'One Docker stack behind Traefik. The model runs on a server we control: LM Studio on a Mac mini today, with Gemma or an open-weight Mistral. The Mistral cloud API stays locked until pseudonymization.',
-			href: '/foundations/stack/',
+			href: '/legacy/foundations/stack/',
 			link: 'Stack and infrastructure',
 			transcript:
 				'One <code>docker compose</code> stack. Traefik is the only HTTP entry and routes to copilot-web, copilot-api, Plane, Mailpit and the storage console. Behind it: Postgres with pgvector, silo (S3 storage), Mailpit (the test inbox), Plane (12 services: the backlog), and René itself, <code>copilot-api</code> (FastAPI and the LangGraph graphs) and <code>copilot-web</code>. The model is a swappable provider, switched in Settings without a restart; what matters is who runs it. Self-hosted (René’s <code>local</code> provider): any OpenAI-compatible server we run, reached over the network; today LM Studio on a Mac mini running Gemma (<code>google/gemma-4-26b-a4b-qat</code>). The same server can run an open-weight Mistral model, and the server itself can be any machine, a rented GPU tomorrow: the text stays on infrastructure we control. Cloud API (the <code>mistral</code> provider, Mistral’s hosted API): a third party would receive the text, so it stays locked until pseudonymization is built. Embeddings are always computed inside copilot-api (fastembed), never by a cloud API.',
@@ -191,7 +191,7 @@ const en: Words = {
 			short: 'Inputs',
 			caption:
 				'Four channels enter the ingest graph: e-mails, Intake tickets, Plane comments and in-app drops. Duplicates are dropped; the rest lands in Postgres. No model here. Beside them, René’s second input: the wiki and this site, as sections with vectors.',
-			href: '/product/pipeline/',
+			href: '/legacy/product/pipeline/',
 			link: 'The pipeline, step by step',
 			transcript:
 				'The <code>ingest</code> graph reads the four channels in parallel: <code>fetch_mailpit</code> (e-mails), <code>fetch_plane_intake</code> (Intake tickets), <code>fetch_plane_comments</code> (comments on work items) and <code>fetch_storage_drops</code> (the in-app widget’s drops in storage). Then <code>normalize_messages</code>, <code>drop_duplicates</code> (a second run inserts nothing), <code>save_feedback</code> into the <code>feedback</code> table, <code>attribute_relayed</code> (messages written by Cadenza’s own staff) and <code>archive_payloads</code> (the raw payload, in storage). No model call at this step. Beside it, René’s second input, the knowledge index: <code>read_sections</code> cuts the Cadenza wiki and this site into sections and compares each one’s fingerprint with the table, <code>embed_sections</code> turns only the new or changed sections into vectors inside copilot-api (fastembed, no language model, no cloud), and <code>save_sections</code> stores them in the <code>knowledge_chunk</code> table, in one transaction. It refreshes itself when the API starts, only if the sites changed.',
@@ -215,7 +215,7 @@ const en: Words = {
 			short: 'Understand',
 			caption:
 				'The model reads each item; embeddings stay local; code groups the themes and the model names them. The trend is computed by code: one theme is rising.',
-			href: '/product/understand/',
+			href: '/legacy/product/understand/',
 			link: 'Understand the feedback',
 			transcript:
 				'The <code>analyze</code> graph: <code>load_unread_feedback</code>, then <code>read_feedback</code>, where the active model reads each item (kind, urgency, key quote, requests) as a validated object; <code>embed_feedback</code> computes the vectors in-process. <code>assign_to_themes</code> and <code>group_new_themes</code> are code only; <code>name_themes</code> asks the model for each theme’s label and summary; <code>save_themes</code> keeps every member as evidence. Then feature requests: <code>plan_requests</code> (code), <code>match_to_backlog</code> (code shortlists, the model picks), <code>write_requests</code> (the model writes title and description), <code>save_requests</code>. Trends are computed by code when themes are read: the Gantt PDF export is the rising theme of the demo.',
@@ -235,7 +235,7 @@ const en: Words = {
 			short: 'Prioritize',
 			caption:
 				'The model judges Impact and proposes a MoSCoW ceiling; code computes RICE and applies the capacity rule; the model writes the rationale from the computed facts.',
-			href: '/product/prioritize/',
+			href: '/legacy/product/prioritize/',
 			link: 'Prioritize the requests',
 			transcript:
 				'The <code>prioritize</code> graph: <code>load_requests</code>, <code>select_evidence</code> (what the model may read), <code>assess_impact</code> (the model: an Impact level from the strategy’s rubric and a T-shirt effort, with cited evidence), <code>score_rice</code> (code: Reach, Confidence, Effort and RICE, in <code>scoring.py</code>), <code>propose_moscow</code> (the model: a MoSCoW ceiling), <code>rank_requests</code> (code: rank and the capacity rule), <code>explain_ranks</code> (the model: a short rationale, every figure checked) and <code>save_scores</code>. Every number is computed by code.',
@@ -256,7 +256,7 @@ const en: Words = {
 			short: 'Formalize',
 			caption:
 				'Draft, INVEST critique, estimate, then the graph stops on interrupt(). Only the PO’s approval sends the story to Plane.',
-			href: '/product/formalize/',
+			href: '/legacy/product/formalize/',
 			link: 'Formalize the stories',
 			transcript:
 				'The <code>stories</code> graph: <code>load_request</code>, <code>draft</code> (the model writes the story and its Gherkin criteria), <code>invest_critic</code> (an INVEST verdict; a story with a failing criterion goes to <code>revise</code>, twice at most), <code>estimate</code> (Fibonacci points), then <code>review</code>, which only calls <code>interrupt()</code>: the run is saved in Postgres and waits for the PO. The PO edits, approves or rejects. Only after <code>approve</code> does <code>push_to_plane</code> create the work item (once, even if run twice), and <code>export</code> saves the story as Markdown in storage. <code>reject</code> ends the run: nothing leaves René.',
@@ -274,7 +274,7 @@ const en: Words = {
 			short: 'René',
 			caption:
 				'A question in the chat: the agent picks one of six tools, which reads the database. The answer cites feedback ids, and code checks each one.',
-			href: '/product/assistant/',
+			href: '/legacy/product/assistant/',
 			link: 'The assistant',
 			transcript:
 				'The <code>assistant</code> graph: <code>prepare</code> (code; it also fetches the objects the message names, « demande 34 », « #397 »), <code>agent</code> (the model picks one tool per round, at most four rounds), <code>tools</code> (code runs it), then <code>answer</code> (the model writes the reply as a validated object). The six tools read René’s database: <code>search_feedback</code>, <code>get_themes</code>, <code>get_ranking</code>, <code>get_object</code> (any object by its reference: a request with its rank and why), <code>get_bug_triage</code>, and <code>draft_story</code>, which starts a story that waits for the PO. Code refuses any feedback id or figure the tools did not return.',
@@ -368,7 +368,7 @@ const fr: Words = {
 			short: 'Pile',
 			caption:
 				'Une pile Docker derrière Traefik. Le modèle tourne sur un serveur que nous maîtrisons : LM Studio sur un Mac mini aujourd’hui, avec Gemma ou un Mistral open-weight. L’API cloud de Mistral reste verrouillée jusqu’à la pseudonymisation.',
-			href: '/fr/foundations/stack/',
+			href: '/fr/legacy/foundations/stack/',
 			link: 'Stack et infrastructure',
 			transcript:
 				'Une seule pile <code>docker compose</code>. Traefik est l’unique entrée HTTP et route vers copilot-web, copilot-api, Plane, Mailpit et la console du stockage. Derrière lui : Postgres avec pgvector, silo (le stockage S3), Mailpit (la boîte de test), Plane (12 services : le backlog), et René lui-même, <code>copilot-api</code> (FastAPI et les graphes LangGraph) et <code>copilot-web</code>. Le modèle est un fournisseur interchangeable, changé dans les Réglages sans redémarrage ; ce qui compte, c’est qui le fait tourner. Auto-hébergé (le fournisseur <code>local</code> de René) : n’importe quel serveur compatible OpenAI que nous faisons tourner, joint par le réseau ; aujourd’hui LM Studio sur un Mac mini, avec Gemma (<code>google/gemma-4-26b-a4b-qat</code>). Le même serveur peut faire tourner un modèle Mistral open-weight, et le serveur peut être n’importe quelle machine, un GPU loué demain : le texte reste sur une infrastructure que nous maîtrisons. API cloud (le fournisseur <code>mistral</code>, l’API hébergée de Mistral) : un tiers recevrait le texte, elle reste donc verrouillée tant que la pseudonymisation n’est pas construite. Les embeddings sont toujours calculés dans copilot-api (fastembed), jamais par une API cloud.',
@@ -388,7 +388,7 @@ const fr: Words = {
 			short: 'Entrées',
 			caption:
 				'Quatre canaux entrent dans le graphe ingest : e-mails, tickets Intake, commentaires Plane et dépôts in-app. Les doublons sont écartés ; le reste arrive dans Postgres. Aucun modèle ici. À côté, la seconde entrée de René : le wiki et ce site, en sections avec leurs vecteurs.',
-			href: '/fr/product/pipeline/',
+			href: '/fr/legacy/product/pipeline/',
 			link: 'Le pipeline, étape par étape',
 			transcript:
 				'Le graphe <code>ingest</code> lit les quatre canaux en parallèle : <code>fetch_mailpit</code> (e-mails), <code>fetch_plane_intake</code> (tickets Intake), <code>fetch_plane_comments</code> (commentaires sur les work items) et <code>fetch_storage_drops</code> (les dépôts du widget in-app dans le stockage). Puis <code>normalize_messages</code>, <code>drop_duplicates</code> (un second passage n’insère rien), <code>save_feedback</code> dans la table <code>feedback</code>, <code>attribute_relayed</code> (les messages écrits par l’équipe de Cadenza) et <code>archive_payloads</code> (le message brut, dans le stockage). Aucun appel au modèle à cette étape. À côté, la seconde entrée de René, l’index de connaissances : <code>read_sections</code> découpe le wiki de Cadenza et ce site en sections et compare l’empreinte de chacune à la table, <code>embed_sections</code> ne transforme en vecteurs que les sections nouvelles ou modifiées, dans copilot-api (fastembed, sans modèle de langage, sans cloud), et <code>save_sections</code> les enregistre dans la table <code>knowledge_chunk</code>, en une transaction. Il se met à jour au démarrage de l’API, seulement si les sites ont changé.',
@@ -412,7 +412,7 @@ const fr: Words = {
 			short: 'Comprendre',
 			caption:
 				'Le modèle lit chaque retour ; les embeddings restent locaux ; le code regroupe les thèmes et le modèle les nomme. La tendance est calculée par le code : un thème est en hausse.',
-			href: '/fr/product/understand/',
+			href: '/fr/legacy/product/understand/',
 			link: 'Comprendre les retours',
 			transcript:
 				'Le graphe <code>analyze</code> : <code>load_unread_feedback</code>, puis <code>read_feedback</code>, où le modèle actif lit chaque retour (nature, urgence, citation clé, demandes) sous forme d’objet validé ; <code>embed_feedback</code> calcule les vecteurs en local. <code>assign_to_themes</code> et <code>group_new_themes</code> ne sont que du code ; <code>name_themes</code> demande au modèle le nom et le résumé de chaque thème ; <code>save_themes</code> garde chaque membre comme preuve. Puis les demandes : <code>plan_requests</code> (code), <code>match_to_backlog</code> (le code présélectionne, le modèle choisit), <code>write_requests</code> (le modèle rédige titre et description), <code>save_requests</code>. Les tendances sont calculées par le code à la lecture des thèmes : l’export PDF du Gantt est le thème en hausse de la démo.',
@@ -432,7 +432,7 @@ const fr: Words = {
 			short: 'Arbitrer',
 			caption:
 				'Le modèle juge l’impact et propose un plafond MoSCoW ; le code calcule RICE et applique la règle de capacité ; le modèle rédige l’explication à partir des faits calculés.',
-			href: '/fr/product/prioritize/',
+			href: '/fr/legacy/product/prioritize/',
 			link: 'Arbitrer les priorités',
 			transcript:
 				'Le graphe <code>prioritize</code> : <code>load_requests</code>, <code>select_evidence</code> (ce que le modèle peut lire), <code>assess_impact</code> (le modèle : un niveau d’impact selon la grille de la stratégie et un effort en taille de T-shirt, avec preuves citées), <code>score_rice</code> (le code : Reach, Confidence, Effort et RICE, dans <code>scoring.py</code>), <code>propose_moscow</code> (le modèle : un plafond MoSCoW), <code>rank_requests</code> (le code : rang et règle de capacité), <code>explain_ranks</code> (le modèle : une courte explication, chaque chiffre vérifié) et <code>save_scores</code>. Chaque nombre est calculé par le code.',
@@ -453,7 +453,7 @@ const fr: Words = {
 			short: 'Formaliser',
 			caption:
 				'Brouillon, critique INVEST, estimation, puis le graphe s’arrête sur interrupt(). Seule la validation du PO envoie la story dans Plane.',
-			href: '/fr/product/formalize/',
+			href: '/fr/legacy/product/formalize/',
 			link: 'Formaliser les stories',
 			transcript:
 				'Le graphe <code>stories</code> : <code>load_request</code>, <code>draft</code> (le modèle rédige la story et ses critères Gherkin), <code>invest_critic</code> (un verdict INVEST ; une story qui échoue un critère passe par <code>revise</code>, deux fois au plus), <code>estimate</code> (des points de Fibonacci), puis <code>review</code>, qui ne fait qu’appeler <code>interrupt()</code> : l’exécution est sauvegardée dans Postgres et attend le PO. Le PO modifie, approuve ou rejette. Ce n’est qu’après <code>approve</code> que <code>push_to_plane</code> crée le work item (une seule fois, même relancé), puis <code>export</code> enregistre la story en Markdown dans le stockage. <code>reject</code> termine l’exécution : rien ne sort de René.',
@@ -471,7 +471,7 @@ const fr: Words = {
 			short: 'René',
 			caption:
 				'Une question dans la conversation : l’agent choisit l’un de six outils, qui lit la base. La réponse cite les ids des retours, et le code vérifie chacun.',
-			href: '/fr/product/assistant/',
+			href: '/fr/legacy/product/assistant/',
 			link: 'L’assistant',
 			transcript:
 				'Le graphe <code>assistant</code> : <code>prepare</code> (code ; il lit aussi les objets que le message nomme, « demande 34 », « #397 »), <code>agent</code> (le modèle choisit un outil par tour, quatre tours au plus), <code>tools</code> (le code l’exécute), puis <code>answer</code> (le modèle rédige la réponse sous forme d’objet validé). Les six outils lisent la base de René : <code>search_feedback</code>, <code>get_themes</code>, <code>get_ranking</code>, <code>get_object</code> (tout objet par sa référence : une demande avec son rang et pourquoi), <code>get_bug_triage</code>, et <code>draft_story</code>, qui lance une story en attente du PO. Le code refuse tout id de retour ou tout chiffre que les outils n’ont pas rendu.',

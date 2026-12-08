@@ -6,6 +6,17 @@
 // chapter. Times are already on the real clock (./scenes.ts, ./timing.ts): the run travels eased into each node,
 // then the step dwells while its subtitle is read, its highlight breathing and the marker's dot filling. No library.
 //
+// The landing's film (film="product") is one scene with no progress bar, subtitles or chapter buttons: it plays,
+// fades out and plays again, as a single chapter does; an empty animation on its scene keeps its time. On a narrow
+// screen (COMPACT) it shows its still, the whole system, and a button opens it in a full-viewport dialog where it
+// plays (README.md, "The landing").
+//
+// The loop's restart: when a chapter ends, all its animations have finished and, with fill 'both', hold its final
+// frame; the scene fades out over them, then everything is cancelled and rebuilt from the first frame while the
+// scene is invisible. The finished animations are set aside (`held`) and never played again: Animation.play() on a
+// finished animation rewinds it to its start (the Web Animations "auto-rewind"), which snapped the whole film back
+// to its first, nearly empty frame at the start of the fade-out and replayed its opening under it.
+//
 // It plays only when the stage is on screen and the tab is visible; the Pause button stops it for good (WCAG
 // 2.2.2). With `prefers-reduced-motion: reduce` nothing moves: a chapter is shown as its final frame, which is
 // the markup itself, and the chapter buttons still switch chapters.
@@ -27,6 +38,10 @@ const STATES: Record<string, [Keyframe, Keyframe]> = {
 };
 
 const num = (v: string | undefined, d: number) => (v === undefined || v === '' ? d : Number(v));
+
+/** Below this width the landing's film is too small to read while it moves: the frames' smallest text falls under
+ * 7 px. 720 px sits under the narrowest tablet in portrait (744 px) and above every phone in portrait (≤ 430 px). */
+const COMPACT = '(max-width: 719.98px)';
 
 /** Keyframes for one element over a chapter of `len` seconds, offsets as fractions of the chapter. */
 function frames(el: SVGElement | HTMLElement, len: number): Keyframe[] {
@@ -86,12 +101,15 @@ class Film {
 	private fills: HTMLElement[];
 	private playBtn: HTMLButtonElement;
 	private anims: Animation[] = [];
+	private held: Animation[] = []; // finished, holding the final frame while it fades out: never played again
 	private clock: Animation | null = null;
 	private current = 0;
 	private userPaused = false;
 	private inView = false;
 	private ended = false; // paused on a chapter's final frame after a chapter click
 	private reduced: MediaQueryList;
+	private compact: MediaQueryList | null = null; // the landing's film only: phones get the still and the dialog
+	private dialog: HTMLDialogElement | null = null;
 
 	constructor(private root: HTMLElement) {
 		this.scenes = [...root.querySelectorAll<SVGGElement>('[data-scene]')];
@@ -104,6 +122,8 @@ class Film {
 		this.playBtn.addEventListener('click', () => (this.userPaused ? this.play() : this.pause()));
 		this.chapters.forEach((b, i) => b.addEventListener('click', () => this.choose(i)));
 		this.reduced.addEventListener('change', () => this.show(this.current));
+		const dialog = root.querySelector<HTMLDialogElement>('dialog[data-dialog]');
+		if (dialog) this.mountDialog(dialog);
 		document.addEventListener('visibilitychange', () => this.sync());
 		new IntersectionObserver(
 			([entry]) => {
@@ -115,14 +135,54 @@ class Film {
 		this.show(0);
 	}
 
+	/** Shown as its final frame: reduced motion, or a phone outside the dialog. */
 	private get still() {
-		return this.reduced.matches;
+		return this.reduced.matches || (!!this.compact?.matches && !this.dialog?.open);
+	}
+
+	/** The phone's way to the film: a button opens a modal dialog (Escape or its close button shut it; focus moves in
+	 * and comes back; the page does not scroll behind it). The stage and the play button move into the dialog while
+	 * it is open and back after; the film plays from its start there, and turns back into the still when it closes. */
+	private mountDialog(dialog: HTMLDialogElement) {
+		this.dialog = dialog;
+		this.compact = matchMedia(COMPACT);
+		const watch = this.root.querySelector<HTMLButtonElement>('[data-watch]') as HTMLButtonElement;
+		const body = dialog.querySelector('[data-dialog-body]') as HTMLElement;
+		const close = dialog.querySelector<HTMLButtonElement>('[data-close]') as HTMLButtonElement;
+		const stage = this.root.querySelector('.sf-stage') as HTMLElement;
+		const bar = this.root.querySelector('.sf-bar') as HTMLElement;
+		const home = watch.closest('.sf-watch-row') as HTMLElement; // the stage and the bar sit just before it
+		const layout = () => this.root.classList.toggle('is-compact', !!this.compact?.matches);
+		watch.addEventListener('click', () => {
+			this.userPaused = false; // opening it is asking to watch it
+			body.append(stage, bar);
+			document.documentElement.classList.add('sf-locked');
+			dialog.showModal();
+			close.focus();
+			this.show(0);
+		});
+		close.addEventListener('click', () => dialog.close());
+		dialog.addEventListener('close', () => {
+			home.before(stage, bar);
+			document.documentElement.classList.remove('sf-locked');
+			this.show(0);
+			// Back to the button that opened it; if the phone was turned meanwhile, that button is gone and the film
+			// plays in the page: its play button then.
+			(this.compact?.matches ? watch : this.playBtn).focus();
+		});
+		// Turning the phone while the dialog is open keeps it open (the viewer chose it); the page under it follows.
+		this.compact.addEventListener('change', () => {
+			layout();
+			if (!dialog.open) this.show(0);
+		});
+		layout();
 	}
 
 	/** Shows chapter i from its start (or, without motion, as its final frame). */
 	private show(i: number) {
-		this.anims.forEach((a) => a.cancel());
+		for (const a of [...this.held, ...this.anims]) a.cancel();
 		this.clock?.cancel();
+		this.held = [];
 		this.anims = [];
 		this.clock = null;
 		this.current = i;
@@ -130,6 +190,7 @@ class Film {
 		this.root.dataset.active = String(i);
 		this.root.classList.toggle('is-anim', !this.still);
 		this.root.classList.toggle('is-still', this.still);
+		this.root.classList.toggle('is-reduced', this.reduced.matches);
 		this.chapters.forEach((b, k) => {
 			if (k === i) b.setAttribute('aria-current', 'step');
 			else b.removeAttribute('aria-current');
@@ -143,19 +204,22 @@ class Film {
 		const band = this.root.querySelectorAll<HTMLElement>(`[data-for-scene="${i}"] [data-fx]`); // subtitles, marker
 		for (const el of [scene, ...scene.querySelectorAll<SVGElement>('[data-fx]'), ...band])
 			this.anims.push(el.animate(frames(el, len), opts));
-		this.clock = this.fills[i].animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], opts);
+		const fill = this.fills[i]; // the landing's film has no progress bar: an empty animation keeps its time
+		this.clock = fill ? fill.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], opts) : scene.animate([], opts);
 		this.clock.onfinish = () => (this.scenes.length > 1 ? this.show((i + 1) % this.scenes.length) : this.restart());
 		this.sync();
 	}
 
-	/** A single chapter: its final frame fades out (a short pause), then it plays again. */
+	/** A single chapter: its final frame fades out (a short pause), then it plays again from its first frame. */
 	private restart() {
+		// The chapter's animations (and its full progress bar) have finished: they hold the final frame, which is what
+		// fades out. Set aside, never played again (play() would rewind them: see the top of this file); show()
+		// cancels them once the scene is invisible and rebuilds every animation from the first frame.
+		this.held = this.clock ? [...this.anims, this.clock] : this.anims;
 		const out: KeyframeAnimationOptions = { duration: RESTART_FADE * 1000, fill: 'forwards' };
 		const fade = this.scenes[0].animate([{ opacity: 1 }, { opacity: 0 }], out);
-		for (const band of this.root.querySelectorAll<HTMLElement>('[data-for-scene="0"]'))
-			this.anims.push(band.animate([{ opacity: 1 }, { opacity: 0 }], out));
-		if (this.clock) this.anims.push(this.clock); // the full bar stays during the fade; show() cancels both
-		this.anims.push(fade);
+		const bands = [...this.root.querySelectorAll<HTMLElement>('[data-for-scene="0"]')]; // subtitles, marker
+		this.anims = bands.map((band) => band.animate([{ opacity: 1 }, { opacity: 0 }], out));
 		this.clock = fade;
 		fade.onfinish = () => this.show(0);
 		this.sync();

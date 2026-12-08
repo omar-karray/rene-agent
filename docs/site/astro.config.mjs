@@ -2,6 +2,10 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import mermaid from 'astro-mermaid';
+import { readFileSync } from 'node:fs';
+
+// Every URL of the docs before the restructure (2026-12-07), sent to its new home: links already shared keep working.
+const redirects = JSON.parse(readFileSync(new URL('./redirects.json', import.meta.url), 'utf-8'));
 
 // Diagrams: Mermaid, drawn in the browser (no headless browser at build time), in ONE shared style defined here and
 // in src/styles/custom.css. Rules for authors: README.md, "Diagrams" (the docs lint enforces the mechanical part).
@@ -37,6 +41,7 @@ const diagramCss = [
 // README.md). `pnpm run build` runs the docs lint (scripts/docs_lint.py) after `astro build`, so a leak fails the
 // build and nothing is deployed.
 export default defineConfig({
+	redirects,
 	// Production URL (the Worker's workers.dev address): enables the sitemap and canonical links.
 	site: 'https://thiga-po-copilot.ok-demo.workers.dev',
 	integrations: [
@@ -90,48 +95,19 @@ export default defineConfig({
 			pagination: true,
 			// `slug` entries are localized by Starlight (en at the root, fr under /fr/); `translations` gives the
 			// French label.
+			// Three sections, each listed from its folder (pages order themselves with `sidebar.order`), then the old pages,
+			// folded, until the new sections cover them (owner, 2026-12-07).
 			sidebar: [
+				{ label: 'Start here', translations: { fr: 'Commencer' }, slug: 'start' },
+				{ label: 'Core', translations: { fr: 'Core' }, items: [{ autogenerate: { directory: 'core' } }] },
+				{ label: 'Console', translations: { fr: 'Console' }, items: [{ autogenerate: { directory: 'console' } }] },
+				{ label: 'René App', translations: { fr: 'René App' }, items: [{ autogenerate: { directory: 'app' } }] },
 				{
-					label: 'The approach',
-					translations: { fr: 'La démarche' },
-					items: [
-						{ label: 'Start here', translations: { fr: 'Commencer' }, slug: 'start' },
-						{ label: 'From problem to agent', translations: { fr: 'Du problème à l’agent' }, slug: 'approach/path' },
-						{ label: 'How AI was used and checked', translations: { fr: 'L’IA au travail, et son contrôle' }, slug: 'approach/ai' },
-					],
+					label: 'Legacy',
+					translations: { fr: 'Historique' },
+					collapsed: true,
+					items: [{ autogenerate: { directory: 'legacy', collapsed: true } }],
 				},
-				{
-					label: 'The product',
-					translations: { fr: 'Le produit' },
-					items: [
-						{ label: 'Overview', translations: { fr: 'Vue d’ensemble' }, slug: 'product/overview' },
-						{ label: 'The pipeline, step by step', translations: { fr: 'Le pipeline, étape par étape' }, slug: 'product/pipeline' },
-						{ label: 'The knowledge index', translations: { fr: 'L’index de connaissances' }, slug: 'product/knowledge' },
-						{ label: 'Understand the feedback', translations: { fr: 'Comprendre les retours' }, slug: 'product/understand' },
-						{ label: 'Prioritize the requests', translations: { fr: 'Arbitrer les priorités' }, slug: 'product/prioritize' },
-						{ label: 'Formalize the stories', translations: { fr: 'Formaliser les stories' }, slug: 'product/formalize' },
-						{ label: 'The Flux page', translations: { fr: 'La page Flux' }, slug: 'product/flux' },
-						{ label: 'The assistant', translations: { fr: 'L’assistant' }, slug: 'product/assistant' },
-						{ label: 'Trust and security', translations: { fr: 'Confiance et sécurité' }, slug: 'product/trust' },
-					],
-				},
-				{
-					label: 'Foundations',
-					translations: { fr: 'Les fondations' },
-					items: [
-						{ label: 'Stack and infrastructure', translations: { fr: 'Stack et infrastructure' }, slug: 'foundations/stack' },
-						{ label: 'LLM layer', translations: { fr: 'Couche LLM' }, slug: 'foundations/llm' },
-						{ label: 'Storage', translations: { fr: 'Stockage' }, slug: 'foundations/storage' },
-						{ label: 'Data layer', translations: { fr: 'Couche de données' }, slug: 'foundations/data' },
-						{ label: 'Connectors', translations: { fr: 'Connecteurs' }, slug: 'foundations/connectors' },
-						{ label: 'The Cadenza dataset', translations: { fr: 'Jeu de données Cadenza' }, slug: 'foundations/dataset' },
-						{ label: 'Demo state', translations: { fr: 'État de démo' }, slug: 'foundations/demo-state' },
-						{ label: 'Spikes and measurements', translations: { fr: 'Spikes et mesures' }, slug: 'foundations/spikes' },
-						{ label: 'Evaluations', translations: { fr: 'Évaluations' }, slug: 'foundations/evaluations' },
-					],
-				},
-				{ label: 'Decisions', translations: { fr: 'Décisions' }, slug: 'decisions' },
-				{ label: 'This site', translations: { fr: 'Ce site' }, slug: 'this-site' },
 			],
 		}),
 	],

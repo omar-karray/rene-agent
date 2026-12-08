@@ -30,38 +30,59 @@ accent: the product's AI colour in its dark variant (`--ai` #a898f5, tint #1e1a3
 vendored in `src/fonts/` (the same latin files as the app, OFL). It holds the name and the « copilote des
 Product Owners de Cadenza » line, one sentence on what René does, the two links (« Read the documentation → »
 to `/start/`, and GitHub) above the film so the way in is on the first screen, René's product film (next
-paragraph) at full width (up to 1200 px, its subtitles enlarged) set directly on the black, with no card or border
+paragraph), wider than the text column (up to 86rem), set directly on the black, with no card or border
 around it (its inner frames keep their thin outlines), and the author line. It sets the few Starlight variables
 the film reads, with René's neutrals. The language switch is a single EN/FR link in the top corner.
 
 **The product film** (`<SystemFilm film="product" />`, owner's requests of 2026-12-05: « more product-focused and
-less technical, but still somehow technical », then « more minimal, more product-oriented: René is the LLM chip,
-under it a box for the stack, the e-mails and inboxes, and on the right the graph of each animation »). The landing
-tells René's story to a Product Owner in six short chapters, about 39 s, instead of the technical system film, on
-one steady composition: **René is the chip** (the model chip, labelled « René », « self-hosted LLM », centred and
-steady in every chapter, glowing violet whenever the model works); **under it, a box** « built with » the stack (LLM
-server, Postgres + pgvector, S3 storage, Plane), which drops in fast in the opening and then stays, a brick lighting
-when the story uses it; **on its left, the channels** (e-mails, Intake, comments, in-app) arriving into René; **to
-its right, the story**, one or two marks a step; and **on the right of the frame, the machine**: the chapter's real
-graph drawn with the spheres, model steps violet, code grey, the PO's gate white, the working node lit with its real
-name and the run's token on the edges. Chapters: *René, a model you host* (the chip, then the stack; on the right,
-its five graphs), *Every channel, one inbox* (the channels into René, each message kept once with its id, saved in
-Postgres; `ingest`, « no model »), *René understands* (René reads the need in each message; code groups them,
-René names the themes, one rising; `analyze`), *Ranked, with reasons* (René judges impact and effort, code
-computes RICE and the rank, René explains with the ids; `prioritize`), *A story, then your call* (René drafts the
-story with its evidence, stops at the PO's gate, `interrupt()`, and only once approved drops into Plane;
-`stories`) and *Ask René* (the PO's question, a tool reading Postgres, an answer citing ids that code checks;
-`assistant`). One short subtitle a step (8 words at most, or the build fails); « the model reads, code computes »
-is a colour (violet the model and what it writes, neutral code and its numbers), not a sentence. It shares the
-system film's engine: the same primitives (`scenes.ts` exports them, and `drawScene()` around one scene;
-`model()` takes an optional name, width and cue for René's mark, and the player a `drop` effect for the stack), cues,
-player and markup (a `film` prop on `SystemFilm.astro`, so play/pause, chapter buttons, the subtitle band and
-reduced motion are the same code); its scenes are `src/components/system-film/product-scenes.ts`, its words
-`product-text.ts` (English and French, reusing the system film's shared words), its pace `PACES.product` (0.45 s
-travel, 1.7 s per step; a subtitle is 8 words at most, or the build fails). Its palette is set on `.sf-product`
-(René's violet from the landing's `--ai`, neutrals, white for the PO), since it only ever plays on the black. Its
-anchor is `#rene-film`; the whole system film lives on « Start here » (`/start/#system-film`), where every single
-chapter's « See the whole system → » now leads.
+less technical, but still somehow technical », then « the main animation in the centre, well worked; the stack as
+little cubes stacked under René; use the left and the right; no graphs: show the console, the web app and Plane; no
+steps at the bottom; the system as a whole, how René is built, then all the interactions, following the scenario »).
+One continuous scene of 35 s that loops (it fades out and plays again), on a stage wider than the docs film's
+(960 × 480) and wider than the text column (up to 86rem). **Centre: René**, the model chip, larger, named « René »
+over « self-hosted LLM », its top lighting whenever the model works, with the « LLM server » slab under it (no orbit
+or halo around it: owner, 2026-12-05); René sits midway between the channels and the frames; **under
+it, the stack it is built with**, as slabs in the chip's style stacked in one column (its graphs on LangGraph, the
+LLM server, Postgres + pgvector, S3 storage), dropping in at the start, a slab lighting when the story uses it.
+**Left: the channels** (e-mails, Intake, comments, in-app), wired to René. **Right: three minimal product frames** on
+one bus from René: the **developer console** (one run a row, `ingest`, `analyze`, `prioritize`, `stories`,
+`assistant`, a pip a step lighting in turn with the real node name beside it, `interrupt()` while the story waits,
+a tick when done; English, as the console is), the **PO's web app** (its real screens and words from
+`web/lib/i18n/`: Flux, Analyse, Priorisation, Stories, « Valider et envoyer dans Plane », the « Demander à René »
+chat) and **Plane** (the backlog, where the approved story lands). The frames' smallest text is 10 units: at 1440 px
+the film is 1344 px wide, a unit is 1.4 px, so that text is 14 px. The scenario: René and its stack (0–1.5 s);
+messages flow in, the first at 1.5 s, a repeat is dropped, each kept with its id, Flux lists them; René reads and
+names the themes, code groups them (6.3); René judges, code ranks (11.5); René drafts the story and waits, the PO
+clicks approve, the click goes back to René and only then does the story travel to Plane (16.7); the PO asks in the
+chat, a tool reads Postgres, René answers citing ids that code checks (24.7); the whole system held, its last caption
+on (30–35). A caption of a few words
+under the stack (8 at most, or the build fails) and a quiet legend of the colours: violet René and what it writes,
+grey code and its numbers, white the PO. Feedback ids travel with the work, from the channels to the chat's answer.
+No subtitle band, no chapter bar, no visible caption under the film: a discreet play/pause only (the figure keeps
+its accessible name, description and a caption for assistive tech). Reduced motion: the final frame, which shows the
+whole system (René on its stack, the channels, every run done, the story in Plane, the chat's answer).
+**Phones**: under 720 px wide (the player's `COMPACT`) the film would be under about 660 px, its frames' text under
+7 px, unreadable while it moves; 720 sits under the narrowest tablet in portrait (744 px) and above every phone held
+upright (≤ 430 px). There the page shows the same still, the whole system, and a « Watch the animation » / « Voir
+l’animation » button (« View full screen » under reduced motion) opens the film in a native modal `<dialog>` over the
+whole viewport: the stage and the play button move into it and the film plays from its start; Escape or the close
+button shut it, focus goes to the close button and comes back to the button, the page does not scroll behind it
+(`html.sf-locked`), reduced motion still shows the still. Held upright, it says to turn the phone; on its side the
+film takes the whole height and, being 2:1, nearly the whole width, the close and play buttons in a slim rail on the
+right. Its words are in `product-text.ts`.
+**The loop's restart**: when the 35 s end, every animation of the scene has finished and holds the final frame; the
+scene fades out over 0.6 s, then all of it is cancelled and rebuilt from the first frame while invisible, and fades in.
+The finished animations are set aside during the fade (`held` in `player.ts`) and never played again: `play()` on a
+finished Web Animation rewinds it to its start, which used to snap the film to its first, empty frame as the fade
+began and replay its opening under it (and, on the docs pages, refill the progress bar during the fade). It shares
+the system film's engine: the primitives (`scenes.ts` exports them, and `drawScene()` around one scene; `model()`
+takes an optional name, width, cue and `bare`), the cues and the player (a `drop` effect for the stack; a film
+without a progress bar keeps time with an empty animation), but it is authored directly on the real clock (no
+subtitles to hold, so no `timing.ts` pace); its scene is `src/components/system-film/product-scenes.ts`, its words
+`product-text.ts` (English and French, reusing the system film's shared words). Its palette is set on
+`.sf-product` (René's violet from the landing's `--ai`, neutrals, white for the PO), since it only ever plays on the
+black. Its anchor is `#rene-film`; the whole system film lives on « Start here » (`/start/#system-film`), where every
+single chapter's « See the whole system → » leads.
 
 ## Diagrams
 

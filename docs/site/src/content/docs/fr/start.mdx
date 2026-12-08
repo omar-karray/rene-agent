@@ -4,11 +4,11 @@ description: Le problème, l'approche et la façon dont René est construit, cho
 hero:
   tagline: Un agent IA qui aide un Product Owner de SaaS à comprendre les retours clients, arbitrer les priorités et rédiger les user stories, puis les pousse dans le backlog après sa validation.
   actions:
-    - text: Le produit
-      link: /fr/product/overview/
+    - text: René App
+      link: /fr/app/
       icon: right-arrow
-    - text: Les décisions
-      link: /fr/decisions/
+    - text: Core
+      link: /fr/core/
       variant: minimal
 ---
 
@@ -84,7 +84,7 @@ flowchart TD
 
 Pour que la démonstration soit concrète, l'entreprise cliente est fictive mais complète : **Cadenza**, éditeur d'un
 SaaS de gestion de projet, avec 43 comptes clients et 486 retours rédigés en français
-([le jeu de données](/fr/foundations/dataset/)).
+([le jeu de données](/fr/legacy/foundations/dataset/)).
 
 ## Les principes qui guident chaque choix
 
@@ -103,27 +103,27 @@ SaaS de gestion de projet, avec 43 comptes clients et 486 retours rédigés en f
 
 Le projet est construit par des agents IA de code dirigés par un humain, responsable du projet, à partir d'un plan
 relu, avec une entrée du journal et une commande de preuve pour chaque tâche. [L'IA au travail, et son
-contrôle](/fr/approach/ai/) dit qui fait quoi et ce que chaque contrôle a attrapé.
+contrôle](/fr/legacy/approach/ai/) dit qui fait quoi et ce que chaque contrôle a attrapé.
 
 ## Ce que le journal raconte
 
 Chaque changement de cap a été déclenché par une mesure ou un fait vérifié. [Du problème à
-l'agent](/fr/approach/path/) raconte le parcours par phases, les itérations mesurées, les impasses et ce qui n'est
+l'agent](/fr/legacy/approach/path/) raconte le parcours par phases, les itérations mesurées, les impasses et ce qui n'est
 pas encore prouvé.
 
 ## Où en est le projet
 
 | Partie | État |
 |---|---|
-| [Stack et infrastructure](/fr/foundations/stack/) | Construite |
-| [Couche LLM](/fr/foundations/llm/) | Construite |
-| [Stockage](/fr/foundations/storage/) | Construit |
-| [Jeu de données Cadenza](/fr/foundations/dataset/) | Généré ; relecture humaine de chaque texte en cours |
-| [Spikes et mesures](/fr/foundations/spikes/) | Terminés ; la référence « agent libre » est mesurée dans [Évaluations](/fr/foundations/evaluations/#un-agent-libre-mesuré--la-référence) |
-| [Comprendre](/fr/product/understand/) | En partie : collecte, extraction, thèmes (stables quand de nouveaux retours arrivent), thèmes en hausse, demandes, rapprochement avec le backlog et tri des bugs par gravité construits et mesurés ; suivi de la durée d'ouverture d'un bug à venir |
-| [Arbitrer](/fr/product/prioritize/) | En partie : calcul RICE / MoSCoW, étapes du modèle, classement enregistré et corrections du PO construits et mesurés ; à l'écran dans Priorisation, toutes les demandes listées dans Demandes, avec une page par demande ; une passe d'interface plus poussée à venir |
-| [Formaliser](/fr/product/formalize/) | En partie : brouillon, critique INVEST, estimation relative, validation du PO et envoi dans Plane construits et vérifiés sur la pile ; relue dans la page Stories, reliée à sa demande et à Plane ; une passe d'interface plus poussée à venir |
-| [La page Flux](/fr/product/flux/) | Construite : tous les retours à côté du backlog Plane, les liens entre eux montrés ; le format du lien vers Plane à confirmer d'un clic |
-| [Assistant](/fr/product/assistant/) | Construit : la fenêtre de conversation sur chaque écran, ancrée ou flottante, six outils, des réponses vérifiées par le code, prouvé en réel sur le modèle local |
-| [Confiance et sécurité](/fr/product/trust/) | En partie : cloud verrouillé, textes clients traités comme des données, pression d'un compte unique détectée ; pseudonymisation à venir |
-| [Évaluations](/fr/foundations/evaluations/) | En partie : extraction, critique et estimation des stories, rapprochement avec le backlog et référence « agent libre » mesurés sur le modèle local ; modèle cloud à venir |
+| [Stack et infrastructure](/fr/legacy/foundations/stack/) | Construite |
+| [Couche LLM](/fr/legacy/foundations/llm/) | Construite |
+| [Stockage](/fr/legacy/foundations/storage/) | Construit |
+| [Jeu de données Cadenza](/fr/legacy/foundations/dataset/) | Généré ; relecture humaine de chaque texte en cours |
+| [Spikes et mesures](/fr/legacy/foundations/spikes/) | Terminés ; la référence « agent libre » est mesurée dans [Évaluations](/fr/legacy/foundations/evaluations/#un-agent-libre-mesuré--la-référence) |
+| [Comprendre](/fr/legacy/product/understand/) | En partie : collecte, extraction, thèmes (stables quand de nouveaux retours arrivent), thèmes en hausse, demandes, rapprochement avec le backlog et tri des bugs par gravité construits et mesurés ; suivi de la durée d'ouverture d'un bug à venir |
+| [Arbitrer](/fr/legacy/product/prioritize/) | En partie : calcul RICE / MoSCoW, étapes du modèle, classement enregistré et corrections du PO construits et mesurés ; à l'écran dans Priorisation, toutes les demandes listées dans Demandes, avec une page par demande ; une passe d'interface plus poussée à venir |
+| [Formaliser](/fr/legacy/product/formalize/) | En partie : brouillon, critique INVEST, estimation relative, validation du PO et envoi dans Plane construits et vérifiés sur la pile ; relue dans la page Stories, reliée à sa demande et à Plane ; une passe d'interface plus poussée à venir |
+| [La page Flux](/fr/legacy/product/flux/) | Construite : tous les retours à côté du backlog Plane, les liens entre eux montrés ; le format du lien vers Plane à confirmer d'un clic |
+| [Assistant](/fr/legacy/product/assistant/) | Construit : la fenêtre de conversation sur chaque écran, ancrée ou flottante, treize outils (comptages, lecture du backlog, recherche dans le wiki et la documentation, modules du produit, comptes clients et méthode compris), des réponses vérifiées par le code, prouvé en réel sur le modèle local |
+| [Confiance et sécurité](/fr/legacy/product/trust/) | En partie : cloud verrouillé, textes clients traités comme des données, pression d'un compte unique détectée ; pseudonymisation à venir |
+| [Évaluations](/fr/legacy/foundations/evaluations/) | En partie : extraction, critique et estimation des stories, rapprochement avec le backlog et référence « agent libre » mesurés sur le modèle local ; modèle cloud à venir |
