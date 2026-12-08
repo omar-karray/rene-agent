@@ -16,7 +16,7 @@ a live demo and **every choice must be explainable**.
 - **infra**: ONE unified docker compose stack, no profiles, grown task by task: shared Postgres+pgvector (DBs copilot/prefect), Mailpit, Plane (all its services, its own Postgres 15), then BookStack and Prefect. Our services are prefixed `copilot-`. **Traefik** is the only HTTP entry point (`*.localhost` hostnames, routes declared as labels). S3 storage is **silo** (`pgsty/silo`, MinIO fork) shared by Plane and us (`Storage` backends `s3` | `local`). Outside the stack: **a self-hosted OpenAI-compatible model server**, LM Studio on the Mac mini today (`LOCAL_LLM_URL`; the older `LMSTUDIO_URL` is still read, ADR-078), and the Mistral API.
 
 ## Hard rules
-1. **LLM reads and writes; code computes.** No arithmetic, counting, sorting or date logic inside prompts. RICE lives in `app/domain/scoring.py` as pure functions.
+1. **LLM reads and writes; code computes.** No arithmetic, counting, sorting or date logic inside prompts. RICE lives in `app/prioritization/rules/scoring.py` as pure functions.
 2. **Every LLM call uses structured output** (Pydantic model) with validation and one retry that feeds the error back. No regex-parsing of free text.
 3. **Provider-agnostic.** Never import `ChatOpenAI`/`ChatMistralAI` outside `app/core/llm.py`. Graph tests run offline on fake chat models; `make eval` on both `local` and `mistral` is a gate at every phase exit.
 4. **No write to Plane without a LangGraph `interrupt()` resumed by the PO.**

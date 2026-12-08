@@ -100,7 +100,7 @@ Le code et le modèle se relaient ; chaque nombre vient du code ([ADR-003](/fr/
 | `load_requests` | code | Les demandes candidates et leurs preuves |
 | `select_evidence` | code | Ce que le modèle peut lire par demande : des retours qui comptent pour le score, jamais un retour signalé, un par compte à tour de rôle |
 | `assess_impact` | modèle | Un niveau d'Impact selon la grille de la stratégie, avec preuves citées, et un effort en taille de T-shirt |
-| `score_rice` | code | Reach (comptes distincts), Confidence, Effort, RICE, dans `app/domain/scoring.py` |
+| `score_rice` | code | Reach (comptes distincts), Confidence, Effort, RICE, dans `app/prioritization/rules/scoring.py` |
 | `propose_moscow` | modèle | Un plafond MoSCoW tiré de la stratégie et des faits, sans texte client |
 | `rank_requests` | code | Le rang, le quadrant valeur/effort, la règle de capacité avec les Must d'abord ([ADR-035](/fr/core/decisions/#lagent)) |
 | `explain_ranks` | modèle | Une justification de 3 à 5 phrases à partir des faits calculés ; chaque chiffre y est vérifié |

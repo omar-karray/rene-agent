@@ -36,13 +36,16 @@ Clicking the action opens a confirmation dialog. It has two scopes:
 
 | | « From grouping » (the default) | « From reading » |
 |---|---|---|
-| Clears | René's own work items in Plane, scores (the PO's overrides too), stories, evidence, the needs' links to requests, requests, the links between feedback and themes, themes | The same, plus the readings: the needs found in each feedback, the feedback columns the reading wrote, and the vectors |
+| Clears | René's own work items in Plane, scores (the PO's overrides too, except on a request the PO kept), stories, evidence, the needs' links to requests, requests, the links between feedback and themes, themes (except what the PO shaped) | The same, plus the readings: the needs found in each feedback, the feedback columns the reading wrote, and the vectors |
 | The next Analysis | Groups the kept readings again: no reading call | Reads every feedback again: one model call each |
 
 Vectors go with the readings because a vector is made from what the reading found: a vector without its reading
 would be stale. **Always kept:** the feedback, the customer accounts, the run history and its model calls, and the
 chat threads.
 
+- **The PO's decisions are kept.** Whatever the PO shaped on the request and theme pages (renamed, merged, moved,
+  placed, « Pas une demande ») stays, with the readings behind it and the PO's priority on those requests, unless
+  the box « Also forget the PO's decisions » is ticked. See [Changing the analysis](/app/changing-the-analysis/).
 - **A preview with counts.** The dialog counts what the chosen scope would clear and keep, now, without changing
   anything (`GET /console/reset`), and says what the next Analysis will cost. The reset starts only from the dialog's
   button.

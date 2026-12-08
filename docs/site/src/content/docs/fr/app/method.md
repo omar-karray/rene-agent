@@ -111,7 +111,7 @@ Le code calcule le score de chaque demande de fonctionnalité à partir de ses r
 
 **Résultat.** 2 retours écartés : #7 bug (part au tri des bugs), #8 signalé (consigne adressée à une IA). Valeur = 4 × 2 × 1 = 8 ; RICE = 8 / 5 = 1,6.
 
-Code : `api/app/domain/scoring.py` · `get_method("rice")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
+Code : `api/app/prioritization/rules/scoring.py` · `get_method("rice")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
 
 ## Reach (portée)
 
@@ -121,7 +121,7 @@ Reach est le nombre de comptes clients distincts derrière les retours retenus, 
 
 **Résultat.** Reach = 4.
 
-Code : `api/app/domain/scoring.py` · `get_method("reach")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
+Code : `api/app/prioritization/rules/scoring.py` · `get_method("reach")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
 
 ## Impact
 
@@ -139,7 +139,7 @@ Le modèle choisit un niveau d'Impact sur la grille de la stratégie (chaque niv
 
 **Résultat.** Impact = 2 ; citation ignorée : 9.
 
-Code : `api/app/domain/scoring.py`, `api/app/graphs/prioritize_assess.py` · `get_method("impact")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#qui-juge-qui-calcule)
+Code : `api/app/prioritization/rules/scoring.py`, `api/app/prioritization/judging/assess.py` · `get_method("impact")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#qui-juge-qui-calcule)
 
 ## Confidence (confiance)
 
@@ -159,7 +159,7 @@ Trois critères, chacun vrai ou faux : volume (au moins 5 retours retenus), dive
 
 **Résultat.** Premier cas : volume et accord remplis, diversité non : confiance moyenne (0,8). Second cas : plafonnée par la pression d'un compte unique : faible (0,5).
 
-Code : `api/app/domain/scoring.py` · `get_method("confiance")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
+Code : `api/app/prioritization/rules/scoring.py` · `get_method("confiance")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
 
 ## Effort
 
@@ -177,7 +177,7 @@ L'effort est toujours en points de story, comme la capacité de l'équipe. Les p
 
 **Résultat.** Effort = 8 points, puis 5 points (les points de la story l'emportent).
 
-Code : `api/app/domain/scoring.py` · `get_method("effort")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
+Code : `api/app/prioritization/rules/scoring.py` · `get_method("effort")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#rice)
 
 ## La vue valeur / effort
 
@@ -187,7 +187,7 @@ La valeur est Reach × Impact × Confidence. Chaque demande est placée par rapp
 
 **Résultat.** A (valeur 8, effort 2) : gain rapide ; B (valeur 12, effort 13) : pari ; C (valeur 0,25, effort 2) : appoint ; D (valeur 0,25, effort 13) : gouffre.
 
-Code : `api/app/domain/scoring.py` · `get_method("valeur_effort")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#valeur--effort)
+Code : `api/app/prioritization/rules/scoring.py` · `get_method("valeur_effort")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#valeur--effort)
 
 ## MoSCoW et la capacité
 
@@ -204,7 +204,7 @@ Le modèle propose une catégorie pour chaque demande ; le code applique la règ
 
 **Résultat.** 3 pts → Must ; 5 pts → Must ; 8 pts → Must ; 13 pts → Should.
 
-Code : `api/app/domain/scoring.py` · `get_method("moscow")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#moscow)
+Code : `api/app/prioritization/rules/scoring.py` · `get_method("moscow")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#moscow)
 
 ## Les lentilles stratégiques
 
@@ -223,7 +223,7 @@ Une lentille repondère les segments dans Reach, et seulement là : Reach devien
 
 **Résultat.** Reach sans lentille = 4 ; avec « Croissance enterprise » = 4,2 ; avec « Rétention SMB » = 4,8.
 
-Code : `api/app/domain/scoring.py`, `api/app/strategy_routes.py` · `get_method("lentilles")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#les-commandes)
+Code : `api/app/prioritization/rules/scoring.py`, `api/app/strategy_routes.py` · `get_method("lentilles")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#les-commandes)
 
 ## Le tri des bugs (S1 à S3)
 
@@ -234,14 +234,14 @@ Une demande bug n'est jamais classée par RICE : RICE pèse la valeur de quelque
 | Paramètre | Valeur | Où il vit |
 |---|---|---|
 | bloquant : comptes en urgence au moins | 2 | `seed/world/strategy.yaml` · `triage.blocking_accounts` |
-| urgence qui rend bloquant | 3 | `api/app/domain/triage.py` · `URGENT` |
+| urgence qui rend bloquant | 3 | `api/app/prioritization/rules/triage.py` · `URGENT` |
 | large : comptes touchés au moins | 5 | `seed/world/strategy.yaml` · `triage.large_accounts` |
 
 **Exemple.** 3 signalements de 2 comptes smb, tous en urgence 3 ; puis les mêmes plus un signalement d'un compte enterprise, en urgence 1.
 
 **Résultat.** Premier cas : bloquant oui, large non : S2. Second cas : bloquant oui, large oui : S1.
 
-Code : `api/app/domain/triage.py` · `get_method("triage")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#bugs--triage)
+Code : `api/app/prioritization/rules/triage.py` · `get_method("triage")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#bugs--triage)
 
 ## L'estimation relative
 
@@ -249,13 +249,13 @@ Une story est estimée par comparaison avec les stories de référence de l'équ
 
 | Paramètre | Valeur | Où il vit |
 |---|---|---|
-| découpage au-dessus de, en points | 13 | `api/app/domain/estimation.py` · `SPLIT_ABOVE` |
+| découpage au-dessus de, en points | 13 | `api/app/stories/estimation/scale.py` · `SPLIT_ABOVE` |
 
 **Exemple.** Deux estimations contre une référence, et le haut de l'échelle.
 
 **Résultat.** 5 points, « plus grosse que » une référence de 3 : cohérent ; 3 points, « plus grosse que » une référence de 5 : refusé (contradiction, une nouvelle tentative) ; à 21 points, le code demande un découpage.
 
-Code : `api/app/domain/estimation.py`, `api/app/graphs/stories_estimate.py` · `get_method("estimation")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#les-contrôles)
+Code : `api/app/stories/estimation/scale.py`, `api/app/stories/estimation/estimate.py` · `get_method("estimation")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#les-contrôles)
 
 ## La critique INVEST
 
@@ -263,19 +263,19 @@ Le modèle critique la story rédigée sur les six critères INVEST (Indépendan
 
 | Paramètre | Valeur | Où il vit |
 |---|---|---|
-| révisions au plus | 2 | `api/app/domain/invest.py` · `MAX_REVISIONS` |
+| révisions au plus | 2 | `api/app/stories/review/invest.py` · `MAX_REVISIONS` |
 
 **Exemple.** Un critère fragile ; puis un critère ko, avant toute révision et après la dernière.
 
 **Résultat.** Fragile : la story passe. Ko : elle ne passe pas ; le graphe va réviser, puis, après 2 révisions, estimer.
 
-Code : `api/app/domain/invest.py`, `api/app/graphs/stories_critic.py` · `get_method("invest")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#les-contrôles)
+Code : `api/app/stories/review/invest.py`, `api/app/stories/review/critic.py` · `get_method("invest")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#les-contrôles)
 
 ## La validation avant Plane
 
 Rien n'est écrit dans Plane sans la validation du PO. Le graphe des stories rédige, critique et estime, puis s'arrête (une pause LangGraph, `interrupt()`) sur l'écran de relecture : le PO valide, modifie ou rejette. Seule sa validation reprend le graphe et crée l'élément dans Plane. Dans la conversation, draft_story ne fait que rédiger un brouillon, seulement quand le message du PO le demande ; aucun outil de René n'écrit dans Plane.
 
-Code : `api/app/graphs/stories.py`, `api/app/assistant/tools/writes/story.py` · `get_method("validation")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#la-décision)
+Code : `api/app/stories/graphs/story.py`, `api/app/assistant/tools/writes/story.py` · `get_method("validation")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#la-décision)
 
 ## Les retours signalés
 
@@ -285,10 +285,10 @@ Le texte d'un client est une donnée, jamais une consigne. L'extraction lit chaq
 
 **Résultat.** retenus : #1 ; écartés : #2 bug (part au tri des bugs), #3 pas une demande, #4 signalé (consigne adressée à une IA).
 
-Code : `api/app/domain/scoring.py`, `api/app/assistant/tools/text.py` · `get_method("retours_signales")` · [Pourquoi elle est construite ainsi](/fr/core/trust/#le-texte-client-est-une-donnée-jamais-une-instruction)
+Code : `api/app/prioritization/rules/scoring.py`, `api/app/assistant/tools/text.py` · `get_method("retours_signales")` · [Pourquoi elle est construite ainsi](/fr/core/trust/#le-texte-client-est-une-donnée-jamais-une-instruction)
 
 ## Les preuves et les chiffres
 
 Chaque thème, demande, score et story garde les ids des retours qui le justifient, et chaque facteur garde ses entrées (comptes, canaux, citations, retours écartés) : le panneau « Pourquoi ? » décompose tout nombre. Le modèle lit et écrit, le code calcule : aucun compte, tri, calcul ni date n'est fait par un modèle. Dans la conversation, le code vérifie la réponse : chaque chiffre doit venir des données d'un outil du tour, chaque référence citée doit avoir été rendue par un outil ; sinon une nouvelle tentative, puis une réponse écrite par le code.
 
-Code : `api/app/domain/scoring.py`, `api/app/assistant/answers/check.py` · `get_method("preuves")` · [Pourquoi elle est construite ainsi](/fr/app/assistant/#comment-une-réponse-se-construit-et-se-vérifie)
+Code : `api/app/prioritization/rules/scoring.py`, `api/app/assistant/answers/check.py` · `get_method("preuves")` · [Pourquoi elle est construite ainsi](/fr/app/assistant/#comment-une-réponse-se-construit-et-se-vérifie)

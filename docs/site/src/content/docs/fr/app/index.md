@@ -63,7 +63,8 @@ La navigation suit la même chaîne, de gauche à droite.
 
 **« Analyse » et « Demandes » sont en reconstruction.** L'analyse de René change : chaque retour sera d'abord lu en
 besoins, les besoins deviendront des demandes, et les demandes seront regroupées en thèmes. Ces deux écrans seront
-documentés quand ce travail sera livré.
+documentés quand ce travail sera livré. Ce que le PO peut déjà modifier sur une demande ou un thème est dans
+[Modifier l'analyse](/fr/app/changing-the-analysis/).
 
 Trois choses sont hors de la chaîne, sur chaque page :
 

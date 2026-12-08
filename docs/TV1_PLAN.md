@@ -75,7 +75,8 @@ Both stages were written before analysis v2 and still read v1 data:
     `story.drafted` and `story.rejected`.
 
 ### Shared between the two
-- A request's **Effort** is the sum of its approved stories' points; otherwise René's size; otherwise the PO's.
+- A request's **Effort**: the PO's own value when she set one; otherwise the sum of its approved stories'
+  points; otherwise René's size.
 - `story.basis` records the ranking run and rank a story was drafted from.
 - Two helper modules leave the v1 files:
   - the model-call helpers (`ask_each`, `CallReport`, `defuse`, `render_modules`);

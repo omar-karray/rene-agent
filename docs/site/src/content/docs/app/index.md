@@ -61,7 +61,8 @@ The navigation follows the same chain, left to right. Screen names stay in Frenc
 
 **« Analyse » and « Demandes » are being rebuilt.** René's analysis is changing so that each feedback item is first
 read into needs, the needs become requests, and the requests are grouped into themes. These two screens will be
-documented once that work lands.
+documented once that work lands. What the PO can already change on a request or a theme is in
+[Changing the analysis](/app/changing-the-analysis/).
 
 Three things sit outside the chain, on every page:
 

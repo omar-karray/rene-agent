@@ -97,7 +97,7 @@ Code and model alternate; every number is code's ([ADR-003](/core/decisions/#the
 | `load_requests` | code | The candidate requests and their evidence |
 | `select_evidence` | code | What the model may read per request: scorable feedback, never a flagged one, one per account in turn |
 | `assess_impact` | model | An Impact level against the strategy's rubric, with cited evidence, and a T-shirt effort |
-| `score_rice` | code | Reach (distinct accounts), Confidence, Effort, RICE, in `app/domain/scoring.py` |
+| `score_rice` | code | Reach (distinct accounts), Confidence, Effort, RICE, in `app/prioritization/rules/scoring.py` |
 | `propose_moscow` | model | A MoSCoW ceiling from the strategy and the facts, with no customer text |
 | `rank_requests` | code | Rank, value/effort quadrant, the capacity rule with Musts first ([ADR-035](/core/decisions/#the-agent)) |
 | `explain_ranks` | model | A 3 to 5 sentence rationale from the computed facts; every figure in it is checked |

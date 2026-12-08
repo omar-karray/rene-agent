@@ -36,13 +36,16 @@ Un clic sur l'action ouvre une fenêtre de confirmation. Elle propose deux port�
 
 | | « From grouping » (par défaut) | « From reading » |
 |---|---|---|
-| Efface | Les work items de René dans Plane, les scores (corrections du PO comprises), les stories, les preuves, les liens des besoins vers les demandes, les demandes, les liens entre retours et thèmes, les thèmes | La même chose, plus les lectures : les besoins trouvés dans chaque retour, les colonnes que la lecture a écrites, et les vecteurs |
+| Efface | Les work items de René dans Plane, les scores (corrections du PO comprises, sauf sur une demande gardée par le PO), les stories, les preuves, les liens des besoins vers les demandes, les demandes, les liens entre retours et thèmes, les thèmes (sauf ce que le PO a façonné) | La même chose, plus les lectures : les besoins trouvés dans chaque retour, les colonnes que la lecture a écrites, et les vecteurs |
 | La prochaine analyse | Regroupe de nouveau les lectures gardées : aucun appel de lecture | Relit chaque retour : un appel au modèle par retour |
 
 Les vecteurs partent avec les lectures parce qu'un vecteur est calculé à partir de ce que la lecture a trouvé : un
 vecteur sans sa lecture serait périmé. **Toujours gardés :** les retours, les comptes clients, l'historique des
 passages et leurs appels au modèle, et les fils de discussion du chat.
 
+- **Les décisions du PO sont gardées.** Ce que le PO a façonné sur les pages des demandes et des thèmes (renommé,
+  fusionné, déplacé, placé, « Pas une demande ») reste, avec les lectures derrière et sa priorité sur ces demandes,
+  sauf si la case « Also forget the PO's decisions » est cochée. Voir [Modifier l'analyse](/fr/app/changing-the-analysis/).
 - **Un aperçu chiffré.** La fenêtre compte ce que la portée choisie effacerait et garderait, maintenant, sans rien
   changer (`GET /console/reset`), et dit ce que coûtera la prochaine analyse. L'effacement ne part que du bouton de la
   fenêtre.

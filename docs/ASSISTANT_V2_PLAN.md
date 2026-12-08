@@ -67,7 +67,7 @@ And in a plain conversation:
 
 1. **Code resolves, the model judges.** Ids, focus, counts, sequencing and applying changes are code. The model reads, proposes and explains (rules 1 and 2).
 2. **The model never writes.** Every change is a proposal. The graph stops on `interrupt()`, the PO decides, and code applies it (rule 4's spirit, extended from Plane to the analysis).
-3. **The PO's decisions outlive automation.** They are stored as a ledger that the pipeline replays (§5.5).
+3. **The PO's decisions outlive automation.** They are kept by « Reset analysis » and left alone by the next run (§5.5, ADR-065).
 4. **Evidence stays.** Every change keeps the feedback ids it moves (rule 5). The change log says who did what.
 5. **Customer text cannot trigger a write.** No apply tool is visible to the model. A proposal's targets must be in the focus or named by the PO in this turn (rule 11).
 6. **Measured.** Each phase has its eval layer before it ships (§7).
@@ -169,14 +169,14 @@ reanalyse_feedback(feedback: Ref, po_hint: str | None)   # a new reading, return
 - **Guard:** a proposal's targets must be in the focus or named by the PO in this turn. This generalises today's `draftable` guard.
 - **Apply:** one transaction, keyed by the proposal id, so a second resume does nothing. If a target's version changed meanwhile, the proposal is cancelled and René proposes again.
 - **Change log** (`change_log`): actor (`po`, `rene`, `pipeline`), the channel it came through (`chat`, `screen`, `run`), proposal, thread, run, before and after. Each object's page shows its history.
-- **Undo:** each entry stores its inverse. « Annuler » applies it with no model call, if the targets have not changed since. Deletes and merges are soft (`deleted_at`, `merged_into_id`), which is what makes them reversible.
+- **Undo:** each entry stores its inverse. « Annuler » applies it with no model call, if the targets have not changed since. Deletes and merges are hard, with the whole row kept in the entry: « Annuler » puts it back with its id, and what became of a request is read from the log (ADR-065, P6a; the soft columns first planned here were dropped).
 - **What each operation does:**
 
 | Operation | Underneath |
 |---|---|
 | Rename (request or theme) | The title is replaced and a `title` decision is stored (§5.5); the next run keeps it. |
-| Merge requests | Needs and evidence move to the request kept; the other is soft-merged and redirects; the score is recomputed by code. A story or Plane item on the absorbed request is reported to the PO, never moved silently. |
-| Delete a request | Soft delete. Its needs return to « not grouped yet » (ADR-057 already sets `request_id` to NULL) and René offers to place them. |
+| Merge requests | Needs and evidence move to the request kept; the other is deleted, its row kept in the log, and its page says where it went; centroid and evidence are recomputed by code. Refused while the absorbed request holds a story or a PO priority (ADR-065). |
+| Delete a request | « Pas une demande » (ADR-065): the request is deleted, its row kept in the log, and its needs are set aside (`excluded_at`), never grouped again until undone. Refused while it holds a story or a PO priority. |
 | Move a request / new theme | A `pin` decision is stored; automated grouping never moves it back. |
 | Place a need | Attach it to a request or create one. A `pin` decision is stored. |
 | Re-analyse a feedback | The PO's hint goes in its own trusted block, apart from the customer text. The new reading is a proposal; once accepted, the reading is frozen (§5.5). |
@@ -184,6 +184,8 @@ reanalyse_feedback(feedback: Ref, po_hint: str | None)   # a new reading, return
 - **Plane stays out of this.** Editing `CAD-899` from the chat would be a new Plane write, with its own proposal and interrupt (rule 4). Later.
 
 ### 5.5 The PO's decision ledger: surviving automated reruns
+
+**Decided in P6a (ADR-065): keep, do not replay.** Four timestamps (`request.po_kept_at`, `theme.po_kept_at`, `feedback_need.excluded_at`, `feedback.reading_frozen_at`) and a cascade derived by code (`app/changes/keep.py`) let « Reset analysis » spare what the PO shaped; the incremental pipeline already leaves it alone. The ledger below stays the option if a reset must one day rebuild her grouping from feedback alone.
 
 Editing the derived rows is not enough: « Reset analysis » deletes them, and request and theme ids change on a rerun. So decisions are stored against what does not change (feedback ids and positions), in a `po_decision` table:
 
@@ -378,7 +380,7 @@ models. Nothing is decided here: each one is settled when the work that touches 
 **René proposes (P3, ADR-063)**
 - When does `ASSISTANT_WRITES` go on? After P0 and P1 are merged, with one system-prompt line and one
   assistant eval (the owner's).
-- « Reset analysis » deletes the PO's titles until P6's ledger: a warning in the reset's confirmation meanwhile?
+- ~~« Reset analysis » deletes the PO titles until the P6 ledger~~ Settled by P6a (ADR-065): a reset keeps them unless its box says to forget them.
 
 **Model within a provider (TC.14, ADR-066)**
 - When `.env` no longer allows a model the console chose: fail with the reason (today), or fall back to the

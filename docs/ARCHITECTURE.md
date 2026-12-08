@@ -189,7 +189,7 @@ name_themes → save_themes` (named `load_unread_feedback → read_feedback → 
 - Trends (T4.3, ADR-041, `domain/trends.py`): computed when `GET /themes` is read, not by a graph node: the last 14
   days against the 14 before, ending at `DEMO_NOW`; `spike` when ≥ 8 recent and > +50 % (code). ISO weeks were
   measured and missed the planted Gantt spike.
-- Bug triage (TT.4, ADR-042, `domain/triage.py`): computed when `GET /triage` is read, like trends. A `bug` request's
+- Bug triage (TT.4, ADR-042, `prioritization/rules/triage.py`): computed when `GET /triage` is read, like trends. A `bug` request's
   severity from its bug reports, in accounts: bloquant (≥ 2 accounts at urgency 3) and large (≥ 5 accounts, or one
   enterprise account), S1 both, S2 one, S3 neither (thresholds in `strategy.yaml` `triage:`). Dates and the last 14
   days are shown beside the level, never folded into it.
@@ -338,8 +338,8 @@ load_requests → select_evidence (code) → assess_impact (per item) → score_
 - **Impact** (0.25/0.5/1/2/3) = LLM against an explicit rubric, with justification + citations.
 - **Confidence** (50/80/100 %) = code: evidence volume × channel diversity × sentiment consistency, counted as criteria met (3 → 100 %, 2 → 80 %, else 50 %); single-account pressure caps it at 50 %. Thresholds in `strategy.yaml` (`scoring:`).
 - **Effort** = story points from `stories` when available, else an LLM T-shirt estimate mapped to **story points** (`strategy.yaml`), so Effort and the capacity share one unit (T5.1). Built (T6.3, ADR-043): `SqlRequestCandidates.candidates()` takes the points of the request's latest story the PO **approved or pushed** (highest id; a draft or a rejected story never counts, `estimated_points`); the PO's Effort override still wins; `EffortView.story_id` names the story. An explanation is also `rationale_stale` when the Effort used differs from the one it was written for (`Judgment.effort_points`, the T-shirt's points for runs saved before T6.3).
-- `RICE = R × I × C / E`, computed in `app/domain/scoring.py` (pure functions, unit-tested).
-- Alternative frameworks on the same data: **MoSCoW** (the LLM proposes a category, used as a ceiling; **code** enforces the capacity rule, Must ≤ 60 %, Must+Should ≤ 80 %, all ≤ 100 % of capacity, rest Won't; proposed Musts placed first, ADR-035), **Value/Effort** quadrant (medians of the scored set). Formulas: `app/domain/scoring.py` docstring.
+- `RICE = R × I × C / E`, computed in `app/prioritization/rules/scoring.py` (pure functions, unit-tested).
+- Alternative frameworks on the same data: **MoSCoW** (the LLM proposes a category, used as a ceiling; **code** enforces the capacity rule, Must ≤ 60 %, Must+Should ≤ 80 %, all ≤ 100 % of capacity, rest Won't; proposed Musts placed first, ADR-035), **Value/Effort** quadrant (medians of the scored set). Formulas: `app/prioritization/rules/scoring.py` docstring.
 - PO overrides (any factor, or the weights) re-rank **instantly without an LLM call**; the override is stored as `source=po`.
 - `explain_ranks` → 3–5 sentence rationale per item: the top evidence, the trade-off, and what would change the ranking.
 
@@ -350,6 +350,11 @@ Built in T5.2 (`app/graphs/prioritize.py`, ADR-034): `load_requests → select_e
 - `explain_ranks`: 3–5 sentences from facts computed by code, including the Reach and Effort beyond which the item would pass the one above.
 - Every model step's check refuses, on the single retry, a citation outside what was shown and any figure absent from its input. A lost provider during assess or MoSCoW ends the run without a ranking.
 - Until T4.4, candidates are stand-ins built from themes (`SqlThemeStandIns`). Shown in the console's Graphs & runs.
+- Prioritize v2 (TV.1, ADR-089): `app/prioritization/`, built beside v1 and swapped in at W3. W0 laid the package out:
+  `rules/` (pure: `scoring.py`, `triage.py`, `factors.py`, `capacity.py`, `plan.py`; V1), `evidence/` and
+  `judging/` (what is shown to the model and its three answers; V2), `overrides/` and `ranking.py` (the PO's
+  overrides through the change log, the read side; V3), `graphs/` (wiring only; V2), `context.py` and `views.py`
+  (the endpoints' response models). Every unbuilt function raises `NotImplementedError("<phase> · <what>")`.
 
 ### 4.4 `stories` — **FORMALISER**
 ```
@@ -357,13 +362,57 @@ load_request → draft → invest_critic ⇄ revise (≤ 2) → estimate → rev
                                                                           ├→ reject
                                                                           └→ draft (regenerate)
 ```
-- `draft` → `UserStory { title, as_a, i_want, so_that, acceptance_criteria[Gherkin: given/when/then], out_of_scope, dependencies, open_questions }`. Persona comes from the evidence (segment / role).
-  Built (T6.1): `app/domain/story.py` (`UserStory`, canon field names, 2–6 criteria, `persona_id` and `evidence_ids` set by code) and `app/graphs/stories_draft.py` (`StoryDrafter`): the model reads the need and at most 8 of its feedback items (ranked by the caller, flagged items never shown; channel and segment, no author), with the modules, the six personas and the canon's first reference story in the system prompt. Code refuses an unknown persona, a cited number not shown, two identical criteria (one retry with the reason) and maps the cited numbers to feedback ids. `python -m app.graphs.stories_draft` drafts one per theme, read-only.
-- Built (T6.4, ADR-038): `app/graphs/stories.py`, `load_request → draft → review ⏸ → approve | reject | draft (regenerate)`, then `approve → push_to_plane → export`. `review` holds only the `interrupt()`; the PO's edits keep the drafted `evidence_ids`; a persona outside the canon is a 422 and the story keeps waiting. Idempotency is Plane's own: `external_source=po-copilot`, `external_id=story-<id>`, looked up before the create, and a 409 on a taken external id returns the existing item. A request that is mostly bugs is refused before any model call. Routes in `app/stories_routes.py` (`POST /stories/draft`, `GET /stories/{id}`, `POST /stories/{id}/resume`); the Postgres checkpointer opens on the first story request and closes with the API lifespan.
-- `invest_critic` + `revise` (built T6.2, ADR-043): `app/graphs/stories_critic.py` (`StoryCritic`, prompt `invest_critic`): the story, delimited `<story>` and defused, against a rubric with ok / fragile / ko anchors per letter and the product's modules; six fixed fields, each a level, a reason and a fix. Code refuses a `fragile` / `ko` with no fix (one retry) and drops a fix given with `ok`. `domain/invest.py`: a story passes with no `ko` (a `fragile` is shown, not revised); `after_critic` sends a `ko` to `revise` at most `MAX_REVISIONS = 2` times, then to `estimate`, passed or not. `StoryDrafter.revise` (prompt `revise_story`) rewrites on the fixes (delimited `<critique>`) with the same evidence under the same numbers and the draft's checks. Model calls per draft: 3 when the first critique passes, 7 at worst. Verdict on the row (`story.invest`): `passed`, `revisions`, `max_revisions`, `stale`, `prompt`, the six `criteria` (`key`, `level`, `reason`, `fix`), `revise_failure`.
-- `estimate` (built T6.3, ADR-043): `app/graphs/stories_estimate.py` (`StoryEstimator`, prompt `estimate_story`), `domain/estimation.py`. The canon's 5 reference stories (BL-01..05: 2, 3, 5, 8, 13 points) are **all** shown in the system part, ordered by cosine similarity to the story (in-process embeddings, embedded once; similarities not shown to the model); the story is delimited in the user part. The model compares the story with each reference (`plus_petite` / `comparable` / `plus_grosse`, and why) before giving Fibonacci points, a 2–4 sentence rationale, 1–4 drivers (`interface`, `serveur`, `donnees`, `integration`, `inconnues`) and, at 21, sub-stories. Code refuses (one retry) a reference not shown or not compared, a relation inconsistent with the points (`consistent`: bigger needs more points, smaller fewer, comparable within one Fibonacci step), a rationale outside 2–4 sentences, a figure absent from what the model read, 21 points with fewer than 2 sub-stories; code drops sub-stories at 13 or less and sets `split_suggested` (> 13). On the row: `story.estimate` and `story.points` (migration 0009). Measured by `evals/stories/run.py` (leave-one-out on the references; critic cases in `evals/stories/invest_cases.yaml`).
-- A critique, revision or estimate that fails (invalid after the retry, provider or embedding model lost) degrades: the row keeps a `{failure}` in place of the result, a failed revision keeps the previous text, and the story still reaches the review (never a draft row without a waiting thread). A regenerate clears verdict, estimate and points on the row and in the state. An approve with edited text marks the verdict and the estimate `stale` (compared in code); the points stay, Effort is adjusted in prioritize (ADR-039). The Plane description and the export carry « Estimation : N points, relative aux stories de référence (comparable à …) ». A thread paused before T6.2 still resumes (the new keys are read with `.get()`).
-- `interrupt()` (LangGraph human-in-the-loop, persisted by `PostgresSaver`): the PO edits/approves in the UI → `Command(resume=...)` → `push_to_plane` (idempotent: external id stored before the call; `interrupt()` alone in its node, since LangGraph re-runs the node on resume) creates the work item (description in Markdown/HTML, labels, priority, estimate, link back to evidence). Exported `.md` copy goes to storage (`exports/`).
+All of it lives in `app/stories/` (TV.1, ADR-089; v1's `app/graphs/stories*.py` were deleted at the S2 cutover).
+`model.py` (`UserStory`), `basis/` (what a draft reads: the request's needs, the theme's problems; S1),
+`drafting/` (S1), `review/` (INVEST), `estimation/` (`scale.py`, `references.py`, `estimate.py`), `delivery/`
+(Markdown and HTML rendering, the Plane payload and push, the export), `batch/` and `graphs/batch.py`
+(`draft_stories`, S3), `graphs/story.py` (wiring only) and `graphs/runner.py` (`start_story` keeps v1's signature
+for René), `inflight.py`, `store.py` (`SqlStoriesStore`), `context.py`, `views.py`. The graphs' Postgres
+checkpointer is one shared runtime, `app/db/checkpointer.py` (`shared_checkpointer()`); the model-call helpers are
+`app/core/model_io.py`, the text checks `app/core/text_checks.py`.
+
+- `load_request` reads the request through `basis/select.py` (`story_input`): its needs (flagged items never
+  shown), the theme's problems, the matched backlog item. A request whose `kind` is a bug is refused before any
+  model call (D4: the kind is the request's, not a vote of its feedback).
+- `draft` → `UserStory { title, as_a, i_want, so_that, acceptance_criteria[Gherkin], out_of_scope, dependencies,
+  open_questions }`; code sets `persona_id`, `evidence_ids`, `evidence_needs`, `problem` and `module`. The row keeps
+  the `basis` the draft read and `drafted_run_id` (its provenance). One draft per request at a time:
+  `inflight.IN_FLIGHT.draft_once` shares one task between the page and René, and a later ask gets the waiting
+  draft.
+- `invest_critic` + `revise` (T6.2, ADR-043; prompt `invest_critic` v2, TV.1 D9): `review/critic.py`
+  (`StoryCritic`). The model reads, each delimited and defused, the story, the needs it cites (`<besoins_cites>`),
+  the problem it treats (`<probleme>`) and the request's other stories (`<autres_stories>`, for Independent),
+  against a rubric with ok / fragile / ko anchors per letter and the product's modules; six fixed fields, each a
+  level, a reason and a fix. Code refuses a `fragile` / `ko` with no fix (one retry) and drops a fix given with
+  `ok`. `review/invest.py`: a story passes with no `ko`; a `ko` goes to `revise` at most `MAX_REVISIONS = 2` times,
+  then to `estimate`, passed or not. Verdict on the row (`story.invest`).
+- `estimate` (T6.3, ADR-043, unchanged by TV.1): `estimation/estimate.py` (`StoryEstimator`, prompt
+  `estimate_story`). The canon's 5 reference stories (BL-01..05: 2, 3, 5, 8, 13 points) are all shown, ordered by
+  cosine similarity (in-process embeddings); the model compares the story with each before giving Fibonacci
+  points; code refuses (one retry) a reference not compared, a relation inconsistent with the points, a figure the
+  model did not read, 21 points with fewer than 2 sub-stories. On the row: `story.estimate`, `story.points`.
+- A critique, revision or estimate that fails degrades: the row keeps a `{failure}`, a failed revision keeps the
+  previous text, the story still reaches the review. A regenerate clears verdict, estimate and points. An approve
+  with edited text marks the verdict and the estimate `stale`; the PO edits words, never the evidence, the problem
+  or the module.
+- `review` holds only the `interrupt()` (LangGraph re-runs the node on resume). The PO approves, edits, rejects or
+  regenerates one story at a time (`POST /stories/{id}/resume`); while it waits, `GET /stories/{id}` returns the
+  `plane_preview`, the exact payload an approval would send.
+- `push_to_plane` (hard rule 4: reachable only through `approve`). The payload is built by code
+  (`delivery/plane.py`): the title, and a description with the sentence, the criteria, out of scope, dependencies,
+  open questions, the estimate line and a « Pourquoi » section (the problem treated, the needs as René stated them,
+  the FB keys linked to René's feedback page). Never a customer quote. Labels `rené` and the story's module
+  (created once, sent by id); priority from the plan's MoSCoW category (must → high, should → medium, could → low,
+  otherwise none); a request matched to a backlog item makes the story its child (`parent`). Idempotency is Plane's
+  own: `external_source=po-copilot`, `external_id=story-<id>`, looked up before the create, and a 409 on a taken
+  external id answers the existing item.
+- A failed push (Plane down, a timeout, a 409 not yet readable) leaves the story `approved` with a `push_error`
+  and the thread pending at `push_to_plane`. `POST /stories/{id}/push` resumes the same thread from that node,
+  only when the story is approved, carries a `push_error` and the thread waits there (409 otherwise); the approval
+  is never replayed and the external id keeps it to one work item. Then `export` writes `exports/stories/
+  story-<id>.md` (Markdown plus the Plane reference) to storage.
+- Routes in `app/stories_routes.py`: `POST /stories/draft`, `GET /stories`, `GET /stories/{id}`,
+  `POST /stories/{id}/resume`, `POST /stories/{id}/push`.
 
 ### 4.5 `assistant` — chat (T8.1, a hand-written tool loop, not `create_react_agent`)
 `prepare → agent ⇄ tools → answer` (`app/assistant/graph/build.py`), or `prepare → clarify` for an ambiguous bare
@@ -477,6 +526,18 @@ number, checkpointed per thread (`chat-<uuid>`), one `run` row per turn with its
   `stale`. Each change writes a `change_log` entry (before, after, inverse); « Annuler » (`POST /changes/{id}/undo`)
   replays the inverse by code while the target is as the entry left it, once; `GET /changes?target=REQ-34` is the
   page's « Historique ». René reads the outcome of the thread's proposals at the next turn.
+- **The PO's operations, kept on reset** (René v2 P6a, ADR-065): one module per operation in `app/changes/ops/`
+  (`rename`, `merge`, `move`, `delete` = « Pas une demande », `place`; `ops/base.py` the contract, `ops/__init__.py`
+  the registry and the API's body), each a pure draft, diff and inverse over a `World` of snapshots, writing through
+  `domain/changes.py`'s closed vocabulary; the store recomputes the touched requests' centroid and evidence and their
+  themes with `analysis/requests/store.py` and `analysis/themes/store.py`'s own functions. The pages preview
+  (`POST /changes/preview`, nothing written), then confirm (`POST /changes`); merge and « Pas une demande » are hard
+  deletes with the row in the log, undone with the same id; `GET /changes/fate?target=REQ-34` says what became of a
+  request. What the PO shaped is four timestamps (`request.po_kept_at`, `theme.po_kept_at`,
+  `feedback_need.excluded_at`, `feedback.reading_frozen_at`, migration 0023) and a cascade derived by
+  `app/changes/keep.py`: « Reset analysis » (`app/console_reset.py`, `app/domain/reset.py`) spares it unless its box
+  « Also forget the PO's decisions » is ticked; `open_needs` skips the needs set aside, the reading skips frozen
+  feedback.
 - **Focus** (René v2 P1, ADR-061, `app/assistant/memory/focus.py`): what the conversation is about, in the
   checkpoint (`focus`: a subject, a working set ≤ 20, `skill`; a card per object, label + ≤ 3 facts read by code).
   **The subject is the PO's** (ADR-061 amended 2026-12-07): it changes only with a key in their message, the
@@ -599,7 +660,7 @@ Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1
   the next free `ACC-<n>` from ACC-57 when it is loaded (`seedgen.loader.account_ids`; the file is written back).
   Migration 0021 (data only) renamed the 13 loaded before (ACC-57..69, `account.id` and `feedback.account_id`;
   records of past conversations keep the old ids). `domain.keys.account_number` reads `ACC-<n>` only.
-- `score`: units of `app/domain/scoring.py`. `reach` is a float (segment-weighted under a lens), `effort` is in
+- `score`: units of `app/prioritization/rules/scoring.py`. `reach` is a float (segment-weighted under a lens), `effort` is in
   story points, `value` = R × I × C; RICE = value / effort is derived, not stored.
 - `embedding` and `centroid` are `vector(768)`; `feedback.embedding` has an **HNSW** index (`vector_cosine_ops`):
   valid on an empty table, unlike IVFFlat whose lists come from the rows present at build time.

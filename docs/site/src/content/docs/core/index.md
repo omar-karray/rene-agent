@@ -54,7 +54,7 @@ The project's agent rules (`AGENTS.md` in the repository) fix a short list of ha
 pages follow from one of them.
 
 1. **The LLM reads and writes; code computes.** No arithmetic, counting, sorting or date logic in a prompt. RICE is
-   pure Python in `app/domain/scoring.py`.
+   pure Python in `app/prioritization/rules/scoring.py`.
 2. **Every model call returns structured output**, validated against a Pydantic schema, with one retry that feeds the
    error back.
 3. **Provider-agnostic.** Only `app/core/llm.py` knows which model answers; tests run the graphs on fake models.

@@ -55,7 +55,7 @@ Les règles des agents du projet (`AGENTS.md` dans le dépôt) fixent une courte
 choix de ces pages découlent de l'une d'elles.
 
 1. **Le LLM lit et rédige ; le code calcule.** Aucun calcul, comptage, tri ni logique de date dans un prompt. RICE est
-   du Python pur dans `app/domain/scoring.py`.
+   du Python pur dans `app/prioritization/rules/scoring.py`.
 2. **Chaque appel au modèle rend une sortie structurée**, validée par un schéma Pydantic, avec une seule nouvelle
    tentative qui renvoie l'erreur au modèle.
 3. **Indépendant du fournisseur.** Seul `app/core/llm.py` sait quel modèle répond ; les tests exécutent les graphes
