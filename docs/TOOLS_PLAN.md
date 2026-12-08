@@ -127,10 +127,10 @@ each batch ends with docs → `make knowledge-index` → `make demo-bake`.
   `assistant_nudge.md` v2; web `refs.tsx` + i18n (auto chip « trouvé par René »). Tests: resolver table (accents,
   `#397`, no false hit on « 34 comptes » / « version 4.12 »), prefetch transcript, no nudge after prefetch,
   `draft_story` guards unchanged.
-- **A2 · Backlog tools (M, after A1).** `graphs/assistant_backlog.py`; `PlaneItem.description` (shared
+- **A2 · Backlog tools (M, after A1).** *Status 2026-12-05: merged and live; gate A run assistant-20261205T200334Z: backlog tool choice 100 % (A1 60 %), fallback 20 % (A1 40 %), 3 resolved by code: `get_object("backlog:N")`, `search_backlog(query?, state?, by_rene?, limit ≤ 8)`, « CAD-17 »/« BL-11 » prefetched from the snapshot's keys, flagged or unread intake tickets withheld, chip links from the tool's data; `WORK_ITEM_URL` checked against the running Plane's route manifest; system prompt v5.* `graphs/assistant_backlog.py`; `PlaneItem.description` (shared
   `html_text`); registry `backlog`/`BL-xx`; chip opens `work_item_url`. Tests with `FakePlane`, flagged intake
   item withheld, Plane down → French `ToolError`. Risk: `WORK_ITEM_URL` marked "assumed" in `core/links.py`.
-- **A3 · `count_feedback` (S, after A1, parallel with A2).** `FeedFilters` + `theme_id`, `segment`, `account_id`,
+- **A3 · `count_feedback` (S, after A1, parallel with A2).** *Status 2026-12-05: merged and live; gate A run assistant-20261205T200334Z: figures tool choice 80 % (A1 0 %), figure exactness 77.8 % (A1 44.4 %); overall tool choice 51.6 % (A1 32.3 %), fallback 6.5 %, no regression, now the baseline; `graphs/assistant_counts.py`; total = Flux's own `count_query` (same `FeedFilters` as `/feed`, tested), `accounts_count_query`, `grouped_count_query`; ambiguous account → candidates; `assistant_system` v5; Figures questions accept it as a tool.* `FeedFilters` + `theme_id`, `segment`, `account_id`,
   `grouped_count_query`. Tests: compiled SQL, equality with `/feed` total, ambiguous account → candidates.
 - Exit: `make eval-assistant` delta, `product/assistant.mdx` EN + FR, ADR-049 (grammar, prefetch, `get_object`),
   journal.
@@ -146,16 +146,16 @@ each batch ends with docs → `make knowledge-index` → `make demo-bake`.
   queries, recall@5 cosine vs full text vs hybrid (decides the lexical half). Risks: accent-sensitive French full
   text (`unaccent` only if measured); migration number collisions.
 - **B1.1 · The knowledge index as a block of its own (S–M, after TC.10, owner go 2026-12-05).** *Status 2026-12-05: done and live (status endpoint, start-up refresh run #89, console inputs, docs page EN + FR, film).* Owner: « the knowledge index is a block in itself … it will take its space in the docs, in the animation, in the console, with the visibility and control it needs ». Console: two inputs side by side, Feedback (Seed, Ingest) and Knowledge (the index), then Reset → Analysis → Prioritize; a status « up to date » or « N sections stale » next to it. Freshness: an incremental refresh at API start-up (and before Analysis once B4 reads the index); unchanged sources embed nothing; no watcher, no new service. Docs site: its own block page EN + FR (what is and is never indexed, sections and anchors, hybrid search fused by rank, updates by hash, eval figures, where the embeddings run: in the stack today, the self-hosted model server as the owner's stated direction), the pipeline page and the system film show it as René's second input.
-- **B2 · `search_wiki`, `search_docs`, wiki and doc objects (M, after B1 and A1).** `graphs/assistant_knowledge.py`;
+- **B2 · `search_wiki`, `search_docs`, wiki and doc objects (M, after B1 and A1).** *Status 2026-12-07: merged into main with B2 + B3 (system prompt v8), offline gate green; live eval (gate B) waits for the owner's word: `search_wiki(query, limit ≤ 5)` and `search_docs(query, limit ≤ 5)` over B1's cosine search (wiki in French; docs French first, English only when the French index is empty), `{items: [{id, rang, page, titre, texte ≤ 700, chemin, date?, il_y_a_jours?}]}` + a docs note that figures come from the other tools; `get_object("wiki:N" | "doc:N")` (section ≤ 2,500, its page's other headings, wrong type → the right ref); refs `wiki`/`doc`, chip links from `public_url`; `GET /knowledge/chunks/{id}`; `assistant_system` v7 (B3's bullet spot marked), `assistant_answer` v4 (wiki/doc links); questions.yaml: wiki and method questions take them as tools. No migration. No `section?` filter (the plan's `strategie|produit|…`): not needed for the gold set, add if the eval asks.* `graphs/assistant_knowledge.py`;
   `GET /knowledge/chunks/{id}`; chips open the public sites in a new tab.
-- **B3 · Canon tools (M, after A1, parallel with B1/B2).** `graphs/assistant_canon.py` (`get_product_modules`,
+- **B3 · Canon tools (M, after A1, parallel with B1/B2).** *Status 2026-12-07: merged into main with B2 + B3 (system prompt v8), offline gate green; live eval (gate B) waits for the owner's word: `get_product_modules(status?, module?)` (the canon's 17 modules, `product.yaml`, as written; no feedback per module: none is tagged), `list_accounts(segment?, plan?, health?, query?, days=30, sort: retours|recents|sieges|mrr, limit ≤ 10)` (the `account` table + the canon's health, industry, city; feedback = Flux's `count_query` grouped by account, equal to `count_feedback(account=…)` for every account, tested), fetchers `account:5` and `module:gantt`; `known()` adds the accounts' full names and the modules' keys and names of two words or more; no contact in any output (scanned); account chip shows ACC-05, no link (Flux has no account filter); evals: both tools moved from planned to tools; prompt bullets handed to B2's prompt owner.* `graphs/assistant_canon.py` (`get_product_modules`,
   `list_accounts`, account and module fetchers, resolver entries). Tests: no contact field ever; counts equal
   `count_feedback(account=…)`.
 - Exit: eval (wiki, customers), ADR-050 (knowledge index, hybrid, one language per search), docs,
   `make knowledge-index`, `make demo-bake`.
 
 ### Batch C
-- **C1 · `get_method` + generated reference page (M).** `domain/method.py` (pure), tests, `reference/method.md`
+- **C1 · `get_method` + generated reference page (M).** *Status 2026-12-07: built in a worktree, lead review and live eval pending: `domain/method.py` (18 topics, numbers read from `strategy.yaml` and the domain constants, examples computed by the real functions; trends' +50 % named `SPIKE_GROWTH`), `graphs/assistant_method.py` (`get_method(topic?)`, a word resolved by code, two topics refused), `app/method_docs.py` + `make method-docs` writing `reference/method` EN + FR, drift test in `make test`; the Docs and method questions accept it as a tool; prompt bullet left to the lead (B2 owns the prompt).* `domain/method.py` (pure), tests, `reference/method.md`
   EN + FR (generated, drift test).
 - **C2 · `get_news`, `list_stories` (S).** Numbers equal `/home/since` and `/stories`.
 - **C3 · Toolsets, tool cards, page names (M, last).** `prompts/assistant_tools.md` (when to use / not),
@@ -163,6 +163,7 @@ each batch ends with docs → `make knowledge-index` → `make demo-bake`.
   becomes `accueil | flux | themes | demandes | stories | reglages | etat` (old names accepted). Packs: core
   (`get_object`, `search_feedback`, `count_feedback`, `get_themes`, `get_ranking`, `search_wiki`, `get_method`) +
   per page. Ship full set or packs by measurement; record it in the ADR.
+  *Owner decision 2026-12-05:* C3 compares two options on the live eval, nothing else: (1) every tool on every page; (2) a golden set always bound plus the current page's tools. The PO never picks tools. Tool cards in both. The lead recommends (1) unless (2) wins tool choice by ≥ 5 points; the winner and the numbers go in the ADR.
 
 ### Batch D (TU.5, after A–C pass the gates)
 `propose_*` tools write a `proposal` row and return an approval card; the decision endpoint resumes an
