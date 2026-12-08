@@ -164,3 +164,10 @@ decision: **ADR-071**.
   `restore.sh` (both databases, volumes incl. silo, encrypted off-server copy; verify, fetch, full, golden = the
   server's demo bake/reset).
 - is-a.dev: `infra/prod/is-a-dev/` (set-up A files with `<SERVER_IPV4>`, the NS justification for set-up B).
+- **2026-12-08 · Reviewers' access: kept simple (owner).** Accounts created by hand in the server's Authelia users
+  file (DEPLOY.md §8), `reviewers` group, password handed over out of band; no outbound mail service, password
+  reset by e-mail stays off. To check on the running Authelia version: sign-in by e-mail address instead of a
+  username (a config line, adopted if supported). Plane: a Plane account each, with the **same e-mail and the same password** as the gate (owner, 2026-12-08): one command, `make reviewer-add` (prompts once, hidden; Authelia entry with its argon2 hash + Plane user created in `plane-api`'s `manage.py shell` as bootstrap does, member of the Cadenza workspace; password on stdin, never on a command line), and `make reviewer-remove` (disables both, the trace stays). Two sign-ins remain (the gate, then Plane's own page once per browser): true single sign-on into Plane needs a paid Plane edition. Built in the gate rehearsal lane, tried locally first. Proposed by the lead,
+  awaiting the owner's go: ~~`/console` and `/api/console/*` for `admins` only~~ → **owner, 2026-12-08: the console stays open to reviewers; some areas get admin-only gates (Settings and others, the owner's list to come)**, built in the app from Authelia's `Remote-Groups` (API: 403 on the gated routes; console: those areas locked or read-only for reviewers; locally, no gate = admin); a second factor for `admins`, password
+  only for `reviewers`; a local « gate rehearsal » (Authelia + HTTPS on local names, test users, its mail in Mailpit;
+  own ADR, since it bends the one-stack rule) to try all of it before the server.

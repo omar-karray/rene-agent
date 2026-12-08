@@ -163,8 +163,9 @@ Order matters: the server first, then names, then the stack. Each step says how 
 6. **The server's `.env`** (as `deployer`, in `/srv/rene/shared/.env`, mode 600): in a scratch folder with this
    repo, `./scripts/gen-env.sh` (generates every `<generated>` secret), then add the keys of
    `infra/prod/env.prod.example`, changing in place the keys both files have. Fill: `PUBLIC_DOMAIN=rene.is-a.dev`,
-   `ACME_EMAIL`, `RENE_REGISTRY`, the `BACKUP_*` keys (§10), `LMSTUDIO_URL` (the model server's tailnet
-   name), `MISTRAL_API_KEY` if used, `DEMO_NOW` as the demo needs. Keep `ACME_CA_SERVER` on staging for now.
+   `ACME_EMAIL`, `RENE_REGISTRY`, the `BACKUP_*` keys (§10), `LOCAL_LLM_URL` (the model server's tailnet
+   name; a `.env` written before ADR-078 holds `LMSTUDIO_URL`, still read: keep one of the two), `MISTRAL_API_KEY`
+   if used, `DEMO_NOW` as the demo needs. Keep `ACME_CA_SERVER` on staging for now.
    **« needs the owner's go »** (secrets)
 7. **Authelia's files:** three secrets, `openssl rand -hex 64` each, in
    `/srv/rene/shared/authelia/secrets/{session_secret,storage_encryption_key,reset_password_jwt_secret}` (600);
@@ -378,6 +379,7 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 | backup R2 token | `.env` | new token in Cloudflare, `.env`, revoke the old one | none |
 | `BACKUP_CRYPT_PASSWORD` | `.env` + the owner's password manager | new value: later copies use it; keep the old one while copies made with it are kept (30 days) | none |
 | `MISTRAL_API_KEY` | `.env` | new key, `docker compose up -d copilot-api`, revoke the old | none |
+| `LOCAL_LLM_API_KEY`, `EMBEDDINGS_API_KEY` (a model server that checks a token: vLLM `--api-key`) | `.env` (an older `.env`: `LMSTUDIO_API_KEY`, still read, ADR-078) | new token on the model server and in `.env`, `docker compose up -d copilot-api`; console Settings → Providers « Test connection » | René's model calls fail between the two |
 | deployer's SSH key | `~deployer/.ssh/authorized_keys`, GitHub secret `DEPLOY_SSH_KEY` | add the new key, update the secret, run CD, remove the old key | none |
 | Tailscale OAuth client | GitHub secrets | new client, secrets, revoke the old | none |
 | GHCR read token (if used) | `~deployer/.docker/config.json` | new token, `docker login` again | none |

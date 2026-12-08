@@ -37,7 +37,8 @@ First run: ~10 minutes, mostly image downloads. Details: [`docs/PLANE.md`](docs/
 
 **Credentials** live in `.env` (never committed, never printed): Plane login `PLANE_ADMIN_EMAIL` /
 `PLANE_ADMIN_PASSWORD`; silo console `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`. `make status` shows which keys are
-set without showing values. The LLM keys (`LMSTUDIO_*`, `MISTRAL_*`) are filled by hand.
+set without showing values. The LLM keys (`LOCAL_LLM_*`, the older `LMSTUDIO_*` still read, and `MISTRAL_*`) are
+filled by hand; the console's Settings → Providers shows which are set and tests each connection.
 
 Useful targets (`make help` lists them all): `make status` · `make logs S=plane-api` · `make down` (keeps data) ·
 `make plane-password` · `make test` · `make lint` · `make clean` (caches only) · `make nuke` (deletes all data, asks
