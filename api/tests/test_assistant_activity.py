@@ -102,6 +102,13 @@ def test_nothing_new_says_where_another_period_is_read() -> None:
     assert "get_activity" in NEW_THREAD
 
 
+def test_the_empty_blocks_point_at_get_activity_only_for_a_question_about_what_happened() -> None:
+    """Golden after (runs 1250, 1309): « pour ce qui s'est passé avant, get_activity » on every first message
+    sent both models to `get_activity` before a question on the product's OKR. The pointer is conditional."""
+    assert "get_activity seulement si la PO demande" in NEW_THREAD
+    assert "si elle demande une autre période" in NOTHING
+
+
 def test_a_feed_that_cannot_be_read_never_fails_the_turn_and_keeps_the_mark() -> None:
     log = FakeActivityLog(down=True)
     awareness = asyncio.run(catch_up(log, 9, THREAD, new_thread=False))
@@ -246,11 +253,46 @@ def test_the_latest_prioritization_whatever_its_date_tells_how_it_ended() -> Non
 def test_the_latest_with_no_types_gives_the_pipelines_last_runs_and_says_what_never_ran() -> None:
     result = ask({"since": "latest"}, env(activity=prioritization_feed(), activity_zone=PARIS))
     assert result.data["faits"] == [
-        "analyse RUN-744 · aujourd'hui 10:00 · 1 min · 4 retours lus",
+        "analyse RUN-744 · aujourd'hui 10:00 · 1 min · 4 retours lus · toutes les étapes",
         result.data["faits"][1],
         "aucune ingestion dans le fil",
     ]
     assert result.data["faits"][1].startswith("priorisation RUN-746") and result.count == 2
+
+
+def test_the_latest_analysis_is_the_newest_whole_pipeline_and_says_a_stage_ran_alone_since() -> None:
+    """« La dernière analyse » (lane E3a): a stage run alone (« regroupement en thèmes ») is an analyze run
+    too, and it stood for the last analysis. The newest run of the whole pipeline is told, and the line says
+    so and names the stage runs after it."""
+    log = prioritization_feed()
+    log.events += [
+        event(8, "run.started", run_id=900, graph="analyze"),
+        event(9, "run.finished", run_id=900, graph="analyze"),
+    ]
+    log.reports[900] = RunReport(
+        900,
+        "analyze",
+        T0 + timedelta(hours=2),
+        T0 + timedelta(hours=2, minutes=1),
+        {"stages": ["group_themes"]},
+    )
+    result = ask({"since": "latest", "types": ["analyse"]}, env(activity=log, activity_zone=PARIS))
+    assert result.data["faits"] == [
+        "analyse RUN-744 · aujourd'hui 10:00 · 1 min · 4 retours lus · toutes les étapes ; depuis, une étape "
+        "seule : regroupement en thèmes RUN-900"
+    ]
+    assert result.refs == {"run": [744, 900]}
+
+
+def test_with_only_stage_runs_the_latest_analysis_is_the_newest_of_them() -> None:
+    log = feed(
+        event(1, "run.started", run_id=900, graph="analyze"),
+        event(2, "run.finished", run_id=900, graph="analyze"),
+    )
+    log.reports[900] = RunReport(900, "analyze", T0, T0 + timedelta(minutes=1), {"stages": ["group_themes"]})
+    result = ask({"since": "latest", "types": ["analyse"]}, env(activity=log, activity_zone=PARIS))
+    [said] = result.data["faits"]
+    assert said.startswith("regroupement en thèmes RUN-900") and "toutes les étapes" not in said
 
 
 def test_the_latest_of_an_event_kind_is_its_own_line() -> None:

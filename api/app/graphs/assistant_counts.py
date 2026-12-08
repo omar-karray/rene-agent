@@ -17,8 +17,16 @@ comes from here, written by SQL.
   several accounts is refused with their names and keys (a French `ToolError`): code never picks one, the
   model asks the PO or calls again with the key.
 
+- **A subject** (`sujet`, lane E3b, ADR-076): the feedback whose text holds every word of it, by Postgres
+  French full text (`feed_routes.mentions`: « exporter », « exports », « export » are one stem), with every
+  other filter and split; said « N retours mentionnent « … » ». Exact and repeatable: a search by meaning has
+  no natural cutoff (its count would be its limit), so it never counts. The count also gives its leads
+  (`pistes`): the themes and requests holding most of the matched feedback, counted by SQL, so no model maps
+  a word to a theme by guess (bench s33: « notifications » counted as a wrong theme).
+
 The result holds keys (TH-12, ACC-05), codes, counts and the account's company name (never a person: no
-contact is read). Its refs are the theme and the account it was filtered on, so the answer may cite them.
+contact is read). Its refs are the theme and the account it was filtered on, so the answer may cite them,
+and a subject's leads.
 """
 
 import re
@@ -26,14 +34,19 @@ from collections.abc import Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Select, func, select
 
+from app.changes.shown import request_title, theme_label
+from app.db.models import CustomerRequest, Evidence, Theme, feedback_theme
 from app.domain.vocabulary import Channel, FeedbackKind, Resolution, Segment
-from app.feed_routes import MAX_DAYS, AccountRow, CountGroup, FeedFilters, period_start
+from app.feed_routes import MAX_DAYS, AccountRow, CountGroup, FeedFilters, ids_query, period_start
 from app.graphs.assistant_base import (
+    SubjectLeads,
     ThemeKey,
     ToolEnv,
     ToolError,
     ToolResult,
+    amount,
     day,
     keyed,
     merge_refs,
@@ -62,6 +75,8 @@ NO_GROUP: dict[CountGroup, str] = {
     "account": "sans compte",
 }
 MAX_CANDIDATES = 8
+MAX_LEADS = 3  # themes and requests a count by subject names as leads
+SUBJECT_CHARS = 80
 NOTE = (
     "total : les retours qui passent tous les filtres (le total de la page Flux pour les mêmes filtres) ; "
     "comptes : les comptes clients distincts parmi eux (un retour sans compte n'en ajoute aucun)"
@@ -70,6 +85,16 @@ KIND_NOTE = (
     "par type, un retour compte sous chacun de ses types (un retour qui demande une fonctionnalité et "
     "signale un bug est dans les deux) : la somme des types peut dépasser le total"
 )
+SUBJECT_NOTE = (
+    "sujet : les retours dont le texte contient chacun de ces mots, toutes formes comprises (exporter, "
+    "exports, export) ; un retour qui dit la chose avec d'autres mots n'est pas compté : search_feedback "
+    "cherche par le sens, sans total ; pistes : les thèmes et demandes qui regroupent le plus de ces retours"
+)
+NO_MENTION = (
+    "aucun retour ne contient ce mot : essaie un autre mot (ou un seul mot), ou search_feedback pour "
+    "chercher par le sens"
+)
+ALL_TIME = "tout l'historique (aucune période demandée)"
 _KEY = re.compile(r"(?:acc(?:ount)?)\s*[-:#]?\s*(\d{1,4})")
 
 
@@ -100,7 +125,15 @@ class CountFeedbackArgs(BaseModel):
         None,
         ge=1,
         le=MAX_DAYS,
-        description="seulement les N derniers jours (1 à 366) ; sans : depuis le début",
+        description="seulement les N derniers jours (1 à 366), quand la question nomme une période ; "
+        "sinon rien : tout l'historique",
+    )
+    sujet: str | None = Field(
+        None,
+        min_length=2,
+        max_length=SUBJECT_CHARS,
+        description="seulement les retours dont le texte contient ce mot (ou ces mots), toutes formes "
+        "comprises : un ou deux mots du sujet, en français",
     )
     group_by: GroupBy = Field("aucun", description="répartir le total par canal, par type ou par segment")
 
@@ -150,6 +183,13 @@ def _period(days: int) -> str:
     return "le dernier jour" if days == 1 else f"les {days} derniers jours"
 
 
+def counted_over(days: int | None) -> str:
+    """The period a count ran over, said by code beside the total (lane E5, ADR-082): with no period asked,
+    the whole history. Gemma added `days: 30` to a question that named none (134 for 161 all-time); the result
+    now says which period its number is for, in the words the answer can reuse."""
+    return f"sur {ALL_TIME if days is None else _period(days)}"
+
+
 async def feed_filters(
     env: ToolEnv,
     *,
@@ -160,6 +200,7 @@ async def feed_filters(
     segment: Segment | None = None,
     account: str | None = None,
     days: int | None = None,
+    subject: str | None = None,
 ) -> tuple[FeedFilters, AccountRow | None]:
     """Flux's filters for these arguments, and the account `account` names (`resolve_account`); a theme that
     does not exist is refused. `count_feedback` counts with them; the six's `list_items` pages with them."""
@@ -175,8 +216,75 @@ async def feed_filters(
         segment=segment,
         account_id=None if found is None else found.id,
         resolution=resolution,
+        subject=subject,
     )
     return filters, found
+
+
+# ── A subject's leads: SQL (compiled in the tests) ──────────────────────────────────────────────────
+
+
+def subject_themes_query(filters: FeedFilters, limit: int = MAX_LEADS) -> Select[*tuple[Any, ...]]:
+    """The themes holding the most feedback that pass `filters`, the largest first (ties by id)."""
+    n = func.count()
+    return (
+        select(Theme.id, theme_label(), n)
+        .select_from(feedback_theme)
+        .join(Theme, Theme.id == feedback_theme.c.theme_id)
+        .where(feedback_theme.c.feedback_id.in_(ids_query(filters)))
+        .group_by(Theme.id)  # the label depends on the id (its row's key)
+        .order_by(n.desc(), Theme.id)
+        .limit(limit)
+    )
+
+
+def subject_requests_query(filters: FeedFilters, limit: int = MAX_LEADS) -> Select[*tuple[Any, ...]]:
+    """The requests whose evidence holds the most feedback that pass `filters`, the largest first."""
+    n = func.count(Evidence.feedback_id.distinct())
+    return (
+        select(CustomerRequest.id, request_title(), CustomerRequest.kind, n)
+        .select_from(Evidence)
+        .join(CustomerRequest, CustomerRequest.id == Evidence.request_id)
+        .where(Evidence.feedback_id.in_(ids_query(filters)))
+        .group_by(CustomerRequest.id)  # title and kind depend on the id (its row's key)
+        .order_by(n.desc(), CustomerRequest.id)
+        .limit(limit)
+    )
+
+
+def leads_view(leads: SubjectLeads) -> dict[str, Any]:
+    """A subject's leads as the model reads them: each theme and request with its share of the matches."""
+    return {
+        "themes": [
+            {**keyed("theme", t.id, model_text(t.label, 120)), "retours_du_sujet": t.feedback}
+            for t in leads.themes
+        ],
+        "requests": [
+            {
+                **keyed("request", r.id, model_text(r.title, 120)),
+                "kind": r.kind,
+                "retours_du_sujet": r.feedback,
+            }
+            for r in leads.requests
+        ],
+    }
+
+
+def shown_filters(args: "CountFeedbackArgs", account: AccountRow | None) -> dict[str, Any]:
+    """The filters a count ran with, by their canonical names, for the PO's tool row (lane E3b): a key for a
+    theme and an account, the subject as typed (capped), the period in days, the split."""
+    shown: dict[str, Any] = {
+        "days": args.days,
+        "channel": args.channel,
+        "kind": args.kind,
+        "resolution": args.resolution,
+        "segment": args.segment,
+        "theme": None if args.theme is None else str(ObjectRef("theme", args.theme)),
+        "account": None if account is None else str(ObjectRef("account", account_number(account.id))),
+        "subject": None if args.sujet is None else model_text(args.sujet, SUBJECT_CHARS),
+        "group_by": None if args.group_by == "aucun" else args.group_by,
+    }
+    return {k: v for k, v in shown.items() if v is not None}
 
 
 async def count_feedback(args: CountFeedbackArgs, env: ToolEnv) -> ToolResult:
@@ -189,6 +297,7 @@ async def count_feedback(args: CountFeedbackArgs, env: ToolEnv) -> ToolResult:
         segment=args.segment,
         account=args.account,
         days=args.days,
+        subject=args.sujet,
     )
     data = env.data
     by = GROUPS[args.group_by]
@@ -214,8 +323,12 @@ async def count_feedback(args: CountFeedbackArgs, env: ToolEnv) -> ToolResult:
     if args.days is not None:
         shown["periode"] = _period(args.days)
         shown["depuis"] = day(filters.since)
+    subject = None if args.sujet is None else model_text(args.sujet, SUBJECT_CHARS)
+    if subject is not None:
+        shown["sujet"] = subject
     out: dict[str, Any] = {
         "filtres": shown,
+        "periode": counted_over(args.days),
         "total": counted.total,
         "comptes": counted.accounts,
         "note": NOTE if by != "kind" else f"{NOTE} ; {KIND_NOTE}",
@@ -225,8 +338,17 @@ async def count_feedback(args: CountFeedbackArgs, env: ToolEnv) -> ToolResult:
             {GROUP_KEY[by]: NO_GROUP[by] if group is None else group, "retours": n}
             for group, n in counted.groups
         ]
+    leads = SubjectLeads()
+    if subject is not None:
+        out["mention"] = f"{amount(counted.total, 'retour mentionne', 'retours mentionnent')} « {subject} »"
+        out["note_sujet"] = SUBJECT_NOTE if counted.total else NO_MENTION
+        if counted.total:
+            leads = await data.subject_leads(filters)
+            out["pistes"] = leads_view(leads)
     refs = merge_refs(
         {"theme": [] if args.theme is None else [args.theme]},
         {"account": [] if account is None else [account_number(account.id)]},
+        {"theme": [t.id for t in leads.themes]},
+        {"request": [r.id for r in leads.requests]},
     )
-    return ToolResult(data=out, refs=refs, count=counted.total)
+    return ToolResult(data=out, refs=refs, count=counted.total, filters=shown_filters(args, account))

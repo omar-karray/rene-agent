@@ -39,6 +39,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.activity.log import ActivityLog, get_activity_log, record_quietly
@@ -48,6 +49,7 @@ from app.core.clock import now
 from app.core.llm import LLMClient, LLMError, ProviderConfig
 from app.core.settings import Settings, get_settings
 from app.core.storage import StorageError
+from app.db.models import Account
 from app.db.session import DatabaseNotConfigured, get_sessionmaker
 from app.domain.activity import NewEvent
 from app.domain.vocabulary import Channel, FeedbackKind
@@ -69,7 +71,14 @@ from app.seedgen.canon import Canon
 from app.seedgen.checks import TextIndex, check_draft
 from app.seedgen.graph import NODES, Node, SeedgenContext, generate, prepare
 from app.seedgen.guard import CanonGuard
-from app.seedgen.loader import AccountSink, BacklogItemMissing, LoadReport, ProjectMissing, load_batch
+from app.seedgen.loader import (
+    AccountSink,
+    BacklogItemMissing,
+    LoadReport,
+    ProjectMissing,
+    load_batch,
+    with_account_ids,
+)
 from app.seedgen.plan import (
     DATASET_CHANNEL_MIX,
     DATASET_KIND_MIX,
@@ -219,6 +228,11 @@ class SqlAccounts:
     async def insert(self, rows: Sequence[dict[str, object]]) -> int:
         async with get_sessionmaker()() as session, session.begin():
             return len((await session.scalars(insert_accounts(rows))).all())
+
+    async def ids_by_domain(self) -> dict[str, str]:
+        async with get_sessionmaker()() as session:
+            rows = (await session.execute(select(Account.domain, Account.id))).tuples().all()
+        return {domain.lower(): account_id for domain, account_id in rows}
 
 
 def get_account_sink() -> AccountSink:
@@ -529,6 +543,7 @@ async def load(
         raise HTTPException(status_code=502, detail=f"{type(e).__name__}: {e}"[:500]) from e
     finally:
         gate.busy = False
+    current = with_account_ids(current, report.renamed)  # the file names its accounts as René does (ADR-076)
     stamp = datetime.now(UTC)
     for item in current.items:
         if item.id in report.loaded and item.loaded_at is None:

@@ -64,7 +64,7 @@ from app.graphs.stories_store import Status, StoryRow
 from app.request_routes import RequestDetail
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import SearchHit
-from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSection
+from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSection, SectionLink
 from app.seed.world import Module
 from app.triage_routes import TriageView
 
@@ -99,9 +99,26 @@ class ToolResult:
     story_id: int | None = None  # a draft the PO can decide on from the chat (approval card)
     proposal_id: int | None = None  # a proposal the PO decides on from the chat (its card, ADR-063)
     links: dict[str, str] = field(default_factory=dict)  # `backlog:17` → its page in Plane, for the chip
+    # The filters a count or a list ran with, by name (`days`, `channel`, `theme`…; lane E3b, ADR-076): the
+    # PO's tool row shows them, so a period carried over from the turn before is seen. None: no filters.
+    filters: dict[str, Any] | None = None
 
     def figures(self) -> set[Decimal]:
         return figures(self.data)
+
+
+def amount(n: int, singular: str, plural: str) -> str:
+    """« 1 citation montrée », « 3 citations montrées »: a number and its words, agreed by code (French:
+    « 0 retour » is singular too)."""
+    return f"{n} {singular if abs(n) < 2 else plural}"
+
+
+def shown_of(total: int, shown: int, what: tuple[str, str], shown_words: tuple[str, str]) -> str:
+    """A total and the part of it a view shows, in one phrase (lane E3b, ADR-076): « 52 besoins, 12
+    montrés ». A view that shows them all says the total alone. Models read a sample's length as the total
+    (« 3 » for a request of 48 feedback): the object says both where the figure is."""
+    head = amount(total, *what)
+    return head if shown >= total else f"{head}, {amount(shown, *shown_words)}"
 
 
 def labels_of(data: Any, refs: Refs) -> dict[str, str]:
@@ -324,6 +341,16 @@ class AssistantData(Protocol):
         """The customer companies (ACC-05, name, segment): what a count's `account` is resolved against."""
         ...
 
+    async def subject_leads(self, filters: FeedFilters) -> "SubjectLeads":
+        """The themes and requests holding the most feedback that pass `filters` (a count by subject's
+        leads, lane E3b), the largest first."""
+        ...
+
+    async def request_accounts(self, request_id: int) -> list["AccountCount"]:
+        """The accounts behind a request's evidence, the most feedback first (ties by key), all of them: the
+        number `RequestDetail.accounts` counts (lane E3b)."""
+        ...
+
     async def search_knowledge(
         self, query: str, *, source: Source, lang: Lang, limit: int
     ) -> list[KnowledgeHit]:
@@ -333,6 +360,14 @@ class AssistantData(Protocol):
 
     async def knowledge_section(self, section_id: int) -> KnowledgeSection | None:
         """One section of the knowledge index, whole, with its page's headings; None: no such section."""
+        ...
+
+    async def knowledge_headed(
+        self, headings: Collection[str], *, source: Source, lang: Lang, page_slug: str | None = None
+    ) -> list[SectionLink]:
+        """The sections whose heading is exactly one of `headings` (on `page_slug` only, when given), René's
+        leave-outs applied (lane E3a): a method topic's section, a module's limits, cited without being
+        read."""
         ...
 
     async def customer_accounts(self) -> list["CustomerAccount"]:
@@ -422,6 +457,22 @@ class AccountActivity(BaseModel):
     themes: tuple[NamedCount, ...] = ()
     requests: tuple[RequestCount, ...] = ()
     last_at: datetime | None = None
+
+
+class AccountCount(AccountRow):
+    """An account behind a request's evidence, and how many of its feedback are evidence (SQL `count`)."""
+
+    feedback: int
+
+
+class SubjectLeads(BaseModel):
+    """Where the feedback a word count matched sit (lane E3b): the themes and requests holding most of them,
+    each with how many (SQL `count`), so a model reads the subject's themes rather than guess one."""
+
+    model_config = ConfigDict(frozen=True)
+
+    themes: tuple[NamedCount, ...] = ()
+    requests: tuple[RequestCount, ...] = ()
 
 
 class StoryCard(BaseModel):

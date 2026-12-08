@@ -36,16 +36,22 @@ holds code checks the prebuilt one cannot (arguments, caps, the PO's story inten
 - `answer` (model, `LLMRouter.stream_structured`): `Answer {reponse, refs}`, json_schema, streamed: tokens are
   the growing `reponse`, monotonic prefixes only. `check_answer` (code) refuses a ref or a link target not in
   `seen`, and a figure absent from what the model read (rule 1); one retry with the reason (a `reset` event),
-  then a code-written answer that lists what the tools returned.
+  then a code-written answer that lists what the tools returned. When the last attempt's only faults are
+  section links whose words do not name their section, code renames those links instead (`AnswerCheck`,
+  lane E4, ADR-079: « mot ([Titre de la section](wiki:<n>)) »), recorded as `reworded` in the run's stats.
 
 Two transcripts, both kept whole in the checkpoint (never trimmed): `messages`, what the model was told, and
-`entries`, what the PO saw (messages, chips, answers). The model's view is computed per call: the last
-`HISTORY_EXCHANGES` exchanges as question and answer, earlier tool results summarised to a line of ids, the
-current turn's tool calls and results in full.
+`entries`, what the PO saw (messages, chips, answers, a failed turn's error). The model's view is computed
+per call: the last `HISTORY_EXCHANGES` exchanges as question and answer, earlier tool results summarised to a
+line of ids, the current turn's tool calls and results in full.
 
 Events (`AssistantContext.emit`, sequenced by the API's hub): `user`, `status{phase, tool?, step?}`,
 `tool_call`, `tool_result`, `token`, `reset`, `answer`, then `usage` (the turn's last event). Names and ids
-only, except the answer's own text.
+only, except the answer's own text. A turn that fails once its run started (a provider out of service, a bug)
+ends with `error{turn, detail, summary, retryable}` instead, and stays in the thread (TC.24, ADR-081,
+`record_failure`): its question (written here when the failure came before `prepare`'s step was saved), then
+an `error` entry with the short line code wrote (`assistant_failure.describe_failure`), so a reload shows the
+failure where the live stream showed it, with its « Réessayer ».
 
 Token usage (`turn_usage`, code): every model call of the turn (each tool turn, each answer attempt) keeps
 the tokens its provider reported, in `spent`; after the model's answer, `usage{input_tokens, output_tokens,
@@ -85,6 +91,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -101,8 +108,9 @@ from app.core.llm import (
     total_tokens,
 )
 from app.core.prompts import Prompt, load_prompt
+from app.core.toolsets import ToolSetName
 from app.domain.changes import typed_decision
-from app.domain.keys import find_keys
+from app.domain.keys import KEY_TYPES, Key, find_keys, linked_names
 from app.graphs.assistant_activity import Awareness, catch_up
 from app.graphs.assistant_base import (
     AssistantData,
@@ -126,6 +134,7 @@ from app.graphs.assistant_budget import (
     measure,
 )
 from app.graphs.assistant_changes import asks_to_rename
+from app.graphs.assistant_failure import TurnFailure, describe_failure
 from app.graphs.assistant_focus import (
     EMPTY,
     MAX_WORKING_SET,
@@ -167,7 +176,7 @@ from app.graphs.assistant_refs import (
     resolve,
 )
 from app.graphs.assistant_tools import Tool, asks_for_story, render_result, summary_line
-from app.graphs.assistant_toolsets import CLASSIC, ToolSet, ToolSetName
+from app.graphs.assistant_toolsets import CLASSIC, ToolSet
 from app.graphs.calls import CallLog, CallSink
 from app.graphs.prioritize_llm import invented_numbers, numbers_in
 from app.graphs.recorder import StepRecorder
@@ -176,10 +185,10 @@ log = logging.getLogger(__name__)
 
 SYSTEM = load_prompt("assistant_system")
 ANSWER = load_prompt("assistant_answer")
+# The no-tool reminder: one file for both sets, the bound set's readers written in by code (`ToolSet.readers`,
+# lane E3a, ADR-075).
 NUDGE = load_prompt("assistant_nudge")
-NUDGE_SIX = load_prompt("assistant_nudge_six")
-# The reminder names the bound set's tools.
-NUDGES: dict[ToolSetName, Prompt] = {"classic": NUDGE, "six": NUDGE_SIX}
+NUDGES: dict[ToolSetName, Prompt] = {"v1": NUDGE, "v2": NUDGE}
 
 MAX_ROUNDS = 4  # tool rounds per message; then the answer is written with what was found
 MAX_INVALID = 1  # invalid tool calls retried per message
@@ -226,7 +235,12 @@ ARTICLE: dict[str, str] = {t: KINDS[t].article for t in REF_TYPES}
 PREFETCH_PREFIX = (
     "pre-"  # the call ids of what code fetched before the model (the eval: « resolved by code »)
 )
-TOOLS_USED = "\n\n[outils utilisés]\n"  # an earlier answer's tools, summarised to their ids
+# What René read for an earlier question, summarised by code to its ids, after that question (never in the
+# answer: Gemma wrote such lines in its own text as if it had called tools; lane E3a, ADR-075).
+TOOLS_USED = "\n\n[lu par René pour cette question, noté par le code]\n"
+# Objects code reads for a word of the question that are context, not the answer: a module named in passing
+# (« l'API ») does not say what the wiki or the offers say of it, so its prefetch keeps the no-tool reminder.
+CONTEXT_TYPES = frozenset({"module"})
 # What a result of this turn the budget did not send whole says of itself (ADR-072): true, whatever the call.
 ABRIDGED_NOTE = (
     "résultat abrégé : chiffres gardés, citations et descriptions retirées pour tenir le budget de contexte"
@@ -341,24 +355,73 @@ def _stems(text: str) -> set[str]:
     return {w[:STEM] for w in name_words(text) if len(w) >= 4 and w.isalpha() and w not in _PLAIN_WORDS}
 
 
-def _link_errors(label: str, ref: ObjectRef, sections: Mapping[ObjectRef, Sequence[str]]) -> list[str]:
+def _key_errors(label: str, ref: ObjectRef) -> list[str]:
     """A link must lead where its words say (ADR-072): a key written in its label is its target's
-    (« [RUN-744](REQ-264) » hung a run on a request); a section's link names that section, by a word of its
-    heading or its page (models cited « Import Trello : user story » as the source of the triage rule)."""
-    errors = [
+    (« [RUN-744](REQ-264) » hung a run on a request)."""
+    return [
         f"le lien [{label}]({ref}) écrit {key} mais mène à {ref} : un lien mène à l'objet que son texte "
         f"nomme, écris [{key}]({key})"
         for key in dict.fromkeys(r for _, _, r in _keys_in_text(label))
         if key != ref
     ]
+
+
+def _wording_error(label: str, ref: ObjectRef, sections: Mapping[ObjectRef, Sequence[str]]) -> str | None:
+    """A section's link names that section, by a word of its heading or its page (ADR-072: models cited
+    « Import Trello : user story » as the source of the triage rule). None when it does, or when its words
+    name nothing in particular (« ici », « la section »)."""
     names = sections.get(ref)
     said = _stems(label)
     if ref.type in SECTION_TYPES and names and said and not said & set().union(*map(_stems, names)):
-        errors.append(
+        return (
             f"le lien [{label}]({ref}) ne nomme pas cette section : {ref} est « {names[0]} » ; écris son "
             "titre dans le lien, ou cite la section qui dit ce que tu affirmes"
         )
-    return errors
+    return None
+
+
+class Refused(ValueError):
+    """`check_answer`'s refusal. Its message is every reason, joined, as the retry feeds it back (unchanged by
+    lane E4). `worded` holds the section links whose only fault is their words (`_wording_error`), so the
+    answer node can tell an answer code may mend (`wording_only`) from one it may not."""
+
+    def __init__(self, reasons: Sequence[str], worded: Sequence[tuple[str, ObjectRef]] = ()) -> None:
+        super().__init__(" ; ".join(reasons))
+        self.reasons = list(reasons)
+        self.worded = list(worded)
+
+    @property
+    def wording_only(self) -> bool:
+        """Every reason is a section link's wording: no wrong key, no unseen ref, no invented figure."""
+        return bool(self.worded) and len(self.reasons) == len(self.worded)
+
+
+def reword_links(
+    text: str, worded: Collection[tuple[str, ObjectRef]], sections: Mapping[ObjectRef, Sequence[str]]
+) -> str:
+    """Each section link whose words do not name its section, `[label](ref)`, written `label ([Heading](ref))`
+    (lane E4, ADR-079): the model's words stay as prose, the link beside them is named by the section's own
+    heading (`names[0]`, as the tool rendered it), so the PO reads what the link opens. The target is kept as
+    the model wrote it: the check already found it among this turn's sections. Brackets in a heading are
+    dropped (they would end the link's label)."""
+
+    def mended(match: re.Match[str]) -> str:
+        label, target = match.group(1), match.group(2)
+        ref = parse_ref(target, REF_TYPES)
+        if (label, ref) not in worded:
+            return match.group(0)
+        heading = re.sub(r"[\[\]\n]", " ", sections[ref][0]).strip()
+        return f"{label} ([{heading}]({target}))"
+
+    return LINK.sub(mended, text)
+
+
+# A user story written out in an answer (lane E3b, ADR-076): its role line or a criterion's « Étant donné ».
+STORY_FORM = re.compile(r"\ben\s+tant\s+qu[e']|\b[ée]tant\s+donn[ée]", re.I)
+STORY_SHOWN = (
+    "la story rédigée s'affiche en entier sous ta réponse, lue par le code : ne la réécris pas (ni « en tant "
+    "que », ni ses critères) ; présente-la en une ou deux phrases, par sa clé et sa demande"
+)
 
 
 def check_answer(
@@ -366,17 +429,24 @@ def check_answer(
     seen: Mapping[str, Sequence[int]],
     allowed: set[Decimal],
     sections: Mapping[ObjectRef, Sequence[str]] | None = None,
+    *,
+    story_shown: bool = False,
 ) -> Answer:
     """Code's check of an answer (French reasons, fed back for the one retry):
     - every ref, link target and key in the text is in the grammar and was shown by a tool, with its type
       (a module in the refs is set aside: it is the subject, not a source); `seen` is what may be cited
       (`citable`: a wiki or docs section only once a tool of this turn rendered it);
-    - a link leads where its words say (`_link_errors`): the key in its label is its target, a section's
-      label names that section (`sections`: its heading and page, from this turn's tool data);
-    - every figure, once the links, keys and list markers are taken out, is among `allowed`.
+    - a link leads where its words say: the key in its label is its target (`_key_errors`), a section's
+      label names that section (`_wording_error`; `sections`: its heading and page, from this turn's tool
+      data);
+    - every figure, once the links, keys and list markers are taken out, is among `allowed`;
+    - `story_shown` (a story drafted this turn, its card shown by code): the answer introduces it and never
+      writes it out (`STORY_FORM`), so the PO approves the text she read on the card (lane E3b).
     Returns the answer with its refs written as keys, the link targets and keys of the text added
-    (deduplicated, model's order first)."""
+    (deduplicated, model's order first). Raises `Refused`, which says which section links were refused for
+    their words only (what `AnswerCheck` may mend on the last attempt)."""
     errors = []
+    worded: list[tuple[str, ObjectRef]] = []
     cited: list[ObjectRef] = []
     for raw in answer.refs:
         if _is_module(raw):  # a module is a subject, not a source: set aside, never a chip nor a refusal
@@ -402,7 +472,10 @@ def check_answer(
             "lecture l'a rendue, jamais d'après un message précédent ; sinon, n'en cite aucune"
         )
     for label, ref in linked:
-        errors += _link_errors(label, ref, sections or {})
+        errors += _key_errors(label, ref)
+        if (wrong := _wording_error(label, ref, sections or {})) is not None:
+            errors.append(wrong)
+            worded.append((label, ref))
     # A number the tools did return, under another type: say which key to write (live, the bug triage's
     # requests 2 and 20 were linked as feedback twice: « cite avec leur type » alone did not fix it).
     for r in absent:
@@ -417,9 +490,48 @@ def check_answer(
             f"chiffres absents des données : {', '.join(invented)} ; recopie les chiffres des outils, ne "
             "calcule pas, et écris les références seulement par leur clé"
         )
+    if story_shown and STORY_FORM.search(answer.reponse):
+        errors.append(STORY_SHOWN)
     if errors:
-        raise ValueError(" ; ".join(errors))
+        raise Refused(errors, worded)
     return answer.model_copy(update={"refs": [str(r) for r in dict.fromkeys(cited)]})
+
+
+@dataclass
+class AnswerCheck:
+    """`check_answer` across the answer's two attempts (lane E4, ADR-079), as the answer node's `check`.
+
+    The first attempt is refused with every reason, as before: the model gets the chance to fix its own
+    words. On the last attempt (`last`: the node sets it when the stream says the first was refused), an
+    answer whose only faults are section links worded unlike their section is mended by code
+    (`reword_links`) instead of being replaced by the fallback: its figures, keys and sections were checked
+    and are right, only a link's words were not the section's (golden pass of 2026-12-08: « [documentées]
+    (wiki:<n>) » on a section headed by the API tokens). The mended answer passes the same check again, or the
+    refusal stands. `reworded`: the links code mended, for the turn's run row."""
+
+    seen: Mapping[str, Sequence[int]]
+    allowed: set[Decimal]
+    sections: Mapping[ObjectRef, Sequence[str]]
+    story_shown: bool = False
+    last: bool = False
+    reworded: list[str] = field(default_factory=list)
+
+    def _check(self, answer: Answer) -> Answer:
+        return check_answer(answer, self.seen, self.allowed, self.sections, story_shown=self.story_shown)
+
+    def __call__(self, answer: Answer) -> Answer:
+        try:
+            return self._check(answer)
+        except Refused as refused:
+            if not (self.last and refused.wording_only):
+                raise
+            text = reword_links(answer.reponse, refused.worded, self.sections)
+            try:
+                checked = self._check(answer.model_copy(update={"reponse": text}))
+            except Refused:
+                raise refused from None
+            self.reworded = list(dict.fromkeys(str(ref) for _, ref in refused.worded))
+            return checked
 
 
 # ── State and context ───────────────────────────────────────────────────────────────────────────────
@@ -451,7 +563,7 @@ class AssistantState(TypedDict, total=False):
     writable: dict[str, list[int]]  # what a write may name in this turn, by type (`ToolEnv.writable`)
     customer_read: bool  # a tool of this turn returned customer words: its ids no longer join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`assistant_nudge`)
-    prefetched: bool  # code fetched what the PO's message named: no reminder when no tool is called
+    prefetched: bool  # code read what the PO named (not context only, `CONTEXT_TYPES`): no no-tool reminder
     spent: list[Tokens | None]  # each model call of this turn, in order: its tokens (None: not reported)
     pending: dict[str, Any] | None  # the validated tool call `tools` runs
     clarify: dict[str, Any] | None  # a bare number names several objects: the question code asks (ADR-060)
@@ -503,7 +615,10 @@ class AssistantContext:
     runs: RunLog
     demo_now: datetime  # what « nous sommes le … » says (rule 13)
     writes: bool = False  # `ASSISTANT_WRITES` (D7): the write tool is bound, René may propose changes
-    toolset: ToolSet = CLASSIC  # `ASSISTANT_TOOLS` (ADR-068): the classic read tools or the six general ones
+    # `ASSISTANT_TOOLS` (ADR-068): `v1`, the classic read tools, or `v2`, the six general ones. The product
+    # always passes the setting's set (`assistant_routes`, v2 by default since ADR-082); this default is the
+    # graph's own, kept v1 for the graph tests' fixture world, written in classic calls.
+    toolset: ToolSet = CLASSIC
     calls: CallSink | None = None
     emit: Emit = _ignore
     clock: Callable[[], datetime] = _utc_now  # when a message was written, shown to the PO (real time)
@@ -553,16 +668,17 @@ def _tokens(message: BaseMessage) -> int:
 
 
 def _earlier(messages: Sequence[BaseMessage], limit: int) -> tuple[list[BaseMessage], int]:
-    """The earlier exchanges in the window, as question and answer, each answer followed by a line per tool
-    result (its ids); the newest that fit `limit` tokens (the history budget), and how many were left out. A
-    stopped exchange with no answer says so."""
+    """The earlier exchanges in the window, as question and answer, each question followed by a line per tool
+    result of its turn (its ids, written by code: never in the answer, which the model would imitate); the
+    newest that fit `limit` tokens (the history budget), and how many were left out. A stopped exchange with
+    no answer says so."""
     pairs: list[tuple[BaseMessage, BaseMessage]] = []
     for exchange in _exchanges(messages)[:-1][-(HISTORY_EXCHANGES - 1) :]:
         question = exchange[0]
         answer = _answer_of(exchange) or "(réponse interrompue)"
         tools = _summary(exchange)
-        said = AIMessage(f"{answer}{TOOLS_USED}{tools}" if tools else answer)
-        pairs.append((HumanMessage(str(question.content)), said))
+        asked = f"{question.content}{TOOLS_USED}{tools}" if tools else str(question.content)
+        pairs.append((HumanMessage(asked), AIMessage(answer)))
     kept, cut = fit_newest(pairs, lambda pair: _tokens(pair[0]) + _tokens(pair[1]), limit)
     return [m for pair in kept for m in pair], cut
 
@@ -663,7 +779,7 @@ def tool_view(
         SYSTEM.render_user(question=question, contexte=screen, focus=focus, activite=activity)
     )
     reminded = state.get("nudged") and state.get("rounds", 0) == 0  # until a tool has run this turn
-    nudge = [HumanMessage(NUDGES[toolset.name].render_user())] if reminded else []
+    nudge = [HumanMessage(NUDGES[toolset.name].render_user(lecteurs=toolset.readers()))] if reminded else []
     sizes = {
         "instructions": estimate_tokens(system) + sum(_tokens(m) for m in nudge),
         "tools": toolset.tokens(writes),
@@ -723,7 +839,7 @@ def allowed_figures(state: AssistantState, demo_now: datetime, budget: ContextBu
     for result in _turn_data(messages, budget)[0]:
         artifact = result.artifact if isinstance(result.artifact, dict) else {}
         allowed |= figures(artifact.get("data", {}))
-    for earlier in _earlier(messages, budget.history)[0]:  # what was said, not the summary lines' ids
+    for earlier in _earlier(messages, budget.history)[0]:  # what was said and asked, not the summary's ids
         allowed |= numbers_in(str(earlier.content).split(TOOLS_USED)[0])
     allowed |= numbers_in(state.get("question", ""))
     allowed |= numbers_in(notes_text(state.get("notes", [])))
@@ -761,7 +877,7 @@ def _section_rows(data: Any) -> Iterator[Mapping[str, Any]]:
 
 def section_names(state: AssistantState) -> dict[ObjectRef, list[str]]:
     """The heading and the page of each section this turn's tools rendered, read by code from their rows
-    (`ref`, `label`, `page`): what a link to a section must name (`_link_errors`)."""
+    (`ref`, `label`, `page`): what a link to a section must name (`_wording_error`)."""
     names: dict[ObjectRef, list[str]] = {}
     for result in _results(_current(state.get("messages", []))):
         for row in _section_rows(_data_of(result)):
@@ -773,6 +889,37 @@ def section_names(state: AssistantState) -> dict[ObjectRef, list[str]]:
             known = names.setdefault(ref, [])
             known.extend(v for v in said if v not in known)
     return {ref: said for ref, said in names.items() if said}
+
+
+def key_labels(state: AssistantState) -> dict[Key, str]:
+    """The label of each keyed object the thread's tools showed (their chips' words, `labels_of`) and the
+    focus holds: the names `linked_names` knows beside a key (lane E3a, ADR-075)."""
+    found: dict[Key, str] = {}
+    chips = [e for e in state.get("entries", []) if e.get("kind") == "tool"]
+    said = [(k, v) for c in chips for k, v in (c.get("summary", {}).get("labels") or {}).items()]
+    cards = [(f"{c.ref.type}:{c.ref.id}", c.label) for c in focus_of(state).cards if c.label]
+    for written, label in [*said, *cards]:
+        try:
+            ref = parse_ref(written)
+        except RefError:
+            continue
+        if ref.type in KEY_TYPES and isinstance(ref.id, int):
+            found.setdefault(Key(ref.type, ref.id), label)
+    return found
+
+
+def prompts_sent(state: AssistantState) -> dict[str, str]:
+    """The prompt files this turn's model calls sent, each with its version (`stats.prompts`, beside
+    `stats.toolset`; lane E3a, ADR-075): a bench answer is « before » or « after » a prompt change by what its
+    run says, not by a set's title. Read off the calls the turn made (its budget log) and the reminder's flag;
+    a question code asked (`clarify`) sent none."""
+    calls = {report["call"] for report in state.get("budget_log", [])}
+    sent = [
+        *([SYSTEM] if "agent" in calls else []),
+        *([NUDGE] if state.get("nudged") else []),
+        *([ANSWER] if "answer" in calls else []),
+    ]
+    return {prompt.name: prompt.version for prompt in sent}
 
 
 def _log_budget(report: Report, run_id: int) -> None:
@@ -963,13 +1110,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
             notes.append(_story_note(card))
             # what code writes in the screen block is citable (ADR-072): the story and its request
             stories = merge_refs(stories, {"story": [card.story_id], "request": [card.request_id]})
-    entry = {
-        "kind": "user",
-        "turn": turn,
-        "text": question,
-        "context": None if page is None else page.model_dump(mode="json"),
-        "at": ctx.clock().isoformat(timespec="seconds"),
-    }
+    entry = _user_entry(turn, question, page, ctx.clock())
     # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ».
     sent = {"index": turn, "text": question, "at": entry["at"], "context": entry["context"]}
     await ctx.emit({"type": "user", **sent})
@@ -1046,7 +1187,19 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         "focus_cut": focus_cut,
         "writable": writable,  # what a prefetch shows never joins: customer words read
         "customer_read": bool(fetched) and ctx.toolset.read_tool.customer_text,
-        "prefetched": bool(fetched),
+        # what the PO named answers from the data read; a module read for a word of hers does not (above)
+        "prefetched": bool(fetched) and any(r.type not in CONTEXT_TYPES for r in pointed),
+    }
+
+
+def _user_entry(turn: int, question: str, page: PageContext | None, at: datetime) -> dict[str, Any]:
+    """The PO's message as the thread keeps it, with the screen it was sent from."""
+    return {
+        "kind": "user",
+        "turn": turn,
+        "text": question,
+        "context": None if page is None else page.model_dump(mode="json"),
+        "at": at.isoformat(timespec="seconds"),
     }
 
 
@@ -1112,6 +1265,8 @@ def _chip(call_id: str, name: str, result: ToolResult, ms: int, error: str | Non
         summary["links"] = result.links
     if labels := labels_of(result.data, result.refs):  # the words beside each key on the chips, read by code
         summary["labels"] = labels
+    if result.filters is not None:  # lane E3b: the filters a count or a list ran with, shown in the row
+        summary["filters"] = result.filters
     chip: dict[str, Any] = {"id": call_id, "name": name, "summary": summary, "ms": ms}
     if result.story_id is not None:
         chip["story_id"] = result.story_id
@@ -1206,7 +1361,8 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
         if state.get("rounds", 0) == 0 and not state.get("nudged") and not state.get("prefetched"):
             # Nothing found yet this turn: a small model sometimes answers from nowhere (live: « Y a-t-il des
             # bugs bloquants ? »). Remind it once which tool answers what; a second « no tool » is taken as
-            # meant. After a prefetch the data is there: no reminder (TOOLS_PLAN §2, point 9).
+            # meant. After a prefetch the data is there: no reminder (TOOLS_PLAN §2, point 9), unless all it
+            # read is context (`CONTEXT_TYPES`: golden after, a module stood in for the wiki's offers).
             return {**counted, "nudged": True, "next": "agent"}
         return {**counted, "next": "answer"}
     first = turn.message.tool_calls[0]  # one tool per round: the others are dropped, never run
@@ -1413,9 +1569,9 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     result: Structured[Answer] | None = None
     view, report = answer_view(state, ctx.demo_now, ctx.budget)
     _log_budget(report, ctx.run_id)
-    stream = ctx.router.stream_structured(
-        Answer, view, check=lambda a: check_answer(a, seen, allowed, sections)
-    )
+    # A drafted story's card is the story: the answer only introduces it.
+    checker = AnswerCheck(seen, allowed, sections, story_shown=state.get("drafted", False))
+    stream = ctx.router.stream_structured(Answer, view, check=checker)
     try:
         async with aclosing(stream) as events:
             async for event in events:
@@ -1426,6 +1582,7 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
                         sent = text
                 elif isinstance(event, Retry):
                     sent = ""
+                    checker.last = True  # the stream resumes into the last attempt only after this event
                     spent.append(event.tokens)
                     await ctx.emit({"type": "reset", "reason": "check"})
                     await ctx.emit({"type": "status", "phase": "checking"})
@@ -1435,6 +1592,9 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     except LLMOutputError:
         result = None
     final = result.value if result is not None else fallback(state)
+    # « Nom(ACC-05) » made the link it means, by code, once the check passed (a fallback is code's own text)
+    if result is not None:
+        final = final.model_copy(update={"reponse": linked_names(final.reponse, key_labels(state))})
     if result is None and sent:
         await ctx.emit({"type": "reset", "reason": "fallback"})
     shown = {
@@ -1444,6 +1604,8 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
         "model": None if result is None else result.model,
         "seconds": None if result is None else round(result.seconds, 2),
         "fallback": result is None,
+        # the section links code renamed on the last attempt (`AnswerCheck`), in the run row's stats too
+        **({"reworded": checker.reworded} if result is not None and checker.reworded else {}),
     }
     # A fallback is code's: no model answer to count.
     usage = None if result is None else turn_usage(spent, ctx.budget.window)
@@ -1470,6 +1632,8 @@ def build_graph() -> StateGraph[AssistantState, AssistantContext, AssistantState
     graph.add_edge("answer", END)
     return graph
 
+
+type CompiledAssistant = CompiledStateGraph[AssistantState, AssistantContext, AssistantState, AssistantState]
 
 GRAPH = build_graph().compile(name="assistant")  # drawn by the console; turns compile with the checkpointer
 
@@ -1540,6 +1704,10 @@ async def run_turn(
             "thread_id": thread_id,
             "seconds": round(time.perf_counter() - started, 2),
             "steps": [s.model_dump() for s in recorder.steps()],
+            # The tool set that answered and its revision (ADR-073, ADR-084): what names a bench answer, and
+            # tells a run before a change of the set's tools from one after it. Every run, the eval's too.
+            "toolset": ctx.toolset.name,
+            "toolset_revision": ctx.toolset.revision,
             **more,
         }
 
@@ -1549,6 +1717,9 @@ async def run_turn(
         )
     except BaseException as e:  # a stop (CancelledError) is recorded like a failure, then goes on
         stopped = not isinstance(e, Exception)
+        if not stopped:  # the thread keeps the failed turn, the PO sees it live (ADR-081)
+            config = llm.configs.get(cast(ModelProvider, llm.active))  # None on replay
+            await _fail(ctx, graph, thread_id, question, page, describe_failure(e, config))
         closing = asyncio.ensure_future(
             context.runs.finish_run(
                 run_id, stats(stopped=True) if stopped else stats(error=f"{type(e).__name__}: {e}"[:500])
@@ -1573,12 +1744,85 @@ async def run_turn(
             tool_turns=state.get("tool_turns", 0),
             invalid_calls=state.get("invalid", 0),
             fallback=final["fallback"],
+            reworded=final.get("reworded", []),  # section links code renamed rather than fall back (ADR-079)
             clarified=final.get("clarify", False),
             context=state.get("budget_log", []),  # tokens per block, per model call (ADR-061)
             focus=focus_stats(focus_of(state)),
+            prompts=prompts_sent(state),
         ),
     )
     return TurnOutcome(run_id=run_id, thread_id=thread_id, turn=turn, answer=final)
+
+
+async def _fail(
+    ctx: AssistantContext,
+    graph: CompiledAssistant,
+    thread_id: str,
+    question: str,
+    page: PageContext | None,
+    failure: TurnFailure,
+) -> None:
+    """A failed turn, kept in its thread and sent live. The event goes out even when the thread cannot be
+    written (the checkpointer down with the rest): the PO then sees the failure until the next reload."""
+    turn: int | None = None
+    try:
+        turn = await record_failure(graph, thread_id, question, page, failure, ctx.clock())
+    except Exception:
+        log.exception("assistant: could not record the failed turn of %s", thread_id)
+    await ctx.emit(
+        {
+            "type": "error",
+            "turn": turn,
+            "detail": failure.detail,
+            "summary": failure.summary,
+            "retryable": failure.retryable,
+        }
+    )
+
+
+async def record_failure(
+    graph: CompiledAssistant,
+    thread_id: str,
+    question: str,
+    page: PageContext | None,
+    failure: TurnFailure,
+    at: datetime,
+) -> int:
+    """Writes a failed turn into the thread's checkpoint, as if its `answer` step had run: the PO's question
+    when `prepare`'s step was not saved (the failure came first), then the `error` entry, with the question
+    again so « Réessayer » works after a reload. Returns the turn's number. The model's transcript is left as
+    it is: the next turn's `prepare` repairs what a failure left dangling, as after a stop."""
+    config = _config(thread_id)
+    values = cast(AssistantState, (await graph.aget_state(config)).values or {})
+    turn = values.get("turn", 0)
+    entries = values.get("entries") or []
+    update: AssistantState = {}
+    added: list[dict[str, Any]] = []
+    if not _asked_and_open(entries, turn, question):
+        turn += 1
+        added.append(_user_entry(turn, question, page, at))
+        update["turn"] = turn
+    added.append(
+        {
+            "kind": "error",
+            "turn": turn,
+            "at": at.isoformat(timespec="seconds"),
+            "detail": failure.detail,
+            "summary": failure.summary,
+            "retryable": failure.retryable,
+            "question": question,
+        }
+    )
+    update["entries"] = added
+    await graph.aupdate_state(config, update, as_node="answer")
+    return turn
+
+
+def _asked_and_open(entries: Sequence[Mapping[str, Any]], turn: int, question: str) -> bool:
+    """`prepare` saved this question as `turn`, and nothing ended that turn yet (no answer, no error)."""
+    of_turn = [e for e in entries if e.get("turn") == turn]
+    asked = any(e.get("kind") == "user" and e.get("text") == question for e in of_turn)
+    return asked and not any(e.get("kind") in ("answer", "error") for e in of_turn)
 
 
 async def read_entries(checkpointer: BaseCheckpointSaver[Any], thread_id: str) -> list[dict[str, Any]]:

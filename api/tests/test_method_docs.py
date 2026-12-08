@@ -5,7 +5,10 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
-from app.method_docs import main, page_path, render, rules_from_canon, stale, write
+from app.domain.method import LANGS, catalogue
+from app.method_docs import DOCS, main, page_path, render, rules_from_canon, stale, write
+from app.retrieval.chunking import chunk_page
+from app.retrieval.knowledge import SOURCES, read_page
 
 RULES = rules_from_canon()
 
@@ -29,8 +32,8 @@ def test_each_language_has_its_own_page_and_words() -> None:
     assert page_path("fr").as_posix().endswith("content/docs/fr/app/method.md")
     assert en.startswith("---\ntitle: René's method, rule by rule\n")
     assert fr.startswith("---\ntitle: La méthode de René, règle par règle\n")
-    assert "[Why it is built this way](/legacy/product/understand/#bug-triage-built)" in en
-    fr_link = "(/fr/legacy/product/understand/#le-tri-des-bugs-construit)"
+    assert "[Why it is built this way](/app/prioritization/#bugs--triage)" in en
+    fr_link = "(/fr/app/prioritization/#bugs--triage)"
     assert f"[Pourquoi elle est construite ainsi]{fr_link}" in fr
     assert "| [Bug triage (S1 to S3)](#bug-triage-s1-to-s3) | `triage` |" in en
 
@@ -43,3 +46,20 @@ def test_a_table_cell_never_breaks_its_row() -> None:
 
 def test_the_check_command_says_when_a_page_is_stale() -> None:
     assert main(["--check"]) == 0
+
+
+def fragments(page: str, lang: str) -> set[str]:
+    """The heading anchors of one current docs page, as the site and the knowledge index cut it."""
+    docs = next(source for source in SOURCES if source.source == "docs")
+    folder = DOCS / ("fr" if lang == "fr" else "")
+    path = next(p for p in (folder / f"{page}.md", folder / f"{page}.mdx") if p.exists())
+    return {str(c.meta["fragment"]) for c in chunk_page(read_page(docs, DOCS, path))}
+
+
+def test_every_topics_why_is_a_section_of_a_current_page_in_both_languages() -> None:
+    """Lane E3a (E2b's open question 3): no topic points at a `legacy/` page (version 1, left out of René's
+    search); every anchor exists on its page, in English and in French."""
+    for topic in catalogue(RULES):
+        assert not topic.doc.page.startswith("legacy/"), topic.key
+        for lang in LANGS:
+            assert topic.doc.anchor(lang) in fragments(topic.doc.page, lang), (topic.key, lang)

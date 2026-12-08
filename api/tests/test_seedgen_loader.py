@@ -53,6 +53,9 @@ class Accounts:
         self.rows.update({r["id"]: r for r in new})
         return len(new)
 
+    async def ids_by_domain(self) -> dict[str, str]:
+        return {str(r["domain"]).lower(): str(i) for i, r in self.rows.items()}
+
 
 class Tools:
     """The four doors and what went through them."""
@@ -155,9 +158,9 @@ async def test_each_channel_reads_back_as_ingest_expects(tmp_path: Path) -> None
     raw = (tmp_path / drop_key(widget)).read_bytes()
     directory = AccountDirectory({row_id: str(row["domain"]) for row_id, row in tools.accounts.rows.items()})
     row = from_drop(InappDrop.model_validate_json(raw), directory)
-    assert (row.source_ref, row.account_id, row.raw_text) == (widget.id, "GACC-AB12-1", widget.body)
-    assert tools.accounts.rows["GACC-AB12-1"] == {
-        "id": "GACC-AB12-1",
+    assert (row.source_ref, row.account_id, row.raw_text) == (widget.id, "ACC-57", widget.body)
+    assert tools.accounts.rows["ACC-57"] == {  # the batch's GACC-AB12-1, its real id at load (ADR-076)
+        "id": "ACC-57",
         "name": "Brumelis",
         "domain": "brumelis.test",
         "segment": "smb",

@@ -1,19 +1,22 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Lock, Plus, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, FileUp, Lock, Plus, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { GeneratorMark, GenModelChip } from "../_components/generated";
-import { LAYER_LABEL, questionSetsApi, setName, type QuestionSet, type SetSummary } from "./api";
+import { LAYER_LABEL, questionSetsApi, setName, type Imported, type QuestionSet, type SetSummary } from "./api";
 import { CopyButton } from "./copy-button";
+import { ImportDialog } from "./import-dialog";
 
 /*
- * The question generator as the workbench's first card (lane D, one view): the set in use (picked from the list, its
- * title editable and copyable, its id copyable) on one line; unfolded, the generator's form as it was (`set-form.tsx`)
- * and how the set in use was made (the model, its cost, the state it read, what the checks dropped). A set the
- * generator writes lands in the workbench below, ready to launch; the card then folds.
+ * The question sets as the workbench's first card (lane D, one view): the set in use (picked from the list, its title
+ * editable and copyable, its id copyable) on one line; unfolded, the generator's form as it was (`set-form.tsx`) and
+ * how the set in use was made (the model, its cost, the state it read, what the checks dropped). « New set ▾ »
+ * generates one (unfolds the form) or imports a set file (TC.25, `import-dialog.tsx`). A set the generator writes or
+ * the import reads lands in the workbench below, ready to launch; the card then folds.
  */
 
 const SELECT =
@@ -88,9 +91,10 @@ function SetDetails({ qs }: { qs: QuestionSet }) {
             .join(" · ")}
         </span>
       </div>
-      {(qs.settings.tools || (qs.settings.subjects ?? []).length > 0 || (qs.settings.follow_ups ?? 0) > 0) && (
+      {(qs.settings.categories || qs.settings.tools || (qs.settings.subjects ?? []).length > 0 || (qs.settings.follow_ups ?? 0) > 0) && (
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           <span className="text-[11px] tracking-wide uppercase">Aimed at</span>
+          {qs.settings.categories && <span>categories {qs.settings.categories.join(" · ")}</span>}
           {qs.settings.tools && <span className="font-mono">{qs.settings.tools.join(" · ")}</span>}
           {(qs.settings.subjects ?? []).length > 0 && <span className="font-mono">{qs.settings.subjects.join(" · ")}</span>}
           {(qs.settings.follow_ups ?? 0) > 0 && <span>{qs.settings.follow_ups} follow-ups asked</span>}
@@ -117,6 +121,14 @@ function SetDetails({ qs }: { qs: QuestionSet }) {
           ))}
         </ul>
       )}
+      {qs.imported_from && (
+        <p>
+          Imported from{" "}
+          {qs.imported_from.set ? <code className="font-mono">{qs.imported_from.set}</code> : "a file without a set id"}
+          {qs.imported_from.provider && ` (${qs.imported_from.provider})`}: its expected figures and cites are the
+          file&apos;s, as written, not recomputed on this state.
+        </p>
+      )}
       <p>
         The expected facts hold on the state the set was written on; the eval re-resolves them on its own:{" "}
         <code className="font-mono">make eval-assistant SET={qs.set}</code>.
@@ -132,6 +144,7 @@ export function GeneratorCard({
   onPick,
   open,
   onToggle,
+  onImported,
   children,
 }: {
   sets: SetSummary[];
@@ -141,11 +154,16 @@ export function GeneratorCard({
   onPick: (id: string) => void;
   open: boolean;
   onToggle: () => void;
+  /** « Import set » wrote a new set: the page opens it. */
+  onImported: (imported: Imported) => void;
   /** The generator's form and its progress. */
   children: ReactNode;
 }) {
+  const [importing, setImporting] = useState(false);
+  const summaryOf = (id: string) => sets.find((s) => s.set === id);
+  const inUse = setId !== null ? summaryOf(setId) : undefined;
   return (
-    <section aria-label="Question generator" className="rounded-xl border bg-background">
+    <section aria-label="Question sets" className="rounded-xl border bg-background">
       <header className="flex flex-wrap items-center gap-2 px-3 py-2">
         <Button
           type="button"
@@ -166,7 +184,7 @@ export function GeneratorCard({
             <select aria-label="Question set" className={SELECT} value={setId} onChange={(e) => onPick(e.target.value)}>
               {sets.map((s) => (
                 <option key={s.set} value={s.set}>
-                  {setName(s)} · {s.questions} questions
+                  {setName(s)} · {s.questions} questions{s.imported ? " · imported" : ""}
                 </option>
               ))}
             </select>
@@ -174,21 +192,48 @@ export function GeneratorCard({
               <SetTitle
                 key={`${current.set}:${current.title ?? ""}`}
                 qs={current}
-                readOnly={sets.find((s) => s.set === current.set)?.read_only ?? false}
+                readOnly={summaryOf(current.set)?.read_only ?? false}
               />
+            )}
+            {inUse?.imported && (
+              <span
+                className="rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground"
+                title={`Imported${inUse.imported_from ? ` from ${inUse.imported_from}` : ""}: its expected facts are the file's, as written`}
+              >
+                imported
+              </span>
             )}
             <span className="font-mono text-[11px] text-muted-foreground">{setId}</span>
             <CopyButton text={setId} label="Copy question set id" />
           </>
         ) : (
-          <span className="text-sm text-muted-foreground">No question set yet: write one.</span>
+          <span className="text-sm text-muted-foreground">No question set yet: generate or import one.</span>
         )}
-        {!open && (
-          <Button size="sm" variant="outline" className="ml-auto" onClick={onToggle} aria-controls="question-generator">
-            <Plus aria-hidden /> New set
-          </Button>
-        )}
+        {/* Not modal: the import dialog opens as the menu closes, and a modal menu would still hold the focus. */}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="outline" className="ml-auto">
+              <Plus aria-hidden /> New set <ChevronDown aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => !open && onToggle()} aria-controls="question-generator">
+              <Sparkles className="text-gen" aria-hidden /> Generate set
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setImporting(true)}>
+              <FileUp aria-hidden /> Import set
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
+      <ImportDialog
+        open={importing}
+        onOpenChange={setImporting}
+        onImported={(imported) => {
+          setImporting(false);
+          onImported(imported);
+        }}
+      />
       <div id="question-generator" hidden={!open} className="space-y-3 border-t p-3">
         {children}
         {current && <SetDetails qs={current} />}

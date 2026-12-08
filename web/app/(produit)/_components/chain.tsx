@@ -1,28 +1,30 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { Fragment } from "react";
+import { ChevronRight } from "lucide-react";
 import { useT } from "@/components/locale";
-import { ObjectKey } from "@/components/object-key";
+import type { Ref } from "@/lib/assistant";
+import { parseKey } from "@/lib/keys";
 import type { RequestDetail, StoryLink, Theme, WorkItemLink } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { AiText } from "./ai";
-import { PanelLink } from "./feedback-sheet";
+import { useRefTitle } from "./catalog";
+import { CHIP, ObjectChip, PanelChip, sideways } from "./object-chip";
 
 /*
- * The chain breadcrumb (TU.3), one for every object view: « Retour #397 › Thème Export PDF du Gantt › Demande #1 ›
- * Story #1 › CAD-185 ». Each step is a link when its object is known: a feedback, a theme, a request and a story open
- * in the side panel (inside the panel, the step replaces its content; ← comes back), a work item in Plane. A step the
- * object does not have is left out; the object on screen is the current step, plain. The theme's name is the model's
- * (its spark); ids and refs are code's. A theme with two requests (TU.8: its feature asks, its bug reports) forks: the
- * chain stops at « Demande #1 · Demande #2 », each a link, and goes on from the request one opens.
+ * The chain breadcrumb (TU.3, as chips since TU.9), one for every object view: « FB-397 › TH-1 Export PDF du Gantt ›
+ * REQ-1 … › US-1 … › CAD-185 ». Each step is the chat's chip (object-chip.tsx): its key in its type's ink, its title
+ * from the catalogue, René's mark before what he named; its card on hover and focus. A feedback, a theme, a request and
+ * a story open in the side panel (inside the panel, the step replaces its content; ← comes back), a work item in
+ * Plane, in a new tab. A step the object does not have is left out; the object on screen is the current step, filled
+ * and no link. A theme with several requests (TU.8: its feature asks, its bug reports) forks: one chip per request,
+ * side by side, and the chain goes on from the request one opens. The chips stay on one line that scrolls sideways.
  */
 
 export type ChainStep =
   | { kind: "feedback"; id: number }
   | { kind: "theme"; id: number; label: string }
   | { kind: "request"; id: number }
-  | { kind: "requests"; ids: readonly number[] } // a theme's two requests, side by side
+  | { kind: "requests"; ids: readonly number[] } // a theme's requests, side by side
   | { kind: "story"; id: number }
   | { kind: "plane"; item: WorkItemLink };
 
@@ -49,8 +51,8 @@ export function requestChain(request: RequestDetail): ChainStep[] {
 }
 
 /**
- * A theme's part of the chain: its request's chain when it has one (`request`, its detail, once loaded); both requests
- * side by side when it has two; the theme alone otherwise.
+ * A theme's part of the chain: its request's chain when it has one (`request`, its detail, once loaded); its requests
+ * side by side when it has several; the theme alone otherwise.
  */
 export function themeChain(theme: Pick<Theme, "id" | "label" | "requests">, request?: RequestDetail): ChainStep[] {
   const head: ChainStep = { kind: "theme", id: theme.id, label: theme.label };
@@ -64,23 +66,26 @@ export function ChainBreadcrumb({
   className,
 }: {
   steps: readonly ChainStep[];
-  /** The object on screen: shown plain, marked as the current step. */
+  /** The object on screen: its chip filled, marked as the current step. */
   current: Kind;
   className?: string;
 }) {
   const t = useT();
   if (steps.length < 2) return null; // an object alone is no chain
   return (
-    <nav aria-label={t.objects.chain.label} className={cn("text-sm", className)}>
-      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
+    <nav aria-label={t.objects.chain.label} className={cn("min-w-0 text-sm", className)}>
+      <ol
+        onWheel={sideways}
+        className="scroll-thin flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden pb-1 text-muted-foreground"
+      >
         {steps.map((step, i) => (
           <Fragment key={`${step.kind}:${i}`}>
             {i > 0 && (
-              <li aria-hidden className="flex">
+              <li aria-hidden className="flex shrink-0">
                 <ChevronRight className="size-3.5 opacity-60" />
               </li>
             )}
-            <li className="min-w-0">
+            <li className="flex shrink-0 items-center gap-1">
               <Step step={step} current={step.kind === current} />
             </li>
           </Fragment>
@@ -90,75 +95,33 @@ export function ChainBreadcrumb({
   );
 }
 
-const LINK =
-  "rounded underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50";
-
 function Step({ step, current }: { step: ChainStep; current: boolean }) {
-  const t = useT();
-  const c = t.objects.chain;
-  if (step.kind === "requests") {
-    return (
-      <span className="font-mono tabular-nums">
-        {step.ids.map((id, i) => (
-          <Fragment key={id}>
-            {i > 0 && <span aria-hidden> · </span>}
-            <PanelLink to={{ kind: "request", id }} className={LINK}>
-              <ObjectKey type="request" id={id} />
-            </PanelLink>
-          </Fragment>
-        ))}
-      </span>
-    );
-  }
-  const text: ReactNode =
-    step.kind === "feedback" ? (
-      <ObjectKey type="feedback" id={step.id} />
-    ) : step.kind === "theme" ? (
-      <span>
-        {c.theme} <AiText lang="fr">{step.label}</AiText>
-      </span>
-    ) : step.kind === "request" ? (
-      <ObjectKey type="request" id={step.id} />
-    ) : step.kind === "story" ? (
-      <ObjectKey type="story" id={step.id} />
-    ) : (
-      step.item.ref ? (
-        <ObjectKey type="backlog" label={step.item.ref} />
-      ) : (
-        <span className="font-mono tabular-nums">{c.planeUnknown}</span>
-      )
-    );
-  if (current) {
-    return (
-      <span aria-current="page" className="font-medium text-foreground">
-        {text}
-      </span>
-    );
-  }
+  const c = useT().objects.chain;
   switch (step.kind) {
-    case "feedback":
+    case "requests":
+      return step.ids.map((id) => <PanelChip key={id} type="request" id={id} />);
     case "theme":
+      return <PanelChip type="theme" id={step.id} fallback={step.label} current={current} />;
+    case "feedback":
     case "request":
     case "story":
-      return (
-        <PanelLink to={{ kind: step.kind, id: step.id }} className={LINK}>
-          {text}
-        </PanelLink>
-      );
-    case "plane":
-      return step.item.url ? (
-        <a
-          href={step.item.url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={c.planeOpen(step.item.ref ?? c.planeUnknown)}
-          className={cn(LINK, "inline-flex items-center gap-1")}
-        >
-          {text}
-          <ExternalLink className="size-3" aria-hidden />
-        </a>
-      ) : (
-        text
-      );
+      return <PanelChip type={step.kind} id={step.id} current={current} />;
+    case "plane": {
+      // Plane's reference (CAD-185) names the work item: its sequence id finds its title in the backlog snapshot.
+      const key = step.item.ref ? parseKey(step.item.ref) : null;
+      if (!key || key.type !== "backlog") {
+        return <span className={cn(CHIP, "font-mono text-muted-foreground")}>{step.item.ref ?? c.planeUnknown}</span>;
+      }
+      return <WorkItemChip id={key.id} item={step.item} />;
+    }
   }
+}
+
+/** A work item as a chip: its Plane reference and title (Plane's words: no mark), opening Plane in a new tab. */
+function WorkItemChip({ id, item }: { id: number; item: WorkItemLink }) {
+  const c = useT().objects.chain;
+  const value: Ref = { type: "backlog", id };
+  const title = useRefTitle(value);
+  const open = c.planeOpen(item.ref ?? c.planeUnknown);
+  return <ObjectChip value={value} title={title} href={item.url} label={open} hint={open} />;
 }

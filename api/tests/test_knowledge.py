@@ -7,7 +7,7 @@ fakes with the hashing `FakeEmbedder`; the SQL compiled for Postgres. Recall on 
 
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -37,6 +37,7 @@ from app.retrieval.knowledge_search import (
     KnowledgeSearch,
     StoredChunk,
     excerpt,
+    headed_query,
     matching_query,
     nearest_query,
     public_url,
@@ -344,6 +345,22 @@ class FakeChunkQueries:
         rows = [r for r in self._rows(source, lang) if r["page_slug"] == page_slug]
         return [(r["id"], r["heading"]) for r in sorted(rows, key=lambda r: (r["position"], r["id"]))]
 
+    async def headed(
+        self,
+        source: Source,
+        lang: Lang,
+        headings: Collection[str],
+        *,
+        page_slug: str | None = None,
+        leave_out: Sequence[str] = (),
+    ) -> list[int]:
+        rows = [
+            r
+            for r in self._rows(source, lang, leave_out)
+            if r["heading"] in headings and page_slug in (None, r["page_slug"])
+        ]
+        return [r["id"] for r in sorted(rows, key=lambda r: (r["page_slug"], r["position"], r["id"]))]
+
 
 async def indexed(repo: Path) -> FakeChunkStore:
     store = FakeChunkStore()
@@ -436,6 +453,31 @@ async def test_renes_search_leaves_the_legacy_docs_out_and_the_others_keep_them(
     assert await rene.search("Gantt", source="wiki", lang="fr")  # the wiki has no legacy part: untouched
     legacy = next(h for h in every if h.page_slug.startswith("legacy/"))
     assert (await rene.section(legacy.id)) is not None  # a key already known still opens
+
+
+@pytest.mark.anyio
+async def test_a_section_is_found_by_its_exact_heading_without_its_text(tmp_path: Path) -> None:
+    """Lane E3a: code names the section a rule or a module's limits live in, by its heading, never by
+    meaning; René's leave-outs hold, so a legacy page's twin heading is never the one cited."""
+    store = await indexed(with_legacy(tmp_path))
+    rene = KnowledgeSearch(FakeChunkQueries(store), FakeEmbedder, SETTINGS, lambda: NOW, RENE_LEAVES_OUT)
+    [limits] = await rene.headed(["Vue Gantt : limites connues"], source="wiki", lang="fr")
+    assert (limits.page_slug, limits.page_title) == ("module-vue-gantt", "Vue Gantt")
+    assert limits.url == "https://wiki.test/produit/module-vue-gantt/#vue-gantt--limites-connues"
+    [window] = await rene.headed(["La fenêtre"], source="docs", lang="fr")
+    assert window.page_slug == "product/assistant"  # its `legacy/` twin left out
+    assert len(await searcher(store).headed(["La fenêtre"], source="docs", lang="fr")) == 2
+    on_page = await rene.headed(["La fenêtre"], source="docs", lang="fr", page_slug="product/other")
+    assert on_page == []
+    assert await rene.headed(["limites connues"], source="wiki", lang="fr") == []  # part of a heading: none
+    assert await rene.headed([], source="wiki", lang="fr") == []
+
+
+def test_a_heading_lookup_is_exact_on_its_page_and_leaves_legacy_out() -> None:
+    query = sql(headed_query("docs", "fr", ["Le score RICE"], page_slug="app/method", leave_out=("legacy/",)))
+    assert "knowledge_chunk.heading IN ('Le score RICE')" in query
+    assert "knowledge_chunk.page_slug = 'app/method'" in query
+    assert "knowledge_chunk.page_slug NOT LIKE 'legacy/%%'" in query  # `%` escaped by the literal render
 
 
 def test_renes_index_leaves_out_the_docs_legacy_prefix_only() -> None:

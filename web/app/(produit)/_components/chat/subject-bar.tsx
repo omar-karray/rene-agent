@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,9 @@ import {
 } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
-import { KeyTitle, useRefWords } from "./refs";
+import { KeyTitle, sideways } from "../object-chip";
+import { ObjectHover } from "../object-hover";
+import { useRefFace } from "./refs";
 
 export const focusKey = (threadId: string) => ["assistant-focus", threadId] as const;
 
@@ -60,7 +62,8 @@ export function useSubject(assistant: Assistant): Subject {
 
   const wasRunning = useRef(running);
   useEffect(() => {
-    if (wasRunning.current && !running && threadId) void queryClient.invalidateQueries({ queryKey: focusKey(threadId) });
+    if (wasRunning.current && !running && threadId)
+      void queryClient.invalidateQueries({ queryKey: focusKey(threadId) });
     wasRunning.current = running;
   }, [running, threadId, queryClient]);
 
@@ -82,8 +85,18 @@ export function useSubject(assistant: Assistant): Subject {
   };
 }
 
-/** The subject's words: its key and title, or a module's type word and label. */
-function SubjectFace({ item, title, t }: { item: FocusItem; title: string | null; t: Dictionary }) {
+/** The subject's words: its key, René's mark and title, or a module's type word and label. */
+function SubjectFace({
+  item,
+  title,
+  mark,
+  t,
+}: {
+  item: FocusItem;
+  title: string | null;
+  mark: boolean;
+  t: Dictionary;
+}) {
   const ref = refOf(item);
   if (ref === null) {
     return (
@@ -92,17 +105,30 @@ function SubjectFace({ item, title, t }: { item: FocusItem; title: string | null
       </span>
     );
   }
-  return <KeyTitle value={ref} title={title} />;
+  return <KeyTitle value={ref} title={title} mark={mark} />;
 }
 
 function wordsOf(item: FocusItem, title: string | null): string {
   return [item.ref, title ?? item.label].filter(Boolean).join(" · ");
 }
 
+/** Wraps a chip in its object's card (object-hover.tsx) when it has one; a module has none: its words say it all. */
+function Hover({ value, hint, children }: { value: Ref | null; hint: string; children: ReactElement }) {
+  return value ? (
+    <ObjectHover value={value} hint={hint}>
+      {children}
+    </ObjectHover>
+  ) : (
+    children
+  );
+}
+
 /**
- * « De quoi on parle », above the composer: one solid chip, the subject (its × clears it); one dashed chip « À
+ * « Sujet », above the composer: one solid chip, the subject (its × clears it); one dashed chip « À
  * l'écran », the object open on the page when it is not the subject: a click makes it the subject, its × stops
  * sending it with the next messages until another object is opened (`onDismissScreen`). Nothing when there is neither.
+ * The chips sit on one line that scrolls sideways, so a long title never pushes the composer down. Each chip shows its
+ * object's card on hover and focus (TU.9), in place of the browser's tooltip.
  * Read-only while a turn runs: the API refuses an edit then.
  */
 export function SubjectBar({
@@ -118,8 +144,11 @@ export function SubjectBar({
 }) {
   const { item } = subject;
   const screen: Ref | null = selection && !same(selection, item) ? { type: selection.type, id: selection.id } : null;
-  const subjectTitle = useRefWords(item && refOf(item), item?.label ?? null);
-  const screenTitle = useRefWords(screen);
+  const subjectRef = item && refOf(item);
+  const subjectFace = useRefFace(subjectRef, item?.label ?? null);
+  const subjectTitle = subjectFace.title;
+  const screenFace = useRefFace(screen);
+  const screenTitle = screenFace.title;
   if (!item && !screen) return null;
 
   const subjectWords = item ? wordsOf(item, subjectTitle) : "";
@@ -130,58 +159,64 @@ export function SubjectBar({
       <span className="shrink-0 text-muted-foreground" title={t.chat.subject.hint}>
         {t.chat.subject.label}
       </span>
-      {item && (
-        <span
-          title={subjectWords}
-          className="inline-flex h-6 max-w-64 min-w-0 items-baseline gap-1 rounded-md border border-foreground/25 bg-muted pl-1.5 leading-6 whitespace-nowrap"
-        >
-          <SubjectFace item={item} title={subjectTitle} t={t} />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="shrink-0 self-center text-muted-foreground"
-            disabled={subject.busy}
-            onClick={subject.clear}
-            aria-label={t.chat.subject.clear(subjectWords)}
-            title={t.chat.subject.clear(subjectWords)}
+      <div
+        className="scroll-thin flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden"
+        onWheel={sideways}
+      >
+        {item && (
+          // The card opens on the chip's hover and when its × takes the focus (focus events bubble to the chip).
+          <Hover value={subjectRef} hint={t.chat.subject.hint}>
+            <span className="inline-flex h-6 max-w-64 min-w-0 shrink-0 items-baseline gap-1 rounded-md border border-foreground/25 bg-muted pl-1.5 leading-6 whitespace-nowrap">
+              <SubjectFace item={item} title={subjectTitle} mark={subjectFace.mark} t={t} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="shrink-0 self-center text-muted-foreground"
+                disabled={subject.busy}
+                onClick={subject.clear}
+                aria-label={t.chat.subject.clear(subjectWords)}
+              >
+                <X aria-hidden />
+              </Button>
+            </span>
+          </Hover>
+        )}
+        {screen && (
+          <span
+            className={cn(
+              "inline-flex h-6 max-w-56 min-w-0 shrink-0 items-center rounded-md border border-dashed text-muted-foreground",
+              !onDismissScreen && "pr-1.5",
+            )}
           >
-            <X aria-hidden />
-          </Button>
-        </span>
-      )}
-      {screen && (
-        <span
-          className={cn(
-            "inline-flex h-6 max-w-56 min-w-0 items-center rounded-md border border-dashed text-muted-foreground",
-            !onDismissScreen && "pr-1.5",
-          )}
-        >
-          <button
-            type="button"
-            disabled={subject.busy}
-            onClick={() => subject.choose(screen)}
-            title={t.chat.subject.choose(screenWords)}
-            className="inline-flex h-full min-w-0 items-baseline gap-1 rounded-md pl-1.5 leading-6 whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed"
-          >
-            <span className="shrink-0">{t.chat.subject.screen}</span>
-            <KeyTitle value={screen} title={screenTitle} />
-          </button>
-          {onDismissScreen && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="shrink-0 text-muted-foreground"
-              onClick={onDismissScreen}
-              aria-label={t.chat.subject.dismiss(screenWords)}
-              title={t.chat.subject.dismiss(screenWords)}
-            >
-              <X aria-hidden />
-            </Button>
-          )}
-        </span>
-      )}
+            <Hover value={screen} hint={t.chat.subject.choose(screenWords)}>
+              <button
+                type="button"
+                disabled={subject.busy}
+                onClick={() => subject.choose(screen)}
+                aria-label={t.chat.subject.choose(screenWords)}
+                className="inline-flex h-full min-w-0 items-baseline gap-1 rounded-md pl-1.5 leading-6 whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed"
+              >
+                <span className="shrink-0">{t.chat.subject.screen}</span>
+                <KeyTitle value={screen} title={screenTitle} mark={screenFace.mark} />
+              </button>
+            </Hover>
+            {onDismissScreen && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="shrink-0 text-muted-foreground"
+                onClick={onDismissScreen}
+                aria-label={t.chat.subject.dismiss(screenWords)}
+                title={t.chat.subject.dismiss(screenWords)}
+              >
+                <X aria-hidden />
+              </Button>
+            )}
+          </span>
+        )}
+      </div>
       {subject.failed && (
         <span className="text-bad" role="status" title={subject.failed}>
           {t.chat.subject.failed}

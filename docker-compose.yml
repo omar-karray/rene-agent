@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------------------------
 # One `make up` brings up the whole stack. It grows task by task (docs/PLAN.md D6); services still to
 # come (Prefect/BookStack/flows TS.1) are in infra/compose.sketch.yml for reference.
-# Outside the stack: LM Studio on the Mac mini (LMSTUDIO_URL) and the Mistral API.
+# Outside the stack: the self-hosted model server, LM Studio on the Mac mini today (LOCAL_LLM_URL), and the Mistral API.
 #
 # Traefik is the ONLY HTTP entry point (port 80, bound to 127.0.0.1). Services opt in with labels.
 #   http://copilot.localhost        René UI         (/api/* -> copilot-api, prefix stripped)

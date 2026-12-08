@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Pencil, Undo2, X } from "lucide-react";
 import { useT } from "@/components/locale";
@@ -20,9 +19,10 @@ import {
   type DecisionAction,
   type ProposalView,
 } from "@/lib/changes";
-import { requestPath } from "@/lib/objects";
 import { AiText } from "../ai";
 import { ErrorNote } from "../error-note";
+import { PANEL_TRIGGER } from "../feedback-sheet";
+import { useOpenRef } from "./refs";
 
 /**
  * A change René proposed in the chat (`propose_rename`, ADR-063): the diff, then Appliquer / Modifier / Ignorer. The
@@ -33,6 +33,7 @@ export function ProposalCard({ proposalId }: { proposalId: number }) {
   const t = useT();
   const p = t.changes.proposal;
   const queryClient = useQueryClient();
+  const openRef = useOpenRef();
   const proposal = useProposal(proposalId);
   const [editing, setEditing] = useState(false);
   const decide = useMutation({
@@ -50,20 +51,23 @@ export function ProposalCard({ proposalId }: { proposalId: number }) {
   const view = proposal.data;
   const { target } = view;
   const waiting = view.status === "waiting";
-  const href = target.type === "request" ? requestPath(target.id) : `/analyse/themes/${target.id}`;
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex flex-wrap items-center gap-2 font-semibold">
           {p.title}
-          <Link
-            href={href}
+          {/* The target opens in the side panel, beside René's window (TU.9): the page stays where it is. */}
+          <button
+            type="button"
+            onClick={() => openRef({ type: target.type, id: target.id })}
             aria-label={p.open(target.key)}
-            className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 hover:underline"
+            aria-haspopup="dialog"
+            {...{ [PANEL_TRIGGER]: "" }}
+            className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {p.types[target.type]} {target.key}
-          </Link>
+          </button>
         </h3>
         <Badge variant={waiting ? "secondary" : "outline"}>{p.statuses[view.status]}</Badge>
       </header>

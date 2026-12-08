@@ -26,14 +26,20 @@ import {
 
 /*
  * One model per graph (ADR-062, TC.14): a graph's model chip, violet like every model mark, with a dropdown to choose
- * its provider and model for the next run (the environment default, the Mac mini, or one of Mistral's allowed models;
+ * its provider and model for the next run (the environment default, the self-hosted server, or one of Mistral's allowed models;
  * a provider's « default model » follows its .env), and under it the latest kept eval score of that graph per
  * provider and model, to choose on numbers. A provider that cannot run (Mistral without its key) is shown, disabled,
  * with the API's reason. Read-only numbers: the evals compute them, this only reads. The same chip sits on Runs →
  * Graphs, in the runner and on Settings → Models: one API, so they always agree.
  */
 
-export const PROVIDER_LABEL: Record<ModelProvider, string> = { local: "Mac mini", mistral: "Mistral" };
+/** A provider's name until the API says where it runs (an API older than TC.21). */
+const FALLBACK_LABEL: Record<ModelProvider, string> = { local: "Self-hosted", mistral: "Mistral" };
+
+/** Where a provider runs, as the API names it (« Mac mini »: `LOCAL_LLM_LABEL`, TC.21), never written here. */
+export function providerLabel(view: ModelsView, provider: ModelProvider): string {
+  return view.providers.find((p) => p.provider === provider)?.label || FALLBACK_LABEL[provider];
+}
 const DEFAULT = "default"; // the dropdown's value for « no choice here: the environment default »
 
 /** `GET /console/models`, shared by the graph cards, the runner and Settings → Models (one cache entry). */
@@ -79,7 +85,7 @@ export function ScoreLines({ graph, view }: { graph: GraphModel; view: ModelsVie
             const named = p.models.length > 1 || scores.length > 1;
             return (
               <span key={p.provider} className="inline-flex flex-wrap gap-x-1.5">
-                · {PROVIDER_LABEL[p.provider]}
+                · {p.label || FALLBACK_LABEL[p.provider]}
                 {scores.length === 0
                   ? " not measured"
                   : scores.map((s) => (
@@ -108,7 +114,7 @@ function ProviderItems({ provider }: { provider: ProviderChoice }) {
   return (
     <>
       <DropdownMenuLabel className="pb-0 text-xs text-muted-foreground">
-        {PROVIDER_LABEL[provider.provider]}
+        {provider.label || FALLBACK_LABEL[provider.provider]}
         {provider.refusal && <span className="block font-normal">{provider.refusal}</span>}
       </DropdownMenuLabel>
       {models.map((model) => {
@@ -137,7 +143,9 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["console", "models"] }),
   });
   const model = graphModel(graph, view);
-  const label = view.replay ? "replay" : `${PROVIDER_LABEL[graph.provider]} · ${shortModel(model) || "not configured"}`;
+  const label = view.replay
+    ? "replay"
+    : `${providerLabel(view, graph.provider)} · ${shortModel(model) || "not configured"}`;
   const defaultModel = view.providers.find((p) => p.provider === graph.provider)?.model;
   // A row naming its provider's default model reads as « default model »: the same choice.
   const chosen = graph.model === defaultModel ? null : graph.model;
@@ -168,7 +176,7 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
             >
               <DropdownMenuRadioItem value={DEFAULT}>
                 <span className="flex flex-col gap-0.5">
-                  <span>Environment default ({PROVIDER_LABEL[view.default]})</span>
+                  <span>Environment default ({providerLabel(view, view.default)})</span>
                   <span className="text-[11px] text-muted-foreground">LLM_PROVIDER in .env</span>
                 </span>
               </DropdownMenuRadioItem>

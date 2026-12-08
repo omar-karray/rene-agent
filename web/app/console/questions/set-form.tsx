@@ -10,11 +10,12 @@ import { Textarea } from "@/components/ui/textarea";
 import type { RunSummary, StepState } from "@/lib/run-trace";
 import { GEN_ACTION, GenLabel, GenModelChip } from "../_components/generated";
 import { clamp, Field } from "../generate/generate-form";
-import type { Job, Layer, Options, SetSettings } from "./api";
-import { dealCounts, LayerSliders, SubjectPicker, ToolFilter } from "./set-aim";
+import type { Category, Job, Layer, Options, SetSettings } from "./api";
+import { CategoryFilter, dealCounts, LayerSliders, needsFollowUps, servedLayers, SubjectPicker, ToolFilter, withinServed } from "./set-aim";
 
 /*
- * The form (lane F: the set aimed three ways that intersect, layers as sliders, tools, subjects; then the follow-ups,
+ * The form (lane F, TC.26: the set aimed four ways that intersect, golden categories as chips, layers as sliders with
+ * « Auto » and « None » presets, tools, subjects; then the follow-ups,
  * the PO's instruction and the seed) and the live progress of the set (the graph's five steps, the last but one its
  * title, polled from `GET /console/question-sets/job`). The sliders are counts: the form sends them with their total as
  * `size`, so the API deals them exactly. One set at a time: the API refuses a second with 409. It sits in the
@@ -79,17 +80,28 @@ export function SetForm({
   const total = size + s.follow_ups;
   const running = starting || job?.running === true || options.running;
   const length = s.instruction?.length ?? 0;
+  const served = servedLayers(options.categories, s.categories);
+  const conversation = needsFollowUps(options.categories, s.categories);
+  // Picking categories holds the layers none of them serves at 0; conversation raises follow-ups from 0 to 1, since
+  // its questions are follow-ups (the API refuses it with none).
+  const pickCategories = (categories: Category[] | null) => {
+    setCounts((old) => withinServed(old, servedLayers(options.categories, categories)));
+    const raise = needsFollowUps(options.categories, categories) && s.follow_ups === 0;
+    set({ categories, ...(raise ? { follow_ups: 1 } : {}) });
+  };
   const blocked = !options.available
     ? "No Mistral key and the active provider is replay: switch to a model in Réglages."
     : size < options.min_size
       ? "Move at least one layer above 0."
-      : total > options.max_size
-        ? `At most ${options.max_size} questions, follow-ups included.`
-        : length > options.max_instruction
-          ? `The instruction is longer than ${options.max_instruction} characters.`
-          : running
-            ? "A set is being written."
-            : null;
+      : conversation && s.follow_ups === 0
+        ? "Conversation asks follow-ups: move the follow-ups slider above 0."
+        : total > options.max_size
+          ? `At most ${options.max_size} questions, follow-ups included.`
+          : length > options.max_instruction
+            ? `The instruction is longer than ${options.max_instruction} characters.`
+            : running
+              ? "A set is being written."
+              : null;
 
   return (
     <section className="rounded-xl border bg-background" aria-label="New question set">
@@ -109,12 +121,15 @@ export function SetForm({
         className="grid gap-x-6 gap-y-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!blocked) onStart({ ...s, size, layers: counts });
+          if (!blocked) onStart({ ...s, size, layers: withinServed(counts, served) });
         }}
       >
         <div className="space-y-4">
+          <CategoryFilter categories={options.categories} value={s.categories ?? null} onChange={pickCategories} />
           <LayerSliders
             layers={options.layer_info}
+            served={served}
+            sameObjectFollowUps={served === null || conversation}
             counts={counts}
             followUps={s.follow_ups}
             maxFollowUps={options.max_follow_ups}

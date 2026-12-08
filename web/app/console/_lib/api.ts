@@ -1,5 +1,5 @@
 /** Typed client for the console endpoints of copilot-api (same origin: Traefik routes /api to the API). */
-import { ApiError, jsonBody, request } from "@/lib/api";
+import { jsonBody, request } from "@/lib/api";
 
 export type Status = "ok" | "degraded" | "down" | "planned";
 export type Layer = "edge" | "apps" | "data" | "integrations" | "ai";
@@ -17,55 +17,6 @@ export type Component = {
 };
 
 export type Overview = { components: Component[]; active_llm: string; counts: Record<Status, number> };
-
-export type TaskStatus = "open" | "in_progress" | "done";
-export type Task = { id: string; status: TaskStatus; horizon: string | null; text: string };
-export type Counts = { done: number; in_progress: number; open: number; total: number };
-export type Phase = { id: string; title: string; tasks: Task[]; counts: Counts };
-export type TaskBoard = { phases: Phase[]; counts: Counts; next: Task[] };
-
-export type JournalEntry = {
-  date: string;
-  task: string;
-  who: string;
-  done: string;
-  verified: string;
-  dead_ends: string;
-};
-
-export type DocName = "plan" | "architecture" | "decisions" | "dataset" | "plane" | "demo" | "evals";
-export type Doc = { name: DocName; path: string; markdown: string };
-
-export type Decision = "ok" | "fix" | "reject";
-export type Review = { decision: Decision; note: string; at: string };
-export type Author = { name: string; email: string; role: string; persona: string | null; internal: boolean };
-export type Item = {
-  id: string;
-  channel: "email" | "intake" | "comment" | "inapp";
-  theme: string;
-  theme_label: string;
-  signal: number | null;
-  kind: string;
-  expected_outcome: string;
-  flags: string[];
-  account_id: string;
-  account_name: string;
-  industry: string;
-  segment: string;
-  plan: string;
-  author: Author;
-  days_ago: number;
-  sentiment: number;
-  urgency: number;
-  words: [number, number];
-  facts: string[];
-  comment_on_title: string | null;
-  subject: string | null;
-  body: string;
-  review: Review | null;
-};
-export type Progress = { total: number; reviewed: number; ok: number; fix: number; reject: number };
-export type Dataset = { items: Item[]; progress: Progress };
 
 export type GraphEdge = { source: string; target: string; conditional: boolean };
 export type GraphView = { name: string; summary: string; nodes: string[]; edges: GraphEdge[]; mermaid: string };
@@ -156,65 +107,6 @@ export function runHref(run: number, node?: string): string {
 /** Where the Prompts page opens a prompt: `/console/prompts?name=read_feedback`. */
 export function promptHref(name: string): string {
   return `/console/prompts?name=${encodeURIComponent(name)}`;
-}
-
-export type ChatTurn = { role: "user" | "assistant"; content: string };
-export type PlaygroundDone = {
-  provider: string;
-  model: string;
-  first_token_ms: number | null;
-  seconds: number;
-  chars: number;
-};
-export type PlaygroundEvent =
-  | { event: "token"; data: { text: string } }
-  | { event: "done"; data: PlaygroundDone }
-  | { event: "error"; data: { detail: string } };
-
-/** Splits a server-sent-events buffer into complete events and the unfinished rest. */
-export function parseEvents(buffer: string): { events: PlaygroundEvent[]; rest: string } {
-  const blocks = buffer.split("\n\n");
-  const rest = blocks.pop() ?? "";
-  const events = blocks.flatMap((block) => {
-    const name = /^event: (.+)$/m.exec(block)?.[1];
-    const data = /^data: (.+)$/m.exec(block)?.[1];
-    return name && data ? [{ event: name, data: JSON.parse(data) } as PlaygroundEvent] : [];
-  });
-  return { events, rest };
-}
-
-/**
- * POST /llm/playground and hand each event to `onEvent` as it arrives. A refusal before streaming (409: replay or a
- * locked cloud model; 422: invalid turns) throws like `request()` does.
- */
-export async function streamPlayground(
-  body: { system: string; messages: ChatTurn[] },
-  onEvent: (event: PlaygroundEvent) => void,
-  signal: AbortSignal,
-): Promise<void> {
-  const response = await fetch("/api/llm/playground", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (!response.ok || !response.body) {
-    const detail: unknown = await response.json().catch(() => undefined);
-    const message =
-      typeof detail === "object" && detail !== null && "detail" in detail && typeof detail.detail === "string"
-        ? detail.detail
-        : `HTTP ${response.status}`;
-    throw new ApiError(response.status, message);
-  }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return;
-    const parsed = parseEvents(buffer + value);
-    buffer = parsed.rest;
-    parsed.events.forEach(onEvent);
-  }
 }
 
 export type IngestChannel = "email" | "intake" | "comment" | "inapp";
@@ -404,13 +296,69 @@ export type GraphModel = {
 };
 export type ProviderChoice = {
   provider: ModelProvider;
+  /** Where it runs, as the console names it (« Mac mini »: `LOCAL_LLM_LABEL`, TC.21); absent from an older API. */
+  label?: string;
   /** The default model ("" when unset). */
   model: string;
-  /** The models that may be chosen (`MISTRAL_MODELS`; the Mac mini: its one). */
+  /** The models that may be chosen (`MISTRAL_MODELS`; the self-hosted server: its one). */
   models: string[];
   refusal: string | null;
 };
 export type ModelsView = { default: ModelProvider; replay: boolean; providers: ProviderChoice[]; graphs: GraphModel[] };
+
+/** Settings → Providers (TC.21, ADR-078): what configures each provider, read-only. Never a value of a key. */
+export type KeyState = {
+  /** The canonical `.env` name. */
+  name: string;
+  set: boolean;
+  /** A key or token: shown as « set » at most. */
+  secret: boolean;
+  /** The legacy name that sets it (`LMSTUDIO_URL`); null: its own name, or unset. */
+  via: string | null;
+};
+export type HealthStatus = "ok" | "unreachable" | "misconfigured" | "model_missing";
+export type ProviderView = {
+  id: ModelProvider;
+  label: string;
+  kind: "self-hosted" | "cloud";
+  keys: KeyState[];
+  /** Without credentials, query or fragment; null when unset. */
+  base_url: string | null;
+  model: string;
+  models: string[];
+  configured: boolean;
+  /** Its calls are pseudonymised on the way out (every cloud call, rule 12). */
+  masked: boolean;
+  concurrency: number;
+  refusal: string | null;
+};
+export type EmbeddingsView = {
+  backend: "server" | "local";
+  model: string;
+  /** Whose server answers: its own (`EMBEDDINGS_URL`) or the self-hosted LLM's; null in process. */
+  server: "own" | "local" | null;
+  base_url: string | null;
+  keys: KeyState[];
+};
+export type ProvidersView = { providers: ProviderView[]; embeddings: EmbeddingsView; apply: string };
+export type ProviderCheck = {
+  id: ModelProvider;
+  status: HealthStatus;
+  latency_ms: number | null;
+  detail: string;
+  /** Every model id the server lists, sorted. */
+  served: string[];
+  models: { model: string; default: boolean; served: boolean }[];
+  /** `local` with the server backend only. */
+  embeddings: {
+    model: string;
+    server: "own" | "local";
+    status: HealthStatus;
+    latency_ms: number | null;
+    detail: string;
+    served: boolean;
+  } | null;
+};
 
 /** What happened, and who did it (René v2 P4, ADR-064): one event of `activity_event`, as the console lists it. */
 export type ActivityActor = "po" | "rene" | "pipeline" | "system";
@@ -457,13 +405,13 @@ export const api = {
   /** The demo fallback over every graph and the chat; a run already started keeps its model. */
   setReplay: (on: boolean) => request<{ replay: boolean; active: string }>("/llm/replay", jsonBody("PUT", { on })),
   models: () => request<ModelsView>("/console/models"),
+  providers: () => request<ProvidersView>("/console/providers"),
+  /** `GET {base}/models` on that provider, no customer text: a read of the provider, nothing recorded. */
+  checkProvider: (id: ModelProvider) =>
+    request<ProviderCheck>(`/console/providers/${encodeURIComponent(id)}/check`, { method: "POST" }),
   /** `null`: back to the environment default. Applies to the graph's next run; 409 with the reason when refused. */
   setModel: (graph: string, choice: ModelChoice | null) =>
     request<GraphModel>(`/console/models/${encodeURIComponent(graph)}`, jsonBody("PUT", choice ?? { provider: null })),
-  tasks: () => request<TaskBoard>("/console/tasks"),
-  journal: () => request<JournalEntry[]>("/console/journal"),
-  doc: (name: DocName) => request<Doc>(`/console/docs/${name}`),
-  dataset: () => request<Dataset>("/console/dataset"),
   graphs: () => request<GraphView[]>("/console/graphs"),
   runs: (limit = 30) => request<RunView[]>(`/console/runs?limit=${limit}`),
   data: () => request<DataView>("/console/data"),
@@ -495,10 +443,4 @@ export const api = {
   checks: () => request<Record<CheckName, CheckReport | null>>("/console/checks"),
   runCheck: (name: CheckName) => request<CheckReport>(`/console/checks/${name}`, { method: "POST" }),
   comparison: () => request<GraphComparison[]>("/console/runs/comparison"),
-  review: (id: string, decision: Decision | null, note: string) =>
-    request<{ review: Review | null; progress: Progress }>(`/console/dataset/${id}/review`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ decision, note }),
-    }),
 };

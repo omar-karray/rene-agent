@@ -222,7 +222,11 @@ export const fr = {
     createdNoRef: (story: number) => `Au backlog via la story ${formatKey("story", story)}`,
     newNeed: "Pas encore au backlog",
     bug: "Bug : part en triage",
-    quotes: "Ce que disent les clients",
+    quotes: "Les plus représentatifs",
+    quotesHint: (n: number) =>
+      n === 1
+        ? "Le retour le plus proche du centre du thème, hors retours signalés, avec sa citation clé : celui qui le résume le mieux."
+        : `Les ${n} retours les plus proches du centre du thème, hors retours signalés, chacun avec sa citation clé : ceux qui le résument le mieux.`,
     weeks: (counts: number[]) =>
       `Retours par semaine sur les 8 dernières semaines, de la plus ancienne à la plus récente : ${counts.join(", ")}`,
     weeksCaption: "8 sem.",
@@ -236,6 +240,7 @@ export const fr = {
     volume: (n: number, accounts: number) => `${n} ${n > 1 ? "retours" : "retour"} de ${plural(accounts, "compte", "comptes")}`,
     flaggedCount: (n: number) => plural(n, "retour signalé", "retours signalés"),
     seeAll: (n: number) => (n === 1 ? "Voir le retour" : `Voir les ${n} retours`),
+    moreProblems: (n: number) => (n === 1 ? "+ 1 autre problème" : `+ ${n} autres problèmes`),
     allFeedback: (n: number) => `Tous les retours (${n}), du plus récent au plus ancien`,
   },
   /* Analyse (TU.7): « what did the assistant understand? ». */
@@ -276,7 +281,8 @@ export const fr = {
     inBacklog: (ref: string) => `Au backlog : ${ref}`,
     stories: (n: number) => plural(n, "story", "stories"),
     rankPrefix: "n°",
-    rankTitle: "Son rang dans le classement, sans lentille : ouvrir dans Priorisation",
+    rankTitle: "Son rang dans le classement, sans lentille : voir pourquoi, dans le panneau",
+    rankLabel: (rank: number, title: string) => `Rang n° ${rank} : pourquoi « ${title} » est à ce rang`,
     notRanked: "Pas encore classée",
     bugNotRanked: "Un bug n'est jamais classé : il est trié par gravité, dans Priorisation › Bugs",
     empty: "Aucune demande pour l'instant : les retours n'ont pas encore été analysés.",
@@ -794,7 +800,8 @@ export const fr = {
           name: (provider: string) => `Par défaut · ${provider}`,
           text: "Le modèle choisi dans la console pour la conversation.",
         },
-        local: { name: "Mac mini · auto-hébergé", text: "Sur notre serveur : aucune donnée ne sort." },
+        /** `host`: where it runs, the API's label (« Mac mini », `LOCAL_LLM_LABEL`), else `ai.hosts.local`. */
+        local: { name: (host: string) => `${host} · auto-hébergé`, text: "Sur notre serveur : aucune donnée ne sort." },
         mistral: {
           name: "Mistral (cloud)",
           text: "API Mistral : les données personnelles sont masquées avant l'envoi, puis rétablies.",
@@ -878,7 +885,7 @@ export const fr = {
       storage: "Stockage",
       mailpit: "Messagerie (Mailpit)",
       plane: "Backlog (Plane)",
-      llm_local: "Modèle local (LM Studio)",
+      llm_local: "Modèle auto-hébergé",
       llm_mistral: "Modèle cloud (Mistral)",
       llm_replay: "Rejeu des réponses",
     },
@@ -898,6 +905,7 @@ export const fr = {
   ai: {
     label: BRAND.name,
     written: `Écrit par ${BRAND.name}`,
+    rewriting: `${BRAND.name} réécrit ce texte…`,
     details: (model: string | null) => `Écrit par ${BRAND.name}${model ? ` (${model})` : ""} : voir le détail`,
     title: "Écrit par le modèle",
     provider: "Fournisseur",
@@ -913,8 +921,8 @@ export const fr = {
     po: "fixé par la PO",
     legend: "En violet, ce que le modèle a jugé ou écrit. Le reste est calculé par le code.",
     draft: "Brouillon écrit par le modèle : relisez-le et corrigez-le avant de valider.",
-    providers: { local: "Local (LM Studio)", mistral: "Mistral (cloud)", replay: "Rejeu" } as Record<string, string>,
-    /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». */
+    providers: { local: "Serveur auto-hébergé", mistral: "Mistral (cloud)", replay: "Rejeu" } as Record<string, string>,
+    /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },
     /** Short readable names of model families (TC.14), by `modelFamily`; an unknown family shows as is. */
     modelNames: { "mistral-medium": "medium", "mistral-small": "small", "mistral-large": "large" } as Record<
@@ -1002,7 +1010,7 @@ export const fr = {
      * chosen by the PO only, and the object open on screen as a hint they may make the subject or stop sending.
      */
     subject: {
-      label: "De quoi on parle",
+      label: "Sujet",
       hint: `L'objet dont vous parlez à ${BRAND.name}. Il change quand vous écrivez une clé (ou la citez avec @), quand vous choisissez l'objet à l'écran, ou quand vous le retirez : ${BRAND.name} ne le change jamais seul.`,
       clear: (label: string) => `Ne plus parler de « ${label} »`,
       screen: "À l'écran",
@@ -1092,6 +1100,31 @@ export const fr = {
     toolArgs: "Paramètres",
     toolFound: "Trouvé",
     toolNothing: "Aucun élément.",
+    /**
+     * The filters a count or a list ran with (lane E3b, ADR-076), shown in the tool row even folded: a period
+     * carried over from the question before is seen. Names by the API's canonical filter names.
+     */
+    toolFilters: {
+      label: "Filtres",
+      none: "aucun filtre",
+      days: (n: number) => plural(n, "dernier jour", "derniers jours"),
+      subject: (word: string) => `mot « ${word} »`,
+      /** `by_rene` (lane E5): the backlog items the assistant pushed, or the others. */
+      byRene: `poussés par ${BRAND.name}`,
+      notByRene: `pas poussés par ${BRAND.name}`,
+      pair: (name: string, value: string) => `${name} : ${value}`,
+      names: {
+        channel: "canal",
+        kind: "type",
+        segment: "segment",
+        theme: "thème",
+        account: "compte",
+        status: "état",
+        request: "demande",
+        resolution: "verdict de la doc",
+        group_by: "réparti par",
+      } as Record<string, string>,
+    },
     /** The chip of a read the code made before the model, for an object the PO named (ADR-054). */
     foundByRene: `trouvé par ${BRAND.name}`,
     foundByReneHint: `Tu as nommé cet objet : ${BRAND.name} l'a lu avant de réfléchir, le modèle part de cette fiche.`,
@@ -1102,8 +1135,8 @@ export const fr = {
     refTitles: {
       feedback: (id: number) => `Ouvrir le retour ${formatKey("feedback", id)}`,
       request: (id: number) => `Ouvrir la demande ${formatKey("request", id)} : ce que le classement range`,
-      theme: (id: number) => `Voir les retours du thème ${formatKey("theme", id)}`,
-      story: (id: number) => `Ouvrir la story ${formatKey("story", id)} dans l'éditeur`,
+      theme: (id: number) => `Ouvrir le thème ${formatKey("theme", id)}`,
+      story: (id: number) => `Ouvrir la story ${formatKey("story", id)}`,
       backlog: (id: number) => `Ouvrir ${formatKey("backlog", id)} dans Plane`,
       account: (id: number) => `Compte client ${formatKey("account", id)} (pas encore de page à lui)`,
       run: (id: number) => `Ouvrir le traitement ${formatKey("run", id)} dans la console (nouvel onglet)`,
@@ -1144,6 +1177,7 @@ export const fr = {
     stopped: "Réponse interrompue.",
     retry: "Réessayer",
     failed: "La réponse a échoué.",
+    technicalDetail: "Détail technique",
     starters: {
       title: "Pour commencer",
       pages: {
@@ -1211,6 +1245,7 @@ export const fr = {
       close: "Fermer le panneau",
       openTheme: (label: string) => `Ouvrir le thème « ${label} »`,
       openRequest: (title: string) => `Ouvrir la demande « ${title} »`,
+      evidence: (key: string) => `Preuves de ${key}`,
     },
     story: {
       waiting: "En attente de votre validation, dans Stories.",
@@ -1275,7 +1310,7 @@ export const fr = {
       tag: "Thème",
       title: "Thème",
       notFound: "Ce thème est introuvable : il a peut-être été remplacé lors d'une nouvelle analyse.",
-      problem: "Problème utilisateur",
+      problem: (n: number): string => (n > 1 ? "Problèmes utilisateur" : "Problème utilisateur"),
       facts: "En chiffres",
       request: (n: number): string => (n > 1 ? "Ses demandes" : "Sa demande"),
       flagged: "Retours signalés",

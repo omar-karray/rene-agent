@@ -13,7 +13,7 @@ import { useChatSelection } from "../../../_components/chat/chat-context";
 import { ErrorNote } from "../../../_components/error-note";
 import { FeedbackList, QuoteList } from "../../../_components/feedback-sheet";
 import { SectionLabel } from "../../../_components/text";
-import { Flagged, ThemeRequest } from "../../../_components/theme-detail";
+import { Flagged, ThemeRequest, UserProblems } from "../../../_components/theme-detail";
 import { Sparkline } from "../../sparkline";
 import { ThemeBadges, ThemeCounts, triageOf } from "../../theme-list";
 
@@ -37,7 +37,9 @@ export function ThemeScreen({ id }: { id: string }) {
   useChatSelection("theme", themeId); // René's context: « this theme »
 
   if (themeId === null) {
-    return <ErrorNote error={new ApiError(404, `not a theme id: ${id}`)} byStatus={{ 404: t.objects.theme.notFound }} />;
+    return (
+      <ErrorNote error={new ApiError(404, `not a theme id: ${id}`)} byStatus={{ 404: t.objects.theme.notFound }} />
+    );
   }
   if (query.isPending) {
     return (
@@ -77,15 +79,17 @@ export function ThemeScreen({ id }: { id: string }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <section aria-labelledby="theme-problem" className="flex flex-col gap-2">
-            <SectionLabel id="theme-problem">{t.objects.theme.problem}</SectionLabel>
-            <AiBlock>
-              <p className="leading-relaxed">{theme.user_problem}</p>
-            </AiBlock>
+            <SectionLabel id="theme-problem">{t.objects.theme.problem(theme.user_problems.length)}</SectionLabel>
+            <UserProblems problems={theme.user_problems} />
           </section>
           <section aria-labelledby="theme-facts" className="flex flex-col gap-3 rounded-xl border bg-background p-5">
             <div className="flex items-start justify-between gap-3">
               <SectionLabel id="theme-facts">{t.objects.theme.facts}</SectionLabel>
-              <Sparkline weeks={theme.trend.weeks} spike={theme.trend.spike} label={t.themes.weeks(theme.trend.weeks)} />
+              <Sparkline
+                weeks={theme.trend.weeks}
+                spike={theme.trend.spike}
+                label={t.themes.weeks(theme.trend.weeks)}
+              />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <ThemeBadges theme={theme} bug={bug} t={t} />

@@ -4,10 +4,11 @@ import { shortModel } from "@/lib/health";
 import { cn } from "@/lib/utils";
 
 /*
- * The generators' amber in the console (TC.13). The dataset and question generators are dev tools outside René: what
- * they write (fictional feedback, questions for René's eval) and the model that wrote it carry `--gen`, so it is never
- * read as René's own work, which keeps his violet (`ai.tsx`). The same shapes as `ai.tsx`, another ink: a few class
- * lists, not logic. Amber is an accent here (a mark, a rule, the primary action), never a fill of the page.
+ * The Playground's amber in the console (TC.13, TC.25). The dataset generator and the assistant workbench are dev
+ * tools outside René: what they write (fictional feedback, questions for René's eval) and the model that wrote it
+ * carry `--gen`, so it is never read as René's own work, which keeps his violet (`ai.tsx`). The same shapes as
+ * `ai.tsx`, another ink: a few class lists, not logic. Amber is an accent here (a mark, a rule, the primary action),
+ * never a fill of the page.
  */
 
 /** The generators' primary action (Generate, Load accepted, Write the set): the one amber button of a section. */
@@ -18,15 +19,26 @@ export function GeneratorMark({ className }: { className?: string }) {
   return <FlaskConical className={cn("size-3.5 text-gen", className)} aria-hidden />;
 }
 
-/** A generator page's title: its name, the amber mark and the « dev tool · outside René » tag, then one paragraph. */
-export function GeneratorHeader({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * A Playground page's title: its name, the amber mark and its tag, then one paragraph. The tag says where the tool
+ * stands: « dev tool · outside René » (the dataset generator), « dev tool · benches René » (the assistant workbench).
+ */
+export function GeneratorHeader({
+  title,
+  tag = "dev tool · outside René",
+  children,
+}: {
+  title: string;
+  tag?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="space-y-1">
       <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
         <GeneratorMark className="size-4" />
         {title}
         <span className="rounded border border-dashed border-gen/50 px-1.5 py-0.5 font-mono text-[10px] font-normal text-gen">
-          dev tool · outside René
+          {tag}
         </span>
       </h1>
       <p className="max-w-3xl text-sm text-muted-foreground">{children}</p>

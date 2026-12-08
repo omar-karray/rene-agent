@@ -1,12 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api as productApi } from "@/lib/api";
 import { formatKey } from "@/lib/keys";
 import type { LlmHealth, ProviderHealth } from "@/lib/health";
 import { api, type GraphModel, type ModelsView, type RunView } from "../../_lib/api";
-import { graphModel, ModelPicker, PROVIDER_LABEL, useModels } from "../../_components/model-picker";
+import { graphModel, ModelPicker, providerLabel, useModels } from "../../_components/model-picker";
 import { ReplaySwitch } from "../../_components/replay-switch";
 import { QueryError, StatusDot } from "../../_components/status";
 
@@ -44,7 +45,8 @@ export function ModelsSettings() {
         <h1 className="text-xl font-semibold tracking-tight">Models</h1>
         <p className="text-sm text-muted-foreground">
           Which model each graph calls. A change applies to the graph&apos;s next run; a run in progress keeps its model.
-          Embeddings are not chosen here: they stay on the self-hosted server or in process.
+          Embeddings are not chosen here: they stay on the self-hosted server or in process. Where each provider runs,
+          its keys and a connection test: <Link href="/console/settings/providers" className="underline underline-offset-2">Providers</Link>.
         </p>
       </div>
       {models.error && <QueryError error={models.error} />}
@@ -80,7 +82,7 @@ function Providers({ view, health }: { view: ModelsView; health: LlmHealth | und
           {view.replay ? "Every graph answers from recordings." : "Live: each graph calls the model chosen below."}
         </p>
         <p className="text-xs text-muted-foreground">
-          Environment default: <span className="text-foreground">{PROVIDER_LABEL[view.default]}</span>
+          Environment default: <span className="text-foreground">{providerLabel(view, view.default)}</span>
           {defaultModel && <span className="font-mono"> · {defaultModel}</span>} (LLM_PROVIDER)
         </p>
       </div>
@@ -90,7 +92,7 @@ function Providers({ view, health }: { view: ModelsView; health: LlmHealth | und
           return (
             <li key={p.provider} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               {h && <StatusDot status={p.refusal ? "degraded" : PROVIDER_STATUS[h.status]} className="size-2" />}
-              <span className="font-medium">{PROVIDER_LABEL[p.provider]}</span>
+              <span className="font-medium">{providerLabel(view, p.provider)}</span>
               <span className="font-mono text-xs text-muted-foreground">{p.models.join(", ") || "no model"}</span>
               {h && (
                 <span className="text-xs text-muted-foreground">
@@ -122,7 +124,8 @@ function GraphRow({ graph, view, last }: { graph: GraphModel; view: ModelsView; 
         <ModelPicker graph={graph} view={view} />
         {graph.source === "default" && (
           <p className="text-[11px] text-muted-foreground">
-            default (env: {PROVIDER_LABEL[view.default]} · <span className="font-mono">{graphModel(graph, view)}</span>)
+            default (env: {providerLabel(view, view.default)} ·{" "}
+            <span className="font-mono">{graphModel(graph, view)}</span>)
           </p>
         )}
         {last && (

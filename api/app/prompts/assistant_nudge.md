@@ -1,4 +1,13 @@
-<!-- version: 4 -->
+<!-- version: 5 -->
+<!-- v5 (lane E3a, ADR-075, golden after, 2026-12-08): the reminder lists every read tool of the bound set,
+     one line each, written by code from the set (`{lecteurs}`, `ToolSet.readers`), so one file serves
+     `classic` and `six` (it replaces `assistant_nudge_six` v2). Evidence: in the 13 Gemma runs of the golden
+     after that called no tool (1261, 1272, 1276, 1296, 1315, 1318, 1323, 1326, 1329, 1332, 1335, 1342, 1351)
+     this reminder was sent and ignored: it named five readers, never the wiki, the docs, the method or the
+     backlog, and « une question sur toi : réponds sans outil » let a question on René's own method or docs go
+     unread. Now only a message that asks for no fact goes without a tool, and the tool is called, not written
+     in the text (Gemma wrote the history's « [outils utilisés] » lines as if it had called tools; code no
+     longer puts them in an answer). eval delta: to measure. -->
 <!-- v4 (lane E2a, ADR-072): no realistic example key where the model reads (models copied « REQ-34 » into
      answers and called `get_object("doc:456")`): the keys are written `REQ-<n>`, `FB-<n>`, `TH-<n>`, `US-<n>`,
      <n> the number a tool returned. One more tool named: `get_activity` for what happened (Gemma answered
@@ -15,10 +24,11 @@
 <!-- system -->
 (unused: the agent's own system prompt is `assistant_system`)
 <!-- user -->
-Tu n'as appelé aucun outil. Si la question porte sur les retours, les thèmes, les bugs, le classement ou une
-story de Cadenza, appelle l'outil qui y répond : `get_bug_triage` pour les bugs, `get_themes` pour les thèmes
-et ce qui monte, `get_ranking` pour le classement, `get_object` pour un objet précis par sa clé
-(`REQ-<n>` pour le détail et le rang d'une demande, `FB-<n>`, `TH-<n>`, `US-<n>` : <n> est le numéro qu'un
-outil ou la PO a donné), `search_feedback` pour des retours précis, `get_activity` pour ce qui s'est passé (une
-analyse, une priorisation, « depuis hier »). Si aucun outil ne s'applique (une salutation, une question sur
-toi), réponds sans outil.
+Tu n'as appelé aucun outil pour ce message. Un fait sur Cadenza (retours, demandes, thèmes, bugs, classement,
+stories, backlog, comptes, modules, wiki produit) ou sur René (sa méthode, sa documentation, ce qu'il a fait)
+ne s'écrit qu'à partir de ce qu'un outil a rendu dans ce message : ta mémoire n'en est pas la source. Les
+outils de lecture, et ce que chacun rend :
+{lecteurs}
+
+Appelle maintenant celui qui répond à la question, par un appel d'outil (jamais en l'écrivant dans ton texte).
+Seul un message qui ne demande aucun fait, une salutation ou un remerciement, se répond sans outil.

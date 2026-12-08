@@ -7,12 +7,15 @@ import { ObjectKey } from "@/components/object-key";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { parseKey } from "@/lib/keys";
 import { cn } from "@/lib/utils";
-import type { GroupOption, Layer, LayerOption, ToolGroup, ToolOption } from "./api";
+import type { Category, CategoryOption, GroupOption, Layer, LayerOption, ToolGroup, ToolOption } from "./api";
 
 /*
- * The three ways the generator card aims a set (lane F); they intersect.
+ * The ways the generator card aims a set (lane F, TC.26); they intersect.
+ * - Categories: the golden sets' ten areas as chips (« All » by default); picked, only their questions are dealt, and a
+ *   layer none of them serves is held at 0 (its slider disabled, said on it).
  * - Layers: one slider per layer of the eval, with what its questions test; « Auto » presets set them to the eval's own
- *   mix (shown on the buttons), moving a slider is custom. Follow-ups, conversation only, have their own slider.
+ *   mix over the layers served (shown on the buttons), « None » sets every slider to 0 so the PO raises only the layers
+ *   wanted; moving a slider is custom. Follow-ups, conversation only, have their own slider.
  * - Tools: René's tools as his live sets bind them (`GET …/options`), grouped by what they do; none ticked is every
  *   tool but the opt-in ones (draft_story starts a real draft).
  * - Subjects: objects picked with the chat's own `@` picker (`GET /assistant/refs`); the questions are about them.
@@ -37,12 +40,47 @@ export function dealCounts(auto: Record<Layer, number>, n: number): Record<Layer
 
 const sameCounts = (a: Record<Layer, number>, b: Record<Layer, number>) => (Object.keys(b) as Layer[]).every((k) => (a[k] ?? 0) === b[k]);
 
+/** Every layer at 0: the « None » preset. */
+export const noCounts = (layers: LayerOption[]) => Object.fromEntries(layers.map((l) => [l.id, 0])) as Record<Layer, number>;
+
+/** The layers the picked categories' questions are dealt in; null: no category picked, every layer. */
+export function servedLayers(categories: CategoryOption[], picked: Category[] | null | undefined): Set<Layer> | null {
+  if (!picked) return null;
+  return new Set(categories.filter((c) => picked.includes(c.id)).flatMap((c) => c.layers));
+}
+
+/** The counts with every layer the categories do not serve set to 0 (the API refuses them above 0). */
+export function withinServed(counts: Record<Layer, number>, served: Set<Layer> | null): Record<Layer, number> {
+  if (served === null) return counts;
+  return Object.fromEntries((Object.entries(counts) as [Layer, number][]).map(([k, n]) => [k, served.has(k) ? n : 0])) as Record<Layer, number>;
+}
+
+/** A picked category whose questions are follow-ups (conversation): the set then needs follow-ups above 0. */
+export const needsFollowUps = (categories: CategoryOption[], picked: Category[] | null | undefined) =>
+  !!picked && categories.some((c) => c.follow_ups && picked.includes(c.id));
+
 const SECTION = "min-w-0 space-y-2";
 const LEGEND = "flex w-full items-center gap-2 text-[11px] tracking-wide text-muted-foreground uppercase";
+const CHIP =
+  "rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted aria-pressed:border-foreground/40 aria-pressed:bg-muted aria-pressed:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
-function Slider({ label, help, value, max, onChange }: { label: string; help: string; value: number; max: number; onChange: (v: number) => void }) {
+function Slider({
+  label,
+  help,
+  value,
+  max,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  help: string;
+  value: number;
+  max: number;
+  disabled?: boolean;
+  onChange: (v: number) => void;
+}) {
   return (
-    <label className="grid grid-cols-[minmax(0,1fr)_7rem_1.5rem] items-center gap-x-3 gap-y-0.5">
+    <label className={cn("grid grid-cols-[minmax(0,1fr)_7rem_1.5rem] items-center gap-x-3 gap-y-0.5", disabled && "opacity-50")}>
       <span className="min-w-0">
         <span className="block text-xs font-medium">{label}</span>
         <span className="block text-[11px] leading-snug text-muted-foreground">{help}</span>
@@ -53,8 +91,9 @@ function Slider({ label, help, value, max, onChange }: { label: string; help: st
         max={max}
         step={1}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="accent-foreground"
+        className="accent-foreground disabled:cursor-not-allowed"
         aria-label={label}
       />
       <span className={cn("text-right text-xs tabular-nums", value === 0 && "text-muted-foreground")}>{value}</span>
@@ -62,29 +101,38 @@ function Slider({ label, help, value, max, onChange }: { label: string; help: st
   );
 }
 
-/** One slider per layer, the « Auto » presets, the follow-ups slider and the live total. */
+/** One slider per layer, the « Auto » and « None » presets, the follow-ups slider and the live total. */
 export function LayerSliders({
   layers,
+  served,
   counts,
   followUps,
   maxFollowUps,
   maxTotal,
+  sameObjectFollowUps,
   onCounts,
   onFollowUps,
 }: {
   layers: LayerOption[];
+  /** The layers the picked categories serve; null: all. The others stay at 0, their sliders disabled. */
+  served: Set<Layer> | null;
   counts: Record<Layer, number>;
   followUps: number;
   maxFollowUps: number;
   maxTotal: number;
+  /** Follow-ups may ask another thing about the lead's object (conversation picked, or no category picked). */
+  sameObjectFollowUps: boolean;
   onCounts: (counts: Record<Layer, number>) => void;
   onFollowUps: (n: number) => void;
 }) {
-  const auto = Object.fromEntries(layers.map((l) => [l.id, l.auto])) as Record<Layer, number>;
-  const full = layers.reduce((a, l) => a + l.auto, 0);
+  const open = layers.filter((l) => served === null || served.has(l.id));
+  const auto = Object.fromEntries(open.map((l) => [l.id, l.auto])) as Record<Layer, number>;
+  const full = open.reduce((a, l) => a + l.auto, 0);
   const presets = [...new Set([10, 20, full])].filter((n) => n <= full);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const over = total + followUps > maxTotal;
+  const none = noCounts(layers);
+  const empty = total === 0 && followUps === 0;
   return (
     <fieldset className={SECTION}>
       <legend className={LEGEND}>
@@ -92,32 +140,62 @@ export function LayerSliders({
         <span className="ml-auto inline-flex items-center gap-1 normal-case">
           <span className="tracking-normal">Auto, the eval&apos;s mix:</span>
           {presets.map((n) => {
-            const preset = dealCounts(auto, n);
+            const preset = { ...none, ...(full > 0 ? dealCounts(auto, n) : {}) };
             const on = sameCounts(counts, preset);
             return (
               <button
                 key={n}
                 type="button"
                 aria-pressed={on}
-                title={layers.map((l) => `${l.label} ${preset[l.id]}`).join(" · ")}
+                title={open.map((l) => `${l.label} ${preset[l.id]}`).join(" · ")}
                 onClick={() => onCounts(preset)}
                 className={cn("rounded-md border px-1.5 py-0.5 text-[11px] tabular-nums", on ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60")}
               >
-                {n === full ? `${n} (as the eval)` : n}
+                {n === full ? `${n} (${served === null ? "as the eval" : "all served"})` : n}
               </button>
             );
           })}
+          <span aria-hidden className="text-muted-foreground/60">
+            ·
+          </span>
+          <button
+            type="button"
+            aria-pressed={empty}
+            title="Every layer and the follow-ups at 0: raise only the layers you want"
+            onClick={() => {
+              onCounts(none);
+              onFollowUps(0);
+            }}
+            className={cn("rounded-md border px-1.5 py-0.5 text-[11px]", empty ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60")}
+          >
+            None
+          </button>
         </span>
       </legend>
       <div className="space-y-2">
-        {layers.map((l) => (
-          <Slider key={l.id} label={l.label} help={l.help} value={counts[l.id] ?? 0} max={SLIDER_MAX} onChange={(v) => onCounts({ ...counts, [l.id]: v })} />
-        ))}
+        {layers.map((l) => {
+          const off = served !== null && !served.has(l.id);
+          return (
+            <Slider
+              key={l.id}
+              label={l.label}
+              help={off ? "No question of the categories picked is dealt in this layer: held at 0." : l.help}
+              value={off ? 0 : (counts[l.id] ?? 0)}
+              max={SLIDER_MAX}
+              disabled={off}
+              onChange={(v) => onCounts({ ...counts, [l.id]: v })}
+            />
+          );
+        })}
       </div>
       <div className="border-t pt-2">
         <Slider
           label="Follow-ups (conversation)"
-          help="Asked right after another question, in the same thread: « et ses retours ? », « et REQ-12 ? ». Only meaningful in conversation mode; the eval skips them."
+          help={
+            sameObjectFollowUps
+              ? "Asked right after another question, in the same thread: « et ses retours ? », « et REQ-12 ? ». Only meaningful in conversation mode; the eval skips them."
+              : "Asked right after another question, in the same thread. Without Conversation picked, only its question about another object: « et REQ-12 ? »."
+          }
           value={followUps}
           max={maxFollowUps}
           onChange={onFollowUps}
@@ -133,7 +211,71 @@ export function LayerSliders({
   );
 }
 
-const SET_BADGE: Record<string, string> = { classic: "classic", six: "six", both: "both sets" };
+/** The golden sets' areas as toggle chips; « All » (none picked) deals every question, as before. */
+export function CategoryFilter({
+  categories,
+  value,
+  onChange,
+}: {
+  categories: CategoryOption[];
+  value: Category[] | null;
+  onChange: (categories: Category[] | null) => void;
+}) {
+  const picked = new Set(value ?? []);
+  const toggle = (id: Category) => {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    const ordered = categories.map((c) => c.id).filter((c) => next.has(c));
+    onChange(ordered.length ? ordered : null);
+  };
+  return (
+    <fieldset className={SECTION}>
+      <legend className={LEGEND}>
+        Categories
+        <span className="ml-auto normal-case tracking-normal">
+          {value === null ? (
+            "all, as the golden sets group them"
+          ) : (
+            <button type="button" className="underline-offset-2 hover:underline" onClick={() => onChange(null)}>
+              {picked.size} picked · clear
+            </button>
+          )}
+        </span>
+      </legend>
+      <div className="flex flex-wrap gap-1">
+        <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={CHIP}>
+          All
+        </button>
+        {categories.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={picked.has(c.id)}
+            disabled={!c.available}
+            title={[
+              c.help,
+              c.available ? null : `Unavailable: ${c.why}.`,
+              c.golden_only ? `Golden sets only: ${c.golden_only}.` : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            onClick={() => toggle(c.id)}
+            className={CHIP}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        The golden sets&apos; ten areas (hover one for what it asks and what only the golden sets ask). Picked, only their
+        questions are dealt; a layer none of them serves stays at 0.
+      </p>
+    </fieldset>
+  );
+}
+
+const SET_BADGE: Record<string, string> = { v1: "v1 (classic tools)", v2: "v2 (the six)", both: "both sets" };
 
 /** René's tools by group, each a toggle; none ticked: every tool but the opt-in ones. */
 export function ToolFilter({
@@ -188,7 +330,7 @@ export function ToolFilter({
                     className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground hover:bg-muted aria-pressed:border-foreground/40 aria-pressed:bg-muted aria-pressed:text-foreground"
                   >
                     {t.name}
-                    <span className="font-sans text-[10px] text-muted-foreground/80">{sets === "both" ? "·2" : sets === "six" ? "·6" : ""}</span>
+                    <span className="font-sans text-[10px] text-muted-foreground/80">{sets === "both" ? "·both" : sets === "v2" ? "·v2" : ""}</span>
                   </button>
                 );
               })}
@@ -196,7 +338,7 @@ export function ToolFilter({
           </li>
         ))}
       </ul>
-      <p className="text-[11px] text-muted-foreground">·6: the six tools only · ·2: in both sets · plain: classic only. A question is kept when one of its tools, in either set, is ticked.</p>
+      <p className="text-[11px] text-muted-foreground">·v2: in v2 (the six) only · ·both: in both sets · plain: v1 (classic tools) only. A question is kept when one of its tools, in either set, is ticked.</p>
     </fieldset>
   );
 }

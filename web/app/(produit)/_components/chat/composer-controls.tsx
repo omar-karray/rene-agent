@@ -21,6 +21,7 @@ import {
   allowedModels,
   chatModel,
   chatProvider,
+  hostName,
   modelFamily,
   modelName,
   usableChoice,
@@ -70,12 +71,13 @@ function refusal(health: ProviderHealth | undefined, t: Dictionary): string | nu
 function modelLabel(llm: LlmHealth, provider: ChatModel, model: string, t: Dictionary): string {
   const health = llm.providers.find((p) => p.provider === provider);
   const several = health !== undefined && allowedModels(health).length > 1;
-  return several ? `${t.ai.hosts[provider]} · ${modelName(model, t)}` : t.ai.hosts[provider];
+  const host = hostName(llm, provider, t);
+  return several ? `${host} · ${modelName(model, t)}` : host;
 }
 
 /**
  * « gemma-4 · Local »: the model the chat answers on (`chatProvider`, `chatModel`), and a menu to choose it for this
- * browser: the console's choice (« Par défaut »), the Mac mini, or one of Mistral's allowed models (`chat-model.ts`,
+ * browser: the console's choice (« Par défaut »), the self-hosted server, or one of Mistral's allowed models (`chat-model.ts`,
  * ADR-062, TC.14). It never changes the batches, as the menu says. While replay is on the chip says so and the
  * choices wait.
  */

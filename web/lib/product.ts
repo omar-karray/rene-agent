@@ -47,7 +47,10 @@ export type Theme = {
   id: number;
   label: string;
   summary: string;
+  /** The first of `user_problems`. */
   user_problem: string;
+  /** Every customer problem the analysis named for the theme (1 to 4), in its order. */
+  user_problems: string[];
   size: number;
   accounts: number;
   channels: Partial<Record<Channel, number>>;

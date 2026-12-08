@@ -52,8 +52,11 @@ export type BenchAnswer = {
   verdict: Verdict | null;
   comment: string | null;
   asked_at: string;
-  /** The tool set its run answered with (ADR-073); null: the run does not say (older, or still running). */
+  /** The tool set its run answered with (ADR-073: v1 or v2, an old run's `classic`/`six` read as them by the API);
+   * null: the run does not say (older, or still running). */
   toolset: string | null;
+  /** That set's revision, « v2.2 » (ADR-084); null: a run before revisions were recorded. */
+  toolset_revision?: string | null;
 };
 
 /** A question in one chat: its latest attempt, how many, and every turn it was asked as in a conversation. */

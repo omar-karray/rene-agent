@@ -2,7 +2,9 @@
 
 Providers
 - `local`: any OpenAI-compatible server we host: LM Studio on the Mac mini today (through LM Link or the
-  network), Ollama, vLLM or a rented GPU server tomorrow. Only `LMSTUDIO_URL` / `LMSTUDIO_MODEL` change.
+  network), llama.cpp's `llama-server`, Ollama, vLLM or a rented GPU server tomorrow. Only `LOCAL_LLM_URL` /
+  `LOCAL_LLM_MODEL` change (TC.21, ADR-078: the keys name the role, not one server product; the older
+  `LMSTUDIO_*` names are still read, see `local_env`). `LOCAL_LLM_LABEL` names where it runs in the UIs.
 - `mistral`: cloud API. A cloud client cannot be built without a redactor (hard rule 12). René's router gives
   it the PII masker (`core/redaction.py`, TT.1, ADR-058): every call is pseudonymised on the way out and
   restored on the way back, inside this module, so no graph knows about placeholders (see "PII masking").
@@ -127,9 +129,43 @@ class Masker(Protocol):
     async def begin(self) -> Masking: ...
 
 
-# The .env key that lists a provider's allowed models. LM Studio's list comes later: `LMSTUDIO_MODELS`
-# slots in here and in `from_env`, and the rest (router, console, chat) already reads `allowed`.
-MODELS_KEY: dict[ModelProvider, str] = {"local": "LMSTUDIO_MODEL", "mistral": "MISTRAL_MODELS"}
+# The `local` provider's keys (TC.21, ADR-078): `LOCAL_LLM_<key>`, named after the role, so swapping LM Studio
+# for llama.cpp, Ollama or vLLM renames nothing. The LM Studio names they replace (`LMSTUDIO_<key>`) are still
+# read, indefinitely, when the new one is unset or empty: the live and production `.env` files use them, and
+# `scripts/gen-env.sh` never appends a new name beside its legacy twin (two names for one value would be
+# ambiguous).
+LOCAL_PREFIX = "LOCAL_LLM_"
+LEGACY_LOCAL_PREFIX = "LMSTUDIO_"
+LocalKey = Literal["URL", "API_KEY", "MODEL"]
+LOCAL_LABEL_KEY = "LOCAL_LLM_LABEL"
+# where the self-hosted model runs today: the UIs' name for it until `.env` says (`LOCAL_LLM_LABEL`)
+DEFAULT_LOCAL_LABEL = "Mac mini"
+MISTRAL_LABEL = "Mistral"
+DEFAULT_LOCAL_API_KEY = "lm-studio"  # a server without auth takes any bearer; the client library needs one
+
+
+def local_key_source(env: Mapping[str, str], key: LocalKey) -> str | None:
+    """The `.env` name that sets the `local` provider's `key`: `LOCAL_LLM_<key>`, else the legacy
+    `LMSTUDIO_<key>`; None when neither holds a value (an empty value counts as unset, so an empty new name
+    never hides the old)."""
+    for name in (LOCAL_PREFIX + key, LEGACY_LOCAL_PREFIX + key):
+        if env.get(name):
+            return name
+    return None
+
+
+def local_env(env: Mapping[str, str], key: LocalKey) -> str:
+    """The `local` provider's `key` (`URL`, `API_KEY`, `MODEL`) as `local_key_source` resolves it, "" when
+    unset. Every reader of these keys goes through here: the router, the embeddings, the evals and the host's
+    tools."""
+    source = local_key_source(env, key)
+    return "" if source is None else env[source]
+
+
+# The .env key that lists a provider's allowed models. The self-hosted server's list comes later:
+# `LOCAL_LLM_MODELS` slots in here and in `from_env`, and the rest (router, console, chat) already reads
+# `allowed`.
+MODELS_KEY: dict[ModelProvider, str] = {"local": "LOCAL_LLM_MODEL", "mistral": "MISTRAL_MODELS"}
 
 
 def listed_models(listed: str) -> tuple[str, ...]:
@@ -148,6 +184,7 @@ class ProviderConfig:
     models: tuple[
         str, ...
     ] = ()  # the allowed models (`MISTRAL_MODELS`); empty: the default alone (`allowed`)
+    label: str = ""  # where it runs, as the UIs name it (`LOCAL_LLM_LABEL`, « Mistral »); never a secret
 
     @classmethod
     def from_env(cls, name: ModelProvider, env: Mapping[str, str] | None = None) -> ProviderConfig:
@@ -155,11 +192,12 @@ class ProviderConfig:
         if name == "local":
             return cls(
                 name="local",
-                base_url=e.get("LMSTUDIO_URL", ""),
-                api_key=e.get("LMSTUDIO_API_KEY") or "lm-studio",
-                model=e.get("LMSTUDIO_MODEL", ""),
+                base_url=local_env(e, "URL"),
+                api_key=local_env(e, "API_KEY") or DEFAULT_LOCAL_API_KEY,
+                model=local_env(e, "MODEL"),
                 cloud=False,
                 concurrency=int(e.get("LLM_LOCAL_CONCURRENCY") or 1),
+                label=e.get(LOCAL_LABEL_KEY) or DEFAULT_LOCAL_LABEL,
             )
         return cls(
             name="mistral",
@@ -169,6 +207,7 @@ class ProviderConfig:
             cloud=True,
             concurrency=int(e.get("LLM_CLOUD_CONCURRENCY") or 4),
             models=listed_models(e.get("MISTRAL_MODELS", "")),
+            label=MISTRAL_LABEL,
         )
 
     @property
@@ -644,6 +683,9 @@ class Health:
     model: str
     latency_ms: int | None
     detail: str = ""
+    # the model ids the server listed, sorted (empty when it did not answer): the console's connection test
+    # reads them (`console_providers.py`); `LLMRouter.health` leaves them out
+    served: tuple[str, ...] = ()
 
 
 async def check_health(
@@ -665,12 +707,14 @@ async def check_health(
     latency = round((time.monotonic() - t0) * 1000)
     if response.status_code != 200:
         return Health(config.name, "misconfigured", config.model, latency, f"HTTP {response.status_code}")
-    served = {m.get("id") for m in response.json().get("data", []) if isinstance(m, dict)}
+    try:
+        listed = response.json().get("data", [])
+    except (ValueError, AttributeError):  # not JSON, or not an object: not an OpenAI-compatible `/models`
+        return Health(config.name, "misconfigured", config.model, latency, "not an OpenAI-compatible /models")
+    served = tuple(sorted({str(m["id"]) for m in listed if isinstance(m, dict) and m.get("id")}))
     if config.model not in served:
-        return Health(
-            config.name, "model_missing", config.model, latency, f"served: {sorted(map(str, served))}"
-        )
-    return Health(config.name, "ok", config.model, latency)
+        return Health(config.name, "model_missing", config.model, latency, f"served: {list(served)}", served)
+    return Health(config.name, "ok", config.model, latency, served=served)
 
 
 @dataclass(frozen=True)
@@ -699,7 +743,7 @@ class _Switches:
 
 # Why a provider cannot be chosen while its URL, model or key is missing (the console, the PO's chat).
 _UNCONFIGURED: dict[ModelProvider, str] = {
-    "local": "the self-hosted model server is not configured (LMSTUDIO_URL, LMSTUDIO_MODEL)",
+    "local": "the self-hosted model server is not configured (LOCAL_LLM_URL, LOCAL_LLM_MODEL)",
     "mistral": "no Mistral API key is set (MISTRAL_API_KEY)",
 }
 
@@ -729,6 +773,9 @@ class LLMRouter:
     ) -> None:
         e = os.environ if env is None else env
         self._switches = _Switches(replaying=False, masker=masker)
+        # what the providers were read from: the console's provider panel reads which keys are set, and the
+        # embedding server's address, from the same place (never a value of a secret)
+        self.env: Mapping[str, str] = e
         self.configs: dict[ModelProvider, ProviderConfig] = {
             name: ProviderConfig.from_env(name, e) for name in ("local", "mistral")
         }
@@ -966,10 +1013,12 @@ class LLMRouter:
             "default": self.default,
             # `locked`: a cloud provider without a PII masker (none since TT.1), whatever its health;
             # `refusal`: why it cannot be chosen now (not configured, locked), None when it can;
-            # `model`: its default, checked as served; `models`: the ones a graph or the PO may choose (TC.14)
+            # `model`: its default, checked as served; `models`: the ones a graph or the PO may choose
+            # (TC.14); `label`: where it runs, as the UIs name it (`LOCAL_LLM_LABEL`, TC.21)
             "providers": [
                 {
-                    **asdict(h),
+                    **{k: v for k, v in asdict(h).items() if k != "served"},
+                    "label": self.configs[name].label,
                     "models": list(self.allowed(name)),
                     "locked": self.locked(name),
                     "refusal": self.refusal(name),
@@ -979,10 +1028,12 @@ class LLMRouter:
             "replay": {"recordings": self.replay.count(), "recording": self.record, "on": self.replaying},
         }
 
-    async def server_health(self, model: str) -> Health:
-        """The self-hosted server (the `local` provider's) serving `model`, e.g. the embedding model the
-        console's Embeddings card shows (ADR-055). No text sent."""
-        return await check_health(replace(self.configs["local"], model=model), transport=self._transport)
+    async def server_health(self, config: ProviderConfig) -> Health:
+        """`check_health` of `config` through this router's transport: a provider's configuration (the
+        console's connection test, TC.21) or the embedding model on its server (`embeddings.server_config`:
+        the `local` provider's, or its own `EMBEDDINGS_URL`, ADR-055, ADR-078; the Embeddings card). No text
+        sent."""
+        return await check_health(config, transport=self._transport)
 
 
 class _Ping(BaseModel):

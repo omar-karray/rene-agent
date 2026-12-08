@@ -184,7 +184,11 @@ export const en = {
     createdNoRef: (story: number) => `In the backlog through story ${formatKey("story", story)}`,
     newNeed: "Not in the backlog yet",
     bug: "Bug: goes to triage",
-    quotes: "What customers say",
+    quotes: "Most representative",
+    quotesHint: (n: number) =>
+      n === 1
+        ? "The feedback closest to the theme's centre, flagged ones left out, with its key quote: the one that sums it up best."
+        : `The ${n} feedback items closest to the theme's centre, flagged ones left out, each with its key quote: the ones that sum it up best.`,
     weeks: (counts: number[]) => `Feedback per week over the last 8 weeks, oldest to newest: ${counts.join(", ")}`,
     weeksCaption: "8 wks",
     sentiment: {
@@ -197,6 +201,7 @@ export const en = {
     volume: (n: number, accounts: number) => `${plural(n, "item", "items")} from ${plural(accounts, "account", "accounts")}`,
     flaggedCount: (n: number) => plural(n, "flagged item", "flagged items"),
     seeAll: (n: number) => (n === 1 ? "See the feedback" : `See the ${n} feedback items`),
+    moreProblems: (n: number) => (n === 1 ? "+ 1 more problem" : `+ ${n} more problems`),
     allFeedback: (n: number) => `All feedback (${n}), newest first`,
   },
   analyse: {
@@ -235,7 +240,8 @@ export const en = {
     inBacklog: (ref: string) => `In the backlog: ${ref}`,
     stories: (n: number) => plural(n, "story", "stories"),
     rankPrefix: "No.",
-    rankTitle: "Its rank in the ranking with no lens: open in Prioritization",
+    rankTitle: "Its rank in the ranking with no lens: see why, in the panel",
+    rankLabel: (rank: number, title: string) => `Rank #${rank}: why “${title}” ranks here`,
     notRanked: "Not ranked yet",
     bugNotRanked: "A bug is never ranked: it is triaged by severity, in Prioritization › Bugs",
     empty: "No requests yet: the feedback has not been analysed.",
@@ -703,7 +709,7 @@ export const en = {
           name: (provider: string) => `Default · ${provider}`,
           text: "The model chosen in the console for the chat.",
         },
-        local: { name: "Mac mini · self-hosted", text: "On our own server: no data leaves it." },
+        local: { name: (host: string) => `${host} · self-hosted`, text: "On our own server: no data leaves it." },
         mistral: {
           name: "Mistral (cloud)",
           text: "Mistral's API: personal data is masked before sending, then restored.",
@@ -784,7 +790,7 @@ export const en = {
       storage: "Storage",
       mailpit: "Mail (Mailpit)",
       plane: "Backlog (Plane)",
-      llm_local: "Local model (LM Studio)",
+      llm_local: "Self-hosted model",
       llm_mistral: "Cloud model (Mistral)",
       llm_replay: "Answer replay",
     },
@@ -804,6 +810,7 @@ export const en = {
   ai: {
     label: BRAND.name,
     written: `Written by ${BRAND.name}`,
+    rewriting: `${BRAND.name} is rewriting this text…`,
     details: (model: string | null) => `Written by ${BRAND.name}${model ? ` (${model})` : ""}: see details`,
     title: "Written by the model",
     provider: "Provider",
@@ -819,8 +826,8 @@ export const en = {
     po: "set by the PO",
     legend: "In violet, what the model judged or wrote. The rest is computed by code.",
     draft: "Draft written by the model: read it and correct it before approving.",
-    providers: { local: "Local (LM Studio)", mistral: "Mistral (cloud)", replay: "Replay" } as Record<string, string>,
-    /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». */
+    providers: { local: "Self-hosted server", mistral: "Mistral (cloud)", replay: "Replay" } as Record<string, string>,
+    /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },
     modelNames: { "mistral-medium": "medium", "mistral-small": "small", "mistral-large": "large" } as Record<
       string,
@@ -899,7 +906,7 @@ export const en = {
     replay: "Replay serves recorded answers: it cannot hold a conversation. Pick a model in",
     replayLink: "Settings",
     subject: {
-      label: "What we're talking about",
+      label: "Topic",
       hint: `The item you are talking about with ${BRAND.name}. It changes when you write a key (or mention it with @), pick the item on screen, or remove it: ${BRAND.name} never changes it on its own.`,
       clear: (label: string) => `Stop talking about “${label}”`,
       screen: "On screen",
@@ -986,6 +993,26 @@ export const en = {
     toolArgs: "Parameters",
     toolFound: "Found",
     toolNothing: "Nothing.",
+    toolFilters: {
+      label: "Filters",
+      none: "no filter",
+      days: (n: number) => `last ${plural(n, "day", "days")}`,
+      subject: (word: string) => `word “${word}”`,
+      byRene: `pushed by ${BRAND.name}`,
+      notByRene: `not pushed by ${BRAND.name}`,
+      pair: (name: string, value: string) => `${name}: ${value}`,
+      names: {
+        channel: "channel",
+        kind: "kind",
+        segment: "segment",
+        theme: "theme",
+        account: "account",
+        status: "status",
+        request: "request",
+        resolution: "docs verdict",
+        group_by: "split by",
+      } as Record<string, string>,
+    },
     foundByRene: `found by ${BRAND.name}`,
     foundByReneHint: `You named this item: ${BRAND.name} read it before thinking, the model starts from it.`,
     sources: (n: number) => `Sources (${n})`,
@@ -994,8 +1021,8 @@ export const en = {
     refTitles: {
       feedback: (id: number) => `Open feedback ${formatKey("feedback", id)}`,
       request: (id: number) => `Open request ${formatKey("request", id)}: what the ranking orders`,
-      theme: (id: number) => `See the feedback of theme ${formatKey("theme", id)}`,
-      story: (id: number) => `Open story ${formatKey("story", id)} in the editor`,
+      theme: (id: number) => `Open theme ${formatKey("theme", id)}`,
+      story: (id: number) => `Open story ${formatKey("story", id)}`,
       backlog: (id: number) => `Open ${formatKey("backlog", id)} in Plane`,
       account: (id: number) => `Customer account ${formatKey("account", id)} (no page of its own yet)`,
       run: (id: number) => `Open run ${formatKey("run", id)} in the console (new tab)`,
@@ -1033,6 +1060,7 @@ export const en = {
     stopped: "Answer stopped.",
     retry: "Retry",
     failed: "The answer failed.",
+    technicalDetail: "Technical detail",
     starters: {
       title: "To start",
       // Asked in French: the data and the answers are French.
@@ -1095,6 +1123,7 @@ export const en = {
       close: "Close the panel",
       openTheme: (label: string) => `Open the theme “${label}”`,
       openRequest: (title: string) => `Open the request “${title}”`,
+      evidence: (key: string) => `Evidence for ${key}`,
     },
     story: {
       waiting: "Waiting for your approval, in Stories.",
@@ -1158,7 +1187,7 @@ export const en = {
       tag: "Theme",
       title: "Theme",
       notFound: "This theme cannot be found: a new analysis may have replaced it.",
-      problem: "User problem",
+      problem: (n: number) => (n > 1 ? "User problems" : "User problem"),
       facts: "In figures",
       request: (n: number) => (n > 1 ? "Its requests" : "Its request"),
       flagged: "Flagged feedback",

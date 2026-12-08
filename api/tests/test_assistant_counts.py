@@ -33,8 +33,14 @@ from app.feed_routes import (
     get_feed_reader,
     grouped_count_query,
 )
-from app.graphs.assistant_base import ToolEnv, ToolError, ToolResult
-from app.graphs.assistant_counts import CountFeedbackArgs, resolve_account
+from app.graphs.assistant_base import NamedCount, RequestCount, SubjectLeads, ToolEnv, ToolError, ToolResult
+from app.graphs.assistant_counts import (
+    CountFeedbackArgs,
+    resolve_account,
+    subject_requests_query,
+    subject_themes_query,
+)
+from app.graphs.assistant_six import SIX
 from app.graphs.assistant_tools import TOOLS, render_result
 from app.main import app
 from tests.fakes import answer_json, tool_call
@@ -259,6 +265,17 @@ def test_days_are_the_last_n_days_on_the_demo_clock() -> None:
     assert data.counted[-1][0].since is None  # no period: everything
 
 
+def test_a_count_says_the_period_its_total_is_for_the_whole_history_when_none_was_asked() -> None:
+    """Lane E5: Gemma added `days: 30` to a question that named no period; the result now says which period
+    its number covers, in words the answer can reuse."""
+    data = CountingData()
+    assert count({}, data).data["periode"] == "sur tout l'historique (aucune période demandée)"
+    assert count({"days": 30}, data).data["periode"] == "sur les 30 derniers jours"
+    assert count({"days": 1}, data).data["periode"] == "sur le dernier jour"
+    described = CountFeedbackArgs.model_json_schema()["properties"]["days"]["description"]
+    assert "quand la question nomme une période" in described
+
+
 @pytest.mark.parametrize(
     ("group_by", "by", "groups", "split"),
     [
@@ -297,7 +314,7 @@ def test_without_group_by_there_is_no_split() -> None:
     result = count({}, data)
 
     assert data.counted[0][1] is None and "repartition" not in result.data
-    assert set(result.data) == {"filtres", "total", "comptes", "note"}
+    assert set(result.data) == {"filtres", "periode", "total", "comptes", "note"}  # periode: lane E5
     assert result.refs == {}
     with pytest.raises(ValidationError):
         CountFeedbackArgs.model_validate({"group_by": "mois"})  # no calendar months (owner decision 8)
@@ -392,6 +409,101 @@ def test_the_result_names_no_person_and_no_text_can_open_a_tag() -> None:
     assert TOOLS["count_feedback"].customer_text is False  # counts and canon names: no customer words
 
 
+# ── By subject (lane E3b, ADR-076) ──────────────────────────────────────────────────────────────────
+
+SUBJECT = FeedFilters(channels=("email",), segment="smb", subject="exporter le planning")
+
+
+def test_a_subject_is_french_full_text_in_the_where_clause_every_count_shares() -> None:
+    text = where(count_query(SUBJECT))
+    assert (
+        "to_tsvector('french'::regconfig, feedback.raw_text) @@ "
+        "plainto_tsquery('french'::regconfig, 'exporter le planning')" in text
+    )
+    assert where(feed_query(SUBJECT, None, 31)) == text  # the page's filter, the count's, the splits'
+    for by in ("channel", "segment"):
+        assert where(grouped_count_query(SUBJECT, by)) == text, by
+    assert "to_tsvector" not in sql(count_query(FeedFilters()))  # no subject, no text read
+
+
+def test_a_subject_s_leads_are_counted_by_sql_over_the_same_feedback() -> None:
+    themes, requests = sql(subject_themes_query(SUBJECT)), sql(subject_requests_query(SUBJECT))
+    for text in (themes, requests):
+        assert "count(" in text and "plainto_tsquery" in text and "LIMIT 3" in text
+        assert "ORDER BY count" in text
+    assert "feedback_theme.feedback_id IN (SELECT feedback.id" in themes
+    assert "count(DISTINCT evidence.feedback_id)" in requests
+    assert "evidence.feedback_id IN (SELECT feedback.id" in requests
+
+
+class Leading(CountingData):
+    async def subject_leads(self, filters: FeedFilters) -> SubjectLeads:
+        self.led = filters
+        return SubjectLeads(
+            themes=(NamedCount(id=12, label="Export du planning", feedback=7),),
+            requests=(RequestCount(id=34, title="Export PDF du Gantt", kind="feature", feedback=5),),
+        )
+
+
+def test_a_count_by_subject_says_how_many_mention_it_and_where_they_sit() -> None:
+    data = Leading()
+    result = count({"sujet": "exports", "channel": "email", "days": 30}, data)
+
+    filters, _ = data.counted[0]
+    assert filters.subject == "exports" and filters.channels == ("email",)
+    assert data.led == filters  # the leads group the very feedback counted
+    total = result.data["total"]
+    assert result.data["mention"] == f"{total} retours mentionnent « exports »"
+    assert result.data["filtres"]["sujet"] == "exports"
+    assert result.data["pistes"] == {
+        "themes": [{"ref": "TH-12", "type": "theme", "label": "Export du planning", "retours_du_sujet": 7}],
+        "requests": [
+            {"ref": "REQ-34", "type": "request", "label": "Export PDF du Gantt", "kind": "feature",
+             "retours_du_sujet": 5},
+        ],
+    }  # fmt: skip
+    assert "toutes formes comprises" in result.data["note_sujet"]
+    assert result.refs == {"theme": [12], "request": [34]}
+    assert result.filters == {"days": 30, "channel": "email", "subject": "exports"}
+
+
+def test_a_subject_no_feedback_mentions_says_so_and_reads_no_leads() -> None:
+    class Nothing(Leading):
+        async def count_feedback(self, filters: FeedFilters, by: CountGroup | None) -> FeedCount:
+            return FeedCount(0, 0, ())
+
+    result = count({"sujet": "téléportation"}, Nothing())
+    assert result.data["mention"] == "0 retour mentionne « téléportation »"
+    assert "pistes" not in result.data and "search_feedback" in result.data["note_sujet"]
+
+
+def test_a_subject_combines_with_a_split_and_counts_its_accounts() -> None:
+    data = Leading(groups=(("smb", 3),))
+    result = count({"sujet": "export", "group_by": "segment", "account": "ACC-13"}, data)
+    filters, by = data.counted[0]
+    assert (by, filters.subject, filters.account_id) == ("segment", "export", "ACC-13")
+    assert result.data["comptes"] == 1 and result.data["repartition"] == [{"segment": "smb", "retours": 3}]
+    assert result.filters == {"account": "ACC-13", "subject": "export", "group_by": "segment"}
+
+
+@pytest.mark.parametrize("sujet", ["x", "y" * 81])
+def test_a_subject_is_two_to_eighty_characters(sujet: str) -> None:
+    with pytest.raises(ValidationError):
+        CountFeedbackArgs.model_validate({"sujet": sujet})
+
+
+def test_the_six_counts_by_subject_and_refuses_it_on_other_types() -> None:
+    tool = SIX["count_items"]
+    env = ToolEnv(data=Leading(), drafts=FakeDrafts())
+    args = tool.spec.args.model_validate({"type": "feedback", "sujet": "export", "segment": "smb"})
+    result = asyncio.run(tool.run(args, env))
+    assert result.data["mention"].endswith("mentionnent « export »") and "pistes" in result.data
+    assert result.filters == {"segment": "smb", "subject": "export"}
+    other = tool.spec.args.model_validate({"type": "request", "sujet": "export"})
+    with pytest.raises(ToolError, match="sujet ne s'applique qu'aux retours"):
+        asyncio.run(tool.run(other, env))
+
+
 # ── In René's turn ──────────────────────────────────────────────────────────────────────────────────
 
 
@@ -411,6 +523,7 @@ def test_a_counted_figure_passes_the_answer_check_and_an_uncounted_one_does_not(
         "count": 5,
         "ids": {"account": [1]},
         "labels": {"account:1": "Groupe Hexalis"},
+        "filters": {"days": 30, "channel": "email", "account": "ACC-01"},  # the tool row shows them (E3b)
     }
     assert "error" not in result
 

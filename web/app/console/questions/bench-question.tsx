@@ -205,14 +205,19 @@ function SlotLine({
   const latest = chat.latest;
   const running = chat.pending !== null;
   const name = `René ${slot.toUpperCase()}`;
-  // In a conversation both chats get the same questions in the same order: one chat alone would break that.
-  const together = mode === "conversation";
+  // In a conversation both chats get the same questions in the same order: one chat alone would break that, except
+  // to ask again a question this chat already asked and that failed or was stopped (a provider down, owner's bench of
+  // 2026-12-08): the order stays the same, only the missing answer is asked again.
+  const retry = latest !== null && (latest.status === "failed" || latest.status === "stopped");
+  const together = mode === "conversation" && !retry;
   const relaunchHint =
     model === null
       ? `${name} has no model: choose one in its header`
       : together
         ? "In a conversation both chats get the same questions: use ↻ on the question's line"
-        : `${latest ? "Relaunch" : "Launch"} in ${name} only (${model}), in a fresh thread`;
+        : mode === "conversation"
+          ? `Ask again in ${name} only (${model}), as the next turn of its conversation: its last attempt ${latest?.status}`
+          : `${latest ? "Relaunch" : "Launch"} in ${name} only (${model}), in a fresh thread`;
   return (
     <div className="flex min-w-0 items-center gap-2 text-[11px]">
       <span className="w-14 shrink-0 font-medium">{name}</span>
@@ -222,7 +227,7 @@ function SlotLine({
           {chat.pending}
         </span>
       ) : latest ? (
-        <span className={cn("shrink-0 tabular-nums", STATUS_TONE[latest.status])} title={latest.error ?? [latest.provider, latest.model, latest.toolset].filter(Boolean).join(" · ")}>
+        <span className={cn("shrink-0 tabular-nums", STATUS_TONE[latest.status])} title={latest.error ?? [latest.provider, latest.model, latest.toolset_revision ?? latest.toolset].filter(Boolean).join(" · ")}>
           {costOf(latest)}
         </span>
       ) : (

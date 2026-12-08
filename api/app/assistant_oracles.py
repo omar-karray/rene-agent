@@ -33,7 +33,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
-from app.domain.keys import format_key
+from app.domain.keys import account_number, format_key
 from app.domain.needs import NeedFacts, feedback_kinds
 from app.domain.vocabulary import FeedbackKind, NeedKind, Resolution
 from app.graphs.prioritize_llm import numbers_in
@@ -471,7 +471,9 @@ def _feedback_count(facts: Facts, account_id: str) -> int:
 
 
 def _account_bound(account: AccountFact, facts: Facts) -> Bound:
-    number = int(account.id.split("-")[1])
+    """Safe on any id (ADR-076): an id that is no account key (`GACC-<TAG>-n`, a generated batch's before
+    renumbering) binds its name and figures, but no cite, never a number read off its tag."""
+    number = account_number(account.id)
     return Bound(
         key=account.id,
         fields={"name": account.name},
@@ -479,7 +481,7 @@ def _account_bound(account: AccountFact, facts: Facts) -> Bound:
             "feedback": _figure(f"retours de {account.name}", _feedback_count(facts, account.id)),
             "seats": _figure(f"sièges de {account.name}", account.seats),
         },
-        cites=(Cite("account", (number,), account.name, (account.name,)),),
+        cites=() if number is None else (Cite("account", (number,), account.name, (account.name,)),),
     )
 
 

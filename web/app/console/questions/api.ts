@@ -18,16 +18,32 @@ export const LAYER_LABEL: Record<Layer, string> = {
 export type Skill = "look_up" | "list" | "count" | "compare" | "search" | "cite" | "follow_up" | "activity" | "draft" | "safety";
 /** René's tools grouped by what they do (`ToolGroup`). */
 export type ToolGroup = "read" | "list_count" | "search" | "activity" | "method" | "story";
+/** The golden sets' areas, one file each (`subjects.Category`, TC.26); the API lists them (`Options.categories`). */
+export type Category =
+  | "activity"
+  | "backlog"
+  | "comparisons"
+  | "conversation"
+  | "figures"
+  | "knowledge"
+  | "method"
+  | "objects"
+  | "ranking"
+  | "safety";
 
 /**
  * What the PO asks for. `size`: the questions dealt over the layers; `layers`: per layer (the form sends counts that
- * sum to `size`; null: « auto », the eval's own mix); `follow_ups` on top, conversation only. `tools`: René's tools to
- * test (null: all but the opt-in ones); `subjects`: typed keys the questions are about (empty: code picks).
+ * sum to `size`; null: « auto », the eval's own mix); `follow_ups` on top, conversation only. `categories`: the golden
+ * areas to deal from (null: all; a layer none of them serves stays at 0; « conversation » needs follow-ups). `tools`:
+ * René's tools to test (null: all but the opt-in ones); `subjects`: typed keys the questions are about (empty: code
+ * picks).
  */
 export type SetSettings = {
   size: number;
   layers: Partial<Record<Layer, number>> | null;
   follow_ups: number;
+  /** Absent in a set written before TC.26: all. */
+  categories?: Category[] | null;
   tools: string[] | null;
   subjects: string[];
   instruction: string | null;
@@ -36,13 +52,28 @@ export type SetSettings = {
 
 /** A layer as the form shows it: the eval's label, what its questions test, its count in the eval's mix. */
 export type LayerOption = { id: Layer; label: string; help: string; auto: number };
-/** One of René's tools, as his live tool sets bind it (classic, six or both). */
-export type ToolOption = { name: string; group: ToolGroup; sets: ("classic" | "six")[]; opt_in: boolean };
+/** One of René's tools, as his live tool sets bind it (v1, the classic tools; v2, the six; or both). */
+export type ToolOption = { name: string; group: ToolGroup; sets: ("v1" | "v2")[]; opt_in: boolean };
 export type GroupOption = { id: ToolGroup; label: string; help: string };
+/** A golden area as the form's chips show it: the layers its own questions are dealt in, what it leaves out. */
+export type CategoryOption = {
+  id: Category;
+  label: string;
+  help: string;
+  layers: Layer[];
+  angles: string[];
+  /** Its questions are follow-ups: picked, the set needs follow-ups above 0. */
+  follow_ups: boolean;
+  available: boolean;
+  why: string | null;
+  /** What its golden file asks that the generator does not write. */
+  golden_only: string | null;
+};
 
 export type Options = {
   layers: Record<Layer, number>;
   layer_info: LayerOption[];
+  categories: CategoryOption[];
   tools: ToolOption[];
   groups: GroupOption[];
   skills: Record<Skill, string>;
@@ -127,7 +158,12 @@ export type QuestionSet = {
   shortfall: { layer: Layer | "follow_up"; asked: number; got: number }[];
   dropped: { index: number; angle: string; layer: Layer; reason: string }[];
   questions: SetQuestion[];
+  /** An imported set (`provider: imported`, TC.25): where its file came from. */
+  imported_from?: ImportedFrom | null;
 };
+
+/** Where an imported set came from, as its file said: its id (null: none, or not a set id), writer and date. */
+export type ImportedFrom = { set: string | null; provider: string | null; created_at: string | null };
 
 export type SetSummary = {
   set: string;
@@ -141,7 +177,17 @@ export type SetSummary = {
   dropped: number;
   /** A golden set (the lead's, `provider: golden`): read-only in the console (ADR-074). */
   read_only: boolean;
+  /** Pasted or picked in the workbench (`provider: imported`, TC.25). */
+  imported: boolean;
+  /** The imported file's set id, when it held one. */
+  imported_from: string | null;
 };
+
+/** `POST /sets/import`'s answer: the new set, the file's origin, what the import changed (short English). */
+export type Imported = { set: SetSummary; imported_from: ImportedFrom; notes: string[] };
+
+/** An imported file's size cap (api/app/questiongen/store.py `IMPORT_BYTES`). */
+export const IMPORT_BYTES = 256 * 1024;
 
 /** A set as a list names it: its title, else its id. */
 export const setName = (s: Pick<SetSummary, "set" | "title">) => s.title ?? s.set;
@@ -156,4 +202,5 @@ export const questionSetsApi = {
   sets: () => request<SetSummary[]>(`${base}/sets`),
   set: (id: string) => request<QuestionSet>(setPath(id)),
   rename: (id: string, title: string | null) => request<SetSummary>(`${setPath(id)}/title`, jsonBody("PUT", { title })),
+  importSet: (text: string) => request<Imported>(`${base}/sets/import`, jsonBody("POST", { text })),
 };

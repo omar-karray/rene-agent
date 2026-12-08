@@ -8,7 +8,8 @@ PO's review (pending / accepted / rejected, edited or not) and load state. A con
 Ids never collide: a batch has a 4-character tag, unique among the batch files, and every id carries it:
 items `GEN-<TAG>-01`, new accounts `GACC-<TAG>-1`. The frozen dataset uses `FB-…`, the simulator `SIM-…`, the
 canon `ACC-..`, so a generated item is told apart everywhere, and in Plane by its `external_source`
-(`cadenza-generated`).
+(`cadenza-generated`). A new account's `GACC-…` id is the batch's own: at load it gets its real id in René's
+table, `ACC-<n>` from ACC-57 on (`loader.account_ids`, ADR-076), and the file is written back with it.
 
 Writes are atomic (a temporary file, then a rename), so a crash never leaves half a batch.
 """
@@ -44,7 +45,7 @@ class GenContact(_Model):
 class GenAccount(_Model):
     """A new customer company: what the `account` table holds, plus its people and the model's words."""
 
-    id: str  # GACC-<TAG>-n
+    id: str  # GACC-<TAG>-n until loaded, then its ACC-<n> in René's table (the loader, ADR-076)
     ref: str  # the plan's NEW-n
     name: str
     domain: str

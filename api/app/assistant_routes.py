@@ -9,9 +9,10 @@
   its key) or `model` is not one of its allowed models (TC.14; 422 for a model without its provider).
   `context` is the PO's page and selection, validated here and rendered by code as data. `provider` is the
   PO's own model for the chat, kept by their browser; without it the turn runs on the console's choice for
-  `assistant`, else the environment default (ADR-062). `tools` (`classic` | `six`): the turn's tool set, sent
-  by the question workbench only, which compares them chat by chat; without it, `ASSISTANT_TOOLS` (ADR-068).
-  The turn's run row says which set answered (`stats.toolset`, ADR-073).
+  `assistant`, else the environment default (ADR-062). `tools` (`v1` | `v2`; `classic` | `six` still read
+  as them, ADR-084): the turn's tool set, sent by the question workbench only, which compares them chat by
+  chat; without it, `ASSISTANT_TOOLS` (ADR-068). The turn's run row says which set answered and its revision
+  (`stats.toolset`, `stats.toolset_revision`, ADR-073, ADR-084).
 - `GET /assistant/threads/{id}/events` (server-sent events): the current turn's events from the first, or
   after `Last-Event-ID` / `?after=` (an `EventSource` that reconnects resumes where it was), then live, until
   `done`. Every event carries `seq` (per thread, increasing) and `run_id` (the turn's run row); the client's
@@ -43,7 +44,8 @@ beside each key on the chips, read by code), `token{text}` (a draft: not checked
 `usage{input_tokens, output_tokens, calls, context_tokens, context_window}` (right after a model's answer,
 never after a fallback: the turn's tokens summed by code over its model calls; null tokens when a call
 reported none; `context_window` from `CONTEXT_WINDOW`, null when unset; `assistant.py` says why),
-`error{detail, retryable}`,
+`error{turn, detail, summary, retryable}` (a failed turn, also kept in the thread: `summary` the short French
+line code wrote, `detail` the technical one, ADR-081),
 `done{reason: answered|stopped|failed}`.
 
 The hub is in memory, per API process, like the trace hub: the checkpoint is the record, the hub the live
@@ -55,7 +57,7 @@ import json
 import logging
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated, Any
@@ -83,6 +85,7 @@ from app.core.clock import now
 from app.core.embeddings import get_embedder
 from app.core.llm import LLMRouter, LLMUnavailable, ModelProvider
 from app.core.settings import get_settings
+from app.core.toolsets import ToolSetChoice, ToolSetName
 from app.db.runs import finish_run, start_run
 from app.db.session import get_sessionmaker
 from app.feedback_routes import SqlFeedbackReader
@@ -92,7 +95,6 @@ from app.graphs.assistant import (
     AssistantContext,
     FocusError,
     PageContext,
-    RunLog,
     new_thread_id,
     read_entries,
     read_focus,
@@ -106,7 +108,7 @@ from app.graphs.assistant_changes import ChatProposals
 from app.graphs.assistant_focus import MAX_WORKING_SET, Fact, Focus
 from app.graphs.assistant_refs import ObjectRef, ObjectType
 from app.graphs.assistant_tools import SqlAssistantData, StoriesDrafts
-from app.graphs.assistant_toolsets import TOOLSETS, ToolSetName
+from app.graphs.assistant_toolsets import TOOLSETS
 from app.graphs.calls import SqlCallSink
 from app.graphs.changes import ChangesContext
 from app.graphs.stories import StoriesContext
@@ -286,26 +288,10 @@ class SqlRuns:
         await finish_run(get_sessionmaker(), run_id, stats)
 
 
-@dataclass(frozen=True)
-class ToolsetRuns:
-    """A turn's run log that writes which tool set answered into its row (`stats.toolset`, ADR-073): what the
-    workbench reads to name a chat's answers, and what tells two runs of one model apart."""
-
-    runs: RunLog
-    toolset: ToolSetName
-
-    async def start_run(self, provider: str, model: str, thread_id: str) -> int:
-        return await self.runs.start_run(provider, model, thread_id)
-
-    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
-        await self.runs.finish_run(run_id, {**stats, "toolset": self.toolset})
-
-
 def turn_context(ctx: AssistantContext, tools: ToolSetName | None) -> AssistantContext:
-    """The context a turn runs in: the message's tool set (the workbench's), else the global one, written into
-    its run row either way."""
-    toolset = ctx.toolset if tools is None else TOOLSETS[tools]
-    return replace(ctx, toolset=toolset, runs=ToolsetRuns(ctx.runs, toolset.name))
+    """The context a turn runs in: the message's tool set (the workbench's), else the global one; the turn
+    writes it, with its revision, into its run row (`stats.toolset`, `stats.toolset_revision`, ADR-084)."""
+    return ctx if tools is None else replace(ctx, toolset=TOOLSETS[tools])
 
 
 def live_assistant_data() -> SqlAssistantData:
@@ -385,8 +371,9 @@ class Message(BaseModel):
     provider: ModelProvider | None = None
     # One of that provider's allowed models (TC.14); None: the console's model of it, else its default
     model: str | None = Field(default=None, min_length=1, max_length=100)
-    # The turn's tool set, from the question workbench only (ADR-073); None: the global `ASSISTANT_TOOLS`
-    tools: ToolSetName | None = None
+    # The turn's tool set, from the question workbench only (ADR-073); None: the global `ASSISTANT_TOOLS`.
+    # `v1` | `v2`; the names before ADR-084, `classic` | `six`, are read as them.
+    tools: ToolSetChoice | None = None
 
     @model_validator(mode="after")
     def _model_has_its_provider(self) -> "Message":
@@ -536,17 +523,12 @@ async def _turn(
         await _project(threads, ctx, thread_id)
         await hub.publish(thread_id, {"type": "done", "reason": "stopped"}, last=True)
         return  # the stop is this task's normal end
-    except LLMUnavailable as e:
+    except Exception as e:
+        # A turn that started: `run_turn` recorded it in the run row and in the thread, and sent its `error`
+        # event (ADR-081). One that did not (its run row could not open): the POST answers 503.
+        if not isinstance(e, LLMUnavailable):  # a provider out of service is expected; anything else, a bug
+            log.exception("assistant turn failed")
         unblock(e)
-        await hub.publish(
-            thread_id, {"type": "error", "detail": f"modèle injoignable : {e}", "retryable": True}
-        )
-        await _project(threads, ctx, thread_id)
-        await hub.publish(thread_id, {"type": "done", "reason": "failed"}, last=True)
-    except Exception as e:  # recorded in the run row; the PO sees the error and may retry
-        log.exception("assistant turn failed")
-        unblock(e)
-        await hub.publish(thread_id, {"type": "error", "detail": type(e).__name__, "retryable": False})
         await _project(threads, ctx, thread_id)
         await hub.publish(thread_id, {"type": "done", "reason": "failed"}, last=True)
     else:

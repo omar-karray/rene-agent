@@ -84,12 +84,14 @@ from app.graphs.assistant_activity import get_activity
 from app.graphs.assistant_backlog import BACKLOG_WAIT_S, SearchBacklogArgs, backlog_known, search_backlog
 from app.graphs.assistant_base import (
     AccountActivity,
+    AccountCount,
     CustomerAccount,
     NamedCount,
     OnStep,
     RequestCount,
     RequestKey,
     StoryCard,
+    SubjectLeads,
     ThemeKey,
     ToolEnv,
     ToolError,
@@ -113,10 +115,16 @@ from app.graphs.assistant_canon import (
     get_product_modules,
     last_feedback_query,
     list_accounts,
+    request_accounts_query,
     with_canon,
 )
 from app.graphs.assistant_changes import ProposeRenameArgs, propose_rename
-from app.graphs.assistant_counts import CountFeedbackArgs, count_feedback
+from app.graphs.assistant_counts import (
+    CountFeedbackArgs,
+    count_feedback,
+    subject_requests_query,
+    subject_themes_query,
+)
 from app.graphs.assistant_knowledge import SearchKnowledgeArgs, search_docs, search_wiki
 from app.graphs.assistant_method import GetMethodArgs, get_method
 from app.graphs.assistant_objects import (
@@ -154,7 +162,7 @@ from app.prioritize_routes import RankingSources, current_ranking
 from app.request_routes import RequestDetail, RequestSources, StoryRows, build_request_detail
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import FeedbackSearch, SearchHit
-from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, KnowledgeSection
+from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, KnowledgeSection, SectionLink
 from app.seed.world import Module
 from app.strategy_routes import get_world
 from app.triage_routes import TriageReader, TriageView, build_triage
@@ -335,6 +343,9 @@ def _card_data(card: StoryCard, existing: bool) -> dict[str, Any]:
         **story_view(card),
         "existing_draft": existing,
         "next": "la PO valide, modifie ou rejette ; rien ne part dans Plane sans sa validation",
+        # lane E3b: the chat shows the stored draft whole, by code (s35: medium rewrote it in its own words)
+        "carte": "la story s'affiche en entier sous ta réponse, telle qu'enregistrée : présente-la en une ou "
+        "deux phrases par sa clé, sans la réécrire",
     }
 
 
@@ -453,9 +464,11 @@ TOOLS: dict[str, Tool] = {
                 "count_feedback",
                 "Combien de retours (« combien d'e-mails sur 30 jours ? », « combien de bugs "
                 "enterprise ? ») : le code compte, comme la page Flux, total et comptes distincts ; filtres "
-                "facultatifs thème, canal, type, segment, compte (nom ou ACC-<n>), N derniers jours ; "
-                "group_by répartit par canal, type ou segment. Tout nombre de retours vient d'ici, jamais "
-                "d'un comptage à la main.",
+                "facultatifs thème, canal, type, segment, compte (nom ou ACC-<n>), N derniers jours, sujet "
+                "(les retours dont le texte contient ce mot, avec les thèmes et demandes où ils sont) ; "
+                "group_by répartit par canal, type ou segment. Garde le filtre d'une question précédente "
+                "seulement si la question la prolonge (« et pour les PME ? ») ; la PO voit les filtres "
+                "utilisés. Tout nombre de retours vient d'ici, jamais d'un comptage à la main.",
                 CountFeedbackArgs,
             ),
             count_feedback,
@@ -504,8 +517,9 @@ TOOLS: dict[str, Tool] = {
                 "search_backlog",
                 "Cherche dans le backlog Plane par mots (« a-t-on déjà un élément sur l'export ? ») ou par "
                 "référence (CAD-<n>) : état, créé par René ou non, demandes liées, nombre de "
-                "retours derrière chaque élément. Un élément précis (CAD-<n>, BL-<n>) se lit avec get_object "
-                "et sa clé CAD-<n>, jamais US- ni REQ-.",
+                "retours derrière chaque élément ; rend aussi les stories rédigées par René en attente de "
+                "validation par la PO (pas encore dans Plane), avec leur total. Un élément précis (CAD-<n>, "
+                "BL-<n>) se lit avec get_object et sa clé CAD-<n>, jamais US- ni REQ-.",
                 SearchBacklogArgs,
             ),
             search_backlog,
@@ -530,10 +544,11 @@ TOOLS: dict[str, Tool] = {
         Tool(
             ToolSpec(
                 "search_docs",
-                "Comment René travaille, d'après sa documentation (le pourquoi de sa méthode : RICE, MoSCoW, "
-                "sévérité des bugs, thèmes, tendances, retours signalés ; son fonctionnement) : les sections "
-                "les plus proches, à lire en entier avec get_object et doc:<n>. Pour une règle ou un chiffre "
-                "exact, get_method d'abord.",
+                "La documentation de René : comment marchent son application et sa console (écrans, "
+                "boutons, actions, réglages), et le pourquoi de sa méthode (RICE, MoSCoW, sévérité des bugs, "
+                "thèmes, tendances, retours signalés) : les sections les plus proches, à lire en entier avec "
+                "get_object et doc:<n>. Pour une règle ou un chiffre exact de la méthode, get_method "
+                "d'abord.",
                 SearchKnowledgeArgs,
             ),
             search_docs,
@@ -581,7 +596,8 @@ TOOLS: dict[str, Tool] = {
                 "capacité, lentilles, tri des bugs (S1 à S3), thèmes, pics, demandes, backlog, estimation, "
                 "INVEST, retours signalés, validation avant Plane. Sans sujet : la liste. Ses règles et ses "
                 "chiffres font foi : pour un seuil, une formule ou un barème, cet outil avant search_docs "
-                "(qui en donne la prose) ; deux sujets, deux appels.",
+                "(qui en donne la prose) ; deux sujets, deux appels. Comment René analyse et classe, jamais "
+                "comment marchent l'application ou la console (écrans, boutons, actions : search_docs).",
                 GetMethodArgs,
             ),
             get_method,
@@ -672,6 +688,25 @@ class SqlAssistantData:
     async def accounts(self) -> list[AccountRow]:
         return await SqlFeedReader(self.sessions).accounts()
 
+    async def subject_leads(self, filters: FeedFilters) -> SubjectLeads:
+        async with self.sessions() as session:
+            themes = (await session.execute(subject_themes_query(filters))).tuples().all()
+            requests = (await session.execute(subject_requests_query(filters))).tuples().all()
+        return SubjectLeads(
+            themes=tuple(NamedCount(id=i, label=label, feedback=n) for i, label, n in themes),
+            requests=tuple(
+                RequestCount(id=i, title=title, kind=str(kind), feedback=n) for i, title, kind, n in requests
+            ),
+        )
+
+    async def request_accounts(self, request_id: int) -> list[AccountCount]:
+        async with self.sessions() as session:
+            rows = (await session.execute(request_accounts_query(request_id))).tuples().all()
+        return [
+            AccountCount.model_validate({"id": i, "name": name, "segment": str(segment), "feedback": n})
+            for i, name, segment, n in rows
+        ]
+
     async def search_knowledge(
         self, query: str, *, source: Source, lang: Lang, limit: int
     ) -> list[KnowledgeHit]:
@@ -679,6 +714,11 @@ class SqlAssistantData:
 
     async def knowledge_section(self, section_id: int) -> KnowledgeSection | None:
         return await self.knowledge.section(section_id)
+
+    async def knowledge_headed(
+        self, headings: Collection[str], *, source: Source, lang: Lang, page_slug: str | None = None
+    ) -> list[SectionLink]:
+        return await self.knowledge.headed(headings, source=source, lang=lang, page_slug=page_slug)
 
     async def customer_accounts(self) -> list[CustomerAccount]:
         async with self.sessions() as session:

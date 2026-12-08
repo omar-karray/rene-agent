@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { summarize, useRunTrace, type RunSummary, type RunTrace } from "@/lib/run-trace";
-import { api, type IngestReport } from "../_lib/api";
+import { api, runHref, type IngestReport } from "../_lib/api";
 import { LiveRun } from "../runs/live-run-view";
 import { IngestResult, statuses } from "../runs/runner";
 import type { IngestStart } from "./api";
@@ -57,7 +57,7 @@ function RunPanel({ title, run, children }: { title: string; run: Followed & { r
             failed
           </Badge>
         )}
-        <Link href="/console/runs?tab=runs" className="ml-auto text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+        <Link href={runHref(runId)} className="ml-auto text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
           steps and calls in Runs
         </Link>
       </div>

@@ -542,7 +542,8 @@ def test_an_account_the_po_names_is_read_by_code_and_its_figures_pass_the_check(
 
 def test_a_module_the_po_names_is_read_by_code() -> None:
     told = "Non : l'export PDF du Gantt est absent, seul l'export PNG existe."
-    chat = Chat(STOP, answer_json(told), data=CanonData())
+    # A module read for a word of the question is context: a « no tool » after it is reminded once (ADR-075).
+    chat = Chat(STOP, STOP, answer_json(told), data=CanonData())
 
     chat.ask("Est-ce que le Gantt sait exporter en PDF aujourd'hui ?")
 

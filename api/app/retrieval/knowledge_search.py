@@ -30,6 +30,11 @@ caller that reads sections whole asks for more), its public URL, its rank and bo
 (`similarity` is 1 - cosine distance; a half not run leaves its fields empty). A release note's date is
 computed at search time from the demo clock (`days_ago`, rule 13).
 
+**Finding a section by its heading** (`KnowledgeSearch.headed`, lane E3a): code knows which section states
+a rule (a `get_method` topic's section on the method page, its title being the heading) or a module's limits
+(the wiki's « <Module> : limites connues »); it looks the section up by its exact heading, never by meaning,
+René's leave-outs applied, and cites it by id (`SectionLink`) without reading it.
+
 **Reading one section** (`KnowledgeSearch.section`): a section by its id, whole, with its public URL, its date
 if a release note's, and the headings of its page's sections in order: what René's `get_object("wiki:123")`
 shows and `GET /knowledge/chunks/{id}` returns. A section's public URL is built in `public_url` only, from the
@@ -39,7 +44,7 @@ two sites' configured addresses (rule 14).
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Literal, Protocol, get_args
@@ -132,6 +137,20 @@ class KnowledgeSection(BaseModel):
     page_sections: tuple[PageSection, ...]  # every section of its page, in the page's order, itself included
 
 
+class SectionLink(BaseModel):
+    """A section found by its heading (`KnowledgeSearch.headed`): what a tool cites (`doc:<id>`, `wiki:<id>`)
+    and the chip opens, without its text."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    source: Source
+    page_slug: str
+    page_title: str
+    heading: str
+    url: str  # the public page, opened at the section's heading
+
+
 class ChunkQueries(Protocol):
     async def nearest(
         self, vector: Vector, source: Source, lang: Lang, k: int, *, leave_out: Sequence[str] = ()
@@ -150,6 +169,19 @@ class ChunkQueries(Protocol):
 
     async def page(self, source: Source, lang: Lang, page_slug: str) -> list[tuple[int, str]]:
         """(id, heading) of every section of one page, in the page's order."""
+        ...
+
+    async def headed(
+        self,
+        source: Source,
+        lang: Lang,
+        headings: Collection[str],
+        *,
+        page_slug: str | None = None,
+        leave_out: Sequence[str] = (),
+    ) -> list[int]:
+        """The ids of the sections whose heading is one of `headings` (on `page_slug` only, when given), none
+        whose page slug starts with a `leave_out`, by page then position."""
         ...
 
 
@@ -208,6 +240,23 @@ def page_query(source: Source, lang: Lang, page_slug: str) -> Select[int, str]:
     )
 
 
+def headed_query(
+    source: Source,
+    lang: Lang,
+    headings: Collection[str],
+    *,
+    page_slug: str | None = None,
+    leave_out: Sequence[str] = (),
+) -> Select[int]:
+    c = KnowledgeChunk
+    on_page = [c.page_slug == page_slug] if page_slug is not None else []
+    return (
+        select(c.id)
+        .where(*scope(source, lang, leave_out), c.heading.in_(list(headings)), *on_page)
+        .order_by(c.page_slug, c.position, c.id)
+    )
+
+
 class SqlChunkQueries:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -249,6 +298,21 @@ class SqlChunkQueries:
     async def page(self, source: Source, lang: Lang, page_slug: str) -> list[tuple[int, str]]:
         async with self._sessions() as session:
             return list((await session.execute(page_query(source, lang, page_slug))).tuples())
+
+    async def headed(
+        self,
+        source: Source,
+        lang: Lang,
+        headings: Collection[str],
+        *,
+        page_slug: str | None = None,
+        leave_out: Sequence[str] = (),
+    ) -> list[int]:
+        if not headings:
+            return []
+        statement = headed_query(source, lang, headings, page_slug=page_slug, leave_out=leave_out)
+        async with self._sessions() as session:
+            return list((await session.scalars(statement)).all())
 
 
 def excerpt(text: str, limit: int = EXCERPT_CHARS) -> str:
@@ -388,6 +452,27 @@ class KnowledgeSearch:
             released_on=released_on(row.meta, self._clock()),
             page_sections=tuple(PageSection(id=i, heading=h) for i, h in page),
         )
+
+    async def headed(
+        self, headings: Collection[str], *, source: Source, lang: Lang, page_slug: str | None = None
+    ) -> list[SectionLink]:
+        """The sections whose heading is exactly one of `headings` (on `page_slug` only, when given), this
+        search's leave-outs applied, by page then position: a section code names, cited without being read."""
+        out = self._leave_out.get(source, ())
+        ids = await self._queries.headed(source, lang, headings, page_slug=page_slug, leave_out=out)
+        rows = await self._queries.fetch(ids)
+        return [
+            SectionLink(
+                id=row.id,
+                source=row.source,
+                page_slug=row.page_slug,
+                page_title=row.page_title,
+                heading=row.heading,
+                url=self._url(row),
+            )
+            for i in ids
+            if (row := rows.get(i)) is not None  # re-indexed away between the two queries
+        ]
 
     def _url(self, row: StoredChunk) -> str:
         return public_url(self._settings, row.source, row.url_path, str(row.meta.get("fragment", TOP)))

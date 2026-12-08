@@ -6,11 +6,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useT } from "@/components/locale";
-import { ObjectKey } from "@/components/object-key";
 import {
   isRefHref,
   isSection,
-  keyTypeOf,
   parseRefHref,
   refKey,
   refLabel,
@@ -24,8 +22,9 @@ import { labelOf, linkKeys, threadLabels } from "@/lib/chat-view";
 import type { BacklogView } from "@/lib/flux";
 import type { Theme } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { sectionKey, themeView, useBacklogItem, useRefTitle } from "../catalog";
+import { sectionKey, themeView, useRefName } from "../catalog";
 import { useFeedbackSheet } from "../feedback-sheet";
+import { ObjectChip } from "../object-chip";
 import { useChat } from "./chat-context";
 
 /**
@@ -67,8 +66,9 @@ export function RefLinks({ entries, children }: { entries: readonly ChatEntry[];
 }
 
 /**
- * Where a ref leads, without leaving the PO's flow: a feedback, a request and a theme open in the side sheet, beside
- * René's window (which stays where it is); a story opens the editor; a backlog item opens in Plane, in a new tab, at
+ * Where a ref leads, without leaving the PO's flow: a feedback, a request, a theme and a story open in the side sheet,
+ * beside René's window (which stays where it is; on Stories a story goes to its editor, feedback-sheet.tsx `show`);
+ * a backlog item opens in Plane, in a new tab, at
  * the page the tool that showed it gave (`RefLinks`), else the one Flux's backlog list gives, else Flux itself; a wiki
  * or docs section opens its public page at the section, in a new tab, from the tool's link or the section its chip
  * read (`GET /knowledge/chunks/{id}`); a run opens its console page in a new tab (`runPage`). On a phone the window is
@@ -109,83 +109,56 @@ export function useOpenRef(): (ref: Ref) => void {
           theme ? themeView(theme) : { kind: "list", title: t.chat.themeSheet(ref.id), filter: { theme: ref.id } },
         );
       }
-      router.push(`/stories?story=${ref.id}`);
+      // A story opens in the panel; on Stories, where `?story=` is the editor's, the panel sends it to the editor.
+      sheet?.open({ kind: "story", id: ref.id });
     },
     [sheet, router, queryClient, yieldToPage, links, t],
   );
 }
 
 /**
- * The words beside a ref's key, from code only: the catalogue (a request's title, a theme's name, a work item's title,
- * a section's heading), else what the thread's tools labelled it (a feedback's account, a story's title), else
- * `fallback` (a focus card's label). Never the model's words.
+ * The words beside a ref's key, from code only: the catalogue (a request's or a story's title, a theme's name, a work
+ * item's title, a section's heading), else what the thread's tools labelled it (a feedback's account), else
+ * `fallback` (a focus card's label). Never the model's words. `mark`: the words are René's (the catalogue says so), so
+ * they carry his mark; a thread label or a fallback carries none (who wrote it is not known).
  */
-export function useRefWords(ref: Ref | null, fallback: string | null = null): string | null {
+export function useRefFace(ref: Ref | null, fallback: string | null = null): { title: string | null; mark: boolean } {
   const { labels } = useContext(ThreadRefsContext);
-  const title = useRefTitle(ref);
-  return title ?? (ref ? labelOf(labels, ref) : null) ?? fallback;
+  const name = useRefName(ref);
+  if (name.title !== null) return { title: name.title, mark: name.byRene };
+  return { title: (ref ? labelOf(labels, ref) : null) ?? fallback, mark: false };
 }
+
+/** The words of `useRefFace`, alone (a tooltip, a sentence). */
+export function useRefWords(ref: Ref | null, fallback: string | null = null): string | null {
+  return useRefFace(ref, fallback).title;
+}
+
+/** The refs that open in the side panel (`useOpenRef`). */
+const PANEL_REFS: ReadonlySet<RefType> = new Set<RefType>(["feedback", "request", "theme", "story"]);
 
 /**
- * An object as the chat shows it, everywhere (answers, sources, the subject, the tool details): its key, small, in its
- * type's ink (IBM Plex Mono, ObjectKey), then its title, first in weight; one block that never breaks across lines,
- * the title cut with an ellipsis (whole in the tooltip). A section has no key: its « Wiki » / « Doc » tag stands in.
+ * A ref as a chip (object-chip.tsx: its key, René's mark, its title; its card on hover and focus); a click opens it
+ * (`useOpenRef`), when it leads somewhere. The card's last line says where a click goes.
  */
-export function KeyTitle({ value, title }: { value: Ref; title: string | null }) {
-  const t = useT();
-  const item = useBacklogItem(value);
-  const keyType = keyTypeOf(value.type);
-  const words = title ?? (isSection(value) ? refLabel(value) : null); // a section without its heading: wiki:123
-  return (
-    <>
-      {isSection(value) ? (
-        <span className="shrink-0 font-sans text-[11px] text-muted-foreground">{t.chat.sectionTag[value.type]}</span>
-      ) : keyType !== null && item?.ref ? (
-        <ObjectKey type={keyType} label={item.ref} className="shrink-0 text-[11px]" />
-      ) : (
-        keyType !== null && <ObjectKey type={keyType} id={value.id} className="shrink-0 text-[11px]" />
-      )}
-      {words && (
-        <span className="min-w-0 truncate font-sans font-medium text-foreground" lang="fr">
-          {words}
-        </span>
-      )}
-    </>
-  );
-}
-
-const CHIP =
-  "inline-flex h-5 max-w-64 min-w-0 shrink-0 items-baseline gap-1 rounded-md border bg-muted/40 px-1.5 text-xs leading-5 whitespace-nowrap";
-
-/** A ref as a chip: its key and title (`KeyTitle`); a click opens it (`useOpenRef`), when it leads somewhere. */
 export function RefChip({ value, label = null, className }: { value: Ref; label?: string | null; className?: string }) {
   const t = useT();
   const openRef = useOpenRef();
-  const title = useRefWords(value, label);
-  const named = t.chat.refTitles[value.type](value.id);
-  const tooltip = title ? `${named} — ${title}` : named;
-  if (!opens(value)) {
-    return (
-      <span title={tooltip} className={cn(CHIP, "align-baseline", className)}>
-        <KeyTitle value={value} title={title} />
-      </span>
-    );
-  }
+  const { title, mark } = useRefFace(value, label);
+  const leads = opens(value);
   return (
-    <button
-      type="button"
-      onClick={() => openRef(value)}
-      title={tooltip}
-      className={cn(
-        CHIP,
-        "cursor-pointer align-baseline transition-colors outline-none hover:border-foreground/40 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
-        className,
-      )}
-    >
-      <KeyTitle value={value} title={title} />
-    </button>
+    <ObjectChip
+      value={value}
+      title={title}
+      mark={mark}
+      onOpen={leads ? () => openRef(value) : undefined}
+      hint={t.chat.refTitles[value.type](value.id)}
+      panelTrigger={PANEL_REFS.has(value.type)}
+      className={className}
+    />
   );
 }
+
 
 export function RefChips({ refs, className }: { refs: readonly Ref[]; className?: string }) {
   if (refs.length === 0) return null;

@@ -22,6 +22,7 @@ import {
   api,
   KNOWLEDGE_NODES,
   RESET_NODES,
+  runHref,
   SEED_TARGETS,
   type IngestReport,
   type KnowledgeIndexStatus,
@@ -35,8 +36,7 @@ import {
 } from "../_lib/api";
 import { ModelChip } from "../_components/ai";
 import { ModelPicker, useModels } from "../_components/model-picker";
-import { isPipelineAction, PIPELINE, PIPELINE_BY_ID, STAGES, type ActionId, type PipelineAction, type Stage } from "./actions";
-import { Checks } from "./checks";
+import { isPipelineAction, PIPELINE, PIPELINE_BY_ID, stageOf, type ActionId, type PipelineAction, type Stage } from "./actions";
 import { LiveRun } from "./live-run-view";
 import { ResetDialog } from "./reset-dialog";
 import { ago, grouped, highlights, runState } from "./run-format";
@@ -44,11 +44,13 @@ import { ObjectKey } from "@/components/object-key";
 import { formatKey } from "@/lib/keys";
 
 /*
- * The runner: René's two inputs, Feedback and Knowledge, then the steps built on them (`STAGES`, `actions.ts`),
- * each action with its last run and a Run button, then the live
- * progress of the one running (René at work, `live-run-view.tsx`), then the checks. One run at a time: the Mac mini runs one model, sequentially, and a
- * reset clears what analysis and prioritize write, so while anything runs (started here, on a product screen, or
- * elsewhere in the API) every Run button waits. The API refuses overlaps on its own too (409).
+ * The runner of one stage page (TC.23, `STAGES` in `actions.ts`): the stage's actions, each with its last run and a
+ * Run button, then the live progress of the run going on when it is one of the stage's (René at work,
+ * `live-run-view.tsx`). The Runs page shows the same live view for any run, without the buttons (`LivePanel`). One run
+ * at a time across the whole pipeline: the self-hosted server runs one model, sequentially, and a reset clears what
+ * analysis and prioritize write, so while anything runs (started on any stage page, on a product screen, or elsewhere
+ * in the API) every Run button waits, and the page says which run holds it. The API refuses overlaps on its own too
+ * (409). The checks have their own page, Utilities (`checks.tsx`).
  */
 
 /** The nodes of the runs that are not graphs, for the progress view; the graphs' come from `GET /console/graphs`. */
@@ -346,39 +348,27 @@ function ActionCell({
   );
 }
 
-/** One stage of the pipeline (`STAGES`): its name and one line, then its actions' cells. */
-function StageBlock({ stage, className, cells, children }: { stage: Stage; className?: string; cells?: string; children: ReactNode }) {
-  return (
-    <div className={cn("flex min-w-0 flex-col bg-background", className)} aria-label={stage.label} role="group">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 px-4 pt-3 pb-2">
-        <h3 className="font-mono text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{stage.label}</h3>
-        <p className="min-w-0 text-xs text-muted-foreground">{stage.blurb}</p>
-      </div>
-      <div className={cn("grid flex-1 gap-px border-t bg-border", cells)}>{children}</div>
-    </div>
-  );
-}
-
-// ── the runner ──────────────────────────────────────────────────────────────────────────────────────
+// ── the run going on, as every page that shows one reads it ─────────────────────────────────────────
 
 type Launch = { id: ActionId; scope: ResetScope };
 
-export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
+/**
+ * The pipeline's one run at a time, as a page sees it: every action's status poll, the run followed live (the one going
+ * on in the API, else the last one started or seen ending here), its trace summarised on its graph's nodes, and whether
+ * anything holds the Run buttons. The stage pages and the Runs page all read it, so they agree on what runs.
+ */
+function usePipelineRun() {
   const queryClient = useQueryClient();
   const graphs = useQuery({ queryKey: ["graphs"], queryFn: api.graphs, staleTime: Infinity });
-  const llm = useQuery({ queryKey: ["health", "llm"], queryFn: productApi.llmHealth, refetchInterval: 30_000 });
   const status = useQuery({ queryKey: ["runner", "status"], queryFn: statuses, refetchInterval: 5_000 });
-  // The index against its sources: cheap (hashes, no model), re-read when a run ends and every half minute.
-  const knowledge = useQuery({ queryKey: ["knowledge", "status"], queryFn: api.knowledgeIndex, refetchInterval: 30_000 });
   const [followed, setFollowed] = useState<number | null>(null);
-  const [confirming, setConfirming] = useState<"seed" | "reset" | null>(null);
   const start = useMutation({
     mutationFn: ({ id, scope }: Launch) => PIPELINE_BY_ID[id].start(scope),
     onSuccess: (r) => setFollowed(r.run_id),
   });
 
-  // A run going on in the API (started here, on a product screen, before a reload) is followed first; once it ends,
-  // the last run followed stays on show until the next one.
+  // A run going on in the API (started here, on another stage page, on a product screen, before a reload) is followed
+  // first; once it ends, the last run followed stays on show until the next one.
   const runningNow = PIPELINE.find((a) => status.data?.[a.id]?.running);
   const live = runningNow ? (status.data?.[runningNow.id]?.run_id ?? null) : null;
   const runId = live ?? followed;
@@ -395,13 +385,97 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
   const following = runId !== null && summary.end === null && !trace.lost;
   const busy = start.isPending || following || runningNow !== undefined;
   const running = following ? graph : runningNow?.id;
+  return { start, runId, trace, graph, summary, following, busy, running };
+}
+type PipelineRun = ReturnType<typeof usePipelineRun>;
+
+/** Whether a run uses the model now (Analysis or Prioritize), from the status poll: the model check waits for it. */
+export function useModelBusy(): boolean {
+  const status = useQuery({ queryKey: ["runner", "status"], queryFn: statuses, refetchInterval: 5_000 });
+  return PIPELINE.some((a) => a.usesModel && status.data?.[a.id]?.running);
+}
+
+/** The run followed: its name and state on one line, René at work, then what it reported once done. */
+function FollowedRun({ run }: { run: PipelineRun & { runId: number } }) {
+  const { runId, graph, trace, summary, following } = run;
+  const done = summary.end?.type === "done" ? summary.end.report : null;
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-mono font-medium">
+          {isPipelineAction(graph) ? PIPELINE_BY_ID[graph].label : graph} {formatKey("run", runId)}
+        </span>
+        {following && <Badge className="animate-pulse text-[11px]">running</Badge>}
+        {summary.end?.type === "done" && (
+          <Badge variant="secondary" className="text-[11px]">
+            done
+          </Badge>
+        )}
+        {summary.end?.type === "error" && (
+          <Badge variant="destructive" className="text-[11px]">
+            failed
+          </Badge>
+        )}
+        <Link href={runHref(runId)} className="ml-auto text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          steps and calls in Runs
+        </Link>
+      </div>
+      <LiveRun runId={runId} events={trace.events} summary={summary} elapsed={trace.elapsed} />
+      {trace.lost && (
+        <p className="text-xs text-warn">
+          The live trace of {formatKey("run", runId)} is gone (the API restarted, or the run is too old): see it in Runs.
+        </p>
+      )}
+      {done && graph === "ingest" && <IngestResult report={done as IngestReport} />}
+      {done && graph === "seed" && <SeedResult report={done as SeedReport} />}
+      {done && graph === "reset" && <ResetResult report={done as ResetReport} />}
+      {done && graph === "knowledge" && <KnowledgeResult report={done as KnowledgeReport} />}
+    </>
+  );
+}
+
+/** A run of another stage holds this page's buttons: which one, and the page that follows it. */
+function HeldBy({ run }: { run: PipelineRun & { runId: number } }) {
+  const stage = stageOf(run.running);
+  const label = isPipelineAction(run.running) ? PIPELINE_BY_ID[run.running].label : (run.running ?? "A run");
+  return (
+    <p className="text-xs text-muted-foreground">
+      <span className="font-mono font-medium text-foreground">
+        {label} {formatKey("run", run.runId)}
+      </span>{" "}
+      is running: one action at a time, so the buttons here wait for it.{" "}
+      <Link href={stage?.href ?? runHref(run.runId)} className="underline-offset-4 hover:text-foreground hover:underline">
+        Follow it on {stage ? `the ${stage.label} page` : "Runs"}
+      </Link>
+      .
+    </p>
+  );
+}
+
+// ── the runner of a stage page ──────────────────────────────────────────────────────────────────────
+
+export function Runner({ runs, stage }: { runs: UseQueryResult<RunView[]>; stage: Stage }) {
+  const llm = useQuery({ queryKey: ["health", "llm"], queryFn: productApi.llmHealth, refetchInterval: 30_000 });
+  const hasKnowledge = stage.actions.includes("knowledge");
+  // The index against its sources: cheap (hashes, no model), re-read when a run ends and every half minute.
+  const knowledge = useQuery({
+    queryKey: ["knowledge", "status"],
+    queryFn: api.knowledgeIndex,
+    refetchInterval: 30_000,
+    enabled: hasKnowledge,
+  });
+  const [confirming, setConfirming] = useState<"seed" | "reset" | null>(null);
+  const pipeline = usePipelineRun();
+  const { start, runId, graph, busy, running } = pipeline;
   // Each graph's own model (ADR-062): its choice in the console, else the environment default; replay over all.
   const models = useModels();
   const choiceOf = (id: ActionId) => models.data?.graphs.find((g) => g.graph === id);
   const modelOf = (id?: ActionId) => (llm.data ? modelState(llm.data, id && choiceOf(id)) : null);
   const fallback = modelOf();
-  const done = summary.end?.type === "done" ? summary.end.report : null;
-  const modelBusy = running === "analyze" || running === "prioritize";
+  const usesModel = stage.actions.some((id) => PIPELINE_BY_ID[id].usesModel);
+  // The run followed is shown here when it is one of this stage's; a run of another stage only says it holds the page.
+  const ours = runId !== null && stage.actions.some((id) => id === graph);
+  const heldElsewhere = runId !== null && !ours && running !== undefined;
 
   const run = (action: PipelineAction) =>
     action.confirm ? setConfirming(action.id === "seed" ? "seed" : "reset") : start.mutate({ id: action.id, scope: "grouping" });
@@ -437,114 +511,117 @@ export function Runner({ runs }: { runs: UseQueryResult<RunView[]> }) {
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3">
         <h2 className="text-sm font-semibold">Runner</h2>
         <p className="text-xs text-muted-foreground">
-          René&apos;s two inputs, then what is built on them. One action at a time; each graph runs on its own model,
-          chosen on its cell or its card (a chat on the same Mac mini as a run waits, « en file »).
+          One action at a time across the whole pipeline.
+          {usesModel &&
+            " Each graph runs on its own model, chosen on its cell or its card (a chat on the same self-hosted server as a run waits, « en file »)."}
         </p>
-        <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-          {llm.data?.replay.on ? "replay, over every graph" : "environment default"}
-          {fallback ? <ModelChip provider={fallback.provider} model={fallback.model} /> : llm.error ? "unknown" : "…"}
-        </span>
+        {usesModel && (
+          <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+            {llm.data?.replay.on ? "replay, over every graph" : "environment default"}
+            {fallback ? <ModelChip provider={fallback.provider} model={fallback.model} /> : llm.error ? "unknown" : "…"}
+          </span>
+        )}
       </header>
 
-      {/* Hairlines between the cells in any layout: the grid's 1 px gaps show the border colour behind them. The two
-          inputs side by side (three columns on a wide screen: Feedback's two cells, Knowledge's one), then the steps
-          built on them, in the same three columns. */}
-      <div className="grid gap-px bg-border xl:grid-cols-3">
-        <StageBlock stage={STAGES[0]} className="xl:col-span-2" cells="md:grid-cols-2">
-          {STAGES[0].actions.map(cell)}
-        </StageBlock>
-        <StageBlock stage={STAGES[1]}>{STAGES[1].actions.map(cell)}</StageBlock>
-      </div>
-      <div className="border-t">
-        <StageBlock stage={STAGES[2]} cells="md:grid-cols-2 xl:grid-cols-3">
-          {STAGES[2].actions.map(cell)}
-        </StageBlock>
-      </div>
+      {/* Hairlines between the cells in any layout: the grid's 1 px gaps show the border colour behind them. */}
+      <div className={cn("grid gap-px bg-border", stage.actions.length > 1 && "md:grid-cols-2")}>{stage.actions.map(cell)}</div>
 
       <div className="space-y-3 border-t bg-muted/20 px-4 py-3">
         {start.error && <p className="text-xs text-bad">{refusal(start.variables?.id, start.error)}</p>}
-        {runId === null ? (
-          <p className="text-xs text-muted-foreground">
-            A run started here or on a product screen is followed live, node by node. Runs from <code className="font-mono">make</code> targets or
-            Studio appear in the Runs tab when they end.
-          </p>
+        {ours ? (
+          <FollowedRun run={{ ...pipeline, runId }} />
+        ) : heldElsewhere ? (
+          <HeldBy run={{ ...pipeline, runId }} />
         ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-mono font-medium">
-                {isPipelineAction(graph) ? PIPELINE_BY_ID[graph].label : graph} {formatKey("run", runId)}
-              </span>
-              {following && <Badge className="animate-pulse text-[11px]">running</Badge>}
-              {summary.end?.type === "done" && (
-                <Badge variant="secondary" className="text-[11px]">
-                  done
-                </Badge>
-              )}
-              {summary.end?.type === "error" && (
-                <Badge variant="destructive" className="text-[11px]">
-                  failed
-                </Badge>
-              )}
-              <Link href="/console/runs?tab=runs" className="ml-auto text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                steps and calls in Runs
-              </Link>
-            </div>
-            <LiveRun runId={runId} events={trace.events} summary={summary} elapsed={trace.elapsed} />
-            {trace.lost && (
-              <p className="text-xs text-warn">
-                The live trace of {formatKey("run", runId)} is gone (the API restarted, or the run is too old): see the Runs tab.
-              </p>
-            )}
-            {done && graph === "ingest" && <IngestResult report={done as IngestReport} />}
-            {done && graph === "seed" && <SeedResult report={done as SeedReport} />}
-            {done && graph === "reset" && <ResetResult report={done as ResetReport} />}
-            {done && graph === "knowledge" && <KnowledgeResult report={done as KnowledgeReport} />}
-          </>
+          <p className="text-xs text-muted-foreground">
+            A run started here or on a product screen is followed live, node by node. Runs from{" "}
+            <code className="font-mono">make</code> targets or Studio appear in the runs below when they end.
+          </p>
         )}
       </div>
 
-      <Checks modelBusy={modelBusy} />
+      {stage.actions.includes("seed") && (
+        <Dialog open={confirming === "seed"} onOpenChange={(open) => setConfirming(open ? "seed" : null)}>
+          <DialogContent closeLabel="Close">
+            <DialogHeader>
+              <DialogTitle>Load the seed dataset?</DialogTitle>
+              <DialogDescription>
+                This writes to the PO&apos;s tools, like <code className="font-mono">make seed</code>. Idempotent: anything already there is kept, so a
+                re-run creates nothing.
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-1 text-xs">
+              <li>
+                <span className="font-mono">accounts</span> · the customer accounts, in our database
+              </li>
+              <li>
+                <span className="font-mono">storage</span> · the in-app comments, one drop each
+              </li>
+              <li>
+                <span className="font-mono">mailpit</span> · the customer e-mails, to the support inbox
+              </li>
+              <li>
+                <span className="font-mono">plane</span> · project Cadenza: backlog, intake tickets, comments (Plane&apos;s
+                rate limit: a first load takes minutes)
+              </li>
+            </ul>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirming(null)}>
+                Cancel
+              </Button>
+              <Button onClick={() => launch({ id: "seed", scope: "grouping" })}>
+                <Database aria-hidden /> Load seed
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
-      <Dialog open={confirming === "seed"} onOpenChange={(open) => setConfirming(open ? "seed" : null)}>
-        <DialogContent closeLabel="Close">
-          <DialogHeader>
-            <DialogTitle>Load the seed dataset?</DialogTitle>
-            <DialogDescription>
-              This writes to the PO&apos;s tools, like <code className="font-mono">make seed</code>. Idempotent: anything already there is kept, so a
-              re-run creates nothing.
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="space-y-1 text-xs">
-            <li>
-              <span className="font-mono">accounts</span> · the customer accounts, in our database
-            </li>
-            <li>
-              <span className="font-mono">storage</span> · the in-app comments, one drop each
-            </li>
-            <li>
-              <span className="font-mono">mailpit</span> · the customer e-mails, to the support inbox
-            </li>
-            <li>
-              <span className="font-mono">plane</span> · project Cadenza: backlog, intake tickets, comments (Plane&apos;s
-              rate limit: a first load takes minutes)
-            </li>
-          </ul>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirming(null)}>
-              Cancel
-            </Button>
-            <Button onClick={() => launch({ id: "seed", scope: "grouping" })}>
-              <Database aria-hidden /> Load seed
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {stage.actions.includes("reset") && (
+        <ResetDialog
+          open={confirming === "reset"}
+          onOpenChange={(open) => setConfirming(open ? "reset" : null)}
+          onConfirm={(scope) => launch({ id: "reset", scope })}
+        />
+      )}
+    </section>
+  );
+}
 
-      <ResetDialog
-        open={confirming === "reset"}
-        onOpenChange={(open) => setConfirming(open ? "reset" : null)}
-        onConfirm={(scope) => launch({ id: "reset", scope })}
-      />
+// ── the Runs page's live view ───────────────────────────────────────────────────────────────────────
+
+/** The run going on, whichever stage it belongs to, followed live without the Run buttons (those are on its page). */
+export function LivePanel() {
+  const pipeline = usePipelineRun();
+  const { runId, graph } = pipeline;
+  const stage = stageOf(graph);
+  return (
+    <section className="overflow-hidden rounded-xl border bg-background" aria-label="Live run">
+      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b px-4 py-3">
+        <h2 className="text-sm font-semibold">Live run</h2>
+        <p className="text-xs text-muted-foreground">
+          The pipeline&apos;s run going on, wherever it was started, followed node by node.
+          {stage && (
+            <>
+              {" "}
+              Its actions are on{" "}
+              <Link href={stage.href} className="underline-offset-4 hover:text-foreground hover:underline">
+                Pipeline → {stage.label}
+              </Link>
+              .
+            </>
+          )}
+        </p>
+      </header>
+      <div className="space-y-3 bg-muted/20 px-4 py-3">
+        {runId === null ? (
+          <p className="text-xs text-muted-foreground">
+            No run going on. Start one from its stage page under Pipeline; one started on a product screen shows here too.
+          </p>
+        ) : (
+          <FollowedRun run={{ ...pipeline, runId }} />
+        )}
+      </div>
     </section>
   );
 }

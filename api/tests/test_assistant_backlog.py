@@ -24,7 +24,12 @@ from app.connectors.plane import NewWorkItem, State
 from app.connectors.relay import Sender, relayed_html
 from app.feed_routes import AccountRow, SqlFeedReader
 from app.feedback_routes import FeedbackRow
+from app.graphs import assistant_items
 from app.graphs.assistant_backlog import (
+    INTAKE_PENDING,
+    MAX_AWAITING,
+    NOT_IN_PLANE,
+    PLANE_UNKNOWN,
     STOPWORDS,
     UNREACHABLE,
     SearchBacklogArgs,
@@ -37,9 +42,10 @@ from app.graphs.assistant_objects import FETCHABLE
 from app.graphs.assistant_refs import Known, ObjectRef, resolve, writes_external
 from app.graphs.assistant_six import SIX
 from app.graphs.assistant_tools import TOOLS, GetObjectArgs, SqlAssistantData, render_result
+from app.graphs.stories_store import Status, StoryRow
 from tests.fakes import FakePlane, answer_json
 from tests.test_assistant_graph import STOP, Chat, everything_seen
-from tests.test_assistant_tools import INJECTION, SIGNATURE, FakeData, FakeDrafts, row
+from tests.test_assistant_tools import DRAFTS, INJECTION, SIGNATURE, FakeData, FakeDrafts, row
 
 SENT = datetime(2026, 11, 20, 9, 30, tzinfo=UTC)
 JEANNE = Sender(name="Jeanne Martin", email="jeanne.martin@batiplus.test")
@@ -194,6 +200,9 @@ class BacklogData(FakeData):
     async def merged_into(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, ObjectRef]:
         return {}  # the six's `get_items` reads it first; nothing merged in this world
 
+    async def need_rows(self, *, feedback_ids: Any = (), request_ids: Any = ()) -> list[Any]:
+        return []  # a feedback read by `get_items` adds its need rows (lane v2.2); none in this world
+
 
 def env(data: FakeData | None = None) -> ToolEnv:
     return ToolEnv(data=data or BacklogData(), drafts=FakeDrafts())
@@ -234,7 +243,7 @@ def test_a_backlog_item_reads_as_flux_shows_it_with_the_requests_and_feedback_be
     data = result.data
     assert set(data) == {
         "ref", "type", "label", "aussi_nomme", "state", "state_group", "by_rene", "requests",
-        "feedback_count", "story_ref", "origine", "description", "quotes",
+        "feedback_count", "story_ref", "origine", "description", "quotes", "taille",
     }  # fmt: skip
     assert data["aussi_nomme"] == "BL-07"  # the seed's key, beside Plane's: the PO may say either
     assert (data["ref"], data["type"], data["state"], data["state_group"]) == (
@@ -398,7 +407,7 @@ def test_a_seeded_item_carries_its_seed_key_in_every_reader_an_item_rene_pushed_
     seq = WORLD.seq("Suivi du temps")
     args = six.spec.args.model_validate({"refs": [f"CAD-{seq}"]})
     (item,) = asyncio.run(six.run(args, env())).data["items"]
-    assert item["facts"]["aussi_nomme"] == "BL-11"
+    assert item["aussi_nomme"] == "BL-11"
 
 
 def test_the_search_filters_by_state_and_by_rene_and_caps_the_list() -> None:
@@ -503,3 +512,152 @@ def test_the_live_reader_reads_plane_for_the_resolver_only_when_a_bl_key_is_writ
 def test_the_emails_in_a_description_are_replaced_whatever_their_shape() -> None:
     text = _plain("Écrire à a.b+c@x-y.fr, ou <j@k.io> (m@n.org).")
     assert "@" not in text and re.findall(r"\[e-mail retiré\]", text) == ["[e-mail retiré]"] * 3
+
+
+# ── Stories awaiting the PO (lane E3b, ADR-076) ─────────────────────────────────────────────────────
+
+
+class Drafting(BacklogData):
+    """The backlog world and René's stories: `drafts` of them wait for the PO, one is pushed."""
+
+    def __init__(self, drafts: int = 2) -> None:
+        super().__init__()
+        self.drafts = [DRAFTS[0].model_copy(update={"id": 100 + n}) for n in range(drafts)]
+
+    async def stories(self, status: Status | None) -> list[StoryRow]:
+        return [s for s in [*self.drafts, DRAFTS[2]] if status in (None, s.status)]
+
+
+def test_every_backlog_search_says_how_many_stories_wait_for_the_po_with_their_keys() -> None:
+    """Bench (golden sessions 46/56): the drafts waiting for approval were looked for among the work items
+    and answered « aucune ». A draft is not in Plane: the search says so, with the true total."""
+    result = search(Drafting(drafts=2), query="export")
+    waiting = result.data["stories_a_valider"]
+    assert (waiting["total"], waiting["count"]) == (2, 2)
+    assert waiting["items"][0] == {
+        "ref": "US-100", "type": "story", "label": "Se connecter en SSO", "request_ref": "REQ-12",
+        "points": 5,
+    }  # fmt: skip
+    assert [i["ref"] for i in waiting["items"]] == ["US-100", "US-101"]
+    assert "pas encore dans Plane" in waiting["note"]
+    assert result.refs["story"] == [100, 101]  # citable; the pushed story (US-4) does not wait
+
+
+def test_more_drafts_than_shown_keep_their_total() -> None:
+    waiting = search(Drafting(drafts=MAX_AWAITING + 3)).data["stories_a_valider"]
+    assert (waiting["total"], waiting["count"], len(waiting["items"])) == (MAX_AWAITING + 3, 8, 8)
+    none = search(Drafting(drafts=0)).data["stories_a_valider"]
+    assert (none["total"], none["items"]) == (0, [])
+
+
+# ── A feedback's work items, on its object (lane E3b, ADR-076) ──────────────────────────────────────
+
+
+class Unlinked(BacklogData):
+    """The world plus two feedback nothing in Plane leads to: an e-mail, an intake ticket not accepted yet."""
+
+    async def feedback(self, ids: Sequence[int]) -> list[FeedbackRow]:
+        extra = {
+            400: row(400, "Un retour par e-mail."),
+            401: row(401, "Un ticket pas encore trié.").model_copy(update={"channel": "intake"}),
+        }
+        return [extra[i] for i in ids if i in extra] or await super().feedback(ids)
+
+
+def feedback_object(fid: int, data: FakeData | None = None) -> ToolResult:
+    return call("get_object", {"ref": f"FB-{fid}"}, data)
+
+
+def test_an_accepted_intake_ticket_says_its_work_item_key_and_state() -> None:
+    """Bench (golden sessions 41/51): an accepted intake ticket was answered « pas encore dans Plane »."""
+    seq = WORLD.seq("Export Excel")
+    result = feedback_object(209)
+    plane = result.data["plane"]
+    assert plane["dans_plane"] is True
+    [element] = plane["elements"]
+    assert (element["ref"], element["label"], element["state"], element["state_group"]) == (
+        f"CAD-{seq}", "Export Excel des jalons", "Backlog", "backlog",
+    )  # fmt: skip
+    assert "intake" in element["via"][0]
+    assert seq in result.refs["backlog"] and f"backlog:{seq}" in result.links
+
+
+def test_a_feedback_reaches_plane_through_its_request_s_story_or_a_comment() -> None:
+    pushed, recurring = WORLD.seq("Exporter le Gantt complet"), WORLD.seq("Tâches récurrentes")
+    by_story = feedback_object(101).data["plane"]["elements"]
+    assert [(e["ref"], e["state"]) for e in by_story] == [(f"CAD-{pushed}", "Todo")]
+    assert "story" in by_story[0]["via"][0]
+    by_comment = feedback_object(305).data["plane"]["elements"]
+    assert [e["ref"] for e in by_comment] == [f"CAD-{recurring}"] and "commentaire" in by_comment[0]["via"][0]
+
+
+def test_a_flagged_intake_ticket_keeps_its_key_and_state_never_its_title() -> None:
+    result = feedback_object(208)
+    [element] = result.data["plane"]["elements"]
+    assert element["ref"] == f"CAD-{WORLD.seq('Champs personnalisés')}" and element["label"] is None
+    assert "Quartz" not in render_result("x", result.data)
+
+
+def test_not_in_plane_is_said_and_plane_down_is_never_taken_for_it() -> None:
+    mail = feedback_object(400, Unlinked()).data["plane"]
+    assert (mail["dans_plane"], mail["elements"], mail["note"]) == (False, [], NOT_IN_PLANE)
+    ticket = feedback_object(401, Unlinked()).data["plane"]
+    assert (ticket["dans_plane"], ticket["note"]) == (False, INTAKE_PENDING)
+    down = feedback_object(209, BacklogData(raises=True)).data["plane"]
+    assert down == {"dans_plane": None, "note": PLANE_UNKNOWN}
+
+
+def test_the_six_s_object_says_whether_a_feedback_is_in_plane() -> None:
+    six = SIX["get_items"]
+    args = six.spec.args.model_validate({"refs": ["FB-209", "FB-400"]})
+    items = asyncio.run(six.run(args, env(Unlinked()))).data["items"]
+    assert [i["plane"]["dans_plane"] for i in items] == [True, False]  # classic's object, both whole
+
+
+# ── A total beside its sample (lane E3b, ADR-076) ───────────────────────────────────────────────────
+
+
+def test_a_backlog_item_says_its_feedback_and_the_quotes_shown_in_one_place() -> None:
+    data = get(WORLD.seq("Tâches récurrentes")).data
+    count, quotes = data["feedback_count"], len(data["quotes"])
+    assert data["taille"] == f"{count} retours derrière cet élément ; {quotes} citations montrées"
+
+
+# ── The six, lane E5 (ADR-082): a sample says it is one, the items René pushed ──────────────────────
+
+
+def six(name: str, args: dict[str, Any], data: FakeData | None = None) -> ToolResult:
+    tool = SIX[name]
+    return asyncio.run(tool.run(tool.spec.args.model_validate(args), env(data)))
+
+
+def test_the_six_s_backlog_row_says_its_total_and_that_the_other_keys_are_not_shown() -> None:
+    """Golden pass 2: an item showed 3 feedback keys of 6 and Gemma wrote three more, never shown. Read by its
+    key the item is classic's object, with E3b's `taille` (lane v2.2); as a row (expanded, or past the
+    result's size) its sampled relation says so (lane E5)."""
+    seq = WORLD.seq("Tâches récurrentes")
+    whole = get(seq).data
+    (item,) = six("get_items", {"refs": [f"CAD-{seq}"]}).data["items"]
+    assert item["taille"] == whole["taille"] and "relations" not in item  # classic's object, its phrase
+    row = assistant_items.summary_item(ObjectRef("backlog", seq), whole)
+    assert row["facts"]["taille"] == whole["taille"]  # E3b's phrase, in the row too
+    feedback = row["relations"]["feedback"]
+    assert feedback["count"] == whole["feedback_count"] > len(feedback["refs"])
+    assert feedback["taille"].endswith("les autres clés ne sont pas montrées : n'en écris aucune")
+
+
+def test_the_six_list_and_search_the_items_rene_pushed() -> None:
+    pushed = [f"CAD-{WORLD.seq('Exporter le Gantt complet')}"]
+    listed = six("list_items", {"type": "backlog", "by_rene": True})
+    assert [i["ref"] for i in listed.data["items"]] == pushed and listed.data["total"] == 1
+    assert listed.data["filtres"] == {"by_rene": True} and listed.filters == {"by_rene": True}
+    assert six("count_items", {"type": "backlog", "by_rene": True}).data["total"] == 1
+    found = six("search", {"query": "Gantt", "scope": "backlog", "by_rene": True})
+    assert [i["ref"] for i in found.data["items"]] == pushed
+    for name, args in (
+        ("list_items", {"type": "request", "by_rene": True}),
+        ("search", {"query": "x", "scope": "wiki", "by_rene": True}),
+    ):
+        with pytest.raises(ToolError, match="by_rene ne s'applique pas"):
+            six(name, args)
+    assert "by_rene" in SIX["list_items"].spec.description and "by_rene" in SIX["search"].spec.description

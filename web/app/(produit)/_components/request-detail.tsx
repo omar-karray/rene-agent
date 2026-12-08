@@ -5,17 +5,26 @@ import { useEffect, useRef } from "react";
 import { Sparkles } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, type Locale } from "@/lib/i18n/locale";
 import { useRequestDetail } from "@/lib/objects";
-import type { RankingItem, RequestDetail, StoryStatus } from "@/lib/product";
+import type {
+  BugTriage,
+  CustomerRequest,
+  RankingItem,
+  RequestDetail,
+  RequestKind,
+  StoryStatus,
+} from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { IsolatedTag } from "../priorisation/framework-tabs";
 import { useRanking } from "../priorisation/use-ranking";
 import { AiBlock, AiChip, AiText } from "./ai";
 import { SeverityBadge, TriageFacts } from "./bug-triage";
+import { useCreatedItem } from "./catalog";
 import { ChainBreadcrumb, requestChain } from "./chain";
 import { ErrorNote } from "./error-note";
 import { EvidencePreview } from "./evidence-panel";
@@ -49,6 +58,38 @@ export function RequestTag({ t, className }: { t: Dictionary; className?: string
       {t.chat.requestTag}
     </span>
   );
+}
+
+/**
+ * A request's kind, the same wherever it is listed (the Demandes table, a theme's « Ses demandes », a chip's card): a
+ * feature in a neutral outline, a bug by its severity once triaged (`GET /triage`), else plain « Bug ».
+ */
+export function RequestKindBadge({ kind, bug, t }: { kind: RequestKind; bug?: BugTriage; t: Dictionary }) {
+  if (kind === "bug") {
+    return bug ? <SeverityBadge bug={bug} t={t} /> : <SignalBadge signal="S3">{t.catalogue.bug}</SignalBadge>;
+  }
+  return (
+    <Badge variant="outline" className="font-normal text-muted-foreground">
+      {t.catalogue.feature}
+    </Badge>
+  );
+}
+
+/**
+ * Where a request stands in the Plane backlog, as its theme's badges say it (TU.6's rule): matched with an item by
+ * the backlog check, created there by an approved story, or not yet there.
+ */
+export function RequestBacklogState({ request, t }: { request: CustomerRequest; t: Dictionary }) {
+  const created = useCreatedItem(request);
+  if (request.matched_ref) return <span>{t.catalogue.inBacklog(request.matched_ref)}</span>;
+  if (created) {
+    return (
+      <span title={t.objects.request.createdHint(created.story)}>
+        {created.ref ? t.catalogue.inBacklog(created.ref) : t.themes.createdNoRef(created.story)}
+      </span>
+    );
+  }
+  return <span className="text-muted-foreground">{t.themes.newNeed}</span>;
 }
 
 export function RequestPanel({ id, focus }: { id: number; focus: "why" | null }) {

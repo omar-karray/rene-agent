@@ -73,7 +73,7 @@ def test_the_list_is_read_from_env_trimmed_without_repeats() -> None:
 def test_an_empty_list_is_the_default_alone_and_the_mac_mini_has_its_one_model() -> None:
     assert ProviderConfig.from_env("mistral", {"MISTRAL_MODEL": MEDIUM}).allowed == (MEDIUM,)
     assert ProviderConfig.from_env("mistral", LISTED_ENV).allowed == (MEDIUM, SMALL)
-    assert ProviderConfig.from_env("local", {**LISTED_ENV, "LMSTUDIO_MODELS": "a,b"}).allowed == (
+    assert ProviderConfig.from_env("local", {**LISTED_ENV, "LOCAL_LLM_MODELS": "a,b"}).allowed == (
         "gemma-test",
     )
 
@@ -92,7 +92,7 @@ def test_a_model_outside_the_list_is_refused_with_the_list_and_where_it_is_set()
         f"{LARGE} is not an allowed mistral model (allowed: {MEDIUM}, {SMALL}; MISTRAL_MODELS in .env)"
     )
     assert llm.refusal("local", SMALL) == (
-        f"{SMALL} is not an allowed local model (allowed: gemma-test; LMSTUDIO_MODEL in .env)"
+        f"{SMALL} is not an allowed local model (allowed: gemma-test; LOCAL_LLM_MODEL in .env)"
     )
 
 
@@ -238,6 +238,7 @@ def test_the_console_lists_each_providers_models_and_each_graphs_model(console: 
     providers = {p["provider"]: p for p in view["providers"]}
     assert (providers["mistral"]["model"], providers["mistral"]["models"]) == (MEDIUM, [MEDIUM, SMALL])
     assert providers["local"]["models"] == ["gemma-test"]
+    assert (providers["local"]["label"], providers["mistral"]["label"]) == ("Mac mini", "Mistral")  # TC.21
     graphs = {g["graph"]: g for g in view["graphs"]}
     assert (graphs["assistant"]["provider"], graphs["assistant"]["model"]) == ("mistral", SMALL)
     assert (graphs["analyze"]["provider"], graphs["analyze"]["model"]) == ("local", None)
@@ -272,6 +273,12 @@ def test_the_health_lists_the_models_and_the_chats_default_model(console: Any) -
         "mistral": [MEDIUM, SMALL],
     }
     assert (health["chat_default"], health["chat_default_model"]) == ("mistral", SMALL)
+    # where each runs, for the app's and the console's model menus (TC.21); never the served list
+    assert {p["provider"]: p["label"] for p in health["providers"]} == {
+        "local": "Mac mini",
+        "mistral": "Mistral",
+    }
+    assert all("served" not in p for p in health["providers"])
 
 
 # ── eval scores ─────────────────────────────────────────────────────────────────────────────────────

@@ -52,8 +52,10 @@ from app.bench.store import CallRecord, RunCalls, answers_query
 from app.bench.turns import message_of
 from app.console_reset import DELETED, KEPT_ROWS, READING_ROWS
 from app.core.llm import LLMRouter
+from app.core.toolsets import ToolSetName
 from app.db.models import Base, BenchAnswer, BenchMode, BenchSlot, BenchStatus, BenchVerdict
 from app.graphs.assistant import PageContext
+from app.graphs.assistant_toolsets import TOOLSETS
 from app.llm_routes import get_llm_router
 from app.main import app
 from app.questiongen.routes import get_sets_dir
@@ -65,6 +67,7 @@ from app.questiongen.store import (
     SetQuestion,
     StateRead,
     Usage,
+    read_set,
     write_set,
 )
 from app.questiongen.subjects import SetSettings
@@ -301,7 +304,8 @@ class FakeTurns:
         self._stops: dict[str, asyncio.Event] = {}
         self._asked = asyncio.Event()  # set by each start
         self._runs = itertools.count(1)
-        self.toolsets: dict[int, str] = {}  # per run, the tool set its run row records
+        self.toolsets: dict[int, ToolSetName] = {}  # per run, the tool set its run row records
+        self.contexts: dict[str, PageContext | None] = {}  # per question text, the screen it was sent with
 
     def model_name(self, choice: ModelChoice) -> str:
         return choice.model or f"{choice.provider}-configured"
@@ -321,7 +325,8 @@ class FakeTurns:
         self.peak[choice.provider] = max(self.peak[choice.provider], self.active[choice.provider])
         self.peak_total = max(self.peak_total, sum(self.active.values()))
         self.started.append((choice.provider, text))
-        self.toolsets[n] = choice.tools or "classic"  # the global setting when the chat names none
+        self.contexts[text] = context
+        self.toolsets[n] = choice.tools or "v1"  # the global setting when the chat names none
         self._asked.set()
         return Asked(
             thread_id=thread,
@@ -340,7 +345,8 @@ class FakeTurns:
         finally:
             self.active[asked.provider] -= 1
             self.in_thread[asked.thread_id] -= 1
-        stats = {"seconds": 1.5, "toolset": self.toolsets[asked.run_id]}
+        ran = TOOLSETS[self.toolsets[asked.run_id]]
+        stats = {"seconds": 1.5, "toolset": ran.name, "toolset_revision": ran.revision}
         run = RunRecord(provider=asked.provider, model=asked.model, stats=stats)
         entries = answered_entries(turn=asked.turn)
         entries = entries if reason == "answered" else entries[:2]
@@ -437,8 +443,12 @@ def test_an_answer_is_filled_from_the_thread_and_the_run() -> None:
         7.25,
     )  # the run's, not the ask's
     assert fill.toolset is None  # a run row from before ADR-073 does not say
-    six = run.model_copy(update={"stats": {"seconds": 7.25, "toolset": "six"}})
-    assert filled(TurnEnd(reason="answered", entries=answered_entries(), run=six), 1).toolset == "six"
+    old = run.model_copy(update={"stats": {"seconds": 7.25, "toolset": "six"}})  # before ADR-084
+    fill = filled(TurnEnd(reason="answered", entries=answered_entries(), run=old), 1)
+    assert (fill.toolset, fill.toolset_revision) == ("v2", None)  # read as today's name, no revision
+    new = run.model_copy(update={"stats": {"toolset": "v2", "toolset_revision": "v2.2"}})
+    fill = filled(TurnEnd(reason="answered", entries=answered_entries(), run=new), 1)
+    assert (fill.toolset, fill.toolset_revision) == ("v2", "v2.2")
 
 
 def test_a_failed_turn_keeps_its_reason_and_a_stopped_one_its_tools() -> None:
@@ -522,9 +532,12 @@ def test_the_bench_message_carries_the_slot_s_provider_and_model() -> None:
 
 
 def test_a_chat_may_name_its_tool_set_and_the_message_carries_it() -> None:
-    """The workbench compares the classic tools and the six chat by chat (ADR-073), as it compares models."""
-    six = ModelChoice(provider="local", tools="six")
-    assert message_of("Combien ?", None, six).tools == "six"
+    """The workbench compares the classic tools and the six chat by chat (ADR-073), as it compares models; a
+    choice stored by the browser before ADR-084 names a set by its old name, read as today's."""
+    v2 = ModelChoice(provider="local", tools="v2")
+    assert message_of("Combien ?", None, v2).tools == "v2"
+    assert ModelChoice(provider="local", tools="six").tools == "v2"  # type: ignore[arg-type]
+    assert ModelChoice.model_validate({"provider": "local", "tools": "classic"}).tools == "v1"
     with pytest.raises(ValidationError):
         ModelChoice.model_validate({"provider": "local", "tools": "nine"})
 
@@ -559,10 +572,13 @@ class Bench:
         raise AssertionError("the bench never settled")
 
 
-def bench_client(tmp_path: Path, turns: FakeTurns | None = None) -> Iterator[Bench]:
+def bench_client(
+    tmp_path: Path, turns: FakeTurns | None = None, qs: QuestionSet | None = None
+) -> Iterator[Bench]:
     write_set(
         tmp_path,
-        question_set(question("q01", "Combien de retours au thème 72 ?"), question("q02", "Et le 73 ?")),
+        qs
+        or question_set(question("q01", "Combien de retours au thème 72 ?"), question("q02", "Et le 73 ?")),
     )
     store, runner, fake = MemoryBench(), BenchRunner(), turns or FakeTurns()
     scripted = Chat().model
@@ -738,23 +754,36 @@ def test_a_session_is_named_by_the_models_its_answers_used_not_its_first_label()
 
 
 def test_a_session_comparing_tool_sets_names_each_chat_s_model_and_set() -> None:
-    """« A gemma · classic · B gemma · six »: one model, two tool sets (ADR-073); an answer whose run does not
-    say (before ADR-073, or still running) is named by its model alone."""
+    """« A gemma · v1 · B gemma · v2.2 »: one model, two tool sets (ADR-073), each by its revision when its
+    run records one (ADR-084), else by its name, an old run's `classic` read as `v1` (one name with a new
+    run's `v1`); an answer whose run does not say (before ADR-073, or still running) is named by its model
+    alone."""
 
-    def ans(i: int, slot: BenchSlot, toolset: str | None) -> AnswerView:
+    def ans(i: int, slot: BenchSlot, toolset: str | None, revision: str | None = None) -> AnswerView:
         at = T0 + timedelta(seconds=i)
-        update = {"model": "google/gemma-4-26b-a4b-qat", "toolset": toolset, "asked_at": at}
-        return _answer(i, slot, None).model_copy(update=update)
+        update = {"model": "google/gemma-4-26b-a4b-qat", "asked_at": at}
+        ran = _answer(i, slot, None, toolset=toolset, toolset_revision=revision)  # validated: old names read
+        return ran.model_copy(update=update)
 
     models = models_of(
-        [ans(1, BenchSlot.A, "classic"), ans(2, BenchSlot.B, "six"), ans(3, BenchSlot.B, None)]
+        [
+            ans(1, BenchSlot.A, "classic"),
+            ans(2, BenchSlot.A, "v1"),
+            ans(3, BenchSlot.B, "v2", "v2.2"),
+            ans(4, BenchSlot.B, "six"),
+            ans(5, BenchSlot.B, None),
+        ]
     )
     assert models == {
-        BenchSlot.A: ["google/gemma-4-26b-a4b-qat · classic"],
-        BenchSlot.B: ["google/gemma-4-26b-a4b-qat · six", "google/gemma-4-26b-a4b-qat"],
+        BenchSlot.A: ["google/gemma-4-26b-a4b-qat · v1"],
+        BenchSlot.B: [
+            "google/gemma-4-26b-a4b-qat · v2.2",
+            "google/gemma-4-26b-a4b-qat · v2",
+            "google/gemma-4-26b-a4b-qat",
+        ],
     }
     assert session_name("x", {k: v[:1] for k, v in models.items()}) == (
-        "A gemma-4-26b-a4b-qat · classic · B gemma-4-26b-a4b-qat · six"
+        "A gemma-4-26b-a4b-qat · v1 · B gemma-4-26b-a4b-qat · v2.2"
     )
 
 
@@ -1151,18 +1180,20 @@ def test_an_answer_reads_its_tool_set_from_its_run_row_without_a_column() -> Non
 
 
 def test_launch_all_with_one_model_and_two_tool_sets_names_the_session_by_both(bench: Bench) -> None:
-    """A = medium · classic, B = medium · six (ADR-073): each chat's answers say which set answered, and the
-    session is named by both."""
+    """A = medium · v1, B = medium · v2 (ADR-073): each chat's answers say which set answered and its revision
+    (ADR-084), and the session is named by both. A body naming a set by its old name (`classic`) is read as
+    today's."""
     sid = bench.session()
     medium = {"provider": "mistral", "model": "mistral-medium-test"}
-    chats = {"a": {**medium, "tools": "classic"}, "b": {**medium, "tools": "six"}}
+    chats = {"a": {**medium, "tools": "classic"}, "b": {**medium, "tools": "v2"}}
     assert _ask_all(bench, sid, chats, "alone").status_code == 202
     detail = bench.settle(sid)
-    assert {s: detail["questions"][0]["chats"][s]["latest"]["toolset"] for s in "ab"} == {
-        "a": "classic",
-        "b": "six",
+    latest = {s: detail["questions"][0]["chats"][s]["latest"] for s in "ab"}
+    assert {s: (a["toolset"], a["toolset_revision"]) for s, a in latest.items()} == {
+        "a": ("v1", "v1.0"),
+        "b": ("v2", "v2.2"),
     }
-    assert detail["session"]["name"] == "A mistral-medium-test · classic · B mistral-medium-test · six"
+    assert detail["session"]["name"] == "A mistral-medium-test · v1.0 · B mistral-medium-test · v2.2"
     bad = {"a": {**medium, "tools": "nine"}}
     assert _ask_all(bench, sid, bad, "alone").status_code == 422
 
@@ -1352,3 +1383,71 @@ def test_the_report_reads_each_conversation_in_order_and_points_its_questions_to
     assert "Not asked yet." not in md  # q02 was asked, in conversations only
     data = report.model_dump(mode="json")
     assert data["conversations"][0]["turns"][1]["attempt"]["answer"]["mode"] == "conversation"
+
+
+# ── A fresh question and a screen selection (lane E4, ADR-079) ──────────────────────────────────────
+
+
+def test_a_fresh_question_opens_a_new_thread_in_a_conversation_run_and_the_others_follow_theirs(
+    tmp_path: Path,
+) -> None:
+    """« Et pour l'autre ? » asked after the lead's turns had a subject: the golden question tested
+    nothing."""
+    fresh = question("q03", "Et pour l'autre ?").model_copy(update={"fresh": True})
+    qs = question_set(question("q01", "Parle-moi du thème 72."), question("q02", "Et ses retours ?"), fresh)
+    for bench in bench_client(tmp_path, qs=qs):
+        sid = bench.session()
+        assert _ask_all(bench, sid, {"a": {"provider": "local"}}).status_code == 202
+        bench.settle(sid)
+        rows = {r.question_id: r for r in rows_of(bench.store, A)}
+        assert (rows["q01"].turn, rows["q02"].turn) == (1, 2)
+        assert rows["q01"].thread_id == rows["q02"].thread_id
+        assert rows["q03"].thread_id != rows["q01"].thread_id  # never the previous question's thread
+        assert (rows["q03"].turn, rows["q03"].mode) == (1, BenchMode.ALONE)
+        # and asked again by hand in conversation mode, it still opens its own thread
+        assert _ask(bench, sid, "q03", "a", "conversation").status_code == 202
+        bench.settle(sid)
+        again = rows_of(bench.store, A)[-1]
+        assert again.turn == 1 and again.thread_id not in {r.thread_id for r in rows.values()}
+
+
+def test_a_question_asked_from_a_screen_is_sent_with_its_page_and_selection(tmp_path: Path) -> None:
+    """As the app sends a screen to René (`Message.context`): the page, and the object selected on it."""
+    on_screen = question("q01", "Ce thème, il monte ?").model_copy(
+        update={"page": "insights", "selection": "th", "selected": "TH-72"}
+    )
+    plain = question("q02", "Combien de thèmes ?")
+    for bench in bench_client(tmp_path, qs=question_set(on_screen, plain)):
+        sid = bench.session()
+        assert _ask_all(bench, sid, {"a": {"provider": "local"}}, "alone").status_code == 202
+        bench.settle(sid)
+        sent = bench.turns.contexts["Ce thème, il monte ?"]
+        assert sent is not None and sent.model_dump() == {
+            "page": "insights",
+            "selection": {"type": "theme", "id": 72},
+        }
+        assert bench.turns.contexts["Combien de thèmes ?"] is None  # no page: as from the home screen
+
+
+def test_a_set_question_s_selection_must_be_a_selectable_key() -> None:
+    base = question("q01", "Ce thème ?")
+    assert base.model_copy(update={"page": "insights"}).screen() == PageContext(page="insights")
+    for wrong in ("ACC-3", "wiki:12", "thème 72"):
+        with pytest.raises(ValidationError):
+            SetQuestion.model_validate({**base.model_dump(), "page": "insights", "selected": wrong})
+    with pytest.raises(ValidationError):
+        SetQuestion.model_validate({**base.model_dump(), "page": "analyse"})  # the API names it insights
+
+
+def test_the_golden_sets_carry_the_screen_and_the_fresh_question() -> None:
+    sets = Path(__file__).resolve().parents[2] / "evals" / "assistant" / "sets"
+    conversation = read_set(sets, "qs-20261207-235001-6E4C")
+    by_angle = {q.angle: q for q in conversation.questions}
+    screen = by_angle["g-cnv-selection"].screen()
+    assert screen is not None and screen.model_dump() == {
+        "page": "insights",
+        "selection": {"type": "theme", "id": 125},
+    }
+    assert by_angle["g-cnv-no-subject"].fresh and not by_angle["g-cnv-lead"].fresh
+    for path in sorted(sets.glob("qs-*.yaml")):  # every set file still reads
+        read_set(sets, path.stem)

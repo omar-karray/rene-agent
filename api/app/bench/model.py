@@ -4,8 +4,10 @@ Pure: no I/O, so the rules are tested on plain entries.
 `filled` reads what the PO saw of the turn (the thread's entries: the tool chips and the answer, with its
 usage) and the run row (its provider, model, time and tool set), so the record says what René did, never what
 the bench asked for: when a slot's model choice does not reach the turn, the row still names the model that
-ran. A chat also picks its tool set (ADR-073: the classic tools or the six, as `ASSISTANT_TOOLS` picks them
-for the product chat); no column holds it: an answer reads it from its run row (`run.stats.toolset`).
+ran. A chat also picks its tool set (ADR-073: `v1`, the classic tools, or `v2`, the six, as the setting
+`ASSISTANT_TOOLS` picks them for the product chat); no column holds it: an answer reads it from its run row
+(`run.stats.toolset`, and its revision `run.stats.toolset_revision`, ADR-084). A run before lane v2.2 says
+`classic` or `six`: read as `v1` or `v2` (`stored_toolset`), never rewritten; it says no revision.
 
 A chat asks either alone (a fresh thread per question) or in its conversation (TC.17: one thread per chat, the
 questions asked in it in order, each answer a turn of it). `threads_of` and `conversation_view` read a chat's
@@ -15,15 +17,15 @@ conversations back from its answers: the conversation is the thread, its answers
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
 
 from app.core.llm import ModelProvider
+from app.core.toolsets import ToolSetChoice, stored_toolset
 from app.db.models import BenchMode, BenchSlot, BenchStatus, BenchVerdict
 from app.graphs.assistant import MAX_QUESTION_CHARS
 from app.graphs.assistant_refs import ObjectRef
-from app.graphs.assistant_toolsets import ToolSetName
 
 SLOTS: tuple[BenchSlot, ...] = (BenchSlot.A, BenchSlot.B)
 TurnReason = Literal["answered", "stopped", "failed"]  # the chat's `done{reason}`
@@ -43,11 +45,16 @@ class _Strict(BaseModel):
 class ModelChoice(_Strict):
     """The model a chat of the bench asks on: a provider and, optionally, one of its models (None: the model
     the environment configures for it), and the tool set it answers with (None: the global `ASSISTANT_TOOLS`,
-    ADR-073). The chat message carries them (`turns.message_of`, the one place to wire it)."""
+    ADR-073; `classic` | `six` read as `v1` | `v2`, ADR-084). The chat message carries them
+    (`turns.message_of`, the one place to wire it)."""
 
     provider: ModelProvider
     model: str | None = Field(default=None, min_length=1, max_length=100)
-    tools: ToolSetName | None = None
+    tools: ToolSetChoice | None = None
+
+
+# A tool set as a run row records it: an old name read as today's (ADR-084), None when it does not say.
+StoredToolSet = Annotated[str | None, BeforeValidator(stored_toolset)]
 
 
 # ── Rows, as the API shows them ─────────────────────────────────────────────────────────────────────
@@ -70,10 +77,12 @@ class SessionView(BaseModel):
         return session_name(self.label, self.models)
 
 
-def model_and_tools(model: str, toolset: str | None) -> str:
-    """« google/gemma-4-26b-a4b-qat · six »: a model and the tool set it answered with; the model alone when
-    the run does not say (before ADR-073, or still running)."""
-    return f"{model}{TOOLSET_SEP}{toolset}" if toolset else model
+def model_and_tools(model: str, toolset: str | None, revision: str | None = None) -> str:
+    """« google/gemma-4-26b-a4b-qat · v2.2 »: a model and the tool set it answered with, by its revision when
+    the run records one (ADR-084), else by the set's name (« · v1 », an old name read as today's); the model
+    alone when the run does not say (before ADR-073, or still running)."""
+    shown = revision or stored_toolset(toolset)
+    return f"{model}{TOOLSET_SEP}{shown}" if shown else model
 
 
 def models_of(answers: Iterable["AnswerView"]) -> dict[BenchSlot, list[str]]:
@@ -82,7 +91,7 @@ def models_of(answers: Iterable["AnswerView"]) -> dict[BenchSlot, list[str]]:
     out: dict[BenchSlot, list[str]] = {}
     for a in sorted(answers, key=lambda a: (a.asked_at, a.id)):
         used = out.setdefault(a.slot, [])
-        if (named := model_and_tools(a.model, a.toolset)) not in used:
+        if (named := model_and_tools(a.model, a.toolset, a.toolset_revision)) not in used:
             used.append(named)
     return out
 
@@ -90,8 +99,9 @@ def models_of(answers: Iterable["AnswerView"]) -> dict[BenchSlot, list[str]]:
 def session_name(label: str, models: Mapping[BenchSlot, Sequence[str]]) -> str:
     """« A gemma-4-26b-a4b-qat · B mistral-small-2603 → mistral-medium-2604 »: what each chat answered on, a
     model switched during the session after an arrow, the provider's prefix (« google/ ») left out;
-    « A gemma · classic · B gemma · six » when the runs say their tool set. The label it was given until a
-    first answer: the models in the chats' headers can change before then, and after."""
+    « A gemma · v1 · B gemma · v2.2 » when the runs say their tool set (its revision when they record one).
+    The label it was given until a first answer: the models in the chats' headers can change before
+    then, and after."""
     parts = [
         f"{slot.value.upper()} {' → '.join(m.rsplit('/', 1)[-1] for m in models[slot])}"
         for slot in SLOTS
@@ -138,7 +148,9 @@ class AnswerView(BaseModel):
     verdict: BenchVerdict | None
     comment: str | None
     asked_at: datetime
-    toolset: str | None = None  # read from its run row (`run.stats.toolset`, ADR-073); None: it does not say
+    # Read from its run row (`run.stats.toolset`, ADR-073; an old name read as today's); None: it does not say
+    toolset: StoredToolSet = None
+    toolset_revision: str | None = None  # `run.stats.toolset_revision` (ADR-084); None: a run before it
 
 
 class Judgement(_Strict):
@@ -178,8 +190,10 @@ class AnswerFill(BaseModel):
     input_tokens: int | None = None
     output_tokens: int | None = None
     error: str | None = None
-    # The run's tool set: shown at once, never written to `bench_answer` (the store reads it from the run row)
-    toolset: str | None = None
+    # The run's tool set and its revision: shown at once, never written to `bench_answer` (the store reads
+    # them from the run row)
+    toolset: StoredToolSet = None
+    toolset_revision: str | None = None
 
     @classmethod
     def failed(cls, error: str) -> "AnswerFill":
@@ -228,12 +242,13 @@ def filled(end: TurnEnd, turn: int) -> AnswerFill:
     answer = next((e for e in reversed(entries) if e.get("kind") == "answer"), None)
     run = end.run or RunRecord(provider=None, model=None)
     seconds = run.stats.get("seconds")
-    toolset = run.stats.get("toolset")
+    toolset, revision = run.stats.get("toolset"), run.stats.get("toolset_revision")
     ran = AnswerFill(
         status=BenchStatus.FAILED,
         provider=run.provider,
         model=run.model,
         toolset=toolset if isinstance(toolset, str) else None,
+        toolset_revision=revision if isinstance(revision, str) else None,
         tools=[{k: e[k] for k in TOOL_KEYS if k in e} for e in entries if e.get("kind") == "tool"],
         seconds=seconds if isinstance(seconds, int | float) else None,
     )

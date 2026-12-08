@@ -61,6 +61,22 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
 const REF_ORDER: readonly RefType[] = ["feedback", "theme", "request", "story", "backlog", "account", "run", "wiki", "doc"];
 const ANSWER_PROMPTS = ["assistant_system", "assistant_answer"]; // api/app/graphs/assistant.py
 
+/** A call's filters in the PO's words (lane E3b): the period, the channel, the theme… */
+function filterWords(filters: Record<string, string | number | boolean>, t: Dictionary): string[] {
+  const f = t.chat.toolFilters;
+  const words: Record<string, Record<string, string>> = {
+    channel: t.common.channels,
+    segment: t.common.segments,
+    kind: t.feedback.kinds,
+  };
+  return Object.entries(filters).map(([name, value]) => {
+    if (name === "days" && typeof value === "number") return f.days(value);
+    if (name === "subject") return f.subject(String(value));
+    if (name === "by_rene") return value ? f.byRene : f.notByRene; // the six's backlog filter (lane E5)
+    return f.pair(f.names[name] ?? name, words[name]?.[String(value)] ?? String(value));
+  });
+}
+
 function refsOf(summary: ToolSummary | null): Ref[] {
   if (!summary) return [];
   return REF_ORDER.flatMap((type) => (summary.ids[type] ?? []).map((id) => ({ type, id })));
@@ -97,24 +113,63 @@ export function Entry({ entry, onRetry }: { entry: OtherEntry; onRetry: (questio
         </div>
       );
     case "error":
-      return (
-        <div role="alert" className="flex flex-col gap-2 rounded-lg border border-bad-line bg-bad-subtle px-3 py-2 text-sm text-bad">
-          <p className="flex items-center gap-1.5 font-medium">
-            <AlertTriangle className="size-4" aria-hidden />
-            {t.chat.failed}
-          </p>
-          <p className="text-xs opacity-75" lang="en">
-            {t.common.technicalDetail} {entry.detail}
-          </p>
-          {entry.retryable && entry.question && (
-            <Button size="sm" variant="outline" className="w-fit" onClick={() => onRetry(entry.question as string)}>
-              <RotateCcw aria-hidden />
-              {t.chat.retry}
-            </Button>
-          )}
-        </div>
-      );
+      return <TurnFailed entry={entry} t={t} onRetry={onRetry} />;
   }
+}
+
+/**
+ * A failed turn (ADR-081): the short line code wrote first, the technical detail folded under its toggle, and
+ * « Réessayer » when trying again may help. The thread keeps it: a reload shows it where the live stream did.
+ */
+function TurnFailed({
+  entry,
+  t,
+  onRetry,
+}: {
+  entry: Extract<ChatEntry, { kind: "error" }>;
+  t: Dictionary;
+  onRetry: (question: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { question } = entry;
+  return (
+    <div role="alert" className="flex flex-col gap-2 rounded-lg border border-bad-line bg-bad-subtle px-3 py-2 text-sm text-bad">
+      <p className="flex items-start gap-1.5">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>
+          <span className="font-medium">{t.chat.failed}</span>
+          {entry.summary && (
+            <>
+              {" "}
+              <span lang="fr">{entry.summary}</span>
+            </>
+          )}
+        </span>
+      </p>
+      <div className="text-xs">
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          className="flex items-center gap-1 opacity-75 outline-none hover:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} aria-hidden />
+          {t.chat.technicalDetail}
+        </button>
+        {open && (
+          <p className="mt-1 font-mono break-all opacity-75" lang="en">
+            {entry.detail}
+          </p>
+        )}
+      </div>
+      {entry.retryable && question && (
+        <Button size="sm" variant="outline" className="w-fit" onClick={() => onRetry(question)}>
+          <RotateCcw aria-hidden />
+          {t.chat.retry}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 /** The PO's message, its time, and the object that was open on screen when it was sent (« depuis REQ-12 »). */
@@ -154,6 +209,7 @@ export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; wor
   const t = DICTIONARIES[locale];
   const [open, setOpen] = useState(false);
   const refused = tools.filter((e) => e.error).length;
+  const filtered = tools.filter((e) => e.summary?.filters !== undefined);
   return (
     <div className="flex flex-col gap-2">
       <div className="rounded-lg border bg-muted/30 text-xs">
@@ -172,6 +228,17 @@ export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; wor
           {refused > 0 && <span className="text-warn">· {t.chat.toolGroup.refused(refused)}</span>}
           <ChevronRight className={cn("ml-auto size-3.5 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden />
         </button>
+        {filtered.length > 0 && (
+          <ul aria-label={t.chat.toolFilters.label} className="space-y-0.5 border-t px-2.5 py-1.5 text-[11px] text-muted-foreground">
+            {filtered.map((entry) => (
+              <li key={entry.id}>
+                <span className="text-foreground/80">{t.chat.tools[entry.name] ?? entry.name}</span>
+                {" · "}
+                {filterWords(entry.summary?.filters ?? {}, t).join(" · ") || t.chat.toolFilters.none}
+              </li>
+            ))}
+          </ul>
+        )}
         {open && (
           <ol className="divide-y border-t">
             {tools.map((entry) => (

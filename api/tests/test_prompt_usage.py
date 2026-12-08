@@ -15,6 +15,7 @@ from app.graphs.analyze_extract import defuse
 from app.graphs.assistant_focus import Card, Focus, FollowUp, render_focus
 from app.graphs.assistant_refs import ObjectRef
 from app.graphs.assistant_tools import render_result
+from app.graphs.assistant_toolsets import CLASSIC, SIX_TOOLS
 from app.prompt_usage import (
     USAGES,
     USER_SLOTS,
@@ -79,7 +80,8 @@ def test_a_prompt_sent_as_a_message_is_recognised_by_what_code_sends() -> None:
     nudge, retry = (
         next(u for u in USAGES if u.prompt == name) for name in ("assistant_nudge", "retry_invalid_output")
     )
-    assert assistant.NUDGE.render_user().startswith(marker(nudge) or "\0")
+    sent = assistant.NUDGE.render_user(lecteurs=CLASSIC.readers())
+    assert sent.startswith(marker(nudge) or "\0") and len(marker(nudge) or "") > 40
     assert RETRY_PROMPT.format(error="champ manquant").startswith(marker(retry) or "\0")
     assert len(marker(retry) or "") > 40  # the fixed opening, not an empty prefix that would match anything
 
@@ -99,7 +101,7 @@ def test_a_prompt_sent_as_a_message_is_recognised_by_what_code_sends() -> None:
             "agent",
             [
                 {"role": "human", "content": "Bonjour"},
-                {"role": "human", "content": assistant.NUDGE.render_user()},
+                {"role": "human", "content": assistant.NUDGE.render_user(lecteurs=SIX_TOOLS.readers())},
             ],
             ["assistant_system", "assistant_nudge"],
         ),

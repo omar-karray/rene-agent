@@ -7,11 +7,13 @@ import re
 import time
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
@@ -35,17 +37,32 @@ from app.questiongen.routes import (
     get_sets_dir,
     writer_of,
 )
-from app.questiongen.store import read_set
+from app.questiongen.store import (
+    IMPORT_BYTES,
+    IMPORTED_PROVIDER,
+    QuestionSet,
+    SetImportError,
+    import_set,
+    list_sets,
+    read_set,
+)
+from app.questiongen.store import SET_ID as SET_ID_FORM
 from app.questiongen.subjects import (
     ANGLE_BY_KEY,
     ANGLES,
+    CATEGORIES,
+    CATEGORY_ANGLES,
+    CATEGORY_INFO,
     LAYER_INFO,
     LAYER_MIX,
     TOOL_GROUP,
     SetSettings,
     Subject,
     _resolvable,
+    category_angles,
+    dealable,
     focus_of,
+    layers_of,
     pick_subjects,
     tool_names,
 )
@@ -210,7 +227,7 @@ def test_every_tool_of_either_set_has_a_group_and_an_angle() -> None:
     """The tool list is René's own (`TOOLSETS`): a tool added to a set without a group or an angle fails."""
     names = tool_names()
     assert set(names) == {t for s in TOOLSETS.values() for t in s.reads}
-    assert names["get_method"] == ("classic", "six") and names["get_items"] == ("six",)
+    assert names["get_method"] == ("v1", "v2") and names["get_items"] == ("v2",)
     asked = {t for a in ANGLES for t in a.tool_names}
     for name in names:
         assert name in TOOL_GROUP, f"{name} has no group"
@@ -651,7 +668,7 @@ def test_a_set_is_written_in_the_background_listed_and_its_threads_noted(client:
     assert [x["id"] for x in options["layer_info"]] == list(LAYER_MIX) and options["layer_info"][0]["help"]
     tools = {t["name"]: t for t in options["tools"]}
     assert set(tools) == set(tool_names()) and tools["draft_story"]["opt_in"] is True
-    assert tools["get_activity"]["sets"] == ["classic", "six"] and tools["search"]["group"] == "search"
+    assert tools["get_activity"]["sets"] == ["v1", "v2"] and tools["search"]["group"] == "search"
     assert {g["id"] for g in options["groups"]} == {t["group"] for t in options["tools"]}
     assert options["provider"] == "local" and options["available"] is True
 
@@ -702,6 +719,107 @@ def test_a_set_waits_for_a_pipeline_run_and_needs_a_model(client: TestClient) ->
     app.dependency_overrides[get_llm_router] = lambda: LLMRouter({**ENV, "LLM_PROVIDER": "replay"})
     assert client.post("/console/question-sets", json={"size": 3}).status_code == 503
     assert client.post("/console/question-sets", json={"size": 41}).status_code == 422
+
+
+# ── Import (TC.25, ADR-083) ─────────────────────────────────────────────────────────────────────────
+
+IMPORT = "/console/question-sets/sets/import"
+GOLDEN_FILE = HERE / "sets" / "qs-20261207-235000-740D.yaml"  # a golden set the repository ships
+
+
+def _golden_with(**changes: Any) -> str:
+    """The golden file's text, its top-level keys changed (None deletes one)."""
+    raw = yaml.safe_load(GOLDEN_FILE.read_text(encoding="utf-8"))
+    for key, value in changes.items():
+        if value is None:
+            raw.pop(key, None)
+        else:
+            raw[key] = value
+    return yaml.safe_dump(raw, allow_unicode=True, sort_keys=False)
+
+
+def test_a_set_file_is_imported_as_a_new_editable_set_never_golden_never_over_another(
+    client: TestClient, tmp_path: Path
+) -> None:
+    text = GOLDEN_FILE.read_text(encoding="utf-8")
+    (tmp_path / GOLDEN_FILE.name).write_text(text, encoding="utf-8")  # the same golden set, already there
+
+    answer = client.post(IMPORT, json={"text": text})
+    assert answer.status_code == 201, answer.text
+    body = answer.json()
+    new_id = body["set"]["set"]
+    assert SET_ID_FORM.match(new_id) and new_id != GOLDEN_FILE.stem
+    assert (body["imported_from"]["set"], body["imported_from"]["provider"]) == (GOLDEN_FILE.stem, "golden")
+    assert [n.split(":")[0] for n in body["notes"]] == ["provider golden replaced by imported"]
+    assert body["set"]["imported"] is True and body["set"]["read_only"] is False
+    assert body["set"]["title"] == "Golden · sécurité et limites"
+
+    assert (tmp_path / GOLDEN_FILE.name).read_text(encoding="utf-8") == text  # never overwritten
+    listed = {s["set"]: s for s in client.get("/console/question-sets/sets").json()}
+    assert listed[new_id]["imported"] and listed[new_id]["imported_from"] == GOLDEN_FILE.stem
+    assert listed[GOLDEN_FILE.stem]["read_only"] and not listed[GOLDEN_FILE.stem]["imported"]
+
+    imported, golden = read_set(tmp_path, new_id), read_set(GOLDEN_FILE.parent, GOLDEN_FILE.stem)
+    assert imported.provider == IMPORTED_PROVIDER and not imported.read_only
+    assert imported.questions == golden.questions  # expected facts as written, not re-resolved
+    # deploy.sh ships a file holding the line `provider: golden`: an imported set never does.
+    assert "provider: golden" not in (tmp_path / f"{new_id}.yaml").read_text(encoding="utf-8").splitlines()
+    renamed = client.put(f"/console/question-sets/sets/{new_id}/title", json={"title": "Copie"})
+    assert renamed.status_code == 200  # an imported set is the owner's: editable
+
+    again = client.post(IMPORT, json={"text": text}).json()["set"]["set"]  # the same file twice: two sets
+    assert again not in (new_id, GOLDEN_FILE.stem) and len(list_sets(tmp_path)) == 3
+
+
+def test_an_import_without_title_or_id_is_named_by_code_its_thread_notes_cleared(client: TestClient) -> None:
+    raw = yaml.safe_load(GOLDEN_FILE.read_text(encoding="utf-8"))
+    raw["questions"][0]["thread_id"] = "chat-" + "a1" * 16
+    for key in ("set", "title", "title_edited", "provider", "created_at"):
+        raw.pop(key)
+    body = client.post(IMPORT, json={"text": yaml.safe_dump(raw, allow_unicode=True)}).json()
+    assert body["set"]["title"] == "Imported set" and body["imported_from"] == {
+        "set": None,
+        "provider": None,
+        "created_at": None,
+    }
+    assert body["notes"] == ["1 thread notes cleared: they name chat threads of the file's own state"]
+    whole = client.get(f"/console/question-sets/sets/{body['set']['set']}").json()
+    assert whole["title_edited"] is True and all(q["thread_id"] is None for q in whole["questions"])
+
+
+def test_a_bad_set_file_is_refused_with_its_first_errors(client: TestClient, tmp_path: Path) -> None:
+    raw = yaml.safe_load(GOLDEN_FILE.read_text(encoding="utf-8"))
+    twice = [raw["questions"][0], {**raw["questions"][1], "id": raw["questions"][0]["id"]}]
+    wrong = [{**raw["questions"][0], "layer": "nope"}, {**raw["questions"][1], "ghost": 1}]
+
+    def refused(text: str) -> str:
+        answer = client.post(IMPORT, json={"text": text})
+        assert answer.status_code == 422, answer.text
+        return str(answer.json()["detail"])
+
+    assert "two questions share an id" in refused(_golden_with(questions=twice))
+    assert refused("set: [unclosed\nquestions: -").startswith("not valid YAML")
+    assert "line" in refused("title: a\n  questions: [")
+    assert refused("- just\n- a list").startswith("not a set file")
+    errors = refused(_golden_with(questions=wrong))
+    assert "questions.0.layer" in errors and "questions.1.ghost" in errors
+    assert "state: Field required" in refused(_golden_with(state=None))
+    assert "at least one question" in refused(_golden_with(questions=[]))
+    assert "aliases" in refused("a: &x [1, 2]\nb: *x\n")
+    assert "e-mail" in refused(_golden_with(title="Écrire à po@cadenza.test"))
+    assert "at most 80" in refused(_golden_with(title="x" * 81))
+    assert "constructor" in refused("questions: !!python/object/apply:os.system ['true']")  # never run
+    assert client.post(IMPORT, json={"text": "#" * (IMPORT_BYTES + 1)}).status_code == 413
+    assert list(tmp_path.iterdir()) == []  # nothing written
+
+
+def test_every_set_the_repository_ships_imports_as_it_is() -> None:
+    now = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    for path in sorted((HERE / "sets").glob("qs-*.yaml")):
+        qs, _ = import_set(path.read_text(encoding="utf-8"), "qs-20261208-090000-0001", now)
+        assert isinstance(qs, QuestionSet) and qs.imported_from and qs.imported_from.set == path.stem
+    with pytest.raises(SetImportError, match="over 256 KB"):
+        import_set("#" * (IMPORT_BYTES + 1), "qs-20261208-090000-0001", now)
 
 
 def test_a_set_run_is_scored_on_its_own_questions_and_never_becomes_the_baseline(sc: ModuleType) -> None:
@@ -758,3 +876,118 @@ async def test_mistral_writes_the_questions_when_configured_names_masked_out_and
     assert (
         result.value.question == "Que veut Groupe Hexalis sur la demande {req.id} ?"
     )  # checked once restored
+
+
+# ── Categories: the golden sets' areas (TC.26, ADR-085) ─────────────────────────────────────────────
+
+GOLDEN_DIR = HERE / "golden"
+
+
+def _golden_questions(area: str) -> list[dict[str, Any]]:
+    rows = yaml.safe_load((GOLDEN_DIR / f"{area}.yaml").read_text(encoding="utf-8"))
+    return [r for r in rows if isinstance(r, dict) and "id" in r]
+
+
+def test_every_golden_area_is_a_category_with_angles_that_ask_what_its_questions_ask() -> None:
+    """The table is written once by hand, from the golden files: a golden file added (or renamed) without a
+    category fails, and so does a category whose angles call none of the tools its golden questions expect."""
+    assert {p.stem for p in GOLDEN_DIR.glob("*.yaml")} == set(CATEGORIES)
+    assert set(CATEGORY_INFO) == set(CATEGORIES)
+    every = {key for keys in CATEGORY_ANGLES.values() for key in keys}
+    assert every <= set(ANGLE_BY_KEY)  # no typo
+    assert every == set(ANGLE_BY_KEY)  # every angle has an area: all ten picked deal what « All » deals
+    for category in CATEGORIES:
+        keys = CATEGORY_ANGLES[category]
+        assert keys and len(set(keys)) == len(keys), category
+        assert dealable(category), category  # at least one question of its own, no tool to tick
+        golden = _golden_questions(category)
+        expected = {t for q in golden for t in [*(q.get("tools") or ()), *(q.get("planned") or ())]}
+        called = {t for a in category_angles(category) for t in [*a.tools, *a.planned]}
+        assert called & expected, category
+    # follow-ups that never name the lead's object are the conversation's, and only its own
+    follow = {a.key for a in ANGLES if a.after is not None}
+    assert follow <= set(CATEGORY_ANGLES["conversation"])
+    assert all(not (follow & set(CATEGORY_ANGLES[c])) for c in CATEGORIES if c != "conversation")
+    assert {q.get("skill") for q in _golden_questions("conversation")} >= {"follow_up"}
+    assert {a.skill for a in category_angles("comparisons")} == {"compare"}  # two objects side by side
+
+
+def test_categories_are_validated_ordered_and_bound_the_layers_and_the_follow_ups() -> None:
+    assert SetSettings().categories is None  # every area, as before
+    picked = SetSettings(categories=["safety", "backlog", "safety"], layers={"backlog": 2, "safety": 1})
+    assert picked.categories == ["backlog", "safety"]  # once each, in the golden areas' order
+    assert SetSettings(categories=["figures"]).mix == {"figures": 5, "news": 5}  # auto, over their layers
+    assert layers_of(["conversation"]) == {"objects"} and layers_of(["comparisons"]) == {"objects"}
+    for bad in (
+        {"categories": ["weather"]},
+        {"categories": []},
+        {"categories": ["backlog"], "layers": {"backlog": 2, "wiki": 1}},  # no backlog question is a wiki one
+        {"categories": ["conversation"], "layers": {"objects": 2}},  # its questions are follow-ups
+    ):
+        with pytest.raises(ValidationError):
+            SetSettings.model_validate(bad)
+    assert SetSettings(categories=["conversation"], layers={"objects": 2, "wiki": 0}, follow_ups=2)
+
+
+def test_the_deal_holds_only_the_angles_of_the_categories_picked() -> None:
+    facts = state()
+    for category in CATEGORIES:
+        settings = SetSettings(size=8, categories=[category], follow_ups=2, seed=3)
+        picked = pick_subjects(settings, facts)
+        assert picked.subjects, category
+        assert {s.angle for s in picked.subjects} <= set(CATEGORY_ANGLES[category]), category
+        assert {s.layer for s in picked.subjects} <= layers_of([category]), category
+    counted = pick_subjects(SetSettings(size=3, layers={"backlog": 3}, categories=["backlog"], seed=1), facts)
+    assert [s.layer for s in counted.subjects] == ["backlog"] * 3 and counted.shortfall == []
+    auto = pick_subjects(SetSettings(size=6, categories=["figures"], seed=1), facts)
+    assert sorted(s.layer for s in auto.subjects) == ["figures"] * 3 + ["news"] * 3  # the mix, 5:5
+    assert {s.angle for s in auto.subjects} <= set(CATEGORY_ANGLES["figures"])
+
+
+def test_follow_ups_that_never_name_their_object_come_with_the_conversation_only() -> None:
+    facts = state()
+    follow = {a.key for a in ANGLES if a.after is not None}
+    talk = pick_subjects(SetSettings(size=4, categories=["conversation"], follow_ups=4, seed=2), facts)
+    asked = [s for s in talk.subjects if s.conversation]
+    assert asked and {s.angle for s in asked} & follow  # « et ses retours ? »
+    objects = pick_subjects(SetSettings(size=4, categories=["objects"], follow_ups=4, seed=2), facts)
+    later = [s for s in objects.subjects if s.conversation]
+    assert later and not {s.angle for s in later} & follow  # only « et celle-ci ? », the lead's own angle
+
+
+def test_all_ten_categories_deal_what_all_deals() -> None:
+    facts = state()
+    every = SetSettings(size=20, follow_ups=4, seed=4)
+    assert pick_subjects(every.model_copy(update={"categories": list(CATEGORIES)}), facts) == pick_subjects(
+        every, facts
+    )
+
+
+def test_the_options_list_the_categories_and_a_set_records_its_own(client: TestClient) -> None:
+    options = client.get("/console/question-sets/options").json()
+    categories = {c["id"]: c for c in options["categories"]}
+    assert list(categories) == list(CATEGORIES)
+    assert all(c["label"] and c["help"] and c["available"] and c["why"] is None for c in categories.values())
+    assert categories["backlog"]["layers"] == ["backlog"]
+    assert categories["objects"]["layers"] == ["objects", "wiki", "news"]  # the eval's order
+    assert categories["conversation"]["follow_ups"] is True and categories["figures"]["follow_ups"] is False
+    assert "follow-evidence" in categories["conversation"]["angles"]
+    assert categories["comparisons"]["golden_only"]  # what the generator leaves to the golden file
+    assert options["defaults"]["categories"] is None
+
+    post = "/console/question-sets"
+    assert client.post(post, json={"size": 3, "categories": ["weather"]}).status_code == 422
+    off = client.post(post, json={"size": 3, "layers": {"wiki": 3}, "categories": ["backlog"]})
+    assert off.status_code == 422 and "wiki" in str(off.json()["detail"])
+    alone = client.post(post, json={"size": 2, "layers": {"objects": 2}, "categories": ["conversation"]})
+    assert alone.status_code == 422 and "follow_ups" in str(alone.json()["detail"])
+
+    body = {"size": 3, "layers": {"safety": 1, "backlog": 2}, "categories": ["safety", "backlog"], "seed": 1}
+    set_id = client.post(post, json=body).json()["set"]
+    assert _wait(client)["error"] is None
+    whole = client.get(f"/console/question-sets/sets/{set_id}").json()
+    assert whole["settings"]["categories"] == ["backlog", "safety"]  # the set says how it was made
+    assert {q["angle"] for q in whole["questions"]} <= {
+        *CATEGORY_ANGLES["backlog"],
+        *CATEGORY_ANGLES["safety"],
+    }

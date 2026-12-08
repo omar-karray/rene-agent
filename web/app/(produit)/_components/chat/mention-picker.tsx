@@ -147,7 +147,7 @@ function hintText(option: RefOption, t: Dictionary): string {
  * The picker's list, above the composer: one row per object, its key in its type's ink (IBM Plex Mono), its label, and
  * its type with a fact or two. Neutral colours: code found these rows, René wrote none of them. A listbox the textarea
  * points into (`aria-activedescendant`), so the focus never leaves the text; a click picks without blurring it.
- * `placement`: above its field (the chat's composer, the default) or below it (the console's question generator).
+ * `placement`: above its field (the chat's composer, the default) or below it (the console's assistant workbench).
  */
 export function MentionList({ picker, t, placement = "above" }: { picker: MentionPicker; t: Dictionary; placement?: "above" | "below" }) {
   const { open, options, active, activeId, listId, status } = picker;

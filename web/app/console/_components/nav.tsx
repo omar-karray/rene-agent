@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, ChevronDown, Menu } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowUpRight, Check, ChevronDown, Menu } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { HEADER_CONTROL } from "@/components/header-control";
 import {
   DropdownMenu,
@@ -15,38 +15,52 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import { STAGES, UTILITIES_HREF } from "../runs/actions";
 import { GeneratorMark } from "./generated";
 
 /*
- * The console's sections, from three lists: the ones used every day in the bar, in the owner's order (the runner
- * first), the two generators behind « Generators » (TC.13, in their amber), « Settings » (one page today, Models,
- * TC.14: a plain link until it holds a second one), the reference pages behind « More ».
- * Below 1024 px (seven entries no longer fit at 768) all of them sit in one menu. Same build as René's top bar
- * (the active link underlined on the bar's hairline), its own mark so the two are never confused.
+ * The console's sections, by job (TC.23, ADR-080): « Architecture », a plain link; « Pipeline », one page per stage
+ * (`STAGES`, the order the data flows), then what the runs left (Runs, Activity) and the stack's checks (Utilities);
+ * « Agent », René's chat and the prompts his graphs send; the dataset generator and the assistant workbench behind
+ * « Playground » (TC.13, TC.25, in the generators' amber); « Settings » (Models, Providers). The playground and the reference pages once behind « More » were dropped on
+ * 2026-12-08 (ADR-077). « René » on the right opens the product. Below 1024 px all of them sit in one menu, grouped
+ * the same way. Same build as René's top bar (the active link underlined on the bar's hairline, a menu's trigger while
+ * one of its pages is open), its own mark so the two are never confused.
  */
 
 type Section = { href: string; label: string; also?: readonly string[] };
+/** A menu's items, in groups drawn apart by a separator. */
+type Groups = readonly (readonly Section[])[];
 
-const PRIMARY: readonly Section[] = [
-  { href: "/console/runs", label: "Runs", also: ["/console/graphs"] }, // the old « Graphs & runs » address
-  { href: "/console/activity", label: "Activity" }, // who did what, when (ADR-064)
-  { href: "/console/prompts", label: "Prompts" },
-  { href: "/console", label: "Architecture" },
-  { href: "/console/assistant", label: "Assistant" },
-  { href: "/console/playground", label: "Playground" },
+const ARCHITECTURE: Section = { href: "/console", label: "Architecture" };
+const PIPELINE: Groups = [
+  STAGES.map((s) => ({ href: s.href, label: s.label })),
+  [
+    { href: "/console/runs", label: "Runs", also: ["/console/graphs"] }, // the old « Graphs & runs » address
+    { href: "/console/activity", label: "Activity" }, // who did what, when (ADR-064)
+    { href: UTILITIES_HREF, label: "Utilities" }, // the stack's checks, the console's `make *-check`
+  ],
 ];
-// Dev tools outside René; their addresses predate the menu (TC.7, TC.8) and are kept as they are.
-const GENERATORS: readonly Section[] = [
-  { href: "/console/generate", label: "Dataset generator" }, // fictional feedback, from the canon
-  { href: "/console/questions", label: "Question generator" }, // questions to evaluate René's chat, from the data
+const AGENT: Groups = [
+  [
+    { href: "/console/assistant", label: "Assistant" },
+    { href: "/console/prompts", label: "Prompts" },
+  ],
 ];
-// One page today (TC.14): a plain link; it becomes a menu like « Generators » when a second page joins it.
-const SETTINGS: Section = { href: "/console/settings/models", label: "Settings", also: ["/console/settings"] };
-const MORE: readonly Section[] = [
-  { href: "/console/review", label: "Dataset review" },
-  { href: "/console/tasks", label: "Tasks" },
-  { href: "/console/journal", label: "Journal" },
-  { href: "/console/docs", label: "Plan & docs" },
+// Dev tools in the generators' amber (TC.25, ADR-083, was « Generators »); their addresses predate the menu (TC.7,
+// TC.8) and are kept as they are.
+const PLAYGROUND: Groups = [
+  [
+    { href: "/console/generate", label: "Dataset generator" }, // fictional feedback, from the canon
+    { href: "/console/questions", label: "Assistant workbench" }, // question sets asked to René's chat, scored
+  ],
+];
+// Settings: which model each graph calls (TC.14), and each provider's configuration, read-only (TC.21).
+const SETTINGS: Groups = [
+  [
+    { href: "/console/settings/models", label: "Models", also: ["/console/settings"] },
+    { href: "/console/settings/providers", label: "Providers" },
+  ],
 ];
 
 function useActive() {
@@ -61,7 +75,7 @@ function useActive() {
 export function ConsoleMark() {
   return (
     <Link
-      href="/console/runs"
+      href={ARCHITECTURE.href}
       className="-mx-1.5 flex shrink-0 items-center gap-2 rounded-md px-1.5 py-1 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="text-[15px] leading-none font-semibold tracking-tight">{BRAND.name}</span>
@@ -97,18 +111,18 @@ function Underline({ on, className }: { on: boolean; className?: string }) {
 /** A section of the bar that opens a menu: its trigger is underlined while one of its sections is open. */
 function SectionMenu({
   label,
-  sections,
+  groups,
   isActive,
   mark,
   underline,
 }: {
   label: string;
-  sections: readonly Section[];
+  groups: Groups;
   isActive: (s: Section) => boolean;
   mark?: ReactNode;
   underline?: string;
 }) {
-  const open = sections.some(isActive);
+  const open = groups.some((sections) => sections.some(isActive));
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={LINK}>
@@ -120,7 +134,7 @@ function SectionMenu({
         <Underline on={open} className={underline} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-48">
-        <SectionItems sections={sections} isActive={isActive} />
+        <GroupItems groups={groups} isActive={isActive} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -136,18 +150,16 @@ function SectionLink({ section, active }: { section: Section; active: boolean })
   );
 }
 
-/** The row: the daily sections, « Generators ⌄ », « Settings », then « More ⌄ » (named after its open section). */
+/** The row: « Architecture », « Pipeline ⌄ », « Agent ⌄ », « Playground ⌄ », then « Settings ⌄ ». */
 export function ConsoleNav({ className }: { className?: string }) {
   const isActive = useActive();
-  const inMore = MORE.find(isActive);
   return (
     <nav className={cn("h-full items-stretch", className)} aria-label="Console sections">
-      {PRIMARY.map((s) => (
-        <SectionLink key={s.href} section={s} active={isActive(s)} />
-      ))}
-      <SectionMenu label="Generators" sections={GENERATORS} isActive={isActive} mark={<GeneratorMark />} underline="bg-gen" />
-      <SectionLink section={SETTINGS} active={isActive(SETTINGS)} />
-      <SectionMenu label={inMore?.label ?? "More"} sections={MORE} isActive={isActive} />
+      <SectionLink section={ARCHITECTURE} active={isActive(ARCHITECTURE)} />
+      <SectionMenu label="Pipeline" groups={PIPELINE} isActive={isActive} />
+      <SectionMenu label="Agent" groups={AGENT} isActive={isActive} />
+      <SectionMenu label="Playground" groups={PLAYGROUND} isActive={isActive} mark={<GeneratorMark />} underline="bg-gen" />
+      <SectionMenu label="Settings" groups={SETTINGS} isActive={isActive} />
     </nav>
   );
 }
@@ -166,7 +178,17 @@ function SectionItems({ sections, isActive }: { sections: readonly Section[]; is
   });
 }
 
-/** Below 1024 px: every section in one menu, the daily ones first, the current one checked. */
+/** A menu's groups, a separator between two. */
+function GroupItems({ groups, isActive }: { groups: Groups; isActive: (s: Section) => boolean }) {
+  return groups.map((sections, i) => (
+    <Fragment key={sections[0]?.href ?? i}>
+      {i > 0 && <DropdownMenuSeparator />}
+      <SectionItems sections={sections} isActive={isActive} />
+    </Fragment>
+  ));
+}
+
+/** Below 1024 px: every section in one menu, grouped as on the bar, the current one checked. */
 export function ConsoleMenu({ className }: { className?: string }) {
   const isActive = useActive();
   return (
@@ -176,18 +198,32 @@ export function ConsoleMenu({ className }: { className?: string }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-52">
         <DropdownMenuLabel>Console</DropdownMenuLabel>
-        <SectionItems sections={PRIMARY} isActive={isActive} />
+        <SectionItems sections={[ARCHITECTURE]} isActive={isActive} />
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Pipeline</DropdownMenuLabel>
+        <GroupItems groups={PIPELINE} isActive={isActive} />
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Agent</DropdownMenuLabel>
+        <GroupItems groups={AGENT} isActive={isActive} />
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="flex items-center gap-1.5">
-          <GeneratorMark /> Generators
+          <GeneratorMark /> Playground
         </DropdownMenuLabel>
-        <SectionItems sections={GENERATORS} isActive={isActive} />
+        <GroupItems groups={PLAYGROUND} isActive={isActive} />
         <DropdownMenuSeparator />
-        <SectionItems sections={[SETTINGS]} isActive={isActive} />
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>More</DropdownMenuLabel>
-        <SectionItems sections={MORE} isActive={isActive} />
+        <DropdownMenuLabel>Settings</DropdownMenuLabel>
+        <GroupItems groups={SETTINGS} isActive={isActive} />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The way back to the product: René's app, from its home page. */
+export function ReneAppLink({ className }: { className?: string }) {
+  return (
+    <Link href="/" className={cn(HEADER_CONTROL, "gap-1.5 px-2.5 text-sm font-medium", className)} title={`Open ${BRAND.name}`}>
+      {BRAND.name}
+      <ArrowUpRight className="size-3.5 opacity-60" aria-hidden />
+    </Link>
   );
 }

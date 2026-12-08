@@ -45,8 +45,8 @@ pytestmark = pytest.mark.anyio
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 LOCAL_ENV = {
-    "LMSTUDIO_URL": "http://mac-mini.test:1234/v1",
-    "LMSTUDIO_MODEL": "google/gemma-4-26b-a4b-qat",
+    "LOCAL_LLM_URL": "http://mac-mini.test:1234/v1",
+    "LOCAL_LLM_MODEL": "google/gemma-4-26b-a4b-qat",
     "LLM_PROVIDER": "local",
 }
 
@@ -127,7 +127,7 @@ def test_local_model_encodes_spike_s3_findings() -> None:
 @pytest.mark.parametrize("url", ["", "http://<mac-mini-host>:1234/v1"])
 def test_unconfigured_local_provider_is_unavailable(url: str) -> None:
     with pytest.raises(LLMUnavailable, match="not configured"):
-        chat_model(ProviderConfig.from_env("local", {**LOCAL_ENV, "LMSTUDIO_URL": url}))
+        chat_model(ProviderConfig.from_env("local", {**LOCAL_ENV, "LOCAL_LLM_URL": url}))
 
 
 def test_cloud_client_cannot_exist_without_a_redactor() -> None:
@@ -404,7 +404,7 @@ async def test_a_tool_turn_binds_the_tools_and_returns_the_call() -> None:
 
     assert turn.message.tool_calls[0]["name"] == "search_feedback"
     assert turn.message.tool_calls[0]["args"] == {"query": "Gantt"}
-    assert (turn.provider, turn.model) == ("local", LOCAL_ENV["LMSTUDIO_MODEL"])
+    assert (turn.provider, turn.model) == ("local", LOCAL_ENV["LOCAL_LLM_MODEL"])
     bound = model.tools[0][0]["function"]
     assert bound["name"] == "search_feedback"
     assert bound["parameters"]["properties"]["query"]["type"] == "string"

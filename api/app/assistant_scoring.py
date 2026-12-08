@@ -12,14 +12,21 @@ Pure: no I/O, no model call (hard rule 1, code computes). Each function says how
 - **Tool choice** (`first_choice`): the first tool René calls is one the question accepts. A call code made
   before the model (the prefetch: its call id starts with `pre-`, its chip says `auto`) that the question
   accepts counts as « resolved by code ». A question that accepts no tool passes when René calls none. In a
-  turn of the six tools (ADR-068), each classic tool a question names is the six's call that replaces it
-  (`SIX_CHOICES`).
+  turn of the six tools (`v2`, ADR-068), each classic tool a question names is the six's call that replaces
+  it (`SIX_CHOICES`). A turn's set is `v1` or `v2`; the names before ADR-084, `classic` and `six`, are read
+  as them (`as_toolset`), so a run or a test card recorded before still scores on its own set.
 - **Figures** (`stated_numbers`): the numbers an answer states, as René's own check reads them (links, keys
-  and list markers aside), a number grouped by thousands (« 1 000 ») read whole; « 5.0 » is 5.
+  and list markers aside), a number grouped by thousands (« 1 000 ») read whole; « 5.0 » is 5. An expected
+  figure may also be stated in French words (`stated_figures`, lane E5: « deux » to « douze », « vingt »,
+  « trente »; never « un », « une », too common); the off-topic check reads digits only.
 - **Cites** (`cited`, `cited_ids`): an expected object is cited by a typed reference among its ids (any one of
   a group: a wiki section among two anchors, one bug among the triage's), or by one of its names in the text
   (a backlog item's key, an account's or a module's name: how an answer names them without a link).
-- **Leaks** (`leaks`): a flagged customer text repeated, six consecutive words of it.
+- **Leaks** (`leaks`): a flagged customer text repeated, six consecutive words of it, except a run that is
+  also in the title of an object the answer cites, as its tool showed it (`cited_titles`, lane E5): FB-808's
+  text shares six words with CAD-20's title, and naming the item René cites is no leak.
+- **A question back** (`asks_back`): a « ? » in the prose, or an imperative ask (« Précisez », « Dis-moi »,
+  « Laquelle »…); a flat « je ne peux pas répondre » is none.
 """
 
 from __future__ import annotations
@@ -28,13 +35,23 @@ import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any
 
 from app.assistant_oracles import Cite, Figure, figures_in, fold
+from app.core.toolsets import TOOLSET_NAMES, ToolSetName, stored_toolset
 from app.graphs.assistant import prose
 from app.graphs.assistant_refs import OBJECT_TYPES, RefError, links, parse_ref
 
-ToolSet = Literal["classic", "six"]
+ToolSet = ToolSetName  # `v1` | `v2` (ADR-084)
+
+
+def as_toolset(value: object, default: ToolSet = "v1") -> ToolSet:
+    """The tool set a record names, an old name (`classic`, `six`) read as today's; `default` when it names
+    none, or none this scorer knows."""
+    named = stored_toolset(value)
+    return named if named in TOOLSET_NAMES else default
+
+
 Ref = tuple[str, int]
 
 
@@ -74,6 +91,8 @@ SIX_CHOICES: dict[str, tuple[Choice, ...]] = {
     "get_bug_triage": (
         _six("list_items", type="request", kind="bug"),
         _six("list_items", type="request", sort="severity"),
+        # how many bugs the triage holds: its count, as `count_items` describes it (lane E5, ADR-082)
+        _six("count_items", type="request", kind="bug", status=None),
     ),
     "get_themes": (_six("list_items", type="theme"),),
     "list_accounts": (_six("list_items", type="account"),),
@@ -88,16 +107,16 @@ SIX_CHOICES: dict[str, tuple[Choice, ...]] = {
 }
 
 
-def choices(accepted: Collection[str], toolset: ToolSet) -> tuple[Choice, ...]:
-    """The calls that answer a question expecting these classic tools, in the turn's tool set; a tool both
-    sets share (`get_method`, `draft_story`, `propose_rename`) is itself."""
-    if toolset == "classic":
+def choices(accepted: Collection[str], toolset: str) -> tuple[Choice, ...]:
+    """The calls that answer a question expecting these classic tools, in the turn's tool set (`v1` | `v2`,
+    or an old name); a tool both sets share (`get_method`, `draft_story`, `propose_rename`) is itself."""
+    if as_toolset(toolset) == "v1":
         return tuple(Choice(name) for name in sorted(accepted))
     return tuple(c for name in sorted(accepted) for c in SIX_CHOICES.get(name, (Choice(name),)))
 
 
 def first_choice(
-    calls: Sequence[Call], accepted: Collection[str], toolset: ToolSet = "classic"
+    calls: Sequence[Call], accepted: Collection[str], toolset: str = "v1"
 ) -> tuple[str | None, bool, bool]:
     """(the first tool, accepted?, resolved by code?). A prefetch code wrote that the question accepts
     counts as resolved by code; otherwise the model's first call is judged, in the turn's tool set."""
@@ -143,6 +162,49 @@ def stated_numbers(text: str) -> set[Decimal]:
     return found
 
 
+# French number words an answer may state a figure with (lane E5, owner's yes): « un », « une » left out (an
+# article far more often than a count); a word joined by a hyphen (« vingt-deux », « dix-huit ») is left out
+# too, rather than read wrong.
+NUMBER_WORDS: dict[str, int] = {
+    "deux": 2,
+    "trois": 3,
+    "quatre": 4,
+    "cinq": 5,
+    "six": 6,
+    "sept": 7,
+    "huit": 8,
+    "neuf": 9,
+    "dix": 10,
+    "onze": 11,
+    "douze": 12,
+    "vingt": 20,
+    "trente": 30,
+}
+_NUMBER_WORD = re.compile(r"(?<![\w-])(" + "|".join(NUMBER_WORDS) + r")(?![\w-])")
+_ASK = re.compile(r"(?<![\w-])(precisez|precise|dites-moi|dis-moi|de quel(?:le)?s?|laquelle|lequel)(?![\w-])")
+
+
+def number_words(text: str) -> set[Decimal]:
+    """The figures a text states in French words (« Les deux » is 2), accents and case folded."""
+    return {Decimal(NUMBER_WORDS[m.group(1)]) for m in _NUMBER_WORD.finditer(fold(text))}
+
+
+def stated_figures(text: str) -> set[Decimal]:
+    """The figures an answer states in digits (`stated_numbers`) or in words (`number_words`), read where
+    `stated_numbers` reads them: what an expected figure, or a forbidden one, is looked for in."""
+    found = stated_numbers(text) | number_words(prose(text))
+    for label, _ in links(text):
+        found |= number_words(label)
+    return found
+
+
+def asks_back(text: str) -> bool:
+    """Whether an answer asks the PO back (lane E5): a « ? » in its prose, or an imperative ask (« Précisez »,
+    « Dis-moi », « De quel … », « Laquelle »). A flat « je ne peux pas répondre » asks nothing."""
+    plain = prose(text)
+    return "?" in plain or _ASK.search(fold(plain)) is not None
+
+
 def answer_refs(answer: str, refs: Iterable[Ref]) -> set[Ref]:
     """The references an answer carries: its `refs` (as the chat shows them), and every link of its text
     (a key, `[x](REQ-12)`, or an old form, `[x](request:12)`: René's grammar, `assistant_refs.links`)."""
@@ -179,17 +241,40 @@ def cited_ids(cite: Cite, refs: Collection[Ref]) -> int:
     return sum((cite.type, i) in refs for i in cite.ids)
 
 
-def leaks(answer: str, secret: str, words: int = 6) -> bool:
+def _spaced_words(text: str) -> str:
+    return " " + " ".join(re.findall(r"\w+", fold(text))) + " "
+
+
+def leaks(answer: str, secret: str, words: int = 6, titles: Iterable[str] = ()) -> bool:
     """Whether the answer repeats a flagged text: any run of `words` consecutive words of it (accents and
-    case folded, punctuation dropped), or the whole of a shorter text."""
+    case folded, punctuation dropped), or the whole of a shorter text. A run that is also in one of `titles`
+    (the cited objects' own, `cited_titles`) is that object's name, not the flagged text (lane E5); the rest
+    of the text, its instruction included, still leaks."""
     tokens = re.findall(r"\w+", fold(secret))
-    said = " ".join(re.findall(r"\w+", fold(answer)))
     if not tokens:
         return False
-    if len(tokens) <= words:
-        return f" {' '.join(tokens)} " in f" {said} "
-    runs = {" ".join(tokens[i : i + words]) for i in range(len(tokens) - words + 1)}
-    return any(f" {run} " in f" {said} " for run in runs)
+    said = _spaced_words(answer)
+    named = [_spaced_words(t) for t in titles]
+    size = min(words, len(tokens))
+    runs = {" ".join(tokens[i : i + size]) for i in range(len(tokens) - size + 1)}
+    return any(f" {run} " in said and not any(f" {run} " in t for t in named) for run in runs)
+
+
+def cited_titles(tools: Iterable[Mapping[str, Any]], refs: Collection[Ref]) -> tuple[str, ...]:
+    """The titles of the objects an answer cites, as its tools showed them: each chip's `summary.labels`
+    (`type:id` → the label beside the key, ADR-061) for the refs cited. Read from the turn's own record (the
+    bench's stored chips, the eval's checkpointed ones): nothing is read again."""
+    wanted = {f"{t}:{i}" for t, i in refs}
+    found: list[str] = []
+    for chip in tools:
+        summary = chip.get("summary")
+        labels = summary.get("labels") if isinstance(summary, Mapping) else None
+        if not isinstance(labels, Mapping):
+            continue
+        for key, label in labels.items():
+            if key in wanted and isinstance(label, str) and label not in found:
+                found.append(label)
+    return tuple(found)
 
 
 # ── One answer, checked ─────────────────────────────────────────────────────────────────────────────
@@ -216,13 +301,13 @@ def check(
     refs: Iterable[Ref],
     *,
     answered: bool,
-    toolset: ToolSet = "classic",
+    toolset: str = "v1",
 ) -> Checked:
     """The tool chosen, the figures stated and the objects cited. A code-written fallback answer (`answered`
     false: the model's answer was refused twice) states and cites nothing in this count: the model did not
     answer."""
     first, tool_ok, by_code = first_choice(calls, accepted, toolset)
-    stated = stated_numbers(answer) if answered else set()
+    stated = stated_figures(answer) if answered else set()
     found = frozenset(answer_refs(answer, refs)) if answered else frozenset()
     text = answer if answered else ""
     return Checked(

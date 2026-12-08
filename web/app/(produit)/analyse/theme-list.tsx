@@ -15,6 +15,7 @@ import { useCreatedItem, useRequests } from "../_components/catalog";
 import { SeverityBadge, useTriage } from "../_components/bug-triage";
 import { ErrorNote } from "../_components/error-note";
 import { PanelLink, useFeedbackSheet } from "../_components/feedback-sheet";
+import { PanelChip } from "../_components/object-chip";
 import { SIGNAL_TEXT, SignalBadge } from "../_components/status";
 import { Num, SectionLabel } from "../_components/text";
 import type { Fresh } from "./inject-signal";
@@ -25,8 +26,8 @@ const SENTIMENT_SIDES = ["negative", "neutral", "positive", "unknown"] as const;
 /**
  * Analyse › Thèmes (T7.1; the Thèmes page until TU.7): the themes only, one compact card each, largest first (the
  * API's order): counts, the 8-week sparkline, sentiment and badges. A theme's title opens it in the side panel (its
- * quotes, its request, its feedback, flagged ones included; ↗ there opens its page), its request line opens the
- * request's panel. The global counts and « what needs me » moved to the Tableau de bord (TU.7). Below the cards, a
+ * quotes, its request, its feedback, flagged ones included; ↗ there opens its page), each of its requests is a chip
+ * that opens the request's panel. The global counts and « what needs me » moved to the Tableau de bord (TU.7). Below the cards, a
  * link to the « Hors thème » tab: the requests born outside any theme.
  */
 export function ThemesBody({ t, fresh, onOutside }: { t: Dictionary; fresh: Fresh; onOutside: () => void }) {
@@ -142,10 +143,16 @@ function ThemeCard({
               aria-label={t.objects.panel.openTheme(theme.label)}
               className="rounded underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              {theme.label}
+              {/* René's name carries his mark; the PO's own label (ADR-063) none. */}
+              <AiText lang="fr" po={theme.generated_label != null}>
+                {theme.label}
+              </AiText>
             </PanelLink>
           </h3>
-          <p className="line-clamp-2 text-sm text-muted-foreground">{theme.user_problem}</p>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{theme.user_problems[0] ?? theme.user_problem}</p>
+          {theme.user_problems.length > 1 && (
+            <p className="text-xs text-muted-foreground">{t.themes.moreProblems(theme.user_problems.length - 1)}</p>
+          )}
         </AiBlock>
         <Sparkline weeks={theme.trend.weeks} spike={theme.trend.spike} label={t.themes.weeks(theme.trend.weeks)} />
       </div>
@@ -179,20 +186,12 @@ function ThemeCard({
             {t.themes.requestFrom(Math.max(requests.length, 1))}
           </p>
           {requests.length > 0 ? (
-            <ul className="flex flex-col gap-1">
+            // Each request as the chat's chip (its key, René's mark, its title; its card, with its kind, on hover):
+            // above the card's stretched link, so a chip opens its request, not the theme.
+            <ul className="flex min-w-0 flex-wrap gap-1">
               {requests.map((request) => (
-                <li key={request.id} className="flex min-w-0 items-baseline gap-2">
-                  {/* With two requests, each says its kind (code's): the feature asks, and the bug reports apart. */}
-                  {requests.length > 1 && (
-                    <span className="shrink-0 text-xs text-muted-foreground">{t.catalogue[request.kind]}</span>
-                  )}
-                  <PanelLink
-                    to={{ kind: "request", id: request.id }}
-                    aria-label={t.objects.panel.openRequest(request.title)}
-                    className="relative z-10 w-fit rounded font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <AiText lang="fr">{request.title}</AiText>
-                  </PanelLink>
+                <li key={request.id} className="relative z-10 flex max-w-full min-w-0">
+                  <PanelChip type="request" id={request.id} fallback={request.title} className="max-w-full" />
                 </li>
               ))}
             </ul>

@@ -64,6 +64,8 @@ export type ToolSummary = {
   ids: Partial<Record<RefType, number[]>>;
   links?: Record<string, string>;
   labels?: Record<string, string>;
+  /** The filters a count or a list ran with, by canonical name (`days`, `channel`, `theme`…; lane E3b). */
+  filters?: Record<string, string | number | boolean>;
 };
 /**
  * `clarify`: a question code wrote, not the model (a bare number that names several objects: « FB-382 ou REQ-382 ? »);
@@ -116,7 +118,9 @@ export type AssistantEvent = Sequenced &
     | { type: "reset"; reason: "check" | "fallback" }
     | ({ type: "answer" } & AnswerBody)
     | ({ type: "usage" } & TurnUsage)
-    | { type: "error"; detail: string; retryable: boolean }
+    // a failed turn (ADR-081): `summary` the short line code wrote, `detail` the technical one; `turn` null when
+    // the thread could not be written
+    | { type: "error"; turn?: number | null; detail: string; summary?: string; retryable: boolean }
     | { type: "done"; reason: DoneReason }
   );
 export const EVENT_TYPES = [
@@ -154,7 +158,8 @@ export type ChatEntry =
   // run_id: from a live event only; usage: none for a fallback, nor for an answer older than the `usage` event
   | ({ kind: "answer"; turn: number; run_id?: number | null; usage?: TurnUsage | null } & AnswerBody)
   | { kind: "stopped"; turn: number; partial: string }
-  | { kind: "error"; turn: number; detail: string; retryable: boolean; question: string | null };
+  // a failed turn, kept in the thread since ADR-081 (`summary`: none from an older thread, nor for a refused POST)
+  | { kind: "error"; turn: number; detail: string; summary?: string | null; retryable: boolean; question: string | null };
 
 export type ThreadState = {
   thread_id: string;
@@ -383,9 +388,13 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return { ...seen, entries };
     }
     case "error": {
-      const question = [...state.entries].reverse().find((e) => e.kind === "user")?.text ?? null;
-      const error: ChatEntry = { kind: "error", turn, detail: action.detail, retryable: action.retryable, question };
-      return { ...seen, entries: [...state.entries, error] };
+      // One error per turn: the thread read back may already hold this one (the API records it before the event).
+      const failed = action.turn ?? turn;
+      const kept = state.entries.filter((e) => !(e.kind === "error" && e.turn === failed));
+      const question = [...kept].reverse().find((e) => e.kind === "user")?.text ?? null;
+      const { detail, summary, retryable } = action;
+      const error: ChatEntry = { kind: "error", turn: failed, detail, summary: summary ?? null, retryable, question };
+      return { ...seen, entries: [...kept, error] };
     }
     case "done": {
       const entries =

@@ -13,7 +13,13 @@ memory, no retrieval stack (TOOLS_PLAN §2, point 3).
 - `search_backlog(query, state?, by_rene?, limit ≤ 8)`: `{total, count, items: [{ref, type, label, state,
   by_rene, requests, feedback_count}]}`, the items whose title (twice the weight) or description hold the
   query's words, or whose reference it writes; no word: every item, as Flux orders them (the most feedback
-  first). `by_rene` answers « qu'est-ce que René a créé dans Plane ? ».
+  first). `by_rene` answers « qu'est-ce que René a créé dans Plane ? ». Every result also carries
+  `stories_a_valider` (lane E3b, ADR-076): René's drafts that wait for the PO's approval, not in Plane yet,
+  their true total and the newest by key (the drafts waiting for approval were counted from the work items
+  alone and said to be none, golden sessions 46 and 56).
+- `feedback_in_plane(env, feedback)` (lane E3b, ADR-076): the work items a feedback leads to (Flux's own join,
+  `BacklogIndex.refs_of`), each with its key, its state and the link it comes through, for the feedback's
+  object (an accepted intake ticket was answered « pas encore dans Plane », golden sessions 41 and 51).
 - `backlog_known(project, snapshot)`: the project's key and the seed's external ids (BL-11 → its sequence
   id), read from the snapshot: `resolve` turns « BL-11 » into `backlog:N` only from data, never by a guess.
 
@@ -34,13 +40,13 @@ Plane down: a French `ToolError` the model reads (« le backlog Plane est injoig
 """
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.backlog_links import BacklogIndex
+from app.backlog_links import BacklogIndex, Via
 from app.backlog_routes import story_id
 from app.backlog_snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable
 from app.feedback_routes import FeedbackRow
@@ -48,12 +54,14 @@ from app.graphs.assistant_base import (
     ToolEnv,
     ToolError,
     ToolResult,
+    amount,
     customer_text,
     keyed,
     merge_refs,
     model_text,
 )
 from app.graphs.assistant_refs import Known, ObjectRef, Refs, fold
+from app.graphs.stories_store import StoryRow
 
 DESCRIPTION_CHARS = 600
 TITLE_CHARS = 120
@@ -70,6 +78,26 @@ UNREACHABLE = (
 FLAGGED_ITEM = "ticket client retenu : consigne adressée à une IA (signalé) ; la PO le lit dans Plane"
 UNCHECKED_ITEM = "ticket client pas encore lu par René : texte retenu ; la PO le lit dans Plane"
 NOTHING_FOUND = "aucun élément du backlog ne contient ces mots : essaie d'autres mots, ou sans filtre"
+MAX_AWAITING = 8
+AWAITING_NOTE = (
+    "les stories rédigées par René en attente de validation par la PO : pas encore dans Plane (elles y "
+    "partent seulement quand elle les valide) ; total : toutes, items : les plus récentes ; une story se lit "
+    "avec get_object et sa clé US-<n>"
+)
+# How a feedback leads to a work item (`backlog_links.Via`), in the PO's words.
+VIA_WORDS: dict[Via, str] = {
+    "intake": "ce retour est le ticket de l'intake Plane accepté comme cet élément",
+    "comment": "ce retour est un commentaire client sous cet élément",
+    "request": "sa demande est rapprochée de cet élément par le contrôle du backlog",
+    "story": "une story de sa demande a été envoyée dans Plane comme cet élément",
+}
+IN_PLANE = "les éléments du backlog Plane auxquels ce retour mène, avec leur état et le lien qui y mène"
+NOT_IN_PLANE = "aucun élément du backlog Plane ne mène à ce retour"
+INTAKE_PENDING = (
+    "arrivé par l'intake de Plane, mais aucun élément du backlog ne lui correspond : ticket pas encore "
+    "accepté dans le backlog"
+)
+PLANE_UNKNOWN = "le backlog Plane est injoignable pour le moment : on ne sait pas si ce retour y est"
 
 StateGroup = Literal["backlog", "unstarted", "started", "completed", "cancelled"]
 
@@ -237,6 +265,9 @@ async def fetch_backlog(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolR
         if origin.intake or not item.description
         else model_text(_plain(item.description), DESCRIPTION_CHARS),
         "quotes": quotes,
+        # lane E3b: the total behind it and the sample shown, in one place
+        "taille": f"{amount(len(behind), 'retour', 'retours')} derrière cet élément ; "
+        + amount(len(quotes), "citation montrée", "citations montrées"),
     }
     if origin.intake:
         data["intake_feedback_ref"] = (
@@ -381,5 +412,63 @@ async def search_backlog(args: SearchBacklogArgs, env: ToolEnv) -> ToolResult:
     data: dict[str, Any] = {"total": len(found.items), "count": len(items), "items": items}
     if not found.items:
         data["note"] = NOTHING_FOUND
-    refs = found.refs(0, args.limit)
+    drafts = await env.data.stories("draft")
+    data["stories_a_valider"] = awaiting(drafts)
+    refs = merge_refs(found.refs(0, args.limit), {"story": [s.id for s in drafts[:MAX_AWAITING]]})
     return ToolResult(data=data, refs=refs, count=len(items), links=found.links(env, 0, args.limit))
+
+
+def awaiting(drafts: Sequence[StoryRow]) -> dict[str, Any]:
+    """The drafts that wait for the PO (the Stories page's « draft », newest first): their total, the newest
+    `MAX_AWAITING` by key, what they are. The total is the list's length, never the rows shown (rule 1)."""
+    shown = drafts[:MAX_AWAITING]
+    return {
+        "total": len(drafts),
+        "count": len(shown),
+        "items": [
+            {
+                **keyed("story", s.id, model_text(s.title, TITLE_CHARS)),
+                "request_ref": str(ObjectRef("request", s.request_id)),
+                "points": s.points,
+            }
+            for s in shown
+        ],
+        "note": AWAITING_NOTE,
+    }
+
+
+# ── A feedback's work items (its object, lane E3b) ──────────────────────────────────────────────────
+
+
+async def feedback_in_plane(
+    env: ToolEnv, feedback: FeedbackRow
+) -> tuple[dict[str, Any], Refs, dict[str, str]]:
+    """Whether a feedback is in Plane, said plainly for its object: the work items it leads to, each with its
+    key, its state and how it leads there; none, said so (an intake ticket not accepted yet, said so); Plane
+    unreachable, said so too, never « pas dans Plane ». An accepted intake ticket's title is its customer's
+    subject: withheld when the feedback is flagged (rule 11)."""
+    try:
+        index = await env.data.backlog()
+    except PlaneUnavailable:
+        index = None
+    if index is None or index.snapshot is None:
+        return {"dans_plane": None, "note": PLANE_UNKNOWN}, {}, {}
+    plane = {i.id: i for i in index.snapshot.items}
+    found = [(plane[r.id], r.via) for r in index.refs_of(feedback.id) if r.id in plane]
+    rows = [
+        {
+            "ref": item.ref,
+            "type": "backlog",
+            "label": None
+            if feedback.suspicious and "intake" in via
+            else model_text(_plain(item.title), TITLE_CHARS),
+            "state": item.state,
+            "state_group": item.group,
+            "via": [VIA_WORDS[v] for v in via],
+        }
+        for item, via in found
+    ]
+    note = IN_PLANE if rows else INTAKE_PENDING if feedback.channel == "intake" else NOT_IN_PLANE
+    items = [item for item, _ in found]
+    data = {"dans_plane": bool(rows), "elements": rows, "note": note}
+    return data, {"backlog": [i.sequence_id for i in items]}, _links(env, items)

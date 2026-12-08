@@ -1,4 +1,4 @@
-"""René's six general read tools (René v2 P5, plan §5.2, ADR-068), the set `ASSISTANT_TOOLS=six` binds
+"""René's six general read tools (René v2 P5, plan §5.2, ADR-068), the set `ASSISTANT_TOOLS=v2` binds
 (`assistant_toolsets`) instead of the classic thirteen:
 
 - `get_items(refs, detail, expand)`: objects by their keys (`assistant_items`);
@@ -111,10 +111,12 @@ SIX: dict[str, Tool] = {
                 "Lit des objets par leurs clés, 1 à 8, types mêlés : demande REQ-<n>, retour FB-<n>, thème "
                 "TH-<n>, story US-<n>, backlog Plane CAD-<n>, compte ACC-<n>, section wiki:<n> ou doc:<n>, "
                 "module:gantt. Pour « d'où vient le score de REQ-<n> ? », « que demande FB-<n> au juste ? », "
-                "« où en est US-<n> ? ». summary par défaut ; detail=full : la vue entière (un retour : ses "
-                "besoins, leurs citations, le verdict de la doc et sa section du wiki) ; expand : les "
-                "objets liés. Une clé vient d'un outil, de la PO ou de l'écran ; missing : les clés sans "
-                "objet.",
+                "« où en est US-<n> ? ». Chaque objet vient entier : un retour avec ses besoins (pour "
+                "chacun, le verdict de la doc et sa demande), une demande avec ses totaux et ses comptes, un "
+                "thème avec ses demandes. Passé une certaine taille, les suivants sont résumés "
+                "(resume_seulement) : relis une clé seule pour l'avoir entière. expand : les objets liés, "
+                "résumés. Une clé vient d'un outil, de la PO ou de l'écran ; missing : les clés sans objet. "
+                "taille dit un total et ce qui en est montré : n'écris que les clés montrées.",
                 GetItemsArgs,
             ),
             get_items,
@@ -125,11 +127,13 @@ SIX: dict[str, Tool] = {
             ToolSpec(
                 "list_items",
                 "Liste les objets d'un type, filtrés et triés par le code, avec leur vrai total : request "
-                "(sort=rank : le classement RICE et MoSCoW, lens possible ; kind=bug : les bugs par "
-                "sévérité), theme (sort=trend : ce qui monte), feedback (les plus récents), need (les "
-                "besoins d'une demande : request=REQ-<n>), story, backlog, account, module. Pour « quoi "
-                "faire en premier ce trimestre ? », « quels comptes sont en rouge ? », « les derniers "
-                "tickets des PME ? ». next_cursor lit la suite.",
+                "(sort=rank : le classement RICE et MoSCoW, lens possible ; kind=bug sans status : le "
+                "tri des bugs, par sévérité), theme (sort=trend : ce qui monte), feedback (les plus "
+                "récents), need (les besoins d'une demande : request=REQ-<n>), story (status=draft : en "
+                "attente de validation par la PO, pas encore dans Plane), backlog (by_rene=true : les "
+                "éléments que René a poussés dans Plane), account, module. Pour « quoi faire en premier ce "
+                "trimestre ? », « quels comptes sont en rouge ? », « les derniers tickets des PME ? ». "
+                "next_cursor lit la suite.",
                 ListItemsArgs,
             ),
             list_items,
@@ -140,7 +144,12 @@ SIX: dict[str, Tool] = {
             ToolSpec(
                 "count_items",
                 "Compte les objets d'un type avec les filtres de list_items ; group_by répartit le total. "
-                "Pour les retours, le compte de la page Flux et les comptes clients distincts. Pour "
+                "Pour les retours, le compte de la page Flux et les comptes clients distincts ; sujet : "
+                "ceux dont le texte contient ce mot, avec les thèmes et demandes où ils sont. days "
+                "seulement si la question nomme une période, sinon rien (tout l'historique ; periode dit "
+                "sur quoi porte le total). Le tri des bugs : type=request, kind=bug, sans status. Garde le "
+                "filtre d'une question précédente seulement si la question la prolonge ; la PO voit les "
+                "filtres utilisés. Pour "
                 "« combien de tickets ces 10 derniers jours ? », « combien de demandes sont déjà au "
                 "backlog ? ». Tout nombre de la réponse vient d'ici ou d'un total, jamais d'un comptage à "
                 "la main.",
@@ -153,8 +162,11 @@ SIX: dict[str, Tool] = {
                 "search",
                 "Cherche un sujet dans un corpus (scope) : feedback (ce que disent les clients, par le "
                 "sens : un extrait, pas un total), request et theme (par les mots du titre), backlog (Plane, "
-                "par mots ou CAD-<n>), wiki (le wiki produit : modules et limites, notes de version, offres, "
-                "FAQ ; il décrit, il ne compte rien), docs (la méthode de René, en prose). Pour « des "
+                "par mots ou CAD-<n> ; by_rene=true : ce que René y a poussé), wiki (le wiki interne de "
+                "Cadenza, l'entreprise : son produit, ses modules et leurs limites, offres, OKR, notes de "
+                "version, FAQ ; il décrit, il ne compte rien), docs (la documentation de René, donc la "
+                "tienne : comment marchent son application et sa console, écrans, boutons, actions, "
+                "réglages ; ses pages de méthode, le pourquoi en prose). Pour « des "
                 "clients parlent-ils de raccourcis clavier ? », « le wiki dit-il quelque chose de la "
                 "signature électronique ? ». Une section se lit en entier avec get_items.",
                 SearchArgs,
@@ -170,7 +182,9 @@ SIX: dict[str, Tool] = {
                 "exacts, exemple calculé. Sujets : RICE, MoSCoW et capacité, lentilles, tri des bugs (S1 à "
                 "S3), thèmes, pics, demandes, backlog, estimation, INVEST, retours signalés, validation "
                 "avant Plane ; sans sujet, la liste. Pour un seuil ou une formule, cet outil avant "
-                "search(scope=docs) ; deux sujets, deux appels.",
+                "search(scope=docs) ; deux sujets, deux appels. Comment René analyse et classe, jamais "
+                "comment marchent l'application ou la console (écrans, boutons, actions : "
+                "search(scope=docs)).",
                 MethodArgs,
             ),
             get_method,

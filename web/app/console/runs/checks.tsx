@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils";
 import { api, type CheckLineView, type CheckName, type CheckReport } from "../_lib/api";
 import { CHECKS, MAKE_ONLY, type CheckAction } from "./actions";
 import { ago } from "./run-format";
+import { useModelBusy } from "./runner";
 
 /**
- * The Checks group (TC.9): the self-checks of the stack (the knowledge index's since TU.4), each the same Python its make target runs, here inside
- * copilot-api (`POST /console/checks/{name}`). A check answers in seconds, as a pass/fail list; its last report since
- * the API started is kept (`GET /console/checks`). The model check waits while a run uses the model.
+ * The Checks group (TC.9), on Pipeline → Utilities since TC.23: the self-checks of the stack (the knowledge index's
+ * since TU.4), each the same Python its make target runs, here inside copilot-api (`POST /console/checks/{name}`). A
+ * check answers in seconds, as a pass/fail list; its last report since the API started is kept (`GET /console/checks`).
+ * The model check waits while a run uses the model (the pipeline's status poll, `useModelBusy`).
  */
 
 function Dot({ line }: { line: CheckLineView }) {
@@ -123,12 +125,13 @@ function CheckCell({
   );
 }
 
-export function Checks({ modelBusy }: { modelBusy: boolean }) {
+export function Checks() {
   const last = useQuery({ queryKey: ["checks"], queryFn: api.checks });
+  const modelBusy = useModelBusy();
   return (
-    <div className="border-t">
+    <section className="overflow-hidden rounded-xl border bg-background" aria-label="Checks">
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
-        <h3 className="text-sm font-semibold">Checks</h3>
+        <h2 className="text-sm font-semibold">Checks</h2>
         <p className="text-xs text-muted-foreground">
           The same Python as the make targets, run inside copilot-api. Docker-level commands stay make-only (
           {MAKE_ONLY.map((target, i) => (
@@ -140,11 +143,11 @@ export function Checks({ modelBusy }: { modelBusy: boolean }) {
           ): the API runs in a container and never drives Docker.
         </p>
       </header>
-      <div className="grid gap-px border-t bg-border md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-px border-t bg-border md:grid-cols-2 xl:grid-cols-3">
         {CHECKS.map((check) => (
           <CheckCell key={check.id} check={check} last={last.data?.[check.id]} now={last.dataUpdatedAt} modelBusy={modelBusy} />
         ))}
       </div>
-    </div>
+    </section>
   );
 }

@@ -26,7 +26,6 @@ from app.backlog_routes import router as backlog_router
 from app.bench.routes import router as bench_router
 from app.catalog_routes import router as catalog_router
 from app.changes_routes import router as changes_router
-from app.console import router as console_router
 from app.console_checks import router as console_checks_router
 from app.console_graphs import router as console_graphs_router
 from app.console_knowledge import router as console_knowledge_router
@@ -34,6 +33,7 @@ from app.console_knowledge import start_refresh
 from app.console_models import router as console_models_router
 from app.console_outcomes import router as console_outcomes_router
 from app.console_prompts import router as console_prompts_router
+from app.console_providers import router as console_providers_router
 from app.console_reset import router as console_reset_router
 from app.console_seed import router as console_seed_router
 from app.core import brand
@@ -126,9 +126,9 @@ app.include_router(llm_router)
 app.include_router(storage_router)
 app.include_router(system_router)
 app.include_router(analysis_router)
-app.include_router(console_router)
 app.include_router(console_graphs_router)
 app.include_router(console_models_router)  # one model per graph (ADR-062)
+app.include_router(console_providers_router)  # each provider's .env keys, read-only, and a test (ADR-078)
 app.include_router(console_prompts_router)
 app.include_router(console_seed_router)
 app.include_router(console_reset_router)

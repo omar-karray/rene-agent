@@ -37,6 +37,16 @@ module's key, « gantt », « spart ai », and its name when it has two words or
 « Recherche » is too often a plain word). A name that two objects share names nothing (`assistant_refs`).
 
 Rule 11: an account's name is customer data, a module line canon text: both go through `model_text`.
+
+**A module's wiki, citable** (lane E3a, ADR-075): the canon's lines are what the wiki's module page restates.
+A module read whole (`get_object("module:…")`, `get_product_modules(module=…)`) carries its wiki page's
+« <Name> : limites connues » section, found by code in the knowledge index by that exact heading
+(`LIMITS_HEADING`, the wiki's convention, checked against `seed/docs` by a test), as `section_limites`
+(`wiki:<n>`, in the refs: citable this turn), and its page's other sections by key and heading
+(`autres_sections`: what to read next with `get_object`, not cited before). Golden after: « what the wiki says
+of the portal's known limits » was answered from the module alone, with no wiki cite, on both models; and a
+module prefetched for a word of the question (« API ») stood in for the wiki's quotas section. Keys the lines
+write (« BL-30 ») go through `assistant_knowledge.keys_in_lines` like any knowledge text.
 """
 
 from collections import Counter
@@ -53,17 +63,20 @@ from app.db.models import Account, CustomerRequest, Evidence, Feedback, Theme, f
 from app.domain.vocabulary import Segment
 from app.feed_routes import MAX_DAYS, AccountRow, FeedFilters, period_start
 from app.graphs.assistant_base import (
+    AccountCount,
     CustomerAccount,
     ToolEnv,
     ToolError,
     ToolResult,
+    amount,
     day,
     keyed,
     merge_refs,
     model_text,
 )
 from app.graphs.assistant_counts import account_number
-from app.graphs.assistant_refs import Known, ObjectRef, fits_name, name_words
+from app.graphs.assistant_knowledge import keys_in_lines
+from app.graphs.assistant_refs import Known, ObjectRef, Refs, fits_name, name_words
 from app.seed.world import Account as CanonAccount
 from app.seed.world import Module
 
@@ -80,6 +93,16 @@ MAX_REQUESTS = 5
 NAME_CHARS = 120
 LINE_CHARS = 200
 
+LIMITS_HEADING = "{name} : limites connues"  # the wiki's heading of a module's known limits (seed/docs)
+MAX_PAGE_SECTIONS = 12
+NO_WIKI_PAGE = (
+    "aucune page du wiki trouvée pour ce module dans l'index : ne cite aucune section du wiki ; les lignes "
+    "ci-dessus viennent du catalogue du produit"
+)
+WIKI_NOTE = (
+    "limites et fonctionnalites : le catalogue du produit ; section_limites : la section du wiki qui les "
+    "écrit, citable ; autres_sections : la page du wiki du module, à lire avec get_object avant de les citer"
+)
 MODULES_NOTE = (
     "statut : disponible, partiel (une partie seulement), absent ; les retours ne sont pas rattachés aux "
     "modules : pour les compter, passe par un thème (get_themes, count_feedback)"
@@ -160,6 +183,34 @@ def account_requests_query(account_id: str, limit: int = MAX_REQUESTS) -> Select
     )
 
 
+def request_accounts_query(request_id: int) -> Select[*tuple[Any, ...]]:
+    """The accounts behind a request's evidence, the most feedback first (ties by key), all of them: the
+    distinct accounts the request's `accounts` counts (a feedback of no account is in none). Lane E3b: « qui
+    sont les clients derrière ? » was answered from 4 feedback read by hand for 24 accounts (bench s35)."""
+    n = func.count(Evidence.feedback_id.distinct())
+    return (
+        select(Account.id, Account.name, Account.segment, n)
+        .select_from(Evidence)
+        .join(Feedback, Feedback.id == Evidence.feedback_id)
+        .join(Account, Account.id == Feedback.account_id)
+        .where(Evidence.request_id == request_id)
+        .group_by(Account.id)  # name and segment depend on the id (its row's key)
+        .order_by(n.desc(), Account.id)
+    )
+
+
+def request_account_rows(accounts: Sequence[AccountCount], limit: int) -> list[dict[str, Any]]:
+    """The first `limit` accounts of a request as its object lists them: key, name, segment, its feedback."""
+    return [
+        {
+            **keyed("account", account_number(a.id), model_text(a.name, NAME_CHARS)),
+            "segment": a.segment,
+            "retours": a.feedback,
+        }
+        for a in accounts[:limit]
+    ]
+
+
 def last_feedback_query(account_id: str) -> Select[*tuple[Any, ...]]:
     return select(func.max(Feedback.received_at)).where(Feedback.account_id == account_id)
 
@@ -229,8 +280,38 @@ def module_view(m: Module) -> dict[str, Any]:
     return {**module_row(m), "fonctionnalites": [model_text(line, LINE_CHARS) for line in m.features]}
 
 
-def _module_result(m: Module) -> ToolResult:
-    return ToolResult(data={**module_view(m), "note": MODULES_NOTE}, count=1)
+async def _module_result(m: Module, env: ToolEnv) -> ToolResult:
+    """One module: its catalogue view, its lines' keys checked (ADR-072), and its wiki page's sections."""
+    view = module_view(m)
+    view["limites"], limit_refs = await keys_in_lines(view["limites"], env)
+    view["fonctionnalites"], feature_refs = await keys_in_lines(view["fonctionnalites"], env)
+    wiki, wiki_refs, links = await _module_wiki(m, env)
+    data = {**view, **wiki, "note": MODULES_NOTE}
+    refs = merge_refs(limit_refs, feature_refs, wiki_refs)
+    return ToolResult(data=data, refs=refs, count=1, links=links)
+
+
+async def _module_wiki(m: Module, env: ToolEnv) -> tuple[dict[str, Any], Refs, dict[str, str]]:
+    """The module's limits section on its wiki page (citable) and the page's other sections (to read next),
+    by key and heading; or a note that the index holds no such page."""
+    heading = LIMITS_HEADING.format(name=m.name)
+    found = await env.data.knowledge_headed([heading], source="wiki", lang="fr")
+    if not found:
+        return {"section_limites": None, "note_wiki": NO_WIKI_PAGE}, {}, {}
+    limits = found[0]
+    page = await env.data.knowledge_section(limits.id)
+    others = [] if page is None else [s for s in page.page_sections if s.id != limits.id]
+    data = {
+        "section_limites": {
+            **keyed("wiki", limits.id, model_text(limits.heading, NAME_CHARS)),
+            "page": model_text(limits.page_title, NAME_CHARS),
+        },
+        "autres_sections": [
+            keyed("wiki", s.id, model_text(s.heading, NAME_CHARS)) for s in others[:MAX_PAGE_SECTIONS]
+        ],
+        "note_wiki": WIKI_NOTE,
+    }
+    return data, {"wiki": [limits.id]}, {f"wiki:{limits.id}": limits.url}
 
 
 # ── get_product_modules ─────────────────────────────────────────────────────────────────────────────
@@ -253,25 +334,39 @@ class GetProductModulesArgs(BaseModel):
 async def get_product_modules(args: GetProductModulesArgs, env: ToolEnv) -> ToolResult:
     modules = env.data.modules()
     if args.module is not None:
-        return _module_result(find_module(args.module, modules))
+        return await _module_result(find_module(args.module, modules), env)
     shown = [m for m in modules if args.status in (None, m.status)]
     statuses = Counter(m.status for m in modules)
+    rows, refs = await module_rows(shown, env)
     data = {
         "filtre": {} if args.status is None else {"statut": args.status},
         "total": len(shown),
         "par_statut": {s: statuses[s] for s in MODULE_STATUSES},
-        "items": [module_row(m) for m in shown],
+        "items": rows,
         "note": MODULES_NOTE,
     }
-    return ToolResult(data=data, count=len(shown))
+    return ToolResult(data=data, refs=refs, count=len(shown))
+
+
+async def module_rows(modules: Sequence[Module], env: ToolEnv) -> tuple[list[dict[str, Any]], Refs]:
+    """Modules as a list shows them, the keys their limits write checked (ADR-072, ADR-075): « BL-30 » becomes
+    « CAD-<m> (aussi nommé BL-30) » with CAD-<m> in the refs. Both sets' lists read them here (the six's
+    `list_items(type=module)` showed the raw « BL-30 » until lane E5)."""
+    rows = [module_row(m) for m in modules]
+    quoted: list[Refs] = []
+    for row in rows:
+        row["limites"], refs = await keys_in_lines(row["limites"], env)
+        quoted.append(refs)
+    return rows, merge_refs(*quoted)
 
 
 async def fetch_module(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolResult:
     """`get_object("module:gantt")`: the module's view of `get_product_modules(module="gantt")`."""
     try:
-        return _module_result(find_module(str(ref.id), env.data.modules()))
+        module = find_module(str(ref.id), env.data.modules())
     except ToolError as e:
         raise ToolError(f"{e} ; la liste : get_product_modules") from e
+    return await _module_result(module, env)
 
 
 # ── Accounts (pure) ─────────────────────────────────────────────────────────────────────────────────
@@ -440,6 +535,10 @@ async def fetch_account(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolR
             {**keyed("request", r.id, model_text(r.title, NAME_CHARS)), "kind": r.kind, "retours": r.feedback}
             for r in activity.requests
         ],
+        # lane E3b: the total and the sample shown, in one place (its lists are its largest, not all)
+        "taille": f"{amount(counted.total, 'retour', 'retours')} au total ; montrés : "
+        f"{amount(len(activity.themes), 'thème', 'thèmes')} et "
+        f"{amount(len(activity.requests), 'demande', 'demandes')}, ceux où il a le plus de retours",
         "note": ACCOUNTS_NOTE,
     }
     refs = merge_refs(

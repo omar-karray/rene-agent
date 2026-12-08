@@ -19,7 +19,7 @@ import {
 } from "@/lib/changes";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, type Locale } from "@/lib/i18n/locale";
-import { AiBlock, AiText } from "./ai";
+import { AiBlock, AiMark, AiText } from "./ai";
 import { ErrorNote } from "./error-note";
 import { Num, SectionLabel } from "./text";
 
@@ -50,7 +50,13 @@ export function NamedHeading({
   const c = t.changes;
   const [editing, setEditing] = useState(false);
   const own = generated != null;
-  const title = <h1 className="text-2xl font-semibold tracking-tight">{shown}</h1>;
+  // René's name or title carries his mark (and his rule); the PO's own (ADR-063) neither.
+  const title = (
+    <h1 className="text-2xl font-semibold tracking-tight" lang="fr">
+      {!own && <AiMark className="mr-2 -mt-1 size-4" />}
+      {shown}
+    </h1>
+  );
   return (
     <div className="flex max-w-4xl flex-col gap-2">
       {editing ? (

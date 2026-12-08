@@ -84,9 +84,11 @@ export type ChatModel = "local" | "mistral";
 export type ProviderHealth = {
   provider: ChatModel;
   status: "ok" | "unreachable" | "misconfigured" | "model_missing";
+  /** Where it runs, as the UIs name it (TC.21: `LOCAL_LLM_LABEL`, « Mistral »). Absent from an older API. */
+  label?: string;
   /** The default model, the one `status` checks as served. */
   model: string;
-  /** The models that may be chosen (TC.14: `MISTRAL_MODELS`; the Mac mini: its one). Absent from an older API. */
+  /** The models that may be chosen (TC.14: `MISTRAL_MODELS`; the self-hosted server: its one). Absent from an older API. */
   models?: string[];
   latency_ms: number | null;
   detail: string;
@@ -144,6 +146,14 @@ export function chatModel(llm: LlmHealth, choice: ChatChoice | null): string | n
   if (usable?.model) return usable.model;
   if (provider === llm.chat_default && llm.chat_default_model) return llm.chat_default_model;
   return llm.providers.find((p) => p.provider === provider)?.model ?? null;
+}
+
+/**
+ * Where a provider runs, in a model menu (« Mac mini », « Mistral »): the API's label (TC.21, `LOCAL_LLM_LABEL`), so the
+ * self-hosted server is renamed in `.env`, not in the code; the dictionary's word while the API does not say.
+ */
+export function hostName(llm: LlmHealth, provider: ChatModel, d: Dictionary): string {
+  return llm.providers.find((p) => p.provider === provider)?.label || d.ai.hosts[provider];
 }
 
 /** A model's short readable name (« small » for `mistral-small-2603`): the dictionary's, else its family. */

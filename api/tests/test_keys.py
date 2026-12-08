@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.domain.keys import KEY_TYPES, PLANE_PROJECT, Key, find_keys, format_key, parse_key
+from app.domain.keys import KEY_TYPES, PLANE_PROJECT, Key, find_keys, format_key, linked_names, parse_key
 
 
 @pytest.mark.parametrize(
@@ -80,3 +80,26 @@ def test_find_keys_finds_every_key_in_a_text_in_order() -> None:
 def test_every_type_has_a_distinct_prefix() -> None:
     prefixes = {format_key(t, 1).split("-")[0] for t in KEY_TYPES}
     assert len(prefixes) == len(KEY_TYPES)
+
+
+# « Name(KEY) » with no link brackets (lane E3a, ADR-075; bench s32 to s38: half a chip). Invented names.
+LABELS = {Key("account", 7): "Brindelle Studio", Key("request", 3): "Export iCal"}
+
+
+@pytest.mark.parametrize(
+    ("text", "linked"),
+    [
+        ("Le plus actif : Brindelle Studio(ACC-07).", "Le plus actif : [Brindelle Studio](ACC-07)."),
+        (
+            "brindelle studio(acc 07) et Export iCal(REQ-3)",
+            "[brindelle studio](ACC-07) et [Export iCal](REQ-3)",
+        ),
+        ("[Brindelle Studio](ACC-07)", "[Brindelle Studio](ACC-07)"),  # already a link
+        ("Brindelle Studio (ACC-07)", "Brindelle Studio (ACC-07)"),  # a name, then its key: prose
+        ("Studio(ACC-07)", "Studio(ACC-07)"),  # not the object's name: left as written
+        ("XBrindelle Studio(ACC-07)", "XBrindelle Studio(ACC-07)"),  # the end of a longer word
+        ("Autre(ACC-99)", "Autre(ACC-99)"),  # no label known for the key
+    ],
+)
+def test_a_name_glued_to_its_key_in_brackets_becomes_its_link(text: str, linked: str) -> None:
+    assert linked_names(text, LABELS) == linked

@@ -23,7 +23,6 @@ from app.graphs.assistant import (
     ABRIDGED_NOTE,
     ANSWER,
     NUDGE,
-    NUDGE_SIX,
     SYSTEM,
     Answer,
     AssistantContext,
@@ -317,10 +316,9 @@ def test_no_prompt_and_no_tool_spec_a_model_reads_holds_a_realistic_key() -> Non
     read = {
         "assistant_answer": ANSWER.render_system(demo_now="2026-12-04")
         + ANSWER.render_user(donnees="d", **blocks),
-        "assistant_nudge": NUDGE.render_user(),
-        "assistant_nudge_six": NUDGE_SIX.render_user(),
     }
     for toolset in (CLASSIC, SIX_TOOLS):
+        read[f"assistant_nudge ({toolset.name})"] = NUDGE.render_user(lecteurs=toolset.readers())
         system = SYSTEM.render_system(demo_now="2026-12-04", **toolset.prompt_slots)
         read[f"assistant_system ({toolset.name})"] = system + SYSTEM.render_user(**blocks)
         for tool in toolset.bound(True).values():
@@ -345,3 +343,19 @@ def test_a_retry_reason_shows_no_example_key(reponse: str, refs: list[str]) -> N
     reason = str(refused.value)
     written = set(REALISTIC_KEY.findall(reponse))  # the answer's own keys are said back, nothing else
     assert set(REALISTIC_KEY.findall(reason)) <= written, reason
+
+
+# ── A drafted story is shown by code (lane E3b, ADR-076) ────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "written",
+    ["En tant que cheffe de projet, je veux un export.", "Critère : étant donné un planning de 3 pages, …"],
+)
+def test_once_a_story_is_drafted_the_answer_may_not_write_it_out(written: str) -> None:
+    answer = Answer(reponse=f"Voici [US-21](US-21). {written}", refs=[])
+    check_answer(answer, {"story": [21]}, {Decimal(3)})  # no story drafted this turn: nothing to say
+    with pytest.raises(ValueError, match="s'affiche en entier sous ta réponse"):
+        check_answer(answer, {"story": [21]}, {Decimal(3)}, story_shown=True)
+    intro = Answer(reponse="J'ai rédigé [US-21](US-21) : elle attend ta validation.", refs=[])
+    assert check_answer(intro, {"story": [21]}, set(), story_shown=True).refs == ["US-21"]

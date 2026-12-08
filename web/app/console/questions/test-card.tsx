@@ -7,8 +7,8 @@ import { LAYER_LABEL, questionSetsApi, type SetQuestion } from "./api";
 
 /*
  * A question's test card (lane F): what it tests, written by code in the set (neutral: no model wrote it). The layer
- * and the angle, the skill, the tools a good answer calls first in each of René's tool sets, the objects it targets
- * and whether it only makes sense in a conversation, right after another question. So results can later be sorted by
+ * and the angle, the skill, the tools a good answer calls first in each of René's tool sets (v1, the classic tools; v2,
+ * the six, the set file's `six` field), the objects it targets and whether it only makes sense in a conversation, right after another question. So results can later be sorted by
  * what fails. A set written before the cards shows what it holds.
  */
 
@@ -36,11 +36,11 @@ export function TestCard({ card }: { card: Card }) {
       <Row label="tests">
         {skill ?? "—"} · {LAYER_LABEL[card.layer]} · <span className="font-mono text-muted-foreground">{card.angle}</span>
       </Row>
-      <Row label="classic">
+      <Row label="v1">
         <span className="font-mono">{classic.join(" | ") || "no tool"}</span>
       </Row>
       {card.six.length > 0 && (
-        <Row label="six">
+        <Row label="v2">
           <span className="font-mono">{card.six.join(" | ")}</span>
         </Row>
       )}

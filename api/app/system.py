@@ -16,7 +16,14 @@ from pydantic import BaseModel
 
 from app import __version__
 from app.core import brand
-from app.core.embeddings import EMBEDDING_DIM, EMBEDDING_MODEL, cached_model_bytes, get_embedder
+from app.core.embeddings import (
+    EMBEDDING_DIM,
+    EMBEDDING_MODEL,
+    cached_model_bytes,
+    get_embedder,
+    own_server,
+    server_config,
+)
 from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.core.storage import Storage
@@ -174,9 +181,10 @@ async def collect(
         files in the volume for the in-process fallback."""
         base = COMPONENTS["embeddings"]
         if s.embeddings_backend == "server":
-            h = await llm.server_health(s.embeddings_model)
+            h = await llm.server_health(server_config(s, llm.env))
             status: Status = "ok" if h.status == "ok" else "down" if h.status == "unreachable" else "degraded"
             details = {"backend": "model server", "model": h.model, "dimension": str(EMBEDDING_DIM)}
+            details["server"] = "its own (EMBEDDINGS_URL)" if own_server(llm.env) else "the self-hosted LLM's"
             details["health"] = h.status if not h.detail else f"{h.status}: {h.detail}"
             return base.model_copy(update={"status": status, "latency_ms": h.latency_ms, "details": details})
         size = await asyncio.to_thread(cached_model_bytes, s.embeddings_cache_dir)
@@ -223,11 +231,19 @@ async def collect(
 
         return check
 
+    def llm_card(provider: str) -> Component:
+        """A provider's card; the self-hosted one named after where it runs (`LOCAL_LLM_LABEL`, TC.21), never
+        after the server product, which can change without René noticing."""
+        card = COMPONENTS[f"llm-{provider}"]
+        if provider != "local":
+            return card
+        return card.model_copy(update={"name": f"{llm.configs['local'].label} · self-hosted"})
+
     async def llm_cards() -> list[Component]:
         report = await llm.health()
         cards = []
         for h in report["providers"]:
-            card = COMPONENTS[f"llm-{h['provider']}"]
+            card = llm_card(h["provider"])
             status: Status = (
                 "ok" if h["status"] == "ok" else "down" if h["status"] == "unreachable" else "degraded"
             )
@@ -276,7 +292,7 @@ async def collect(
     try:
         ai = await asyncio.wait_for(llm_cards(), PROBE_TIMEOUT_S + 6)
     except Exception as e:
-        ai = [_down(COMPONENTS[k], e) for k in ("llm-local", "llm-mistral", "llm-replay")]
+        ai = [_down(llm_card(p), e) for p in ("local", "mistral", "replay")]
     api = COMPONENTS["api"].model_copy(update={"status": "ok", "version": api_version})
     for card_id, url in (("docs-site", s.docs_site_url), ("cadenza-wiki", s.cadenza_wiki_url)):
         cards[card_id] = cards[card_id].model_copy(update={"url": url})  # from settings, down or not
@@ -360,7 +376,8 @@ COMPONENTS: dict[str, Component] = {
             "ai",
             "EmbeddingGemma 768-d, on the self-hosted model server (or in process), never a cloud API",
         ),
-        _c("llm-local", "Mac mini · LM Studio", "ai", "Self-hosted model (OpenAI-compatible API)"),
+        # named at probe time from LOCAL_LLM_LABEL (`llm_card`): « Mac mini · self-hosted » today
+        _c("llm-local", "Self-hosted model", "ai", "Self-hosted model (any OpenAI-compatible server)"),
         _c("llm-mistral", "Mistral API", "ai", "Cloud model, behind PII redaction"),
         _c("llm-replay", "Replay", "ai", "Recorded LLM answers: offline demo fallback"),
     )

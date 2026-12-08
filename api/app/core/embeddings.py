@@ -6,13 +6,15 @@ best nearest-neighbour theme purity on the French dataset). The dimension is par
 and a runtime that answers another one is refused (`EmbeddingMismatch`), never stored.
 
 Where it runs (`EMBEDDINGS_BACKEND`, ADR-055):
-- `server` (default): the self-hosted model server René already uses as its `local` LLM provider (LM Studio
-  today, any OpenAI-compatible server tomorrow), through its `POST {LMSTUDIO_URL}/embeddings`. The address
-  and key are the `local` provider's (`app/core/llm.ProviderConfig`, one place); the model id is the one the
-  server lists (`EMBEDDINGS_MODEL`). Texts go in batches of `SERVER_BATCH_SIZE`; a server that is off, slow
-  or refusing raises `EmbeddingUnavailable` at once (3 s to connect, no hidden retry), and each caller
-  decides what that means (ADR-055: a reading kept without its vector, a search that says it cannot search,
-  an index run that fails and leaves the table as it was).
+- `server` (default): a self-hosted OpenAI-compatible server, `POST {base}/embeddings`: by default the one
+  René already uses as its `local` LLM provider (LM Studio today), same address and key (`LOCAL_LLM_URL`,
+  `app/core/llm.ProviderConfig`, one place). `EMBEDDINGS_URL` / `EMBEDDINGS_API_KEY` point it at another
+  server (TC.21, ADR-078): llama.cpp's `llama-server` serves one model per process, so its chat model and its
+  embedding model (`--embeddings`) may be two instances. The model id is the one the server lists
+  (`EMBEDDINGS_MODEL`). Texts go in batches of `SERVER_BATCH_SIZE`; a server that is off, slow or refusing
+  raises `EmbeddingUnavailable` at once (3 s to connect, no hidden retry), and each caller decides what that
+  means (ADR-055: a reading kept without its vector, a search that says it cannot search, an index run that
+  fails and leaves the table as it was).
 - `local`: the same model in process with `fastembed` (ONNX on CPU), the fallback, chosen on purpose. Its
   files come once from `make embeddings-pull` into the `copilot-models` volume and load from there only
   (`local_files_only`), so the API never reaches the network for a model.
@@ -40,7 +42,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -164,7 +166,9 @@ class ServerEmbedder:
         if not inputs:
             return []
         if not self._config.configured:
-            raise EmbeddingUnavailable("the model server is not configured (LMSTUDIO_URL in .env)")
+            raise EmbeddingUnavailable(
+                "the model server is not configured (EMBEDDINGS_URL or LOCAL_LLM_URL in .env)"
+            )
         url = f"{self._config.base_url.rstrip('/')}/embeddings"
         vectors: list[Vector] = []
         with httpx.Client(
@@ -196,10 +200,28 @@ class ServerEmbedder:
         return [unit(d.embedding, self.model) for d in sorted(answer.data, key=lambda d: d.index)]
 
 
-def server_config(settings: Settings) -> ProviderConfig:
-    """The model server's address and key are the `local` chat provider's (one place: `LMSTUDIO_URL`), read
-    from the environment as `app/core/llm.py` reads them; the model is the embedding model's id there."""
-    return replace(ProviderConfig.from_env("local"), model=settings.embeddings_model)
+EMBEDDINGS_URL_KEY = "EMBEDDINGS_URL"
+EMBEDDINGS_API_KEY_KEY = "EMBEDDINGS_API_KEY"
+
+
+def own_server(env: Mapping[str, str] | None = None) -> bool:
+    """True when the embeddings have a server of their own (`EMBEDDINGS_URL` set), False when they share the
+    `local` chat provider's."""
+    return bool((os.environ if env is None else env).get(EMBEDDINGS_URL_KEY))
+
+
+def server_config(settings: Settings, env: Mapping[str, str] | None = None) -> ProviderConfig:
+    """The embedding server: `EMBEDDINGS_URL` / `EMBEDDINGS_API_KEY` when set, each else the `local` chat
+    provider's (read as `app/core/llm.py` reads it, one place); the model is the embedding model's id there.
+    Per key: a second server on the same machine usually shares the first one's key, or needs none."""
+    e = os.environ if env is None else env
+    local = ProviderConfig.from_env("local", e)
+    return replace(
+        local,
+        base_url=e.get(EMBEDDINGS_URL_KEY) or local.base_url,
+        api_key=e.get(EMBEDDINGS_API_KEY_KEY) or local.api_key,
+        model=settings.embeddings_model,
+    )
 
 
 # ── In process (fallback) ───────────────────────────────────────────────────────────────────────────

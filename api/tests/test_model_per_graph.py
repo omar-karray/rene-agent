@@ -146,7 +146,7 @@ def test_mistral_is_refused_without_its_key() -> None:
     assert LLMRouter(KEYED_ENV).refusal("mistral") is None  # and its client masks (ADR-058)
     assert LLMRouter(KEYED_ENV).client("mistral")._masker is not None
     unset = LLMRouter({"LLM_PROVIDER": "local"})
-    assert unset.refusal("local") is not None and "LMSTUDIO_URL" in str(unset.refusal("local"))
+    assert unset.refusal("local") is not None and "LOCAL_LLM_URL" in str(unset.refusal("local"))
 
 
 async def test_a_run_keeps_its_provider_when_the_console_or_replay_changes_mid_run() -> None:

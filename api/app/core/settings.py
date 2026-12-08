@@ -12,6 +12,8 @@ from typing import Literal
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.toolsets import ToolSetChoice
+
 # api/app/core/settings.py → the repository root, when the API runs outside docker.
 _REPO_DIR = Path(__file__).resolve().parents[3]
 
@@ -36,10 +38,10 @@ class Settings(BaseSettings):
     s3_secret_access_key: SecretStr = SecretStr("")
     s3_bucket: str = "po-copilot"
     local_storage_dir: Path = Path("var/storage")
-    # embeddings (ADR-055, app/core/embeddings.py): `server` = the self-hosted model server at LMSTUDIO_URL,
-    # serving `embeddings_model` (the id its `/models` lists); `local` = the same model in process
-    # (fastembed), the fallback, whose files sit in the `copilot-models` volume. Switching backend means
-    # `make embeddings-reembed`.
+    # embeddings (ADR-055, app/core/embeddings.py): `server` = a self-hosted model server (`EMBEDDINGS_URL`,
+    # else the `local` provider's `LOCAL_LLM_URL`, ADR-078) serving `embeddings_model` (the id its `/models`
+    # lists); `local` = the same model in process (fastembed), the fallback, whose files sit in the
+    # `copilot-models` volume. Switching backend means `make embeddings-reembed`.
     embeddings_backend: Literal["server", "local"] = "server"
     embeddings_model: str = "text-embedding-embeddinggemma-300m"
     embeddings_cache_dir: Path = Path("var/models")
@@ -65,9 +67,11 @@ class Settings(BaseSettings):
     # René proposes changes to the analysis in the chat (René v2 P3, ADR-063, D7): the `propose_rename` tool
     # is bound only when on; the PO's renames on the pages, the proposals' buttons and undo work either way
     assistant_writes: bool = False
-    # René's read tools (René v2 P5, ADR-068): the classic thirteen, or the six general ones under comparison
-    # (`make eval-assistant TOOLS=six`); the write tools are the same in both
-    assistant_tools: Literal["classic", "six"] = "classic"
+    # René's read tools (René v2 P5, ADR-068): `v2`, the six general ones, by default since lane E5 (ADR-082:
+    # a tie on quality on the golden sets, about a third faster on the self-hosted model), or `v1`, the
+    # classic thirteen, still selectable; the write tools are the same in both. The names before lane
+    # v2.2, `six` and `classic`, are still accepted and read as `v2` and `v1` (ADR-084)
+    assistant_tools: ToolSetChoice = "v2"
     # the live-demo simulator (TS.4, app/simulate.py): `POST /simulate/inject` answers 403 when off
     simulate_enabled: bool = True
     # the weekly digest (T8.3, app/digest.py): a fictional .test address, never the support inbox

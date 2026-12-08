@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { BenchAnswer, Slot } from "./bench-api";
 import {
   TOOL_SETS,
+  TOOL_SET_HINT,
   chatLabel,
   lineOfTurn,
   modelLabel,
@@ -29,7 +30,7 @@ import { PANE_LABELS } from "./bench-workspace";
 /*
  * One of the workbench's two René chats (TC.15, TC.17), a pane of its workspace: its model in its header (« Mac mini ·
  * gemma-… », read from the API's settings, from the start of a session) or « No model », which sits the chat out of the
- * session; beside it, its tool set (ADR-073: the classic tools, the six, or the API's global setting); and René's own
+ * session; beside it, its tool set (ADR-073: v1, the classic tools; v2, the six; or the API's global setting); and René's own
  * thread component, read-only (the bench asks; the PO judges on the left). Alone, it shows the
  * thread of the answer in view; in conversation, the chat's conversation thread, its turns following one another, and
  * a click on a question scrolls the thread to its turn and marks it for a moment (or says it was not asked there yet).
@@ -120,7 +121,7 @@ function ToolsSelect({
   onChange: (choice: ModelChoice) => void;
   disabled: boolean;
 }) {
-  const label = choice.tools ? `${choice.tools} tools` : "the global tool set";
+  const label = choice.tools ? `${choice.tools}: ${TOOL_SET_HINT[choice.tools]}` : "the global tool set";
   return (
     <select
       className={SELECT}
@@ -132,7 +133,7 @@ function ToolsSelect({
     >
       <option value="">global tools</option>
       {TOOL_SETS.map((name) => (
-        <option key={name} value={name}>
+        <option key={name} value={name} title={TOOL_SET_HINT[name]}>
           {name}
         </option>
       ))}

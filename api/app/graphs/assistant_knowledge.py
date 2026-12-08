@@ -39,6 +39,13 @@ rewritten so it is no longer a key, « CAD n°185 (non retrouvé dans les donné
 « CAD-185 » from the page Flux and both answers were refused (bench session 29). A run's key is never looked
 up (no reader): always rewritten.
 
+**Wherever a tool renders knowledge text** (lane E3a, ADR-075): not only the searches and a section read, but
+every text written from the wiki or the canon that a reader shows (a need's grounding reason, a module's
+limits and features: `keys_in_rows`, `keys_in_lines`). And the seed's backlog keys too (« BL-30 », Plane's
+`external_id`, which the wiki and the canon write): one the backlog snapshot maps is rewritten « CAD-31 (aussi
+nommé BL-30) » and its CAD key joins the refs; any other « BL n°30 (non retrouvé dans les données) ». Gemma
+cited « BL-30 », read in a module's limits and a need's reason, and was refused (golden after, s52 and s58).
+
 **Security** (rule 11): our own published pages (the index reads the two public roots and nothing else,
 B1), but still text the model reads: every text goes through `model_text` (defused, capped) inside
 `<donnees_outil>`, an e-mail address is replaced even on a published page (`page_text`), and both tools count
@@ -57,9 +64,11 @@ from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.backlog_snapshot import PlaneItem, PlaneUnavailable
 from app.core import brand
 from app.core.embeddings import EmbeddingError
 from app.domain.keys import KeyType, find_keys, parse_key, prefix
+from app.graphs.assistant_backlog import seed_key
 from app.graphs.assistant_base import (
     ToolEnv,
     ToolError,
@@ -96,6 +105,7 @@ DOCS_NOTE = (
 ENGLISH_NOTE = "sections en anglais : la documentation française n'est pas indexée"
 ADDRESS_GONE = "[e-mail retiré]"
 _ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")  # « support@… »; a lone « @ » (mentions) stays
+SEED_KEY = re.compile(r"\bBL-(\d{1,9})\b")  # the seed's backlog key as our pages write it (« BL-30 »)
 
 
 class SearchKnowledgeArgs(BaseModel):
@@ -143,6 +153,16 @@ def hit_row(hit: KnowledgeHit, rank: int, today: date) -> dict[str, Any]:
 
 
 ABSENT = "non retrouvé dans les données"
+UNCHECKED = "backlog Plane injoignable : non vérifié"
+
+
+async def _snapshot_items(env: ToolEnv) -> Sequence[PlaneItem] | None:
+    """The Plane backlog's items as the snapshot holds them; None when Plane cannot be read."""
+    try:
+        index = await env.data.backlog()
+    except PlaneUnavailable:
+        return None
+    return None if index is None or index.snapshot is None else index.snapshot.items
 
 
 async def _existing(found: Iterable[ObjectRef], env: ToolEnv) -> set[ObjectRef]:
@@ -154,13 +174,23 @@ async def _existing(found: Iterable[ObjectRef], env: ToolEnv) -> set[ObjectRef]:
         if ref.type in RECORD_TYPES and await env.data.exists(ref.type, cast(int, ref.id)):
             held.add(ref)
     if any(r.type == "backlog" for r in wanted):
-        index = await env.data.backlog()
-        if index is not None and index.snapshot is not None:
-            held |= wanted & {ObjectRef("backlog", i.sequence_id) for i in index.snapshot.items}
+        held |= wanted & {ObjectRef("backlog", i.sequence_id) for i in await _snapshot_items(env) or ()}
     if any(r.type == "account" for r in wanted):
         accounts = {ObjectRef("account", k.id) for a in await env.data.accounts() if (k := parse_key(a.id))}
         held |= wanted & accounts
     return held
+
+
+async def _seed_items(env: ToolEnv) -> dict[int, ObjectRef] | None:
+    """The seed's backlog keys the snapshot maps (BL-30 → its CAD item), by number; None: Plane unreadable."""
+    items = await _snapshot_items(env)
+    if items is None:
+        return None
+    return {
+        int(key[len("BL-") :]): ObjectRef("backlog", item.sequence_id)
+        for item in items
+        if (key := seed_key(item)) is not None
+    }
 
 
 def _no_key(ref: ObjectRef) -> str:
@@ -168,22 +198,60 @@ def _no_key(ref: ObjectRef) -> str:
     return f"{prefix(cast(KeyType, ref.type))} n°{ref.id} ({ABSENT})"
 
 
+Written = tuple[int, int, ObjectRef | int]  # start, end, a typed key or a seed key's number (BL-30 → 30)
+
+
+def _written(text: str) -> list[Written]:
+    """The keys a knowledge text writes, typed ones and the seed's backlog keys, in order."""
+    typed: list[Written] = [(s, e, ObjectRef(k.type, k.id)) for s, e, k in find_keys(text) if k.type in KEYED]
+    seeds: list[Written] = [(m.start(), m.end(), int(m.group(1))) for m in SEED_KEY.finditer(text)]
+    return sorted(typed + seeds, key=lambda w: w[0])
+
+
 async def keys_in_sections(texts: Sequence[str | None], env: ToolEnv) -> tuple[list[str | None], Refs]:
-    """The keys our docs write in their sections' texts (ADR-072): those of objects the data holds become refs
-    of the result, every other one is rewritten so it is no longer a key (`_no_key`). Returns the texts, in
-    order, and the refs."""
-    found = [
-        [(s, e, ObjectRef(k.type, k.id)) for s, e, k in find_keys(t or "") if k.type in KEYED] for t in texts
-    ]
-    held = await _existing((r for keys in found for _, _, r in keys), env) if any(found) else set()
+    """The keys our docs write in their texts (ADR-072, ADR-075): those of objects the data holds become refs
+    of the result, a seed key the backlog maps is written beside its CAD key (« CAD-31 (aussi nommé BL-30) »),
+    every other one is rewritten so it is no longer a key (`_no_key`, « BL n°30 (…) »; Plane unreadable, a
+    seed key says it could not be checked). Returns the texts, in order, and the refs."""
+    found = [_written(t or "") for t in texts]
+    typed = [w for keys in found for _, _, w in keys if isinstance(w, ObjectRef)]
+    held = await _existing(typed, env) if typed else set()
+    seeds = await _seed_items(env) if any(isinstance(w, int) for keys in found for _, _, w in keys) else {}
+    mapped = seeds or {}
     out: list[str | None] = []
     for text, keys in zip(texts, found, strict=True):
-        for start, end, ref in reversed(keys):
-            if text is not None and ref not in held:
-                text = f"{text[:start]}{_no_key(ref)}{text[end:]}"
+        for start, end, key in reversed(keys):
+            if text is None:
+                continue
+            if isinstance(key, ObjectRef):
+                said = None if key in held else _no_key(key)
+            elif key in mapped:
+                said = f"{mapped[key]} (aussi nommé {text[start:end]})"
+            else:
+                said = f"BL n°{key} ({ABSENT if seeds is not None else UNCHECKED})"
+            if said is not None:
+                text = f"{text[:start]}{said}{text[end:]}"
         out.append(text)
-    refs = merge_refs(*({cast(RefType, r.type): [cast(int, r.id)]} for r in sorted(held, key=str)))
+    shown = held | {mapped[w] for keys in found for _, _, w in keys if isinstance(w, int) and w in mapped}
+    refs = merge_refs(*({cast(RefType, r.type): [cast(int, r.id)]} for r in sorted(shown, key=str)))
     return out, refs
+
+
+async def keys_in_rows(rows: Sequence[dict[str, Any]], field: str, env: ToolEnv) -> Refs:
+    """`keys_in_sections` on one text field of a reader's rows (a need's `raison`, written from the wiki),
+    rewritten in place; returns the refs to add to the reader's result."""
+    texts, refs = await keys_in_sections([r.get(field) for r in rows], env)
+    for row, text in zip(rows, texts, strict=True):
+        if field in row:
+            row[field] = text
+    return refs
+
+
+async def keys_in_lines(lines: Sequence[str], env: ToolEnv) -> tuple[list[str], Refs]:
+    """`keys_in_sections` on a list of lines (a module's limits and features, the canon the wiki is written
+    from)."""
+    texts, refs = await keys_in_sections(list(lines), env)
+    return [t or "" for t in texts], refs
 
 
 def _links(sections: Sequence[KnowledgeHit | KnowledgeSection]) -> dict[str, str]:

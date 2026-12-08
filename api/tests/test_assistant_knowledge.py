@@ -8,7 +8,7 @@ show: an empty French index, a hostile text.
 """
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -37,6 +37,7 @@ from app.retrieval.knowledge_search import (
     KnowledgeHit,
     KnowledgeSearch,
     KnowledgeSection,
+    SectionLink,
     page_query,
 )
 from tests.fakes import DownEmbedder, answer_json, tool_call
@@ -72,6 +73,11 @@ class KnowledgeData(FakeData):
 
     async def knowledge_section(self, section_id: int) -> KnowledgeSection | None:
         return await self.knowledge.section(section_id)
+
+    async def knowledge_headed(
+        self, headings: Collection[str], *, source: Source, lang: Lang, page_slug: str | None = None
+    ) -> list[SectionLink]:
+        return await self.knowledge.headed(headings, source=source, lang=lang, page_slug=page_slug)
 
 
 @pytest.fixture

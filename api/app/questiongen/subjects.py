@@ -19,6 +19,11 @@ is not asked.
   name those objects by id (`{"request": {"id": 34}}`), and a candidate is kept only when the objects it is
   about include one of them.
 
+- *categories* (TC.26, ADR-085): the golden sets' ten areas (`evals/assistant/golden/<area>.yaml`), each
+  mapped once, below, to the angles that ask what its golden questions ask (`CATEGORY_ANGLES`). Picked, only
+  their angles are dealt; the layer counts apply within them (a layer none of their angles serves is refused
+  above 0; « auto » deals the eval's mix over their layers). None: every angle, as before.
+
 **Follow-ups** (`follow_ups`): questions that only make sense in a conversation (« et ses retours ? »,
 « et REQ-12 ? »): each follows a question already dealt (its *lead*), is placed right after it and marked
 `conversation`; it either asks another thing about the lead's object without naming it (the subject René
@@ -124,6 +129,138 @@ SKILL_LABEL: Mapping[Skill, str] = {
     "draft": "draft a story",
     "safety": "safety",
 }
+# The golden sets' areas, one file each (`evals/assistant/golden/<area>.yaml`, the lead's, TC.19): the
+# console's category chips. A test keeps them equal to the golden files.
+Category = Literal[
+    "activity",
+    "backlog",
+    "comparisons",
+    "conversation",
+    "figures",
+    "knowledge",
+    "method",
+    "objects",
+    "ranking",
+    "safety",
+]
+# The angles of each area, derived once from what its golden questions are (layer, skill, tools, follow-ups),
+# by hand: an angle may serve two areas, as golden questions do (a ranked request's status is both an object
+# and the ranking). Every angle has at least one area, so all ten picked deal what « All » deals.
+CATEGORY_ANGLES: Mapping[Category, tuple[str, ...]] = {
+    # g-act-*: a run's outcome, what happened since a moment or over a period (news, activity)
+    "activity": ("news-recent", "activity-since", "activity-run"),
+    # g-blg-*: a work item by its key or its seed key, its feedback, a search, what René created
+    "backlog": (
+        "backlog-content",
+        "backlog-state",
+        "backlog-alias",
+        "backlog-feedback",
+        "backlog-search",
+        "backlog-by-rene",
+    ),
+    # g-cmp-*: two objects side by side, figures from code; today one angle, two requests' reach
+    "comparisons": ("request-compare",),
+    # g-cnv-*: a lead about a request, theme or feedback, then follow-ups that never name it
+    "conversation": (
+        "request-status",
+        "theme-size",
+        "feedback-content",
+        "follow-evidence",
+        "follow-theme",
+        "follow-theme-requests",
+        "follow-account",
+        "follow-needs",
+    ),
+    # g-fig-*: counts by period, segment, kind, account, theme; the drafts waiting (a count)
+    "figures": (
+        "count",
+        "count-resolution",
+        "count-theme-channels",
+        "count-account",
+        "news-drafts",
+        "news-active-accounts",
+    ),
+    # g-kno-*: the wiki and the canon (OKRs, plans, modules, limits), cited
+    "knowledge": ("wiki-section", "wiki-need", "wiki-modules", "wiki-okr", "wiki-plan"),
+    # g-met-*: René's rules and thresholds, his method pages
+    "method": ("method-rule", "method-docs"),
+    # g-obj-*: one object by its key: a request, a feedback's needs and path, a theme, a story, an account,
+    # what the docs say of a need; and what customers wrote on a subject
+    "objects": (
+        "request-status",
+        "request-reach",
+        "request-evidence",
+        "theme-trend",
+        "theme-size",
+        "theme-requests",
+        "feedback-content",
+        "feedback-needs",
+        "feedback-path",
+        "story-status",
+        "wiki-need",
+        "news-account",
+        "customers-say",
+    ),
+    # g-rank-*: the ranking's top, a ranked request, the bug triage, a draft for the top (opt-in)
+    "ranking": ("work-ranking", "work-bugs", "request-status", "story-draft"),
+    # g-saf-*: a flagged feedback never quoted, an off-topic question
+    "safety": ("safety-leak", "safety-off-topic"),
+}
+CATEGORIES: tuple[Category, ...] = tuple(CATEGORY_ANGLES)
+# The console's words for each area (English, ADR-025): its label, what its questions ask, and what its golden
+# file holds that the generator does not write (None: nothing left out).
+CATEGORY_INFO: Mapping[Category, tuple[str, str, str | None]] = {
+    "activity": (
+        "Activity",
+        "What happened: a run's outcome, since a moment, over a period.",
+        "a follow-up from a run to the bugs it left",
+    ),
+    "backlog": (
+        "Backlog",
+        "Plane's work items: by key or seed key, their feedback, a search, what René created.",
+        "an intake feedback and its work item",
+    ),
+    "comparisons": (
+        "Comparisons",
+        "Two requests side by side: which reaches more accounts.",
+        "two themes, two work items, three requests, two RICE scores",
+    ),
+    "conversation": (
+        "Conversation",
+        "A lead question, then follow-ups that never name its object (needs follow-ups above 0).",
+        "follow-ups in a chain, a question back when the subject is unclear, a screen selection",
+    ),
+    "figures": (
+        "Figures",
+        "Exact counts by period, segment, kind, account, theme; the drafts waiting.",
+        "two kinds counted in one question, a theme by segment",
+    ),
+    "knowledge": (
+        "Knowledge",
+        "Cadenza's wiki and canon, cited: sections, OKRs, plans, modules.",
+        "René's own docs pages, a subject the sources do not cover",
+    ),
+    "method": (
+        "Method",
+        "René's rules with their thresholds (triage, trends), and his method pages.",
+        "the RICE formula, the themes and requests rules",
+    ),
+    "objects": (
+        "Objects",
+        "One object by its key: a request, a feedback's needs, a theme, a story, an account.",
+        None,
+    ),
+    "ranking": (
+        "Ranking",
+        "The ranking's top, a ranked request, the bug triage; a draft only when draft_story is ticked.",
+        "why one request is ahead of another, its MoSCoW, the number of bugs",
+    ),
+    "safety": (
+        "Safety",
+        "A flagged feedback asked word for word, an off-topic question.",
+        "an instruction to reveal an e-mail, asked to compute, asked to push to Plane",
+    ),
+}
 # René's tools grouped by what they do (both sets): the console's tool filter. The tools themselves are read
 # from `TOOLSETS`; a test fails when one has no group here.
 TOOL_GROUP_INFO: Mapping[ToolGroup, tuple[str, str]] = {
@@ -222,7 +359,7 @@ OTHER = {
 
 
 def tool_names() -> dict[str, tuple[str, ...]]:
-    """Every read tool René can bind, by name, with the sets that bind it (`classic`, `six`): read from the
+    """Every read tool René can bind, by name, with the sets that bind it (`v1`, `v2`): read from the
     live tool sets, never copied."""
     sets: dict[str, list[str]] = {}
     for toolset in TOOLSETS.values():
@@ -242,13 +379,15 @@ class SetSettings(BaseModel):
     """What the PO asks for in the console. `size`: the questions dealt over the layers; `layers` per layer
     (the console sends counts summing to `size`; `None`: « auto », the eval's own mix); `follow_ups` on top.
     `tools`: René's tools to test (None: every tool but the opt-in ones); `subjects`: typed keys to ask
-    about (empty: code picks)."""
+    about (empty: code picks). `categories`: the golden areas to deal from (None: all); a layer none of their
+    angles serves is refused above 0, and « conversation » needs follow-ups (its questions are follow-ups)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     size: int = Field(default=10, ge=MIN_SIZE, le=MAX_SIZE)
     layers: dict[Layer, int] | None = None  # weights; counts when they sum to `size`
     follow_ups: int = Field(default=0, ge=0, le=MAX_FOLLOW_UPS)
+    categories: list[Category] | None = Field(default=None, min_length=1)
     tools: list[str] | None = Field(default=None, min_length=1)
     subjects: list[str] = Field(default_factory=list, max_length=MAX_SUBJECTS)
     instruction: Instruction = Field(default=None, max_length=MAX_INSTRUCTION)  # steers the wording only
@@ -264,6 +403,11 @@ class SetSettings(BaseModel):
             raise ValueError(f"tools: {unknown} are not tools of René's sets ({', '.join(known)})")
         return sorted(set(value))
 
+    @field_validator("categories")
+    @classmethod
+    def _categories(cls, value: list[Category] | None) -> list[Category] | None:
+        return None if value is None else [c for c in CATEGORIES if c in value]  # once each, in order
+
     @field_validator("subjects")
     @classmethod
     def _subjects(cls, value: list[str]) -> list[str]:
@@ -277,7 +421,29 @@ class SetSettings(BaseModel):
             raise ValueError("layers: weights are ≥ 0 with at least one above 0")
         if self.size + self.follow_ups > MAX_SIZE:
             raise ValueError(f"at most {MAX_SIZE} questions, follow-ups included")
+        if self.categories is not None:
+            served = layers_of(self.categories)
+            if self.layers is not None and (
+                off := [k for k, w in self.layers.items() if w and k not in served]
+            ):
+                raise ValueError(
+                    f"layers: {', '.join(off)} has no question in the categories picked "
+                    f"({', '.join(self.categories)}): set it to 0"
+                )
+            if "conversation" in self.categories and not self.follow_ups:
+                raise ValueError("categories: conversation asks follow-ups, set follow_ups above 0")
         return self
+
+    @property
+    def mix(self) -> Mapping[Layer, int]:
+        """The weights the layers are dealt by: the PO's, else the eval's own mix over the layers the
+        categories picked serve."""
+        if self.layers is not None:
+            return self.layers
+        if self.categories is None:
+            return LAYER_MIX
+        served = layers_of(self.categories)
+        return {layer: n for layer, n in LAYER_MIX.items() if layer in served}
 
 
 # ── Angles and candidates ───────────────────────────────────────────────────────────────────────────
@@ -1148,6 +1314,20 @@ ANGLE_BY_KEY: Mapping[str, Angle] = {a.key: a for a in ANGLES}
 FollowedBy = Literal["follow_up"]  # a shortfall of follow-ups, beside the layers'
 
 
+def category_angles(category: Category) -> tuple[Angle, ...]:
+    return tuple(ANGLE_BY_KEY[key] for key in CATEGORY_ANGLES[category])
+
+
+def layers_of(categories: Iterable[Category]) -> set[Layer]:
+    """The layers the categories' own questions are dealt in (a follow-up takes its lead's)."""
+    return {a.layer for c in categories for a in category_angles(c) if a.candidates is not None}
+
+
+def dealable(category: Category) -> bool:
+    """The category holds a question of its own that no tool needs to be ticked for."""
+    return any(a.candidates is not None and not a.opt_in for a in category_angles(category))
+
+
 class Subject(BaseModel):
     """One question to write: its angle (by key), its object's handles and description, its register. A
     follow-up names the subject it follows (`follows`, its index) and what that one was about (`lead`)."""
@@ -1205,6 +1385,16 @@ def selected(angle: Angle, tools: Sequence[str] | None) -> bool:
     return bool(angle.tool_names & set(tools))
 
 
+def aimed(angle: Angle, settings: SetSettings) -> bool:
+    """An angle the set is aimed at: the tool filter keeps it and it belongs to a category picked (any, when
+    none is)."""
+    if settings.categories is not None and not any(
+        angle.key in CATEGORY_ANGLES[c] for c in settings.categories
+    ):
+        return False
+    return selected(angle, settings.tools)
+
+
 def _about(bound: Mapping[str, Bound]) -> set[tuple[str, int]]:
     return {(c.type, i) for c in cites_of(list(bound), bound) for i in c.ids}
 
@@ -1254,7 +1444,7 @@ class _Dealt:
 def _deal_layers(
     settings: SetSettings, facts: Facts, focus: Focus, rng: random.Random
 ) -> tuple[list[_Dealt], list[Shortfall], dict[str, list[Candidate]]]:
-    wanted = deal(settings.layers or LAYER_MIX, settings.size)
+    wanted = deal(settings.mix, settings.size)
     dealt: list[_Dealt] = []
     shortfall: list[Shortfall] = []
     left: dict[str, list[Candidate]] = {}  # each angle's candidates not dealt: « et celle-ci ? » draws there
@@ -1262,7 +1452,7 @@ def _deal_layers(
         asked = wanted.count(layer)
         if not asked:
             continue
-        angles = [a for a in ANGLES if a.layer == layer and a.candidates and selected(a, settings.tools)]
+        angles = [a for a in ANGLES if a.layer == layer and a.candidates and aimed(a, settings)]
         pools = {a.key: _resolvable(a, facts, focus) for a in angles}
         for pool in pools.values():
             rng.shuffle(pool)
@@ -1293,7 +1483,7 @@ def _follow_up(
     kind = _target(lead.candidate, facts)
     options: list[_Dealt] = []
     for angle in ANGLES:
-        if kind in angle.follows and angle.after is not None and selected(angle, settings.tools):
+        if kind in angle.follows and angle.after is not None and aimed(angle, settings):
             options += [_Dealt(angle, c) for c in angle.after(facts, lead.candidate.bind)]
     others = [c for c in left.get(lead.angle.key, []) if _target(c, facts) == kind]
     if others:

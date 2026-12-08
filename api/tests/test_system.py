@@ -44,6 +44,7 @@ def stack(request: httpx.Request, *, down: set[str] = frozenset()) -> httpx.Resp
         ("mac-mini.test", "/v1/models"): {
             "data": [{"id": "gemma"}, {"id": "text-embedding-embeddinggemma-300m"}]
         },
+        ("embed.test", "/v1/models"): {"data": [{"id": "text-embedding-embeddinggemma-300m"}]},
     }
     if (host, path) in routes:
         return httpx.Response(200, json=routes[(host, path)])
@@ -69,6 +70,7 @@ async def run(
     down: set[str] = frozenset(),  # type: ignore[assignment]
     *,
     model_pulled: bool = True,
+    env: dict[str, str] | None = None,
     **settings_update: object,
 ) -> dict[str, dict[str, object]]:
     models = tmp_path / "models"
@@ -79,7 +81,8 @@ async def run(
     settings = SETTINGS.model_copy(update={"embeddings_cache_dir": models, **settings_update})
     storage = Storage({"local": LocalBackend(tmp_path / "storage")}, active="local")
     transport = httpx.MockTransport(lambda r: stack(r, down=down))
-    llm = LLMRouter({**LOCAL_ENV, "LLM_REPLAY_DIR": str(tmp_path / "replay")}, transport=transport)
+    llm_env = {**LOCAL_ENV, **(env or {}), "LLM_REPLAY_DIR": str(tmp_path / "replay")}
+    llm = LLMRouter(llm_env, transport=transport)
     async with httpx.AsyncClient(transport=transport) as client:
         overview = await collect(settings, client, llm, storage, api_version="0.1.0", pg_probe=fake_pg)
     return {c.id: c.model_dump() for c in overview.components}
@@ -98,14 +101,35 @@ async def test_every_component_reports_status_version_and_details(tmp_path: Path
     assert cards["mailpit"]["details"]["tagged plane"] == "1"
     assert cards["plane"]["details"]["api key"] == "valid"
     assert cards["llm-local"]["details"]["active"] == "yes"
+    assert (
+        cards["llm-local"]["name"] == "Mac mini · self-hosted"
+    )  # LOCAL_LLM_LABEL's default: no product name
     assert "in the app" not in cards["llm-mistral"]["details"]  # usable since TT.1: PII masked, never locked
     assert cards["storage-client"]["details"]["active"] == "local"
     assert cards["embeddings"]["details"] == {
         "backend": "model server",
         "model": "text-embedding-embeddinggemma-300m",
         "dimension": "768",
+        "server": "the self-hosted LLM's",
         "health": "ok",
     }
+
+
+async def test_the_self_hosted_card_is_named_after_where_it_runs(tmp_path: Path) -> None:
+    """TC.21: LOCAL_LLM_LABEL names the card, down or not; the server product is never in it."""
+    cards = await run(tmp_path, env={"LOCAL_LLM_LABEL": "GPU box"})
+    assert cards["llm-local"]["name"] == "GPU box · self-hosted"
+    cards = await run(tmp_path / "down", down={"mac-mini.test"}, env={"LOCAL_LLM_LABEL": "GPU box"})
+    assert cards["llm-local"]["name"] == "GPU box · self-hosted"
+
+
+async def test_embeddings_on_their_own_server_are_checked_there(tmp_path: Path) -> None:
+    """EMBEDDINGS_URL (ADR-078): the card checks that server, so the chat server being down does not touch
+    it."""
+    cards = await run(tmp_path, down={"mac-mini.test"}, env={"EMBEDDINGS_URL": "http://embed.test/v1"})
+    assert cards["llm-local"]["status"] == "down"
+    assert cards["embeddings"]["status"] == "ok"
+    assert cards["embeddings"]["details"]["server"] == "its own (EMBEDDINGS_URL)"
 
 
 async def test_the_embedding_model_not_served_is_a_degraded_card_naming_what_is(tmp_path: Path) -> None:

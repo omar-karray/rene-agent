@@ -1,11 +1,13 @@
 """Developer console, « René question sets »: the set generator's endpoints, `/console/question-sets/*`.
 
 - `GET /console/question-sets/options`: what the form offers (the layers with their words and their « auto »
-  mix, René's tools as his live sets bind them with their groups, the skills, the limits)
+  mix, the golden areas as categories with the layers they serve, TC.26, René's tools as his live sets bind
+  them with their groups, the skills, the limits)
   and the model that will write (`writer_of`: Mistral when configured, like the feedback generator, with the
   PII masker of the router's cloud client; else the active provider).
-- `POST /console/question-sets` (`SetSettings`: layer counts, follow-ups, tools, subjects, instruction,
-  seed): starts a set in the background, answers 202 with its id.
+- `POST /console/question-sets` (`SetSettings`: layer counts, follow-ups, categories, tools, subjects,
+  instruction, seed): starts a set in the background, answers 202 with its id; 422 on an unknown category,
+  a layer above 0 that no picked category serves, or « conversation » with no follow-ups.
   409 while another set is written or while a pipeline run (ingest, analysis, prioritize, reset) changes the
   state it would read; 503 when the writer would be `replay` (it holds no answer for new prompts).
 - `GET /console/question-sets/job`: the current (or last) set: each step's progress, the error if it failed.
@@ -17,12 +19,19 @@
   most 80 characters), or null to clear it (its id names it again); the set is marked `title_edited`.
 - Both `PUT` answer 409 on a golden set (`provider: golden`, `read_only` in the list): the lead's, shipped
   with each release, never edited from the console (ADR-074).
+- `POST /console/question-sets/sets/import` (`SetImport`: a set file's YAML text, at most 256 KB): writes it
+  as a new set (TC.25, ADR-083) and answers 201 with its summary, the file's origin and what the import
+  changed. A new id, never the file's (no set is overwritten); `provider: imported`, even for a file saying
+  `golden` (golden sets stay the lead's); the expected facts kept as written; thread notes cleared. 422 with
+  the first errors on a file that is not a valid set (bad YAML, an alias, a key the model refuses, two
+  questions sharing an id, no question, an e-mail address); 413 over the size cap.
 
 Sets are files (`evals/assistant/sets/`, writable in copilot-api), so a reload keeps them and the eval runner
 reads them. Nothing here writes to René's database or to Plane.
 """
 
 import asyncio
+import hashlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -51,13 +60,17 @@ from app.graph_runs import (
 from app.llm_routes import get_llm_router
 from app.questiongen.graph import STEPS, QuestionGenContext, QuestionLLM, Step, generate_set
 from app.questiongen.store import (
+    IMPORT_BYTES,
     SETS,
     THREAD_ID,
     TITLE_CHARS,
+    ImportedFrom,
     QuestionSet,
+    SetImportError,
     SetQuestion,
     SetSummary,
     clean_title,
+    import_set,
     list_sets,
     new_set_id,
     read_set,
@@ -66,8 +79,11 @@ from app.questiongen.store import (
 )
 from app.questiongen.subjects import (
     ANGLES,
+    CATEGORIES,
+    CATEGORY_INFO,
     LAYER_INFO,
     LAYER_MIX,
+    LAYERS,
     MAX_FOLLOW_UPS,
     MAX_SIZE,
     MAX_SUBJECTS,
@@ -75,10 +91,14 @@ from app.questiongen.subjects import (
     SKILL_LABEL,
     TOOL_GROUP,
     TOOL_GROUP_INFO,
+    Category,
     Layer,
     SetSettings,
     Skill,
     ToolGroup,
+    category_angles,
+    dealable,
+    layers_of,
     tool_names,
 )
 
@@ -198,7 +218,7 @@ class LayerOption(BaseModel):
 class ToolOption(BaseModel):
     name: str
     group: ToolGroup
-    sets: list[str]  # the tool sets that bind it: classic, six or both
+    sets: list[str]  # the tool sets that bind it: v1 (classic), v2 (the six) or both
     opt_in: bool  # never asked unless ticked (draft_story starts a real draft)
 
 
@@ -217,9 +237,47 @@ def tool_options() -> list[ToolOption]:
     ]
 
 
+class CategoryOption(BaseModel):
+    """A golden area (TC.26, ADR-085): what its questions ask, where they are dealt, what is left out."""
+
+    id: Category
+    label: str
+    help: str  # one line: what its questions ask
+    layers: list[Layer]  # the layers its own questions are dealt in, in the eval's order
+    angles: list[str]  # its angles, as a question's `angle` names them
+    follow_ups: bool  # its questions are follow-ups: picked, the set needs follow-ups above 0
+    available: bool  # it holds a question code can deal (no tool needs ticking)
+    why: str | None  # why not, when unavailable
+    golden_only: str | None  # what its golden file asks that the generator does not write
+
+
+def category_options() -> list[CategoryOption]:
+    options = []
+    for c in CATEGORIES:
+        label, help_, golden_only = CATEGORY_INFO[c]
+        angles = category_angles(c)
+        served = layers_of([c])
+        available = dealable(c)
+        options.append(
+            CategoryOption(
+                id=c,
+                label=label,
+                help=help_,
+                layers=[layer for layer in LAYERS if layer in served],
+                angles=[a.key for a in angles],
+                follow_ups=any(a.after is not None for a in angles),
+                available=available,
+                why=None if available else "no angle of the generator asks this yet",
+                golden_only=golden_only,
+            )
+        )
+    return options
+
+
 class Options(BaseModel):
     layers: dict[Layer, int]  # the « auto » mix: the eval's own set
     layer_info: list[LayerOption]  # the same, in order, with their words
+    categories: list[CategoryOption]  # the golden areas, as chips above the layers
     tools: list[ToolOption]
     groups: list[GroupOption]
     skills: dict[Skill, str]
@@ -266,6 +324,7 @@ async def options(llm: RouterDep, job: JobDep) -> Options:
             LayerOption(id=layer, label=label, help=help_, auto=LAYER_MIX[layer])
             for layer, (label, help_) in LAYER_INFO.items()
         ],
+        categories=category_options(),
         tools=tool_options(),
         groups=[GroupOption(id=g, label=label, help=help_) for g, (label, help_) in TOOL_GROUP_INFO.items()],
         skills=dict(SKILL_LABEL),
@@ -360,6 +419,32 @@ def _writable(directory: Path, set_id: str) -> QuestionSet:
 @router.get("/sets")
 async def sets(directory: DirDep) -> list[SetSummary]:
     return [summary(s) for s in list_sets(directory)] if directory.is_dir() else []
+
+
+class SetImport(BaseModel):
+    text: str = Field(description="A set file's YAML, as `GET /sets/{set}` serves it")
+
+
+class Imported(BaseModel):
+    set: SetSummary
+    imported_from: ImportedFrom  # the file's id, writer and date, as it said them
+    # What the import changed (a golden provider replaced, thread notes cleared), in short English.
+    notes: list[str]
+
+
+@router.post("/sets/import", status_code=201)
+async def import_one(body: SetImport, directory: DirDep) -> Imported:
+    if len(body.text.encode("utf-8")) > IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail=f"the file is over {IMPORT_BYTES // 1024} KB")
+    created_at = datetime.now(UTC)
+    taken = [p.stem for p in directory.glob("qs-*.yaml")] if directory.is_dir() else []
+    seed = int(hashlib.sha256(body.text.encode("utf-8")).hexdigest()[:8], 16)
+    try:
+        qs, notes = import_set(body.text, new_set_id(created_at, seed, taken), created_at)
+    except SetImportError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    write_set(directory, qs)
+    return Imported(set=summary(qs), imported_from=qs.imported_from or ImportedFrom(), notes=notes)
 
 
 @router.get("/sets/{set_id}")

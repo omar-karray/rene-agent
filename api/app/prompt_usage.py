@@ -192,15 +192,8 @@ USAGES: tuple[Usage, ...] = (
         "agent",
         assistant.NUDGE,
         None,
-        "Added once to the agent's view when its first round called no tool; the answer is the agent's.",
-        sent_as="message",
-    ),
-    _node(
-        assistant.GRAPH,
-        "agent",
-        assistant.NUDGE_SIX,
-        None,
-        "The same reminder when the six general tools are bound (ASSISTANT_TOOLS=six, ADR-068).",
+        "Added once to the agent's view when its first round called no tool, naming the bound set's read "
+        "tools (v1 or v2, ADR-075, ADR-084); the answer is the agent's.",
         sent_as="message",
     ),
     _node(
@@ -391,6 +384,10 @@ USER_SLOTS: Mapping[str, SlotSource] = {
     "error": SlotSource("the validation error, written by code about the model's answer", False),
     "corrections": SlotSource("the generator's checks on its own previous draft, written by code", False),
     "consigne": SlotSource("the PO's own instruction to a generator, bounded by code, or « aucune »", False),
+    "lecteurs": SlotSource(
+        "the bound tool set's read tools, one line each with what it answers, written by code (ADR-075)",
+        False,
+    ),
 }
 
 

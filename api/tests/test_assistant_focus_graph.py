@@ -14,6 +14,7 @@ import pytest
 from langchain_core.messages import BaseMessage
 
 from app.graphs.assistant import (
+    TOOLS_USED,
     AssistantContext,
     FocusError,
     PageContext,
@@ -319,7 +320,8 @@ def test_the_instructions_stay_byte_for_byte_the_same_while_screen_and_focus_cha
 
     calls = chat.model.seen
     assert _first(calls[0]) == _first(calls[2])  # the prompt cache keeps the instructions
-    assert calls[2][1].content == "Où en est la demande 11 ?"  # history keeps the question, not its blocks
+    asked = str(calls[2][1].content)  # history keeps the question and what was read, not its blocks
+    assert asked.split(TOOLS_USED)[0] == "Où en est la demande 11 ?" and "<focus>" not in asked
 
 
 def test_each_call_reports_its_tokens_per_block_in_the_run_s_stats() -> None:

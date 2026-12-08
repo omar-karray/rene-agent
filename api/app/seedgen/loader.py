@@ -11,9 +11,16 @@ Same doors as `make seed` and the simulator (ADR-046), nothing else:
   same way;
 - an in-app drop, `drops/inapp/GEN-….json`, in the shape ingest reads (`InappDrop`).
 
-Idempotent: accounts by id, e-mails by Message-ID, Plane items by external id, drops by key; what is in
-place is counted as `already` and never written twice. Everything is read before the first write, so a
-missing Plane project (no `make seed`) writes nothing. The PO then runs Ingest from the Runs page.
+Account ids (ADR-076): a batch names its new accounts `GACC-<TAG>-n` (unique among batches, written before
+anything is loaded); at load each gets its real id in René's table, `ACC-<n>` from ACC-57 on (the canon's
+ids come first), or the id its e-mail domain already has (a batch loaded before), so its key never collides
+with a canon account's (`GACC-98BA-1` rendered `ACC-01`). The report says which ids were renamed, and the
+batch file is written back with them (`with_account_ids`).
+
+Idempotent: accounts by id (and by domain for their ids), e-mails by Message-ID, Plane items by external
+id, drops by key; what is in place is counted as `already` and never written twice. Everything is read before
+the first write, so a missing Plane project (no `make seed`) writes nothing. The PO then runs Ingest from the
+Runs page.
 
 Dates (rule 13): an item is dated `days_ago` days before the demo clock's day, at its time, in the demo time
 zone; `days_ago` ≥ 1, so nothing is in the future.
@@ -21,7 +28,7 @@ zone; `days_ago` ≥ 1, so nothing is in the future.
 
 import asyncio
 import smtplib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, time, timedelta
 from email.headerregistry import Address
 from email.message import EmailMessage
@@ -35,6 +42,7 @@ from app.connectors.mailpit import MailpitClient
 from app.connectors.plane import PlaneClient
 from app.connectors.relay import Sender, relayed_html
 from app.core.storage import Storage
+from app.domain.keys import FIRST_GENERATED_ACCOUNT, account_number, format_key
 from app.graphs.ingest_normalize import INAPP_PREFIX, DropAccount, DropUser, InappDrop
 from app.seed.load import EXTERNAL_SOURCE as SEED_SOURCE
 from app.seedgen.batch import Batch, GenAccount, GenItem
@@ -57,6 +65,10 @@ class AccountSink(Protocol):
         """Inserts the accounts not there yet; returns how many it created."""
         ...
 
+    async def ids_by_domain(self) -> dict[str, str]:
+        """Every account's e-mail domain (lower case) → its id (ACC-05), as the `account` table holds them."""
+        ...
+
 
 class Count(BaseModel):
     written: int = 0
@@ -71,12 +83,54 @@ class LoadReport(BaseModel):
     comment: Count
     inapp: Count
     loaded: list[str]  # the item ids now in their channel (written now or before)
+    renamed: dict[str, str] = {}  # a new account's batch id → its id in René's table (ADR-076)
     next: str = "Run Ingest from the Runs page: the loaded items are waiting in their channels."
 
 
 def to_load(batch: Batch) -> list[GenItem]:
     """The accepted items, in id order."""
     return [i for i in batch.items if i.review.status == "accepted"]
+
+
+def account_ids(accounts: Sequence[GenAccount], existing: Mapping[str, str]) -> dict[str, str]:
+    """Each account's id in René's table (ADR-076): the id its domain already has, else the next free
+    `ACC-<n>`, from `FIRST_GENERATED_ACCOUNT` and past every account key in use, in the batch's order. Pure,
+    deterministic: the same table and batch give the same ids."""
+    numbers = [n for i in existing.values() if (n := account_number(i)) is not None]
+    following = max([FIRST_GENERATED_ACCOUNT - 1, *numbers]) + 1
+    ids: dict[str, str] = {}
+    for account in accounts:
+        if (known := existing.get(account.domain.lower())) is not None:
+            ids[account.id] = known
+        else:
+            ids[account.id] = format_key("account", following)
+            following += 1
+    return ids
+
+
+def with_account_ids(batch: Batch, ids: Mapping[str, str]) -> Batch:
+    """The batch with these accounts renamed everywhere it names them (its accounts, its items, their
+    labels): what the batch file says once they are loaded."""
+    if not ids:
+        return batch
+
+    def named(account_id: str) -> str:
+        return ids.get(account_id, account_id)
+
+    return batch.model_copy(
+        update={
+            "accounts": [a.model_copy(update={"id": named(a.id)}) for a in batch.accounts],
+            "items": [
+                i.model_copy(
+                    update={
+                        "account_id": named(i.account_id),
+                        "labels": i.labels.model_copy(update={"account_id": named(i.labels.account_id)}),
+                    }
+                )
+                for i in batch.items
+            ],
+        }
+    )
 
 
 def account_row(account: GenAccount) -> dict[str, object]:
@@ -151,7 +205,12 @@ async def load_batch(
     tz: ZoneInfo,
     send: Send | None = None,
 ) -> LoadReport:
-    """Writes the accepted items not in place yet (see the module doc); returns what it did, per channel."""
+    """Writes the accepted items not in place yet (see the module doc); returns what it did, per channel, and
+    the accounts it gave a real id (`renamed`: the caller writes the batch back with them)."""
+    loading = {i.account_id for i in to_load(batch) if i.new_account}
+    ids = account_ids([a for a in batch.accounts if a.id in loading], await accounts.ids_by_domain())
+    renamed = {old: new for old, new in ids.items() if old != new}
+    batch = with_account_ids(batch, renamed)
     items = to_load(batch)
     by_channel = {c: [i for i in items if i.channel == c] for c in ("email", "intake", "comment", "inapp")}
 
@@ -191,6 +250,7 @@ async def load_batch(
         comment=Count(),
         inapp=Count(),
         loaded=[],
+        renamed=renamed,
     )
 
     # accounts: before any item, so ingest can match every sender

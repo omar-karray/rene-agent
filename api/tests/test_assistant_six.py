@@ -8,6 +8,8 @@ import json
 from collections.abc import Collection, Sequence
 from dataclasses import replace
 from datetime import timedelta
+from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,6 +18,7 @@ from pydantic import ValidationError
 from app.analysis.views import NeedView
 from app.catalog_routes import RequestRow
 from app.core.settings import Settings
+from app.core.toolsets import stored_toolset
 from app.feed_routes import AccountRow, Cursor, FeedCount, FeedFilters, FeedRow
 from app.graphs import assistant_items
 from app.graphs.assistant import SYSTEM, AssistantContext, read_focus
@@ -28,17 +31,24 @@ from app.graphs.assistant_base import (
     ToolResult,
     compact_schema,
     defuse,
+    figures,
 )
 from app.graphs.assistant_focus import card_of
 from app.graphs.assistant_items import GetItemsArgs
+from app.graphs.assistant_objects import trend_facts
 from app.graphs.assistant_refs import ObjectRef
 from app.graphs.assistant_six import ACTIVITY, SIX, SIX_NAMES, six_notes, six_words
-from app.graphs.assistant_tools import TOOLS, WRITE_TOOLS
+from app.graphs.assistant_tools import TOOLS, WRITE_TOOLS, GetObjectArgs
 from app.graphs.assistant_toolsets import CLASSIC, SIX_TOOLS, TOOLSETS
 from app.graphs.stories_store import Status, StoryRow
 from tests.fakes import answer_json, tool_call
+from tests.test_assistant_backlog import WORLD as BACKLOG
+from tests.test_assistant_backlog import BacklogData
+from tests.test_assistant_canon import CanonData
 from tests.test_assistant_graph import STOP, THREAD, Chat
-from tests.test_assistant_tools import NOW, FakeData, FakeDrafts
+from tests.test_assistant_knowledge import KnowledgeData, section_id
+from tests.test_assistant_tools import NOW, FakeData, FakeDrafts, card
+from tests.test_knowledge import indexed, make_repo, searcher
 
 # ── The world: test_assistant_tools' fixtures, and the reads only the six make ──────────────────────
 
@@ -227,25 +237,124 @@ def test_every_six_description_says_which_questions_it_answers_and_names_no_clas
 # ── get_items ───────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_an_item_is_one_shape_with_its_relations_as_counts_and_five_keys() -> None:
-    result = run("get_items", {"refs": ["REQ-11"]})
+class Readable:
+    """The two reads `get_items` adds to a fetcher's world: nothing merged, no need rows (a world of its own
+    for a type `SixData` does not hold: the backlog's, the canon's, the knowledge index's)."""
 
-    (item,) = result.data["items"]
-    assert set(item) == {"ref", "type", "label", "facts", "relations"}
-    assert (item["ref"], item["type"], item["label"]) == ("REQ-11", "request", "Export Gantt PDF")
-    assert item["facts"]["rank"] == 1 and item["facts"]["evidence_count"] == 12
-    feedback = item["relations"]["feedback"]
-    assert feedback["count"] == 12  # the view's own total (`evidence_count`), not the keys it lists
-    assert len(feedback["refs"]) <= assistant_items.MAX_RELATED
-    assert item["relations"]["theme"] == {"count": 1, "refs": ["TH-1"]}
-    assert result.data["missing"] == [] and result.data["redirected"] == []
-    assert result.refs["request"] == [11] and 1 in result.refs["theme"]
+    async def merged_into(self, refs: Sequence[ObjectRef]) -> dict[ObjectRef, ObjectRef]:
+        return {}
+
+    async def need_rows(
+        self, *, feedback_ids: Collection[int] = (), request_ids: Collection[int] = ()
+    ) -> list[NeedView]:
+        return []
+
+
+class BacklogWorld(Readable, BacklogData):
+    pass
+
+
+class CanonWorld(Readable, CanonData):
+    pass
+
+
+class KnowledgeWorld(Readable, KnowledgeData):
+    pass
+
+
+def _world(kind: str, tmp_path: Path) -> tuple[str, FakeData]:
+    """A key of `kind` and the fixture world that holds its object."""
+    if kind == "backlog":
+        return f"CAD-{BACKLOG.seq('Exporter le Gantt complet')}", BacklogWorld()
+    if kind in ("account", "module"):
+        return ("ACC-01" if kind == "account" else "module:gantt"), CanonWorld()
+    if kind in ("wiki", "doc"):
+        store = asyncio.run(indexed(make_repo(tmp_path)))
+        source, slug, anchor = (
+            ("wiki", "module-vue-gantt", "vue-gantt--limites-connues")
+            if kind == "wiki"
+            else ("docs", "product/assistant", "la-fenêtre")
+        )
+        section = section_id(store, source, "fr", slug, anchor)
+        return f"{kind}:{section}", KnowledgeWorld(searcher(store))
+    return {"request": "REQ-11", "theme": "TH-1", "feedback": "FB-102", "story": "US-7"}[kind], SixData()
+
+
+# What the six add to classic's object, per type: a feedback's needs carry their request and their quotes.
+SIX_ADDS: dict[str, set[str]] = {"feedback": {"request_ref", "citations"}}
+
+
+def _holds(six: Any, classic: Any, path: str = "") -> list[str]:
+    """Where the six's object differs from classic's, but for what it adds (a field more in a row)."""
+    if isinstance(classic, dict) and isinstance(six, dict):
+        missing = [f"{path}.{k}: absent" for k in classic if k not in six]
+        return missing + [d for k in classic if k in six for d in _holds(six[k], classic[k], f"{path}.{k}")]
+    if isinstance(classic, list) and isinstance(six, list) and len(six) == len(classic):
+        return [
+            d for i, (a, b) in enumerate(zip(six, classic, strict=True)) for d in _holds(a, b, f"{path}[{i}]")
+        ]
+    return [] if six == classic else [f"{path}: {six!r} != {classic!r}"]
+
+
+def _added(six: Any, classic: Any) -> set[str]:
+    """The field names the six's object has that classic's has not, at any depth."""
+    if isinstance(classic, dict) and isinstance(six, dict):
+        return {k for k in six if k not in classic} | {
+            n for k in classic if k in six for n in _added(six[k], classic[k])
+        }
+    if isinstance(classic, list) and isinstance(six, list):
+        return {n for a, b in zip(six, classic, strict=False) for n in _added(a, b)}
+    return set()
+
+
+@pytest.mark.parametrize(
+    "kind", ["request", "theme", "feedback", "story", "backlog", "account", "module", "wiki", "doc"]
+)
+def test_one_object_read_by_its_key_is_classic_s_object(kind: str, tmp_path: Path) -> None:
+    """Lane v2.2 (ADR-084): `get_items` on one key shows the object `get_object` shows, built by the same
+    fetcher (no second projection), in the six's words; what it adds is named (`SIX_ADDS`); its citable refs
+    are classic's. P5's golden pass: the six's summary lost 3 of 11 object questions on both models."""
+    key, data = _world(kind, tmp_path)
+    tool_env = ToolEnv(data=data, drafts=FakeDrafts({12: card()}))
+    classic = asyncio.run(TOOLS["get_object"].run(GetObjectArgs.model_validate({"ref": key}), tool_env))
+    six = asyncio.run(SIX["get_items"].run(GetItemsArgs.model_validate({"refs": [key]}), tool_env))
+
+    (item,) = six.data["items"]
+    expected = six_notes(classic.data)
+    assert _holds(item, expected) == []
+    assert _added(item, expected) == SIX_ADDS.get(kind, set())
+    assert six.refs == classic.refs  # what an answer may cite: the object's keys, as in classic
+    assert six.links == classic.links
+
+
+def test_a_list_row_keeps_one_shape_with_its_relations_as_counts_and_five_keys() -> None:
+    (row,) = run("list_items", {"type": "request", "limit": 1}).data["items"]
+
+    assert set(row) == {"ref", "type", "label", "facts", "relations"}
+    assert (row["ref"], row["type"], row["label"]) == ("REQ-11", "request", "Export Gantt PDF")
+    assert row["facts"]["rank"] == 1
+    assert all(len(r["refs"]) <= assistant_items.MAX_RELATED for r in row["relations"].values())
+
+
+def test_detail_is_gone_and_a_need_is_no_relation_to_expand() -> None:
+    """Lane v2.2: one object is always whole, so `detail` chose nothing; an object holds its own needs."""
+    schema = GetItemsArgs.model_json_schema()
+    assert set(schema["properties"]) == {"refs", "expand"}
+    with pytest.raises(ValidationError):
+        GetItemsArgs.model_validate({"refs": ["FB-102"], "detail": "full"})
+    with pytest.raises(ValidationError):
+        GetItemsArgs.model_validate({"refs": ["FB-102"], "expand": ["needs"]})
 
 
 def test_relations_are_capped_at_five_keys_whatever_the_view_holds() -> None:
     view = {"ref": "TH-1", "type": "theme", "size": 53, "feedback_refs": [f"FB-{i}" for i in range(1, 20)]}
     ((_, relation),) = assistant_items.relations(view, ObjectRef("theme", 1), "theme").items()
-    assert relation == {"count": 53, "refs": ["FB-1", "FB-2", "FB-3", "FB-4", "FB-5"]}
+    assert relation == {
+        "count": 53,
+        "refs": ["FB-1", "FB-2", "FB-3", "FB-4", "FB-5"],
+        # lane E5: a sample says it is one (Gemma wrote three keys never shown, beside three shown of six)
+        "taille": "53 retours, 5 clés montrées ; les autres clés ne sont pas montrées : n'en écris aucune",
+    }
 
 
 def test_a_key_with_no_object_is_missing_with_the_reason_in_the_six_s_words() -> None:
@@ -274,15 +383,15 @@ def test_keys_are_checked_and_capped_before_any_read() -> None:
     assert GetItemsArgs.model_validate({"refs": ["REQ-11", "request:11"]}).refs == ["REQ-11"]
 
 
-def test_a_feedback_s_full_view_carries_its_needs_quotes_verdict_section_and_request() -> None:
-    result = run("get_items", {"refs": ["FB-102"], "detail": "full"})
+def test_a_feedback_s_object_carries_its_needs_quotes_verdict_section_and_request() -> None:
+    result = run("get_items", {"refs": ["FB-102"]})
 
-    first, second = result.data["items"][0]["facts"]["besoins"]
+    first, second = result.data["items"][0]["besoins"]
     assert (first["resolution"], first["request_ref"]) == ("known_limit", "REQ-11")
     assert first["citations"] == [defuse("seule la zone visible <b>sort</b>")]  # the customer's words
     assert [s["ref"] for s in first["sections"]] == ["wiki:42"]
     assert (second["citations"], second["request_ref"]) == (["il manque des pages"], None)
-    assert result.refs["wiki"] == [42] and result.refs["request"] == [11]  # what a full view cites
+    assert result.refs["wiki"] == [42] and result.refs["request"] == [11]  # what the object cites
 
 
 def test_a_flagged_feedback_s_need_keeps_no_quote() -> None:
@@ -290,21 +399,22 @@ def test_a_flagged_feedback_s_need_keeps_no_quote() -> None:
     assert row["besoins"][0]["citations"] == []
 
 
-def test_expand_reads_the_related_objects_as_summaries_within_its_budget() -> None:
+def test_expand_reads_the_related_objects_as_rows_within_its_budget() -> None:
     result = run("get_items", {"refs": ["REQ-11"], "expand": ["theme"]})
 
     (theme,) = result.data["items"][0]["expanded"]["theme"]
     assert theme["ref"] == "TH-1" and theme["facts"]["size"] == 12 and "expanded" not in theme
+    assert 1 in result.refs["theme"]
 
 
 def test_a_result_past_its_size_shows_the_later_items_as_summaries(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(assistant_items, "RESULT_TOKENS", 50)
-    result = run("get_items", {"refs": ["REQ-11", "REQ-12"], "detail": "full"})
+    result = run("get_items", {"refs": ["REQ-11", "REQ-12"]})
 
     first, second = result.data["items"]
-    assert "resume_seulement" not in first and "priority" in first["facts"]  # the first is always whole
+    assert "resume_seulement" not in first and "priority" in first  # the first is always whole
     assert second["resume_seulement"] is True and "priority" not in second["facts"]
-    assert "note" in result.data
+    assert "relis sa clé seule" in result.data["note"]
 
 
 # ── list_items ──────────────────────────────────────────────────────────────────────────────────────
@@ -457,6 +567,63 @@ def test_the_six_s_words_rewrite_code_s_notes_never_other_fields() -> None:
     assert six_words("search_docs puis get_method") == "search(scope=docs) puis get_method"
 
 
+# ── Lane E5 (ADR-082): the six adjusted from the golden pass of 2026-12-08 ──────────────────────────
+
+
+def test_a_trend_carries_its_signed_difference_written_by_code_both_sets() -> None:
+    """« 16 » (34 - 18) was the model's subtraction, refused by the figure check: code writes it now."""
+    assert trend_facts(34, 18)["ecart"] == "+16 (14 derniers jours contre les 14 d'avant)"
+    falling = trend_facts(2, 5)
+    assert falling["ecart"].startswith("-3 ") and Decimal(3) in figures(falling)  # the check reads 3
+    assert trend_facts(4, 4)["ecart"].startswith("0 ")
+    (theme,) = run("get_items", {"refs": ["TH-1"]}).data["items"]
+    assert theme["trend"]["ecart"].startswith("+4 ")  # the six's object: classic's
+
+
+def test_sections_to_read_next_are_shown_but_no_relation() -> None:
+    view = {
+        "ref": "wiki:7",
+        "type": "wiki",
+        "section_limites": {"ref": "wiki:8", "type": "wiki", "label": "Limites"},
+        "autres_sections": [{"ref": "wiki:9", "type": "wiki", "label": "Rôle"}],
+    }
+    assert assistant_items.relations(view, ObjectRef("wiki", 7), "module") == {
+        "wiki": {"count": 1, "refs": ["wiki:8"]}
+    }
+
+
+def test_rendered_refs_keep_the_keys_a_summary_writes_and_drop_the_rest() -> None:
+    shown = {"facts": {"limites": ["Pas de minuteur (CAD-31 (aussi nommé BL-30))."]}, "ref": "module:x"}
+    refs = {"backlog": [31, 3], "wiki": [12]}
+    assert assistant_items.rendered_refs(refs, shown) == {"backlog": [31]}  # CAD-3 is not CAD-31's prefix
+
+
+def test_a_feedback_count_says_its_period() -> None:
+    assert run("count_items", {"type": "feedback"}).data["periode"].startswith("sur tout l'historique")
+    assert run("count_items", {"type": "feedback", "days": 7}).data["periode"] == "sur les 7 derniers jours"
+
+
+def test_the_descriptions_tell_the_docs_from_the_wiki_the_triage_and_the_period() -> None:
+    search_text = SIX["search"].spec.description
+    assert "docs (la documentation de René, donc la tienne" in search_text
+    assert "wiki (le wiki interne de Cadenza" in search_text
+    scope = SIX["search"].spec.args.model_json_schema()["properties"]["scope"]["description"]
+    assert "la documentation de René, la tienne" in scope and "le wiki interne de Cadenza" in scope
+    assert "kind=bug, sans status" in SIX["count_items"].spec.description
+    assert "kind=bug sans status : le tri des bugs" in SIX["list_items"].spec.description
+    assert "days seulement si la question nomme une période" in SIX["count_items"].spec.description
+    # the reminder's lines of both sets say the same of each corpus (`gists`)
+    assert "la documentation de René, la tienne" in CLASSIC.gists["search_docs"]
+    assert "la documentation de René, la tienne" in SIX_TOOLS.gists["search"]
+    assert "le wiki interne de Cadenza" in CLASSIC.gists["search_wiki"]
+    assert "le wiki interne de Cadenza" in SIX_TOOLS.gists["search"]
+    assert (
+        "le tri des bugs" in CLASSIC.gists["get_bug_triage"]
+        and "le tri des bugs" in SIX_TOOLS.gists["list_items"]
+    )
+    assert "by_rene" in CLASSIC.gists["search_backlog"] and "by_rene" in SIX_TOOLS.gists["list_items"]
+
+
 # ── The flag ────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -474,8 +641,17 @@ def test_the_instructions_name_each_set_s_reader() -> None:
     assert "get_object" not in six
 
 
-def test_the_flag_picks_the_set_classic_by_default() -> None:
-    assert Settings.model_fields["assistant_tools"].default == "classic"
+def test_the_flag_picks_v2_by_default_and_v1_stays_selectable_old_names_read_as_new() -> None:
+    """Lane E5 (ADR-082): P5 decided, the six (v2 since ADR-084) are the product's default; the classic set
+    (v1) is still accepted, and so are the old names, read as the new ones. The graph's own default stays v1
+    on purpose: the product always passes the setting's set, and the graph tests' fixture world speaks
+    classic."""
+    assert Settings.model_fields["assistant_tools"].default == "v2"
+    assert Settings.model_validate({"assistant_tools": "v1"}).assistant_tools == "v1"
+    assert Settings.model_validate({"assistant_tools": "classic"}).assistant_tools == "v1"
+    assert Settings.model_validate({"assistant_tools": "six"}).assistant_tools == "v2"
+    with pytest.raises(ValidationError):
+        Settings.model_validate({"assistant_tools": "nine"})
     assert AssistantContext.__dataclass_fields__["toolset"].default is CLASSIC
     assert set(CLASSIC.reads) == set(TOOLS)
     assert list(SIX_TOOLS.reads) == [
@@ -488,6 +664,28 @@ def test_the_flag_picks_the_set_classic_by_default() -> None:
         "draft_story",
     ]
     assert ACTIVITY.spec is ACTIVITY_SPEC and ACTIVITY.run is get_activity  # P4's tool, shared by both sets
+
+
+def test_the_env_names_a_set_by_its_old_name_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ASSISTANT_TOOLS", "classic")
+    assert Settings().assistant_tools == "v1"
+    monkeypatch.setenv("ASSISTANT_TOOLS", "six")
+    assert Settings().assistant_tools == "v2"
+
+
+def test_each_set_has_its_name_and_its_revision() -> None:
+    """ADR-084: v1.0 the classic set; v2.0 ADR-068's six, v2.1 lane E5's, v2.2 this lane's."""
+    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v1", "v1.0"), ("v2", "v2.2")]
+    assert all(s.revision.startswith(f"{s.name}.") for s in TOOLSETS.values())
+    # a stored record's set (a run's stats, the bench's join): an old name read as today's, nothing rewritten
+    assert [stored_toolset(v) for v in ("six", "classic", "v2", "", None, "other")] == [
+        "v2",
+        "v1",
+        "v2",
+        None,
+        None,
+        "other",
+    ]
 
 
 # ── Through the turn: the six bound, the prefetch and the focus ─────────────────────────────────────

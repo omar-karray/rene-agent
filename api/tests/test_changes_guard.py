@@ -146,8 +146,8 @@ def test_the_catalog_shows_the_pos_label_and_keeps_the_generated_one() -> None:
     session = Session(
         [
             [
-                (12, "Exports", "Exports et impressions", "Résumé", "Problème", 3),
-                (13, "Imports", None, "R", "P", 3),
+                (12, "Exports", "Exports et impressions", "Résumé", "Problème", ["Problème", "Autre"], 3),
+                (13, "Imports", None, "R", "P", None, 3),
             ]
         ]
     )

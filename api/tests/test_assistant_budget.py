@@ -165,6 +165,14 @@ def test_a_list_tool_s_rows_keep_their_own_facts() -> None:
     assert abridge({"erreur": "x" * 200}) == {"erreur": "x" * 200}  # what failed is never dropped
 
 
+def test_an_abridged_object_keeps_its_size_line() -> None:
+    # Session 110, set 3F23: REQ-208 abridged kept evidence_count 48 and needs_count 52 but lost the size
+    # line that tells them apart, and Mistral answered « 52 retours ». The line is code's (ADR-086).
+    taille = "48 retours de 24 comptes, 8 montrés ; 3 citations montrées ; 52 besoins lus dans ces retours"
+    data = {"items": [{"ref": "REQ-208", "evidence_count": 48, "needs_count": 52, "taille": taille}]}
+    assert abridge(data)["items"][0]["taille"] == taille
+
+
 def test_results_are_sent_whole_then_abridged_then_as_keys_from_the_newest() -> None:
     # (whole, abridged, keys) per result, oldest first
     assert fit_levels([(1500, 300, 20), (1700, 320, 20)], 4000) == ["whole", "whole"]
@@ -176,3 +184,15 @@ def test_results_are_sent_whole_then_abridged_then_as_keys_from_the_newest() -> 
     assert fit_levels([(900, 300, 20)] * 2 + [(3900, 900, 20)], 4000) == ["keys", "keys", "whole"]
     assert fit_levels([(5000, 900, 20)], 4000) == ["whole"]  # the newest always whole: the call is about it
     assert fit_levels([], 4000) == []
+
+
+def test_every_result_keeps_its_figures_before_an_older_one_is_sent_whole() -> None:
+    # Bench session 108, set 3F23 (« REQ-221, REQ-208 ou REQ-247 : laquelle a le plus de retours ? »):
+    # three whole requests read one by one. Filling from the newest, REQ-208 went whole and REQ-221 fell
+    # to its keys, so its 22 feedback were « pas disponible ». Abridged first for all, then whole while it
+    # fits: every count stays (ADR-086).
+    sizes = [(2179, 420, 25), (2069, 390, 25), (1564, 400, 25)]  # measured: whole, abridged + note, keys
+    assert fit_levels(sizes, 4000) == ["abridged", "abridged", "whole"]
+    # Room left after every result is abridged goes to the newest older ones first.
+    sizes = [(1500, 300, 20), (1200, 300, 20), (1500, 300, 20)]
+    assert fit_levels(sizes, 4000) == ["abridged", "whole", "whole"]

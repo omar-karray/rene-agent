@@ -136,26 +136,26 @@ function GraphBlock({ shown }: { shown: GraphComparison }) {
   );
 }
 
-export function Comparison() {
+/** One graph's block, on its stage page (TC.23); the API answers for both graphs in one call. */
+export function Comparison({ graph }: { graph: GraphComparison["graph"] }) {
   const comparison = useQuery({ queryKey: ["runs", "comparison"], queryFn: api.comparison, refetchInterval: 30_000 });
+  const shown = comparison.data?.find((c) => c.graph === graph);
   return (
     <section className="overflow-hidden rounded-xl border bg-background" aria-label="Compared with the previous run">
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b px-4 py-3">
         <h2 className="text-sm font-semibold">Compared with the previous run</h2>
         <p className="text-xs text-muted-foreground">
-          The latest Analysis and Prioritize against the run before, from what each kept when it ended. Computed by code.
+          The latest {LABEL[graph]} against the run before, from what each kept when it ended. Computed by code.
         </p>
       </header>
       {comparison.error ? (
         <p className="px-4 py-3 text-xs text-bad">The comparison could not be read: {comparison.error.message}</p>
       ) : !comparison.data ? (
         <p className="px-4 py-3 text-xs text-muted-foreground">Loading…</p>
+      ) : shown ? (
+        <GraphBlock shown={shown} />
       ) : (
-        <div className="grid gap-px bg-border lg:grid-cols-2">
-          {comparison.data.map((shown) => (
-            <GraphBlock key={shown.graph} shown={shown} />
-          ))}
-        </div>
+        <p className="px-4 py-3 text-xs text-muted-foreground">The API sent no comparison for {LABEL[graph]}.</p>
       )}
     </section>
   );

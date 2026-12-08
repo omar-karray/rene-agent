@@ -22,16 +22,18 @@ The page notes, the question and the activity digest (at most five lines written
 limit of their own: they count in the total.
 
 **This turn's results** (`fit_levels`, `abridge`, ADR-072): the newest result is sent whole; an older one
-whole when it still fits, else **abridged** (`abridge`: its figures, flags, short strings and names at every
-depth, the keys of its nested rows; no quote, description, rationale or long note), else, only past that,
-reduced to its keys. Until 2026-12-07 an older result went straight to its keys, under a note saying it had
-been « déjà lu plus haut » when the model had never seen it: comparing two requests then lost the first one's
-figures, and a model borrowed the other's (« REQ-221 touche 8 comptes », the ranking said 18; bench sessions
-28 to 31). Measured on the live data (`estimate_tokens` of the rendered `get_object` result, needs included,
-quotes not): a request 1,221 to 1,744 tokens whole (its needs weigh 600 to 1,000), 271 to 322 abridged; a
-theme 205 to 375 whole, 115 to 127 abridged. 4,000 holds the newest request whole with its quotes (about
-2,200) and five abridged objects beside it, so a comparison of two or three objects keeps every figure. **The
-window**
+first **abridged** (`abridge`: its figures, flags, short strings and names at every depth, the keys of its
+nested rows; no quote, description, rationale or long note), the oldest reduced to their keys only when even
+that does not fit; the room left then makes older results whole again, the newest first. Since 2026-12-08:
+before, the newest older results went whole first and could push an older one to its keys although every
+result fitted abridged (bench session 108: three requests compared, the first one's count « pas disponible »).
+Until 2026-12-07 an older result went straight to its keys, under a note saying it had been « déjà lu plus
+haut » when the model had never seen it: comparing two requests then lost the first one's figures, and a model
+borrowed the other's (« REQ-221 touche 8 comptes », the ranking said 18; bench sessions 28 to 31). Measured on
+the live data (`estimate_tokens` of the rendered `get_object` result, needs included, quotes not): a request
+1,221 to 1,744 tokens whole (its needs weigh 600 to 1,000), 271 to 322 abridged; a theme 205 to 375 whole, 115
+to 127 abridged. 4,000 holds the newest request whole with its quotes (about 2,200) and five abridged objects
+beside it, so a comparison of two or three objects keeps every figure. **The window**
 (`Settings.context_window`, the model server's context length, unknown when null): at 80 % of it a call is
 flagged and logged as a warning, before the server would cut the prompt itself.
 """
@@ -119,25 +121,35 @@ Level = Literal["whole", "abridged", "keys"]
 
 
 def fit_levels(sizes: Sequence[tuple[int, int, int]], limit: int) -> list[Level]:
-    """The form each of a turn's results is sent in, given its tokens whole, abridged and as its keys (oldest
-    first, like `sizes`). From the newest: whole when it fits (the newest always: the call is about it), else
-    abridged when that fits, else its keys (a call keeps its answer: a provider refuses one without)."""
-    levels: list[Level] = []
-    used = 0
-    for whole, abridged, keys in reversed(sizes):
-        level: Level = "keys"
-        if not levels or used + whole <= limit:
-            level = "whole"
-        elif used + abridged <= limit:
-            level = "abridged"
-        levels.append(level)
-        used += {"whole": whole, "abridged": abridged, "keys": keys}[level]
-    return levels[::-1]
+    """The form each of a turn's results is sent in, given its tokens whole, abridged and as its keys
+    (oldest first, like `sizes`). The newest is always whole (the call is about it). Every older one is first
+    abridged, so each keeps its figures; past the limit even so, the oldest fall to their keys first. The room
+    left then makes older results whole again, the newest first. (Until 2026-12-08 the newest older results
+    went whole first and could push an older one to its keys although all fitted abridged: bench session 108,
+    ADR-086.)"""
+    if not sizes:
+        return []
+    abridged: Level = "abridged"
+    whole: Level = "whole"
+    levels: list[Level] = [abridged] * (len(sizes) - 1) + [whole]
+    used = sizes[-1][0] + sum(s[1] for s in sizes[:-1])
+    for i in range(len(sizes) - 1):  # over the limit abridged: the oldest to their keys first
+        if used <= limit:
+            break
+        used += sizes[i][2] - sizes[i][1]
+        levels[i] = "keys"
+    for i in reversed(range(len(sizes) - 1)):  # room left: whole again, the newest older ones first
+        if levels[i] == "abridged" and used - sizes[i][1] + sizes[i][0] <= limit:
+            used += sizes[i][0] - sizes[i][1]
+            levels[i] = "whole"
+    return levels
 
 
 FACT_CHARS = 80  # a longer string is prose (a description, a quote, a rationale, a note), not a fact
 # Kept whatever their length: what names a row (a title, a page's title), and a refusal (what failed).
-KEPT_TEXT = ("label", "page", "erreur")
+# Strings kept whatever their length: a name, a page, what failed, and `taille`, code's own size line (« 48
+# retours de 24 comptes ; 52 besoins lus dans ces retours »): it tells feedback from needs (ADR-086).
+KEPT_TEXT = ("label", "page", "erreur", "taille")
 KEY_FIELDS = ("ref", "feedback_ref", "request_ref", "story_ref", "theme_ref")  # a row's own key, by field
 ROWS = "items"  # the list a list tool returns: its rows are the objects, each keeps its facts
 

@@ -1,16 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
-import { Badge } from "@/components/ui/badge";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { useStories } from "@/lib/objects";
 import type { BugTriage, CustomerRequest, StoryListItem } from "@/lib/product";
 import { AiText } from "../_components/ai";
-import { SeverityBadge, useTriage } from "../_components/bug-triage";
-import { useCreatedItem, useThemes } from "../_components/catalog";
+import { useTriage } from "../_components/bug-triage";
+import { useThemes } from "../_components/catalog";
 import { NO_SCOPE } from "../_components/feedback-detail";
 import { PanelLink } from "../_components/feedback-sheet";
+import { RequestBacklogState, RequestKindBadge } from "../_components/request-detail";
 import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
 import { IsolatedTag } from "../priorisation/framework-tabs";
@@ -52,8 +51,8 @@ export function useJoins(): Joins {
 /**
  * The requests as one compact table, in the order given: its kind (a bug's severity from the triage), its title
  * (René's, opening the request's side panel), its theme (opening the theme's panel) or « signal isolé », the accounts
- * and evidence behind it, where it stands in the backlog, its stories, and its rank in the plain ranking (a link to
- * Priorisation). Demandes lists every request in it; Analyse › Hors thème the ones no theme carries.
+ * and evidence behind it, where it stands in the backlog, its stories, and its rank in the plain ranking (opening the
+ * request's panel at « Pourquoi ce rang ? »). Demandes lists every request in it; Analyse › Hors thème the ones no theme carries.
  */
 export function RequestTable({ requests, joins, t }: { requests: readonly CustomerRequest[]; joins: Joins; t: Dictionary }) {
   const c = t.catalogue.columns;
@@ -104,17 +103,7 @@ function RequestRow({ request, joins, t }: { request: CustomerRequest; joins: Jo
   return (
     <tr className="align-middle">
       <td className="px-3 py-2.5 whitespace-nowrap">
-        {request.kind === "bug" ? (
-          bug ? (
-            <SeverityBadge bug={bug} t={t} />
-          ) : (
-            <SignalBadge signal="S3">{c.bug}</SignalBadge>
-          )
-        ) : (
-          <Badge variant="outline" className="font-normal text-muted-foreground">
-            {c.feature}
-          </Badge>
-        )}
+        <RequestKindBadge kind={request.kind} bug={bug} t={t} />
       </td>
       <td className="min-w-64 px-3 py-2.5">
         <p>
@@ -123,7 +112,10 @@ function RequestRow({ request, joins, t }: { request: CustomerRequest; joins: Jo
             aria-label={t.objects.panel.openRequest(request.title)}
             className={TITLE_LINK}
           >
-            <AiText lang="fr">{request.title}</AiText>
+            {/* René's title carries his mark; the PO's own (ADR-063) none. */}
+            <AiText lang="fr" po={request.generated_title != null}>
+              {request.title}
+            </AiText>
           </PanelLink>
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
@@ -148,7 +140,7 @@ function RequestRow({ request, joins, t }: { request: CustomerRequest; joins: Jo
         <Num>{request.evidence_count}</Num>
       </td>
       <td className="px-3 py-2.5 text-xs whitespace-nowrap">
-        <BacklogState request={request} t={t} />
+        <RequestBacklogState request={request} t={t} />
       </td>
       <td className="px-3 py-2.5 text-xs whitespace-nowrap text-muted-foreground">
         {stories.length === 0 ? (
@@ -162,13 +154,15 @@ function RequestRow({ request, joins, t }: { request: CustomerRequest; joins: Jo
       </td>
       <td className="px-3 py-2.5 text-right whitespace-nowrap">
         {rank !== undefined ? (
-          <Link
-            href={`/priorisation?request=${request.id}`}
+          // The rank opens the request in the panel at « Pourquoi ce rang ? »: the page stays where it is (TU.9).
+          <PanelLink
+            to={{ kind: "request", id: request.id, focus: "why" }}
             title={c.rankTitle}
+            aria-label={c.rankLabel(rank, request.title)}
             className="rounded underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {c.rankPrefix} <Num className="font-medium">{rank}</Num>
-          </Link>
+          </PanelLink>
         ) : (
           <span className="text-muted-foreground" title={request.kind === "bug" ? c.bugNotRanked : c.notRanked}>
             —
@@ -177,21 +171,4 @@ function RequestRow({ request, joins, t }: { request: CustomerRequest; joins: Jo
       </td>
     </tr>
   );
-}
-
-/**
- * Where a request stands in the Plane backlog, as its theme's badges say it (TU.6's rule): matched with an item by
- * the backlog check, created there by an approved story, or not yet there.
- */
-function BacklogState({ request, t }: { request: CustomerRequest; t: Dictionary }) {
-  const created = useCreatedItem(request);
-  if (request.matched_ref) return <span>{t.catalogue.inBacklog(request.matched_ref)}</span>;
-  if (created) {
-    return (
-      <span title={t.objects.request.createdHint(created.story)}>
-        {created.ref ? t.catalogue.inBacklog(created.ref) : t.themes.createdNoRef(created.story)}
-      </span>
-    );
-  }
-  return <span className="text-muted-foreground">{t.themes.newNeed}</span>;
 }

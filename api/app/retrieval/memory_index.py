@@ -12,7 +12,7 @@ search's default is cosine alone (ADR-052); `matching` answers nothing.
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from app.core.embeddings import Embedder, Vector
 from app.retrieval.chunking import Chunk, Lang, Source
@@ -68,6 +68,25 @@ class MemoryChunkQueries:
             if (c.source, c.lang, c.page_slug) == (source, lang, page_slug)
         ]
         return [(n, heading) for _, n, heading in sorted(found)]
+
+    async def headed(
+        self,
+        source: Source,
+        lang: Lang,
+        headings: Collection[str],
+        *,
+        page_slug: str | None = None,
+        leave_out: Sequence[str] = (),
+    ) -> list[int]:
+        found = [
+            (c.page_slug, c.position, n)
+            for n, c in self.chunks.items()
+            if (c.source, c.lang) == (source, lang)
+            and c.heading in headings
+            and page_slug in (None, c.page_slug)
+            and not c.page_slug.startswith(tuple(leave_out))
+        ]
+        return [n for _, _, n in sorted(found)]
 
 
 def _stored(n: int, c: Chunk) -> StoredChunk:

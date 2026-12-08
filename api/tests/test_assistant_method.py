@@ -3,16 +3,21 @@ refusals the model reads, and an answer that writes the code's thresholds passin
 
 import asyncio
 import json
+from collections.abc import Collection, Sequence
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
-from app.domain.method import KEYS, MethodRules
+from app.domain.method import KEYS, REFERENCE_PAGE, MethodRules
 from app.graphs.assistant_base import ToolEnv, ToolError, ToolResult
-from app.graphs.assistant_method import GetMethodArgs
+from app.graphs.assistant_method import NO_SECTION, GetMethodArgs
+from app.graphs.assistant_six import SIX
 from app.graphs.assistant_tools import TOOLS
+from app.graphs.assistant_toolsets import CLASSIC, SIX_TOOLS
+from app.retrieval.chunking import Lang, Source
+from app.retrieval.knowledge_search import SectionLink
 from app.seed.world import load_world
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_graph import STOP, Chat
@@ -21,16 +26,39 @@ from tests.test_assistant_tools import FakeData, FakeDrafts
 STRATEGY = load_world().strategy
 
 
+METHOD_PAGE = "La méthode de René, règle par règle"
+RICE_SECTION = 70  # a section id of the fake index: never a real one (ADR-072's placeholders)
+
+
+def link(i: int, heading: str, page_slug: str = REFERENCE_PAGE) -> SectionLink:
+    url = f"https://docs.test/fr/{page_slug}/#{i}"
+    return SectionLink(
+        id=i, source="docs", page_slug=page_slug, page_title=METHOD_PAGE, heading=heading, url=url
+    )
+
+
 class MethodData(FakeData):
-    """`FakeData` with the method port: the canon's own `strategy.yaml`."""
+    """`FakeData` with the method port (the canon's own `strategy.yaml`) and an index holding the method
+    page's sections by heading (`sections`), recording each lookup."""
+
+    def __init__(self, sections: Sequence[SectionLink] = ()) -> None:
+        super().__init__()
+        self.sections = list(sections)
+        self.looked_up: list[tuple[tuple[str, ...], Source, Lang, str | None]] = []
 
     def method_rules(self) -> MethodRules:
         return MethodRules.of(STRATEGY)
 
+    async def knowledge_headed(
+        self, headings: Collection[str], *, source: Source, lang: Lang, page_slug: str | None = None
+    ) -> list[SectionLink]:
+        self.looked_up.append((tuple(headings), source, lang, page_slug))
+        return [s for s in self.sections if s.heading in headings and page_slug in (None, s.page_slug)]
 
-def method(**args: Any) -> ToolResult:
+
+def method(data: MethodData | None = None, **args: Any) -> ToolResult:
     tool = TOOLS["get_method"]
-    env = ToolEnv(data=MethodData(), drafts=FakeDrafts())
+    env = ToolEnv(data=data or MethodData(), drafts=FakeDrafts())
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), env))
 
 
@@ -51,7 +79,7 @@ def test_a_topic_gives_its_rule_parameters_example_and_page() -> None:
         "source": "seed/world/strategy.yaml · triage.blocking_accounts",
     }
     assert data["exemple"]["resultat"].endswith("Second cas : bloquant oui, large oui : S1.")
-    assert data["page"] == "/fr/legacy/product/understand/#le-tri-des-bugs-construit"
+    assert "page" not in data  # no path to link: the section, when the index holds it, is the source
     assert "font foi" in data["note"]
 
 
@@ -83,12 +111,44 @@ def test_a_word_naming_several_topics_is_refused_with_their_keys() -> None:
     assert "plusieurs sujets : rice (Le score RICE) ; moscow (MoSCoW et la capacité)" in str(refused.value)
 
 
-def test_an_unknown_topic_is_refused_with_every_topic_and_its_title() -> None:
-    with pytest.raises(ToolError) as refused:
-        method(topic="<météo>")
-    assert "aucun sujet de méthode ne correspond à « \u2039météo> »" in str(refused.value)
-    assert "rapprochement_backlog (Le rapprochement avec le backlog)" in str(refused.value)
-    assert all(k in str(refused.value) for k in KEYS)
+def test_words_naming_no_topic_say_so_list_the_topics_and_point_to_the_docs_and_the_wiki() -> None:
+    """Lane E4, ADR-079: a miss is a result, not an error, and it no longer sends the model back to
+    `get_method`: how the app or the console works is the docs search's, Cadenza's product the wiki's."""
+    result = method(topic="<police d'affichage>")
+    data = result.data
+    assert data["trouve"] is False and data["sujet_demande"] == "\u2039police d'affichage>"
+    assert [x["sujet"] for x in data["sujets"]] == list(KEYS)
+    assert {"sujet": "rapprochement_backlog", "titre": "Le rapprochement avec le backlog"} in data["sujets"]
+    note = data["note"]
+    assert "ne nomme aucun sujet de la méthode" in note
+    assert "l'application ou de la console de René" in note and "search_docs" in note
+    assert "produit Cadenza : search_wiki" in note
+    assert result.count == 0 and result.refs == {}  # nothing citable
+
+
+def test_the_six_read_the_miss_in_their_own_words() -> None:
+    tool = SIX["get_method"]
+    env = ToolEnv(data=MethodData(), drafts=FakeDrafts())
+    result = asyncio.run(tool.run(tool.spec.args.model_validate({"topic": "<police d'affichage>"}), env))
+    assert "search(scope=docs)" in result.data["note"] and "search(scope=wiki)" in result.data["note"]
+    assert "search_docs" not in result.data["note"]
+
+
+def test_method_and_docs_say_apart_what_each_answers_in_both_sets() -> None:
+    """One line each (lane E4): method = how René analyses and scores; docs = how the app and the console
+    work. Read where the model reads it: the tool descriptions and the no-tool reminder's lines."""
+    for tools, docs in ((TOOLS, TOOLS["search_docs"]), (SIX, SIX["search"])):
+        method_line = tools["get_method"].spec.description
+        assert (
+            "Comment René analyse et classe, jamais comment marchent l'application ou la console"
+            in method_line
+        )
+        assert "comment marchent son application et sa console" in docs.spec.description
+        assert "boutons, actions, réglages" in docs.spec.description
+    for toolset in (CLASSIC, SIX_TOOLS):
+        readers = toolset.readers()
+        assert "comment René analyse et classe (regroupement, RICE, MoSCoW, tri des bugs)" in readers
+        assert "écrans, boutons, actions, réglages" in readers
 
 
 def test_the_themes_topic_is_analysis_v2s() -> None:
@@ -96,7 +156,6 @@ def test_the_themes_topic_is_analysis_v2s() -> None:
     data = method(topic="thèmes").data
     assert data["titre"] == "Les thèmes : regrouper les demandes"
     assert "0,395" not in json.dumps(data, ensure_ascii=False)
-    assert data["page"] == "/fr/core/graphs/#analyse"
     assert "0,395" in method(topic="demandes").data["regle"]  # needs are grouped at 0.395
 
 
@@ -136,3 +195,54 @@ def test_an_answer_writing_the_codes_thresholds_passes_the_check() -> None:
     assert answer["fallback"] is False and answer["text"] == told
     [result] = [e for e in chat.events if e["type"] == "tool_result"]
     assert result["summary"] == {"count": 1, "ids": {}} and "error" not in result
+
+
+# ── Its source, citable (lane E3a, ADR-075) ─────────────────────────────────────────────────────────
+
+
+def test_a_topic_carries_its_docs_section_found_by_code_on_the_method_page() -> None:
+    """Golden after, méthode 1/4 on both models: the result had nothing citable and the models wrote the
+    topic's title as a ref (« [Le score RICE](wiki:1) »). The section is now looked up by its heading."""
+    data = MethodData([link(RICE_SECTION, "Le score RICE"), link(71, "Le score RICE", "app/other")])
+    result = method(data, topic="rice")
+    assert result.data["section"] == {
+        "ref": f"doc:{RICE_SECTION}",
+        "type": "doc",
+        "label": "Le score RICE",
+        "page": METHOD_PAGE,
+    }
+    assert "note_section" not in result.data
+    assert result.refs == {"doc": [RICE_SECTION]}  # citable in this turn
+    assert result.links == {f"doc:{RICE_SECTION}": f"https://docs.test/fr/{REFERENCE_PAGE}/#{RICE_SECTION}"}
+    assert data.looked_up == [(("Le score RICE",), "docs", "fr", REFERENCE_PAGE)]
+
+
+def test_a_topic_whose_section_the_index_lacks_says_so_and_cites_nothing() -> None:
+    result = method(MethodData(), topic="triage")
+    assert result.data["section"] is None and result.data["note_section"] == NO_SECTION
+    assert "ne cite aucune section" in NO_SECTION and result.refs == {} and result.links == {}
+
+
+def test_the_list_of_topics_looks_up_no_section() -> None:
+    data = MethodData([link(RICE_SECTION, "Le score RICE")])
+    assert method(data).refs == {} and data.looked_up == []
+
+
+def test_an_answer_citing_the_topics_section_by_its_title_passes_the_check() -> None:
+    told = f"La formule est décrite dans [Le score RICE](doc:{RICE_SECTION})."
+    data = MethodData([link(RICE_SECTION, "Le score RICE")])
+    chat = Chat(tool_call("get_method", topic="rice"), STOP, answer_json(told), data=data)
+
+    chat.ask("Où est décrite la formule du score ?")
+
+    [answer] = chat.answers()
+    assert answer["fallback"] is False and answer["refs"] == [{"type": "doc", "id": RICE_SECTION}]
+
+
+def test_without_a_section_an_invented_one_is_still_refused() -> None:
+    invented = answer_json(f"Voir [Le score RICE](doc:{RICE_SECTION}).")
+    chat = Chat(tool_call("get_method", topic="rice"), STOP, invented, invented, data=MethodData())
+
+    chat.ask("Où est décrite la formule du score ?")
+
+    assert chat.answers()[0]["fallback"] is True

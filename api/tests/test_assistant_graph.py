@@ -574,6 +574,22 @@ def test_a_new_draft_shows_its_steps_on_the_status_line() -> None:
     assert chat.drafts.started == [11]
 
 
+def test_a_drafted_story_is_introduced_never_written_out_its_card_is_the_story() -> None:
+    """Lane E3b (ADR-076): the card under the answer is the stored draft; an answer that rewrote it (« En
+    tant que … ») is sent back once, and the introduction passes."""
+    rewritten = "[US-21](US-21) : En tant que cheffe de projet, je veux exporter le planning."
+    introduced = "J'ai rédigé [US-21](US-21) pour la demande [REQ-11](REQ-11) : elle attend ta validation."
+    chat = Chat(
+        tool_call("draft_story", request="REQ-11"), STOP, answer_json(rewritten), answer_json(introduced)
+    )
+    chat.ask("Rédige la story de l'export Gantt (demande 11)")
+
+    [answer] = chat.answers()
+    assert answer["text"] == introduced and answer["fallback"] is False
+    result = next(e for e in chat.events if e["type"] == "tool_result" and e["name"] == "draft_story")
+    assert result["story_id"] == 21
+
+
 def test_a_bug_gets_no_story() -> None:
     chat = Chat(tool_call("draft_story", request="REQ-14"), STOP, answer_json("C'est un bug."))
     chat.ask("Rédige la story de la demande 14, les notifications Android")

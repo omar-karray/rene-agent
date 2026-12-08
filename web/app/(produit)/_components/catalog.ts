@@ -60,19 +60,47 @@ export function useKnowledgeSection(ref: Ref | null): KnowledgeSection | null {
   return isSection(ref) ? (section.data ?? null) : null;
 }
 
+/** The stories as Stories lists them (`GET /stories`, the same cache key): a story chip's title and status. */
+export function useStoryCatalog(enabled = true) {
+  return useQuery({ queryKey: ["stories"], queryFn: () => api.stories(), staleTime: CATALOG_STALE_MS, enabled });
+}
+
 /**
- * The words for a ref, when the catalogue has them: a request's title, a theme's name, a work item's title, a wiki or
- * docs section's heading.
+ * A ref's words from the catalogue and who wrote them. `byRene`: René named or wrote them (a theme's name, a request's
+ * or a story's title), so they carry his mark; false when the PO set her own (ADR-063: `generated_label` /
+ * `generated_title` non-null), for what René did not write (a work item's title, a section's heading), and while the
+ * catalogue is not loaded: a mark is never guessed.
  */
-export function useRefTitle(ref: Ref | null): string | null {
+export type RefName = { title: string | null; byRene: boolean };
+
+export function useRefName(ref: Ref | null): RefName {
   const requests = useRequests(ref?.type === "request");
   const themes = useThemes(ref?.type === "theme");
+  const stories = useStoryCatalog(ref?.type === "story");
   const item = useBacklogItem(ref);
   const section = useKnowledgeSection(ref);
-  if (ref?.type === "request") return requests.data?.find((f) => f.id === ref.id)?.title ?? null;
-  if (ref?.type === "theme") return themes.data?.find((th) => th.id === ref.id)?.label ?? null;
-  if (section) return section.heading;
-  return item?.title ?? null;
+  if (ref?.type === "request") {
+    const request = requests.data?.find((r) => r.id === ref.id);
+    return { title: request?.title ?? null, byRene: request !== undefined && request.generated_title == null };
+  }
+  if (ref?.type === "theme") {
+    const theme = themes.data?.find((th) => th.id === ref.id);
+    return { title: theme?.label ?? null, byRene: theme !== undefined && theme.generated_label == null };
+  }
+  if (ref?.type === "story") {
+    const story = stories.data?.find((s) => s.story_id === ref.id);
+    return { title: story?.title ?? null, byRene: story !== undefined };
+  }
+  if (section) return { title: section.heading, byRene: false };
+  return { title: item?.title ?? null, byRene: false };
+}
+
+/**
+ * The words for a ref, when the catalogue has them: a request's title, a theme's name, a story's title, a work item's
+ * title, a wiki or docs section's heading.
+ */
+export function useRefTitle(ref: Ref | null): string | null {
+  return useRefName(ref).title;
 }
 
 /** A theme in the side panel (theme-detail.tsx): René's links open it as the theme cards do. */

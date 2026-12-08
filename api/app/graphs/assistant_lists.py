@@ -11,9 +11,11 @@ Per type: where the rows come from, the sorts (the first is the default), the fi
   bug triage, `size` the evidence; status, kind, theme.
 - `theme`: the Analyse page (`build_themes`); `size`, `trend`; no filter.
 - `story`: the Stories page; `recent`; status, request.
-- `backlog`: `search_backlog`'s list (the Plane snapshot); `size` (the feedback behind); status (state group).
+- `backlog`: `search_backlog`'s list (the Plane snapshot); `size` (the feedback behind); status (state group),
+  `by_rene` (the items René pushed, `search_backlog`'s filter, lane E5).
 - `account`: `list_accounts`'s list; `size`, `recent`; status (health), segment, days.
-- `module`: the canon (`product.yaml`), in catalogue order; status.
+- `module`: the canon (`product.yaml`), in catalogue order, the seed keys of its limits mapped as the classic
+  list maps them (`module_rows`, lane E5); status.
 
 - **`total` is code's**: Flux's own count for feedback (`count_feedback`'s), the length of the filtered list
   for every other type, never the rows shown.
@@ -63,10 +65,10 @@ from app.graphs.assistant_canon import (
     Health,
     ListAccountsArgs,
     find_accounts,
-    module_row,
+    module_rows,
 )
-from app.graphs.assistant_counts import CountFeedbackArgs, count_feedback, feed_filters
-from app.graphs.assistant_items import ItemType, as_ref, items_refs, row_item
+from app.graphs.assistant_counts import SUBJECT_CHARS, CountFeedbackArgs, count_feedback, feed_filters
+from app.graphs.assistant_items import ItemType, as_ref, items_refs, rendered_refs, row_item
 from app.graphs.assistant_objects import (
     NEEDS_NOTE,
     need_rows,
@@ -105,7 +107,7 @@ ItemStatus = Literal[
 ItemKind = Literal["bug", "feature_request", "ux", "question", "praise", "churn_risk", "feature"]
 Sort = Literal["recent", "rank", "size", "trend", "severity"]
 GroupBy = Literal["channel", "kind", "segment", "status"]
-Filter = Literal["status", "kind", "theme", "request", "account", "segment", "channel", "days"]
+Filter = Literal["status", "kind", "theme", "request", "account", "segment", "channel", "days", "by_rene"]
 FILTERS_ORDER: tuple[Filter, ...] = get_args(Filter)
 
 DEFAULT_LIMIT = 8
@@ -132,7 +134,7 @@ FILTERS: dict[ItemType, tuple[Filter, ...]] = {
     "request": ("status", "kind", "theme"),
     "theme": (),
     "story": ("status", "request"),
-    "backlog": ("status",),
+    "backlog": ("status", "by_rene"),
     "account": ("status", "segment", "days"),
     "module": ("status",),
 }
@@ -164,8 +166,8 @@ NOT_RANKED = "{n} demande(s) de ces filtres ne sont pas classées par RICE : sor
 BUGS_ASIDE = "les bugs ne sont pas classés par RICE : kind=bug les trie par sévérité"
 NOTHING_RANKED = "aucune priorisation calculée : la PO lance « Calculer » sur l'écran Priorisation"
 NEEDS_BY_REQUEST = (
-    "les besoins se listent par demande (request=REQ-<n>) ; ceux d'un retour se lisent avec get_items et "
-    "detail=full"
+    "les besoins se listent par demande (request=REQ-<n>) ; ceux d'un retour se lisent avec get_items, dans "
+    "l'objet du retour"
 )
 BAD_CURSOR = "curseur invalide : reprends le next_cursor rendu par le même appel"
 SWITCHED = "tri {asked} : ne s'applique pas ici, tri {ran}"
@@ -189,7 +191,16 @@ class ItemFilters(CompactArgs):
     )
     segment: Segment | None = None
     channel: Channel | None = None
-    days: int | None = Field(None, ge=1, le=MAX_DAYS, description="les N derniers jours")
+    days: int | None = Field(
+        None,
+        ge=1,
+        le=MAX_DAYS,
+        description="les N derniers jours, seulement si la question nomme une période ; sinon rien : tout "
+        "l'historique",
+    )
+    by_rene: bool | None = Field(
+        None, description="backlog : true, seulement les éléments que René a créés (stories validées)"
+    )
 
     def filters(self) -> dict[str, Any]:
         """The filters given, as a result shows them (keys for a theme and a request)."""
@@ -227,6 +238,12 @@ class ListItemsArgs(ItemFilters):
 
 
 class CountItemsArgs(ItemFilters):
+    sujet: str | None = Field(
+        None,
+        min_length=2,
+        max_length=SUBJECT_CHARS,
+        description="feedback : seulement ceux dont le texte contient ce mot, toutes formes comprises",
+    )
     group_by: GroupBy | None = Field(None, description="répartir par canal, type, segment ou état")
 
 
@@ -322,6 +339,8 @@ class Pool:
     notes: tuple[str, ...] = ()
     head: Mapping[str, Any] = field(default_factory=dict)  # what the list states besides its rows
     links: Mapping[str, str] = field(default_factory=dict)  # the chips' pages, by `link_key`
+    # The keys the rows' texts write, checked by code (a module's limits, lane E5): citable when shown.
+    refs: Refs = field(default_factory=dict)
 
 
 async def _requests(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: str | None) -> Pool:
@@ -391,7 +410,7 @@ async def _stories(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: st
 
 
 async def _backlog(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: str | None) -> Pool:
-    found = await find_backlog(env, "", cast(StateGroup | None, args.status))
+    found = await find_backlog(env, "", cast(StateGroup | None, args.status), args.by_rene)
     links = found.links(env, 0, len(found.items))
     return Pool([row_item(r) for r in found.rows], "size", links=links)
 
@@ -414,7 +433,8 @@ async def _accounts(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: s
 
 async def _modules(args: ItemFilters, env: ToolEnv, asked: Sort | None, lens: str | None) -> Pool:
     modules = [m for m in env.data.modules() if args.status in (None, m.status)]
-    return Pool([row_item(module_row(m)) for m in modules], None, (MODULES_NOTE,))
+    rows, refs = await module_rows(modules, env)  # their limits' seed keys mapped, as the classic list (E5)
+    return Pool([row_item(r) for r in rows], None, (MODULES_NOTE,), refs=refs)
 
 
 PoolReader = Callable[[ItemFilters, ToolEnv, Sort | None, str | None], Awaitable[Pool]]
@@ -493,7 +513,11 @@ async def list_items(args: ListItemsArgs, env: ToolEnv) -> ToolResult:
     shown = {link_key(r) for r in filter(None, (as_ref(str(i["ref"])) for i in items))}
     links = {k: v for k, v in pool.links.items() if k in shown}
     return ToolResult(
-        data=data, refs=merge_refs(items_refs(items), args.named()), count=len(items), links=links
+        data=data,
+        refs=merge_refs(items_refs(items), args.named(), rendered_refs(pool.refs, items)),
+        count=len(items),
+        links=links,
+        filters=args.filters(),
     )
 
 
@@ -518,6 +542,7 @@ async def _count_feedback(args: CountItemsArgs, env: ToolEnv) -> ToolResult:
             segment=args.segment,
             account=args.account,
             days=args.days,
+            sujet=args.sujet,
             group_by="aucun" if args.group_by is None else FEED_GROUPS[args.group_by],
         ),
         env,
@@ -526,6 +551,7 @@ async def _count_feedback(args: CountItemsArgs, env: ToolEnv) -> ToolResult:
     data: dict[str, Any] = {
         "type": "feedback",
         "filtres": shown["filtres"],
+        "periode": shown["periode"],
         "total": shown["total"],
         "accounts": shown["comptes"],
     }
@@ -534,8 +560,11 @@ async def _count_feedback(args: CountItemsArgs, env: ToolEnv) -> ToolResult:
             {"key": next(v for k, v in g.items() if k != "retours"), "count": g["retours"]}
             for g in shown["repartition"]
         ]
+    for name in ("mention", "pistes", "note_sujet"):  # a count by subject (lane E3b)
+        if name in shown:
+            data[name] = shown[name]
     data["note"] = shown["note"]
-    return ToolResult(data=data, refs=counted.refs, count=counted.count)
+    return ToolResult(data=data, refs=counted.refs, count=counted.count, filters=counted.filters)
 
 
 def groups(rows: Sequence[Mapping[str, Any]], fact: str) -> list[dict[str, Any]]:
@@ -554,8 +583,11 @@ async def count_items(args: CountItemsArgs, env: ToolEnv) -> ToolResult:
         )
     if args.type == "feedback":
         return await _count_feedback(args, env)
+    if args.sujet is not None:
+        raise ToolError(f"sujet ne s'applique qu'aux retours (type feedback), pas au type {args.type}")
     pool = await POOLS[args.type](args, env, COUNT_SORTS.get(args.type), None)
     data: dict[str, Any] = {"type": args.type, "filtres": args.filters(), "total": len(pool.rows)}
     if args.group_by is not None:
         data["groups"] = groups(pool.rows, allowed[args.group_by])
-    return ToolResult(data=data, refs=args.named(), count=len(pool.rows))
+    shown = {**args.filters(), **({"group_by": args.group_by} if args.group_by else {})}
+    return ToolResult(data=data, refs=args.named(), count=len(pool.rows), filters=shown)

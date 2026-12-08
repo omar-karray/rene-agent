@@ -45,22 +45,27 @@ SCOPE_FILTERS: dict[Scope, tuple[str, ...]] = {
     "feedback": ("theme", "segment"),
     "request": (),
     "theme": (),
-    "backlog": ("state",),
+    "backlog": ("state", "by_rene"),
     "wiki": (),
     "docs": (),
 }
+FILTER_NAMES = ("theme", "segment", "state", "by_rene")
 NOTHING_NAMED = "aucun {what} ne contient ces mots : essaie un mot plus court, ou list_items(type={type})"
 
 
 class SearchArgs(CompactArgs):
     query: str = Field(min_length=1, max_length=200, description="les mots du sujet, en français")
     scope: Scope = Field(
-        description="feedback (par le sens), request, theme, backlog (Plane), wiki (doc interne), docs "
-        "(doc publique)"
+        description="feedback (par le sens), request, theme, backlog (Plane), wiki (le wiki interne de "
+        "Cadenza : produit, offres, OKR, modules), docs (la documentation de René, la tienne : app, console, "
+        "méthode)"
     )
     theme: ThemeKey | None = Field(None, description="feedback : seulement ce thème, clé TH-<n>")
     segment: Segment | None = Field(None, description="feedback : seulement ce segment")
     state: StateGroup | None = Field(None, description="backlog : seulement cet état")
+    by_rene: bool | None = Field(
+        None, description="backlog : true, seulement les éléments que René a créés (stories validées)"
+    )
     limit: int = Field(DEFAULT_LIMIT, description="résultats, 10 au plus")
 
     @field_validator("limit")
@@ -74,7 +79,7 @@ class SearchArgs(CompactArgs):
 
 def check(args: SearchArgs) -> None:
     allowed = SCOPE_FILTERS[args.scope]
-    for name in ("theme", "segment", "state"):
+    for name in FILTER_NAMES:
         if getattr(args, name) is not None and name not in allowed:
             raise ToolError(
                 f"le filtre {name} ne s'applique pas à scope={args.scope} ; ses filtres : "
@@ -124,7 +129,7 @@ async def _themes(args: SearchArgs, env: ToolEnv, limit: int) -> ToolResult:
 
 
 async def _backlog(args: SearchArgs, env: ToolEnv, limit: int) -> ToolResult:
-    found = await find_backlog(env, args.query, args.state)
+    found = await find_backlog(env, args.query, args.state, args.by_rene)
     items = [row_item(r) for r in found.rows[:limit]]
     data: dict[str, Any] = {
         "scope": "backlog",

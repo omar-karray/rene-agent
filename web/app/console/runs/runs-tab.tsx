@@ -2,6 +2,7 @@
 
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -164,14 +165,40 @@ function RunsTable({ runs, linked }: { runs: RunView[]; linked: LinkedRun | null
   );
 }
 
-/** Every run, newest first (the runner's own included): steps per node, then a node's model calls on demand. */
-export function RunsTab({ runs, linked }: { runs: UseQueryResult<RunView[]>; linked: LinkedRun | null }) {
-  const missing = linked !== null && runs.data !== undefined && !runs.data.some((r) => r.id === linked.run);
+/**
+ * Every run, newest first (the runner's own included): steps per node, then a node's model calls on demand. A stage
+ * page lists its graphs' runs only (`only`, TC.23), filtered here from the runs the API returns: the API has no graph
+ * filter, so the page asks for as many as it allows.
+ */
+export function RunsTab({
+  runs,
+  linked,
+  only,
+}: {
+  runs: UseQueryResult<RunView[]>;
+  linked: LinkedRun | null;
+  only?: readonly string[];
+}) {
+  const shown = only ? runs.data?.filter((r) => only.includes(r.graph)) : runs.data;
+  const missing = linked !== null && shown !== undefined && !shown.some((r) => r.id === linked.run);
   return (
     <section className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        Newest first, from every source (this runner, the product screens, <code className="font-mono">make</code> targets, Studio). Click a run for its
-        steps, then a <span className="text-ai">model-call count</span> for the calls as sent and as answered.
+        Newest first
+        {only ? (
+          <>
+            , the runs of <span className="font-mono">{only.join(", ")}</span> among the last {runs.data?.length ?? "…"} of every graph (all of them
+            in{" "}
+            <Link href="/console/runs" className="underline-offset-4 hover:text-foreground hover:underline">
+              Runs
+            </Link>
+            ), from every source
+          </>
+        ) : (
+          ", from every source"
+        )}{" "}
+        (the stage pages, the product screens, <code className="font-mono">make</code> targets, Studio). Click a run for its steps, then a{" "}
+        <span className="text-ai">model-call count</span> for the calls as sent and as answered.
       </p>
       {missing && (
         <p className="text-xs text-warn">
@@ -180,8 +207,8 @@ export function RunsTab({ runs, linked }: { runs: UseQueryResult<RunView[]>; lin
       )}
       {runs.error ? (
         <QueryError error={runs.error} />
-      ) : runs.data ? (
-        <RunsTable key={linked?.run ?? 0} runs={runs.data} linked={linked} />
+      ) : shown ? (
+        <RunsTable key={linked?.run ?? 0} runs={shown} linked={linked} />
       ) : (
         <Skeleton className="h-40" />
       )}

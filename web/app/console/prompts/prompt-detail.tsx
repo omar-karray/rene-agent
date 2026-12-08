@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api, runHref, type CallRef, type PromptDetail, type SlotView } from "../_lib/api";
 import { QueryError } from "../_components/status";
+import { graphHref } from "../runs/actions";
 import { ObjectKey } from "@/components/object-key";
 import { formatKey } from "@/lib/keys";
 
@@ -173,7 +174,7 @@ const MATCHED = {
 function Detail({ prompt }: { prompt: PromptDetail }) {
   const where = prompt.graph ? (
     <>
-      <Link href="/console/runs?tab=graphs" className="font-mono underline-offset-2 hover:underline">
+      <Link href={graphHref(prompt.graph)} className="font-mono underline-offset-2 hover:underline">
         {prompt.graph}
       </Link>
       {" · "}

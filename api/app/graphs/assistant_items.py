@@ -1,40 +1,58 @@
-"""René's six general tools (René v2 P5, plan §5.2, ADR-068): the item every one of them returns, and
-`get_items`, the one that reads objects by their keys.
+"""René's six general tools (René v2 P5, plan §5.2, ADR-068): what they show of an object, and `get_items`,
+the one that reads objects by their keys.
 
-**The item.** Every object a six-tool shows is one shape, whatever its type:
+**An object read by its key is classic's object** (lane v2.2, ADR-084). `get_items` shows an object it reads
+whole as `get_object` shows it: the fetcher's own view (`assistant_objects.fetch_object`), built by the same
+functions, so the two sets never disagree on an object and no second projection has to be kept in step. The
+P5 golden pass is why: on the objects layer the six fell from 11 to 8 on both models where their summary had
+turned a feedback's needs and their requests, a request's feedback total or a theme's requests into a flat
+list of related keys, while classic's structured object (each need with its reason, totals as named fields,
+`taille`) was answered right. What differs from classic's object:
+- its words: a note that names a classic tool names the six's call (`assistant_six.in_six_words`);
+- a feedback's needs carry, each, the request it backs and the customer's own quotes (`with_need_rows`: the
+  need → request link classic's object does not hold);
+- `expanded`, when asked: related objects, as rows.
+Its citable refs are the fetcher's, as in classic (`ToolResult.refs`). Lane E5's own additions live in the
+fetchers both sets share (a trend's `ecart`, the totals' `taille`, a module's checked keys).
+
+**A row** (a list's, a search's, an expanded object, an object past the size) is one shape, whatever its type:
 
     {ref, type, label, facts: {...}, relations: {<type>: {count, refs: [≤ 5 keys]}}}
 
 - `ref`, `type`, `label`: who it is (`assistant_base.keyed`, ADR-060). A need has no key of its own: its row
   is keyed by its feedback (`FB-382`, `type: need`, its `position`).
-- `facts`: what it is. In a `summary` (the default), a few fields per type (`SUMMARY`), the ones a card or a
-  table would show; in `full`, the whole view `get_object` gives (`assistant_objects`), so the two sets never
-  disagree on an object.
+- `facts`: what it is: a few fields per type (`SUMMARY`), the ones a card or a table would show.
 - `relations`: the objects it is tied to, as counts plus the first `MAX_RELATED` keys, never whole objects (a
   theme of 53 feedback would flood a local model). They are read off the view's own key fields (`ref`,
   `…_ref`, `…_refs`, ADR-060's convention), so no relation is claimed that the view does not hold; a count is
   the view's total when it states one (`TOTALS`: a request's `evidence_count`, a theme's `size`), else the
-  keys found.
+  keys found. A relation that shows fewer keys than its count says so in `taille` (lane E5, ADR-082, E3b's
+  `shown_of`): the total, the keys shown, and that the others are not shown (Gemma wrote three keys never
+  shown beside three shown of six). A view's sections to read next (`autres_sections`) are no relation:
+  as in the classic set, they are not cited before they are read (ADR-075).
+- The refs of a summary: its row, its relations' keys, and the keys its texts write that the fetcher
+  checked (`rendered_refs`: a module's « CAD-<m> (aussi nommé BL-<n>) », lane E5). A module's summary is
+  classic's object but its features: limits, the wiki's limits section (citable), the page's other sections.
 
-**`get_items(refs, detail, expand)`** reads 1 to 8 keys of any types through `get_object`'s fetchers:
+**`get_items(refs, expand)`** reads 1 to 8 keys of any types through `get_object`'s fetchers:
 - `missing`: the keys no object answers (with the fetcher's reason in `notes`); `redirected`: the keys of an
   object merged into another since (`AssistantData.merged_into`; nothing merges before P6), read at their new
   key;
-- `detail="full"`: a feedback's view gains, per need, the customer's own quotes and the request it backs
-  (`need_rows`), besides what `get_object` gives (the needs, René's statement, the grounding verdict with the
-  wiki sections it cites, the themes and requests);
-- `expand`: the related objects of each item, read as summaries (≤ `MAX_RELATED` per relation, ≤
-  `MAX_EXPANDED` reads per call); `needs` lists the view's own need rows.
+- `expand`: the related objects of each object, read as rows (≤ `MAX_RELATED` per relation, ≤
+  `MAX_EXPANDED` reads per call).
 
 **Size.** A result stays near `RESULT_TOKENS` (estimated as the budget does, `assistant_budget`): the first
-item is always whole; a later one that would pass the limit is shown as a summary, without expansion, and a
-note says so.
+object is always whole; a later one that would pass the limit is shown as a row (`resume_seulement`), without
+expansion, and a note says to read it alone. `detail` (summary | full, ADR-068) is gone with lane v2.2: one
+object is always whole, several are whole within the size, so the argument chose nothing left to choose, and
+a small model picked `summary` (the default) for questions the summary could not answer.
 
 Every text comes from a fetcher, already defused and capped (rule 11); a flagged feedback keeps
 `signale: true` and no words. The tool counts as reading customer text (`customer_text=True` in its spec).
 """
 
 import json
+import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, cast
@@ -50,27 +68,45 @@ from app.graphs.assistant_base import (
     capped,
     merge_refs,
     model_text,
+    shown_of,
 )
 from app.graphs.assistant_budget import estimate_tokens
 from app.graphs.assistant_objects import FETCHABLE, fetch_object
-from app.graphs.assistant_refs import REF_TYPES, ObjectRef, ObjectType, RefError, Refs, RefType, parse_ref
+from app.graphs.assistant_refs import (
+    KINDS,
+    REF_TYPES,
+    ObjectRef,
+    ObjectType,
+    RefError,
+    Refs,
+    RefType,
+    parse_ref,
+)
 
 ItemType = Literal["feedback", "need", "request", "theme", "story", "backlog", "account", "module"]
-Detail = Literal["summary", "full"]
-Expand = Literal["feedback", "needs", "requests", "theme", "stories", "backlog", "accounts"]
+Expand = Literal["feedback", "requests", "theme", "stories", "backlog", "accounts"]
 
 MAX_REFS = 8
 MAX_RELATED = 5  # keys shown per relation
 MAX_EXPANDED = 10  # related objects read per call by `expand`
 RESULT_TOKENS = 1200  # a result's size, about (plan §5.2)
 SUMMARY_TEXT_CHARS = 700  # a text in a summary (a wiki section's: the searches' excerpt)
-QUOTE_CHARS = 200  # a need's quote in a full view
+QUOTE_CHARS = 200  # a need's quote in a feedback's object
 MAX_QUOTES = 3  # quotes shown per need
 
 TRUNCATED = (
-    "résultat limité en taille : les objets marqués « resume_seulement » sont résumés ; relis-les un par un "
-    "avec detail=full"
+    "résultat limité en taille : les objets marqués « resume_seulement » sont résumés ; pour l'un d'eux en "
+    "entier, relis sa clé seule"
 )
+SAMPLE_REST = "les autres clés ne sont pas montrées : n'en écris aucune"
+# The plural of a type's French name (`KINDS[...].label`) where an « s » is not it.
+PLURALS: dict[ObjectType, str] = {
+    "story": "stories",
+    "backlog": "éléments du backlog",
+    "wiki": "sections du wiki",
+    "doc": "sections de la documentation",
+}
+TO_READ = frozenset({"autres_sections"})  # a view's sections to read next: shown, not related, not citable
 MISSING_NOTE = "aucun objet ne répond à ces clés : ne les redemande pas"
 REDIRECTED_NOTE = "objets fusionnés depuis : lus à leur nouvelle clé"
 
@@ -89,6 +125,7 @@ SUMMARY: dict[ObjectType, tuple[tuple[str, str], ...]] = {
         ("moscow", "priority.moscow.category"),
         ("severity", "priority.triage.severity"),
         ("needs_count", "needs_count"),
+        ("taille", "taille"),  # the totals and what the view shows of them, in one field (lane E3b)
     ),
     "feedback": (
         ("canal", "canal"),
@@ -101,8 +138,15 @@ SUMMARY: dict[ObjectType, tuple[tuple[str, str], ...]] = {
         ("texte_client", "texte_client"),
         ("signale", "signale"),
         ("note", "note"),
+        ("dans_plane", "plane.dans_plane"),  # its work items are its `backlog` relation (lane E3b)
     ),
-    "theme": (("resume", "resume"), ("size", "size"), ("accounts", "accounts"), ("trend", "trend")),
+    "theme": (
+        ("resume", "resume"),
+        ("size", "size"),
+        ("accounts", "accounts"),
+        ("trend", "trend"),
+        ("taille", "taille"),
+    ),
     "story": (
         ("status", "status"),
         ("waiting_for_po", "waiting_for_po"),
@@ -117,6 +161,7 @@ SUMMARY: dict[ObjectType, tuple[tuple[str, str], ...]] = {
         ("by_rene", "by_rene"),
         ("origine", "origine"),
         ("feedback_count", "feedback_count"),
+        ("taille", "taille"),  # the total behind it and the sample shown (lane E5: BL keys, 3 shown of 6)
         ("texte_client", "texte_client"),
         ("signale", "signale"),
         ("note", "note"),
@@ -130,28 +175,38 @@ SUMMARY: dict[ObjectType, tuple[tuple[str, str], ...]] = {
         ("retours", "retours"),
         ("retours_recents", "retours_recents"),
         ("dernier_retour", "dernier_retour"),
+        ("taille", "taille"),
     ),
-    "module": (("statut", "statut"), ("limites", "limites")),
+    # A module is classic's whole object but its features (lane E5, ADR-082: E3a's open question): its limits
+    # with their seed keys mapped (« CAD-<m> (aussi nommé BL-<n>) »), its wiki limits section (citable), its
+    # page's other sections (to read next).
+    "module": (
+        ("statut", "statut"),
+        ("limites", "limites"),
+        ("section_limites", "section_limites"),
+        ("autres_sections", "autres_sections"),
+        ("note_wiki", "note_wiki"),
+    ),
     "wiki": (("page", "page"), ("texte", "texte"), ("date", "date"), ("il_y_a_jours", "il_y_a_jours")),
     "doc": (("page", "page"), ("texte", "texte")),
 }
 # A relation's count when the view states its total (it lists only some): (item type, relation) → the fact.
 TOTALS: dict[tuple[str, ObjectType], str] = {
     ("request", "feedback"): "evidence_count",
+    ("request", "account"): "accounts",
     ("theme", "feedback"): "size",
     ("backlog", "feedback"): "feedback_count",
 }
-# What `expand` reads: a relation's type; `needs`: the view's own need rows.
-EXPANDS: dict[Expand, ObjectType | None] = {
+# What `expand` reads: a relation's type. A need is no relation to expand: an object holds its own (a
+# request's `needs`, a feedback's `besoins`).
+EXPANDS: dict[Expand, ObjectType] = {
     "feedback": "feedback",
     "requests": "request",
     "theme": "theme",
     "stories": "story",
     "backlog": "backlog",
     "accounts": "account",
-    "needs": None,
 }
-NEED_FIELDS: dict[str, str] = {"request": "needs", "feedback": "besoins"}  # the view's need rows
 
 
 # ── The item (pure) ─────────────────────────────────────────────────────────────────────────────────
@@ -187,10 +242,21 @@ def as_ref(key: str) -> ObjectRef | None:
         return None
 
 
+def sample_size(related: ObjectType, count: int, shown: int) -> str:
+    """A relation that shows some of its keys, said in one phrase (lane E5, ADR-082, E3b's `shown_of`): « 6
+    retours, 3 clés montrées ; les autres clés ne sont pas montrées : n'en écris aucune ». Gemma read an item
+    with 3 feedback keys of 6 and wrote three more keys, never shown."""
+    words = (KINDS[related].label, PLURALS.get(related, f"{KINDS[related].label}s"))
+    head = shown_of(count, shown, words, ("clé montrée", "clés montrées"))
+    return f"{head} ; {SAMPLE_REST}"
+
+
 def relations(view: Mapping[str, Any], own: ObjectRef | None, kind: str) -> dict[str, dict[str, Any]]:
-    """The objects a view is tied to, by type: their count and their first keys (the module's docstring)."""
+    """The objects a view is tied to, by type: their count and their first keys (the module's docstring); when
+    the keys shown are fewer than the count, `taille` says so (`sample_size`). A field of sections to read
+    next (`TO_READ`) is no relation: its keys are not cited before they are read (ADR-075)."""
     found: dict[ObjectType, list[ObjectRef]] = {}
-    for key in keys_in({k: v for k, v in view.items() if k != "ref"}):
+    for key in keys_in({k: v for k, v in view.items() if k != "ref" and k not in TO_READ}):
         ref = as_ref(key)
         if ref is None or ref == own:
             continue
@@ -201,7 +267,10 @@ def relations(view: Mapping[str, Any], own: ObjectRef | None, kind: str) -> dict
     for related, refs in found.items():
         total = view.get(TOTALS.get((kind, related), ""))
         count = max(total, len(refs)) if isinstance(total, int) and not isinstance(total, bool) else len(refs)
-        out[related] = {"count": count, "refs": [str(r) for r in refs[:MAX_RELATED]]}
+        keys = [str(r) for r in refs[:MAX_RELATED]]
+        out[related] = {"count": count, "refs": keys}
+        if count > len(keys):
+            out[related]["taille"] = sample_size(related, count, len(keys))
     return out
 
 
@@ -256,10 +325,9 @@ def row_item(row: Mapping[str, Any]) -> dict[str, Any]:
     return item(row, row_facts(row))
 
 
-def view_item(ref: ObjectRef, view: Mapping[str, Any], detail: Detail) -> dict[str, Any]:
-    """`get_object`'s view of `ref` as an item: its summary facts, or the whole view."""
-    if detail == "full":
-        return item(view, {k: v for k, v in view.items() if k not in ("ref", "type", "label")})
+def summary_item(ref: ObjectRef, view: Mapping[str, Any]) -> dict[str, Any]:
+    """`get_object`'s view of `ref` as a row: its summary facts and its relations (an expanded object, or one
+    past the result's size)."""
     return item(view, summary_facts(ref.type, view))
 
 
@@ -276,17 +344,35 @@ def items_refs(items: Iterable[Mapping[str, Any]]) -> Refs:
     return merge_refs(*({cast(RefType, r.type): [cast(int, r.id)]} for r in citable), *nested)
 
 
+def rendered_refs(refs: Refs, shown: Any) -> Refs:
+    """The refs of a fetcher's result that a shown item writes, in a key field or in a text (lane E5,
+    ADR-082): a summary is a part of the view, so only what it shows may be cited. A module's limit line
+    « CAD-<m> (aussi nommé BL-<n>) » shows a key that is no relation (its text is no key field): Gemma cited
+    it and was refused, since the item's refs were its relations only."""
+    text = json.dumps(shown, ensure_ascii=False)
+    out: dict[RefType, list[int]] = {}
+    for kind, ids in refs.items():
+        written = [i for i in ids if _written(str(ObjectRef(kind, i)), text)]
+        if written:
+            out[kind] = written
+    return out
+
+
+def _written(key: str, text: str) -> bool:
+    return re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", text) is not None
+
+
 def tokens_of(data: Any) -> int:
     return estimate_tokens(json.dumps(data, ensure_ascii=False))
 
 
-# ── A feedback's full view: its needs with their quotes and their request ───────────────────────────
+# ── A feedback's object: its needs with their quotes and their request ──────────────────────────────
 
 
 def with_need_rows(view: Mapping[str, Any], needs: Sequence[NeedView]) -> dict[str, Any]:
-    """A feedback's `get_object` view with, per need, the customer's quotes and the request it backs. Both
-    lists are the feedback's needs in reading order (`feedback_need.position`); a flagged feedback keeps no
-    quote (rule 11)."""
+    """A feedback's `get_object` view with, per need, the customer's quotes and the request it backs (what the
+    six add to classic's object). Both lists are the feedback's needs in reading order
+    (`feedback_need.position`); a flagged feedback keeps no quote (rule 11)."""
     besoins = view.get("besoins")
     if not isinstance(besoins, list) or len(besoins) != len(needs):
         return dict(view)  # the two reads disagree (an analysis ran in between): the view as it is
@@ -314,13 +400,8 @@ class GetItemsArgs(CompactArgs):
         description="1 à 8 clés, types mêlés : REQ-<n>, FB-<n>, TH-<n>, US-<n>, CAD-<n>, ACC-<n>, wiki:<n>, "
         "doc:<n>, module:gantt",
     )
-    detail: Detail = Field(
-        "summary",
-        description="summary : l'essentiel ; full : la vue entière (un retour : ses besoins, leurs "
-        "citations, le verdict de la doc, la section du wiki, sa demande et son thème)",
-    )
     expand: list[Expand] = Field(
-        default_factory=list, description="les objets liés à lire aussi, 5 au plus par lien"
+        default_factory=list, description="les objets liés à lire aussi, résumés, 5 au plus par lien"
     )
 
     @field_validator("refs")
@@ -333,11 +414,12 @@ class GetItemsArgs(CompactArgs):
         return [parse_ref(v, FETCHABLE) for v in self.refs]
 
 
-async def _read(ref: ObjectRef, env: ToolEnv, detail: Detail) -> tuple[ToolResult, dict[str, Any]]:
-    """`get_object`'s view of `ref`, a feedback's full view with its need rows."""
+async def read_object(ref: ObjectRef, env: ToolEnv) -> tuple[ToolResult, dict[str, Any]]:
+    """The object behind `ref` as `get_object` reads it (its fetcher's result), and as the six show it: a
+    feedback's needs with their request and quotes. The refs stay the fetcher's (classic's citable keys)."""
     result = await fetch_object(ref, env)
     view = result.data
-    if detail == "full" and ref.type == "feedback":
+    if ref.type == "feedback":
         assert isinstance(ref.id, int)
         view = with_need_rows(view, await env.data.need_rows(feedback_ids=[ref.id]))
     return result, view
@@ -351,33 +433,25 @@ class _Reads:
 
 
 async def _expand(
-    row: Mapping[str, Any], view: Mapping[str, Any], expand: Sequence[Expand], env: ToolEnv, reads: _Reads
-) -> tuple[dict[str, Any], dict[str, str]]:
-    """The item with its expansions: the related objects it names, read as summaries (first keys first,
-    within `reads`), and the need rows of its view; with the links of what was read."""
-    out = dict(row)
+    ref: ObjectRef, view: Mapping[str, Any], expand: Sequence[Expand], env: ToolEnv, reads: _Reads
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
+    """The related objects an object's view names, read as rows (first keys first, within `reads`); with the
+    links of what was read."""
+    related = relations(view, ref, ref.type)
     links: dict[str, str] = {}
     expanded: dict[str, list[dict[str, Any]]] = {}
     for name in expand:
-        related = EXPANDS[name]
-        if related is None:
-            needs = view.get(NEED_FIELDS.get(str(row["type"]), ""))
-            if isinstance(needs, list) and needs:
-                out["needs"] = needs[:MAX_RELATED]
-            continue
-        for ref in filter(None, map(as_ref, row["relations"].get(related, {}).get("refs", []))):
+        for key in filter(None, map(as_ref, related.get(EXPANDS[name], {}).get("refs", []))):
             if reads.left <= 0:
                 break
             reads.left -= 1
             try:
-                result, related_view = await _read(ref, env, "summary")
+                result, related_view = await read_object(key, env)
             except ToolError:
-                continue  # gone since: its key stays in `relations`, unread
-            expanded.setdefault(name, []).append(view_item(ref, related_view, "summary"))
+                continue  # gone since: its key stays in the object, unread
+            expanded.setdefault(name, []).append(summary_item(key, related_view))
             links |= result.links
-    if expanded:
-        out["expanded"] = expanded
-    return out, links
+    return expanded, links
 
 
 async def get_items(args: GetItemsArgs, env: ToolEnv) -> ToolResult:
@@ -387,7 +461,7 @@ async def get_items(args: GetItemsArgs, env: ToolEnv) -> ToolResult:
     missing: list[str] = []
     notes: list[str] = []
     redirected: list[dict[str, str]] = []
-    whole: list[Refs] = []  # the refs of the full views shown whole: everything they named may be cited
+    cited: list[Refs] = []  # an object shown whole: the fetcher's refs; a row: the refs it writes
     links: dict[str, str] = {}
     reads = _Reads()
     used = 0
@@ -396,16 +470,18 @@ async def get_items(args: GetItemsArgs, env: ToolEnv) -> ToolResult:
         if ref != asked_ref:
             redirected.append({"from": str(asked_ref), "to": str(ref)})
         try:
-            result, view = await _read(ref, env, args.detail)
+            result, view = await read_object(ref, env)
         except ToolError as e:
             missing.append(str(asked_ref))
             notes.append(str(e))
             continue
-        shown, read_links = await _expand(view_item(ref, view, args.detail), view, args.expand, env, reads)
+        expanded, read_links = await _expand(ref, view, args.expand, env, reads)
+        shown: dict[str, Any] = {**view, "expanded": expanded} if expanded else dict(view)
         if items and used + tokens_of(shown) > RESULT_TOKENS:
-            shown, read_links = {**view_item(ref, view, "summary"), "resume_seulement": True}, {}
-        elif args.detail == "full":
-            whole.append(result.refs)
+            shown, read_links = {**summary_item(ref, view), "resume_seulement": True}, {}
+            cited.append(rendered_refs(result.refs, shown))  # a row: what it writes (lane E5)
+        else:
+            cited.append(result.refs)  # the object whole: classic's refs
         used += tokens_of(shown)
         items.append(shown)
         links |= result.links | read_links
@@ -416,4 +492,4 @@ async def get_items(args: GetItemsArgs, env: ToolEnv) -> ToolResult:
         data["note_fusion"] = REDIRECTED_NOTE
     if any(i.get("resume_seulement") for i in items):
         data["note"] = TRUNCATED
-    return ToolResult(data=data, refs=merge_refs(items_refs(items), *whole), count=len(items), links=links)
+    return ToolResult(data=data, refs=merge_refs(items_refs(items), *cited), count=len(items), links=links)

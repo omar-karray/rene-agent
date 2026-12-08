@@ -15,7 +15,8 @@
   when the model cannot answer, or when the chat's conversation still has turns waiting on another provider.
 - `POST /console/bench/sessions/{id}/ask-all {chats: {a?, b?}, mode?}` → 202: every question of the set, in
   order, in each chat given (the chats switched on); a question already queued or running in a chat is skipped
-  there. In `conversation`, each chat asks them in its current conversation, one turn after the other.
+  there. In `conversation`, each chat asks them in its current conversation, one turn after the other, but a
+  `fresh` question, asked alone in a fresh thread. A question with a page is sent with it and its selection.
 - `POST /console/bench/sessions/{id}/conversations` → 201: starts a new conversation in each chat (the earlier
   ones keep their answers); 409 while a turn of one of the session's conversations is queued or running.
 - `POST /console/bench/sessions/{id}/stop`: drops the session's queued questions and stops its running turns.
@@ -60,7 +61,7 @@ from app.bench.model import (
 )
 from app.bench.report import as_markdown, build
 from app.bench.runner import BenchRunner, Conversation, Job, Ports, Turns, lane_of
-from app.bench.score import Comparison, SessionScore, compare, score_session
+from app.bench.score import UNRECORDED_TOOLSET, Comparison, SessionScore, compare, score_session
 from app.bench.store import BenchStore, FlaggedTexts, SqlBenchStore, SqlFlaggedTexts
 from app.bench.turns import LiveTurns, RunReader, SqlRunReader
 from app.core.llm import LLMRouter
@@ -119,7 +120,6 @@ LLM = Annotated[LLMRouter, Depends(get_llm_router)]
 TurnsDep = Annotated[Turns, Depends(get_bench_turns)]
 GoldenDep = Annotated[Path, Depends(get_golden_dir)]
 FlaggedDep = Annotated[FlaggedTexts, Depends(get_flagged_texts)]
-SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 # ── Reading a session ───────────────────────────────────────────────────────────────────────────────
@@ -316,9 +316,17 @@ class Queued(BaseModel):
 
 
 def _context_of(q: SetQuestion) -> PageContext | None:
-    """The screen a question is asked from. The set format holds none today (`questiongen/store.py`), so the
-    bench asks with no page, as a PO would from the home screen."""
-    return None
+    """The screen a question is asked from: its page and the object selected on it, resolved on the set's
+    state (`SetQuestion.screen`), sent as the app sends them (lane E4, ADR-079); a question with no page is
+    asked as from the home screen."""
+    return q.screen()
+
+
+def _conversation_of(q: SetQuestion, current: Conversation | None) -> Conversation | None:
+    """Where a question goes in a conversation run: the chat's current conversation, except a `fresh` one,
+    asked alone in a fresh thread, as the first turn of a new conversation (lane E4, ADR-079: « et pour
+    l'autre ? » asked after four turns on a request had a subject, so it could not test that René asks)."""
+    return None if q.fresh else current
 
 
 def _check_models(llm: LLMRouter, choices: list[ModelChoice]) -> None:
@@ -368,9 +376,8 @@ async def _jobs(
         text = text_to_send(q.text, notes.get(q.id))
         for slot in SLOTS:
             if (choice := chats.get(slot)) is not None:
-                jobs.append(
-                    Job(session_id, q.id, slot, text, _context_of(q), choice, conversations.get(slot))
-                )
+                conversation = _conversation_of(q, conversations.get(slot))
+                jobs.append(Job(session_id, q.id, slot, text, _context_of(q), choice, conversation))
     return jobs
 
 
@@ -481,10 +488,9 @@ async def _score(
     qs: QuestionSet,
     golden: Path,
     flagged: FlaggedTexts,
-    settings: Settings,
 ) -> SessionScore:
     """A session scored on its set, the golden rules of this release and the flagged texts of its leak
-    questions; a turn whose run does not name its tool set ran with `ASSISTANT_TOOLS`."""
+    questions; a turn whose run does not name its tool set is scored as `UNRECORDED_TOOLSET` (v1, classic)."""
     return score_session(
         session.id,
         qs.set,
@@ -492,7 +498,7 @@ async def _score(
         await store.answers(session.id),
         read_rules(golden),
         await _secrets(qs, flagged),
-        settings.assistant_tools,
+        UNRECORDED_TOOLSET,
     )
 
 
@@ -503,10 +509,9 @@ async def score(
     directory: DirDep,
     golden: GoldenDep,
     flagged: FlaggedDep,
-    settings: SettingsDep,
 ) -> SessionScore:
     session = await _session(store, session_id)
-    return await _score(store, session, _set(directory, session.set_id), golden, flagged, settings)
+    return await _score(store, session, _set(directory, session.set_id), golden, flagged)
 
 
 @router.get("/compare")
@@ -517,7 +522,6 @@ async def compare_sessions(
     directory: DirDep,
     golden: GoldenDep,
     flagged: FlaggedDep,
-    settings: SettingsDep,
 ) -> Comparison:
     was, now = await _session(store, before), await _session(store, after)
     if was.set_id != now.set_id:
@@ -527,7 +531,7 @@ async def compare_sessions(
         )
     qs = _set(directory, was.set_id)
     return compare(
-        await _score(store, was, qs, golden, flagged, settings),
-        await _score(store, now, qs, golden, flagged, settings),
+        await _score(store, was, qs, golden, flagged),
+        await _score(store, now, qs, golden, flagged),
         qs.questions,
     )

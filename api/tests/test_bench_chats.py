@@ -24,12 +24,14 @@ pytestmark = pytest.mark.skipif(not _node_strips_types(), reason="needs Node tha
 PROVIDERS = [
     {
         "provider": "local",
+        "label": "Mac mini",  # LOCAL_LLM_LABEL (TC.21)
         "model": "google/gemma-4-26b-a4b-qat",
         "models": ["google/gemma-4-26b-a4b-qat"],
         "refusal": None,
     },
     {
         "provider": "mistral",
+        "label": "Mistral",
         "model": "mistral-medium-2604",
         "models": ["mistral-medium-2604", "mistral-small-2603"],
         "refusal": None,
@@ -71,7 +73,15 @@ def test_a_header_names_the_real_model_from_the_settings() -> None:
         "Mistral · mistral-medium-2604"
     )
     assert run(f"m.modelLabel({js(SMALL)}, {js(PROVIDERS)})") == "Mistral · mistral-small-2603"
-    assert run(f"m.modelLabel({js(LOCAL)}, [])") == "Mac mini"  # until the API says
+    assert run(f"m.modelLabel({js(LOCAL)}, [])") == "Self-hosted"  # until the API says where it runs
+
+
+def test_a_header_names_the_place_the_api_gives() -> None:
+    """TC.21: the self-hosted provider is named by `LOCAL_LLM_LABEL`, never by a name the console writes."""
+    elsewhere = [{**PROVIDERS[0], "label": "GPU box"}, PROVIDERS[1]]
+    assert run(f"m.modelLabel({js(LOCAL)}, {js(elsewhere)})") == "GPU box · google/gemma-4-26b-a4b-qat"
+    unlabelled = [{k: v for k, v in PROVIDERS[0].items() if k != "label"}]  # an API older than TC.21
+    assert run(f"m.providerLabel('local', {js(unlabelled)})") == "Self-hosted"
 
 
 def test_the_menu_offers_every_model_once_and_keeps_a_choice_no_longer_listed() -> None:
@@ -103,18 +113,21 @@ def test_launch_all_asks_the_chats_with_a_model_and_the_label_names_them() -> No
 
 
 def test_a_chat_picks_its_tool_set_kept_across_a_model_change_and_named_in_the_label() -> None:
-    """ADR-073: one model on the classic tools in A and on the six in B; the browser's key keeps it."""
-    six = {**LOCAL, "tools": "six"}
-    assert run(f"m.parseChats({js(js({'a': six, 'b': None}))})") == {"a": six, "b": None}
+    """ADR-073: one model on the classic tools (v1) in A and on the six (v2) in B; the browser's key keeps it.
+    A choice kept before ADR-084 names a set by its old name: read as today's."""
+    v2 = {**LOCAL, "tools": "v2"}
+    assert run(f"m.parseChats({js(js({'a': v2, 'b': None}))})") == {"a": v2, "b": None}
+    old = {"a": {**LOCAL, "tools": "six"}, "b": {**LOCAL, "tools": "classic"}}
+    assert run(f"m.parseChats({js(js(old))})") == {"a": v2, "b": {**LOCAL, "tools": "v1"}}
     assert run(f"m.parseChats({js(js({'a': {**LOCAL, 'tools': 'nine'}, 'b': None}))})")["a"] == LOCAL
-    assert run(f'm.withTools({js(LOCAL)}, "six")') == six
-    assert run(f'm.withTools({js(six)}, "")') == LOCAL  # the global setting
-    assert run(f"m.toolsValue({js(six)})") == "six" and run("m.toolsValue(null)") == ""
-    assert run(f"m.withModel({js(six)}, {js(SMALL)})") == {**SMALL, "tools": "six"}  # the set is kept
-    assert run(f"m.withModel({js(six)}, null)") is None
-    classic = {**LOCAL, "tools": "classic"}
-    assert run(f"m.sessionLabel({js({'a': classic, 'b': six})}, {js(PROVIDERS)})") == (
-        "Mac mini · google/gemma-4-26b-a4b-qat · classic vs Mac mini · google/gemma-4-26b-a4b-qat · six"
+    assert run(f'm.withTools({js(LOCAL)}, "v2")') == v2
+    assert run(f'm.withTools({js(v2)}, "")') == LOCAL  # the global setting
+    assert run(f"m.toolsValue({js(v2)})") == "v2" and run("m.toolsValue(null)") == ""
+    assert run(f"m.withModel({js(v2)}, {js(SMALL)})") == {**SMALL, "tools": "v2"}  # the set is kept
+    assert run(f"m.withModel({js(v2)}, null)") is None
+    v1 = {**LOCAL, "tools": "v1"}
+    assert run(f"m.sessionLabel({js({'a': v1, 'b': v2})}, {js(PROVIDERS)})") == (
+        "Mac mini · google/gemma-4-26b-a4b-qat · v1 vs Mac mini · google/gemma-4-26b-a4b-qat · v2"
     )
 
 

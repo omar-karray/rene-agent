@@ -34,7 +34,7 @@ from functools import lru_cache
 from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -79,7 +79,8 @@ class ThemeRow(_Row):
     label: str  # as shown: the PO's own label when she set one (`domain.changes.shown`)
     generated_label: str | None = None  # the generated label, when the PO's stands in its place
     summary: str
-    user_problem: str
+    user_problem: str  # the first of `user_problems`
+    user_problems: list[str] | None = None  # 1-4 customer problems; None for a theme named before v2
     first_run_id: int  # the run that named it: its text is never rewritten after
 
 
@@ -174,7 +175,9 @@ class ThemeView(BaseModel):
     label: str  # the PO's own label when she set one, else the generated one
     generated_label: str | None = None  # the generated label, when the PO's stands in its place (ADR-063)
     summary: str
-    user_problem: str
+    user_problem: str  # the first of `user_problems`, kept for older readers
+    # Every customer problem the analysis named (1-4); left out: the single `user_problem` (named before v2).
+    user_problems: list[str] = Field(default_factory=list)
     size: int  # distinct feedback
     accounts: int  # distinct accounts among them
     channels: dict[str, int]  # feedback per channel
@@ -184,6 +187,12 @@ class ThemeView(BaseModel):
     quotes: list[Quote]
     flagged: list[Quote]  # members flagged `suspicious_instruction`: counted in `size`, never scored (TT.2)
     generated_by: GeneratedBy | None = None  # the run that named it (label, summary, user problem)
+
+    @model_validator(mode="after")
+    def _problems(self) -> "ThemeView":
+        if not self.user_problems:
+            self.user_problems = [self.user_problem]
+        return self
 
 
 class RequestView(BaseModel):
@@ -324,6 +333,7 @@ def build_themes(
                 generated_label=theme.generated_label,
                 summary=theme.summary,
                 user_problem=theme.user_problem,
+                user_problems=theme.user_problems or [],
                 size=len(distinct),
                 accounts=len({m.account_id for m in distinct if m.account_id is not None}),
                 channels=dict(Counter(m.channel for m in distinct).most_common()),
@@ -359,6 +369,7 @@ class SqlCatalogReader:
                     Theme.po_label,
                     Theme.summary,
                     Theme.user_problem,
+                    Theme.user_problems,
                     Theme.first_run_id,
                 ).order_by(Theme.id)
             )
@@ -369,9 +380,10 @@ class SqlCatalogReader:
                     generated_label=None if own is None else label,
                     summary=s,
                     user_problem=p,
+                    user_problems=ps,
                     first_run_id=r,
                 )
-                for i, label, own, s, p, r in rows.tuples()
+                for i, label, own, s, p, ps, r in rows.tuples()
             ]
 
     async def members(self) -> list[MemberRow]:

@@ -244,7 +244,7 @@ function useFirstSession(setId: string, wanted: boolean, empty: boolean, open: (
   }, [setId, wanted, empty, open]);
 }
 
-export function Workbench({ setId, fresh }: { setId: string; /** Written by the generator just now: opens its session. */ fresh: boolean }) {
+export function Workbench({ setId, fresh }: { setId: string; /** Written just now (generated or imported): opens its session. */ fresh: boolean }) {
   const queryClient = useQueryClient();
   const [chats, setChat] = useChatChoices();
   const providers: readonly ListedProvider[] = useLlmHealth().data?.providers ?? [];

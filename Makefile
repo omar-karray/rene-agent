@@ -305,7 +305,7 @@ eval-baseline: ## Free-agent baseline (TB.1): make eval-baseline [RUNS=3] (≤ 1
 # TU.4 lane A0: René's real chat turn on the live data, one question at a time (~2 to 4 model calls each), the
 # expected figures and objects computed by code at run time. Kept as evals/runs/assistant-<time>.json, then
 # scored on the host into evals/assistant/report.{json,md}; BASELINE=1 makes a full run the baseline.
-eval-assistant: ## René's chat, by layer: make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=six] (~15-20 min)
+eval-assistant: ## René's chat, by layer: make eval-assistant [LAYER=objects] [LIMIT=5] [BASELINE=1] [SET=qs-…] [TOOLS=v2] (~15-20 min)
 	@out=evals/runs/assistant-$$(date -u +%Y%m%dT%H%M%SZ).json; \
 	  $(COMPOSE) exec -T -e PYTHONPATH=/app -e LLM_RECORD=false copilot-api python /repo/evals/assistant/run.py run \
 	    $(if $(LAYER),--layer $(LAYER)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(SET),--set $(SET)) \

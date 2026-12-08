@@ -1,12 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { modelFamily } from "@/lib/health";
-import { DICTIONARIES, formatDateTime } from "@/lib/i18n/locale";
+import { api } from "@/lib/api";
+import { hostName, modelFamily } from "@/lib/health";
+import { DICTIONARIES, formatDateTime, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import type { GeneratedBy } from "@/lib/product";
 import { cn } from "@/lib/utils";
@@ -18,6 +20,18 @@ import { cn } from "@/lib/utils";
  * neutral, with an optional « calculé » hint where the contrast teaches something. Customer text is data: never
  * violet, even when the model chose which quote to show.
  */
+
+/**
+ * Where the model that wrote it runs: the self-hosted server by the name `.env` gives it (`LOCAL_LLM_LABEL`, « Mac
+ * mini », TC.21), read from `GET /health/llm` only once the popover opens (the page usually holds it already); the
+ * dictionary's name for any other provider, or while the label is not known.
+ */
+function ProviderName({ provider, locale }: { provider: string; locale: Locale }) {
+  const d = DICTIONARIES[locale];
+  const llm = useQuery({ queryKey: ["health", "llm"], queryFn: api.llmHealth, enabled: provider === "local" });
+  if (provider === "local" && llm.data) return <>{hostName(llm.data, "local", d)}</>;
+  return <>{d.ai.providers[provider] ?? provider}</>;
+}
 
 /**
  * « ✦ René · gemma-4 », optionally « · run #46 »: opens who wrote it (provider, full model id, prompts, run, date).
@@ -62,7 +76,7 @@ export function AiChip({
         {by ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt className="text-muted-foreground">{t.provider}</dt>
-            <dd>{by.provider ? (t.providers[by.provider] ?? by.provider) : "—"}</dd>
+            <dd>{by.provider ? <ProviderName provider={by.provider} locale={locale} /> : "—"}</dd>
             <dt className="text-muted-foreground">{t.model}</dt>
             <dd className="font-mono break-all">{by.model ?? "—"}</dd>
             {by.prompts.length > 0 && (
@@ -112,16 +126,75 @@ export function AiBlock({ children, className, lang = "fr" }: { children: ReactN
 }
 
 /**
- * A short text the model wrote inline (a theme's name, a request's title): a small violet spark before it, named
- * for screen readers. For a long block, use `AiBlock`. Pass `lang="fr"` for generated content (French in both
- * locales); a UI label keeps the page's language.
+ * René's mark: the small violet spark beside what René named or wrote inline, named for screen readers. `AiText` puts
+ * it before a sentence-long text; a chip puts it before its title (object-chip.tsx `KeyTitle`).
  */
-export function AiText({ children, className, lang }: { children: ReactNode; className?: string; lang?: string }) {
+export function AiMark({ className }: { className?: string }) {
   const t = DICTIONARIES[useLocale()].ai;
+  return <Sparkles className={cn("inline size-3 shrink-0 text-ai", className)} aria-label={t.written} role="img" />;
+}
+
+/**
+ * René rewriting a text he wrote (prepared for P6/P7, where René may rename a theme or a request; not wired to any data
+ * yet). `pending`: the mark stays, the words give way to a shimmering block the old words' length, announced to screen
+ * readers; `written`: the new words (the children) write in once, left to right. No motion when the PO asked for less
+ * (globals.css: `.ai-shimmer`, `.ai-write-in`): the block holds still, the words simply appear.
+ */
+export type AiRewrite = "pending" | "written";
+
+/** The placeholder's width, in characters of the words it stands for (a block, not a line of text). */
+function placeholderChars(children: ReactNode): number {
+  const length = typeof children === "string" ? children.length : 16;
+  return Math.min(Math.max(length, 6), 40);
+}
+
+/**
+ * A short text the model wrote inline (a theme's name, a request's title): René's mark before it (`AiMark`). For a
+ * long block, use `AiBlock`. Pass `lang="fr"` for generated content (French in both locales); a UI label keeps the
+ * page's language. `po`: the PO set this text herself (ADR-063, a `generated_label` / `generated_title` non-null), so it
+ * carries no mark. `rewrite`: René is rewriting it (`AiRewrite`), e.g. `<AiText rewrite="pending">{old}</AiText>`, then
+ * `<AiText rewrite="written">{next}</AiText>`.
+ */
+export function AiText({
+  children,
+  className,
+  lang,
+  po = false,
+  rewrite,
+}: {
+  children: ReactNode;
+  className?: string;
+  lang?: string;
+  po?: boolean;
+  rewrite?: AiRewrite;
+}) {
+  const t = DICTIONARIES[useLocale()].ai;
+  if (po && rewrite === undefined) {
+    return (
+      <span lang={lang} className={cn("inline", className)}>
+        {children}
+      </span>
+    );
+  }
   return (
     <span className={cn("inline", className)}>
-      <Sparkles className="mr-1 -mt-0.5 inline size-3 text-ai" aria-label={t.written} role="img" />
-      <span lang={lang}>{children}</span>
+      <AiMark className="mr-1 -mt-0.5" />
+      {rewrite === "pending" ? (
+        <>
+          <span
+            aria-hidden
+            className="ai-shimmer inline-block h-[0.85em] max-w-full rounded-sm align-[-0.05em]"
+            style={{ width: `${placeholderChars(children)}ch` }}
+          />
+          <span className="sr-only" role="status">
+            {t.rewriting}
+          </span>
+        </>
+      ) : (
+        <span lang={lang} className={rewrite === "written" ? "ai-write-in" : undefined}>
+          {children}
+        </span>
+      )}
     </span>
   );
 }

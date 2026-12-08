@@ -279,7 +279,7 @@ def test_load_writes_the_accepted_items_once_and_marks_them(
     report = first.json()
     assert report["loaded"] == ["GEN-AB12-01", "GEN-AB12-02", "GEN-AB12-03"]
     assert (report["email"]["written"], report["intake"]["written"], report["inapp"]["written"]) == (1, 1, 1)
-    assert list(accounts.rows) == ["GACC-AB12-1"]
+    assert list(accounts.rows) == ["ACC-57"]  # the batch's GACC-AB12-1, renamed at load (ADR-076)
     [mail] = mailpit.sent
     assert mail["Message-ID"] == "<gen-ab12-01@brumelis.test>"
     [ticket] = plane.intake

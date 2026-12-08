@@ -68,6 +68,7 @@ EvalsDir = Annotated[Path, Depends(get_evals_dir)]
 
 class ProviderChoice(BaseModel):
     provider: ModelProvider
+    label: str  # where it runs, as the console names it (`LOCAL_LLM_LABEL`, « Mistral »; TC.21)
     model: str  # the configured default model id ("" when unset)
     models: list[str]  # the models that may be chosen (`MISTRAL_MODELS`; the self-hosted server: its one)
     refusal: str | None  # why it cannot be chosen now; None: it can
@@ -109,7 +110,11 @@ async def models(llm: Router, store: Store, evals: EvalsDir) -> ModelsView:
         replay=llm.replaying,
         providers=[
             ProviderChoice(
-                provider=p, model=llm.configs[p].model, models=list(llm.allowed(p)), refusal=llm.refusal(p)
+                provider=p,
+                label=llm.configs[p].label,
+                model=llm.configs[p].model,
+                models=list(llm.allowed(p)),
+                refusal=llm.refusal(p),
             )
             for p in PROVIDERS
         ],

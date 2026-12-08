@@ -6,18 +6,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND } from "@/lib/brand";
 import { GeneratorHeader } from "../_components/generated";
 import { QueryError } from "../_components/status";
-import { questionSetsApi, type SetSettings } from "./api";
+import { questionSetsApi, type Imported, type SetSettings } from "./api";
 import { GeneratorCard } from "./generator-card";
 import { SetForm } from "./set-form";
 import { Workbench } from "./workbench";
 
 /*
- * « Question generator »: one view (lane D). On top, the generator's card: the set in use (picked, titled, its id
- * copyable) and, unfolded, the form that writes a new one. Below, the workbench (TC.15): the set's questions asked to
- * René on one or two models side by side, every answer judged by the PO. Code picks the objects from the live data
- * and computes what a right answer calls and states; the model words each question and titles the set. Sets are files
- * (`evals/assistant/sets/`), runnable by the eval too. A set written here lands in the workbench with a session
- * opened, ready to launch, and the card folds; the card opens by itself while there is no set.
+ * « Assistant workbench » (was « Question generator », renamed with the Playground menu, TC.25): one view (lane D). On
+ * top, the sets' card: the set in use (picked, titled, its id copyable), « New set ▾ » (generate, or import a set
+ * file) and, unfolded, the form that writes a new one. Below, the workbench (TC.15): the set's questions asked to René
+ * on one or two models side by side, every answer judged by the PO. Code picks the objects from the live data and
+ * computes what a right answer calls and states; the model words each question and titles the set. Sets are files
+ * (`evals/assistant/sets/`), runnable by the eval too. A set generated or imported here lands in the workbench with a
+ * session opened, ready to launch, and the card folds; the card opens by itself while there is no set.
  */
 
 export function QuestionsPage() {
@@ -42,6 +43,14 @@ export function QuestionsPage() {
   // The set this tab asked the generator for, until it is written; then the set the workbench opens a session on.
   const [awaited, setAwaited] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
+  // The last import from this tab: what it changed, said above the workbench while its set is in use.
+  const [imported, setImported] = useState<Imported | null>(null);
+  const onImported = (result: Imported) => {
+    setImported(result);
+    setPicked(result.set.set);
+    setFresh(result.set.set);
+    setCardOpen(false);
+  };
 
   const start = useMutation({
     mutationFn: (settings: SetSettings) => questionSetsApi.start(settings),
@@ -72,10 +81,10 @@ export function QuestionsPage() {
 
   return (
     <div className="space-y-4">
-      <GeneratorHeader title="Question generator">
-        Sets of questions to ask {BRAND.name}, grounded in the live data, with what a right answer calls and states, asked
-        on one or two models side by side, every answer judged by you. The same set runs in the eval:{" "}
-        <code className="font-mono text-xs">make eval-assistant SET=&lt;set&gt;</code>.
+      <GeneratorHeader title="Assistant workbench" tag="dev tool · benches René">
+        Sets of questions to ask {BRAND.name}, generated from the live data or imported from a set file, with what a right
+        answer calls and states, asked on one or two models side by side, every answer scored by code and judged by you.
+        The same set runs in the eval: <code className="font-mono text-xs">make eval-assistant SET=&lt;set&gt;</code>.
       </GeneratorHeader>
 
       {sets.error && <QueryError error={sets.error} />}
@@ -88,6 +97,7 @@ export function QuestionsPage() {
           onPick={setPicked}
           open={open}
           onToggle={() => setCardOpen(!open)}
+          onImported={onImported}
         >
           {options.data ? (
             <SetForm
@@ -103,6 +113,24 @@ export function QuestionsPage() {
         </GeneratorCard>
       ) : (
         <Skeleton className="h-12" />
+      )}
+
+      {imported && imported.set.set === setId && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Imported as <code className="font-mono">{imported.set.set}</code>
+          {imported.imported_from.set && (
+            <>
+              {" "}
+              from <code className="font-mono">{imported.imported_from.set}</code>
+            </>
+          )}
+          : {imported.set.questions} questions, expected facts as the file wrote them.
+          {imported.notes.map((note) => (
+            <span key={note} className="block text-warn">
+              {note}
+            </span>
+          ))}
+        </p>
       )}
 
       {setId && <Workbench key={setId} setId={setId} fresh={fresh === setId} />}

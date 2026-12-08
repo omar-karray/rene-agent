@@ -44,7 +44,7 @@ from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, Select, func, select, tuple_
+from sqlalchemy import ColumnElement, Select, func, literal_column, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -135,6 +135,7 @@ class FeedFilters:
     resolution: Resolution | None = (
         None  # René's counts: holding a need grounding resolved so (`known_limit`)
     )
+    subject: str | None = None  # René's count by subject: every word in the text, French stems (lane E3b)
 
 
 def period_start(at: datetime, days: int | None) -> datetime | None:
@@ -283,7 +284,24 @@ def _conditions(filters: FeedFilters) -> list[ColumnElement[bool]]:
     if filters.resolution is not None:
         resolved = select(FeedbackNeed.feedback_id).where(FeedbackNeed.resolution == filters.resolution)
         conditions.append(Feedback.id.in_(resolved))
+    if filters.subject:
+        conditions.append(mentions(filters.subject))
     return conditions
+
+
+def mentions(subject: str) -> ColumnElement[bool]:
+    """The feedback whose text holds every word of `subject`, by Postgres French full text (lane E3b,
+    ADR-076): stems and stop words of the `french` configuration, so « exporter », « exports » and « export »
+    are one word, « l' » and « les » none. Exact and repeatable, unlike a search by meaning, which has no
+    natural cutoff. No index: the text is stemmed per row at query time (a few hundred rows, a few ms); a GIN
+    index on the same expression would serve it unchanged if the table grows."""
+    french: ColumnElement[Any] = literal_column("'french'::regconfig")  # a constant, never a parameter
+    return func.to_tsvector(french, Feedback.raw_text).op("@@")(func.plainto_tsquery(french, subject))
+
+
+def ids_query(filters: FeedFilters) -> Select[Any]:
+    """The ids of the feedback `count_query` counts: what a count's leads group by theme or request."""
+    return select(Feedback.id).where(*_conditions(filters))
 
 
 def feed_query(filters: FeedFilters, after: Cursor | None, limit: int) -> Select[*tuple[Any, ...]]:

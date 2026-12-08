@@ -23,7 +23,12 @@ from app.provenance import RunRow
 from tests.test_scoring import RULES
 
 GANTT = ThemeRow(
-    id=1, label="Export PDF du Gantt", summary="Résumé.", user_problem="Envoyer le planning.", first_run_id=34
+    id=1,
+    label="Export PDF du Gantt",
+    summary="Résumé.",
+    user_problem="Envoyer le planning.",
+    user_problems=["Envoyer le planning.", "Imprimer le planning sans le recadrer."],
+    first_run_id=34,
 )
 ANDROID = ThemeRow(
     id=2, label="Push Android", summary="Résumé.", user_problem="Être prévenu.", first_run_id=43
@@ -157,6 +162,14 @@ def test_themes_come_largest_first_with_their_counts(reader: FakeReader) -> None
     assert gantt["channels"] == {"email": 2, "intake": 1, "comment": 1, "inapp": 1}
     assert gantt["user_problem"] == "Envoyer le planning."
     assert (body[2]["size"], body[2]["accounts"], body[2]["channels"], body[2]["quotes"]) == (0, 0, {}, [])
+
+
+def test_a_theme_sends_all_its_user_problems_and_an_older_one_its_single_problem(reader: FakeReader) -> None:
+    body = {t["id"]: t for t in themes()}
+
+    assert body[1]["user_problems"] == ["Envoyer le planning.", "Imprimer le planning sans le recadrer."]
+    assert body[1]["user_problem"] == "Envoyer le planning."  # the first, for readers of the single field
+    assert body[2]["user_problems"] == ["Être prévenu."]  # named before v2: no list stored
 
 
 def test_a_feedback_listed_twice_counts_once(reader: FakeReader) -> None:

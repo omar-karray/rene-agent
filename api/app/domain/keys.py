@@ -22,7 +22,7 @@ Pure: no I/O. The web's twin is `web/lib/keys.ts`; both read this table.
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Literal, get_args
 
@@ -75,7 +75,37 @@ def find_keys(text: str, project: str = PLANE_PROJECT) -> Iterator[tuple[int, in
         yield m.start(), m.end(), Key(kinds[m.group(1).upper()], int(m.group(2)))
 
 
+def linked_names(text: str, labels: Mapping[Key, str], project: str = PLANE_PROJECT) -> str:
+    """« Talvenda(ACC-27) » → « [Talvenda](ACC-27) »: a key in brackets glued to its object's name, with no
+    link brackets (half a chip on the screen), made the link it means (lane E3a, ADR-075). Code knows the
+    name: `labels`, each key's label in the tools' data; the text before the brackets must end with it, in
+    any case, at a word's start. Anything else is left as written (a key alone is still a chip)."""
+    out = text
+    for start, end, key in reversed(list(find_keys(text, project))):
+        name = labels.get(key)
+        if not name or start == 0 or text[start - 1] != "(" or text[end : end + 1] != ")":
+            continue
+        before = text[: start - 1]
+        at = len(before) - len(name)
+        if at < 0 or before[at:].lower() != name.lower() or (at > 0 and before[at - 1].isalnum()):
+            continue
+        out = f"{out[:at]}[{before[at:]}]({key}){out[end + 1 :]}"
+    return out
+
+
 def parse_key(text: str, project: str = PLANE_PROJECT) -> Key | None:
     """One whole key (« REQ-34 », « fb382 ») → the key; anything else → None."""
     match = _pattern(project).fullmatch(text.strip())
     return None if match is None else Key(_kinds(project)[match.group(1).upper()], int(match.group(2)))
+
+
+ACCOUNT_ID = re.compile(r"ACC-(\d{1,9})")
+FIRST_GENERATED_ACCOUNT = 57  # the first number a generated account gets (ADR-076): after the canon's ids
+
+
+def account_number(account_id: str) -> int | None:
+    """An account row's id (« ACC-05 ») → its number (5), the one its key renders; None for an id that is
+    not an account key (a generated batch's `GACC-<TAG>-n` before it is loaded, ADR-076): never a number
+    read off the end of another id, which made `GACC-98BA-1` and `ACC-01` the same key."""
+    match = ACCOUNT_ID.fullmatch(account_id)
+    return None if match is None else int(match.group(1))

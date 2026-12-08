@@ -28,14 +28,16 @@ import { api, type FeedbackFilter } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
-import { requestPath, useRequestDetail, useStoryDetail, useThemeDetail } from "@/lib/objects";
+import { EVIDENCE_PAGE_SIZE, requestPath, useRequestDetail, useStoryDetail, useThemeDetail } from "@/lib/objects";
 import type { FeedbackItem, GeneratedBy, Quote } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import type { Scope } from "../priorisation/use-ranking";
 import { AiChip, AiText } from "./ai";
 import { useChat, useChatSelection } from "./chat/chat-context";
 import { ErrorNote } from "./error-note";
+import { EVIDENCE_ANCHOR, EvidencePanel, Pager } from "./evidence-panel";
 import { FeedbackFacts, type FluxBacklog } from "./feedback-detail";
+import { PanelChip } from "./object-chip";
 import { RequestPanel } from "./request-detail";
 import { StoryPanel } from "./story-detail";
 import { SignalBadge } from "./status";
@@ -51,11 +53,17 @@ import { OnUrlSearch } from "./url-param";
  * and ← walks the panel's own history back.
  *
  * Every object view has an address on the page it opens over, one at a time: `?feedback=397`, `?theme=1`,
- * `?request=1`, `?story=1`. Opening from the page adds one browser history entry (a row clicked while the panel is
- * open replaces it), every step inside the panel adds one, so the browser's back and forward walk the same steps as
- * ←; a reload or a shared link reopens the same view. On Stories, `?story=` is the page's own (the editor shows it):
- * a story opened there is shown in the editor, not in the panel. A list (a theme's feedback opened from Accueil, a
- * bug's reports) is a view without an address.
+ * `?request=1`, `?story=1`; so has a request's evidence (`?evidence=1`, TU.9: « Preuves de REQ-1 », 20 at a time).
+ * Opening from the page adds one browser history entry (a row clicked while the panel is open replaces it), every
+ * step inside the panel adds one, so the browser's back and forward walk the same steps as ←; a reload or a shared
+ * link reopens the same view. On Stories, `?story=` is the page's own (the editor shows it): a story opened there is
+ * shown in the editor, not in the panel. A list (a theme's feedback opened from Accueil, a bug's reports) is a view
+ * without an address: it carries what one id cannot say (a title, quotes), so it opens fresh, never deeper than an
+ * addressed view (← and the browser's back would then disagree). The evidence is one request's, named by its id: it
+ * has an address, and opens from inside the panel (a theme's requests, a request's newest evidence).
+ *
+ * TU.9's rule: in the product, the PO leaves a page only by the nav bar or this header's ↗ (a new tab); everything
+ * else (a chip, a count of evidence, a rank) opens here, ← back.
  *
  * The panel is not modal, so the page and René's window stay usable beside it: the list it was opened from keeps its
  * selection, a click on another row switches the panel (rows are marked `data-panel-trigger`), a click elsewhere
@@ -67,6 +75,9 @@ import { OnUrlSearch } from "./url-param";
 /** The objects with an address and a panel view, in the chain's order. */
 export const PANEL_OBJECTS = ["feedback", "theme", "request", "story"] as const;
 export type PanelObject = (typeof PANEL_OBJECTS)[number];
+/** Every panel parameter of an address: the objects, and a request's evidence. */
+const PANEL_PARAMS = [...PANEL_OBJECTS, "evidence"] as const;
+type PanelParam = (typeof PANEL_PARAMS)[number];
 
 export type SheetView =
   | { kind: "feedback"; id: number }
@@ -75,6 +86,8 @@ export type SheetView =
   /** A feature request (« demande »). `focus: "why"`: scrolled to « Pourquoi ce rang ? ». */
   | { kind: "request"; id: number; focus?: "why" }
   | { kind: "story"; id: number }
+  /** A request's evidence, whole, a page at a time (« Preuves de REQ-1 »); `id` is the request's. */
+  | { kind: "evidence"; id: number }
   | {
       kind: "list";
       title: string;
@@ -119,7 +132,7 @@ export const PANEL_TRIGGER = "data-panel-trigger";
 const STORIES_PATH = "/stories";
 
 /** On Stories, `?story=` picks the story in the editor: the page's own parameter, never the panel's. */
-function pageOwns(pathname: string, kind: PanelObject): boolean {
+function pageOwns(pathname: string, kind: PanelParam): boolean {
   return kind === "story" && pathname === STORIES_PATH;
 }
 
@@ -129,7 +142,7 @@ function addressOf(view: SheetView | undefined): string {
 }
 
 function viewFromUrl(params: URLSearchParams, pathname: string): SheetView | null {
-  for (const kind of PANEL_OBJECTS) {
+  for (const kind of PANEL_PARAMS) {
     const value = params.get(kind);
     if (!pageOwns(pathname, kind) && value !== null && /^\d+$/.test(value)) return { kind, id: Number(value) };
   }
@@ -139,7 +152,7 @@ function viewFromUrl(params: URLSearchParams, pathname: string): SheetView | nul
 /** Writes the view's address into the page's (the other panel parameters removed), as a new entry or in place. */
 function writeAddress(view: SheetView | null, mode: "push" | "replace"): void {
   const url = new URL(window.location.href);
-  for (const kind of PANEL_OBJECTS) if (!pageOwns(url.pathname, kind)) url.searchParams.delete(kind);
+  for (const kind of PANEL_PARAMS) if (!pageOwns(url.pathname, kind)) url.searchParams.delete(kind);
   if (view && view.kind !== "list") url.searchParams.set(view.kind, String(view.id));
   if (url.href === window.location.href) return;
   // The Next.js router follows native history calls whose state is null (`useSearchParams` sees the new address).
@@ -448,9 +461,16 @@ export function SheetLink({ onClick, ...props }: ComponentProps<typeof Link>) {
 
 // ── The panel's body ────────────────────────────────────────────────────────────────────────────────
 
-/** A view's name in the header and in « Revenir à … »: « Thème TH-1 », or a list's title. */
+/** A view's name in the header and in « Revenir à … »: « Thème TH-1 », « Preuves de REQ-1 », or a list's title. */
 function viewName(view: SheetView, t: Dictionary): string {
-  return view.kind === "list" ? view.title : t.objects.panel.name(view.kind, view.id);
+  if (view.kind === "list") return view.title;
+  if (view.kind === "evidence") return t.objects.panel.evidence(formatKey("request", view.id));
+  return t.objects.panel.name(view.kind, view.id);
+}
+
+/** The key the header's copy button gives: the object's, or the request's for its evidence. */
+function keyOf(view: Exclude<SheetView, { kind: "list" }>): string {
+  return formatKey(view.kind === "evidence" ? "request" : view.kind, view.id);
 }
 
 /** The full page of a view, when it has one (a feedback has none: the panel is its whole view). */
@@ -460,6 +480,8 @@ function pageOf(view: SheetView, lens: string | null): string | null {
       return `/analyse/themes/${view.id}`;
     case "request":
       return requestPath(view.id, lens);
+    case "evidence":
+      return `${requestPath(view.id, lens)}#${EVIDENCE_ANCHOR}`;
     case "story":
       return `${STORIES_PATH}?story=${view.id}`;
     default:
@@ -468,17 +490,20 @@ function pageOf(view: SheetView, lens: string | null): string | null {
 }
 
 /**
- * The name of what the panel shows, as the model wrote it (a theme's label, a request's or a story's title), read from
- * the same queries as the panel's body, so it costs no extra request. Null for a feedback (it has no name) and while
- * loading: the header then shows the reference alone (« Thème #1 »).
+ * The name of what the panel shows (a theme's label, a request's or a story's title) and whether the PO set it herself
+ * (ADR-063: then it carries no René mark), read from the same queries as the panel's body, so it costs no extra
+ * request. Null for a feedback (it has no name), an evidence list (its header names it), and while loading: the
+ * header then shows the reference alone (« Thème TH-1 »).
  */
-function useViewTitle(view: SheetView, lens: string | null): string | null {
+function useViewTitle(view: SheetView, lens: string | null): { text: string; po: boolean } | null {
   const theme = useThemeDetail(view.kind === "theme" ? view.id : null);
   const request = useRequestDetail(view.kind === "request" ? view.id : null, lens);
   const story = useStoryDetail(view.kind === "story" ? view.id : null);
-  if (view.kind === "theme") return theme.data?.label ?? null;
-  if (view.kind === "request") return request.data?.title ?? null;
-  if (view.kind === "story") return story.data?.story.title ?? null;
+  if (view.kind === "theme" && theme.data) return { text: theme.data.label, po: theme.data.generated_label != null };
+  if (view.kind === "request" && request.data) {
+    return { text: request.data.title, po: request.data.generated_title != null };
+  }
+  if (view.kind === "story" && story.data) return { text: story.data.story.title, po: false };
   return null;
 }
 
@@ -532,7 +557,7 @@ function SheetBody({
   const listTheme = view.kind === "list" && "theme" in view.filter ? view.filter.theme : null;
   useChatSelection("feedback", view.kind === "feedback" ? view.id : null);
   useChatSelection("theme", view.kind === "theme" ? view.id : listTheme);
-  useChatSelection("request", view.kind === "request" ? view.id : null);
+  useChatSelection("request", view.kind === "request" || view.kind === "evidence" ? view.id : null);
   useChatSelection("story", view.kind === "story" ? view.id : null);
 
   const name = viewName(view, t);
@@ -549,18 +574,25 @@ function SheetBody({
         )}
         <div className={cn("flex min-w-0 flex-1 items-center gap-2", !below && "pl-2")}>
           <SheetTitle ref={heading} tabIndex={-1} className="line-clamp-2 min-w-0 text-base leading-snug font-semibold outline-none">
-            {view.kind === "list" ? name : title ? <AiText lang="fr">{title}</AiText> : name}
+            {title ? (
+              // René's name or title carries his mark; the PO's own (ADR-063) none.
+              <AiText lang="fr" po={title.po}>
+                {title.text}
+              </AiText>
+            ) : (
+              name
+            )}
           </SheetTitle>
           {view.kind !== "list" && (
             // The reference beside the name, and its copy button (to paste into René's chat).
             <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
-              {title && (
+              {title && view.kind !== "evidence" && (
                 <span className="whitespace-nowrap">
                   {p.kinds[view.kind]} <ObjectKey type={view.kind} id={view.id} />
                 </span>
               )}
               {/* The key, what René reads: « TH-1 » pasted into the chat names this theme and nothing else. */}
-              <CopyRef reference={formatKey(view.kind, view.id)} />
+              <CopyRef reference={keyOf(view)} />
             </span>
           )}
         </div>
@@ -583,6 +615,8 @@ function SheetBody({
           <RequestPanel key={view.id} id={view.id} focus={view.focus ?? null} />
         ) : view.kind === "story" ? (
           <StoryPanel key={view.id} id={view.id} />
+        ) : view.kind === "evidence" ? (
+          <EvidenceView key={view.id} requestId={view.id} />
         ) : (
           <ListView view={view} locale={locale} t={t} />
         )}
@@ -656,6 +690,21 @@ function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictio
   return <FeedbackFacts feedback={query.data} backlog={backlog} locale={locale} t={t} />;
 }
 
+/**
+ * A request's evidence in the panel (TU.9, « Preuves de REQ-1 »): the request as a chip (a click opens it; the
+ * evidence may have been opened from a theme, or from Stories), then every piece of evidence, 20 at a time.
+ */
+function EvidenceView({ requestId }: { requestId: number }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="flex min-w-0">
+        <PanelChip type="request" id={requestId} />
+      </p>
+      <EvidencePanel requestId={requestId} inPanel />
+    </div>
+  );
+}
+
 function ListView({ view, locale, t }: { view: Extract<SheetView, { kind: "list" }>; locale: Locale; t: Dictionary }) {
   return (
     <div className="flex flex-col gap-6">
@@ -675,12 +724,20 @@ function ListView({ view, locale, t }: { view: Extract<SheetView, { kind: "list"
   );
 }
 
-/** A theme's quotes: the customers' own words (neutral, never violet), each with its feedback chip. */
+/**
+ * « Les plus représentatifs »: a theme's quotes (`GET /themes`: its 3 non-flagged members closest to its centre, each
+ * with its key quote), with why these three. The customers' own words (neutral, never violet), each with its chip.
+ */
 export function QuoteList({ quotes, t }: { quotes: readonly Quote[]; t: Dictionary }) {
   const id = useId(); // the theme's page and its panel can be on screen together
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <SectionLabel id={id}>{t.themes.quotes}</SectionLabel>
+    <section aria-labelledby={id} aria-describedby={`${id}-hint`} className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
+        <SectionLabel id={id}>{t.themes.quotes}</SectionLabel>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {t.themes.quotesHint(quotes.length)}
+        </p>
+      </div>
       <ul className="flex flex-col gap-2">
         {quotes.map((q) => (
           <li key={q.feedback_id} className="flex flex-col gap-1 border-l-2 border-foreground/20 pl-3 text-sm">
@@ -711,21 +768,45 @@ export function FeedbackList({
   id?: string;
 }) {
   const query = useQuery({ queryKey: ["feedback-list", filter], queryFn: () => api.feedbackList(filter) });
+  // 20 at a time (TU.9), as the evidence: `GET /feedback` answers the whole list (a theme holds a few dozen), the
+  // pages are cut here. Another filter starts again at the first page.
+  const filterKey = JSON.stringify(filter);
+  const [paging, setPaging] = useState({ filterKey, offset: 0 });
+  const offset = paging.filterKey === filterKey ? paging.offset : 0;
+  const section = useRef<HTMLElement>(null);
+  const items = query.data ?? [];
+  const rows = items.slice(offset, offset + EVIDENCE_PAGE_SIZE);
+  const move = (next: number) => {
+    setPaging({ filterKey, offset: next });
+    section.current?.scrollIntoView({ block: "start" });
+  };
   return (
-    <section id={id} aria-labelledby={`${id}-label`} className="flex scroll-mt-4 flex-col gap-2">
-      {query.isSuccess && <SectionLabel id={`${id}-label`}>{t.themes.allFeedback(query.data.length)}</SectionLabel>}
+    <section ref={section} id={id} aria-labelledby={`${id}-label`} className="flex scroll-mt-4 flex-col gap-2">
+      {query.isSuccess && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <SectionLabel id={`${id}-label`}>{t.themes.allFeedback(items.length)}</SectionLabel>
+          {items.length > EVIDENCE_PAGE_SIZE && (
+            <Num className="text-xs text-muted-foreground" aria-live="polite">
+              {t.objects.evidence.range(offset + 1, offset + rows.length, items.length)}
+            </Num>
+          )}
+        </div>
+      )}
       {query.isPending ? (
         <Skeleton className="h-64 w-full rounded-lg" />
       ) : query.isError ? (
         <ErrorNote error={query.error} />
-      ) : query.data.length === 0 ? (
+      ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t.feedback.empty}</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg border">
-          {query.data.map((item) => (
-            <ListRow key={item.id} item={item} locale={locale} t={t} />
-          ))}
-        </ul>
+        <>
+          <ul className="flex flex-col divide-y rounded-lg border">
+            {rows.map((item) => (
+              <ListRow key={item.id} item={item} locale={locale} t={t} />
+            ))}
+          </ul>
+          <Pager offset={offset} shown={rows.length} total={items.length} onMove={move} t={t} />
+        </>
       )}
     </section>
   );

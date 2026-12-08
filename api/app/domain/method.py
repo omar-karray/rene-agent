@@ -224,8 +224,12 @@ def _module(module: object) -> str:
 
 
 EXAMPLE_NOW = datetime(2026, 1, 31, 12, tzinfo=UTC)  # a fixed date: an example never reads the clock
-# Analysis v2 (needs → requests → themes) is told on the current pages; the `legacy/` ones describe v1.
-ANALYSIS_PAGE = DocLink("core/graphs", Text("analyse", "analysis"))
+# Every « why » is a section of a current page (lane E3a): the `legacy/` pages describe version 1 and René's
+# search leaves them out (ADR-073). `tests/test_method_docs.py` checks each anchor against its page.
+ANALYSIS_PAGE = DocLink("core/graphs", Text("analyse", "analysis"))  # analysis v2: needs → requests → themes
+PRIORITIZATION = "app/prioritization"
+RICE_VIEW = DocLink(PRIORITIZATION, Text("rice", "rice"))
+STORY_CHECKS = DocLink("app/stories", Text("les-contrôles", "the-checks"))
 
 
 def _evidence(
@@ -469,9 +473,7 @@ def _trends(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(trends),),
-        doc=DocLink(
-            "legacy/product/understand", Text("les-thèmes-en-hausse-construit", "rising-themes-built")
-        ),
+        doc=DocLink("app/home-and-flux", Text("ce-qui-monte-qui-parle", "what-is-rising-who-is-speaking")),
         aliases=(
             "tendance",
             "pic",
@@ -694,10 +696,7 @@ def _backlog(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(requests), "api/app/graphs/request_match.py"),
-        doc=DocLink(
-            "legacy/product/understand",
-            Text("les-demandes-et-le-backlog-construit", "feature-requests-and-the-backlog-built"),
-        ),
+        doc=ANALYSIS_PAGE,  # each request is matched with the backlog at the end of the analysis
         aliases=("backlog", "rapprochement", "match", "matching", "correspondance", "ticket", "tickets"),
     )
 
@@ -805,7 +804,7 @@ def _rice(r: MethodRules) -> Topic:
             Text(result("fr"), result("en")),
         ),
         code=(_module(scoring),),
-        doc=DocLink("legacy/product/prioritize", Text("les-formules", "the-formulas")),
+        doc=RICE_VIEW,
         aliases=("score", "scores", "classement", "rang", "ranking", "priorisation", "prioriser"),
     )
 
@@ -848,7 +847,7 @@ def _reach(r: MethodRules) -> Topic:
             Text(f"Reach = {num(plain.value, 'fr')}.", f"Reach = {num(plain.value, 'en')}."),
         ),
         code=(_module(scoring),),
-        doc=DocLink("legacy/product/prioritize", Text("les-formules", "the-formulas")),
+        doc=RICE_VIEW,
         aliases=("portee", "comptes_distincts"),
     )
 
@@ -904,9 +903,7 @@ def _impact(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(scoring), "api/app/graphs/prioritize_assess.py"),
-        doc=DocLink(
-            "legacy/product/prioritize", Text("ce-que-fait-le-modèle-construit", "what-the-model-does-built")
-        ),
+        doc=DocLink(PRIORITIZATION, Text("qui-juge-qui-calcule", "who-judges-who-computes")),
         aliases=("grille", "niveau"),
     )
 
@@ -1009,7 +1006,7 @@ def _confidence(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(scoring),),
-        doc=DocLink("legacy/product/prioritize", Text("les-formules", "the-formulas")),
+        doc=RICE_VIEW,
         aliases=("confidence", "accord", "pression", "diversite", "volume"),
     )
 
@@ -1065,7 +1062,7 @@ def _effort(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(scoring),),
-        doc=DocLink("legacy/product/prioritize", Text("les-formules", "the-formulas")),
+        doc=RICE_VIEW,
         aliases=("tshirt", "taille", "cout"),
     )
 
@@ -1122,7 +1119,7 @@ def _quadrants(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(scoring),),
-        doc=DocLink("legacy/product/prioritize", Text("classement-et-égalités", "ranking-and-ties")),
+        doc=DocLink(PRIORITIZATION, Text("valeur--effort", "valeur--effort")),
         aliases=("quadrant", "quadrants", "valeur", "value", "mediane", "medianes"),
     )
 
@@ -1204,10 +1201,7 @@ def _moscow(r: MethodRules) -> Topic:
             Text(placed("fr") + ".", placed("en") + "."),
         ),
         code=(_module(scoring),),
-        doc=DocLink(
-            "legacy/product/prioritize",
-            Text("moscow--le-modèle-propose-le-code-tranche", "moscow-the-model-proposes-code-decides"),
-        ),
+        doc=DocLink(PRIORITIZATION, Text("moscow", "moscow")),
         aliases=("capacite", "capacity", "must", "should", "could", "wont", "budget", "sprint"),
     )
 
@@ -1260,13 +1254,7 @@ def _lenses(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(scoring), "api/app/strategy_routes.py"),
-        doc=DocLink(
-            "legacy/product/prioritize",
-            Text(
-                "les-lentilles-stratégiques--expliquer-pas-déformer-construit",
-                "strategy-lenses-explain-dont-distort-built",
-            ),
-        ),
+        doc=DocLink(PRIORITIZATION, Text("les-commandes", "the-controls")),  # the lens is a control
         aliases=("lentille", "lens", "lenses", "strategie", "segment", "segments", "poids"),
     )
 
@@ -1369,7 +1357,7 @@ def _triage(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(bugs),),
-        doc=DocLink("legacy/product/understand", Text("le-tri-des-bugs-construit", "bug-triage-built")),
+        doc=DocLink(PRIORITIZATION, Text("bugs--triage", "bugs--triage")),
         aliases=(
             "bug",
             "bugs",
@@ -1455,9 +1443,7 @@ def _estimation(r: MethodRules) -> Topic:
             Text(f"{said('fr')}{split_text['fr']}.", f"{said('en')}{split_text['en']}."),
         ),
         code=(_module(estimation), "api/app/graphs/stories_estimate.py"),
-        doc=DocLink(
-            "legacy/product/formalize", Text("lestimation-relative-construit", "the-relative-estimate-built")
-        ),
+        doc=STORY_CHECKS,
         aliases=("points", "fibonacci", "estimer", "decoupage", "split", "reference", "references"),
     )
 
@@ -1524,12 +1510,7 @@ def _invest(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(invest), "api/app/graphs/stories_critic.py"),
-        doc=DocLink(
-            "legacy/product/formalize",
-            Text(
-                "la-critique-invest-et-les-révisions-construit", "the-invest-critique-and-the-revisions-built"
-            ),
-        ),
+        doc=STORY_CHECKS,
         aliases=("critique", "critere", "criteres", "revision", "revisions"),
     )
 
@@ -1560,10 +1541,7 @@ def _approval(r: MethodRules) -> Topic:
         parameters=(),
         example=None,
         code=("api/app/graphs/stories.py", "api/app/graphs/assistant_tools.py"),
-        doc=DocLink(
-            "legacy/product/formalize",
-            Text("la-validation-et-lenvoi-dans-plane-construit", "approval-and-sending-to-plane-built"),
-        ),
+        doc=DocLink("app/stories", Text("la-décision", "the-decision")),
         aliases=("approbation", "approval", "plane", "interrupt", "envoi", "valider", "pousser", "push"),
     )
 
@@ -1635,7 +1613,13 @@ def _flagged(r: MethodRules) -> Topic:
             Text(said("fr") + ".", said("en") + "."),
         ),
         code=(_module(scoring), "api/app/graphs/assistant_base.py"),
-        doc=DocLink("legacy/product/trust", Text("déjà-en-place", "already-in-place")),
+        doc=DocLink(
+            "core/trust",
+            Text(
+                "le-texte-client-est-une-donnée-jamais-une-instruction",
+                "customer-text-is-data-never-instructions",
+            ),
+        ),
         aliases=(
             "signale",
             "signales",
@@ -1679,8 +1663,8 @@ def _evidence_rule(r: MethodRules) -> Topic:
         example=None,
         code=(_module(scoring), "api/app/graphs/assistant.py"),
         doc=DocLink(
-            "legacy/product/assistant",
-            Text("ce-que-le-code-vérifie-dans-une-réponse", "what-code-checks-in-an-answer"),
+            "app/assistant",
+            Text("comment-une-réponse-se-construit-et-se-vérifie", "how-an-answer-is-built-and-checked"),
         ),
         aliases=("preuve", "evidence", "ids", "citation", "citations", "chiffres", "verification"),
     )

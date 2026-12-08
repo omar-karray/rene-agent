@@ -209,10 +209,15 @@ def test_a_lost_model_ends_the_turn_with_a_retryable_error() -> None:
         thread = thread_of(client)
         client.post(f"/assistant/threads/{thread}/messages", json={"text": "Bonjour"})
         got = follow(client, thread)
+        # a reload shows the failure where the stream showed it (ADR-081), with the question to retry
+        kept = client.get(f"/assistant/threads/{thread}").json()["entries"]
 
     error, done = got[-2:]
     assert error["type"] == "error" and error["retryable"] is True and "injoignable" in error["detail"]
+    assert error["summary"] == "Le serveur auto-hébergé (Mac mini) ne répond pas pour le moment."
     assert done == {"type": "done", "reason": "failed", "seq": done["seq"], "run_id": 1}
+    assert [(e["kind"], e["turn"]) for e in kept] == [("user", 1), ("error", 1)]
+    assert (kept[1]["summary"], kept[1]["question"], error["turn"]) == (error["summary"], "Bonjour", 1)
 
 
 def test_a_running_turn_refuses_a_second_message_and_stops_on_demand() -> None:
@@ -303,21 +308,25 @@ def test_a_focus_edit_is_refused_for_an_unknown_thread_a_missing_object_or_a_run
 
 
 def test_a_message_may_ask_its_own_tool_set_and_its_run_says_which() -> None:
-    """The workbench compares the classic tools and the six chat by chat (ADR-073): a message may name its
-    set; the product chat sends none and keeps the global setting. The run row says which set answered."""
-    chat = Chat(STOP, STOP, answer_json("Bonjour."), STOP, STOP, answer_json("Bonjour."))
+    """The workbench compares the two sets chat by chat (ADR-073): a message may name its set, `v1` | `v2` or
+    an old name (`six`, `classic`, read as them, ADR-084); the product chat sends none and keeps the global
+    setting. The run row says which set answered and its revision."""
+    chat = Chat(*[STOP, STOP, answer_json("Bonjour.")] * 3)
     for client in connect(chat):
         thread = thread_of(client)
         url = f"/assistant/threads/{thread}/messages"
         assert client.post(url, json={"text": "x", "tools": "nine"}).status_code == 422
         assert client.post(url, json={"text": "Bonjour", "tools": "six"}).status_code == 202
         follow(client, thread)
+        assert client.post(url, json={"text": "Bonjour", "tools": "v2"}).status_code == 202
+        follow(client, thread)
         assert client.post(url, json={"text": "Bonjour"}).status_code == 202
         follow(client, thread)
     first, last = chat.model.tools[0], chat.model.tools[-1]
     assert [t["function"]["name"] for t in first] == list(SIX_TOOLS.reads)
     assert [t["function"]["name"] for t in last] == list(CLASSIC.reads)  # the context's: the global setting
-    assert [r["stats"]["toolset"] for r in chat.runs.runs.values()] == ["six", "classic"]
+    recorded = [(r["stats"]["toolset"], r["stats"]["toolset_revision"]) for r in chat.runs.runs.values()]
+    assert recorded == [("v2", "v2.2"), ("v2", "v2.2"), ("v1", "v1.0")]
 
 
 def test_the_usage_reports_the_context_window_of_the_settings() -> None:

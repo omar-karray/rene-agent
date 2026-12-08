@@ -19,9 +19,24 @@ from app.analysis.views import NeedView
 from app.backlog_links import BacklogIndex
 from app.catalog_routes import ThemeView
 from app.domain.vocabulary import Segment
+from app.feed_routes import FeedFilters
 from app.feedback_routes import FeedbackRow, RequestLink, ThemeLink
 from app.graphs import assistant_tools as tools
-from app.graphs.assistant_base import OnStep, StoryCard, ToolEnv, ToolError, ToolResult, figures, labels_of
+from app.graphs.assistant_base import (
+    AccountCount,
+    NamedCount,
+    OnStep,
+    RequestCount,
+    StoryCard,
+    SubjectLeads,
+    ToolEnv,
+    ToolError,
+    ToolResult,
+    amount,
+    figures,
+    labels_of,
+    shown_of,
+)
 from app.graphs.assistant_refs import Known, RecordType
 from app.graphs.assistant_tools import (
     TOOLS,
@@ -36,10 +51,11 @@ from app.graphs.assistant_tools import (
     render_result,
 )
 from app.graphs.prioritize_ranking import Ranking
+from app.graphs.stories_store import Status, StoryRow
 from app.request_routes import RequestDetail
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import SearchHit, SqlFeedbackSearch
-from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSection
+from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSection, SectionLink
 from app.triage_routes import TriageView
 from tests.fakes import DownEmbedder
 from tests.test_stories_graph import World, passing
@@ -376,6 +392,42 @@ class FakeData:
     async def knowledge_section(self, section_id: int) -> KnowledgeSection | None:
         return None
 
+    async def knowledge_headed(
+        self, headings: Collection[str], *, source: Source, lang: Lang, page_slug: str | None = None
+    ) -> list[SectionLink]:
+        return []
+
+    # Lane E3b: the drafts waiting for the PO, a request's accounts, a subject's leads.
+    async def stories(self, status: Status | None) -> list[StoryRow]:
+        return []
+
+    async def request_accounts(self, request_id: int) -> list[AccountCount]:
+        return []  # a test that reads them overrides it (`Behind`)
+
+    async def subject_leads(self, filters: FeedFilters) -> SubjectLeads:
+        return LEADS
+
+
+DRAFTS = [
+    StoryRow(id=9, request_id=12, thread_id="t9", title="Se connecter en SSO", status="draft", points=5,
+             invest_passed=True),
+    StoryRow(id=8, request_id=11, thread_id="t8", title="Exporter le Gantt en PDF", status="draft", points=3,
+             invest_passed=True),
+    StoryRow(id=4, request_id=11, thread_id="t4", title="Imprimer le Gantt", status="pushed", points=2,
+             invest_passed=True, plane_issue_id="wi-1"),
+]  # fmt: skip
+# Twelve accounts behind request 12, the most feedback first: its object lists eight and says twelve.
+REQUEST_ACCOUNTS = [
+    AccountCount(
+        id=f"ACC-{n:02d}", name=f"Société {n}", segment="enterprise" if n < 4 else "smb", feedback=13 - n
+    )
+    for n in range(1, 13)
+]
+LEADS = SubjectLeads(
+    themes=(NamedCount(id=1, label="Export Gantt en PDF", feedback=4),),
+    requests=(RequestCount(id=11, title="Export Gantt PDF", kind="feature", feedback=3),),
+)
+
 
 def card(story_id: int = 7, request_id: int = 12, *, waiting: bool = True) -> StoryCard:
     return StoryCard(
@@ -554,7 +606,14 @@ def test_themes_list_keys_and_flagged_keys_never_the_flagged_text() -> None:
     gantt = result.data["items"][0]
     assert (gantt["ref"], gantt["type"], gantt["label"]) == ("TH-1", "theme", "Export Gantt en PDF")
     assert (gantt["size"], gantt["accounts"]) == (12, 7)
-    assert gantt["trend"] == {"window_days": 14, "recent": 6, "previous": 2, "spike": True}
+    # lane E5: code writes the signed difference, a model never subtracts (rule 1)
+    assert gantt["trend"] == {
+        "window_days": 14,
+        "recent": 6,
+        "previous": 2,
+        "ecart": "+4 (14 derniers jours contre les 14 d'avant)",
+        "spike": True,
+    }
     assert (gantt["requests"][0]["ref"], gantt["quote_refs"], gantt["signale_refs"]) == (
         "REQ-11",
         ["FB-101", "FB-102"],
@@ -606,7 +665,9 @@ def test_bug_triage_filters_by_severity() -> None:
     assert (android["ref"], android["severity"], android["blocking"]["accounts"]) == ("REQ-14", "S1", 5)
     assert (android["reports"], android["report_refs"]) == (3, ["FB-301", "FB-302", "FB-303"])
     assert result.refs == {"request": [14], "feedback": [301, 302, 303]}
-    assert len(call("get_bug_triage", {}).data["items"]) == 2
+    assert android["trend"]["ecart"].startswith("+3 ")  # recent 3, previous 0: written by code (lane E5)
+    steady = call("get_bug_triage", {}).data["items"]
+    assert len(steady) == 2 and steady[1]["trend"]["ecart"].startswith("0 ")  # 1 against 1: no sign
 
 
 # ── get_object: one reference, one fetcher per type (it replaced explain_item) ───────────────────────
@@ -685,6 +746,65 @@ def test_a_request_lists_its_needs_with_what_the_wiki_says_and_cites_the_section
     assert "needs" not in call("get_object", {"ref": "REQ-14"}).data  # made before v2: no need
 
 
+# ── A total beside its sample; a request's accounts (lane E3b, ADR-076) ─────────────────────────────
+
+
+class Behind(NeedsData):
+    """Request 12 has twelve accounts behind its evidence (`REQUEST_ACCOUNTS`, the most feedback first)."""
+
+    async def request_detail(self, request_id: int, lens: str | None) -> RequestDetail | None:
+        detail = await super().request_detail(request_id, lens)
+        return None if detail is None else detail.model_copy(update={"accounts": len(REQUEST_ACCOUNTS)})
+
+    async def request_accounts(self, request_id: int) -> list[AccountCount]:
+        return REQUEST_ACCOUNTS if request_id == 12 else []
+
+
+def test_shown_of_says_the_total_and_the_part_shown_and_amount_agrees_in_french() -> None:
+    words = (("besoin", "besoins"), ("montré", "montrés"))
+    assert shown_of(52, 12, *words) == "52 besoins, 12 montrés"
+    assert shown_of(3, 3, *words) == "3 besoins"  # all shown: the total alone
+    assert shown_of(2, 1, *words) == "2 besoins, 1 montré"
+    assert [amount(n, "retour", "retours") for n in (0, 1, 2)] == ["0 retour", "1 retour", "2 retours"]
+
+
+def test_a_request_lists_its_first_accounts_and_says_how_many_it_has() -> None:
+    result = call("get_object", {"ref": "REQ-12"}, env(Behind()))
+    shown = result.data["accounts_shown"]
+    assert len(shown) == 8
+    assert shown[0] == {
+        "ref": "ACC-01", "type": "account", "label": "Société 1", "segment": "enterprise", "retours": 12,
+    }  # fmt: skip
+    assert result.data["taille"] == "12 retours de 12 comptes, 8 montrés ; 1 citation montrée"
+    assert result.refs["account"] == list(range(1, 9))  # citable, as shown
+    assert labels_of(result.data, {"account": [3]}) == {"account:3": "Société 3"}
+
+
+def test_a_request_says_its_totals_and_the_samples_it_shows_in_one_place() -> None:
+    ranked = call("get_object", {"ref": "REQ-11"}, env(NeedsData())).data
+    assert ranked["accounts_shown"] == []  # none read in this world: the total still says 7, none shown
+    assert ranked["taille"] == (
+        "12 retours de 7 comptes, 0 montré ; 2 citations montrées ; 3 besoins lus dans ces retours"
+    )
+    bug = call("get_object", {"ref": "REQ-14"}).data
+    reports = bug["priority"]["triage"]["reports"]
+    assert (
+        bug["taille"].startswith("12 retours de 7 comptes, 0 montré ; ")
+        and f"{reports} rapport" in bug["taille"]
+    )
+
+
+def test_a_theme_says_its_totals_and_its_quotes_shown() -> None:
+    data = call("get_object", {"ref": "TH-1"}).data
+    assert data["taille"] == "12 retours de 7 comptes ; 2 citations montrées ; 1 demande"
+
+
+def test_a_drafted_story_tells_the_model_its_card_is_shown_whole() -> None:
+    drafts = FakeDrafts(waiting={12: card()})
+    result = call("draft_story", {"request": "REQ-12"}, env(drafts=drafts, **ASKED))
+    assert "s'affiche en entier sous ta réponse" in result.data["carte"]
+
+
 def test_a_bug_gives_its_triage_and_backlog_match_an_unranked_request_says_why() -> None:
     bug = call("get_object", {"ref": "REQ-14"})
     assert bug.data["priority"]["state"] == "triaged" and bug.data["priority"]["triage"]["severity"] == "S1"
@@ -719,7 +839,13 @@ def test_a_theme_gives_its_row_with_channels_and_sentiment() -> None:
 
     d = result.data
     assert (d["ref"], d["size"], d["accounts"], d["channels"]) == ("TH-1", 12, 7, {"email": 8, "inapp": 4})
-    assert d["trend"] == {"window_days": 14, "recent": 6, "previous": 2, "spike": True}
+    assert d["trend"] == {
+        "window_days": 14,
+        "recent": 6,
+        "previous": 2,
+        "ecart": "+4 (14 derniers jours contre les 14 d'avant)",
+        "spike": True,
+    }
     assert d["sentiment"] == {"negative": 8, "neutral": 3, "positive": 1, "unknown": 0}
     assert (d["quote_refs"], d["signale_refs"]) == (["FB-101", "FB-102"], ["FB-208"])
     assert result.refs == {"theme": [1], "request": [11], "feedback": [101, 102, 208]}

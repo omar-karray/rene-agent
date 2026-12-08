@@ -14,6 +14,7 @@ import {
   OVERALL_TONE,
   allowedModels,
   chatModel,
+  hostName,
   modelName,
   shortModel,
   usableChoice,
@@ -113,7 +114,7 @@ function Option({
 
 /**
  * René's chat model, for this browser (`chat-model.ts`, ADR-062, TC.14): the console's choice (« Par défaut »), the
- * Mac mini, or one of Mistral's allowed models, each with its live health. The same value as the composer's chip. The
+ * self-hosted server, or one of Mistral's allowed models, each with its live health. The same value as the composer's chip. The
  * batches follow the console.
  */
 function ModelSection({ locale, t }: { locale: Locale; t: Dictionary }) {
@@ -130,6 +131,11 @@ function ModelSection({ locale, t }: { locale: Locale; t: Dictionary }) {
   const usable = llm.data ? usableChoice(llm.data, choice) : null;
   const answering = llm.data ? chatModel(llm.data, choice) : null;
   const defaultModel = llm.data?.chat_default_model;
+  // the self-hosted option is named after where it runs, as the API says (TC.21); Mistral's name is fixed
+  const optionName = (id: ChatModel) =>
+    id === "local"
+      ? s.options.local.name(llm.data ? hostName(llm.data, "local", t) : t.ai.hosts.local)
+      : s.options.mistral.name;
 
   return (
     <section aria-labelledby="settings-model" className="flex flex-col gap-3">
@@ -167,7 +173,7 @@ function ModelSection({ locale, t }: { locale: Locale; t: Dictionary }) {
               key={choiceValue(id, model)}
               id={`model-${id}-${model.replace(/[^\w-]/g, "-")}`}
               value={choiceValue(id, model)}
-              name={several ? `${s.options[id].name} · ${modelName(model, t)}` : s.options[id].name}
+              name={several ? `${optionName(id)} · ${modelName(model, t)}` : optionName(id)}
               text={s.options[id].text}
               status={<ProviderStatus id={id} llm={llm.data} t={t} />}
               disabled={llm.data.providers.find((p) => p.provider === id)?.refusal != null}

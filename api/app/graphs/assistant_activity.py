@@ -51,6 +51,7 @@ from app.domain.activity import (
     LATEST_DEFAULT,
     LATEST_KINDS,
     RUN_EVENTS,
+    STAGE_NOUNS,
     Event,
     LatestKind,
     RunReport,
@@ -58,9 +59,10 @@ from app.domain.activity import (
     facts,
     line,
     none_yet,
+    run_stage,
     window,
 )
-from app.domain.keys import find_keys
+from app.domain.keys import find_keys, format_key
 from app.graphs.assistant_base import ToolEnv, ToolError, ToolResult, merge_refs
 from app.graphs.assistant_refs import KEYED, Refs
 
@@ -71,10 +73,16 @@ WINDOW_EVENTS = MAX_LIMIT  # the newest events of a window `get_activity` sums u
 MAX_DAYS = 90
 VISIT_DAYS = 7  # « last_visit » when the PO has no earlier conversation (Home's default window too)
 EMPTY = "(aucun)"  # no feed in this context (a test without one)
-NEW_THREAD = "(début de la conversation : pour ce qui s'est passé avant, get_activity)"
+# The two blocks with no line point at `get_activity` only for a question about what happened: on every
+# first message the bare pointer sent both models to `get_activity` before a wiki question (golden after,
+# runs 1250 and 1309; lane E3a, ADR-075).
+NEW_THREAD = (
+    "(début de la conversation : rien à signaler ici ; get_activity seulement si la PO demande l'activité de "
+    "René, un traitement ou une période)"
+)
 NOTHING = (
-    "(rien de nouveau depuis le dernier message de la PO ; pour une autre période ou le dernier traitement "
-    "d'un genre : get_activity)"
+    "(rien de nouveau depuis le dernier message de la PO ; si elle demande une autre période ou le dernier "
+    "traitement d'un genre : get_activity)"
 )
 UNREADABLE = "(activité illisible pour le moment)"
 HEADER = "depuis le dernier message de la PO :"
@@ -83,6 +91,7 @@ CLOCK = (
     "à maintenant"
 )
 LATEST_SAID = "le dernier de chaque genre demandé, quelle que soit sa date"
+WHOLE = " · toutes les étapes"  # the last analysis's line: the whole pipeline ran, not one stage alone
 TYPES_IGNORED = "types ne sert qu'avec since=latest : la période est rendue entière, tous genres confondus"
 RUN_EVENTS_READ = 50  # the events of one run read to tell it whole (start, what it recorded, end)
 
@@ -202,18 +211,53 @@ async def _period(args: GetActivityArgs, env: ToolEnv, activity: ActivityLog) ->
 
 async def latest_line(activity: ActivityLog, kind: LatestKind, env: ToolEnv, now: datetime) -> str | None:
     """The newest fact of a kind, whatever its date, as one line; None: the feed has none. A run's newest
-    event brings its run told whole (its start, what it recorded, its end, its row)."""
+    event brings its run told whole (its start, what it recorded, its end, its row). The last analysis is
+    the newest run of the whole pipeline (`_whole_analysis`)."""
     wanted = LATEST[kind]
+    if kind == "analyse":
+        return await _whole_analysis(activity, env, now)
     newest = await activity.query(ActivityQuery(types=wanted.types, run_graphs=wanted.graphs, limit=1))
     if not newest:
         return None
     last = newest[0]
     if last.type in RUN_EVENTS and last.run_id is not None:
-        events = await activity.query(ActivityQuery(run_ids=(last.run_id,), limit=RUN_EVENTS_READ))
-        told = [f for f in facts(events, await runs_named(activity, events)) if f.graph is not None]
-    else:
-        told = facts([last], {})
+        return await _run_line(activity, last.run_id, env, now)
+    told = facts([last], {})
     return line(told[0], env.activity_zone, now) if told else None
+
+
+async def _run_line(activity: ActivityLog, run_id: int, env: ToolEnv, now: datetime) -> str | None:
+    """A run told whole, as one line: its start, what it recorded, its end, its row."""
+    events = await activity.query(ActivityQuery(run_ids=(run_id,), limit=RUN_EVENTS_READ))
+    told = [f for f in facts(events, await runs_named(activity, events)) if f.graph is not None]
+    return line(told[0], env.activity_zone, now) if told else None
+
+
+async def _whole_analysis(activity: ActivityLog, env: ToolEnv, now: datetime) -> str | None:
+    """« La dernière analyse » (lane E3a, ADR-075): the newest analyze run that ran the whole pipeline, not
+    a stage run alone (an analyze run too, which stood for it), said so, with the stage runs after it named;
+    with no whole run in the events read, the newest stage run, by its stage's noun."""
+    newest = await activity.query(ActivityQuery(run_graphs=LATEST["analyse"].graphs, limit=RUN_EVENTS_READ))
+    ids = list(dict.fromkeys(e.run_id for e in newest if e.type in RUN_EVENTS and e.run_id is not None))
+    if not ids:
+        return None
+    reports = await activity.runs(ids)
+    stage = {i: run_stage(r.graph, r.stats) for i, r in reports.items()}
+    whole = next((i for i in ids if stage.get(i) is None), None)
+    if whole is None:
+        return await _run_line(activity, ids[0], env, now)
+    said = await _run_line(activity, whole, env, now)
+    if said is None:
+        return None
+    after = [
+        f"{STAGE_NOUNS[s].text} {format_key('run', i)}"
+        for i in ids[: ids.index(whole)]
+        if (s := stage.get(i))
+    ]
+    if not after:
+        return f"{said}{WHOLE}"
+    alone = "une étape seule" if len(after) == 1 else "des étapes seules"
+    return f"{said}{WHOLE} ; depuis, {alone} : {', '.join(after)}"
 
 
 async def _latest(args: GetActivityArgs, env: ToolEnv, activity: ActivityLog) -> ToolResult:

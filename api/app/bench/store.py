@@ -4,8 +4,9 @@ and the run's model calls the report quotes. The tests use a store in memory on 
 Every change that touches a session moves its `updated_at`, so the list of sessions shows the latest worked
 on first. Deleting a session deletes its notes and answers by the foreign keys' cascade, never a run: the
 runs and their model calls belong to the console's history. An answer's tool set (ADR-073) has no column:
-it is read from its run row (`run.stats.toolset`), joined, so a session compares tool sets without a
-migration.
+it is read from its run row (`run.stats.toolset`, with its revision `run.stats.toolset_revision`, ADR-084),
+joined, so a session compares tool sets without a migration; an old name (`classic`, `six`) is read as
+today's (`v1`, `v2`), the row never rewritten.
 """
 
 from collections.abc import Collection, Iterable
@@ -27,6 +28,7 @@ from app.bench.model import (
     edited_text,
     model_and_tools,
 )
+from app.core.toolsets import stored_toolset
 from app.db.models import (
     BenchAnswer,
     BenchQuestion,
@@ -94,20 +96,22 @@ class BenchStore(Protocol):
 
 
 RUN_TOOLSET = Run.stats["toolset"].astext  # the tool set an answer's run answered with (ADR-073)
+RUN_REVISION = Run.stats["toolset_revision"].astext  # and that set's revision (ADR-084)
 
 
-def answers_query(*where: Any) -> Select[BenchAnswer, str | None]:
-    """Answers with their run's tool set, in the order they were asked."""
+def answers_query(*where: Any) -> Select[BenchAnswer, str | None, str | None]:
+    """Answers with their run's tool set and its revision, in the order they were asked."""
     return (
-        select(BenchAnswer, RUN_TOOLSET)
+        select(BenchAnswer, RUN_TOOLSET, RUN_REVISION)
         .outerjoin(Run, Run.id == BenchAnswer.run_id)
         .where(*where)
         .order_by(BenchAnswer.asked_at, BenchAnswer.id)
     )
 
 
-def _view(row: BenchAnswer, toolset: str | None) -> AnswerView:
-    return AnswerView.model_validate(row, from_attributes=True).model_copy(update={"toolset": toolset})
+def _view(row: BenchAnswer, toolset: str | None, revision: str | None) -> AnswerView:
+    ran = {"toolset": stored_toolset(toolset), "toolset_revision": revision}  # an old name read as today's
+    return AnswerView.model_validate(row, from_attributes=True).model_copy(update=ran)
 
 
 def _count(result: Any) -> int:
@@ -135,19 +139,20 @@ class SqlBenchStore:
             .order_by(BenchSession.updated_at.desc(), BenchSession.id.desc())
         )
         found = list(rows.tuples())
-        # Each chat's models and tool sets, in the order of first use (the session's name, `session_name`).
+        # Each chat's models and tool sets, in the order of first use (the session's name, `session_name`);
+        # an old run's `classic` and a newer one's `v1` name one set, so a name is listed once.
         used = await session.execute(
-            select(BenchAnswer.session_id, BenchAnswer.slot, BenchAnswer.model, RUN_TOOLSET)
+            select(BenchAnswer.session_id, BenchAnswer.slot, BenchAnswer.model, RUN_TOOLSET, RUN_REVISION)
             .outerjoin(Run, Run.id == BenchAnswer.run_id)
             .where(BenchAnswer.session_id.in_([s.id for s, _ in found]))
-            .group_by(BenchAnswer.session_id, BenchAnswer.slot, BenchAnswer.model, RUN_TOOLSET)
+            .group_by(BenchAnswer.session_id, BenchAnswer.slot, BenchAnswer.model, RUN_TOOLSET, RUN_REVISION)
             .order_by(func.min(BenchAnswer.asked_at), func.min(BenchAnswer.id))
         )
         models: dict[int, dict[BenchSlot, list[str]]] = {}
-        for session_id, slot, model, toolset in used.tuples():
-            models.setdefault(session_id, {}).setdefault(BenchSlot(slot), []).append(
-                model_and_tools(model, toolset)
-            )
+        for session_id, slot, model, toolset, revision in used.tuples():
+            named = models.setdefault(session_id, {}).setdefault(BenchSlot(slot), [])
+            if (name := model_and_tools(model, toolset, revision)) not in named:
+                named.append(name)
         return [
             SessionView(
                 id=s.id,
@@ -218,7 +223,7 @@ class SqlBenchStore:
     async def answers(self, session_id: int) -> list[AnswerView]:
         async with self._sessions() as session:
             rows = await session.execute(answers_query(BenchAnswer.session_id == session_id))
-            return [_view(row, toolset) for row, toolset in rows.tuples()]
+            return [_view(row, toolset, revision) for row, toolset, revision in rows.tuples()]
 
     async def add_answer(self, new: NewAnswer) -> int:
         async with self._sessions() as session, session.begin():
@@ -229,7 +234,8 @@ class SqlBenchStore:
             return row.id
 
     async def finish_answer(self, answer_id: int, fill: AnswerFill) -> None:
-        values = fill.model_dump(exclude_none=True, exclude={"provider", "model", "toolset"})  # no column
+        ran = {"provider", "model", "toolset", "toolset_revision"}  # no column (the run row says)
+        values = fill.model_dump(exclude_none=True, exclude=ran)
         values |= {k: v for k, v in (("provider", fill.provider), ("model", fill.model)) if v}
         async with self._sessions() as session, session.begin():
             await session.execute(update(BenchAnswer).where(BenchAnswer.id == answer_id).values(**values))
@@ -245,12 +251,14 @@ class SqlBenchStore:
             if row is None:
                 return None
             await session.execute(_touch(session_id))
-            toolset = (
+            ran = (
                 None
                 if row.run_id is None
-                else await session.scalar(select(RUN_TOOLSET).where(Run.id == row.run_id))
+                else (
+                    await session.execute(select(RUN_TOOLSET, RUN_REVISION).where(Run.id == row.run_id))
+                ).first()
             )
-            return _view(row, toolset)
+            return _view(row, *(ran or (None, None)))
 
     async def settle_orphans(self, session_id: int, pending: Collection[tuple[str, str]], error: str) -> int:
         async with self._sessions() as session, session.begin():

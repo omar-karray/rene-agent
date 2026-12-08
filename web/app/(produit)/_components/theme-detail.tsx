@@ -2,23 +2,24 @@
 
 import { useEffect, useId, useRef } from "react";
 import { useLocale } from "@/components/locale";
-import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { useRequestDetail, useThemeDetail } from "@/lib/objects";
 import type { Quote, Theme } from "@/lib/product";
+import { cn } from "@/lib/utils";
 import { Sparkline } from "../analyse/sparkline";
 import { ThemeBadges, ThemeCounts, triageOf } from "../analyse/theme-list";
-import { AiBlock, AiChip, AiText } from "./ai";
+import { AiBlock, AiChip } from "./ai";
 import { useTriage } from "./bug-triage";
 import { useRequests } from "./catalog";
 import { ChainBreadcrumb, themeChain } from "./chain";
 import { ErrorNote } from "./error-note";
 import { EvidenceLink } from "./evidence-panel";
-import { FeedbackList, FeedbackRef, PanelLink, QuoteList, useOpenPanel } from "./feedback-sheet";
-import { RequestTag } from "./request-detail";
+import { FeedbackList, FeedbackRef, QuoteList, useOpenPanel } from "./feedback-sheet";
+import { PanelChip } from "./object-chip";
+import { RequestBacklogState, RequestKindBadge } from "./request-detail";
 import { SignalBadge } from "./status";
 import { SectionLabel } from "./text";
 
@@ -64,10 +65,8 @@ export function ThemePanel({ id, focus }: { id: number; focus: "feedback" | null
       </div>
 
       <section aria-labelledby="panel-theme-problem" className="flex flex-col gap-2">
-        <SectionLabel id="panel-theme-problem">{t.objects.theme.problem}</SectionLabel>
-        <AiBlock>
-          <p className="text-sm leading-relaxed">{theme.user_problem}</p>
-        </AiBlock>
+        <SectionLabel id="panel-theme-problem">{t.objects.theme.problem(theme.user_problems.length)}</SectionLabel>
+        <UserProblems problems={theme.user_problems} className="text-sm" />
       </section>
 
       <section aria-labelledby="panel-theme-facts" className="flex flex-col gap-3 rounded-lg border p-4">
@@ -92,8 +91,10 @@ export function ThemePanel({ id, focus }: { id: number; focus: "feedback" | null
 }
 
 /**
- * The requests the theme led to (TU.8: its feature asks, and its bug reports from enough accounts, feature first): each
- * opens in the panel, with a link to its evidence. The evidence counts are the catalogue's (`GET /requests`).
+ * The requests the theme led to (TU.8: its feature asks, and its bug reports from enough accounts, feature first), one
+ * row each (TU.9): the request's chip (it opens in the panel; its card on hover), its kind (a bug by its severity),
+ * where it stands in the backlog, and « n retours à l'appui », its evidence in the panel. The counts and the backlog
+ * state are the catalogue's (`GET /requests`).
  */
 export function ThemeRequest({
   theme,
@@ -106,8 +107,8 @@ export function ThemeRequest({
   framed?: boolean;
 }) {
   const catalogue = useRequests(theme.requests.length > 0);
-  const evidence = new Map(catalogue.data?.map((r) => [r.id, r.evidence_count]));
-  const two = theme.requests.length > 1;
+  const triage = useTriage();
+  const rows = new Map(catalogue.data?.map((r) => [r.id, r]));
   return (
     <section
       aria-labelledby={`theme-request-${theme.id}`}
@@ -115,24 +116,26 @@ export function ThemeRequest({
     >
       <SectionLabel id={`theme-request-${theme.id}`}>{t.objects.theme.request(theme.requests.length)}</SectionLabel>
       {theme.requests.length > 0 ? (
-        <ul className={two ? "flex flex-col gap-4" : "flex flex-col"}>
+        <ul className="flex flex-col divide-y">
           {theme.requests.map((request) => {
-            const count = evidence.get(request.id);
+            const row = rows.get(request.id);
             return (
-              <li key={request.id} className="flex flex-col gap-2">
-                <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <RequestTag t={t} />
-                  <ObjectKey type="request" id={request.id} />
-                  {two && <span>· {t.catalogue[request.kind]}</span>}
-                </p>
-                <PanelLink
-                  to={{ kind: "request", id: request.id }}
-                  aria-label={t.objects.panel.openRequest(request.title)}
-                  className="w-fit rounded font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <AiText lang="fr">{request.title}</AiText>
-                </PanelLink>
-                {count !== undefined && <EvidenceLink requestId={request.id} count={count} title={request.title} />}
+              <li key={request.id} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2 first:pt-0 last:pb-0">
+                <PanelChip type="request" id={request.id} fallback={request.title} className="max-w-full" />
+                <RequestKindBadge kind={request.kind} bug={triage?.get(request.id)} t={t} />
+                {row && (
+                  <>
+                    <span className="text-xs">
+                      <RequestBacklogState request={row} t={t} />
+                    </span>
+                    <EvidenceLink
+                      requestId={request.id}
+                      count={row.evidence_count}
+                      title={request.title}
+                      className="ml-auto text-xs"
+                    />
+                  </>
+                )}
               </li>
             );
           })}
@@ -148,6 +151,28 @@ export function ThemeRequest({
  * « Retour signalé »: members whose words were addressed to an AI (signal #7). Counted in the theme's size, never in a
  * score, never quoted here: « Voir le message » opens the whole message in the panel, as data.
  */
+/**
+ * A theme's user problems (1 to 4, analysis v2), as the model wrote them: one problem is a sentence, several are a
+ * list in the model's order. French in both locales, violet: the model's words.
+ */
+export function UserProblems({ problems, className }: { problems: readonly string[]; className?: string }) {
+  return (
+    <AiBlock>
+      {problems.length === 1 ? (
+        <p className={cn("leading-relaxed", className)}>{problems[0]}</p>
+      ) : (
+        <ul
+          className={cn("flex list-disc flex-col gap-1.5 pl-5 leading-relaxed marker:text-muted-foreground", className)}
+        >
+          {problems.map((problem, i) => (
+            <li key={i}>{problem}</li>
+          ))}
+        </ul>
+      )}
+    </AiBlock>
+  );
+}
+
 export function Flagged({ flagged, t }: { flagged: readonly Quote[]; t: Dictionary }) {
   const openPanel = useOpenPanel();
   const id = useId(); // the theme's page and its panel can be on screen together

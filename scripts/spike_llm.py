@@ -6,7 +6,7 @@
 """Spike S3: can each LLM provider return valid structured output on our French feedback, fast enough?
 
 Run: `uv run scripts/spike_llm.py [target ...]`, target = `local` | `mistral:<model>`.
-Default: `local` (if LMSTUDIO_URL is set) + `mistral:mistral-small-latest` + `mistral:mistral-medium-latest`.
+Default: `local` (if LOCAL_LLM_URL is set) + `mistral:mistral-small-latest` + `mistral:mistral-medium-latest`.
 
 Per target, on a stratified sample of `seed/data/feedback.json` (2 items per theme + every flagged item):
 - one structured call per item (Pydantic schema), one retry that feeds the validation error back (hard rule 2);
@@ -73,16 +73,22 @@ def env() -> dict[str, str]:
     return values
 
 
+def local(cfg: dict[str, str], key: str) -> str:
+    """A `local` provider key as `api/app/core/llm.local_env` reads it: `LOCAL_LLM_<key>`, else the legacy
+    `LMSTUDIO_<key>` (ADR-078). Copied, not imported: this script runs outside the API's environment."""
+    return cfg.get(f"LOCAL_LLM_{key}") or cfg.get(f"LMSTUDIO_{key}") or ""
+
+
 def model_for(target: str, cfg: dict[str, str]) -> BaseChatModel:
     if target == "local" or target.startswith("local:"):
         from langchain_openai import ChatOpenAI
 
         # .env holds the containers' view (host.docker.internal); this script runs on the host.
-        url = cfg["LMSTUDIO_URL"].replace("host.docker.internal", "127.0.0.1")
+        url = local(cfg, "URL").replace("host.docker.internal", "127.0.0.1")
         return ChatOpenAI(
             base_url=url,
-            api_key=cfg.get("LMSTUDIO_API_KEY") or "lm-studio",
-            model=target.partition(":")[2] or cfg.get("LMSTUDIO_MODEL") or "local-model",
+            api_key=local(cfg, "API_KEY") or "lm-studio",
+            model=target.partition(":")[2] or local(cfg, "MODEL") or "local-model",
             temperature=0,
             # S3 finding: with thinking on, a json_schema grammar makes Gemma leak its reasoning into the fields
             # and loop ("transmettre transmettre…"). reasoning_effort="none" turns thinking off: clean JSON, 8 s.
@@ -293,11 +299,7 @@ def main() -> int:
         return story(sys.argv[2] if len(sys.argv) > 2 else "local", cfg, all_items)
     items = sample(all_items)
     targets = sys.argv[1:] or [
-        *(
-            ["local"]
-            if cfg.get("LMSTUDIO_URL", "").startswith("http") and "<" not in cfg["LMSTUDIO_URL"]
-            else []
-        ),
+        *(["local"] if local(cfg, "URL").startswith("http") and "<" not in local(cfg, "URL") else []),
         "mistral:mistral-small-latest",
         "mistral:mistral-medium-latest",
     ]

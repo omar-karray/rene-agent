@@ -1,32 +1,25 @@
-"""LLM provider endpoints: provider health, the replay switch (the demo fallback), and the console playground.
+"""LLM provider endpoints: provider health and the replay switch (the demo fallback). The console's playground
+was dropped (2026-12-08, ADR-077): the question workbench is where models are tried.
 
 Which provider a graph uses is chosen per graph in the console (`console_models.py`, ADR-062); the PO's choice
 for the chat travels with each message (`assistant_routes.py`). The one switch left here is replay: global, it
 overrides every graph."""
 
-import json
 import logging
-import time
-from collections.abc import AsyncIterator
 from functools import lru_cache
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
-from pydantic import BaseModel, Field, model_validator
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
 from app.activity.log import ActivityLog, get_activity_log, record_quietly
-from app.core.llm import LLMError, LLMRouter, ModelChoice, ModelProvider
+from app.core.llm import LLMRouter, ModelChoice
 from app.domain.activity import NewEvent
 from app.model_assignments import live_router
 
 router = APIRouter(tags=["llm"])
 log = logging.getLogger(__name__)
 
-# Bounds that keep one playground request proportionate for the shared Mac mini.
-MAX_TURNS = 40
-MAX_TURN_CHARS = 8000
 CHAT_GRAPH = "assistant"  # René's chat: its console default is what the app shows until the PO chooses
 
 
@@ -70,72 +63,3 @@ async def set_replay(
         event = NewEvent("settings.changed", "po", data={"setting": "replay", "on": body.on})
         await record_quietly(activity, event)
     return {"replay": llm.replaying, "active": llm.active}
-
-
-# ── Playground (TC.2): talk to the active model from the developer console ──────────────────────────
-
-
-class ChatTurn(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=MAX_TURN_CHARS)
-
-
-class PlaygroundRequest(BaseModel):
-    system: str = Field("", max_length=MAX_TURN_CHARS)
-    messages: list[ChatTurn] = Field(min_length=1, max_length=MAX_TURNS)
-
-    @model_validator(mode="after")
-    def _ends_with_the_user(self) -> "PlaygroundRequest":
-        if self.messages[-1].role != "user":
-            raise ValueError("the last message must be the user's")
-        return self
-
-    def history(self) -> list[BaseMessage]:
-        turns: list[BaseMessage] = [
-            HumanMessage(t.content) if t.role == "user" else AIMessage(t.content) for t in self.messages
-        ]
-        return [SystemMessage(self.system), *turns] if self.system.strip() else turns
-
-
-def _event(name: str, data: dict[str, Any]) -> str:
-    return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
-
-
-@router.post("/llm/playground")
-async def playground(body: PlaygroundRequest, llm: Router) -> StreamingResponse:
-    """Server-sent events: `token` {text}…, then `done` {provider, model, first_token_ms, seconds, chars}
-    or `error` {detail}. 409 before any token when the active provider cannot chat (replay, locked cloud)."""
-    try:
-        pieces = llm.stream(body.history())
-    except LLMError as e:  # replay, or a cloud provider locked until PII redaction (TT.1)
-        raise HTTPException(status_code=409, detail=str(e)) from e
-    provider = cast(ModelProvider, llm.active)  # not replay: `stream` refused it
-    model = llm.configs[provider].model
-
-    async def events() -> AsyncIterator[str]:
-        started = time.monotonic()
-        first_token_ms: int | None = None
-        chars = 0
-        try:
-            async for text in pieces:
-                if first_token_ms is None:
-                    first_token_ms = round((time.monotonic() - started) * 1000)
-                chars += len(text)
-                yield _event("token", {"text": text})
-        except LLMError as e:
-            yield _event("error", {"detail": str(e)})
-            return
-        yield _event(
-            "done",
-            {
-                "provider": provider,
-                "model": model,
-                "first_token_ms": first_token_ms,
-                "seconds": round(time.monotonic() - started, 2),
-                "chars": chars,
-            },
-        )
-
-    # no-cache + no buffering: each token reaches the browser as it is produced, through Traefik
-    headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
-    return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
