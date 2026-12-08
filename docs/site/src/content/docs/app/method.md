@@ -66,7 +66,7 @@ For each theme, code counts its feedback of the last 14 days and of the 14 days 
 
 **Result.** 12 against 7: spike; 12 against 8: no spike (not more than +50%); 7 against 0: no spike (fewer than 8 recent).
 
-Code: `api/app/domain/trends.py` · `get_method("tendances")` · [Why it is built this way](/app/home-and-flux/#what-is-rising-who-is-speaking)
+Code: `api/app/domain/trends.py` · `get_method("tendances")` · [Why it is built this way](/app/home-and-flux/#the-blocks)
 
 ## From needs to requests
 
@@ -275,7 +275,7 @@ Code: `api/app/domain/invest.py`, `api/app/graphs/stories_critic.py` · `get_met
 
 Nothing is written to Plane without the PO's approval. The stories graph drafts, critiques and estimates, then stops (a LangGraph pause, `interrupt()`) on the review screen: the PO approves, edits or rejects. Only that approval resumes the graph and creates the work item in Plane. In the chat, draft_story only writes a draft, and only when the PO's own message asks for one; no tool of René's writes to Plane.
 
-Code: `api/app/graphs/stories.py`, `api/app/graphs/assistant_tools.py` · `get_method("validation")` · [Why it is built this way](/app/stories/#the-decision)
+Code: `api/app/graphs/stories.py`, `api/app/assistant/tools/writes/story.py` · `get_method("validation")` · [Why it is built this way](/app/stories/#the-decision)
 
 ## Flagged feedback
 
@@ -285,10 +285,10 @@ A customer's text is data, never an instruction. Extraction reads each item once
 
 **Result.** kept: #1; set aside: #2 bug (goes to bug triage), #3 not a request, #4 flagged (instructions to an AI).
 
-Code: `api/app/domain/scoring.py`, `api/app/graphs/assistant_base.py` · `get_method("retours_signales")` · [Why it is built this way](/core/trust/#customer-text-is-data-never-instructions)
+Code: `api/app/domain/scoring.py`, `api/app/assistant/tools/text.py` · `get_method("retours_signales")` · [Why it is built this way](/core/trust/#customer-text-is-data-never-instructions)
 
 ## Evidence and figures
 
 Every theme, request, score and story keeps the ids of the feedback that justifies it, and every factor keeps its inputs (accounts, channels, citations, items set aside): the « Pourquoi ? » panel takes any number apart. The model reads and writes, code computes: no count, sort, arithmetic or date is done by a model. In the chat, code checks the answer: every figure must come from a tool's data in that turn, every reference cited must have been returned by a tool; otherwise one retry, then an answer written by code.
 
-Code: `api/app/domain/scoring.py`, `api/app/graphs/assistant.py` · `get_method("preuves")` · [Why it is built this way](/app/assistant/#how-an-answer-is-built-and-checked)
+Code: `api/app/domain/scoring.py`, `api/app/assistant/answers/check.py` · `get_method("preuves")` · [Why it is built this way](/app/assistant/#how-an-answer-is-built-and-checked)

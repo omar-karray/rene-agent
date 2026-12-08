@@ -8,14 +8,13 @@ import { formatKey } from "@/lib/keys";
 import type { LlmHealth, ProviderHealth } from "@/lib/health";
 import { api, type GraphModel, type ModelsView, type RunView } from "../../_lib/api";
 import { graphModel, ModelPicker, providerLabel, useModels } from "../../_components/model-picker";
-import { ReplaySwitch } from "../../_components/replay-switch";
 import { QueryError, StatusDot } from "../../_components/status";
 
 /*
- * Settings → Models (TC.14): every model choice of the console in one place. On top, the replay switch (the console's
- * only one), the environment default and each provider's health; below, one row per graph that calls a model, with the
- * same chip as Runs → Graphs and the runner (one API, `GET`/`PUT /console/models`, so they always agree), its eval
- * scores per provider and model, and its last run's provider and model when one is among the recent runs.
+ * Settings → Models (TC.14): every model choice of the console in one place. On top, the environment default and each
+ * provider's health; below, one row per graph that calls a model, with the same chip as Runs → Graphs and the runner
+ * (one API, `GET`/`PUT /console/models`, so they always agree), its eval scores per provider and model, and its last
+ * run's provider and model when one is among the recent runs.
  */
 
 /** Each graph whose model is chosen here, in pipeline order, in plain words. */
@@ -71,16 +70,13 @@ export function ModelsSettings() {
   );
 }
 
-/** The replay switch, the environment default, and each provider's health and models. */
+/** The environment default, and each provider's health and models. */
 function Providers({ view, health }: { view: ModelsView; health: LlmHealth | undefined }) {
   const defaultModel = view.providers.find((p) => p.provider === view.default)?.model;
   return (
     <section className="grid gap-4 rounded-xl border bg-background p-4 md:grid-cols-[auto_1fr]" aria-label="Providers">
       <div className="space-y-2">
-        <ReplaySwitch replay={view.replay} />
-        <p className="text-xs text-muted-foreground">
-          {view.replay ? "Every graph answers from recordings." : "Live: each graph calls the model chosen below."}
-        </p>
+        <p className="text-xs text-muted-foreground">Each graph calls the model chosen below.</p>
         <p className="text-xs text-muted-foreground">
           Environment default: <span className="text-foreground">{providerLabel(view, view.default)}</span>
           {defaultModel && <span className="font-mono"> · {defaultModel}</span>} (LLM_PROVIDER)

@@ -6,7 +6,7 @@
 //   beside it the knowledge index's run, René's second input (NODES in api/app/console_knowledge.py);
 // - scene 2, analyze: api/app/graphs/analyze.py; scene 3, prioritize: api/app/graphs/prioritize.py;
 // - scene 4, stories: api/app/graphs/stories.py (`review` holds the `interrupt()`);
-// - scene 5, assistant: api/app/graphs/assistant.py and the six tools of assistant_tools.py (TOOLS).
+// - scene 5, assistant: api/app/assistant/graph/build.py and the v1 tools of api/app/assistant/tools/sets/v1.py.
 // Words (labels, captions, transcript) are in ./text.ts, English and French.
 //
 // Drawing: isometric bricks (the stack, storage, the model) and spheres (graph nodes: `sphere`) in thin outline,

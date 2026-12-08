@@ -21,7 +21,7 @@ import type { ChatModel } from "@/lib/health";
 export const SLOT_NAMES = ["a", "b"] as const;
 export type ChatSlotName = (typeof SLOT_NAMES)[number];
 
-/** René's two tool sets (`api/app/graphs/assistant_toolsets.py`): v1, the classic tools; v2, the six. */
+/** René's two tool sets (`api/app/assistant/tools/sets/`): v1, the classic tools; v2, the six. */
 export const TOOL_SETS = ["v1", "v2"] as const;
 export type ToolSetName = (typeof TOOL_SETS)[number];
 /** What each set holds, for its menu item's hint. */

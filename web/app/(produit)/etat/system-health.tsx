@@ -115,26 +115,23 @@ function Checks({ report, t }: { report: HealthReport; t: Dictionary }) {
   }
   return (
     <ul className="flex flex-col divide-y rounded-xl border bg-background">
-      {/* The console's demo switch is not a service the PO depends on: its row stays in the console. */}
-      {report.checks
-        .filter((check) => check.id !== "llm_replay")
-        .map((check) => (
-          <li
-            key={check.id}
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-sm"
-          >
-            <span className="flex min-w-0 flex-col">
-              <span>{checkLabel(check, t)}</span>
-              {/* The server's detail is French free text, shown only when the service is not fine. */}
-              {check.status !== "ok" && check.status !== "disabled" && check.detail && (
-                <span lang="fr" className="text-xs text-muted-foreground">
-                  {check.detail}
-                </span>
-              )}
-            </span>
-            <StatusPill tone={CHECK_TONE[check.status]} label={t.health.status[check.status]} />
-          </li>
-        ))}
+      {report.checks.map((check) => (
+        <li
+          key={check.id}
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-sm"
+        >
+          <span className="flex min-w-0 flex-col">
+            <span>{checkLabel(check, t)}</span>
+            {/* The server's detail is French free text, shown only when the service is not fine. */}
+            {check.status !== "ok" && check.status !== "disabled" && check.detail && (
+              <span lang="fr" className="text-xs text-muted-foreground">
+                {check.detail}
+              </span>
+            )}
+          </span>
+          <StatusPill tone={CHECK_TONE[check.status]} label={t.health.status[check.status]} />
+        </li>
+      ))}
     </ul>
   );
 }

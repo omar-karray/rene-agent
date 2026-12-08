@@ -6,28 +6,25 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocale } from "@/components/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { useChatModel } from "@/lib/chat-model";
-import { BRAND } from "@/lib/brand";
-import { chatModel, modelFamily } from "@/lib/health";
 import { DASHBOARD_LINKS } from "@/lib/dashboard";
-import { homeApi, type LastRuns } from "@/lib/home";
+import { homeApi, type News } from "@/lib/home";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { DICTIONARIES, formatDate, formatTime, type Locale } from "@/lib/i18n/locale";
+import { DICTIONARIES, formatDate } from "@/lib/i18n/locale";
 import { useStories } from "@/lib/objects";
 import { cn } from "@/lib/utils";
 import { useRequests } from "../_components/catalog";
 import { ErrorNote } from "../_components/error-note";
-import { SIGNAL_TEXT } from "../_components/status";
 import { Num, PageHeader } from "../_components/text";
-import { ToDoList } from "./to-do-list";
-import { Rising, WhoSpeaks } from "./trends";
+import { BugsBlock, RisingBlock, StoriesBlock } from "./blocks";
+import { WhoSpeaks } from "./who-speaks";
 
 /**
- * The Tableau de bord (/, TU.7): « what needs me today? ». In reading order: the header with the window since the
- * last visit (TU.10: the digest's button left the page, the API still sends it); five small tiles, one number and
- * one line each, every one a link to its page; « À traiter », one line per item in an order code fixes
- * (lib/dashboard.ts), each opening its side panel; « Ce qui monte » and « Qui parle »; René's status on one quiet line. Every number is the API's (`GET /home/since`, `/insights/summary`,
- * `/requests`, `/stories`, `/themes`), shown as given: no model is called to draw this page.
+ * The Tableau de bord (/): « what changed, and what needs me? ». In reading order: the header with the window since
+ * the last visit; four quiet figures, each a link to its screen; then one block per object type, never mixed, each
+ * with its count and « Voir tout »: « Bugs à traiter » on the left, « Thèmes en hausse » and « Stories à relire » on
+ * the right; « Qui parle » across. A number shown in a block is not repeated in the
+ * figures. Every number is the API's (`GET /home/since`, `/insights/summary`, `/requests`, `/stories`, `/themes`),
+ * shown as given: no model is called to draw this page.
  */
 export function Dashboard() {
   const locale = useLocale();
@@ -36,7 +33,7 @@ export function Dashboard() {
   const since = formatDate(news.data?.since ?? null, locale);
   const until = formatDate(news.data?.until ?? null, locale);
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader eyebrow={t.dashboard.tagline} title={t.screens.accueil.title} subtitle={t.screens.accueil.subtitle}>
         <p title={t.dashboard.windowHint}>
           {t.dashboard.window}
@@ -53,60 +50,55 @@ export function Dashboard() {
         <ErrorNote error={news.error} />
       ) : (
         <>
-          <Tiles arrivals={news.data?.arrivals} runs={news.data?.last_runs} t={t} />
-          <ToDoList news={news.data} t={t} />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Rising t={t} />
-            <WhoSpeaks arrivals={news.data?.arrivals} t={t} />
+          <Figures news={news.data} t={t} />
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+            <BugsBlock bugs={news.data?.bugs} t={t} />
+            <div className="flex min-w-0 flex-col gap-4">
+              <RisingBlock t={t} />
+              <StoriesBlock t={t} />
+            </div>
           </div>
-          <ReneLine runs={news.data?.last_runs} locale={locale} t={t} />
+          <WhoSpeaks arrivals={news.data?.arrivals} t={t} />
         </>
       )}
     </div>
   );
 }
 
-// ── The tiles ───────────────────────────────────────────────────────────────────────────────────────
+// ── The figures ─────────────────────────────────────────────────────────────────────────────────────
 
-function Tiles({
-  arrivals,
-  runs,
-  t,
-}: {
-  arrivals: { total: number; accounts: number } | undefined;
-  runs: LastRuns | undefined;
-  t: Dictionary;
-}) {
-  const d = t.dashboard.tiles;
+/**
+ * Four quiet figures in one strip: the new feedback of the window, then the size of each catalogue with one fact the
+ * blocks below do not show (new themes, ranked requests, stories in Plane). Bugs have no figure: their block says it.
+ */
+function Figures({ news, t }: { news: News | undefined; t: Dictionary }) {
+  const d = t.dashboard.figures;
   const summary = useQuery({ queryKey: ["insights-summary"], queryFn: api.insightsSummary });
   const requests = useRequests();
   const stories = useStories();
-  const waiting = stories.data?.filter((s) => s.waiting).length;
-  const s = summary.data;
+  const arrivals = news?.arrivals;
+  const runs = news?.last_runs;
   return (
     <section aria-label={d.label}>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Tile href={DASHBOARD_LINKS.feedback} label={d.feedback} value={arrivals?.total}>
+      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
+        <Figure href={DASHBOARD_LINKS.feedback} label={d.feedback} value={arrivals?.total}>
           {arrivals && t.dashboard.accounts(arrivals.accounts)}
-        </Tile>
-        <Tile href={DASHBOARD_LINKS.themes} label={d.themes} value={s?.themes}>
-          {s && <span className={cn(s.spikes > 0 && SIGNAL_TEXT.attention)}>{d.rising(s.spikes)}</span>}
-        </Tile>
-        <Tile href={DASHBOARD_LINKS.bugs} label={d.bugs} value={s?.bugs}>
-          {s && <span className={cn(s.blocking_bugs > 0 && SIGNAL_TEXT.S1)}>{d.blocking(s.blocking_bugs)}</span>}
-        </Tile>
-        <Tile href={DASHBOARD_LINKS.requests} label={d.requests} value={requests.data?.length}>
+        </Figure>
+        <Figure href={DASHBOARD_LINKS.themes} label={d.themes} value={summary.data?.themes}>
+          {news && d.newThemes(news.new_themes.length)}
+        </Figure>
+        <Figure href={DASHBOARD_LINKS.requests} label={d.requests} value={requests.data?.length}>
           {runs && d.ranked(runs.ranked)}
-        </Tile>
-        <Tile href={DASHBOARD_LINKS.stories} label={d.stories} value={stories.data?.length}>
-          {waiting !== undefined && d.toReview(waiting)}
-        </Tile>
+        </Figure>
+        <Figure href={DASHBOARD_LINKS.stories} label={d.stories} value={stories.data?.length}>
+          {runs && d.pushed(runs.stories.pushed)}
+        </Figure>
       </ul>
     </section>
   );
 }
 
-function Tile({
+function Figure({
   href,
   label,
   value,
@@ -118,66 +110,24 @@ function Tile({
   children: ReactNode;
 }) {
   return (
-    <li>
+    <li className="bg-background">
       <Link
         href={href}
         className={cn(
-          "flex h-full flex-col gap-0.5 rounded-xl border bg-background px-4 py-3 transition-colors",
-          "outline-none hover:border-foreground/30 focus-visible:ring-3 focus-visible:ring-ring/50",
+          "flex h-full flex-col gap-0.5 px-4 py-3 transition-colors",
+          "outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
         )}
       >
         <span className="text-xs text-muted-foreground">{label}</span>
-        {value === undefined ? (
-          <Skeleton className="my-1 h-6 w-12" />
-        ) : (
-          <Num className="text-2xl leading-tight font-semibold">{value}</Num>
-        )}
-        <span className="min-h-4 text-xs text-muted-foreground">{children}</span>
+        <span className="flex items-baseline gap-2">
+          {value === undefined ? (
+            <Skeleton className="my-1 h-6 w-12" />
+          ) : (
+            <Num className="text-2xl leading-tight font-semibold">{value}</Num>
+          )}
+          <span className="truncate text-xs text-muted-foreground">{children}</span>
+        </span>
       </Link>
     </li>
-  );
-}
-
-// ── René's status ───────────────────────────────────────────────────────────────────────────────────
-
-/**
- * One quiet line: the last runs (stamped by the real clock, never windowed) and the model that answers now (the
- * header chip's, same query).
- */
-function ReneLine({ runs, locale, t }: { runs: LastRuns | undefined; locale: Locale; t: Dictionary }) {
-  const d = t.dashboard.rene;
-  const llm = useQuery({ queryKey: ["health", "llm"], queryFn: api.llmHealth, refetchInterval: 30_000 });
-  const choice = useChatModel();
-  const answering = llm.data ? chatModel(llm.data, choice) : null;
-  const model = answering ? modelFamily(answering) : null;
-  // The date and the minute: a run's seconds tell the PO nothing.
-  const at = (iso: string) => [formatDate(iso, locale), formatTime(iso, locale)].filter(Boolean).join(" · ");
-  if (!runs) return <Skeleton className="h-4 w-2/3" />;
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-4 text-xs text-muted-foreground">
-      <span className="font-medium text-foreground">{BRAND.name}</span>
-      <span aria-hidden>·</span>
-      {runs.analysis ? (
-        <Link href={DASHBOARD_LINKS.themes} className="underline-offset-2 hover:text-foreground hover:underline">
-          {d.analysis(runs.analysis.run_id, at(runs.analysis.finished_at))}
-        </Link>
-      ) : (
-        <span>{d.noAnalysis}</span>
-      )}
-      <span aria-hidden>·</span>
-      {runs.prioritize ? (
-        <Link href={DASHBOARD_LINKS.ranking} className="underline-offset-2 hover:text-foreground hover:underline">
-          {d.prioritize(runs.prioritize.run_id, at(runs.prioritize.finished_at))}
-        </Link>
-      ) : (
-        <span>{d.noPrioritize}</span>
-      )}
-      {model && (
-        <>
-          <span aria-hidden>·</span>
-          <span title={answering ?? undefined}>{d.model(model)}</span>
-        </>
-      )}
-    </p>
   );
 }

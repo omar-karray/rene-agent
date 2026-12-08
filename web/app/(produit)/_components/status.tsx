@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
  * The only place the product maps a meaning to a colour, through the signal tokens of app/globals.css (a light and a
  * dark value each). Colour is for signal only, and always comes with text:
  * amber = attention (a spike, single-account pressure, a flagged message), red = bugs (S1 tinted with a solid mark,
- * S2 outlined with a hollow mark, S3 neutral), sky = what the last run just made, emerald = ok or approved, violet =
- * replay. Everything else stays neutral.
+ * S2 outlined with a hollow mark, S3 neutral), sky = what the last run just made, emerald = ok or approved. Everything
+ * else stays neutral.
  */
 
 /** Tone → colours, for statuses (health, model badge, run outcomes). */
@@ -17,7 +17,6 @@ export const TONE_DOT: Record<Tone, string> = {
   warn: "bg-warn-dot",
   bad: "bg-bad-dot",
   off: "bg-dot-off",
-  replay: "bg-replay-dot",
   pending: "bg-dot-off animate-pulse",
 };
 
@@ -26,7 +25,6 @@ export const TONE_PILL: Record<Tone, string> = {
   warn: "border-warn-line bg-warn-subtle text-warn",
   bad: "border-bad-line bg-bad-subtle text-bad",
   off: "border-border bg-muted text-muted-foreground",
-  replay: "border-replay-line bg-replay-subtle text-replay",
   pending: "border-border bg-muted text-muted-foreground",
 };
 
@@ -56,7 +54,7 @@ export function StatusPill({ tone, label, className }: { tone: Tone; label: stri
  * chip): S1 a red tint with a solid red mark, S2 a red outline with a hollow mark, S3 and « quiet » (a feature, a plain
  * kind) a neutral outline. The label always says the severity; the mark only repeats it.
  */
-export type Signal = "attention" | Severity | "ok" | "replay" | "info" | "neutral" | "quiet";
+export type Signal = "attention" | Severity | "ok" | "info" | "neutral" | "quiet";
 
 const QUIET = "border-border bg-background text-muted-foreground";
 
@@ -66,7 +64,6 @@ const SIGNAL_BADGE: Record<Signal, string> = {
   S2: "border-bad-dot/40 bg-background text-bad",
   S3: QUIET,
   ok: "border-ok-line bg-ok-subtle text-ok",
-  replay: "border-replay-line bg-replay-subtle text-replay",
   info: "border-info-line bg-info-subtle text-info",
   neutral: "border-border bg-background text-foreground",
   quiet: QUIET,
@@ -92,7 +89,6 @@ export const SIGNAL_TEXT: Record<Signal, string> = {
   S2: "text-bad",
   S3: "text-muted-foreground",
   ok: "text-ok",
-  replay: "text-replay",
   info: "text-info",
   neutral: "text-foreground",
   quiet: "text-muted-foreground",

@@ -3,7 +3,7 @@
  * `request()` is shared with the developer console (app/console/_lib/api.ts); `api` holds the product endpoints.
  */
 import type { ChangeVia, ChangeView, DecisionAction, ProposalView, TargetType } from "./changes";
-import { parseHealth, type ActiveLlm, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
+import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type {
   BugTriage,
   EvidencePage,
@@ -94,10 +94,8 @@ function feedbackQuery(filter: FeedbackFilter): string {
 export const api = {
   /** Overall status and one row per dependency; 200 or 503 with the same body. */
   health: async (): Promise<HealthReport> => parseHealth(await request<unknown>("/health", { dataStatuses: [503] })),
-  /** Every provider's health and whether it can be chosen, the defaults, the replay switch and store. */
+  /** Every provider's health and whether it can be chosen, and the defaults. */
   llmHealth: () => request<LlmHealth>("/health/llm"),
-  /** The demo fallback, for every graph and the chat at once (ADR-062); a run already started keeps its model. */
-  setReplay: (on: boolean) => request<{ replay: boolean; active: ActiveLlm }>("/llm/replay", jsonBody("PUT", { on })),
   /** Both storage backends and the active one. */
   storageHealth: () => request<StorageHealth>("/health/storage"),
   /** Switches the storage backend at runtime (demo fallback). */

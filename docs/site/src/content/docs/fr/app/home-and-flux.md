@@ -1,6 +1,6 @@
 ---
 title: Tableau de bord et Flux
-description: "« Tableau de bord », ce qui attend le PO aujourd'hui, compté par le code ; « Flux », chaque message client à côté du backlog Plane, chaque côté répondant à l'autre."
+description: "« Tableau de bord », ce qui a changé et ce qui attend le PO, un bloc par type d'objet ; « Flux », chaque message client à côté du backlog Plane, chaque côté répondant à l'autre."
 sidebar:
   order: 10
 ---
@@ -10,53 +10,86 @@ les clients ont réellement écrit et où chaque message a mené dans le backlog
 
 ## Tableau de bord
 
-L'écran d'accueil, à l'adresse `/`. Son sous-titre parle au PO : « Ce qui a changé depuis votre dernière visite, et
-ce qui vous attend en premier. » Aucun modèle n'est appelé pour dessiner cette page : chaque nombre vient de
-l'API tel qu'il a été compté.
+L'écran d'accueil, à l'adresse `/`. Son sous-titre parle au PO : « Ce qui a changé depuis votre dernière visite et ce
+qui attend votre décision : les bugs à traiter, les thèmes en hausse, les stories à relire. » Aucun modèle n'est
+appelé pour dessiner cette page : chaque nombre vient de l'API tel qu'il a été compté.
+
+La page se lit de haut en bas, du plus large au plus précis : quelques chiffres, puis un bloc par type d'objet, puis
+qui écrit.
+
+<figure class="diagram">
+
+```mermaid
+flowchart TB
+  accTitle: La disposition du Tableau de bord
+  accDescr: Quatre chiffres sur une bande en haut. Dessous, deux colonnes, les bugs à traiter à gauche, les thèmes en hausse et les stories à relire à droite. Puis qui parle, sur toute la largeur.
+  figures[En chiffres<br/>4 chiffres, chacun un lien]
+  bugs[Bugs à traiter<br/>S1 puis S2]
+  rising[Thèmes en hausse]
+  stories[Stories à relire]
+  who[Qui parle<br/>canaux et comptes]
+  figures --> bugs
+  figures --> rising --> stories
+  bugs --> who
+  stories --> who
+  class figures src
+  class bugs,rising,stories step
+  class who src
+```
+
+<figcaption>Les bugs à gauche, les thèmes et les stories à droite : un type d'objet par bloc, jamais mélangés.</figcaption>
+</figure>
 
 ### Depuis votre dernière visite
 
 Sous le sous-titre, « Depuis votre dernière visite » et ses dates. Dans la démo, la dernière visite est fixée à 7 jours
-avant l'horloge de démo : la fenêtre est la même à chaque exécution.
+avant la date du jour de la démo : la fenêtre est la même à chaque exécution.
 
-Le digest hebdomadaire, le même résumé par e-mail, n'a pas de bouton sur cette page : l'API l'envoie toujours
-(`POST /digest/send`).
+### Les chiffres
 
-### Les chiffres du jour
+Une bande de quatre chiffres, chacun avec un fait à côté, chacun ouvrant son écran. Un nombre montré dans un bloc plus
+bas n'est pas répété ici : les bugs n'ont pas de chiffre, leur bloc dit combien il y en a.
 
-Cinq tuiles, un nombre chacune et une ligne dessous ; chacune ouvre son écran.
-
-| Tuile | Le nombre | La ligne dessous | Ouvre |
+| Chiffre | Le nombre | À côté | Ouvre |
 |---|---|---|---|
 | « Nouveaux retours » | Les retours reçus depuis la dernière visite | De combien de comptes | « Flux » |
-| « Thèmes » | Les thèmes aujourd'hui | Combien sont en hausse | « Analyse » |
-| « Bugs » | Les demandes bug en triage | Combien bloquent des clients | Le triage des bugs dans « Priorisation » |
+| « Thèmes » | Les thèmes aujourd'hui | Combien sont apparus depuis la dernière visite | « Analyse » |
 | « Demandes » | Les demandes aujourd'hui | Combien sont classées | « Demandes » |
-| « Stories » | Les stories rédigées | Combien attendent une relecture | « Stories » |
+| « Stories » | Les stories rédigées | Combien sont dans Plane | « Stories » |
 
-### À traiter
+### Les blocs
 
-« À traiter » est la liste du PO, dans un ordre fixé par le code : « Les bugs S1, les thèmes en hausse, les stories à
-relire, puis les bugs S2 ». Les trois premiers groupes sont toujours montrés en entier ; les bugs S2 complètent la
-liste jusqu'à six lignes, et un lien dit combien il en reste. Chaque ligne ouvre son objet dans le
-[panneau latéral](/fr/app/reading-a-screen/#le-panneau-latéral) : un bug sa demande, un thème en hausse son thème,
-une story sa story. Une liste vide le dit : « Rien à traiter : aucun bug S1 ou S2, aucun thème en hausse, aucune story
-à relire. »
+Chaque bloc contient un seul type d'objet et dit, dans son en-tête, son nom, combien il y en a et dans quel ordre ils
+viennent. « Voir tout » ouvre l'écran qui les contient tous. Chaque ligne ouvre son objet dans le
+[panneau latéral](/fr/app/reading-a-screen/#le-panneau-latéral) ; la page reste où elle est.
+
+- **« Bugs à traiter »** : les demandes bug en S1, puis en S2 ; à gravité égale, celle qui touche le plus de comptes
+  en tête. Une ligne montre la gravité, le titre de René, la clé de la demande (REQ-…), combien de signalements sont
+  arrivés depuis la dernière visite (« +6 signalements depuis votre visite »), « Nouveau » quand le bug a été signalé
+  pour la première fois depuis, et les comptes qui l'ont signalé. Jusqu'à douze lignes ; un lien dit combien d'autres
+  attendent dans Priorisation.
+- **« Thèmes en hausse »** : les thèmes marqués « En hausse » dans Analyse, la plus forte hausse en tête. Une ligne
+  montre le nom du thème, les barres de ses 8 dernières semaines (les deux dernières, les 14 jours qui comptent, en
+  ambre) et la hausse elle-même : « 34 contre 18 », les retours des 14 derniers jours contre les 14 d'avant.
+- **« Stories à relire »** : les stories rédigées par René qui attendent la validation du PO avant d'aller dans
+  Plane. Une ligne montre le titre de la story, sa clé (US-…), son verdict INVEST et son estimation en points.
+
+Un bloc vide le dit en une ligne, par exemple « Aucun bug S1 ou S2 : rien ne bloque vos clients aujourd'hui. »
 
 Ce qui fait un bug S1 ou S2, et quand un thème compte comme en hausse, sont des règles du code aux seuils fixes :
 [le tri des bugs](/fr/app/method/#le-tri-des-bugs-s1-à-s3) et [les thèmes en hausse](/fr/app/method/#les-thèmes-en-hausse-pic).
 
-### Ce qui monte, qui parle
+### Qui parle
 
-- **« Ce qui monte »** : les cinq thèmes dont les retours ont le plus augmenté sur les 14 derniers jours par rapport
-  aux 14 d'avant, la plus forte hausse en tête, chacun avec les barres de ses 8 dernières semaines. Un clic ouvre le
-  thème dans le panneau.
-- **« Qui parle »** : depuis la dernière visite, la part des nouveaux retours par canal, les comptes les plus actifs,
-  combien de messages viennent d'aucun compte identifié, et combien ont été signalés comme instructions adressées à
-  une IA. « Voir les n retours » ouvre les nouveaux messages dans le panneau latéral.
+**« Qui parle »**, sur toute la largeur : depuis la dernière visite, la part des nouveaux retours par canal à côté des
+comptes les plus actifs, combien de messages viennent d'aucun compte identifié, et combien ont été signalés comme
+instructions adressées à une IA. « Voir les n plus récents » ouvre les nouveaux messages dans le panneau latéral ;
+« Voir tout » ouvre Flux.
 
-En bas, une ligne discrète dit où en est René : la dernière analyse, la dernière priorisation (chacune un lien), et le
-modèle qui répond en ce moment.
+### Sur un écran étroit
+
+Les chiffres passent sur deux colonnes et les blocs s'empilent en une seule : bugs, thèmes en hausse, stories, puis
+qui parle.
 
 ## Flux
 

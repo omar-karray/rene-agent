@@ -86,7 +86,6 @@ export type Options = {
   defaults: SetSettings;
   provider: string;
   model: string;
-  available: boolean;
   running: boolean;
 };
 

@@ -39,7 +39,7 @@ const PROVIDER_TONE: Record<ProviderHealth["status"], Tone> = {
 /**
  * Réglages: what a PO sets and checks, nothing more. René's chat model for this browser (ADR-062: the analysis, the
  * prioritization and the stories follow the console), then the state of the services René depends on (`SystemStatus`,
- * which was the /etat page). The demo switches (recorded answers, storage) are the console's.
+ * which was the /etat page). The storage switch is the console's.
  */
 export function Settings() {
   const locale = useLocale();
@@ -140,7 +140,6 @@ function ModelSection({ t }: { t: Dictionary }) {
         <RadioGroup
           value={usable && answering ? choiceValue(usable.provider, answering) : DEFAULT}
           onValueChange={(value) => setChatModel(parseChoiceValue(value))}
-          disabled={llm.data.replay.on}
           aria-label={s.label}
           className="gap-2 md:grid-cols-2"
         >

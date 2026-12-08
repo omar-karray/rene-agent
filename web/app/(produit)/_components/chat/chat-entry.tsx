@@ -59,7 +59,7 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   decide_proposal: CheckCheck, // the PO's typed « oui » / « non », read by code
 };
 const REF_ORDER: readonly RefType[] = ["feedback", "theme", "request", "story", "backlog", "account", "run", "wiki", "doc"];
-const ANSWER_PROMPTS = ["assistant_system", "assistant_answer"]; // api/app/graphs/assistant.py
+const ANSWER_PROMPTS = ["assistant_system", "assistant_answer"]; // api/app/assistant/views.py
 
 /** A call's filters in the PO's words (lane E3b): the period, the channel, the theme… */
 function filterWords(filters: Record<string, string | number | boolean>, t: Dictionary): string[] {

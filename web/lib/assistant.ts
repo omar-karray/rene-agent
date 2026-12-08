@@ -13,12 +13,12 @@ import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
 import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
 
-// ── Contract (api/app/assistant_routes.py) ──────────────────────────────────────────────────────────
+// ── Contract (api/app/assistant/routes.py) ──────────────────────────────────────────────────────────
 
-/** René's own rows: what a screen can select (api: `assistant_refs.RecordType`). */
+/** René's own rows: what a screen can select (api: `assistant.refs.RecordType`). */
 export type RecordType = "feedback" | "request" | "theme" | "story";
 /**
- * Every type an answer may cite (api: `assistant_refs.REF_TYPES`, ADR-054), each named by its typed key (lib/keys.ts):
+ * Every type an answer may cite (api: `assistant.refs.REF_TYPES`, ADR-054), each named by its typed key (lib/keys.ts):
  * René's rows, a backlog item in Plane (CAD-17), an account (ACC-05), a run (RUN-746: an analysis or a prioritization
  * the activity lines name, ADR-072), and a section of the Cadenza wiki or of René's docs (`wiki:123`, `doc:456`), which
  * keeps its scheme.
@@ -168,15 +168,14 @@ export type ThreadState = {
   last_seq: number;
   entries: ChatEntry[];
   provider: string;
-  can_chat: boolean;
 };
 
-export const MAX_QUESTION_CHARS = 2000; // api/app/graphs/assistant.py
+export const MAX_QUESTION_CHARS = 2000; // api/app/assistant/graph/state.py
 
 /** Which frame started a conversation: René's window in the product, or the console's bench. */
 export type ThreadOrigin = "product" | "console";
 
-/** One conversation in the history (`GET /assistant/threads`, api/app/assistant_threads.py). */
+/** One conversation in the history (`GET /assistant/threads`, api/app/assistant/threads.py). */
 export type ThreadSummary = {
   id: string;
   title: string;
@@ -185,7 +184,7 @@ export type ThreadSummary = {
   updated_at: string;
   turns: number; // exchanges: one per question
 };
-export const TITLE_MAX = 80; // a renamed title, once trimmed (api/app/assistant_threads.py)
+export const TITLE_MAX = 80; // a renamed title, once trimmed (api/app/assistant/threads.py)
 
 /** What `get_object` reads: every citable type, and a product module (its id a key, not a number). */
 export type FocusType = RefType | "module";
@@ -201,7 +200,7 @@ export type FocusItem = FocusRef & { ref: string; label: string | null; facts: R
  * last list, kept for « les autres » and never shown. An edit sends the working set back as it was read.
  */
 export type ThreadFocus = { primary: FocusItem | null; working_set: FocusItem[]; skill: string | null };
-export const MAX_WORKING_SET = 20; // api/app/graphs/assistant_focus.py
+export const MAX_WORKING_SET = 20; // api/app/assistant/memory/focus.py
 
 /** What the `@` picker offers (api/app/picker_routes.py), in its tie order. */
 export type PickType = "request" | "theme" | "feedback" | "story" | "account";
@@ -238,7 +237,7 @@ export const assistantApi = {
   },
   thread: (id: string) => request<ThreadState>(`/assistant/threads/${encodeURIComponent(id)}`),
   /**
-   * 202 at once: the turn runs on the API; 409 while one runs, on replay, or when the chosen model cannot answer.
+   * 202 at once: the turn runs on the API; 409 while one runs, or when the chosen model cannot answer.
    * `choice`: the PO's own provider and model for the chat (`chat-model.ts`); none, the console's (ADR-062, TC.14).
    */
   send: (id: string, text: string, context: PageContext | null, choice: ChatChoice | null = null) =>
@@ -458,7 +457,7 @@ export function keyTypeOf(type: RefType): KeyType | null {
 }
 
 /**
- * The link schemes before typed keys (api: `assistant_refs.LINK_TYPE`, ADR-054): answers stored in threads still hold
+ * The link schemes before typed keys (api: `assistant.refs.LINK_TYPE`, ADR-054): answers stored in threads still hold
  * `fb:12` or `request:34`; a section is still `wiki:123` / `doc:456`.
  */
 const LINK_TYPE: Readonly<Record<string, RefType>> = {
@@ -497,8 +496,6 @@ export type Assistant = {
   threadId: string | null;
   chat: ChatState;
   running: boolean;
-  /** The active provider can chat (replay cannot); null until the API said. */
-  canChat: boolean | null;
   provider: string | null;
   /** `choice`: the PO's own model for the chat, when it can answer (`usableChoice`); null: the console's. */
   send: (text: string, context: PageContext | null, choice?: ChatChoice | null) => Promise<void>;
@@ -550,7 +547,7 @@ export function useAssistant(
 ): Assistant {
   const [chat, dispatch] = useReducer(reduce, EMPTY_CHAT);
   const [threadId, setThreadId] = useState<string | null>(null);
-  const [server, setServer] = useState<{ canChat: boolean; provider: string } | null>(null);
+  const [provider, setProvider] = useState<string | null>(null);
   const source = useRef<EventSource | null>(null);
   const onEventRef = useRef(onEvent);
   useEffect(() => {
@@ -560,7 +557,7 @@ export function useAssistant(
   const refresh = useCallback(async (id: string): Promise<ThreadState | null> => {
     try {
       const thread = await assistantApi.thread(id);
-      setServer({ canChat: thread.can_chat, provider: thread.provider });
+      setProvider(thread.provider);
       return thread;
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return null;
@@ -602,9 +599,9 @@ export function useAssistant(
     let cancelled = false;
     void (async () => {
       if (stored === null) {
-        // No thread yet: still ask whether the provider can chat, through a thread that does not exist.
+        // No thread yet: the provider still comes from the API, without a thread.
         const health = await request<{ active: string }>("/health/llm").catch(() => null);
-        if (!cancelled && health) setServer({ canChat: health.active !== "replay", provider: health.active });
+        if (!cancelled && health) setProvider(health.active);
         return;
       }
       const thread = await refresh(stored).catch(() => null);
@@ -642,8 +639,8 @@ export function useAssistant(
       } catch (e) {
         const { detail, retryable } = detailOf(e);
         dispatch({ type: "local:send_failed", text, detail, retryable });
-        // 409: a turn of this thread runs (another tab, a lost stream) or the provider is replay. Show what the
-        // API holds: the running turn, followed, rather than an error that hides it.
+        // 409: a turn of this thread runs (another tab, a lost stream), or the chosen model cannot answer. Show what
+        // the API holds: the running turn, followed, rather than an error that hides it.
         if (id !== null && e instanceof ApiError && e.status === 409) {
           const thread = await refresh(id).catch(() => null);
           if (thread?.running) {
@@ -693,14 +690,13 @@ export function useAssistant(
       threadId,
       chat,
       running: chat.live !== null,
-      canChat: server?.canChat ?? null,
-      provider: server?.provider ?? null,
+      provider,
       send,
       ensureThread,
       stop,
       reset,
       open,
     }),
-    [threadId, chat, server, send, ensureThread, stop, reset, open],
+    [threadId, chat, provider, send, ensureThread, stop, reset, open],
   );
 }

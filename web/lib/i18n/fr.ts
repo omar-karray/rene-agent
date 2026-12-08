@@ -43,7 +43,8 @@ export const fr = {
     nav: "Écrans",
     settings: "Réglages",
     status: "Ouvrir l'état du système",
-    console: "Console développeur",
+    /* The footer of every screen: the product's line and its author. */
+    credit: `${BRAND.name}, le copilote des PO · conçu et réalisé par Omar Karray`,
     language: "Langue",
     languageCurrent: (name: string) => `Langue : ${name}`,
     /* Each language named in itself, as a language menu does. */
@@ -71,8 +72,8 @@ export const fr = {
       label: "Tableau de bord",
       title: "Tableau de bord",
       subtitle:
-        "Ce qui a changé depuis votre dernière visite, et ce qui vous attend en premier. " +
-        "Ouvrez une ligne pour l'aperçu.",
+        "Ce qui a changé depuis votre dernière visite et ce qui attend votre décision : les bugs à traiter, " +
+        "les thèmes en hausse, les stories à relire. Ouvrez une ligne pour l'aperçu.",
     },
     flux: {
       label: "Flux",
@@ -112,61 +113,62 @@ export const fr = {
         `Les services dont ${BRAND.name} dépend, vérifiés toutes les ${seconds} secondes. Si un écran ne répond plus, voyez ici quel service est en cause.`,
     },
   },
-  /* The Tableau de bord (TU.7): « what needs me today? ». Every number is the API's. */
+  /* The Tableau de bord: what changed since the last visit and what waits for the PO. Every number is the API's. */
   dashboard: {
     tagline: BRAND.tagline.fr, // the product's full line, above the title (the home's, ADR-048)
     window: "Depuis votre dernière visite",
     windowDates: (since: string, until: string) => `du ${since} au ${until}`,
-    windowHint: "Votre dernière visite est fixée à 7 jours avant l'horloge de démo. Tout est compté par le code, sans modèle.",
+    windowHint: "Votre dernière visite est fixée à 7 jours avant la date du jour de la démo.",
     accounts: (n: number) => `de ${plural(n, "compte", "comptes")}`,
-    tiles: {
-      label: "Les chiffres du jour",
+    seeAll: "Voir tout",
+    figures: {
+      label: "En chiffres",
       feedback: "Nouveaux retours",
       themes: "Thèmes",
-      bugs: "Bugs",
       requests: "Demandes",
       stories: "Stories",
-      rising: (n: number) => (n === 0 ? "aucun en hausse" : `${n} en hausse`),
-      blocking: (n: number) => (n === 0 ? "aucun bloquant" : plural(n, "bloquant", "bloquants")),
+      newThemes: (n: number) => (n === 0 ? "aucun nouveau" : plural(n, "nouveau", "nouveaux")),
       ranked: (n: number) => (n === 0 ? "aucune classée" : plural(n, "classée", "classées")),
-      toReview: (n: number) => (n === 0 ? "aucune à relire" : `${n} à relire`),
+      pushed: (n: number) => (n === 0 ? "aucune dans Plane" : `${n} dans Plane`),
     },
-    toDo: {
-      label: "À traiter",
-      hint: "Les bugs S1, les thèmes en hausse, les stories à relire, puis les bugs S2 : l'ordre est fixé par le code.",
-      empty: "Rien à traiter : aucun bug S1 ou S2, aucun thème en hausse, aucune story à relire.",
-      review: "À relire",
-      story: "Story",
-      versus: "contre",
-      risingHint: "Retours des 14 derniers jours, contre les 14 jours d'avant",
-      points: (n: number): string => (n > 1 ? "points" : "point"), // after the number, shown apart
-      hidden: (n: number) => plural(n, "autre bug S2", "autres bugs S2"),
-      allBugs: (n: number) => `Voir les ${plural(n, "bug", "bugs")}`,
-      allThemes: (n: number) => `les ${plural(n, "thème", "thèmes")}`,
-      allStories: (n: number) => `les ${plural(n, "story", "stories")}`,
+    bugs: {
+      label: "Bugs à traiter",
+      hint: (s1: number, s2: number) =>
+        `${s1} en S1, ${s2} en S2. À gravité égale, le plus de comptes touchés en tête.`,
+      empty: "Aucun bug S1 ou S2 : rien ne bloque vos clients aujourd'hui.",
+      isNew: "Nouveau",
+      isNewHint: "Premier signalement depuis votre dernière visite",
+      newReports: (n: number) => `+${plural(n, "signalement", "signalements")} depuis votre visite`,
+      accountsHint: "Comptes qui ont signalé ce bug",
+      hidden: (n: number) => `${plural(n, "autre bug", "autres bugs")} dans la priorisation`,
     },
     rising: {
-      label: "Ce qui monte",
-      hint: "Les 14 derniers jours contre les 14 d'avant, la plus forte hausse en tête.",
-      empty: "Aucun thème n'a plus de retours que les 14 jours d'avant.",
+      label: "Thèmes en hausse",
+      hint: "Retours des 14 derniers jours contre les 14 d'avant, la plus forte hausse en tête.",
+      empty: "Aucun thème en hausse sur les 14 derniers jours.",
+      versus: "contre",
+      riseHint: "Retours des 14 derniers jours, contre les 14 jours d'avant",
+      hidden: (n: number) => `${plural(n, "autre thème", "autres thèmes")} en hausse dans l'analyse`,
+    },
+    stories: {
+      label: "Stories à relire",
+      hint: `Rédigées par ${BRAND.name}, elles attendent votre validation avant d'aller dans Plane.`,
+      empty: "Aucune story n'attend votre relecture.",
+      review: "À relire",
+      points: (n: number): string => (n > 1 ? "points" : "point"), // after the number, shown apart
+      hidden: (n: number) => `${plural(n, "autre story", "autres stories")} à relire`,
     },
     speaking: {
       label: "Qui parle",
-      hint: "Depuis votre dernière visite.",
+      hint: "Les nouveaux retours par canal et les comptes les plus actifs, depuis votre dernière visite.",
       channelsLabel: (shares: string) => `Nouveaux retours par canal : ${shares}`,
+      channels: "Par canal",
       accounts: "Les plus actifs",
       unattributed: (n: number) => `${n} sans compte identifié`,
       flagged: (n: number) => `${plural(n, "retour signalé", "retours signalés")} : instructions adressées à l'IA`,
       seeFeedback: (n: number) => (n === 1 ? "Voir le retour" : `Voir les ${n} retours`),
       seeLatest: (n: number) => `Voir les ${n} plus récents`,
       feedbackTitle: "Nouveaux retours depuis votre dernière visite",
-    },
-    rene: {
-      analysis: (run: number, at: string) => `dernière analyse : ${formatKey("run", run)}${at ? `, le ${at}` : ""}`,
-      noAnalysis: "aucune analyse pour l'instant",
-      prioritize: (run: number, at: string) => `dernière priorisation : ${formatKey("run", run)}${at ? `, le ${at}` : ""}`,
-      noPrioritize: "aucune priorisation pour l'instant",
-      model: (model: string) => `modèle ${model}`,
     },
   },
   strategy: {
@@ -239,7 +241,7 @@ export const fr = {
     // The numbers block (card, panel, page): one labelled row each, values computed by code.
     countsRows: { volume: "Retours", channels: "Canaux", sentiment: "Ton des retours" },
     toneHint:
-      "René lit le ton de chaque retour, de -1 (exaspéré) à +1 (enthousiaste) : sa température, pas la gravité du sujet. Le code les classe en négatifs, neutres et positifs autour d'une bande neutre fixée dans la stratégie, et les compte.",
+      `${BRAND.name} lit le ton de chaque retour, de -1 (exaspéré) à +1 (enthousiaste) : sa température, pas la gravité du sujet. Le code les classe en négatifs, neutres et positifs autour d'une bande neutre fixée dans la stratégie, et les compte.`,
     volume: (n: number, accounts: number) => `${n} ${n > 1 ? "retours" : "retour"} de ${plural(accounts, "compte", "comptes")}`,
     flaggedCount: (n: number) => plural(n, "retour signalé", "retours signalés"),
     seeAll: (n: number) => (n === 1 ? "Voir le retour" : `Voir les ${n} retours`),
@@ -808,7 +810,7 @@ export const fr = {
     },
   },
   badge: {
-    providers: { local: "Local", mistral: "Mistral", replay: "Démonstration" },
+    providers: { local: "Local", mistral: "Mistral" },
     problems: { unreachable: "injoignable", misconfigured: "mal configuré", model_missing: "modèle absent" },
   },
 
@@ -839,7 +841,6 @@ export const fr = {
       plane: "Backlog (Plane)",
       llm_local: "Modèle auto-hébergé",
       llm_mistral: "Modèle cloud (Mistral)",
-      llm_replay: "Rejeu des réponses",
     },
     required: "Indispensable",
     optional: "Optionnel",
@@ -873,7 +874,7 @@ export const fr = {
     po: "fixé par la PO",
     legend: "En violet, ce que le modèle a jugé ou écrit. Le reste est calculé par le code.",
     draft: "Brouillon écrit par le modèle : relisez-le et corrigez-le avant de valider.",
-    providers: { local: "Serveur auto-hébergé", mistral: "Mistral (cloud)", replay: "Démonstration" } as Record<string, string>,
+    providers: { local: "Serveur auto-hébergé", mistral: "Mistral (cloud)" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },
     /** Short readable names of model families (TC.14), by `modelFamily`; an unknown family shows as is. */
@@ -955,7 +956,6 @@ export const fr = {
     hint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
     /** The same keys where the conversation cannot be reduced (the console's fixed panel). */
     hintFixed: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter",
-    paused: "La conversation est momentanément indisponible. Réessayez dans un instant.",
     /**
      * The subject bar above the composer (ADR-061, amended 2026-12-07): the one object the conversation is about,
      * chosen by the PO only, and the object open on screen as a hint they may make the subject or stop sending.
@@ -1106,7 +1106,6 @@ export const fr = {
       byDefaultHint: "Choisi dans la console",
       locked: "Verrouillé tant que les données ne sont pas pseudonymisées",
       noKey: "Aucune clé d'API sur le serveur",
-      replay: "La conversation est momentanément suspendue",
       tokens: (n: string) => `${n} jetons`,
       tokensLabel: (n: string) => `${n} jetons pour la dernière réponse : voir le détail`,
       last: "Dernière réponse",

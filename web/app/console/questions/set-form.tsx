@@ -89,19 +89,17 @@ export function SetForm({
     const raise = needsFollowUps(options.categories, categories) && s.follow_ups === 0;
     set({ categories, ...(raise ? { follow_ups: 1 } : {}) });
   };
-  const blocked = !options.available
-    ? "No Mistral key and the active provider is replay: switch to a model in Réglages."
-    : size < options.min_size
-      ? "Move at least one layer above 0."
-      : conversation && s.follow_ups === 0
-        ? "Conversation asks follow-ups: move the follow-ups slider above 0."
-        : total > options.max_size
-          ? `At most ${options.max_size} questions, follow-ups included.`
-          : length > options.max_instruction
-            ? `The instruction is longer than ${options.max_instruction} characters.`
-            : running
-              ? "A set is being written."
-              : null;
+  const blocked = size < options.min_size
+    ? "Move at least one layer above 0."
+    : conversation && s.follow_ups === 0
+      ? "Conversation asks follow-ups: move the follow-ups slider above 0."
+      : total > options.max_size
+        ? `At most ${options.max_size} questions, follow-ups included.`
+        : length > options.max_instruction
+          ? `The instruction is longer than ${options.max_instruction} characters.`
+          : running
+            ? "A set is being written."
+            : null;
 
   return (
     <section className="rounded-xl border bg-background" aria-label="New question set">

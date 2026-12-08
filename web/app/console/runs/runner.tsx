@@ -72,15 +72,12 @@ export async function statuses(): Promise<Partial<Record<ActionId, RunStatus>>> 
 }
 
 /**
- * The model a graph's next run uses (its choice in the console, else the environment default; replay over all), and
- * why it cannot run now (then Analysis and Prioritize are refused here, before the API). ADR-062.
+ * The model a graph's next run uses (its choice in the console, else the environment default), and why it cannot run
+ * now (then Analysis and Prioritize are refused here, before the API). ADR-062.
  */
 type ModelState = { provider: string; model: string; blocked: string | null };
 
 function modelState(llm: LlmHealth, graph?: GraphModel): ModelState {
-  if (llm.replay.on) {
-    return { provider: "replay", model: `${llm.replay.recordings} recordings`, blocked: null };
-  }
   const id = graph?.provider ?? llm.default;
   const p = llm.providers.find((candidate) => candidate.provider === id);
   if (!p) return { provider: id, model: "not configured", blocked: `No ${id} model is configured.` };
@@ -467,7 +464,7 @@ export function Runner({ runs, stage }: { runs: UseQueryResult<RunView[]>; stage
   const [confirming, setConfirming] = useState<"seed" | "reset" | null>(null);
   const pipeline = usePipelineRun();
   const { start, runId, graph, busy, running } = pipeline;
-  // Each graph's own model (ADR-062): its choice in the console, else the environment default; replay over all.
+  // Each graph's own model (ADR-062): its choice in the console, else the environment default.
   const models = useModels();
   const choiceOf = (id: ActionId) => models.data?.graphs.find((g) => g.graph === id);
   const modelOf = (id?: ActionId) => (llm.data ? modelState(llm.data, id && choiceOf(id)) : null);
@@ -517,7 +514,7 @@ export function Runner({ runs, stage }: { runs: UseQueryResult<RunView[]>; stage
         </p>
         {usesModel && (
           <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-            {llm.data?.replay.on ? "replay, over every graph" : "environment default"}
+            environment default
             {fallback ? <ModelChip provider={fallback.provider} model={fallback.model} /> : llm.error ? "unknown" : "…"}
           </span>
         )}

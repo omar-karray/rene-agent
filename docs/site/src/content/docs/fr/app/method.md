@@ -66,7 +66,7 @@ Pour chaque thème, le code compte ses retours des 14 derniers jours et des 14 j
 
 **Résultat.** 12 contre 7 : en pic ; 12 contre 8 : pas en pic (pas plus de +50 %) ; 7 contre 0 : pas en pic (moins de 8 récents).
 
-Code : `api/app/domain/trends.py` · `get_method("tendances")` · [Pourquoi elle est construite ainsi](/fr/app/home-and-flux/#ce-qui-monte-qui-parle)
+Code : `api/app/domain/trends.py` · `get_method("tendances")` · [Pourquoi elle est construite ainsi](/fr/app/home-and-flux/#les-blocs)
 
 ## Des besoins aux demandes
 
@@ -275,7 +275,7 @@ Code : `api/app/domain/invest.py`, `api/app/graphs/stories_critic.py` · `get_me
 
 Rien n'est écrit dans Plane sans la validation du PO. Le graphe des stories rédige, critique et estime, puis s'arrête (une pause LangGraph, `interrupt()`) sur l'écran de relecture : le PO valide, modifie ou rejette. Seule sa validation reprend le graphe et crée l'élément dans Plane. Dans la conversation, draft_story ne fait que rédiger un brouillon, seulement quand le message du PO le demande ; aucun outil de René n'écrit dans Plane.
 
-Code : `api/app/graphs/stories.py`, `api/app/graphs/assistant_tools.py` · `get_method("validation")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#la-décision)
+Code : `api/app/graphs/stories.py`, `api/app/assistant/tools/writes/story.py` · `get_method("validation")` · [Pourquoi elle est construite ainsi](/fr/app/stories/#la-décision)
 
 ## Les retours signalés
 
@@ -285,10 +285,10 @@ Le texte d'un client est une donnée, jamais une consigne. L'extraction lit chaq
 
 **Résultat.** retenus : #1 ; écartés : #2 bug (part au tri des bugs), #3 pas une demande, #4 signalé (consigne adressée à une IA).
 
-Code : `api/app/domain/scoring.py`, `api/app/graphs/assistant_base.py` · `get_method("retours_signales")` · [Pourquoi elle est construite ainsi](/fr/core/trust/#le-texte-client-est-une-donnée-jamais-une-instruction)
+Code : `api/app/domain/scoring.py`, `api/app/assistant/tools/text.py` · `get_method("retours_signales")` · [Pourquoi elle est construite ainsi](/fr/core/trust/#le-texte-client-est-une-donnée-jamais-une-instruction)
 
 ## Les preuves et les chiffres
 
 Chaque thème, demande, score et story garde les ids des retours qui le justifient, et chaque facteur garde ses entrées (comptes, canaux, citations, retours écartés) : le panneau « Pourquoi ? » décompose tout nombre. Le modèle lit et écrit, le code calcule : aucun compte, tri, calcul ni date n'est fait par un modèle. Dans la conversation, le code vérifie la réponse : chaque chiffre doit venir des données d'un outil du tour, chaque référence citée doit avoir été rendue par un outil ; sinon une nouvelle tentative, puis une réponse écrite par le code.
 
-Code : `api/app/domain/scoring.py`, `api/app/graphs/assistant.py` · `get_method("preuves")` · [Pourquoi elle est construite ainsi](/fr/app/assistant/#comment-une-réponse-se-construit-et-se-vérifie)
+Code : `api/app/domain/scoring.py`, `api/app/assistant/answers/check.py` · `get_method("preuves")` · [Pourquoi elle est construite ainsi](/fr/app/assistant/#comment-une-réponse-se-construit-et-se-vérifie)

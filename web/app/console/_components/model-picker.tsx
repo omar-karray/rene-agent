@@ -143,9 +143,7 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["console", "models"] }),
   });
   const model = graphModel(graph, view);
-  const label = view.replay
-    ? "replay"
-    : `${providerLabel(view, graph.provider)} · ${shortModel(model) || "not configured"}`;
+  const label = `${providerLabel(view, graph.provider)} · ${shortModel(model) || "not configured"}`;
   const defaultModel = view.providers.find((p) => p.provider === graph.provider)?.model;
   // A row naming its provider's default model reads as « default model »: the same choice.
   const chosen = graph.model === defaultModel ? null : graph.model;
@@ -157,7 +155,7 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
             <button
               type="button"
               aria-label={`Model of ${graph.graph}: ${label}. Change it`}
-              title={view.replay ? "Replay is on: every graph answers from recordings" : model}
+              title={model}
               disabled={change.isPending}
               className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-none font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
             >
@@ -192,7 +190,6 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
               Applies to the next run; a run in progress keeps its model. Every Mistral model goes through the PII
               masking.
               {graph.graph === "assistant" && " The PO's own choice in the app overrides this default for them."}
-              {view.replay && " Replay is on: every graph answers from recordings until it is switched off."}
             </p>
           </DropdownMenuContent>
         </DropdownMenu>

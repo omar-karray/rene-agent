@@ -15,7 +15,7 @@ export const en = {
     nav: "Screens",
     settings: "Settings",
     status: "Open the system status",
-    console: "Developer console",
+    credit: `${BRAND.name}, the POs' copilot · designed and built by Omar Karray`,
     language: "Language",
     languageCurrent: (name: string) => `Language: ${name}`,
     languages: { fr: "Français", en: "English" },
@@ -37,7 +37,9 @@ export const en = {
     accueil: {
       label: "Dashboard",
       title: "Dashboard",
-      subtitle: "What has changed since your last visit, and what needs you first. Open a line for a preview.",
+      subtitle:
+        "What has changed since your last visit and what waits for your decision: the bugs to handle, the rising " +
+        "themes, the stories to review. Open a line for a preview.",
     },
     flux: {
       label: "Flux",
@@ -81,43 +83,50 @@ export const en = {
     tagline: BRAND.tagline.en,
     window: "Since your last visit",
     windowDates: (since: string, until: string) => `from ${since} to ${until}`,
-    windowHint: "Your last visit is set to 7 days before the demo clock. Everything is counted by code, with no model.",
+    windowHint: "Your last visit is set to 7 days before the demo's today.",
     accounts: (n: number) => `from ${plural(n, "account", "accounts")}`,
-    tiles: {
-      label: "Today's figures",
+    seeAll: "See all",
+    figures: {
+      label: "In figures",
       feedback: "New feedback",
       themes: "Themes",
-      bugs: "Bugs",
       requests: "Requests",
       stories: "Stories",
-      rising: (n: number) => (n === 0 ? "none rising" : `${n} rising`),
-      blocking: (n: number) => (n === 0 ? "none blocking" : `${n} blocking`),
+      newThemes: (n: number) => (n === 0 ? "none new" : `${n} new`),
       ranked: (n: number) => (n === 0 ? "none ranked" : `${n} ranked`),
-      toReview: (n: number) => (n === 0 ? "none to review" : `${n} to review`),
+      pushed: (n: number) => (n === 0 ? "none in Plane" : `${n} in Plane`),
     },
-    toDo: {
-      label: "To handle",
-      hint: "S1 bugs, rising themes, stories to review, then S2 bugs: code sets the order.",
-      empty: "Nothing to handle: no S1 or S2 bug, no rising theme, no story to review.",
-      review: "To review",
-      story: "Story",
-      versus: "vs",
-      risingHint: "Feedback of the last 14 days, against the 14 days before",
-      points: (n: number) => (n === 1 ? "point" : "points"), // after the number, shown apart
-      hidden: (n: number) => plural(n, "more S2 bug", "more S2 bugs"),
-      allBugs: (n: number) => `See the ${plural(n, "bug", "bugs")}`,
-      allThemes: (n: number) => `the ${plural(n, "theme", "themes")}`,
-      allStories: (n: number) => `the ${plural(n, "story", "stories")}`,
+    bugs: {
+      label: "Bugs to handle",
+      hint: (s1: number, s2: number) => `${s1} in S1, ${s2} in S2. At equal severity, the most accounts first.`,
+      empty: "No S1 or S2 bug: nothing blocks your customers today.",
+      isNew: "New",
+      isNewHint: "First reported since your last visit",
+      newReports: (n: number) => `+${plural(n, "report", "reports")} since your visit`,
+      accountsHint: "Accounts that reported this bug",
+      hidden: (n: number) => `${plural(n, "more bug", "more bugs")} in Prioritization`,
     },
     rising: {
-      label: "What is rising",
-      hint: "The last 14 days against the 14 before, the largest rise first.",
-      empty: "No theme has more feedback than in the 14 days before.",
+      label: "Rising themes",
+      hint: "Feedback of the last 14 days against the 14 before, the largest rise first.",
+      empty: "No theme is rising over the last 14 days.",
+      versus: "vs",
+      riseHint: "Feedback of the last 14 days, against the 14 days before",
+      hidden: (n: number) => `${plural(n, "more rising theme", "more rising themes")} in Analysis`,
+    },
+    stories: {
+      label: "Stories to review",
+      hint: `Written by ${BRAND.name}, they wait for your approval before going to Plane.`,
+      empty: "No story waits for your review.",
+      review: "To review",
+      points: (n: number) => (n === 1 ? "point" : "points"), // after the number, shown apart
+      hidden: (n: number) => `${plural(n, "more story", "more stories")} to review`,
     },
     speaking: {
       label: "Who is speaking",
-      hint: "Since your last visit.",
+      hint: "New feedback by channel and the most active accounts, since your last visit.",
       channelsLabel: (shares: string) => `New feedback by channel: ${shares}`,
+      channels: "By channel",
       accounts: "Most active",
       unattributed: (n: number) => `${n} from no known account`,
       flagged: (n: number) =>
@@ -125,13 +134,6 @@ export const en = {
       seeFeedback: (n: number) => (n === 1 ? "See the feedback" : `See the ${n} feedback items`),
       seeLatest: (n: number) => `See the ${n} most recent`,
       feedbackTitle: "New feedback since your last visit",
-    },
-    rene: {
-      analysis: (run: number, at: string) => `last analysis: ${formatKey("run", run)}${at ? `, on ${at}` : ""}`,
-      noAnalysis: "no analysis yet",
-      prioritize: (run: number, at: string) => `last prioritization: ${formatKey("run", run)}${at ? `, on ${at}` : ""}`,
-      noPrioritize: "no prioritization yet",
-      model: (model: string) => `model ${model}`,
     },
   },
   strategy: {
@@ -198,7 +200,7 @@ export const en = {
     // The numbers block (card, panel, page): one labelled row each, values computed by code.
     countsRows: { volume: "Feedback", channels: "Channels", sentiment: "Tone of the feedback" },
     toneHint:
-      "René reads the tone of each feedback item, from -1 (exasperated) to +1 (enthusiastic): its temperature, not how serious the subject is. Code sorts them into negative, neutral and positive around a neutral band set in the strategy, and counts them.",
+      `${BRAND.name} reads the tone of each feedback item, from -1 (exasperated) to +1 (enthusiastic): its temperature, not how serious the subject is. Code sorts them into negative, neutral and positive around a neutral band set in the strategy, and counts them.`,
     volume: (n: number, accounts: number) => `${plural(n, "item", "items")} from ${plural(accounts, "account", "accounts")}`,
     flaggedCount: (n: number) => plural(n, "flagged item", "flagged items"),
     seeAll: (n: number) => (n === 1 ? "See the feedback" : `See the ${n} feedback items`),
@@ -715,7 +717,7 @@ export const en = {
     },
   },
   badge: {
-    providers: { local: "Local", mistral: "Mistral", replay: "Demo" },
+    providers: { local: "Local", mistral: "Mistral" },
     problems: { unreachable: "unreachable", misconfigured: "misconfigured", model_missing: "model missing" },
   },
 
@@ -746,7 +748,6 @@ export const en = {
       plane: "Backlog (Plane)",
       llm_local: "Self-hosted model",
       llm_mistral: "Cloud model (Mistral)",
-      llm_replay: "Answer replay",
     },
     required: "Required",
     optional: "Optional",
@@ -780,7 +781,7 @@ export const en = {
     po: "set by the PO",
     legend: "In violet, what the model judged or wrote. The rest is computed by code.",
     draft: "Draft written by the model: read it and correct it before approving.",
-    providers: { local: "Self-hosted server", mistral: "Mistral (cloud)", replay: "Demo" } as Record<string, string>,
+    providers: { local: "Self-hosted server", mistral: "Mistral (cloud)" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },
     modelNames: { "mistral-medium": "medium", "mistral-small": "small", "mistral-large": "large" } as Record<
@@ -857,7 +858,6 @@ export const en = {
     stop: "Stop the answer",
     hint: "Enter to send · Shift+Enter for a new line · Esc to stop or minimize",
     hintFixed: "Enter to send · Shift+Enter for a new line · Esc to stop",
-    paused: "The chat is unavailable for a moment. Try again shortly.",
     subject: {
       label: "Topic",
       hint: `The item you are talking about with ${BRAND.name}. It changes when you write a key (or mention it with @), pick the item on screen, or remove it: ${BRAND.name} never changes it on its own.`,
@@ -992,7 +992,6 @@ export const en = {
       byDefaultHint: "Chosen in the console",
       locked: "Locked until the data is pseudonymized",
       noKey: "No API key on the server",
-      replay: "The chat is paused for a moment",
       tokens: (n: string) => `${n} tokens`,
       tokensLabel: (n: string) => `${n} tokens for the last answer: see the detail`,
       last: "Last answer",

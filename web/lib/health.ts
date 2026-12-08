@@ -11,7 +11,7 @@ import type { Dictionary } from "./i18n/fr";
 
 export type OverallStatus = "ok" | "degraded" | "down";
 export type CheckStatus = OverallStatus | "disabled";
-export type ActiveLlm = "local" | "mistral" | "replay";
+export type ActiveLlm = "local" | "mistral";
 
 export type Check = {
   id: string;
@@ -35,7 +35,7 @@ export type HealthReport = {
 
 const OVERALL_STATUSES: readonly string[] = ["ok", "degraded", "down"];
 const CHECK_STATUSES: readonly string[] = ["ok", "degraded", "down", "disabled"];
-const ACTIVE_LLMS: readonly string[] = ["local", "mistral", "replay"];
+const ACTIVE_LLMS: readonly string[] = ["local", "mistral"];
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -77,8 +77,8 @@ export function parseHealth(raw: unknown): HealthReport {
 
 // ── GET /api/health/llm (LLMRouter.health() in api/app/core/llm.py) ─────────────────────────────────────────────────
 
-/** A provider a graph, or the PO's chat, can run on (ADR-062); replay is a switch over all of them. */
-export type ChatModel = "local" | "mistral";
+/** A provider a graph, or the PO's chat, can run on (ADR-062). */
+export type ChatModel = ActiveLlm;
 
 export type ProviderHealth = {
   provider: ChatModel;
@@ -98,7 +98,7 @@ export type ProviderHealth = {
 };
 
 export type LlmHealth = {
-  /** Replay while its switch is on, else `default`: what a graph with no choice of its own runs on. */
+  /** The process's provider, `default`: what a graph with no choice of its own runs on. */
   active: ActiveLlm;
   /** The environment default (`LLM_PROVIDER`). */
   default: ChatModel;
@@ -107,15 +107,13 @@ export type LlmHealth = {
   /** Its model: the console's model for the chat, else that provider's default. Absent from an older API. */
   chat_default_model?: string;
   providers: ProviderHealth[];
-  replay: { recordings: number; recording: boolean; on: boolean };
 };
 
 /**
- * The provider René's chat answers on (ADR-062): replay while its switch is on (then he does not converse), else the
- * PO's own choice when it can answer, else the console's choice for the chat. `choice`: what this browser keeps.
+ * The provider René's chat answers on (ADR-062): the PO's own choice when it can answer, else the console's choice for
+ * the chat. `choice`: what this browser keeps.
  */
-export function chatProvider(llm: LlmHealth, choice: ChatChoice | null): ActiveLlm {
-  if (llm.replay.on) return "replay";
+export function chatProvider(llm: LlmHealth, choice: ChatChoice | null): ChatModel {
   return usableChoice(llm, choice)?.provider ?? llm.chat_default;
 }
 
@@ -136,10 +134,9 @@ export function usableChoice(llm: LlmHealth, choice: ChatChoice | null): ChatCho
 
 /**
  * The model René's chat answers on (TC.14), resolved as the API does: the PO's model > the console's model when the PO
- * chose the console's provider > the provider's default. Null while replay is on, or when the API does not say.
+ * chose the console's provider > the provider's default. Null when the API does not say.
  */
 export function chatModel(llm: LlmHealth, choice: ChatChoice | null): string | null {
-  if (llm.replay.on) return null;
   const usable = usableChoice(llm, choice);
   const provider = usable?.provider ?? llm.chat_default;
   if (usable?.model) return usable.model;
@@ -179,7 +176,7 @@ export type StorageHealth = { active: StorageBackend; backends: BackendHealth[] 
 // ── Tones and labels ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Visual tone, mapped to colours by the components. */
-export type Tone = "ok" | "warn" | "bad" | "off" | "replay" | "pending";
+export type Tone = "ok" | "warn" | "bad" | "off" | "pending";
 
 export const OVERALL_TONE: Record<HealthReport["status"], Tone> = { ok: "ok", degraded: "warn", down: "bad", unknown: "off" };
 

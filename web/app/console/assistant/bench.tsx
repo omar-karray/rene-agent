@@ -20,7 +20,7 @@ const PAGES: readonly Page[] = ["accueil", "insights", "priorisation", "stories"
 const RECORD_TYPES: readonly RecordType[] = ["feedback", "request", "theme", "story"]; // what a screen selects
 const MAX_EVENTS = 500;
 const STICK_PX = 32; // within this of the bottom, new events keep the list at the bottom
-/** The assistant's nodes that call the model (api/app/graphs/assistant.py). */
+/** The assistant's nodes that call the model (api/app/assistant/graph/build.py). */
 const CALL_NODES = ["agent", "answer"] as const;
 const SELECT = "h-7 rounded-md border bg-background px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50";
 

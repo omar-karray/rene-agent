@@ -1,6 +1,6 @@
 ---
 title: Dashboard and Flux
-description: "« Tableau de bord », what needs the PO today, counted by code; « Flux », every customer message beside the Plane backlog, each side answering the other."
+description: "« Tableau de bord », what changed and what waits for the PO, one block per kind of object; « Flux », every customer message beside the Plane backlog, each side answering the other."
 sidebar:
   order: 10
 ---
@@ -10,52 +10,87 @@ customers actually wrote and where each message led in the backlog.
 
 ## Tableau de bord
 
-The home screen, at `/`. Its subtitle speaks to the PO: « Ce qui a changé depuis votre dernière visite, et ce qui
-vous attend en premier. » (*What has changed since your last visit, and what needs you first.*) No model is called to
-draw this page: every number on it comes from the API as counted.
+The home screen, at `/`. Its subtitle speaks to the PO: « Ce qui a changé depuis votre dernière visite et ce qui
+attend votre décision : les bugs à traiter, les thèmes en hausse, les stories à relire. » (*What has changed since
+your last visit and what waits for your decision: the bugs to handle, the rising themes, the stories to review.*) No
+model is called to draw this page: every number on it comes from the API as counted.
+
+The page reads from top to bottom, from the broadest to the most precise: a few figures, then one block per kind of
+object, then who is writing in.
+
+<figure class="diagram">
+
+```mermaid
+flowchart TB
+  accTitle: The layout of the Tableau de bord
+  accDescr: Four figures in one strip on top. Below, two columns, the bugs to handle on the left, the rising themes and the stories to review on the right. Then who is speaking, across the page.
+  figures[En chiffres<br/>4 figures, each a link]
+  bugs[Bugs à traiter<br/>S1 then S2]
+  rising[Thèmes en hausse]
+  stories[Stories à relire]
+  who[Qui parle<br/>channels and accounts]
+  figures --> bugs
+  figures --> rising --> stories
+  bugs --> who
+  stories --> who
+  class figures src
+  class bugs,rising,stories step
+  class who src
+```
+
+<figcaption>Bugs on the left, themes and stories on the right: one kind of object per block, never mixed.</figcaption>
+</figure>
 
 ### Since your last visit
 
 Under the subtitle, « Depuis votre dernière visite » (*Since your last visit*) with its dates. In the demo, the last
-visit is fixed at 7 days before the demo clock, so the window is the same on every run.
+visit is fixed at 7 days before the demo's today, so the window is the same on every run.
 
-The weekly digest, the same summary by e-mail, has no button on this page: the API still sends it
-(`POST /digest/send`).
+### The figures
 
-### Today's figures
+One strip of four figures, each with one fact beside it, each opening its screen. A number shown in a block below is
+not repeated here: the bugs have no figure, their block says how many there are.
 
-Five tiles, one number each and one line under it; each opens its screen.
-
-| Tile | The number | The line under it | Opens |
+| Figure | The number | Beside it | Opens |
 |---|---|---|---|
 | « Nouveaux retours » (*New feedback*) | Feedback received since the last visit | From how many accounts | « Flux » |
-| « Thèmes » (*Themes*) | Themes today | How many are rising | « Analyse » |
-| « Bugs » | Bug requests in triage | How many block customers | The bugs' triage in « Priorisation » |
+| « Thèmes » (*Themes*) | Themes today | How many appeared since the last visit | « Analyse » |
 | « Demandes » (*Requests*) | Requests today | How many are ranked | « Demandes » |
-| « Stories » | Stories drafted | How many wait for review | « Stories » |
+| « Stories » | Stories drafted | How many are in Plane | « Stories » |
 
-### À traiter
+### The blocks
 
-« À traiter » (*To handle*) is the PO's to-do list, in an order code fixes: « Les bugs S1, les thèmes en hausse, les
-stories à relire, puis les bugs S2 » (*S1 bugs, rising themes, stories to review, then S2 bugs*). The first three
-groups are always shown whole; S2 bugs fill the list up to six lines, and a link says how many more there are. Each
-line opens its object in the [side panel](/app/reading-a-screen/#the-side-panel): a bug its request, a rising theme
-its theme, a story its story. An empty list says so: « Rien à traiter : aucun bug S1 ou S2, aucun thème en hausse,
-aucune story à relire. »
+Each block holds one kind of object and says, in its heading, its name, how many there are, and in what order they
+come. « Voir tout » (*See all*) opens the screen that holds them all. Each line opens its object in the
+[side panel](/app/reading-a-screen/#the-side-panel); the page stays where it is.
+
+- **« Bugs à traiter »** (*Bugs to handle*): the bug requests in S1, then in S2; at equal severity, the one that
+  touches the most accounts first. A line shows the severity, René's title, the request's key (REQ-…), how many
+  reports came in since the last visit (« +6 signalements depuis votre visite »), « Nouveau » (*New*) when the bug
+  was first reported since then, and the accounts that reported it. Up to twelve lines; a link says how many more
+  wait in Priorisation.
+- **« Thèmes en hausse »** (*Rising themes*): the themes marked « En hausse » in Analyse, the largest rise first. A
+  line shows the theme's name, bars for its last 8 weeks (the last two, the 14 days that count, in amber), and the
+  rise itself: « 34 contre 18 », the feedback of the last 14 days against the 14 before.
+- **« Stories à relire »** (*Stories to review*): the stories René wrote that wait for the PO's approval before
+  going to Plane. A line shows the story's title, its key (US-…), its INVEST verdict and its estimate in points.
+
+An empty block says so in one line, for example « Aucun bug S1 ou S2 : rien ne bloque vos clients aujourd'hui. » (*No
+S1 or S2 bug: nothing blocks your customers today.*)
 
 How a bug gets S1 or S2, and when a theme counts as rising, are code rules with fixed thresholds:
 [bug triage](/app/method/#bug-triage-s1-to-s3) and [rising themes](/app/method/#rising-themes-spike).
 
-### What is rising, who is speaking
+### Who is speaking
 
-- **« Ce qui monte »** (*What is rising*): the five themes whose feedback grew most over the last 14 days against
-  the 14 before, the largest rise first, each with bars for its last 8 weeks. A click opens the theme in the panel.
-- **« Qui parle »** (*Who is speaking*): since the last visit, the share of new feedback by channel, the most active
-  accounts, how many messages came from no known account, and how many were flagged as instructions addressed to an
-  AI. « Voir les n retours » (*See the n feedback items*) opens the new messages in the side panel.
+**« Qui parle »** (*Who is speaking*), across the page: since the last visit, the share of new feedback by channel
+beside the most active accounts, how many messages came from no known account, and how many were flagged as
+instructions addressed to an AI. « Voir les n plus récents » (*See the n most recent*) opens the new messages in the
+side panel; « Voir tout » opens Flux.
 
-At the bottom, one quiet line tells where René stands: the last analysis run, the last prioritization run (each a
-link), and the model answering now.
+### On a narrow screen
+
+The figures fold into two columns and the blocks stack in one: bugs, rising themes, stories, then who is speaking.
 
 ## Flux
 

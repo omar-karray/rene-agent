@@ -102,14 +102,12 @@ export function ChatThread({
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [assistant.chat, frameKey, notices]);
 
-  // The live health first: the console's demo switch may have changed since the thread was read.
-  const canChat = llm.data ? !llm.data.replay.on : assistant.canChat;
   // The PO's own model for the chat, sent with each message when it can answer; else the console's (ADR-062).
   const choice = useChatModel();
 
   function send(text: string) {
     const question = text.trim();
-    if (!question || running || canChat === false) return;
+    if (!question || running) return;
     stick.current = true;
     void assistant.send(question, context, llm.data ? usableChoice(llm.data, choice) : choice);
   }
@@ -143,22 +141,20 @@ export function ChatThread({
         {laid.length === 0 && !running ? (
           <div className="flex flex-col gap-4 pt-1">
             <p className="text-sm leading-relaxed text-muted-foreground">{t.chat.intro}</p>
-            {canChat !== false && (
-              <div className="flex flex-col gap-1.5">
-                <p className="text-xs font-medium text-muted-foreground">{t.chat.starters.title}</p>
-                {starters.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    lang="fr"
-                    onClick={() => send(s)}
-                    className="rounded-lg border px-3 py-2 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-medium text-muted-foreground">{t.chat.starters.title}</p>
+              {starters.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  lang="fr"
+                  onClick={() => send(s)}
+                  className="rounded-lg border px-3 py-2 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           laid.map((segment, i) =>
@@ -171,7 +167,7 @@ export function ChatThread({
         )}
         {live && <LiveTurn live={live} t={t} />}
         {!readOnly && onDismissNotice && (
-          <RunNotices notices={notices} busy={running || canChat === false} onAsk={send} onDismiss={onDismissNotice} t={t} />
+          <RunNotices notices={notices} busy={running} onAsk={send} onDismiss={onDismissNotice} t={t} />
         )}
       </div>
       <p className="sr-only" aria-live="polite">
@@ -189,7 +185,6 @@ export function ChatThread({
               send(draft);
               setDraft("");
             }}
-            disabled={canChat === false}
             busy={running}
             composerRef={composerRef}
             onPick={(option) => {
@@ -214,7 +209,7 @@ export function ChatThread({
               <Button
                 type="submit"
                 size="icon-sm"
-                disabled={!draft.trim() || canChat === false}
+                disabled={!draft.trim()}
                 aria-label={t.chat.send}
                 title={t.chat.send}
                 className="bg-ai text-ai-foreground hover:bg-ai/90 focus-visible:border-ai focus-visible:ring-ai/40 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
@@ -228,8 +223,6 @@ export function ChatThread({
         <p id={HINT_ID} title={keys} className="mt-1.5 truncate px-1 text-[11px] text-muted-foreground max-sm:sr-only">
           {keys}
         </p>
-        {/* The console's demo switch (recorded answers) holds no conversation: the app only says it is paused. */}
-        {canChat === false && <p className="mt-2 text-xs text-warn">{t.chat.paused}</p>}
       </form>
     </RefLinks>
   );
@@ -239,7 +232,6 @@ function Composer({
   value,
   onChange,
   onSend,
-  disabled,
   busy,
   composerRef,
   onPick,
@@ -248,7 +240,6 @@ function Composer({
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
-  disabled: boolean;
   busy: boolean;
   composerRef?: RefObject<HTMLTextAreaElement | null>;
   onPick: (option: RefOption) => void;
@@ -267,7 +258,6 @@ function Composer({
         rows={1}
         value={value}
         maxLength={MAX_QUESTION_CHARS}
-        disabled={disabled}
         placeholder={t.chat.placeholder}
         aria-label={t.chat.placeholder}
         aria-describedby={HINT_ID}
@@ -287,7 +277,7 @@ function Composer({
             if (!busy) onSend(); // while an answer runs, Enter waits: the button is Stop
           }
         }}
-        className="scroll-thin block max-h-45 min-h-10 w-full resize-none field-sizing-content bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+        className="scroll-thin block max-h-45 min-h-10 w-full resize-none field-sizing-content bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground"
       />
     </div>
   );

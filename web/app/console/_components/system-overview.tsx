@@ -33,7 +33,7 @@ const BLOCKS: readonly Block[] = [
   {
     id: "ai",
     title: "AI",
-    blurb: "Chat models (one per graph, chosen in Settings → Models), replay, embeddings",
+    blurb: "Chat models (one per graph, chosen in Settings → Models), embeddings",
     holds: inLayer("ai"),
   },
 ];
@@ -105,8 +105,8 @@ function ComponentCard({ c }: { c: Component }) {
 }
 
 /**
- * Which model answers, in one line, and where to change it: the replay switch and each graph's provider and model
- * live on Settings → Models (one switch in the console, not two; ADR-062, TC.14).
+ * Which model answers, in one line, and where to change it: each graph's provider and model live on Settings → Models
+ * (ADR-062, TC.14).
  */
 function ModelsLink({ active }: { active: string }) {
   return (
@@ -114,8 +114,8 @@ function ModelsLink({ active }: { active: string }) {
       href="/console/settings/models"
       className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
     >
-      {active === "replay" ? "Replay is on: every graph answers from recordings" : `Environment default: ${active}`}
-      {" · "}models and replay in Settings
+      {`Environment default: ${active}`}
+      {" · "}models in Settings
       <ArrowRight className="size-3" aria-hidden />
     </Link>
   );

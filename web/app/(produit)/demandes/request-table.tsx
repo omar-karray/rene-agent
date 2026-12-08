@@ -222,7 +222,7 @@ function RequestRow({
         ) : (
           <span className="flex flex-wrap items-center gap-1.5">
             {c.stories(stories.length)}
-            {stories.some((s) => s.waiting) && <SignalBadge signal="neutral">{t.dashboard.toDo.review}</SignalBadge>}
+            {stories.some((s) => s.waiting) && <SignalBadge signal="neutral">{t.dashboard.stories.review}</SignalBadge>}
           </span>
         )}
       </td>

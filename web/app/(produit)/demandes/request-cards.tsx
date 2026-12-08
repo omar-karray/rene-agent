@@ -203,7 +203,7 @@ function RequestCard({
         {stories.length > 0 && (
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             {c.stories(stories.length)}
-            {stories.some((s) => s.waiting) && <SignalBadge signal="neutral">{t.dashboard.toDo.review}</SignalBadge>}
+            {stories.some((s) => s.waiting) && <SignalBadge signal="neutral">{t.dashboard.stories.review}</SignalBadge>}
           </span>
         )}
       </div>

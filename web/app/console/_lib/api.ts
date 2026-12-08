@@ -304,7 +304,7 @@ export type ProviderChoice = {
   models: string[];
   refusal: string | null;
 };
-export type ModelsView = { default: ModelProvider; replay: boolean; providers: ProviderChoice[]; graphs: GraphModel[] };
+export type ModelsView = { default: ModelProvider; providers: ProviderChoice[]; graphs: GraphModel[] };
 
 /** Settings → Providers (TC.21, ADR-078): what configures each provider, read-only. Never a value of a key. */
 export type KeyState = {
@@ -402,8 +402,6 @@ export const api = {
   /** The activity feed, newest first, one page from `before` (null: the newest). */
   activity: (filters: ActivityFilters, before: number | null, limit = 100) =>
     request<ActivityPage>(`/console/activity?${activityQuery(filters, before, limit)}`),
-  /** The demo fallback over every graph and the chat; a run already started keeps its model. */
-  setReplay: (on: boolean) => request<{ replay: boolean; active: string }>("/llm/replay", jsonBody("PUT", { on })),
   models: () => request<ModelsView>("/console/models"),
   providers: () => request<ProvidersView>("/console/providers"),
   /** `GET {base}/models` on that provider, no customer text: a read of the provider, nothing recorded. */

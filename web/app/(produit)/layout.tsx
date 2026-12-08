@@ -6,7 +6,8 @@ import { ThemeMenu } from "@/components/theme-menu";
 import { ChatDockSpace, ChatProvider } from "./_components/chat/chat-context";
 import { ChatWindow } from "./_components/chat/chat-window";
 import { FeedbackSheetProvider } from "./_components/feedback-sheet";
-import { ConsoleLink, ProductNav, ScreensMenu, SettingsLink } from "./_components/nav";
+import { Credit } from "./_components/credit";
+import { ProductNav, ScreensMenu, SettingsLink } from "./_components/nav";
 import { Wordmark } from "./_components/wordmark";
 
 /**
@@ -17,7 +18,8 @@ import { Wordmark } from "./_components/wordmark";
  * René's window (⌘K: a pill bottom left, then docked on the left or floating) and the feedback sheet (right) live
  * here, above the pages: a turn keeps streaming while the PO changes page, and every screen opens « #123 » in the
  * same sheet, which never closes the window.
- * The route group keeps the developer console (/console, English) on its own layout.
+ * The footer carries the credit line. The route group keeps the developer console (/console, English) on its own
+ * layout.
  */
 export default function ProductLayout({ children }: { children: ReactNode }) {
   return (
@@ -47,8 +49,8 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
             <ChatDockSpace>
               <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-6 py-8">{children}</main>
               {/* Its bottom padding clears the assistant's launcher, bottom left. */}
-              <footer className="mx-auto w-full max-w-7xl px-6 pb-20 text-xs text-muted-foreground">
-                <ConsoleLink />
+              <footer className="mx-auto w-full max-w-7xl px-6 pb-20 text-center text-xs text-muted-foreground">
+                <Credit />
               </footer>
             </ChatDockSpace>
           </div>

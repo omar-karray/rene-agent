@@ -78,14 +78,12 @@ function modelLabel(llm: LlmHealth, provider: ChatModel, model: string, t: Dicti
 /**
  * « gemma-4 · Local »: the model the chat answers on (`chatProvider`, `chatModel`), and a menu to choose it for this
  * browser: the console's choice (« Par défaut »), the self-hosted server, or one of Mistral's allowed models (`chat-model.ts`,
- * ADR-062, TC.14). It never changes the batches, as the menu says. While replay is on the chip says so and the
- * choices wait.
+ * ADR-062, TC.14). It never changes the batches, as the menu says.
  */
 function ModelMenu({ llm, t }: { llm: LlmHealth; t: Dictionary }) {
   const b = t.chat.bar;
   const choice = useChatModel();
   const active = chatProvider(llm, choice);
-  const replay = active === "replay";
   const model = chatModel(llm, choice);
   const name = t.badge.providers[active];
   const label = model ? `${modelFamily(model)} · ${name}` : name;
@@ -112,12 +110,11 @@ function ModelMenu({ llm, t }: { llm: LlmHealth; t: Dictionary }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" className="w-72">
           <DropdownMenuLabel>{b.menuTitle}</DropdownMenuLabel>
-          {replay && <p className="px-2 pb-1.5 text-[11px] leading-snug text-muted-foreground">{b.replay}</p>}
           <DropdownMenuRadioGroup
             value={value}
             onValueChange={(next) => setChatModel(parseChoiceValue(next))}
           >
-            <DropdownMenuRadioItem value={DEFAULT} disabled={replay} className="items-start">
+            <DropdownMenuRadioItem value={DEFAULT} className="items-start">
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span>{b.byDefault(byDefault)}</span>
                 <span className="text-[11px] text-muted-foreground">{b.byDefaultHint}</span>
@@ -132,7 +129,7 @@ function ModelMenu({ llm, t }: { llm: LlmHealth; t: Dictionary }) {
                 <DropdownMenuRadioItem
                   key={choiceValue(id, option)}
                   value={choiceValue(id, option)}
-                  disabled={replay || why !== null}
+                  disabled={why !== null}
                   className="items-start"
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">

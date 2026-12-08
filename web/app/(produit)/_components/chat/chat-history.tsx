@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
  * conversation » opens the list inside the frame (the product's window or the console's panel), over the thread,
  * which stays mounted underneath. A search (debounced), the conversations grouped by when they last moved, each
  * with its title, how long ago, its number of exchanges, and a « console » tag when it was started there. Open one,
- * rename it in place, or delete it (its text is erased everywhere, api/app/assistant_threads.py). Arrows move in
+ * rename it in place, or delete it (its text is erased everywhere, api/app/assistant/threads.py). Arrows move in
  * the list, Enter opens, Esc closes. Titles, groups and times are code's: the API cuts the title, this file counts
  * the days.
  */

@@ -105,13 +105,3 @@ export function SettingsLink() {
     </Link>
   );
 }
-
-/** Discreet link to the developer console (English, outside the product shell). */
-export function ConsoleLink() {
-  const t = useT();
-  return (
-    <Link href="/console" className="hover:text-foreground hover:underline">
-      {t.shell.console}
-    </Link>
-  );
-}
