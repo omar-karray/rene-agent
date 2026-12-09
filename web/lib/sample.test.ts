@@ -2,12 +2,10 @@
 // header's button does. `node --test` strips the types; no network, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { GuidedView } from "./guided.ts";
 import {
   canSend,
   analyseCommand,
   handOff,
-  headerAction,
   inModal,
   inPane,
   MAX_TEXT,
@@ -73,18 +71,8 @@ test("the pane's three lines follow the step, a failure on its own line", () => 
   );
 });
 
-test("a guided session that waits is resumed; otherwise the button receives a new feedback", () => {
-  const guided = (status: GuidedView["status"]) => ({ status }) as GuidedView;
-  assert.equal(headerAction(undefined), "receive");
-  assert.equal(headerAction(guided("idle")), "receive");
-  assert.equal(headerAction(guided("done")), "receive");
-  assert.equal(headerAction(guided("waiting")), "resume");
-  assert.equal(headerAction(guided("paused")), "resume");
-});
-
-test("René's chat is sent the analysis command, on the new feedback when there is one", () => {
+test("René's chat is sent the analysis command on the new feedback", () => {
   assert.equal(analyseCommand("FB-501"), "/analyser FB-501");
-  assert.equal(analyseCommand(), "/analyser");
 });
 
 test("the guided analysis starts on the new feedback only when this tab followed the flow to its end", () => {

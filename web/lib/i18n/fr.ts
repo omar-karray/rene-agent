@@ -1958,8 +1958,6 @@ export const fr = {
     sample: {
       receive: "Recevoir un retour client",
       receiveHint: `L'agent générateur écrit un retour client fictif ; vous le relisez, il arrive dans son canal, puis ${BRAND.name} l'analyse avec vous dans le chat.`,
-      resume: "Reprendre l'analyse",
-      resumeHint: `Une analyse guidée attend votre décision : reprenez-la avec ${BRAND.name} dans le chat (ou passez ses retours) avant d'en recevoir un nouveau.`,
       othersBusy: "Un autre utilisateur prépare un retour client : réessayez dans un instant.",
       title: "Un retour client arrive",
       description:

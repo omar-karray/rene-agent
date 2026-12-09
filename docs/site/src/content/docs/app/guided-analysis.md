@@ -15,7 +15,7 @@ Guided analysis takes the feedback René has never read, oldest first, and handl
 
 Guided analysis **places needs on requests**. It does not make themes: a new request is not given a theme by it; a full analysis run does that. [Analysis](/app/analysis/) explains the themes and how a full run is followed.
 
-Code drives the session, not the model. The queue, the order, the counters and the decisions are code; René reads, grounds and writes. The queue is fixed when the session starts: a feedback that arrives meanwhile waits for the next session. A feedback whose reading the PO froze by an earlier decision is not unread and is not queued.
+Code drives the session, not the model. The queue, the order, the counters and the decisions are code; René reads, grounds and writes. A feedback that arrives during a session joins its queue: René takes it when he reaches the end of the queue, after the feedback already in it. One already in the queue is never taken twice, so a reading that failed does not come back in the same session. A feedback whose reading the PO froze by an earlier decision is not unread and is not queued.
 
 ## Starting and resuming
 
@@ -24,7 +24,6 @@ The session lives in René's chat; there is one session at a time. Four entry po
 - **`/analyser`** starts the session, resumes it when it is paused, or shows the proposal that waits ([/analyser: analyse new feedback](/assistant/skill-analyser/)).
 - **`/analyser FB-412`** (a feedback key) starts a new session on that feedback first, when it is unread; René then goes on with the other unread feedback, oldest first. When a session already waits, the command shows the waiting session as before: the key does not jump the queue.
 - **« Recevoir un retour client »** on [Flux](/app/flux/) writes one fictional feedback; once the PO has sent it and René has read it, René's chat opens and sends `/analyser FB-<n>` by itself, for the new feedback ([Receiving a customer feedback](/app/flux/#receiving-a-customer-feedback)). If an answer is still streaming in the chat at that moment, the command is put in the composer for the PO to send.
-- **« Reprendre l'analyse »** (Resume the analysis) is the Flux header button while a session waits for the PO (a proposal on screen, or paused). It opens René's chat and sends `/analyser`, so the session is taken up there.
 
 **Pausing.** A session waits on a proposal, or it is paused. The chat says why, with one of these sentences:
 
@@ -95,6 +94,6 @@ When no feedback is unread, the chat says « Aucun retour à analyser : tous so
 ## Related
 
 - [/analyser: analyse new feedback](/assistant/skill-analyser/): the session in René's chat, step by step.
-- [Flux](/app/flux/): « Recevoir un retour client » and « Reprendre l'analyse ».
+- [Flux](/app/flux/): « Recevoir un retour client ».
 - [Changing the analysis](/app/changing-the-analysis/): undo, history and what a reset keeps.
 - [From feedback to themes](/method/understanding-feedback/): how needs are read, grounded and placed.

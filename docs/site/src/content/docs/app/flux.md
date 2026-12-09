@@ -20,7 +20,7 @@ The two panes are named « Retours clients » (Customer feedback) and « Back
 
 Two buttons sit in the page header:
 
-- « Recevoir un retour client » (Receive a customer feedback) has the generator agent write one fictional customer message, which the PO reviews, sends and then analyses with René in the chat. See [Receiving a customer feedback](#receiving-a-customer-feedback) below. While a guided-analysis session waits for the PO, the button reads « Reprendre l'analyse » (Resume the analysis) and opens René's chat with `/analyser`.
+- « Recevoir un retour client » (Receive a customer feedback) has the generator agent write one fictional customer message, which the PO reviews, sends and then analyses with René in the chat. See [Receiving a customer feedback](#receiving-a-customer-feedback) below. The button is always there: receiving a feedback never waits for René, nor René for it.
 - « Ouvrir Mailpit » (Open Mailpit) and « Ouvrir Plane » (Open Plane) open the support mailbox and the team's backlog, each in a new tab. A button is hidden when the API has no address for that tool. Their tooltips say « La boîte support : les e-mails des clients, tels qu'ils arrivent. S'ouvre dans un nouvel onglet. » and « Le backlog de l'équipe, dans Plane. S'ouvre dans un nouvel onglet. »
 
 ## The feed
@@ -133,7 +133,7 @@ The message is dated the moment it was written, so it is always the newest in th
 
 **One at a time.** One message is on its way at a time, for everyone. While another person prepares one, the button is greyed and its hover text says « Un autre utilisateur prépare un retour client : réessayez dans un instant. » A message left in the window without an answer for 15 minutes is set aside, and the button is free again. The button also waits while René is busy with a channel read, an analysis, a prioritization or the console's generator (« René est occupé… : réessayez dans un instant. »).
 
-**When a guided analysis waits.** While a guided-analysis session waits for the PO (a proposal on screen, or paused), the button reads « Reprendre l'analyse » (Resume the analysis), opens René's chat and sends `/analyser`: the session is taken up in the chat. Its hover text says « Une analyse guidée attend votre décision : reprenez-la avec René dans le chat (ou passez ses retours) avant d'en recevoir un nouveau. » Once the session is done, the button reads « Recevoir un retour client » again.
+**When a guided analysis is already running.** Nothing blocks: the PO can receive another feedback at any time. The command the chat sends then joins the new feedback to the running session: René takes it when he reaches the end of his queue, after the feedback already in it, without a new session.
 
 **When something fails**, the window or the pane says what, in plain words, with the technical detail under it and « Réessayer » (Try again): « Le générateur n'a pas pu écrire le retour. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » or « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » Without the cloud model, the window says « Le modèle cloud n'est pas configuré : René ne peut pas écrire de retour client. »
 
@@ -158,7 +158,7 @@ flowchart LR
 
 ## Guided analysis from Flux
 
-Flux no longer holds a panel for the guided analysis: the analysis happens in René's chat. Flux starts it for the PO with « Recevoir un retour client » (on the new feedback) and « Reprendre l'analyse » (on the session that waits). René reads the unread feedback one item at a time and proposes where each need goes; the PO decides each proposal in the chat, and nothing changes without her. See [Guided analysis](/app/guided-analysis/) and [/analyser: analyse new feedback](/assistant/skill-analyser/).
+Flux no longer holds a panel for the guided analysis: the analysis happens in René's chat. Flux starts it for the PO with « Recevoir un retour client » (on the new feedback); `/analyser` in the chat takes up a session where it stopped. René reads the unread feedback one item at a time and proposes where each need goes; the PO decides each proposal in the chat, and nothing changes without her. See [Guided analysis](/app/guided-analysis/) and [/analyser: analyse new feedback](/assistant/skill-analyser/).
 
 ## Related
 

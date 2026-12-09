@@ -15,7 +15,7 @@ L'analyse guidée prend les retours que René n'a jamais lus, du plus ancien au 
 
 L'analyse guidée **range des besoins dans des demandes**. Elle ne fabrique pas de thèmes : elle ne donne pas de thème à une nouvelle demande, c'est une analyse complète qui le fait. [Analyse](/fr/app/analysis/) explique les thèmes et comment suivre une analyse complète.
 
-C'est le code qui conduit la session, pas le modèle. La file, l'ordre, les compteurs et les décisions relèvent du code ; René lit, confronte et rédige. La file est fixée au démarrage de la session : un retour qui arrive entre-temps attend la session suivante. Un retour dont la PO a figé la lecture par une décision antérieure n'est pas « non lu » et n'entre pas dans la file.
+C'est le code qui conduit la session, pas le modèle. La file, l'ordre, les compteurs et les décisions relèvent du code ; René lit, confronte et rédige. Un retour qui arrive pendant une session rejoint sa file : René le prend en arrivant au bout de la file, après les retours qui y sont déjà. Un retour déjà dans la file n'est jamais pris deux fois : une lecture qui a échoué ne revient pas dans la même session. Un retour dont la PO a figé la lecture par une décision antérieure n'est pas « non lu » et n'entre pas dans la file.
 
 ## Démarrer et reprendre
 
@@ -24,7 +24,6 @@ La session vit dans la discussion avec René ; il y a une seule session à la fo
 - **`/analyser`** démarre la session, la reprend quand elle est en pause, ou montre la proposition qui attend ([/analyser : analyser les retours](/fr/assistant/skill-analyser/)).
 - **`/analyser FB-412`** (une clé de retour) démarre une nouvelle session sur ce retour en premier, quand il est non lu ; René poursuit ensuite avec les autres retours non lus, du plus ancien au plus récent. Quand une session attend déjà, la commande montre la session en attente comme avant : la clé ne passe pas devant la file.
 - **« Recevoir un retour client »** dans [Flux](/fr/app/flux/) fait écrire un retour fictif ; une fois que la PO l'a envoyé et que René l'a lu, la discussion de René s'ouvre et envoie d'elle-même `/analyser FB-<n>`, pour le nouveau retour ([Recevoir un retour client](/fr/app/flux/#recevoir-un-retour-client)). Si une réponse est encore en cours d'écriture dans la discussion à ce moment-là, la commande est placée dans la zone de saisie pour que la PO l'envoie.
-- **« Reprendre l'analyse »** est le bouton de l'en-tête de Flux tant qu'une session attend la PO (une proposition à l'écran, ou une pause). Il ouvre la discussion de René et envoie `/analyser` : la session y est reprise.
 
 **Les pauses.** Une session attend une proposition, ou elle est en pause. La discussion dit pourquoi, avec l'une de ces phrases :
 
@@ -95,6 +94,6 @@ Quand aucun retour n'est non lu, la discussion dit « Aucun retour à analyser 
 ## À lire aussi
 
 - [/analyser : analyser les retours](/fr/assistant/skill-analyser/) : la session dans la discussion avec René, étape par étape.
-- [Flux](/fr/app/flux/) : « Recevoir un retour client » et « Reprendre l'analyse ».
+- [Flux](/fr/app/flux/) : « Recevoir un retour client ».
 - [Corriger l'analyse](/fr/app/changing-the-analysis/) : annuler, historique et ce qu'une réinitialisation garde.
 - [Du retour au thème](/fr/method/understanding-feedback/) : comment les besoins sont lus, confrontés à la documentation et rangés.

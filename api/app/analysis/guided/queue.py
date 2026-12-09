@@ -2,9 +2,11 @@
 
 - **The queue**: the feedback never read when the session starts, oldest first (by id: the order ingest saved
   them), except the one the session was started on (`first`: Flux's « Recevoir un retour client » starts it on
-  the feedback that just arrived), which comes first when it is unread. It is fixed for the session: a
-  feedback that arrives meanwhile waits for the next session or the automated run. A feedback whose reading
-  the PO froze is not unread (`reading/store.py`), so never queued.
+  the feedback that just arrived), which comes first when it is unread. A feedback that arrives meanwhile
+  (Flux's « Recevoir un retour client » while a session runs) joins the end of the queue when the session
+  reaches it (`arrivals`): nothing waits for a session to end. One already queued is never taken twice, so
+  a reading that failed (it stays unread) does not come back. A feedback whose reading the PO froze is not
+  unread (`reading/store.py`), so never queued.
 - **The tally**: what the PO decided over the session, by outcome. Every decision counts once.
 - **The notes**: what a feedback leaves besides proposals, said to the PO rather than hidden: its reading
   failed (it stays unread), nothing in it asks for a request (praise, a question the documentation answers),
@@ -44,6 +46,12 @@ class Progress(BaseModel):
     total: int  # feedback queued when the session started
     taken: int  # of them, taken so far (the current one included)
     left: int  # not taken yet
+
+
+def arrivals(unread: Sequence[UnreadFeedback], queue: Sequence[int]) -> list[int]:
+    """The unread feedback the queue does not hold yet (arrived since it was loaded), oldest first, each once."""
+    held = set(queue)
+    return [i for i in queue_of(unread) if i not in held]
 
 
 def progress(queue: Sequence[int], cursor: int) -> Progress:

@@ -47,7 +47,7 @@ from app.analysis.context import AnalysisContext
 from app.analysis.graphs import ground_needs as grounding
 from app.analysis.graphs import read_feedback as reading
 from app.analysis.guided.drafts import Draft, drafts_of
-from app.analysis.guided.queue import OUTCOMES, Note, Outcome, counted, notes_of, queue_of
+from app.analysis.guided.queue import OUTCOMES, Note, Outcome, arrivals, counted, notes_of, queue_of
 from app.analysis.reading.select import Selection
 from app.analysis.requests.place import place
 from app.changes.service import Changes, Decision, ProposalView
@@ -174,13 +174,18 @@ async def load_queue(state: GuidedState, runtime: Context) -> GuidedState:
 
 
 async def pick_feedback(state: GuidedState, runtime: Context) -> GuidedState:
-    """The next feedback of the queue; none left, or `QUIET_LIMIT` passed over in this step: no feedback."""
+    """The next feedback of the queue; at its end, the feedback that arrived since join it (`arrivals`); none
+    left, or `QUIET_LIMIT` passed over in this step: no feedback."""
     queue, cursor = state.get("queue", []), state.get("cursor", 0)
+    joined: GuidedState = {}
     if cursor >= len(queue):
-        return {"feedback_id": None}
+        queue = [*queue, *arrivals(await runtime.context.analysis.readings.unread(), queue)]
+        if cursor >= len(queue):
+            return {"feedback_id": None}
+        joined = {"queue": queue}
     if state.get("quiet", 0) >= QUIET_LIMIT:
         return {"feedback_id": None, "quiet": 0} | _pause("quiet", "pick_feedback")
-    return {
+    return joined | {
         "feedback_id": queue[cursor],
         "cursor": cursor + 1,
         "read_failed": False,

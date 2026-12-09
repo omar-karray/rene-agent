@@ -1712,8 +1712,6 @@ export const en = {
     sample: {
       receive: "Receive a customer feedback",
       receiveHint: `The generator agent writes a fictional customer feedback; you review it, it arrives in its channel, then ${BRAND.name} analyses it with you in the chat.`,
-      resume: "Resume the analysis",
-      resumeHint: `A guided analysis waits for your decision: take it up with ${BRAND.name} in the chat (or skip its feedback) before receiving a new one.`,
       othersBusy: "Someone else is preparing a customer feedback: try again in a moment.",
       title: "A customer feedback arrives",
       description:

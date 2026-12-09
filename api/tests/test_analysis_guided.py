@@ -26,7 +26,7 @@ from pydantic import BaseModel
 
 from app.analysis.guided import session
 from app.analysis.guided.graph import GRAPH, Action, GuidedContext, GuidedDecision
-from app.analysis.guided.queue import queue_of
+from app.analysis.guided.queue import Progress, arrivals, queue_of
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
 from app.analysis.guided.session import GuidedView
 from app.analysis.reading.select import UnreadFeedback
@@ -371,6 +371,23 @@ def test_the_queue_is_oldest_first_with_the_feedback_it_starts_on_ahead() -> Non
     assert queue_of(unread) == [3, 5, 7]
     assert queue_of(unread, first=7) == [7, 3, 5]
     assert queue_of(unread, first=9) == [3, 5, 7]  # already read (or unknown): not queued again
+
+
+def test_arrivals_are_the_unread_the_queue_does_not_hold_yet() -> None:
+    unread = [UnreadFeedback(i, "email", SMS, f"m-{i}") for i in (9, 3, 5)]
+    assert arrivals(unread, [3, 5]) == [9]
+    assert arrivals(unread, [3, 5, 9]) == []  # a failed reading stays unread: never taken twice
+
+
+def test_a_feedback_that_arrives_during_a_session_joins_its_queue() -> None:
+    world = World(SMS)
+    assert world.start().progress == Progress(total=1, taken=1, left=0)
+    world.readings.rows[2] = FeedbackRow(UnreadFeedback(2, "email", SMS, "m-2"))  # received meanwhile
+
+    view = world.decide("apply")
+
+    assert (view.status, view.feedback_id) == ("waiting", 2)  # taken at the queue's end, no new session
+    assert view.progress == Progress(total=2, taken=2, left=0) and view.tally["applied"] == 1
 
 
 def test_a_session_started_on_a_feedback_reads_it_first_then_the_others_oldest_first() -> None:

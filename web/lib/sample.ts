@@ -6,7 +6,6 @@
  * screens in `app/(produit)/flux/sample-*.tsx`. Types only from elsewhere: `node --test` runs this file as is.
  */
 
-import type { GuidedView } from "./guided";
 import type { Channel, FeedbackKind } from "./product";
 
 /** `review`: the item waits for the PO; `delivering`, `ingesting`: on its way; `done`: found (`feedback_key`). */
@@ -114,22 +113,16 @@ export function stages(view: SampleView): Stage[] {
   }));
 }
 
-/**
- * What the header's button does: take up, in René's chat, the guided session that waits on the server (« Reprendre
- * l'analyse »: a new session cannot start while one waits, so a new feedback would not be read first), or receive a
- * new feedback.
- */
-export function headerAction(guided: GuidedView | undefined): "resume" | "receive" {
-  return guided?.status === "waiting" || guided?.status === "paused" ? "resume" : "receive";
-}
-
 /** The feedback the guided analysis starts on (its key): the flow's, once it is found and this tab followed it there. */
 export function handOff(view: SampleView | undefined, followed: boolean): string | null {
   if (!followed || !view?.yours || view.step !== "done") return null;
   return view.feedback_key;
 }
 
-/** What René's chat is sent to analyse: the skill's command, on the new feedback first when there is one. */
-export function analyseCommand(feedbackKey?: string): string {
-  return feedbackKey ? `/analyser ${feedbackKey}` : "/analyser";
+/**
+ * What René's chat is sent once the new feedback is found: the skill's command on it. With no session, one starts on
+ * it; while one runs, the feedback joins its queue (`analysis/guided/queue.py`, `arrivals`): nothing waits.
+ */
+export function analyseCommand(feedbackKey: string): string {
+  return `/analyser ${feedbackKey}`;
 }

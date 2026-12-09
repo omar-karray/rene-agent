@@ -20,7 +20,7 @@ Les deux volets sont nommés « Retours clients » et « Backlog Plane » po
 
 Deux boutons se tiennent dans l'en-tête de la page :
 
-- « Recevoir un retour client » fait écrire un message client fictif par l'agent générateur ; la PO le relit, l'envoie, puis l'analyse avec René dans la discussion. Voir [Recevoir un retour client](#recevoir-un-retour-client) plus bas. Tant qu'une session d'analyse guidée attend la PO, le bouton dit « Reprendre l'analyse » et ouvre la discussion de René avec `/analyser`.
+- « Recevoir un retour client » fait écrire un message client fictif par l'agent générateur ; la PO le relit, l'envoie, puis l'analyse avec René dans la discussion. Voir [Recevoir un retour client](#recevoir-un-retour-client) plus bas. Le bouton est toujours là : recevoir un retour n'attend jamais René, ni René le retour.
 - « Ouvrir Mailpit » et « Ouvrir Plane » ouvrent la boîte support et le backlog de l'équipe, chacun dans un nouvel onglet. Un bouton est masqué quand l'API n'a pas d'adresse pour cet outil. Leurs infobulles disent « La boîte support : les e-mails des clients, tels qu'ils arrivent. S'ouvre dans un nouvel onglet. » et « Le backlog de l'équipe, dans Plane. S'ouvre dans un nouvel onglet. »
 
 ## Le fil
@@ -133,7 +133,7 @@ Le message est daté du moment où il a été écrit : il est donc toujours le p
 
 **Un à la fois.** Un seul message est en route à la fois, pour tout le monde. Pendant qu'une autre personne en prépare un, le bouton est grisé et son texte au survol dit « Un autre utilisateur prépare un retour client : réessayez dans un instant. » Un message laissé dans la fenêtre sans réponse pendant 15 minutes est mis de côté, et le bouton redevient libre. Le bouton attend aussi quand René est occupé par une lecture des canaux, une analyse, une priorisation ou le générateur de la console (« René est occupé… : réessayez dans un instant. »).
 
-**Quand une analyse guidée attend.** Tant qu'une session d'analyse guidée attend la PO (une proposition à l'écran, ou une pause), le bouton dit « Reprendre l'analyse », ouvre la discussion de René et envoie `/analyser` : la session y est reprise. Son texte au survol dit « Une analyse guidée attend votre décision : reprenez-la avec René dans le chat (ou passez ses retours) avant d'en recevoir un nouveau. » Une fois la session terminée, le bouton redit « Recevoir un retour client ».
+**Quand une analyse guidée est déjà en cours.** Rien ne bloque : la PO peut recevoir un autre retour à tout moment. Le nouveau retour rejoint alors la session en cours : René le prend en arrivant au bout de sa file, après les retours qui y sont déjà, sans nouvelle session.
 
 **Quand quelque chose échoue**, la fenêtre ou le volet dit quoi, en mots simples, avec le détail technique dessous et « Réessayer » : « Le générateur n'a pas pu écrire le retour. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » ou « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » Sans le modèle cloud, la fenêtre dit « Le modèle cloud n'est pas configuré : René ne peut pas écrire de retour client. »
 
@@ -158,7 +158,7 @@ flowchart LR
 
 ## L'analyse guidée depuis Flux
 
-Flux ne contient plus de panneau pour l'analyse guidée : l'analyse se passe dans la discussion de René. Flux la lance pour la PO avec « Recevoir un retour client » (sur le nouveau retour) et « Reprendre l'analyse » (sur la session qui attend). René lit les retours non lus un par un et propose où ranger chaque besoin ; la PO décide de chaque proposition dans la discussion, et rien ne change sans elle. Voir [Analyse guidée](/fr/app/guided-analysis/) et [/analyser : analyser les retours](/fr/assistant/skill-analyser/).
+Flux ne contient plus de panneau pour l'analyse guidée : l'analyse se passe dans la discussion de René. Flux la lance pour la PO avec « Recevoir un retour client » (sur le nouveau retour) ; `/analyser` dans la discussion reprend une session là où elle s'est arrêtée. René lit les retours non lus un par un et propose où ranger chaque besoin ; la PO décide de chaque proposition dans la discussion, et rien ne change sans elle. Voir [Analyse guidée](/fr/app/guided-analysis/) et [/analyser : analyser les retours](/fr/assistant/skill-analyser/).
 
 ## À lire aussi
 
