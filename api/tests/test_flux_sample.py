@@ -308,6 +308,7 @@ def test_the_flow_is_one_at_a_time_and_its_owner_s_alone(client: TestClient, wor
     assert client.post("/flux/sample").status_code == 409
     mine = client.get("/flux/sample", headers=REVIEWER).json()
     assert mine["yours"] is True and mine["item"]["id"] == "GEN-AB12-01"
+    assert (mine["item"]["provider"], mine["item"]["model"]) == ("mistral", "mistral-medium-2604")
 
     sent = client.post("/flux/sample/send", headers=REVIEWER, json={"text": "Texte"})
     assert sent.status_code == 202

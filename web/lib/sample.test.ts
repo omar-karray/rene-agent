@@ -5,6 +5,7 @@ import { test } from "node:test";
 import type { GuidedView } from "./guided.ts";
 import {
   canSend,
+  analyseCommand,
   handOff,
   headerAction,
   inModal,
@@ -81,9 +82,14 @@ test("a guided session that waits is resumed; otherwise the button receives a ne
   assert.equal(headerAction(guided("paused")), "resume");
 });
 
+test("René's chat is sent the analysis command, on the new feedback when there is one", () => {
+  assert.equal(analyseCommand("FB-501"), "/analyser FB-501");
+  assert.equal(analyseCommand(), "/analyser");
+});
+
 test("the guided analysis starts on the new feedback only when this tab followed the flow to its end", () => {
   const done = view({ step: "done", feedback_id: 501, feedback_key: "FB-501" });
-  assert.equal(handOff(done, true), 501);
+  assert.equal(handOff(done, true), "FB-501");
   assert.equal(handOff(done, false), null); // a reload after the end: nothing starts by itself
   assert.equal(handOff({ ...done, yours: false }, true), null);
   assert.equal(handOff(view({ step: "ingesting" }), true), null);

@@ -70,7 +70,7 @@ export function SamplePane({ id, flow, collapsible, collapsed, onToggle, onClose
                   key={stage}
                   className={cn(
                     "flex items-center gap-2 text-sm",
-                    state === "current" && "text-ai",
+                    state === "current" && "font-medium text-foreground",
                     state === "waiting" && "text-muted-foreground",
                     state === "failed" && "text-bad",
                   )}

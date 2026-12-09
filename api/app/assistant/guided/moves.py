@@ -3,7 +3,8 @@
 A message is a step of the session, run by code with no model call, when it is:
 
 - the command `/analyser` (a skill command, `skills/commands.py`): open the session: start it, resume it
-  when it is stopped, or show the proposal that waits;
+  when it is stopped, or show the proposal that waits. A feedback key after it (`/analyser FB-412`, what
+  Flux's « Recevoir un retour client » sends) puts that feedback first in a new session;
 - a button of the chat's guided entries, sent with the message (`GuidedButton`): the card's Appliquer,
   Modifier, Ignorer for the proposal that card shows; « Passer », « Arrêter », « Reprendre »;
 - inside the skill, a whole message that is a typed decision (`domain.changes.typed_decision`: « oui »
@@ -20,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.analysis.guided.graph import Action
 from app.domain.changes import typed_decision, typed_words
+from app.domain.keys import find_keys
 
 SKILL = "analyser"  # the skill code drives (`skills/analyser/SKILL.md`)
 MAX_TITLE_CHARS = 500  # a button's title, bounded before the change service checks it against its column
@@ -67,6 +69,7 @@ class Step(BaseModel):
     move: Move
     proposal_id: int | None = None
     title: str | None = None
+    first: int | None = None  # `open` only: the feedback a new session reads first
 
 
 def session_word(message: str) -> SessionWord | None:
@@ -75,13 +78,18 @@ def session_word(message: str) -> SessionWord | None:
     return SESSION_WORDS.get(typed_words(message))
 
 
+def first_feedback(message: str) -> int | None:
+    """The first feedback key in the PO's command (« /analyser FB-412 » → 412), else None."""
+    return next((key.id for _, _, key in find_keys(message) if key.type == "feedback"), None)
+
+
 def step_of(message: str, button: GuidedButton | None, *, command: bool, in_skill: bool) -> Step | None:
     """The step this message asks of the session, or None: a question for René. `command`: the message is
     `/analyser`; `in_skill`: the thread is in « Analyser les retours » (the focus's skill)."""
     if button is not None:
         return Step(move=button.action, proposal_id=button.proposal_id, title=button.title)
     if command:
-        return Step(move="open")
+        return Step(move="open", first=first_feedback(message))
     if not in_skill:
         return None
     word = typed_decision(message) or session_word(message)

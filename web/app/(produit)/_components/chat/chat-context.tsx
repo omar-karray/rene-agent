@@ -91,6 +91,14 @@ type ChatApi = {
    * reads, edits and sends it herself; nothing is sent alone.
    */
   compose: (text: string) => void;
+  /** The thread lends its send while mounted (returns the unregister), so `ask` can send through it. */
+  registerSend: (send: (text: string) => boolean) => () => void;
+  /**
+   * Sends `text` as the PO's message and opens the window on the answer: what one of her clicks on a page asks of
+   * René (Flux's « Recevoir un retour client » sends `/analyser FB-…`, ADR-109). While a turn is still running,
+   * the text waits in the composer instead, for her to send.
+   */
+  ask: (text: string) => void;
   root: RefObject<HTMLDivElement | null>;
   launcher: RefObject<HTMLButtonElement | null>;
   composer: RefObject<HTMLTextAreaElement | null>;
@@ -202,6 +210,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const draftSetter = useRef<((text: string) => void) | null>(null);
+  const sender = useRef<((text: string) => boolean) | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -290,6 +299,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     },
     [setMode],
   );
+  const registerSend = useCallback((send: (text: string) => boolean) => {
+    sender.current = send;
+    return () => {
+      if (sender.current === send) sender.current = null;
+    };
+  }, []);
+  const ask = useCallback(
+    (text: string) => {
+      const sent = sender.current?.(text) ?? false;
+      if (!sent) draftSetter.current?.(text);
+      if (readPrefs().mode !== "open") setMode("open");
+      else if (!sent) composer.current?.focus();
+    },
+    [setMode],
+  );
   const yieldToPage = useCallback(() => {
     if (where.kind === "bottom-sheet") setMode("closed");
   }, [where.kind, setMode]);
@@ -327,6 +351,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       announcement,
       registerDraft,
       compose,
+      registerSend,
+      ask,
       root,
       launcher,
       composer,
@@ -347,6 +373,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       announcement,
       registerDraft,
       compose,
+      registerSend,
+      ask,
     ],
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

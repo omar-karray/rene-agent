@@ -141,6 +141,8 @@ class SampleItem(BaseModel):
     comment_on: str | None  # a Plane comment's work item, by its title
     received_at: datetime  # the instant it is dated (now)
     injection: bool  # carries an instruction addressed to an AI (a security test)
+    provider: str  # the model that wrote it (its batch's): the modal's chip, the generator's, not René's
+    model: str
 
 
 class SampleView(BaseModel):
@@ -154,7 +156,7 @@ class SampleView(BaseModel):
     expires_at: datetime | None = None  # `review`: when it stops blocking the others
 
 
-def item_view(item: GenItem, at: datetime) -> SampleItem:
+def item_view(item: GenItem, at: datetime, wrote: tuple[str, str]) -> SampleItem:
     return SampleItem(
         id=item.id,
         channel=item.channel,
@@ -168,6 +170,8 @@ def item_view(item: GenItem, at: datetime) -> SampleItem:
         comment_on=item.comment_on_title,
         received_at=at,
         injection="suspicious_instruction" in item.labels.flags,
+        provider=wrote[0],
+        model=wrote[1],
     )
 
 
@@ -294,6 +298,7 @@ class SampleFlow:
         self.round = 0  # each start or cancel opens a new round: a task of an older round writes no state
         self.batch_id: str | None = None
         self.item: GenItem | None = None
+        self.wrote: tuple[str, str] = ("", "")  # the provider and model its batch was written with
         self.at: datetime | None = None  # the instant the item is dated
         self.review_since: datetime | None = None
         self.feedback_id: int | None = None
@@ -323,7 +328,7 @@ class SampleFlow:
         yours = self.owner is not None and self.owner == user
         item = None
         if yours and self.item is not None and self.at is not None:
-            item = item_view(self.item, self.at)
+            item = item_view(self.item, self.at, self.wrote)
         done = self.step == "done" and self.feedback_id is not None
         return SampleView(
             step=self.step,
@@ -380,6 +385,7 @@ async def _generate(
     if flow.round != turn:  # cancelled (or replaced) while the generator wrote: set aside
         _reject(works, batch_id, item)
         return
+    flow.wrote = (batch.provider, batch.model)
     flow.item, flow.at, flow.review_since, flow.step = item, when, at(), "review"
 
 

@@ -160,6 +160,31 @@ def test_a_copy_that_drops_or_keeps_list_markers_is_still_a_copy(quote: str, exp
     assert locate_quote(quote, LIST) == expected  # the span is the customer's characters, markers included
 
 
+# ── Markdown emphasis is markup: a copy drops it (a generated feedback, read invalid twice) ────────────
+
+BOLD = "nous aurions besoin de pouvoir l'activer ou le désactiver **par projet**. Merci, __vraiment__ !"
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        (
+            "nous aurions besoin de pouvoir l'activer ou le désactiver par projet",
+            "nous aurions besoin de pouvoir l'activer ou le désactiver **par projet",
+        ),
+        ("le désactiver **par projet**", "le désactiver **par projet"),  # kept by the model: still a copy
+        ("par projet. Merci, vraiment !", "par projet**. Merci, __vraiment__ !"),
+    ],
+)
+def test_a_copy_that_drops_markdown_emphasis_is_still_a_copy(quote: str, expected: str) -> None:
+    assert locate_quote(quote, BOLD) == expected
+
+
+def test_a_lone_star_or_underscore_stays_content() -> None:
+    assert locate_quote("version 2 disponible", "version*2 disponible") is None
+    assert locate_quote("le fichier export final", "le fichier export_final") is None
+
+
 @pytest.mark.parametrize(
     "quote",
     [

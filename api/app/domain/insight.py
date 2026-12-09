@@ -76,18 +76,26 @@ _EDGES = " \"'.…"  # stripped around a quote: wrapping quotes, a trailing "…
 # model copying two list lines together drops it (measured: FB-0309, rejected on every analyze run). Only at
 # the start of a line and followed by a space: a dash inside a sentence stays content.
 _LIST_MARKER = re.compile(r"^[ \t]*(?:[-*\u2022\u2013]|\d{1,2}[.)])(?=[ \t])", re.MULTILINE)
+# Markdown emphasis (« **par projet** », « __urgent__ ») is markup, not words: a model copying the sentence
+# drops it (measured: a generated feedback, rejected twice by the guided analysis). Doubled markers only: a
+# lone « * » or « _ » may be content (a footnote, a file name).
+_EMPHASIS = re.compile(r"\*{2,}|_{2,}")
 
 
 def _fold(text: str) -> tuple[str, list[int]]:
-    """Text with equivalent characters unified, whitespace runs and line-opening list markers collapsed to
-    one space (or none where French typography makes it optional) and case folded, plus, for each folded
-    character, the index of the source character it came from (to cut the verbatim span back out)."""
+    """Text with equivalent characters unified, Markdown emphasis markers dropped, whitespace runs and
+    line-opening list markers collapsed to one space (or none where French typography makes it optional) and
+    case folded, plus, for each folded character, the index of the source character it came from (to cut the
+    verbatim span back out)."""
     folded: list[str] = []
     origin: list[int] = []
     space_at: int | None = None  # start of the whitespace run waiting to be emitted
     previous = ""
     layout = {i for m in _LIST_MARKER.finditer(text) for i in range(m.start(), m.end())}
+    markup = {i for m in _EMPHASIS.finditer(text) for i in range(m.start(), m.end())}
     for i, char in enumerate(text):
+        if i in markup:  # emphasis markers vanish: no character, no space
+            continue
         if char.isspace() or i in layout:  # whitespace (no-break spaces included) and list markers
             space_at = i if space_at is None else space_at
             continue

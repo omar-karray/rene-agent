@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "../_components/can-act";
-import { GenBlock } from "../_components/generated";
+import { GenBlock } from "@/components/generated";
 import { LAYER_LABEL } from "./api";
 import {
   SLOTS,

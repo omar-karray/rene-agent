@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, Menu, Settings } from "lucide-react";
+import { ArrowUpRight, Check, Menu, Settings } from "lucide-react";
 import { HEADER_CONTROL } from "@/components/header-control";
-import { useT } from "@/components/locale";
+import { useLocale, useT } from "@/components/locale";
+import { docsHref } from "@/lib/brand";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -103,5 +104,24 @@ export function SettingsLink() {
     >
       <Settings className="size-4" aria-hidden />
     </Link>
+  );
+}
+
+/** René's documentation, in the reader's language, in a new tab: the screen stays where it is (as the console's
+ * « Open René »). */
+export function DocsLink() {
+  const t = useT();
+  const locale = useLocale();
+  return (
+    <a
+      href={docsHref(locale)}
+      target="_blank"
+      rel="noreferrer"
+      title={t.shell.docsTitle}
+      className={cn(HEADER_CONTROL, "gap-1 px-2.5 text-sm")}
+    >
+      {t.shell.docs}
+      <ArrowUpRight className="size-3.5 opacity-60" aria-hidden />
+    </a>
   );
 }

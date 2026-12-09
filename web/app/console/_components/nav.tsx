@@ -16,7 +16,7 @@ import {
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { STAGES, UTILITIES_HREF } from "../runs/actions";
-import { GeneratorMark } from "./generated";
+import { GeneratorMark } from "@/components/generated";
 
 /*
  * The console's sections, by job (TC.23, ADR-080): « Architecture », a plain link; « Pipeline », one page per stage

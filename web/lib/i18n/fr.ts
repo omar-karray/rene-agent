@@ -69,6 +69,8 @@ export const fr = {
   shell: {
     nav: "Écrans",
     settings: "Réglages",
+    docs: "Documentation",
+    docsTitle: `La documentation de ${BRAND.name}, dans un nouvel onglet`,
     /* The footer of every screen: the product's line and its author. */
     credit: `${BRAND.name}, le copilote des PO · conçu et réalisé par Omar Karray`,
     language: "Langue",
@@ -1955,14 +1957,15 @@ export const fr = {
      */
     sample: {
       receive: "Recevoir un retour client",
-      receiveHint: `${BRAND.name} prépare un retour client fictif ; vous le relisez, il arrive dans son canal, puis ${BRAND.name} l'analyse avec vous.`,
+      receiveHint: `L'agent générateur écrit un retour client fictif ; vous le relisez, il arrive dans son canal, puis ${BRAND.name} l'analyse avec vous dans le chat.`,
       resume: "Reprendre l'analyse",
-      resumeHint: "Une analyse guidée attend votre décision : terminez-la (ou passez ses retours) avant d'en recevoir un nouveau.",
+      resumeHint: `Une analyse guidée attend votre décision : reprenez-la avec ${BRAND.name} dans le chat (ou passez ses retours) avant d'en recevoir un nouveau.`,
       othersBusy: "Un autre utilisateur prépare un retour client : réessayez dans un instant.",
       title: "Un retour client arrive",
       description:
-        "Un retour fictif, écrit par le générateur de données de Cadenza. Relisez-le, modifiez-le si vous le souhaitez, puis envoyez-le : il arrivera dans son canal comme un vrai retour.",
-      preparing: `${BRAND.name} prépare un retour client…`,
+        `Un retour fictif, écrit par l'agent générateur, pas par ${BRAND.name}. Relisez-le, modifiez-le si vous le souhaitez, puis envoyez-le : il arrivera dans son canal comme un vrai retour, et ${BRAND.name} l'analysera avec vous dans le chat.`,
+      byline: "Écrit par l'agent générateur",
+      preparing: "L'agent générateur écrit un retour client…",
       text: "Message du client",
       length: (n: number, max: number) => `${n} / ${max} caractères`,
       subject: "Objet",
@@ -2007,35 +2010,15 @@ export const fr = {
         "Envoi impossible pour l'instant : une autre action est en cours, ou ce retour n'attend plus (15 minutes passées). Réessayez, ou régénérez-en un.",
     },
     guided: {
-      title: `Analyser avec ${BRAND.name}`,
-      close: "Fermer le panneau",
-      closeHint: "La session reste où elle en est : rouvrez le panneau pour la reprendre.",
-      intro: `${BRAND.name} lit un à un les retours pas encore lus, puis propose où ranger chacun de leurs besoins : dans une demande existante, ou dans une nouvelle demande qu'il rédige. Chaque proposition attend votre décision ; rien ne change sans vous.`,
-      unread: (n: number) =>
-        n === 0 ? "Tous les retours sont lus." : `${plural(n, "retour", "retours")} pas encore ${n > 1 ? "lus" : "lu"}.`,
-      start: "Commencer",
-      restart: "Analyser les nouveaux retours",
-      loading: "Chargement de la session…",
       working: `${BRAND.name} lit le retour et prépare sa proposition…`,
-      workingNote: "Lecture, besoins, puis rangement : quelques appels au modèle.",
       progress: (taken: number, total: number) => `Retour ${taken} sur ${total}`,
-      progressLabel: "Avancement de la file",
-      current: "Retour en cours",
       step: (step: number, steps: number) => `Proposition ${step} sur ${steps}`,
-      skip: "Passer ce retour",
-      skipHint: "Ignore cette proposition et les suivantes de ce retour : ses besoins restent ouverts.",
-      stop: "Arrêter",
-      stopHint: "La session s'arrête ici, la proposition reste en attente : « Reprendre » y revient.",
-      stopAfter: "Arrêter après ce retour",
-      stopping: "La session s'arrêtera après ce retour.",
-      resume: "Reprendre",
       paused: {
         po: "Session arrêtée. « Reprendre » revient où vous en étiez.",
         provider: "Le serveur du modèle ne répond plus. « Reprendre » relit le même retour quand il répond.",
         quiet: `${BRAND.name} a passé quelques retours sans rien à proposer. « Reprendre » continue la file.`,
       } satisfies Record<PauseReason, string>,
       done: "La file est terminée : chaque retour a été lu.",
-      busy: "Une analyse est déjà en cours : attendez qu'elle se termine.",
       tally: {
         applied: (n: number) => plural(n, "appliquée", "appliquées"),
         edited: (n: number) => plural(n, "modifiée", "modifiées"),
@@ -2044,8 +2027,6 @@ export const fr = {
         stale: (n: number) => plural(n, "périmée", "périmées"),
       } satisfies Record<GuidedOutcome, (n: number) => string>,
       tallyLabel: "Vos décisions",
-      seen: "Retours vus",
-      proposals: (n: number) => (n === 0 ? "aucune proposition" : plural(n, "proposition", "propositions")),
       notes: {
         read_failed: "Lecture invalide deux fois : ce retour reste non lu.",
         nothing_to_place: "Rien à ranger : ce retour n'exprime aucune demande.",
@@ -2053,7 +2034,6 @@ export const fr = {
         flagged_only: "Ses besoins ne rejoignent aucune demande existante : ils restent ouverts.",
         recovered: `Une demande complétée par le code : le modèle n'a pas répondu deux fois.`,
       } satisfies Record<GuidedNote, string>,
-      left: (n: number) => plural(n, "retour restant", "retours restants"),
     },
   },
 };

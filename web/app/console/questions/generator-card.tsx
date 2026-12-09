@@ -10,7 +10,7 @@ import { ofSet } from "@/lib/bench-activity";
 import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "../_components/can-act";
-import { GeneratorMark, GenModelChip } from "../_components/generated";
+import { GeneratorMark, GenModelChip } from "@/components/generated";
 import {
   LAYER_LABEL,
   questionSetsApi,

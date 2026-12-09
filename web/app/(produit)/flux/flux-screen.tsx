@@ -9,12 +9,12 @@ import { TwoPanes, useTwoPaneWorkspace } from "@/components/workspace/two-panes"
 import { api } from "@/lib/api";
 import { flux, NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
 import { GUIDED_KEY } from "@/lib/guided";
-import { headerAction, inPane, isRunning, othersBusy } from "@/lib/sample";
+import { analyseCommand, headerAction, inPane, isRunning, othersBusy } from "@/lib/sample";
+import { useChat } from "../_components/chat/chat-context";
 import { useFeedbackSheet, usePanelPage, type PanelPage } from "../_components/feedback-sheet";
 import { PageHeader } from "../_components/text";
 import { BacklogColumn } from "./backlog-column";
 import { FeedColumn } from "./feed-column";
-import { GuidedPanel } from "./guided-panel";
 import { SampleDialog } from "./sample-dialog";
 import { useSampleFlow } from "./sample-flow";
 import { SamplePane } from "./sample-pane";
@@ -85,12 +85,10 @@ export function FluxScreen() {
   const current = selected?.id === selectedId ? selected : null;
   const [tab, setTab] = useState<PaneId>("feed");
   const [scroll, setScroll] = useState<ScrollRequest | null>(null);
-  const [right, setRight] = useState<"backlog" | "guided" | "sample">("backlog");
-  const [startOn, setStartOn] = useState<number | null>(null);
+  const [right, setRight] = useState<"backlog" | "sample">("backlog");
+  const chat = useChat();
   const workspace = useTwoPaneWorkspace(FLUX_WORKSPACE);
   const revealPane = workspace.reveal;
-
-  const clearStart = useCallback(() => setStartOn(null), []);
 
   const highlighted = useMemo(() => new Set(current?.backlog_refs.map((r) => r.id) ?? []), [current]);
 
@@ -116,23 +114,22 @@ export function FluxScreen() {
     [revealPane],
   );
 
-  const showRight = useCallback(
-    (pane: "guided" | "sample") => {
-      setRight(pane);
+  const showSample = useCallback(
+    () => {
+      setRight("sample");
       setTab("backlog"); // narrow screens: the right column is where it shows
       revealPane("backlog");
     },
     [revealPane],
   );
   const sample = useSampleFlow({
-    onDelivering: () => showRight("sample"),
-    onFound: (feedbackId) => {
-      setStartOn(feedbackId);
-      showRight("guided");
+    onDelivering: showSample,
+    onFound: (feedbackKey) => {
+      setRight("backlog"); // the new row is on top of the feed; René reads it in the chat
+      chat?.ask(analyseCommand(feedbackKey));
     },
   });
   const session = useQuery({ queryKey: GUIDED_KEY, queryFn: api.guided });
-  const guided = right === "guided";
   // The pane follows the flow while it is on its way (or failed there); otherwise the backlog is back.
   const following = right === "sample" && sample.view !== undefined && (inPane(sample.view) || sample.view.step === "done");
 
@@ -187,8 +184,7 @@ export function FluxScreen() {
                 variant="outline"
                 size="sm"
                 title={t.flux.sample.resumeHint}
-                aria-pressed={guided}
-                onClick={guided ? () => setRight("backlog") : () => showRight("guided")}
+                onClick={() => chat?.ask(analyseCommand())}
               >
                 <Sparkles className="text-ai" aria-hidden />
                 {t.flux.sample.resume}
@@ -201,7 +197,7 @@ export function FluxScreen() {
                 disabled={othersBusy(sample.view) || isRunning(sample.view?.step) || sample.starting}
                 onClick={sample.receive}
               >
-                <MailPlus className="text-ai" aria-hidden />
+                <MailPlus className="text-gen" aria-hidden />
                 {t.flux.sample.receive}
               </Button>
             )}
@@ -240,8 +236,8 @@ export function FluxScreen() {
             id: BACKLOG_ID,
             tab: (
               <>
-                {guided ? t.flux.guided.title : following ? t.flux.sample.paneTitle : t.flux.tabs.backlog}
-                {!guided && !following && highlighted.size > 0 && (
+                {following ? t.flux.sample.paneTitle : t.flux.tabs.backlog}
+                {!following && highlighted.size > 0 && (
                   <span className="rounded-full bg-foreground px-1.5 font-mono text-[11px] leading-4 text-background tabular-nums">
                     {highlighted.size}
                     <span className="sr-only"> {t.flux.workspace.linked(highlighted.size)}</span>
@@ -251,15 +247,7 @@ export function FluxScreen() {
             ),
             minPx: MIN_BACKLOG_PX,
             render: (fold) =>
-              guided ? (
-                <GuidedPanel
-                  id={BACKLOG_ID}
-                  onClose={() => setRight("backlog")}
-                  startOn={startOn}
-                  onStarted={clearStart}
-                  {...fold}
-                />
-              ) : following ? (
+              following ? (
                 <SamplePane
                   id={BACKLOG_ID}
                   flow={sample}

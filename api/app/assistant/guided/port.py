@@ -24,7 +24,9 @@ class GuidedSession(Protocol):
         """The session as the panel shows it; no step, no model call."""
         ...
 
-    async def start(self) -> GuidedView: ...
+    async def start(self, first: int | None = None) -> GuidedView:
+        """A new session, `first` (a feedback id) read before the others when it is unread."""
+        ...
 
     async def decide(self, decision: GuidedDecision) -> GuidedView: ...
 
@@ -61,8 +63,8 @@ class SessionPort:
     async def view(self) -> GuidedView:
         return await session.session_view(await self._context())
 
-    async def start(self) -> GuidedView:
-        return await session.start(await self._free())
+    async def start(self, first: int | None = None) -> GuidedView:
+        return await session.start(await self._free(), first)
 
     async def decide(self, decision: GuidedDecision) -> GuidedView:
         return await session.decide(await self._free(), decision)

@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { GEN_ACTION, GeneratorMark, GenModelChip } from "@/components/generated";
 import { formatDateMinute } from "@/lib/i18n/locale";
 import { MAX_TEXT, canSend, inModal, othersBusy, type SampleItem } from "@/lib/sample";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,8 @@ import { Num } from "../_components/text";
 import type { SampleFlow } from "./sample-flow";
 
 /*
- * The review modal of « Recevoir un retour client » (ADR-109): René prepares the feedback, then the PO reads it, edits
+ * The review modal of « Recevoir un retour client » (ADR-109): the generator agent writes the feedback (the console's
+ * dataset generator, so the generators' amber and its model's chip, never René's violet), then the PO reads it, edits
  * its text if she wishes, and sees beside it what code chose (channel, customer, author, kind, date, and whether it
  * carries an instruction addressed to the AI). « Valider et envoyer » sends it; « Régénérer » asks for another one;
  * « Annuler » (or Esc) sends nothing. The text is customer data: rendered as text, never as HTML (rule 11).
@@ -38,7 +40,14 @@ export function SampleDialog({ flow }: { flow: SampleFlow }) {
     <Dialog open={flow.open} onOpenChange={(next) => !next && flow.dismiss()}>
       <DialogContent closeLabel={s.cancel} className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{s.title}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <GeneratorMark className="size-4" />
+            {s.title}
+          </DialogTitle>
+          <p className="flex flex-wrap items-center gap-2 text-xs font-medium text-gen">
+            {s.byline}
+            {item && <GenModelChip provider={item.provider || null} model={item.model} />}
+          </p>
           <DialogDescription>{s.description}</DialogDescription>
         </DialogHeader>
         {flow.startError ? (
@@ -64,7 +73,7 @@ export function SampleDialog({ flow }: { flow: SampleFlow }) {
           </Retry>
         ) : (
           <>
-            <p role="status" aria-live="polite" className="flex items-center gap-2 py-6 text-sm text-ai">
+            <p role="status" aria-live="polite" className="flex items-center gap-2 py-6 text-sm text-gen">
               <Loader2 className="size-4 animate-spin" aria-hidden />
               {s.preparing}
             </p>
@@ -131,7 +140,7 @@ function Review({ item, flow }: { item: SampleItem; flow: SampleFlow }) {
             onChange={(event) => setText(event.target.value)}
             maxLength={MAX_TEXT}
             aria-invalid={!ready}
-            className="max-h-[45vh] min-h-40"
+            className="max-h-[45vh] min-h-40 border-l-2 border-l-gen/60"
             autoFocus
           />
           <Num className="self-end text-xs text-muted-foreground">{s.length(text.length, MAX_TEXT)}</Num>
@@ -149,7 +158,7 @@ function Review({ item, flow }: { item: SampleItem; flow: SampleFlow }) {
           <RefreshCw aria-hidden />
           {s.regenerate}
         </Button>
-        <Button type="submit" disabled={!ready || flow.sending}>
+        <Button type="submit" className={GEN_ACTION} disabled={!ready || flow.sending}>
           {flow.sending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
           {s.send}
         </Button>

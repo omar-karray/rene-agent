@@ -20,8 +20,8 @@ import { SAMPLE_KEY, handOff, inModal, inPane, pollInterval, type SampleView } f
 type Callbacks = {
   /** The feedback is on its way: the right pane shows its progress. */
   onDelivering: () => void;
-  /** Ingest saved it: the guided analysis starts on it. */
-  onFound: (feedbackId: number) => void;
+  /** Ingest saved it: the guided analysis starts on it (its key), in René's chat. */
+  onFound: (feedbackKey: string) => void;
 };
 
 export type SampleFlow = ReturnType<typeof useSampleFlow>;

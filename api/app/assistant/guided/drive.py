@@ -74,7 +74,7 @@ async def _moved(
             return await port.resume(), None
         if before.status == "waiting":
             return before, None
-        return await port.start(), None
+        return await port.start(step.first), None
     if step.move == "resume":
         return (await port.resume(), None) if before.status == "paused" else (before, "not_paused")
     if before.status != "waiting" or before.proposal_id is None:
