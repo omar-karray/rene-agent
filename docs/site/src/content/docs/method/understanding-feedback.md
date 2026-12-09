@@ -46,7 +46,7 @@ Grounding checks a need against Cadenza's documentation (its wiki, in French). C
 | defect | The documentation describes it as available, and the customer says it fails | Yes, as a bug |
 | new | The documentation says nothing about it | Yes |
 
-Code checks the answer: each need is judged once, each citation is among the sections shown, a verdict other than « new » rests on at least one section, and « shipped » rests on a release note. A wrong answer goes back to the model once. A feedback whose needs are all answered by the documentation becomes a question, not a request. A confirmed need (known limit or defect) is also one of the four criteria of [Confidence](/method/rice/#confidence).
+Code checks the answer: each need is judged once, each citation is among the sections shown, a verdict other than « new » rests on at least one section, and « shipped » rests on a release note. A wrong answer goes back to the model once. A feedback whose needs are all answered by the documentation becomes a question, not a request. A confirmed need (a known limit or a defect whose verdict cites a section) is also one of the four criteria of [Confidence](/method/rice/#confidence); a defect decided by code, with no section, is not.
 
 ### Requests
 

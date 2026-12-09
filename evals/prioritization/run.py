@@ -180,6 +180,9 @@ def _needs(case_id: str, items: Sequence[Mapping[str, Any]], first_id: int) -> l
                         internal_author=bool(raw.get("relayed", False)),
                         need_id=need_id,
                         resolution=cast(Resolution, resolution),
+                        # A case's verdict is the judge's, which always cites a section for a confirming
+                        # one; `cited: false` plants a defect decided by code below the floor (T9.8).
+                        documented=bool(raw.get("cited", True)),
                     ),
                     statement=str(raw["statement"]),
                     quotes=tuple(raw.get("quotes") or ()),

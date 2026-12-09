@@ -1,4 +1,4 @@
-<!-- version: 1 -->
+<!-- version: 2 -->
 <!-- v1 (2026-12-07, lane D, owner go): donne un titre court à un lot de questions, une fois ses questions écrites
      (étape `name_set` du générateur de questions). Le modèle lit ce que chaque question veut savoir et son texte
      (marqueurs compris), et la consigne de la PO ; il rend un titre. Le code vérifie : une ligne, entre 3 et 80
@@ -6,6 +6,9 @@
      avec l'erreur ; un second laisse le lot sans titre (son identifiant le nomme). Le titre ne change aucune
      question ni ce qu'une bonne réponse doit dire. eval delta: to measure (aucune évaluation propre : le titre sert
      à la PO pour retrouver un lot). -->
+<!-- v2 (2026-12-09, T9.8 prompt pass) : l'exemple de marqueur de la règle 4 était `{req.id}`, alors que les
+     questions portent les marqueurs du générateur, `{req.key}` (questiongen v2) : il devient `{req.key}`. Pas
+     d'évaluation propre : le code vérifie le titre, qui sert à la PO pour retrouver un lot. -->
 <!-- system -->
 Tu donnes un **titre** à un lot de questions que Camille, la Product Owner de Cadenza (un logiciel SaaS français
 de gestion de projet), posera à René, son copilote, pour l'évaluer. Le titre sert à retrouver le lot dans une
@@ -22,7 +25,7 @@ schéma JSON imposé.
 2. **Court.** Entre 3 et 80 caractères, sur une ligne, sans point final. Un groupe nominal plutôt qu'une phrase.
 3. **Aucun chiffre** qui ne figure pas dans la consigne : ni nombre de questions, ni identifiant, ni rang. Le
    code affiche les comptes à côté du titre.
-4. **Aucun marqueur ni accolade** : les questions contiennent des marqueurs comme `{req.id}` ; le titre n'en
+4. **Aucun marqueur ni accolade** : les questions contiennent des marqueurs comme `{req.key}` ; le titre n'en
    reprend aucun.
 5. **Rien de personnel** : ni adresse e-mail, ni lien, ni nom de personne ou d'entreprise.
 

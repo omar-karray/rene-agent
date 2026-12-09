@@ -1,4 +1,4 @@
-"""The `write_requests` step's model call (prompt `write_requests` v3). Lane Q.
+"""The `write_requests` step's model call (prompt `write_requests` v5). Lane Q.
 
 One call per group, one at a time (the local server's gate). The model reads **all** the group's distinct
 statements (v2's « écris celle qui revient le plus » removed: it is what lost SMS and Asana), in buckets of
@@ -110,13 +110,13 @@ def render_group(group: NeedGroup, buckets: Sequence[Bucket]) -> str:
         lines.append(f"[{bucket.key}]" + (f" Module : {', '.join(modules)}" if modules else ""))
         lines += [f"- {defuse(s)}" for s in bucket.statements[:MAX_STATEMENTS]]
         lines += [f"  « {defuse(q)} »" for q in quotes_of(needs)]
-    return "<besoin>\n" + "\n".join(lines) + "\n</besoin>"
+    return "<groupe>\n" + "\n".join(lines) + "\n</groupe>"
 
 
 def messages_for(group: NeedGroup, buckets: Sequence[Bucket]) -> list[BaseMessage]:
     return [
         SystemMessage(PROMPT.render_system()),
-        HumanMessage(PROMPT.render_user(besoin=render_group(group, buckets))),
+        HumanMessage(PROMPT.render_user(groupe=render_group(group, buckets))),
     ]
 
 

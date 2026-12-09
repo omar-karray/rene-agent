@@ -66,7 +66,7 @@ Everything numeric lives in pure modules that take parameters from `seed/world/s
 
 - **Reach** is the number of distinct accounts in the evidence. Under a strategy lens it is the sum of each account's segment weight, one weight per account, never per message.
 - **Impact** is the value of the model's level: minimal 0.25, low 0.5, medium 1, high 2, massive 3. A level the PO overrides replaces it.
-- **Confidence** counts four criteria: at least 3 distinct accounts, at least 2 distinct channels, agreement of at least 70 % between messages on one side (neutral messages count on both), and at least one need the documentation confirms (a known limit or a defect). Three criteria give 1.0, two give 0.8, fewer give 0.5; evidence from one account only caps it at 0.5 and raises a `single_account_pressure` flag.
+- **Confidence** counts four criteria: at least 3 distinct accounts, at least 2 distinct channels, agreement of at least 70 % between messages on one side (neutral messages count on both), and at least one need the documentation confirms (a known limit or a defect whose verdict cites a wiki section; a defect decided by code with no section does not count). Three criteria give 1.0, two give 0.8, fewer give 0.5; evidence from one account only caps it at 0.5 and raises a `single_account_pressure` flag.
 - **Effort** comes from the PO's override; else the sum of the points of the request's approved or pushed stories; else the model's T-shirt size (XS 1, S 2, M 5, L 8, XL 13 points).
 - **RICE** is Reach × Impact × Confidence ÷ Effort. Ranks sort RICE descending; a tie goes to the lower Effort, then to the lower request id. RICE is compared rounded to 9 decimals so float noise never decides a tie.
 

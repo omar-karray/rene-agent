@@ -71,7 +71,7 @@ class PlannedRequest(BaseModel):
 
 
 class RequestPlan(BaseModel):
-    """The model's answer for one group (prompt `write_requests` v-next): its request(s)."""
+    """The model's answer for one group (prompt `write_requests` v3 and v4): its request(s)."""
 
     requests: list[PlannedRequest] = Field(min_length=1, max_length=MAX_REQUESTS_PER_GROUP)
 

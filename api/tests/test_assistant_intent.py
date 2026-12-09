@@ -457,6 +457,8 @@ def test_a_thread_checkpointed_before_the_router_resumes_with_it(monkeypatch: py
         (PARAPHRASE, None),  # a what-if no rule reads: the model's
         ("Dis-moi si REQ-12 est en Must.", None),  # « si » of a question, not a supposition
         ("Passe REQ-12 en Must.", None),  # a change: the model's
+        ("Bascule REQ-12 en Must, s'il te plaît.", None),  # « s'il te plaît » is politeness, no supposition
+        ("Passe REQ-12 en Must, s\u2019il vous plaît.", None),  # the phone's apostrophe too
         (QUESTION, None),
     ],
 )
@@ -475,6 +477,16 @@ def test_code_reads_an_intent_when_exactly_one_of_its_rules_does(message: str, k
         ("Et si REQ-12 passait en Must avec 3 points ?", [12], None),  # two levers
         ("Et si REQ-12 passait en Must ?", [], None),  # no request designated
         ("Et avec une lentille enterprise ?", [], None),  # a lens in words: the model's
+        # A value relative to today's is never computed (rule 1): code reads only an absolute one.
+        ("Et si l'effort de REQ-12 baissait de 2 points ?", [12], None),
+        ("Et si REQ-12 demandait 3 points de moins ?", [12], None),
+        ("Et si REQ-12 coûtait 2 pts de plus ?", [12], None),
+        ("Et avec 2 sprints de plus ?", [], None),
+        (
+            "Et si l'effort de REQ-12 passait de 5 à 2 points ?",
+            [12],
+            {"changes": [{"request": "REQ-12", "effort_points": 2.0}]},
+        ),
     ],
 )
 def test_code_reads_one_lever_once_or_leaves_it_to_the_model(

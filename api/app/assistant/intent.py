@@ -57,7 +57,7 @@ NONE = "(aucun)"
 
 
 class IntentAnswer(BaseModel):
-    """`read_intent` v1: what the PO wants, how sure the read is, and a what-if's arguments."""
+    """`read_intent.md` v3's answer: what the PO wants, how sure the read is, a what-if's arguments."""
 
     model_config = ConfigDict(extra="forbid")
 

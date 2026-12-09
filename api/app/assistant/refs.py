@@ -371,3 +371,37 @@ def ask_other(candidates: Sequence[ObjectRef]) -> str:
         (only,) = candidates
         return f"Vous parlez de [{only}]({only}) ({KINDS[only.type].article} {KINDS[only.type].label}) ?"
     return f"Lequel de ces objets voulez-vous dire : {_choices(candidates)} ? {ASK_KEY}"
+
+
+def _which(types: Collection[ObjectType], owner: bool) -> tuple[str, str]:
+    """How code asks which object a pointing word means, and the pronoun that stands for it: one type named
+    (« Quelle demande ? »), else the word's gender (« Laquelle ? », « Lequel ? »); a possessive points at the
+    object things belong to, of any type (« De quel objet parlez-vous ? »)."""
+    if owner:
+        return "De quel objet parlez-vous", "le"
+    if len(types) == 1:
+        (only,) = types
+        kind = KINDS[only]
+        return (f"Quelle {kind.label}" if kind.article == "une" else f"Quel {kind.label}"), (
+            "la" if kind.article == "une" else "le"
+        )
+    feminine = all(KINDS[t].article == "une" for t in types)
+    return ("Laquelle", "la") if feminine else ("Lequel", "le")
+
+
+def ask_pointed(types: Collection[ObjectType], *, owner: bool, candidates: Sequence[ObjectRef]) -> str:
+    """The question code asks when the PO's pointing word (« celle-ci », « ce retour », « ses comptes ») names
+    nothing the conversation holds (T9.8, ADR-099's « l'autre » turn): the candidates of René's last list by
+    key, or, with none, how to name it. No model call."""
+    which, pronoun = _which(types, owner)
+    if not candidates:
+        return (
+            f"{which} ? Rien dans notre conversation ne {pronoun} désigne encore : écrivez sa clé ou "
+            f"sélectionnez-{pronoun} à l'écran."
+        )
+    if len(candidates) == 1:
+        (only,) = candidates
+        return f"Vous parlez de [{only}]({only}) ({KINDS[only.type].article} {KINDS[only.type].label}) ?"
+    verb = "parlez-vous" if owner else "voulez-vous dire"
+    head = "De quel objet" if owner else which
+    return f"{head} {verb} : {_choices(candidates)} ? {ASK_KEY}"

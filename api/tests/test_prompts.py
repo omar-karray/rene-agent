@@ -84,9 +84,9 @@ def test_a_malformed_prompt_file_is_refused(tmp_path: Path, text: str) -> None:
 
 def test_shipped_prompts_load() -> None:
     assert load_prompt("read_feedback").version
-    for name in ("match_to_backlog", "write_requests"):  # T4.4
+    for name, slot in (("match_to_backlog", "{besoin}"), ("write_requests", "{groupe}")):  # T4.4, T9.8
         prompt = load_prompt(name)
-        assert prompt.version and "{besoin}" in prompt.user and "{" not in prompt.system
+        assert prompt.version and slot in prompt.user and "{" not in prompt.system
     for name in ("invest_critic", "revise_story", "estimate_story"):  # T6.2, T6.3: the story is delimited
         prompt = load_prompt(name)
         assert prompt.version and "<story>\n{story}\n</story>" in prompt.user

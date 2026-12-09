@@ -232,7 +232,7 @@ def test_a_request_of_flagged_needs_only_is_a_422(client: TestClient, world: Wor
 
 def test_a_draft_carries_the_verdict_and_the_estimate(client: TestClient) -> None:
     body = draft(client)
-    assert (body["invest"]["passed"], body["invest"]["prompt"]) == (True, "invest_critic v2")
+    assert (body["invest"]["passed"], body["invest"]["prompt"]) == (True, "invest_critic v3")
     assert body["estimate"]["points"] == 5
     stored = client.get("/stories/1").json()
     assert (stored["invest"], stored["estimate"]) == (body["invest"], body["estimate"])

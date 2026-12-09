@@ -554,7 +554,7 @@ async def test_a_set_holds_the_eval_s_shape_and_facts_computed_by_code(tmp_path:
     assert path == tmp_path / f"{SET_ID}.yaml"
     assert len(qs.questions) == 12 and qs.dropped == [] and qs.shortfall == []
     assert (qs.provider, qs.model) == ("local", "gemma-test")
-    assert qs.prompts == {"questiongen": "2", "questiongen_title": "1"}
+    assert qs.prompts == {"questiongen": "3", "questiongen_title": "2"}
     assert qs.settings.instruction == "en comité produit"  # the set says how it was made
     assert (qs.title, qs.title_edited) == ("Statut des demandes et des thèmes", False)
     assert len(model.sent) == 12 and len(model.titled) == 1  # one title for the whole set

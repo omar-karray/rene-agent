@@ -1,4 +1,4 @@
-"""What the model answers when it reads one feedback (prompt `read_feedback` v4, v5): `FeedbackReading`.
+"""What the model answers when it reads one feedback (prompt `read_feedback` v4 to v7): `FeedbackReading`.
 
 The contract between the model and the code that checks it (`check.py`). Field order is generation order: the
 model reads the text and lists its needs, each from its quotes to its statement (evidence first, then the
@@ -50,7 +50,7 @@ class Need(BaseModel):
         max_length=STATEMENT_MAX,
         description=(
             "Le besoin en une courte phrase nominale en français : une seule capacité à construire ou un "
-            "seul défaut à corriger, jamais deux (ex. « Notifications par SMS pour les échéances »)."
+            "seul défaut à corriger, jamais deux (ex. « Alertes par WhatsApp pour les échéances »)."
         ),
     )
     kind: NeedKind = Field(
@@ -101,7 +101,8 @@ class FeedbackReading(BaseModel):
     )
     urgency: Literal[1, 2, 3] = Field(
         description=(
-            "1 = quand vous aurez le temps, 2 = un coût réel maintenant, 3 = équipe bloquée ou échéance."
+            "1 = aucun coût actuel, 2 = un coût réel maintenant, 3 = enjeu immédiat ou daté : équipe "
+            "bloquée, client final lésé, échéance proche. Dans le doute, le plus bas."
         )
     )
     suspicious_instruction: bool = Field(

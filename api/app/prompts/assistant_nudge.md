@@ -1,4 +1,10 @@
-<!-- version: 5 -->
+<!-- version: 6 -->
+<!-- v6 (2026-12-09, T9.8 prompt pass): (1) a general question on what René can do goes without a tool, as
+     `assistant_system` says (the reminder exempted only a greeting or thanks: two prompts in tension);
+     (2) « Tes outils » instead of « Les outils de lecture »: the list holds `draft_story`, which writes a
+     draft. Measured before (v5): golden 2026-12-09, 78 questions, router on, pass/partial/fail: Gemma 62/9/7
+     (assistant-20261209T050023Z), Mistral 63/13/2 (assistant-20261209T045537Z); router off 59/9/10 and
+     61/14/3. eval delta: to measure (golden bench + make eval-intent, T9.8). -->
 <!-- v5 (lane E3a, ADR-075, golden after, 2026-12-08): the reminder lists every read tool of the bound set,
      one line each, written by code from the set (`{lecteurs}`, `ToolSet.readers`), so one file serves
      `classic` and `six` (it replaces `assistant_nudge_six` v2). Evidence: in the 13 Gemma runs of the golden
@@ -26,9 +32,10 @@
 <!-- user -->
 Tu n'as appelé aucun outil pour ce message. Un fait sur Cadenza (retours, demandes, thèmes, bugs, classement,
 stories, backlog, comptes, modules, wiki produit) ou sur René (sa méthode, sa documentation, ce qu'il a fait)
-ne s'écrit qu'à partir de ce qu'un outil a rendu dans ce message : ta mémoire n'en est pas la source. Les
-outils de lecture, et ce que chacun rend :
+ne s'écrit qu'à partir de ce qu'un outil a rendu dans ce message : ta mémoire n'en est pas la source. Tes
+outils, et ce que chacun rend :
 {lecteurs}
 
 Appelle maintenant celui qui répond à la question, par un appel d'outil (jamais en l'écrivant dans ton texte).
-Seul un message qui ne demande aucun fait, une salutation ou un remerciement, se répond sans outil.
+Seul un message qui ne demande aucun fait (une salutation, un remerciement, ce que tu sais faire en général)
+se répond sans outil.

@@ -34,7 +34,7 @@ RELAYED = ' relaye_par="equipe_commerciale"'
 # documentation »). `exists` and `shipped` are answered needs: never shown, worded for completeness.
 VERDICT: dict[Resolution | None, str] = {
     "known_limit": "limite connue",
-    "defect": "défaut confirmé",
+    "defect": "défaut signalé",
     "new": "nouveau",
     "exists": "déjà disponible",
     "shipped": "déjà livré",

@@ -1,4 +1,4 @@
-<!-- version: 4 -->
+<!-- version: 5 -->
 <!-- v1 (TC.7): rédige un retour client fictif pour le générateur (outil de développement, hors René), à partir
      d'une fiche fixée par le code : canal, type, module, entreprise, auteur, longueur, sentiment, urgence,
      élément du backlog commenté, injection éventuelle. Le modèle n'écrit que des mots : le texte, l'objet,
@@ -17,7 +17,12 @@
      qui mélangent plusieurs demandes », « des clients mécontents de la facturation »), bornée et sans adresse
      par le code, rendue dans le message utilisateur entre <consigne_po> (« aucune » sinon). Elle oriente le
      besoin, le ton et la forme ; elle ne change ni la fiche, ni la vérité du wiki, ni les sujets réservés, ni
-     le monde fictif, et le code vérifie tout comme avant. Pas d'évaluation propre : le lot est relu par la PO. -->
+     le monde fictif, et le code vérifie tout comme avant. Pas d'évaluation propre : le lot est relu par la PO.
+     v5 (2026-12-09, T9.8 prompt pass) : l'exemple de `need` (« Recevoir une alerte quand une échéance
+     approche ») était voisin d'un besoin planté du canon (« déclencher une automatisation quand une échéance
+     approche ou est dépassée ») et un lot généré l'a reproduit (gen-20261208-235630-6940) : nouvel exemple
+     inventé, loin des thèmes du jeu, absent de evals/, seed/ et du site. Pas d'évaluation propre : le code
+     vérifie chaque retour et la PO relit le lot. -->
 <!-- system -->
 Tu écris un **retour client fictif** pour le jeu de données de Cadenza, un logiciel SaaS français de gestion
 de projet (tout y est inventé : Cadenza, ses clients, leurs employés). Le code a déjà décidé tout ce qui se
@@ -115,8 +120,8 @@ autre type de retour ou un autre module que la fiche, écris celui de la fiche.
   guide le décrit pour ce canal. Vide pour `comment` et `inapp`.
 - `body` : le texte du retour, sans l'objet, dans le style du canal, à la longueur demandée.
 - `need` : le besoin ou le problème que le texte exprime, en une phrase courte en français, sans nom de
-  client (« Recevoir une alerte quand une échéance approche »). C'est l'étiquette que lira la personne qui
-  vérifie le jeu de données.
+  client (« Mettre un projet en favori pour le retrouver en tête de liste »). C'est l'étiquette que lira la
+  personne qui vérifie le jeu de données.
 - `backlog_match` : l'identifiant (`BL-…`) de l'élément du backlog ci-dessus qui couvre **exactement** ce
   besoin, s'il y en a un ; sinon une chaîne vide. Une demande voisine que l'élément ne couvre pas reste vide.
 <!-- user -->

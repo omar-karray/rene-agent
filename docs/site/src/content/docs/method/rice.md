@@ -49,7 +49,7 @@ Confidence measures how solid the evidence is. Four criteria are each true or fa
 | Volume | At least 3 distinct accounts (an account writing six times is one voice) |
 | Diversity | At least 2 distinct channels |
 | Agreement | At least 70 % of the messages are on the same side; a neutral message (sentiment between -0.2 and +0.2) sides with both; a message counts once even when it carries two needs of the request |
-| Grounding | At least one scored need is confirmed by the documentation: a known limit or a defect, never a new need |
+| Grounding | At least one scored need is confirmed by the documentation: a known limit or a defect whose verdict cites a wiki section; never a new need, nor a defect decided by code with no section |
 
 Three criteria or more give high confidence (1), two give medium (0.8), fewer give low (0.5) and the « Signal faible » (weak signal) flag. Single-account pressure caps confidence at low: the whole request comes from one account, or only from Cadenza staff. Reach stays the true number of accounts.
 

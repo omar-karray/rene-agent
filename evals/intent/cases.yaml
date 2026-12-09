@@ -9,6 +9,10 @@
 #
 # Written by the builder for the lead's first run; the lead confirms or corrects the labels (the bench's rule:
 # a label is the lead's).
+#
+# Held out from the prompt (T9.8, 2026-12-09): no case repeats an example or a tie-break of `read_intent.md`
+# with only its key swapped; the cases that did were reworded, same labels. A what-if whose `simulation` is
+# null supposes no value the tool can take (a relative one): the read routes it to the agent loop.
 
 cases:
   # ── what_if: she supposes a change of the plan, nothing saved ──────────────────────────────────────────────
@@ -18,9 +22,10 @@ cases:
     message: "Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?"
     kind: what_if
     simulation: {changes: [{request: REQ-240, effort_points: 2}]}
-  - id: wi-que-donnerait
-    why: "The owner's phrasing that code's regexes missed: no « si », no « et si », a supposition all the same."
-    message: "Que donnerait REQ-127 en Must ?"
+  - id: wi-ressemblerait
+    why: "A conditional with no « si » and no « et si » (the kind of the owner's « que donnerait … ? », which
+      code's regexes missed; that wording is the prompt's own example, so it is reworded here)."
+    message: "Avec REQ-127 en Must, à quoi ressemblerait le plan ?"
     kind: what_if
     simulation: {changes: [{request: REQ-127, moscow: must}]}
   - id: wi-et-si-must
@@ -46,7 +51,7 @@ cases:
   - id: wi-horizon
     why: "A horizon in sprints and no request: `changes` empty, `horizon_sprints` the supposed value, not the
       current one."
-    message: "Avec un horizon de 4 sprints au lieu de 2, qu'est-ce qui entrerait ?"
+    message: "Sur 4 sprints au lieu de 2, quelles demandes entreraient dans le plan ?"
     kind: what_if
     simulation: {changes: [], horizon_sprints: 4}
   - id: wi-lens-enterprise
@@ -91,6 +96,24 @@ cases:
     message: "REQ-127 en Must, ça changerait quoi pour le prochain sprint ?"
     kind: what_if
     simulation: {changes: [{request: REQ-127, moscow: must}]}
+  - id: wi-relatif-mixte
+    why: "Two levers, one absolute (Must) and one relative (« 3 points en moins »): the relative one is never
+      computed (rule 1, the read cannot know the current effort), only the category is read."
+    message: "Et si REQ-127 passait en Must, avec 3 points d'effort en moins ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-127, moscow: must}]}
+  - id: wi-relatif-effort
+    why: "A relative effort only (« moitié moins »): no value to read, so no simulation; the agent loop takes
+      the turn (rule 1: the router computes nothing)."
+    message: "Et si REQ-240 demandait moitié moins d'effort ?"
+    kind: what_if
+    simulation: null
+  - id: wi-relatif-impact
+    why: "A relative Impact (« un niveau plus haut »): the read does not know the current level, so it reads
+      no value and no simulation."
+    message: "Et si on jugeait REQ-127 un niveau plus haut en impact ?"
+    kind: what_if
+    simulation: null
 
   # ── docs: how René himself works ──────────────────────────────────────────────────────────────────────────
   - id: docs-ta-doc
@@ -119,9 +142,9 @@ cases:
     kind: docs
 
   # ── change: she asks for a real change ─────────────────────────────────────────────────────────────────────
-  - id: ch-passe-must
+  - id: ch-bascule-must
     why: "An order: the agent loop with the proposal tools (writes on), never a simulation."
-    message: "Passe REQ-127 en Must."
+    message: "Bascule REQ-127 en Must."
     kind: change
   - id: ch-sprint
     why: "Pinning to the next sprint is a change of the plan the PO decides."
@@ -129,7 +152,7 @@ cases:
     kind: change
   - id: ch-renomme-theme
     why: "A rename of a theme: a change, outside the simulation's levers."
-    message: "Renomme TH-14 en « Exports et impressions »."
+    message: "Change le nom de TH-14 : « Exports et impressions »."
     kind: change
   - id: ch-je-veux-effort
     why: "« je veux baisser » with a value: a wish of action, not a supposition; the figure must not make it a
@@ -142,7 +165,7 @@ cases:
     kind: change
   - id: ch-si-puis-ordre
     why: "A supposition then an order in one message: the order wins (the prompt's rule)."
-    message: "Si elle entre dans le sprint, passe REQ-127 en Must."
+    message: "Au cas où REQ-127 tiendrait dans le sprint, mets-la en Must."
     kind: change
   - id: ch-impact
     why: "« Donne à … un impact fort »: an order on the Impact lever."
@@ -156,7 +179,7 @@ cases:
   # ── question: everything else, the edges of the what-if first ──────────────────────────────────────────────
   - id: q-dis-moi-si
     why: "« si » of an indirect question: she reads the state, she supposes nothing (the brief's edge case)."
-    message: "Dis-moi si REQ-127 est en Must."
+    message: "Je voudrais savoir si REQ-127 est classée en Must."
     kind: question
   - id: q-pourquoi-should
     why: "Why a request sits where it is: a question on the ranking, no lever moved."
@@ -164,7 +187,7 @@ cases:
     kind: question
   - id: q-entre-sprint
     why: "Does it fit the next sprint, as things stand: the current plan, not a supposition."
-    message: "REQ-127 entre-t-elle dans le prochain sprint ?"
+    message: "Est-ce que REQ-127 tient dans le prochain sprint aujourd'hui ?"
     kind: question
   - id: q-calcul
     why: "A computation asked: code's rule reads it as a question (René gives the figures read, ADR-099)."
@@ -212,7 +235,7 @@ cases:
     kind: question
   - id: q-methode-hausse
     why: "René's method (when a theme is rising), not his docs: a threshold of his own rules (golden method q02)."
-    message: "Comment tu décides qu'un thème est en hausse ?"
+    message: "Qu'est-ce qui fait qu'un thème compte comme en hausse, chez toi ?"
     kind: question
   - id: docs-ou-regler
     why: "Where a setting lives in René's console: his docs, the counterpart of the method cases above."

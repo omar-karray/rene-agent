@@ -4,7 +4,9 @@
   shown need; the problem number is one shown, or null; no two criteria alike (v1's normalised compare);
   **no customer name** in the text (D10: the redaction detectors of `core/redaction.py` run on the drafted
   text; the masker restores names in a cloud answer and the local path is unmasked, so the prompt alone does
-  not hold).
+  not hold); **no invented figure** (T9.8, hard rule 1: every figure of the text is one the model read in the
+  request, the theme's problems, the needs' statements and quotes, the wiki headings or the modules,
+  `source_figures`; the prompt's own rule text and the format example are not sources).
 - `to_story`: the answer as a `UserStory`; code sets `persona_id`, `evidence_needs` (the cited needs),
   `evidence_ids` (their distinct feedback ids, as text: René's card and the Plane line read feedback ids),
   `problem` (the text of the number named) and `module` (the cited needs' majority module, ties by name).
@@ -17,10 +19,12 @@ critic. A placeholder the masker did not restore (« [PERSONNE_3] ») stands for
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Sequence
+from decimal import Decimal
 
 from app.core.model_io import check_citations
 from app.core.redaction import PLACEHOLDER, Lexicon
-from app.stories.basis.model import DraftNeed
+from app.core.text_checks import invented_numbers, numbers_in
+from app.stories.basis.model import DraftNeed, StoryInput
 from app.stories.basis.problems import check_problem, chosen_problem
 from app.stories.drafting.schema import StoryDraft
 from app.stories.model import UserStory
@@ -44,6 +48,20 @@ def draft_texts(draft: StoryDraft) -> Iterable[str]:
     yield from (*draft.out_of_scope, *draft.dependencies, *draft.open_questions)
 
 
+def source_figures(story_input: StoryInput, modules: str) -> set[Decimal]:
+    """The figures a draft may write: those of what it read as sources (the request, the theme's problems,
+    the needs' statements and quotes, the cited wiki headings, the modules)."""
+    texts = [
+        story_input.title,
+        story_input.description,
+        *story_input.problems,
+        *story_input.headings,
+        modules,
+    ]
+    texts += [t for n in story_input.needs for t in (n.statement, *n.quotes)]
+    return {x for t in texts for x in numbers_in(t)}
+
+
 def _key(text: str) -> str:
     """Case, accents, punctuation and spacing ignored, to tell two criteria that say the same thing."""
     letters = unicodedata.normalize("NFKD", text.casefold())
@@ -52,10 +70,16 @@ def _key(text: str) -> str:
 
 
 def check_draft(
-    shown: int, problems: int, persona_ids: Collection[str], lexicon: Lexicon
+    shown: int,
+    problems: int,
+    persona_ids: Collection[str],
+    lexicon: Lexicon,
+    figures: Collection[Decimal] = frozenset(),
 ) -> Callable[[StoryDraft], StoryDraft]:
     """The checks a schema cannot make; a failure is fed back to the model on the single retry. `shown`: the
-    needs shown; `problems`: the theme's problems shown; `lexicon`: the names the text must not hold."""
+    needs shown; `problems`: the theme's problems shown; `lexicon`: the names the text must not hold;
+    `figures`: the only figures the text may write (`source_figures`)."""
+    allowed = set(figures)
 
     def check(draft: StoryDraft) -> StoryDraft:
         persona = draft.persona.strip().strip("[]").strip().casefold()
@@ -80,6 +104,14 @@ def check_draft(
                 f"la story nomme un client ({', '.join(f'« {n} »' for n in names)}) : retire tout nom de "
                 "personne ou d'entreprise cliente, toute adresse e-mail et tout numéro de téléphone ; "
                 "désigne-les par leur rôle (« la cheffe de projet », « le client »)"
+            )
+        invented = list(
+            dict.fromkeys(x for text in draft_texts(draft) for x in invented_numbers(text, allowed))
+        )
+        if invented:
+            raise ValueError(
+                f"chiffres absents de ce que tu as lu : {', '.join(invented)} ; écris sans chiffre, ou avec "
+                "un chiffre que les besoins, la demande ou la documentation donnent tels quels"
             )
         return draft.model_copy(update={"persona": persona, "cited": cited})
 

@@ -1,4 +1,4 @@
-<!-- version: 5 -->
+<!-- version: 6 -->
 <!-- v1 (T6.3): estimation relative d'une user story en points de Fibonacci, par comparaison avec les stories
      de référence de l'équipe (déjà livrées et estimées). Le code les ordonne par similarité (embeddings) et les
      montre toutes ; le modèle compare la story à chacune. Le code refuse une référence non montrée, une
@@ -15,6 +15,12 @@
 <!-- v5 (T6.3): the scale rounds, as code now checks it: « plus grosse » than a reference means at least its
      points, « plus petite » at most. v4 (a rule for neighbouring references in the prompt) made the local
      model worse (6 refusals in 15) and is dropped. -->
+<!-- v6 (2026-12-09, T9.8 prompt pass) : l'exemple d'identifiant « par exemple BL-03 » était une vraie référence
+     du canon, souvent dans la liste montrée : les modèles recopient les clés d'exemple réalistes (bancs de
+     René, T9.8). `reference_id` est désormais « l'identifiant tel qu'il est listé ci-dessus », dans le prompt et
+     dans la description du schéma. Aucun autre changement. Dernière mesure (v5, 2026-12-04 et 2026-12-08, 5
+     références x 3) : local exact 0,6, à un cran 0,8, stabilité 1,0 ; mistral 0,5 / 0,929 / 0,5 (1 appel
+     échoué sur 15). Delta v6 : à mesurer (make eval, T9.8). -->
 <!-- system -->
 Tu aides l'équipe de Cadenza, un logiciel SaaS de gestion de projet, à estimer son backlog en points de
 complexité. Tu estimes **une** user story **par comparaison** avec des stories que l'équipe a déjà livrées et
@@ -48,7 +54,7 @@ Ce qui existe déjà coûte moins à étendre qu'à construire.
 
 - `comparisons` : exactement {count} comparaisons, une par story de référence, dans cet ordre : {ids}. Aucune
   autre (un identifiant cité ailleurs, dans les modules par exemple, n'est pas une référence) et chacune une
-  seule fois : `reference_id` (l'identifiant, par exemple BL-03), puis `why` (une phrase : ce qui rend
+  seule fois : `reference_id` (l'identifiant tel qu'il est listé ci-dessus), puis `why` (une phrase : ce qui rend
   la story à estimer plus petite, comparable ou plus grosse que cette référence : interface, règles, données,
   intégration, inconnues), puis `relation`. Le sujet de la relation est toujours **la story à estimer**,
   jamais la référence :

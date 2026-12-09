@@ -927,7 +927,7 @@ def _need_evidence(
     accounts: Sequence[str], channels: Sequence[Channel] = ("email",), *, grounded: bool = False
 ) -> tuple[NeedEvidence, ...]:
     """One need per entry of `accounts`, spread over `channels` in turn, all on the same side; the first is a
-    known limit the documentation confirms when `grounded`, the others are new."""
+    known limit the documentation confirms (a section cited) when `grounded`, the others are new."""
     return tuple(
         NeedEvidence(
             feedback_id=str(i + 1),
@@ -938,6 +938,7 @@ def _need_evidence(
             sentiment=-0.6,
             need_id=i + 1,
             resolution="known_limit" if grounded and i == 0 else "new",
+            documented=grounded and i == 0,
         )
         for i, account in enumerate(accounts)
     )
@@ -977,7 +978,8 @@ def _confidence(r: MethodRules) -> Topic:
             f"messages du même côté ; un message neutre, sentiment entre -{num(c.neutral_band, 'fr')} et "
             f"+{num(c.neutral_band, 'fr')}, va avec les deux côtés ; un message compte une fois même quand "
             "il porte deux besoins de la demande) et ancrage (au moins un besoin retenu que la "
-            "documentation confirme : une limite connue ou un défaut, jamais un besoin nouveau). "
+            "documentation confirme : une limite connue ou un défaut dont le verdict cite une section du "
+            "wiki ; jamais un besoin nouveau, ni un défaut tranché par le code sans section). "
             f"{c.high_criteria} critères remplis ou plus : confiance forte ({num(values['high'], 'fr')}) ; "
             f"{c.medium_criteria} : moyenne ({num(values['medium'], 'fr')}) ; moins : faible "
             f"({num(values['low'], 'fr')}), avec le signal « signal faible ». Pression d'un compte unique : "
@@ -990,7 +992,8 @@ def _confidence(r: MethodRules) -> Topic:
             f"a neutral message, sentiment between -{num(c.neutral_band, 'en')} and "
             f"+{num(c.neutral_band, 'en')}, sides with both; a message counts once even when it carries two "
             "needs of the request) and grounding (at least one scored need the documentation confirms: a "
-            f"known limit or a defect, never a new need). {c.high_criteria} criteria met or more: high "
+            "known limit or a defect whose verdict cites a wiki section; never a new need, nor a defect "
+            f"decided by code with no section). {c.high_criteria} criteria met or more: high "
             f"confidence ({num(values['high'], 'en')}); {c.medium_criteria}: medium "
             f"({num(values['medium'], 'en')}); fewer: low ({num(values['low'], 'en')}), with the « weak "
             "signal » flag. Single-account pressure: when the whole request comes from one account, or only "
@@ -1538,8 +1541,9 @@ def _grounding(r: MethodRules) -> Topic:
             "par code : « défaut » est un bug, « limite connue » une fonctionnalité ; dans les autres cas "
             "la description du client fait foi. Un retour dont tous les besoins sont répondus devient une "
             "question. Un besoin « limite connue » ou « défaut » compte comme ancrage dans la confiance "
-            "(sujet confiance). Un retour signalé comme consigne à une IA est jugé sur les énoncés, jamais "
-            "sur le texte du client.",
+            "quand son verdict cite une section (sujet confiance) : un « défaut » tranché par le code, "
+            "sans section, n'y compte pas. Un retour signalé comme consigne à une IA est jugé sur les "
+            "énoncés, jamais sur le texte du client.",
             "Each need read in a feedback item is checked against Cadenza's documentation (its wiki, in "
             f"French) before it becomes a request. Code looks for the {k} sections closest to the need "
             f"(cosine similarity, vectors computed on our own machine) and shows at most {chars} "
@@ -1556,7 +1560,8 @@ def _grounding(r: MethodRules) -> Topic:
             "kind follows the verdict, by code: « defect » is a bug, « known limit » a feature; in the "
             "other cases the customer's description stands. A feedback item whose needs are all answered "
             "becomes a question. A « known limit » or « defect » need counts as grounding in confidence "
-            "(topic confiance). A feedback flagged as instructions to an AI is judged on the statements, "
+            "when its verdict cites a section (topic confiance): a « defect » decided by code, with no "
+            "section, does not. A feedback flagged as instructions to an AI is judged on the statements, "
             "never on the customer's text.",
         ),
         parameters=(

@@ -121,6 +121,7 @@ def need_of(row: NeedRow, sections: Mapping[int, str]) -> RequestNeed | None:
         suspicious_instruction=row.suspicious,
         need_id=row.need_id,
         resolution=row.resolution,
+        documented=bool(row.cited),
     )
     return RequestNeed(
         evidence=evidence,
