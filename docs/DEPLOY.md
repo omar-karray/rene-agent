@@ -440,7 +440,10 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 - **In René:** every action carries the signed-in person (`activity_event.username`; runs, chat threads, the change
   log beside `actor`): the console's Activity page lists it, filtered by person. On the server:
   `docker compose exec postgres psql -U copilot -c "select at, username, type, actor from activity_event order by at desc limit 50"`.
-- **Sign-ins:** Authelia's log (successes, failures, bans).
+- **Sign-ins:** Authelia keeps every attempt in its SQLite (`authentication_logs`: when, who, ok or failed, factor,
+  IP). From the Mac: `make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]`
+  (`infra/prod/auth-activity.sh`, read-only, run over SSH as `deployer`: a throwaway container of René's API image opens
+  the file through Authelia's volume; a summary per person, then the latest attempts). Its log has them too.
 - **Deploys and rollbacks:** `/srv/rene/shared/deploys.log` (when, who: `ci:<CircleCI user>` or the person,
   from → to, result), and the deploy job in CircleCI.
 - **Server access:** Tailscale's admin log (who connected), `journalctl -u ssh` for `deployer`.

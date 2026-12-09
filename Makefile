@@ -10,7 +10,7 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup release prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
+.PHONY: help setup release auth-activity prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
         up down restart ps logs build \
         migrate db-check embeddings-pull embeddings-reembed embeddings-parity \
         knowledge-index knowledge-check knowledge-eval \
@@ -182,6 +182,12 @@ docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, privat
 release: ## Build René's images here (linux/arm64), push them, deploy HEAD: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]
 	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]"; exit 2; }
 	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
+
+# Who signed in to the beta (infra/prod/auth-activity.sh): Authelia's record of every attempt, read on the server over
+# SSH, nothing deployed for it. René's Activity page has what people changed; the sign-ins stay with the gate.
+auth-activity: ## Who signed in to the beta, when, failures: make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]
+	@test -n "$(HOST)" || { echo "usage: make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]"; exit 2; }
+	@ssh $(HOST) 'bash -s -- $(or $(DAYS),7) "$(WHO)" $(or $(LIMIT),50)' < infra/prod/auth-activity.sh
 
 # Quick fix without a PR: the same build and lint as Workers Builds, then an upload to the same Worker from this machine.
 # The next push to main redeploys from Git, so commit the fix as well or it disappears.
