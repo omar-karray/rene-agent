@@ -1,8 +1,8 @@
 # CD: build, tag and push René's two images, then deploy them on the server over SSH (docs/DEPLOY.md, ADR-071).
 #
-# MANUAL ONLY (workflow_dispatch) until the owner's go. It is written, reviewed and off: no `push:` trigger. When
-# the owner says go, the trigger becomes `push: branches: [main]` (after CI is green: a `workflow_run` on CI) in
-# its own reviewed change. Until then a person starts it from the Actions tab, on main only.
+# When: after CI passes on a push to main (owner's go, 2026-12-09: « deployment on merge after a PR on main »), CD
+# builds and deploys the very commit CI tested (`workflow_run.head_sha`); a CI run on a pull request, a fork's
+# branch or a failed run deploys nothing. By hand: the Actions tab, on main only (deploy, or rollback).
 #
 # Images: ghcr.io/<owner>/rene-api and rene-web, tagged with the full commit sha (what deploy.sh runs) and `main`
 # (a moving pointer, never deployed by name). Built here, never on the server, for linux/arm64 (the server is a
@@ -22,6 +22,10 @@
 name: CD
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       action:
@@ -33,6 +37,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # the commit to build and deploy: the one CI tested, or main's head for a run by hand
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  ACTION: ${{ inputs.action || 'deploy' }}
+
 # one deployment at a time, never cancelled half-way
 concurrency:
   group: cd-production
@@ -41,7 +50,11 @@ concurrency:
 jobs:
   images:
     name: images (build, tag, push)
-    if: inputs.action == 'deploy' && github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+       && github.event.workflow_run.event == 'push'
+       && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04-arm   # the server's platform, built natively
     timeout-minutes: 30
     permissions:
@@ -54,6 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.SHA }}
           persist-credentials: false
       - name: image name
         id: name
@@ -71,30 +85,31 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: |
-            ${{ steps.name.outputs.image }}:${{ github.sha }}
+            ${{ steps.name.outputs.image }}:${{ env.SHA }}
             ${{ steps.name.outputs.image }}:main
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ env.SHA }}
           cache-from: type=gha,scope=${{ matrix.part }}
           cache-to: type=gha,mode=max,scope=${{ matrix.part }}
 
   deploy:
-    name: ${{ inputs.action }} on the server
+    name: ${{ inputs.action || 'deploy' }} on the server
     needs: images
     # rollback skips the images job: run anyway, as long as nothing failed
-    if: always() && github.ref == 'refs/heads/main' && (needs.images.result == 'success' || inputs.action == 'rollback')
+    if: >-
+      always() && (needs.images.result == 'success'
+      || (github.event_name == 'workflow_dispatch' && inputs.action == 'rollback' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: production
     env:
-      SHA: ${{ github.sha }}
-      ACTION: ${{ inputs.action }}
       ACTOR: ${{ github.actor }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.SHA }}
           persist-credentials: false
       - name: join the tailnet (ephemeral tag:ci node)
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
@@ -113,17 +128,17 @@ jobs:
           printf 'Host rene\n  HostName %s\n  User deployer\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
             "$DEPLOY_HOST" > ~/.ssh/config
       - name: send the release (the repo at this commit)
-        if: inputs.action == 'deploy'
+        if: env.ACTION == 'deploy'
         run: |
           # shellcheck disable=SC2029 # the sha and the actor expand on the runner, on purpose
           git archive --format=tar "$SHA" | ssh rene "mkdir -p /srv/rene/releases/$SHA && tar -x -C /srv/rene/releases/$SHA"
       - name: deploy.sh activate
-        if: inputs.action == 'deploy'
+        if: env.ACTION == 'deploy'
         run: |
           # shellcheck disable=SC2029 # the sha and the actor expand on the runner, on purpose
           ssh rene "DEPLOY_ACTOR=ci:$ACTOR bash /srv/rene/releases/$SHA/infra/prod/deploy.sh activate $SHA"
       - name: deploy.sh rollback
-        if: inputs.action == 'rollback'
+        if: env.ACTION == 'rollback'
         run: |
           # shellcheck disable=SC2029 # the sha and the actor expand on the runner, on purpose
           ssh rene "DEPLOY_ACTOR=ci:$ACTOR bash /srv/rene/current/infra/prod/deploy.sh rollback"
