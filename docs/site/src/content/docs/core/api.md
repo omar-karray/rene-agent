@@ -11,7 +11,7 @@ This page says where to find the API's complete route list and how the routes ar
 
 FastAPI publishes the API's description at `/openapi.json` and an interactive page at `/docs`. In the stack the API sits behind the `/api` prefix of the web host, which the reverse proxy strips before the request reaches the application, so the page is at `/api/docs` and the description at `/api/openapi.json`. The page lists every route with its parameters, its response model and a try-it form; the models are Pydantic classes, so the same definitions validate requests, shape responses and generate this description.
 
-Every request names its person: the `Remote-User` header set by the production gate, or `local` when there is none. The activity feed records who did what from it.
+Every request names its person: the `Remote-User` header set by the production gate, or `local` when there is none. The activity feed records who did what from it. `GET /me` returns that person as the account menu shows them: `username`, `name`, `email`, `groups` (from the gate's `Remote-Name`, `Remote-Email`, `Remote-Groups`), `gated` and `logout_url`, the gate's sign-out page with a way back to René (`AUTH_PUBLIC_URL`, `WEB_PUBLIC_URL`). The gate's headers are read from the raw request and are not part of the OpenAPI description; one sent twice is refused with 400. The reverse proxy deletes any such header a client sends before the gate sets its own.
 
 ## Routes by package
 
@@ -30,7 +30,7 @@ Each route group lives in its domain package under `api/app/`. The router is dec
 | `/assistant/*` | `assistant`, `screens` | Threads, messages, the event stream of a turn, skills and references, and the `@` picker |
 | `/knowledge/chunks/{id}` | `retrieval` | Reads one indexed section for a citation chip |
 | `/simulate`, `/simulate/inject` | `simulator` | Adds simulated feedback to the sources, for demos |
-| `/activity/stream` | `activity` | The live stream of who did what |
+| `/activity/stream`, `/me` | `activity` | The live stream of who did what; the signed-in person and their sign-out link |
 | `/console/*` | `console` and the developer packages | The developer console: graphs, runs, models, prompts, evals, bench, seed and reset |
 
 The console routes are the largest group. They are for operators and developers, not for the product's screens, and they are documented in the console pages of this site.
