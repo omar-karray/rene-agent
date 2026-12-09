@@ -5,16 +5,41 @@ sidebar:
   order: 170
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (developer) -->
+Cette page dit où trouver la liste complète des routes de l'API et comment elles sont groupées dans le code. Elle s'adresse aux développeurs. L'API est une application FastAPI qui sert l'application web, la console développeur et l'assistant. La liste des routes est générée à partir du code : elle fait référence pour les paramètres et la forme des réponses ; cette page ne fait que cartographier les groupes.
 
 ## La page OpenAPI
 
-<!-- to write: where -->
+FastAPI publie la description de l'API à `/openapi.json` et une page interactive à `/docs`. Dans la stack, l'API se trouve derrière le préfixe `/api` de l'hôte web, que le reverse proxy retire avant que la requête atteigne l'application : la page est donc à `/api/docs` et la description à `/api/openapi.json`. La page liste chaque route avec ses paramètres, son modèle de réponse et un formulaire d'essai ; les modèles sont des classes Pydantic, si bien que les mêmes définitions valident les requêtes, façonnent les réponses et génèrent cette description.
+
+Chaque requête nomme sa personne : l'en-tête `Remote-User` posé par la barrière de production, ou `local` quand il n'y en a pas. Le fil d'activité y puise qui a fait quoi.
 
 ## Routes par package
 
-<!-- to write: table: prefix, package, reads or writes -->
+Chaque groupe de routes vit dans son package de domaine sous `api/app/`. Le routeur est déclaré à côté du code qui le sert, et `main.py` se contente de les inclure.
+
+| Préfixe | Package | Lit ou écrit |
+|---|---|---|
+| `/health`, `/health/llm`, `/health/storage`, `/system/overview`, `/system/links` | `platform` | Lectures ; `PUT /storage/active` change le backend de stockage |
+| `/feedback`, `/feed`, `/insights/summary`, `/home/since`, `/triage`, `/themes`, `/requests`, `/requests/{id}/evidence` | `screens` | Lectures, construites par le code pour les écrans de l'application web ; `POST /digest/send` envoie le digest hebdomadaire |
+| `/strategy`, `/prioritize`, `/prioritize/preview`, `/prioritize/run`, `/prioritize/explain/{id}` | `prioritization` | Le plan et le scénario « et si » sont du code ; le run et l'explication démarrent un graphe |
+| `/backlog`, `/webhooks/plane`, `/debug/webhooks` | `backlog` | Lit la vue du backlog Plane ; reçoit les webhooks signés de Plane et montre les derniers |
+| `/ingest/run` | `ingest` | `POST` démarre le graphe d'ingestion, `GET` lit son état |
+| `/analysis/run`, `/analysis/guided/*`, `/runs/{id}/trace` | `analysis` | Démarre et lit l'analyse et l'analyse guidée, prend les décisions de la PO sur celle-ci, et lit la trace d'un run |
+| `/stories/*` | `stories` | Rédige, liste, reprend (la décision de la PO) et pousse les stories ; le lot de brouillons |
+| `/changes/*`, `/proposals/*`, `/themes/{id}/rename`, `/requests/{id}/rename` | `changes` | Les modifications de la PO, avec aperçu et annulation, et les décisions sur les propositions de René |
+| `/assistant/*` | `assistant`, `screens` | Fils, messages, flux d'événements d'un tour, compétences et références, et le sélecteur `@` |
+| `/knowledge/chunks/{id}` | `retrieval` | Lit une section indexée pour une pastille de citation |
+| `/simulate`, `/simulate/inject` | `simulator` | Ajoute des retours simulés aux sources, pour les démos |
+| `/activity/stream` | `activity` | Le flux en direct de qui fait quoi |
+| `/console/*` | `console` et les packages développeur | La console développeur : graphes, runs, modèles, prompts, évaluations, banc d'essai, données de départ et réinitialisation |
+
+Les routes de la console forment le plus grand groupe. Elles s'adressent aux opérateurs et aux développeurs, pas aux écrans du produit, et sont documentées dans les pages console de ce site.
+
+Deux conventions valent pour tous les groupes. Une route qui démarre un graphe répond avec l'identifiant du run et l'état du graphe, et le run peut être suivi dans la trace. Une route qui modifie les données de la PO passe par le service de changements : elle peut donc être prévisualisée et annulée (voir [Changements](/fr/core/changes/)).
 
 ## À lire aussi
 
-<!-- to write: links to the neighbouring pages, one line each -->
+- [Graphes](/fr/core/graphs/) : les runs que ces routes démarrent et comment un run est enregistré.
+- [Changements](/fr/core/changes/) : le chemin d'écriture des modifications de la PO.
+- [L'assistant](/fr/core/assistant/) : les fils et le flux d'événements derrière `/assistant/*`.
+- [Stack](/fr/core/stack/) : le proxy et les services autour de l'API.

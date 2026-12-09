@@ -5,146 +5,95 @@ sidebar:
   order: 20
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (developer) -->
+Cette page liste chaque service de la stack docker compose, le code que René y ajoute, et les deux éléments qui tournent en dehors : le serveur de modèles et l'API Mistral. Elle s'adresse aux développeurs qui exploitent ou étendent la stack. Tout tourne sur une seule machine, dans une seule stack compose sans profils : `make up` démarre René, Plane et chaque service de support ensemble, et chaque tag d'image est épinglé.
 
 ## Services
 
-<!-- to write: table: service, image and version, role, address -->
+| Service | Image et version | Rôle | Adresse |
+|---|---|---|---|
+| `traefik` | Traefik 3.8 | Le seul point d'entrée HTTP ; les routes sont déclarées en labels sur chaque service | `http://traefik.localhost` (tableau de bord) |
+| `postgres` | `pgvector/pgvector` 0.8.7 sur Postgres 16 | Les lignes de René, les vecteurs et les fils de graphes en pause, dans une seule base | port 5433 de la boucle locale pour les outils de développement |
+| `mailpit` | Mailpit 1.34 | La boîte de support : un serveur SMTP avec une API de lecture ; reçoit aussi le courrier propre de Plane | `http://mail.localhost`, SMTP sur le port 1025 de la boucle locale |
+| `silo`, `silo-init` | `pgsty/silo` (API S3) | Stockage objet partagé avec Plane ; `silo-init`, à exécution unique, crée le bucket de René | `http://storage.localhost` (console seulement) |
+| `copilot-api` | construit depuis `api/` (Python 3.12) | FastAPI et LangGraph : les graphes, les connecteurs, tous les calculs | `http://copilot.localhost/api/` |
+| `copilot-web` | construit depuis `web/` (Next.js) | Les écrans de la PO et la console développeur | `http://copilot.localhost` |
+| `plane-*` | Plane 1.5.1 | L'outil de backlog de Cadenza : work items, Intake, commentaires, webhooks | `http://plane.localhost` |
+| `plane-db`, `plane-redis`, `plane-mq` | Postgres 15, Valkey 7.2, RabbitMQ 3.13 | La base, le cache et la file de tâches propres à Plane | réseau interne seulement |
 
-## Pourquoi chacun
+Plusieurs services forment Plane : `plane-web`, `plane-space`, `plane-admin`, `plane-live`, `plane-api`, `plane-worker`, `plane-beat`, `plane-migrator` (à exécution unique) et `plane-proxy`, vers lequel Traefik route `plane.localhost`.
 
-<!-- to write: justification -->
-
-## Notre code
-
-<!-- to write: api, web, docs -->
-
-## Hors de la stack
-
-<!-- to write: model server, cloud API -->
-
-## À lire aussi
-
-<!-- to write: links to the neighbouring pages, one line each -->
-
-## Texte existant (à retravailler)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-Tout tourne sur une seule machine, dans **une seule stack docker compose, sans profils** : René lui-même et
-l'entreprise simulée pour laquelle il travaille (Plane, Mailpit, stockage objet) démarrent ensemble en une commande
-([ADR-010](/fr/core/#lenvironnement-simulé)). Le modèle de langage est la seule pièce hors de la stack : il
-tourne sur un serveur de modèles que nous hébergeons, ou derrière une API cloud (voir [Modèles](/fr/core/models/)).
-
-#### Les services
-
-| Service | Image (épinglée) | Rôle |
-|---|---|---|
-| `traefik` | Traefik v3.8 | Le seul point d'entrée HTTP : des noms `*.localhost`, des routes déclarées en labels sur chaque service ([ADR-013](/fr/core/#lenvironnement-simulé)) |
-| `postgres` | pgvector 0.8.7 sur Postgres 16 | Les données de René, les vecteurs et les fils de graphe en pause, dans une seule base ([ADR-007](/fr/core/#les-données)) |
-| `copilot-api` | construit depuis `api/` | FastAPI et LangGraph : les graphes, les connecteurs, les calculs |
-| `copilot-web` | construit depuis `web/` | Next.js : les écrans du PO et la console développeur |
-| `silo`, `silo-init` | `pgsty/silo` | Un stockage compatible S3, partagé avec Plane ; l'initialisation, lancée une fois, crée le bucket de René ([ADR-023](/fr/core/#le-stockage)) |
-| `mailpit` | Mailpit v1.34 | Le canal e-mail : un serveur SMTP avec une API de lecture ([ADR-006](/fr/core/#lenvironnement-simulé)) |
-| `plane-*` | Plane v1.5.1 | L'outil de backlog de Cadenza : work items, Intake, commentaires, webhooks ; avec son propre Postgres 15, Valkey et RabbitMQ, pour que ses migrations ne touchent jamais la base de René ([ADR-005](/fr/core/#lenvironnement-simulé)) |
-
-Chaque image est épinglée sur une version précise et chaque service a un contrôle de santé. Traefik écoute sur le
-port 80 de l'interface de bouclage seulement ; Postgres (5433) et SMTP (1025) sont publiés sur cette même interface
-pour les outils de développement.
-
-Le plan d'origine prévoyait aussi Prefect pour la planification et BookStack pour le wiki. Aucun des deux ne fait
-partie de la stack aujourd'hui : le wiki de Cadenza est un site statique du dépôt, que René interroge par son
-[index de connaissances](/fr/core/data/#lindex-de-connaissances).
-
-#### Qui parle à qui
+Traefik n'écoute que sur le port 80 de l'interface de boucle locale. L'API S3 de silo reste sur le réseau interne ; seule sa console est routée. Chaque service de longue durée a un contrôle de santé, et `copilot-api` attend Postgres, Mailpit et le bucket avant de démarrer.
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
   accTitle: Qui parle à qui
-  accDescr: Le navigateur atteint chaque service par Traefik, aux adresses http://*.localhost : copilot-web, copilot-api, Plane et Mailpit. Seul copilot-api parle à Postgres avec pgvector, au stockage S3 silo partagé avec Plane, au serveur de modèles auto-hébergé pour la conversation et les embeddings, et à l'API cloud de Mistral, qui reste verrouillée tant que les données personnelles ne peuvent pas être pseudonymisées.
-  browser[Navigateur<br/>http://*.localhost]
+  accDescr: Le navigateur atteint copilot-web, copilot-api, Plane et Mailpit à travers Traefik. Seul copilot-api parle à Postgres avec pgvector, au stockage S3 silo partagé avec Plane, à Plane et Mailpit, au serveur de modèles auto-hébergé et à l'API cloud Mistral.
+  browser[Navigateur]
   traefik[Traefik<br/>point d'entrée unique]
-  web[copilot-web<br/>Next.js]
-  api[copilot-api<br/>FastAPI + LangGraph]
-  plane[Plane<br/>backlog, Intake]
-  mailpit[Mailpit<br/>e-mail]
-  postgres[Postgres<br/>+ pgvector]
+  web[copilot-web]
+  api[copilot-api]
+  db[Postgres + pgvector]
   silo[silo S3<br/>partagé avec Plane]
-  server[Serveur de modèles<br/>auto-hébergé, conversation<br/>et embeddings]
-  mistral[API Mistral<br/>cloud, verrouillée]
+  plane[Plane]
+  mailpit[Mailpit]
+  server[Serveur de modèles<br/>auto-hébergé]
+  mistral[API Mistral]
   browser --> traefik
-  traefik --> web & api & plane & mailpit
-  api --> postgres & silo & server & mistral
-  api --> plane & mailpit
-  class browser,traefik,postgres,silo src
+  traefik --> web
+  traefik --> api
+  traefik --> plane
+  traefik --> mailpit
+  api --> db
+  api --> silo
+  api --> plane
+  api --> mailpit
+  api -.-> server
+  api -.-> mistral
+  class browser,traefik,db,silo src
   class web,api step
   class plane,mailpit,server,mistral ext
 ```
 
-<figcaption>Un seul point d'entrée pour le navigateur ; seul copilot-api parle aux données, aux outils et aux modèles.</figcaption>
+<figcaption>Un seul point d'entrée pour le navigateur ; seul copilot-api parle aux données, aux outils et aux modèles.</figcaption>
 </figure>
 
-| Adresse | Service |
+Les écrans et l'API partagent une seule origine (`copilot.localhost`, avec `/api` envoyé vers l'API et le préfixe retiré) : aucune configuration CORS n'existe. Entre services, les appels passent par le réseau interne de Docker et jamais par Traefik. Les événements envoyés par le serveur (traces d'exécution en direct, discussion) traversent Traefik sans mise en tampon.
+
+## Pourquoi chacun
+
+- **Traefik** est la porte d'entrée unique. Un service s'y inscrit par des labels : en ajouter un ne modifie donc jamais un fichier central de proxy, et chaque nom d'hôte est un nom `*.localhost` qui n'a pas besoin de DNS.
+- **Postgres avec pgvector** contient les lignes, les vecteurs et l'état des graphes dans une seule base. À quelques milliers de lignes, une base vectorielle séparée ajouterait un service sans ajouter de capacité, et une seule transaction peut écrire une demande, sa preuve et son vecteur ensemble.
+- **Mailpit** est le canal e-mail : il reçoit les mails des clients et le digest hebdomadaire, et les expose par une API HTTP, si bien que la stack n'a aucune dépendance externe de messagerie.
+- **silo** fournit une API S3 dont Plane a de toute façon besoin. René utilise le même service à travers une interface `Storage` avec un backend `s3` et un backend `local` : un autre point d'accès S3 est un changement de configuration.
+- **Plane** est le backlog que la PO utilise déjà. Ses migrations et ses files restent dans ses propres Postgres 15, Valkey et RabbitMQ, et ne touchent donc jamais la base de René.
+- **copilot-api** et **copilot-web** sont séparés pour que l'API puisse exécuter des graphes et de longs appels de modèle indépendamment du rendu des pages.
+
+## Notre code
+
+| Partie | Construite avec |
 |---|---|
-| `http://copilot.localhost` | Les écrans de René ; `/api/*` mène à l'API, `/console` à la console développeur |
-| `http://plane.localhost` | Plane |
-| `http://mail.localhost` | Mailpit |
-| `http://storage.localhost` | La console du stockage (l'API S3 reste interne) |
-| `http://traefik.localhost` | Le tableau de bord de Traefik |
+| `api/` | Python 3.12 avec `uv` ; FastAPI ; LangGraph avec son checkpointer Postgres ; LangChain core avec `langchain-openai` (le serveur auto-hébergé) et `langchain-mistralai` ; SQLAlchemy 2 avec Alembic et psycopg 3 ; pgvector ; `httpx` pour Plane, Mailpit et le serveur de modèles ; `boto3` pour S3 ; `fastembed` pour les embeddings en processus ; pytest, respx, ruff et mypy en mode strict |
+| `web/` | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui, TanStack Query 5, Recharts 3 ; pnpm |
+| `docs/site/` | Astro Starlight, bilingue, construit en fichiers statiques et servi par un Worker Cloudflare ; voir [Ce site](/fr/core/docs-site/) |
+| `seed/site/` | Le wiki de Cadenza : un site Astro Starlight construit depuis `seed/docs/` ; voir [Le monde de démo](/fr/core/demo-world/) |
 
-Les écrans et l'API partagent une même origine : aucun CORS à configurer. Entre services, les appels passent par le
-réseau interne de Docker, jamais par Traefik. Les événements envoyés par le serveur (les traces des passages en
-direct, la conversation) traversent Traefik sans mise en tampon.
+L'API répond à deux questions de santé. `GET /health/live` dit si le processus répond et ne vérifie rien d'externe : un Plane lent ou un serveur de modèles injoignable ne rend donc jamais le conteneur non sain. `GET /health` dit si le produit peut servir : un contrôle par dépendance, exécuté en parallèle, chacun borné dans le temps. La base de données, le backend de stockage actif et le fournisseur de modèle actif sont obligatoires (un échec répond 503) ; Mailpit, Plane et les fournisseurs inactifs ne font que dégrader la réponse (200 avec un statut `degraded`). Les détails sont de courts textes, jamais un secret ni un nom d'hôte.
 
-#### Avec quoi René est construit
+Faire tourner la stack demande Docker avec au moins 12 Go de mémoire (16 Go recommandés, Plane étant la partie lourde), `uv`, `openssl` et un port 80 libre. `make setup` vérifie ces points, puis construit, démarre et configure la stack ; voir [Commandes](/fr/core/commands/).
 
-| Partie | Bibliothèques | Pourquoi |
-|---|---|---|
-| API | Python 3.12 avec `uv`, FastAPI, LangGraph avec son checkpointer Postgres, le cœur de LangChain avec `langchain-openai` et `langchain-mistralai` | Des graphes explicites donnent des étapes inspectables, une pause persistée pour le PO et le streaming ([ADR-001](/fr/core/#lagent)) |
-| Données | SQLAlchemy 2, Alembic, psycopg 3, pgvector | Une seule base pour les lignes, les vecteurs et l'état des graphes |
-| Clients | `httpx` (Plane, Mailpit, serveur de modèles), `boto3` (S3), `fastembed` (embeddings dans le processus, le repli) | Des clients minces et typés, voir [Connecteurs](/fr/core/connectors/) |
-| Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui, TanStack Query 5, Recharts 3 ; pnpm | Les écrans du PO, en français par défaut, en anglais avec un sélecteur ([ADR-025](/fr/core/#la-confiance-et-la-démo)) |
-| Qualité | pytest, respx, ruff, mypy (strict), eslint, tsc | Voir [Tests et évaluations](/fr/core/quality/) |
-| Ce site | Astro Starlight, servi par Cloudflare | Bilingue, l'anglais fait référence ([ADR-036](/fr/core/#la-confiance-et-la-démo)) |
+## Hors de la stack
 
-#### Le lancer
+Deux systèmes répondent aux appels de modèles de langage et ne font pas partie de la stack compose :
 
-Prérequis : Docker avec au moins 12 Go de mémoire (16 Go recommandés : Plane est la partie lourde), `uv`, `openssl`,
-et le port 80 libre. Puis, une fois après le clonage :
+- **Le serveur de modèles** est un serveur auto-hébergé compatible OpenAI : LM Studio sur un Mac mini dans la démo. Il sert le modèle de discussion et, par défaut, le modèle d'embeddings. Le changer revient à changer une URL et un identifiant de modèle dans les réglages.
+- **L'API Mistral** est le fournisseur cloud. Elle ne reçoit que du texte masqué ; voir [Confidentialité](/fr/core/privacy/).
 
-```bash
-make setup
-```
+Voir [Modèles et fournisseurs](/fr/core/models/) pour la façon dont un graphe choisit entre eux.
 
-`make setup` vérifie les prérequis, crée `.env` avec des secrets générés (sans jamais écraser une valeur), construit et
-démarre la stack, attend que chaque service soit en bonne santé, applique les migrations, télécharge le modèle
-d'embeddings de repli, configure Plane sans un clic (administrateur, espace de travail, clé d'API, webhook, e-mails vers
-Mailpit) et affiche l'état. La commande est idempotente : on peut la relancer à tout moment.
+## À lire aussi
 
-| Commande | Ce qu'elle fait |
-|---|---|
-| `make env` | Crée `.env` et génère ses secrets |
-| `make up` / `make down` | Construit et démarre la stack / l'arrête, données conservées |
-| `make status` | La santé de chaque service, les adresses, les clés de `.env` renseignées (jamais leurs valeurs) |
-| `make migrate` | Les migrations Alembic, plus les tables de checkpoint de LangGraph |
-| `make seed` | Charge le jeu de données fictif de Cadenza dans la table des comptes, le stockage, Mailpit et Plane |
-| `make ingest` | Lance le graphe de collecte : les quatre canaux vers la table `feedback` |
-| `make analysis` | Lance le graphe d'analyse (le même passage que l'action Analysis de la console) |
-| `make test` | Les tests unitaires et de graphes, hors ligne |
-| `make lint` | ruff, mypy, eslint, tsc et le contrôle de la documentation |
-| `make studio` | LangGraph Studio sur les graphes réels, en local, traçage coupé ([ADR-033](/fr/core/#lagent)) |
-| `make demo-bake` / `make demo-reset` | Fige l'état de démo de référence / le restaure |
-
-`make help` liste toutes les cibles, par section. La console développeur lance la plupart d'entre elles depuis des
-boutons : voir [Console](/fr/console/).
-
-#### Santé
-
-L'API répond à deux questions, à deux adresses. `/api/health/live` dit si le processus répond : il ne vérifie rien
-d'extérieur, pour qu'un Plane lent ou un serveur de modèles injoignable ne marque jamais le conteneur comme malade.
-`/api/health` dit si le produit peut servir : une vérification par dépendance, lancées en parallèle et bornées chacune
-dans le temps. La base, le stockage actif et le fournisseur de modèle actif sont requis (503 si l'un tombe) ; Mailpit,
-Plane et les fournisseurs inactifs ne font que dégrader la réponse (200, `degraded`). Les détails sont de courts textes
-en français pour les écrans, jamais un secret ni un nom d'hôte.
+- [Commandes](/fr/core/commands/) : les cibles `make` qui démarrent, vérifient et réinitialisent la stack.
+- [Connecteurs](/fr/core/connectors/) : les clients typés pour Plane, Mailpit et le stockage.
+- [Données](/fr/core/data/) : ce que contiennent Postgres et le bucket.

@@ -5,212 +5,63 @@ sidebar:
   order: 40
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (developer) -->
+Cette page explique comment René utilise LangGraph : quels graphes existent, comment leurs étapes sont nommées, et comment chaque exécution est enregistrée, tracée et maintenue en vie. Elle s'adresse aux développeurs qui lisent ou étendent un graphe. Chaque graphe a sa propre page ; celle-ci contient ce qu'ils partagent.
+
+Un **graphe** est un graphe d'états LangGraph dont les nœuds sont des étapes exécutées par le code ou par le modèle. L'essentiel du travail de René est fait par des **workflows**, des graphes à étapes fixes où le code et le modèle interviennent à tour de rôle ; seul l'assistant laisse le modèle choisir ses outils, dans une boucle que le code borne. Les étapes fixes sont prévisibles, testables sur des faux modèles et robustes sur un modèle auto-hébergé, si bien que le libre choix des outils est réservé à la conversation.
 
 ## Les graphes du produit
 
-<!-- to write: table: graph, entry, interrupt? -->
+| Graphe | Fait | Démarré par | Pause pour la PO |
+|---|---|---|---|
+| `ingest` | Les quatre canaux deviennent des lignes `feedback` ; aucun appel au modèle | `POST /ingest/run`, `make ingest` | non |
+| `analyze` | Les retours deviennent des besoins, des besoins ancrés, des demandes et des thèmes | `POST /analysis/run`, `make analysis` | non |
+| `guided_analysis` | Les nouveaux retours sont placés un à un, chaque placement étant une proposition | le panneau Flux, la skill `/analyser` | oui : à chaque proposition, et à l'arrêt |
+| `prioritize` | Les demandes sont jugées, notées, classées et expliquées | `POST /prioritize/run`, enchaîné après une analyse | non |
+| `stories` | Une demande devient une story, relue, puis envoyée à Plane | `POST /stories/draft`, l'outil `draft_story` de l'assistant | oui : à `review` |
+| `draft_stories` | Le haut du plan est rédigé, un fil `stories` chacune | `POST /stories/batch` | non en soi ; chaque fil qu'il démarre attend |
+| `assistant` | Un message de la PO devient une réponse vérifiée | `POST /assistant/threads/{id}/messages` | non |
+| `changes` | Une proposition de René attend la décision de la PO | les outils `propose_*` de l'assistant | oui : à `await_decision` |
+
+Deux autres graphes sont des outils de développeur hors du produit : le générateur de retours (`seedgen`) et le rédacteur de jeux de questions (`questiongen`). Ils s'exécutent depuis la console, et le générateur reste sur le fournisseur Mistral avec sa propre garde.
+
+Chaque graphe est compilé une fois pour le dessin (la vue des graphes de la console et LangGraph Studio la lisent) et compilé de nouveau avec le checkpointer Postgres partagé quand il s'exécute avec une interruption. Le graphe `analyze` contient quatre sous-graphes compilés comme nœuds (`read_new_feedback`, `ground_needs`, `plan_requests`, `group_themes`) ; chacun s'exécute aussi seul.
+
+Les dépendances arrivent dans un graphe par son contexte d'exécution : magasins, clients, routeur de modèles et horloge de démo. Les tests exécutent le même graphe sur des faux en mémoire et de faux modèles de chat, hors ligne.
 
 ## Les noms d'étapes
 
-<!-- to write: naming rule -->
+Une étape se nomme **verbe + objet** dans les mots du produit : `read_feedback`, `score_rice`, `push_to_plane`. Le nom d'un nœud est le nom de sa fonction, si bien que le code, les traces, la console et ces pages ne peuvent pas diverger. Un nom de nœud fait partie de chaque point de contrôle stocké, donc il ne change pas dès qu'un graphe peut être mis en pause. La console dessine un graphe à partir de la description propre à LangGraph, les étapes d'un sous-graphe étant montrées à la place du sous-graphe ; les noms d'étapes sont donc uniques dans les étapes d'un même graphe.
 
 ## Comment une exécution est enregistrée
 
-<!-- to write: recording -->
+Chaque exécution ouvre une ligne `run` avec son graphe, le fournisseur et le modèle qu'elle utilise, et son début ; elle ferme la ligne avec ses statistiques. Le début et la fin viennent de l'horloge de Postgres, donc ils forment un registre de ce qui s'est réellement passé et ne lisent jamais l'horloge de démo.
 
-## La trace et le journal des appels
+- **Démarrage.** Une route démarre une exécution en arrière-plan et répond 202 avec l'identifiant de l'exécution. Une seule exécution d'un graphe à la fois par processus d'API (409 sinon). Les exécutions qui partagent le modèle ou modifient les données qu'elles lisent se refusent mutuellement : une analyse, une priorisation, un lot de stories, une réinitialisation et un amorçage.
+- **Modèle épinglé.** Une exécution demande au routeur le modèle de son graphe au démarrage et le garde. Un changement dans la console s'applique à l'exécution suivante.
+- **Statistiques.** Un gestionnaire de rappels passé dans la configuration de l'exécution enregistre, par étape, le temps passé et les appels au modèle faits, chaque reprise comptant pour un appel. Il n'enregistre que des noms, des nombres et des durées, jamais le texte des clients. Les comptes propres à l'exécution (besoins lus, demandes écrites, positions d'un plan) sont à côté.
+- **Modèle perdu en cours d'exécution.** Une étape modèle qui perd son fournisseur arrête l'exécution là où elle est et garde ce qui est fait : classer la moitié d'un backlog induirait en erreur, donc les étapes suivantes ne demandent rien et l'étape d'enregistrement écrit ce qui existe.
 
-<!-- to write: trace, calls -->
+## La trace et le registre des appels
+
+Deux enregistrements, séparés à dessein.
+
+- **La trace en direct** (`GET /runs/{id}/trace`, évènements envoyés par le serveur) publie `node_start`, `node_end` avec la durée et les comptes du nœud, `llm_call` avec le modèle, les jetons et le temps, et un `done` final avec le rapport de l'exécution. Un abonné tardif reçoit d'abord tout ce qui est déjà publié. La trace contient des nombres et des noms, jamais des mots de clients, et le hub garde les 20 dernières exécutions ; la table `run` est l'enregistrement permanent.
+- **Le registre des appels** (`llm_call`) contient chaque appel au modèle d'une exécution tel que le fournisseur l'a reçu et tel qu'il a répondu. Pour un fournisseur cloud, le registre contient le texte masqué, donc il montre exactement ce qui a quitté la machine. Les instructions d'un appel sont stockées une fois par texte distinct, par SHA-256, dans `llm_system_prompt`. Les appels sont numérotés par exécution, et l'évènement `llm_call` de la trace porte le même numéro, si bien que la console ouvre le prompt et la réponse d'une ligne de trace.
+
+Le registre des appels est le seul endroit qui contienne du texte de clients dans des prompts ; il reste dans la base propre à René et n'est lu que par la console.
 
 ## Vivacité
 
-<!-- to write: how -->
+Une exécution est vivante tant que son processus détient un verrou consultatif Postgres. La ligne d'exécution et le verrou sont créés dans une seule transaction, sur une connexion propre à l'exécution ; quoi qui termine le processus (un redémarrage, un plantage, un kill), Postgres abandonne aussitôt la connexion et le verrou. Les exécutions dont le verrou a disparu sont closes comme interrompues, en gardant ce qu'elles contenaient, au démarrage de l'API et avant toute liste d'exécutions ouvertes.
+
+L'âge d'une exécution ne dit rien de son processus, et une ligne ne peut pas savoir si son processus vit ; Postgres, si. Les commandes qui réécrivent des données dérivées (une réinitialisation, un recalcul d'embeddings, une réinitialisation de démo) refusent de s'exécuter à côté d'une exécution vivante.
 
 ## Sortie structurée et reprise
 
-<!-- to write: validation, one retry -->
+Chaque appel au modèle renvoie un objet d'un type Pydantic, validé, avec une reprise qui renvoie l'erreur au modèle. Le contrôle de code propre à l'appelant partage cette reprise. Une défaillance de transport lève aussitôt une erreur, sans reprise cachée. [Modèles et fournisseurs](/fr/core/models/#sortie-structurée) décrit le mécanisme et ses exceptions.
 
 ## À lire aussi
 
-<!-- to write: links to the neighbouring pages, one line each -->
-
-## Texte existant (à retravailler)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-Le travail de René est fait par cinq graphes LangGraph dans l'API. Quatre sont des **workflows**, aux étapes fixes où
-le code et le modèle se relaient ; seul l'assistant de conversation choisit ses propres outils. Ce partage est voulu :
-des étapes fixes sont prévisibles, testables et tiennent sur un modèle local, et le libre choix des outils est réservé
-à la conversation ([ADR-002](/fr/core/#lagent)). Une mesure ponctuelle l'appuie : un agent libre à qui l'on
-confiait le même travail a donné les bons identifiants mais, à chacun de ses 3 passages, 3 de ses 5 scores RICE ne
-correspondaient pas à ses propres facteurs ; le workflow les calcule dans le code.
-
-Commun à tous les graphes :
-
-- **Les étapes sont nommées verbe + objet** dans les mots du produit (`read_feedback`, `score_rice`, `push_to_plane`),
-  le même nom dans le code, les traces, la console et ces pages ([ADR-053](/fr/core/#la-confiance-et-la-démo)).
-- **Les dépendances arrivent dans le contexte du passage** (magasins, clients, routeur de modèles) : les tests
-  exécutent exactement le même graphe sur des doublures en mémoire et de faux modèles, hors ligne.
-- **Chaque passage est enregistré** : une ligne `run` avec son fournisseur et son modèle, les étapes et leurs durées,
-  chaque appel au modèle, et une trace en direct que suit la console. Une étape du modèle qui perd son fournisseur
-  arrête le passage là où il en est, en gardant ce qui est fait : classer la moitié d'un backlog induirait en erreur.
-
-| Graphe | De → vers | Étapes du modèle | Lancé depuis |
-|---|---|---|---|
-| `ingest` | quatre canaux → lignes `feedback` | aucune | console, `make ingest`, `POST /ingest/run` |
-| `analyze` | retours → besoins → demandes → thèmes | lecture, rédaction, nommage, jugement du backlog | console, `make analysis`, `POST /analysis/run` |
-| `prioritize` | demandes → notées, classées, expliquées | impact, plafond MoSCoW, justification | l'écran « Priorisation », la console |
-| `stories` | une demande → une story dans Plane | rédaction, critique, révision, estimation | le PO, sur une demande ou depuis la conversation |
-| `assistant` | une question → une réponse vérifiée | choix d'outil, réponse | la conversation « Demander à René » |
-
-#### Collecte
-
-Quatre récupérations tournent en parallèle (Mailpit, l'Intake de Plane, les commentaires Plane, les dépôts in-app dans
-le stockage), puis `normalize_messages` → `drop_duplicates` → `save_feedback` → `attribute_relayed` →
-`archive_payloads`. Aucun modèle n'intervient. Une source en échec note son erreur et ne rend rien ; les autres canaux
-sont tout de même collectés, et le passage suivant récupère ce qui manque. Le passage est idempotent : un retour est
-unique par canal et identifiant de source, et les mêmes mots du même auteur ne sont gardés qu'une fois
-([ADR-028](/fr/core/#les-données)). Un message écrit par l'équipe de Cadenza qui nomme un seul compte client
-est rattaché à ce compte et marqué comme relayé ([ADR-040](/fr/core/#la-confiance-et-la-démo)).
-
-#### Analyse
-
-L'analyse est en cours de reconstruction (v2). La version 1 lisait **un** type et **un** besoin par retour : un
-message qui demandait deux choses n'alimentait qu'une seule demande. En v2, l'unité est le **besoin** : une chose que
-le produit devrait faire ou cesser de faire, lue dans un retour, avec ses propres citations mot pour mot et son propre
-vecteur. Un retour n'atteint une demande ou un thème qu'à travers ses besoins. Le passage (`analyze`) a trois étapes,
-chacune un graphe qui tourne aussi seul.
-
-<figure class="diagram">
-
-```mermaid
-flowchart LR
-  accTitle: Le passage d'analyse
-  accDescr: Les retours non lus sont chargés ; le modèle lit chaque retour en 0 à 6 besoins ; le code vérifie que chaque citation est une copie mot pour mot du texte du client ; le serveur de modèles calcule le vecteur de chaque besoin ; les lectures sont enregistrées, 25 retours par lot, et la boucle prend le lot suivant. Une fois tout lu, l'étape des demandes regroupe les besoins en demandes et l'étape des thèmes regroupe les demandes en thèmes ; ces deux étapes sont en construction.
-  unread[Retours non lus]
-  load[load_unread_feedback]
-  read[read_feedback<br/>modèle : 0 à 6 besoins]
-  check[check_readings<br/>code : citations mot pour mot]
-  embed[embed_needs<br/>serveur de modèles]
-  save[save_readings<br/>25 par lot]
-  requests[plan_requests<br/>besoins en demandes<br/>en construction]
-  themes[group_themes<br/>demandes en thèmes<br/>en construction]
-  unread --> load --> read --> check --> embed --> save
-  save -- lot suivant --> read
-  save -- tout est lu --> requests --> themes
-  class unread src
-  class load,read,check,embed,save,requests,themes step
-```
-
-<figcaption>Le modèle lit, le code vérifie chaque citation, et rien n'est regroupé avant que tout soit lu.</figcaption>
-</figure>
-
-**Lecture** (construite ; première lecture en direct le 2026-12-07). Un appel au modèle par retour, le réglage que les
-évaluations ont mesuré comme le meilleur sur le modèle local. Le modèle rend 0 à 6 besoins, chacun avec 1 à 3
-citations, un énoncé dans les mots français de René, un type (`feature` ou `bug`) et le module de Cadenza concerné ;
-un retour sans besoin reçoit à la place une nature (question, éloge…). Le code vérifie ensuite la réponse contre le
-texte : un besoin dont aucune citation n'est une copie des mots du client est refusé et renvoyé lors de l'unique
-nouvelle tentative ; une citation isolée qui n'est pas une copie est retirée et comptée ; les besoins au même énoncé
-sont fusionnés ; un module inconnu est effacé. Le vecteur de chaque besoin est calculé sur son énoncé et ses
-citations ; celui de chaque retour sur son seul texte. Un commentaire sous un work item de Plane est lu avec le titre
-de ce work item comme contexte délimité, puisque « Pareil chez nous » ne nomme aucun sujet propre. Un retour invalide
-deux fois reste non lu pour le passage suivant ; le serveur de modèles éteint, les lectures sont enregistrées sans
-vecteurs et le passage s'arrête avant le regroupement.
-
-**Demandes et thèmes** (en construction). Le code regroupera les besoins ouverts en demandes d'après leurs vecteurs, et
-le modèle rédigera chaque demande à partir de tous ses énoncés ; chaque demande est ensuite rapprochée du backlog Plane
-par une liste courte calculée par le code et un modèle juge ([ADR-037](/fr/core/#les-données)). Le code
-regroupera les demandes en thèmes et le modèle les nommera. Tant que ces deux étapes ne sont pas livrées, les demandes
-et les thèmes de la base sont ceux de la version 1, qui reste lançable (`make analyze`) jusqu'à la bascule.
-
-#### Priorisation
-
-Le code et le modèle se relaient ; chaque nombre vient du code ([ADR-003](/fr/core/#lagent),
-[ADR-034](/fr/core/#lagent)).
-
-| Étape | Qui | Ce qu'elle fait |
-|---|---|---|
-| `load_requests` | code | Les demandes candidates et leurs preuves |
-| `select_evidence` | code | Ce que le modèle peut lire par demande : des retours qui comptent pour le score, jamais un retour signalé, un par compte à tour de rôle |
-| `assess_impact` | modèle | Un niveau d'Impact selon la grille de la stratégie, avec preuves citées, et un effort en taille de T-shirt |
-| `score_rice` | code | Reach (comptes distincts), Confidence, Effort, RICE, dans `app/prioritization/rules/scoring.py` |
-| `propose_moscow` | modèle | Un plafond MoSCoW tiré de la stratégie et des faits, sans texte client |
-| `rank_requests` | code | Le rang, le quadrant valeur/effort, la règle de capacité avec les Must d'abord ([ADR-035](/fr/core/#lagent)) |
-| `explain_ranks` | modèle | Une justification de 3 à 5 phrases à partir des faits calculés ; chaque chiffre y est vérifié |
-| `save_scores` | code | Les jugements du modèle, une ligne par demande |
-
-Après le passage, l'écran « Priorisation » reclasse par le code à chaque lecture, avec les corrections du PO et
-l'éventuelle lentille stratégique, sans rappeler le modèle ([ADR-039](/fr/core/#lagent)). Les bugs n'ont pas
-de score RICE : ils vont à un tri par gravité calculé par le code ([ADR-042](/fr/core/#lagent)).
-
-#### Stories
-
-<figure class="diagram">
-
-```mermaid
-flowchart LR
-  accTitle: Le graphe des stories
-  accDescr: Une demande est chargée ; le modèle rédige une story ; un critique INVEST la relit et une story en échec est révisée, deux fois au plus ; le modèle estime ses points par rapport à des stories de référence. Le graphe s'arrête alors à interrupt() pour le PO, qui valide, rejette ou demande une nouvelle rédaction. C'est seulement après la validation que la story est envoyée dans Plane, en un seul work item.
-  load[load_request]
-  draft[draft<br/>modèle]
-  critic[invest_critic<br/>modèle]
-  revise[revise<br/>deux fois au plus]
-  estimate[estimate<br/>modèle]
-  review[Le PO relit<br/>interrupt]
-  approve[approve<br/>code]
-  push[push_to_plane<br/>code, idempotent]
-  plane[Work item Plane]
-  reject[reject]
-  load --> draft --> critic --> estimate --> review
-  critic -- échoue --> revise --> critic
-  review -- valide --> approve --> push --> plane
-  review -- rejette --> reject
-  review -- nouvelle rédaction --> draft
-  class load,draft,critic,revise,estimate,approve,push,reject step
-  class review po
-  class plane ext
-```
-
-<figcaption>Le graphe s'arrête au PO ; seule une validation le relance vers Plane.</figcaption>
-</figure>
-
-- **La pause est réelle.** `review` contient un `interrupt()` et rien d'autre. Pendant l'attente, le fil est enregistré
-  dans Postgres : il survit à un redémarrage, et la réponse du PO le reprend plus tard
-  ([ADR-008](/fr/core/#lagent), [ADR-038](/fr/core/#lagent)).
-- **Le PO modifie les mots, pas les preuves.** À la validation, le texte modifié par le PO est gardé, mais les
-  identifiants des preuves restent ceux que le code a posés.
-- **Une story, un work item.** L'envoi porte une source et un identifiant externes (`story-<id>`) ; il cherche d'abord
-  le work item, et le 409 de Plane sur un doublon rend l'existant. Un plantage suivi d'une relance ne crée jamais un
-  second work item. La story validée est aussi exportée en Markdown dans le stockage.
-- **Les aides ne bloquent jamais.** Une critique, une révision ou une estimation qui échoue est notée sur la story, qui
-  atteint quand même le PO, sans cette aide ([ADR-044](/fr/core/#lagent)). Une demande faite surtout de bugs
-  est refusée : les bugs vont au tri, pas dans des stories.
-
-#### L'assistant
-
-La conversation est une petite boucle écrite à la main plutôt qu'un agent tout fait : chaque appel passe ainsi par la
-même couche LLM, et des vérifications du code se placent dans la boucle ([ADR-045](/fr/core/#lagent)) :
-`prepare` → `agent` ⇄ `tools` (un outil par tour, 4 tours au plus) → `answer`.
-
-- **`prepare`** (code) ajoute le message du PO et des notes de confiance (la page, la sélection, où en est chaque story
-  de la conversation), puis va chercher les objets que nomme le message, comme « demande 34 » ou « #397 », avant que le
-  modèle soit sollicité ([ADR-054](/fr/core/#lagent)).
-- **`agent`** (modèle) choisit un outil par l'appel d'outils natif ; ses arguments sont validés par le code, avec une
-  nouvelle tentative pour un appel invalide.
-- **`tools`** (code) exécute l'outil et enveloppe son résultat comme une donnée délimitée.
-- **`answer`** (modèle) rédige une réponse structurée, diffusée à l'écran. Le code refuse une référence que les outils
-  n'ont pas montrée et un chiffre que le modèle n'a pas lu ; une nouvelle tentative, puis une réponse écrite par le code
-  qui liste ce que les outils ont trouvé.
-
-Il a 13 outils : 12 qui ne font que lire (chercher et compter les retours, les thèmes, le classement, n'importe quel
-objet par sa référence, le backlog, le wiki de Cadenza, ce site de documentation, les modules du produit, les comptes,
-le tri des bugs, les règles de la méthode) et `draft_story`, qui lance le graphe des stories. `draft_story` ne
-s'exécute que si le message du PO lui-même demande une story, une fois par tour au plus. **Il n'y a aucun outil
-Plane** : une story n'atteint Plane que par la pause du graphe des stories.
-
-#### Hors de René
-
-Deux autres graphes vivent dans l'API comme outils du développeur, jamais appelés par René : le générateur de retours,
-qui écrit d'autres retours fictifs ([ADR-050](/fr/core/#lenvironnement-simulé)), et le rédacteur de jeux de
-questions, qui prépare des questions pour évaluer l'assistant. Les deux se lancent depuis la [Console](/fr/console/).
+- [Le graphe d'analyse](/fr/core/analysis/), [Le graphe de priorisation et le plan](/fr/core/prioritization/), [Le graphe des stories](/fr/core/stories/), [Le graphe de l'assistant](/fr/core/assistant/) et [Modifications et annulation](/fr/core/changes/) : une page par graphe.
+- [Ingestion](/fr/core/ingest/) : le graphe qui n'utilise aucun modèle.
+- [Données](/fr/core/data/) : les tables `run` et `llm_call`.

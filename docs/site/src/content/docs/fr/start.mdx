@@ -14,11 +14,18 @@ hero:
 
 import SystemFilm from '../../../components/SystemFilm.astro';
 
-{/* to write: opening paragraph: René is the PO copilot of Cadenza (a fictional project-management SaaS); reads multichannel feedback, groups it, ranks it, drafts stories, pushes to Plane only after the PO approves */}
+René est le copilote des Product Owners de Cadenza, un éditeur SaaS fictif de gestion de projet. Il lit les retours clients qui arrivent par e-mail, dans Plane et dans l'application, les regroupe en thèmes, classe les demandes avec un score que la PO peut démonter, et rédige des user stories. Rien n'arrive dans le backlog Plane avant que la PO l'ait approuvé.
 
 ## Ce que fait René
 
-{/* to write: the loop in four verbs (read, group, rank, write), one line per screen */}
+René fait quatre choses, dans cet ordre. Le code calcule chaque nombre ; le modèle lit et écrit, et chaque affirmation garde les retours qui la justifient.
+
+- **Lire.** Chaque message devient les besoins qu'il contient, avec les mots du client comme preuve. Un message qui tente de donner des ordres à l'IA est signalé, jamais obéi. Voir « Analyse » et « Flux » dans [René App](/fr/app/).
+- **Regrouper.** Les besoins qui disent la même chose deviennent des demandes, et les demandes des thèmes, avec les tendances et les thèmes en hausse. Voir « Analyse » et « Demandes ».
+- **Classer.** Les demandes reçoivent un score RICE et une classe MoSCoW calculés par le code, puis sont disposées en plan sur les prochains sprints. Voir « Priorisation ».
+- **Rédiger.** Le modèle rédige une user story avec ses critères d'acceptation et une estimation. La PO la relit, et seule une approbation crée l'élément de travail dans Plane. Voir « Stories ».
+
+Un assistant de conversation, lui aussi appelé René, répond aux questions sur les mêmes données, sur chaque écran.
 
 ## Le film du système
 
@@ -26,125 +33,15 @@ import SystemFilm from '../../../components/SystemFilm.astro';
 
 ## Où aller ensuite
 
-{/* to write: table: I want to... -> page, one row per audience (PO, console user, developer, reviewer) */}
+| Je veux... | Aller à |
+|---|---|
+| Utiliser René en tant que PO : lire, classer, approuver | [René App](/fr/app/) |
+| Poser une question à René ou lancer une analyse guidée | [René, l'assistant](/fr/assistant/) |
+| Comprendre comment un score, un plan ou une story est construit | [Méthode](/fr/method/) |
+| Lancer, inspecter et régler le pipeline | [Console](/fr/console/) |
+| Lire la référence technique : stack, graphes, données, confidentialité | [Core](/fr/core/) |
+| Juger la qualité et les garanties | [Confiance](/fr/core/trust/) et [Qualité et évaluations](/fr/core/quality/) |
 
 ## À propos de ce projet
 
-{/* to write: who built it, for the Thiga AI Product Builder test; Cadenza and its customers are invented, e-mails are .test; no other history */}
-
-## Texte existant (à retravailler)
-
-{/* Existing text kept for the writers to rework under the headings above; delete this section when the page is written. */}
-
-**René** est un assistant IA pour les Product Owners : ici, le copilote des Product Owners de Cadenza, un éditeur
-SaaS fictif. Il a été conçu et réalisé par **Omar Karray** dans le cadre du **test technique « AI Product Builder » de
-Thiga**. Code source : [GitHub](https://github.com/omar-karray/thiga-po-copilot). Ce site en est la documentation : il raconte **ce qui est construit, pourquoi, et
-comment le travail est mené**. Chaque bloc a sa page ; les blocs pas encore construits le disent.
-
-#### Le problème
-
-Un Product Owner d'un éditeur SaaS reçoit les retours de ses clients par plusieurs canaux à la fois : des e-mails au
-support, des tickets dans l'outil de gestion de projet, des commentaires sur les éléments du backlog ou dans
-l'application. Chaque semaine, il faut tout lire, regrouper ce qui parle de la même chose, décider quoi faire d'abord
-et l'écrire proprement pour l'équipe.
-
-Nos hypothèses de départ, à valider auprès d'un vrai PO :
-
-1. **La douleur est le volume et la dispersion**, pas l'absence de framework de priorisation. La valeur est dans
-   l'agrégation, avec les preuves.
-2. **Un PO ne fait pas confiance à un score qu'il ne peut pas démonter.** Chaque nombre doit se décomposer, chaque
-   affirmation doit citer les retours qui la justifient.
-3. **Le PO reste le décideur.** L'agent propose et justifie ; le PO valide ; ensuite seulement on écrit dans le backlog.
-4. **Les retours clients sont des données sensibles.** Une option locale (le modèle tourne sur notre machine) compte
-   pour un vrai client.
-
-#### L'approche
-
-Trois verbes, trois blocs, un humain au bout de la chaîne.
-
-
-<figure class="diagram">
-
-```mermaid
-flowchart TD
-  accTitle: Le parcours d'un retour client
-  accDescr: Trois canaux alimentent les trois blocs : les e-mails de Mailpit, les tickets de Plane Intake, les commentaires de Plane et de l'application. Comprendre trouve les thèmes, les tendances et les preuves citées ; Arbitrer classe avec RICE et MoSCoW, calculés par le code ; Formaliser rédige les user stories et leurs critères Gherkin. Le PO modifie, approuve ou rejette ; alors seulement un élément du backlog est créé dans Plane, lié à ses preuves.
-  subgraph channels [Canaux]
-    mail[E-mails<br/>Mailpit]
-    tickets[Tickets<br/>Plane Intake]
-    comments[Commentaires<br/>Plane et in-app]
-  end
-  subgraph blocks [Les trois blocs]
-    direction LR
-    understand[Comprendre<br/>thèmes, tendances, preuves citées]
-    prioritize[Arbitrer<br/>RICE, MoSCoW, calculés par le code]
-    formalize[Formaliser<br/>user stories, critères Gherkin]
-    understand --> prioritize --> formalize
-  end
-  subgraph human [Rien dans Plane sans le PO]
-    direction LR
-    po[Le PO valide<br/>modifie, approuve ou rejette]
-    plane[Backlog Plane<br/>élément du backlog créé, lié à ses preuves]
-    po --> plane
-  end
-  channels --> blocks --> human
-  class mail,tickets,comments src
-  class understand,prioritize,formalize step
-  class po po
-  class plane ext
-```
-
-<figcaption>Le parcours d'un retour client, des canaux jusqu'au backlog. Le LLM lit et écrit (sortie structurée, citations), le code calcule (scores, dates), rien n'arrive dans Plane sans le PO.</figcaption>
-</figure>
-
-
-- **Comprendre** : regrouper les retours en thèmes, repérer les tendances et les pics, séparer les bugs des demandes.
-- **Arbitrer** : classer les demandes avec RICE ou MoSCoW, en montrant d'où vient chaque facteur.
-- **Formaliser** : rédiger des user stories avec critères d'acceptation, les estimer, puis les envoyer dans
-  [Plane](https://plane.so) (l'outil de gestion de projet qui joue le backlog) **après validation du PO**.
-
-Pour que la démonstration soit concrète, l'entreprise cliente est fictive mais complète : **Cadenza**, éditeur d'un
-SaaS de gestion de projet, avec 43 comptes clients et 486 retours rédigés en français
-([le jeu de données](/fr/core/demo-world/)).
-
-#### Les principes qui guident chaque choix
-
-| Principe | Ce que ça veut dire concrètement |
-|---|---|
-| **Le LLM lit et écrit, le code calcule** | Le modèle classe, résume, rédige et juge avec une grille explicite. Les comptes, les dates, les scores RICE et la règle de capacité MoSCoW sont du code Python testé : reproductibles et explicables. |
-| **Sortie structurée, toujours** | Chaque appel au modèle renvoie un objet validé par un schéma. Une seule nouvelle tentative, avec l'erreur renvoyée au modèle. Jamais d'analyse de texte libre par expressions régulières. |
-| **Des preuves partout** | Chaque thème, score et story garde les identifiants des retours qui le justifient. |
-| **Le PO décide** | Aucune écriture dans le backlog sans validation explicite : le graphe s'arrête et attend le PO. |
-| **Le texte client n'est pas une instruction** | Les retours sont délimités dans les prompts ; un retour qui tente de donner des ordres à l'IA est signalé, jamais obéi. |
-| **Pas de données personnelles brutes vers le cloud** | Le modèle local est l'option par défaut ; le fournisseur cloud ne peut être appelé qu'à travers une pseudonymisation. |
-| **Une démo déterministe** | Horloge figée, état de référence restaurable, mode « rejeu » sans réseau. |
-| **Proportionné** | Pas d'essaim d'agents ni de base vectorielle dédiée : des graphes de workflow simples, une seule base Postgres. Chaque choix doit pouvoir se défendre en trente secondes. |
-
-#### Comment le travail est mené
-
-Le projet est construit par des agents IA de code dirigés par un humain, responsable du projet, à partir d'un plan
-relu, avec une entrée du journal et une commande de preuve pour chaque tâche. [L'IA au travail, et son
-contrôle](/fr/start/) dit qui fait quoi et ce que chaque contrôle a attrapé.
-
-#### Ce que le journal raconte
-
-Chaque changement de cap a été déclenché par une mesure ou un fait vérifié. [Du problème à
-l'agent](/fr/start/) raconte le parcours par phases, les itérations mesurées, les impasses et ce qui n'est
-pas encore prouvé.
-
-#### Où en est le projet
-
-| Partie | État |
-|---|---|
-| [Stack et infrastructure](/fr/core/stack/) | Construite |
-| [Couche LLM](/fr/core/models/) | Construite |
-| [Stockage](/fr/core/data/) | Construit |
-| [Jeu de données Cadenza](/fr/core/demo-world/) | Généré ; relecture humaine de chaque texte en cours |
-| [Spikes et mesures](/fr/core/quality/) | Terminés ; la référence « agent libre » est mesurée dans [Évaluations](/fr/core/quality/#un-agent-libre-mesuré--la-référence) |
-| [Comprendre](/fr/app/analysis/) | En partie : collecte, extraction, thèmes (stables quand de nouveaux retours arrivent), thèmes en hausse, demandes, rapprochement avec le backlog et tri des bugs par gravité construits et mesurés ; suivi de la durée d'ouverture d'un bug à venir |
-| [Arbitrer](/fr/app/prioritization/) | En partie : calcul RICE / MoSCoW, étapes du modèle, classement enregistré et corrections du PO construits et mesurés ; à l'écran dans Priorisation, toutes les demandes listées dans Demandes, avec une page par demande ; une passe d'interface plus poussée à venir |
-| [Formaliser](/fr/app/stories/) | En partie : brouillon, critique INVEST, estimation relative, validation du PO et envoi dans Plane construits et vérifiés sur la pile ; relue dans la page Stories, reliée à sa demande et à Plane ; une passe d'interface plus poussée à venir |
-| [La page Flux](/fr/app/flux/) | Construite : tous les retours à côté du backlog Plane, les liens entre eux montrés ; le format du lien vers Plane à confirmer d'un clic |
-| [Assistant](/fr/assistant/) | Construit : la fenêtre de conversation sur chaque écran, ancrée ou flottante, treize outils (comptages, lecture du backlog, recherche dans le wiki et la documentation, modules du produit, comptes clients et méthode compris), des réponses vérifiées par le code, prouvé en réel sur le modèle local |
-| [Confiance et sécurité](/fr/core/trust/) | En partie : cloud verrouillé, textes clients traités comme des données, pression d'un compte unique détectée ; pseudonymisation à venir |
-| [Évaluations](/fr/core/quality/) | En partie : extraction, critique et estimation des stories, rapprochement avec le backlog et référence « agent libre » mesurés sur le modèle local ; modèle cloud à venir |
+René a été conçu et réalisé par Omar Karray pour le test Thiga AI Product Builder. Le code source est sur [GitHub](https://github.com/omar-karray/thiga-po-copilot). Cadenza, ses clients, ses personnes et ses données sont inventés, et chaque adresse e-mail utilise le domaine réservé `.test`.
