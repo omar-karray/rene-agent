@@ -11,7 +11,7 @@ Cette page dit où trouver la liste complète des routes de l'API et comment ell
 
 FastAPI publie la description de l'API à `/openapi.json` et une page interactive à `/docs`. Dans la stack, l'API se trouve derrière le préfixe `/api` de l'hôte web, que le reverse proxy retire avant que la requête atteigne l'application : la page est donc à `/api/docs` et la description à `/api/openapi.json`. La page liste chaque route avec ses paramètres, son modèle de réponse et un formulaire d'essai ; les modèles sont des classes Pydantic, si bien que les mêmes définitions valident les requêtes, façonnent les réponses et génèrent cette description.
 
-Chaque requête nomme sa personne : l'en-tête `Remote-User` posé par la barrière de production, ou `local` quand il n'y en a pas. Le fil d'activité y puise qui a fait quoi.
+Chaque requête nomme sa personne : l'en-tête `Remote-User` posé par la barrière de production, ou `local` quand il n'y en a pas. Le fil d'activité y puise qui a fait quoi. `GET /me` renvoie cette personne telle que le menu du compte la montre : `username`, `name`, `email`, `groups` (tirés des en-têtes `Remote-Name`, `Remote-Email`, `Remote-Groups` de la barrière), `gated` et `logout_url`, la page de déconnexion de la barrière avec le chemin du retour vers René (`AUTH_PUBLIC_URL`, `WEB_PUBLIC_URL`). Les en-têtes de la barrière sont lus dans la requête brute et ne figurent pas dans la description OpenAPI ; un en-tête envoyé deux fois est refusé (400). Le proxy inverse supprime tout en-tête de ce nom envoyé par un client avant que la barrière pose les siens.
 
 ## Routes par package
 
@@ -30,7 +30,7 @@ Chaque groupe de routes vit dans son package de domaine sous `api/app/`. Le rout
 | `/assistant/*` | `assistant`, `screens` | Fils, messages, flux d'événements d'un tour, compétences et références, et le sélecteur `@` |
 | `/knowledge/chunks/{id}` | `retrieval` | Lit une section indexée pour une pastille de citation |
 | `/simulate`, `/simulate/inject` | `simulator` | Ajoute des retours simulés aux sources, pour les démos |
-| `/activity/stream` | `activity` | Le flux en direct de qui fait quoi |
+| `/activity/stream`, `/me` | `activity` | Le flux en direct de qui fait quoi ; la personne connectée et son lien de déconnexion |
 | `/console/*` | `console` et les packages développeur | La console développeur : graphes, runs, modèles, prompts, évaluations, banc d'essai, données de départ et réinitialisation |
 
 Les routes de la console forment le plus grand groupe. Elles s'adressent aux opérateurs et aux développeurs, pas aux écrans du produit, et sont documentées dans les pages console de ce site.

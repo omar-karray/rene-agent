@@ -16,7 +16,7 @@ La barre du haut porte, de gauche à droite :
 - la marque "René / console" avec une étiquette en pointillés "dev · local" ;
 - les sections de la console (section suivante) ;
 - un lien "Open René" qui ouvre le produit dans un nouvel onglet ;
-- le menu du thème et l'avatar du compte.
+- le menu du thème et l'avatar du compte : connecté, les initiales de la personne ; son menu montre le nom, l'e-mail et le rôle ("Administrator", "Reviewer"), "Settings" (les réglages de la console : modèles et fournisseurs) et "Sign out". Sans connexion, il lit "Local session", sans déconnexion.
 
 Sous 1024 px, les sections se replient dans un seul menu (libellé du bouton "Console sections") qui reprend les mêmes groupes.
 

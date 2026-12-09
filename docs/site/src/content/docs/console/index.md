@@ -16,7 +16,7 @@ The top bar carries, from left to right:
 - the mark "René / console" with a dashed tag "dev · local";
 - the sections of the console (next section);
 - a link "Open René" that opens the product in a new tab;
-- the theme menu and the account's avatar.
+- the theme menu and the account's avatar: signed in, the person's initials; its menu shows the name, e-mail and role ("Administrator", "Reviewer"), "Settings" (the console's settings: models and providers) and "Sign out". Without a sign-in it reads "Local session", with no sign-out.
 
 Below 1024 px the sections collapse into one menu (button label "Console sections") with the same groups.
 
