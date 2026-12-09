@@ -37,3 +37,6 @@ evals/runs/e2e/
 
 # Question sets archived from the workbench (2026-12-08): a local reference, never shipped
 evals/assistant/sets-archive/
+
+# The test brief: kept locally for the agents (AGENTS.md), never published
+docs/BREIF.md
