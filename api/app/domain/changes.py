@@ -1,0 +1,604 @@
+"""The PO's changes to the analysis (ADR-063, ADR-065): the rules every operation shares, pure (no I/O, no
+model).
+
+Each operation (rename, merge, move, delete, place, and P7's create) is one module of `app/changes/ops/`,
+with its own checks, diff and inverse; what they all share is here.
+
+**Targets.** What a change names is written as its typed key (D1): `REQ-34` (a request), `TH-12` (a theme). A
+need has no key of its own: the change log names it `need:5` inside an entry, never as a target.
+
+**Naming.** A request's or a theme's text is two: the one a run generated (`request.title`, `theme.label`) and
+the PO's own (`po_title`, `po_label`, NULL until she sets one). Every screen, René and the story draft show
+`shown(own, generated)`: hers when set (its SQL twin: `app/changes/shown.py`). No run writes the PO's text.
+
+**State.** An operation reads the rows it changes as snapshots (`RequestState`, `ThemeState`, `NeedState`),
+gathered in a `World`, and returns a `ChangeDraft`: the writes, what the log keeps (`before`, `after`), the
+requests whose centroid and evidence follow (`refresh`), and the inverse that undoes it.
+
+**Writes.** A small closed vocabulary the store executes in order (`SetOwn`, `Keep`, `SetTheme`, `SetNeeds`,
+`DeleteRequest`, `InsertRequest`, `SetPriority`), JSON both ways, so an inverse is a list of writes too.
+`Keep` marks a row the PO shaped: « Reset analysis » keeps it (ADR-065). The mark is sticky: an undo restores
+the row, never the mark, since another of the PO's changes may rest on it; a reset that forgets the PO's
+decisions clears it.
+
+**Inverse.** `{"operation", "expect": [...], "writes": [...], "refresh": [...]}`: what the targets must still
+hold, and the writes that put them back. `undo_refusal` says why it cannot apply now (`UndoRefusal`); an undo
+is an entry of its own and is not undone in turn. A rename logged before P6a keeps its older shape (`set` /
+`expect` by key), read by `Inverse.of`.
+
+**Refusals.** A title is trimmed, non-empty, within the column, and new (`clean_title`). An operation that
+cannot apply says why (`OperationRefused`): the same request, the same theme, a request's last need, a story
+or a PO priority on a request that would disappear, a priority set on a bug (its lane is severity) or set to
+what it already is. `typed_decision` reads a typed « oui » / « non » (D2).
+"""
+
+import re
+import unicodedata
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Literal, get_args
+
+from pydantic import BaseModel, ConfigDict
+
+from app.domain.keys import format_key, parse_key
+from app.prioritization.overrides.model import Override
+
+TargetType = Literal["request", "theme"]
+TARGET_TYPES: tuple[TargetType, ...] = get_args(TargetType)
+# The columns' lengths (`request.po_title` 300, `theme.po_label` 200): `tests/test_changes_rules.py` checks
+# them against `app/db/models.py`.
+MAX_CHARS: dict[TargetType, int] = {"request": 300, "theme": 200}
+NEED_PREFIX = "need:"
+
+
+class TargetKeyError(ValueError):
+    """Not a target key (`REQ-34`, `TH-12`)."""
+
+
+class TargetNotFound(LookupError):
+    """A request, theme or need the change names does not exist (deleted by a reset, merged, never was)."""
+
+
+@dataclass(frozen=True, order=True)
+class Target:
+    type: TargetType
+    id: int
+
+    @property
+    def key(self) -> str:
+        return format_key(self.type, self.id)
+
+    @classmethod
+    def parse(cls, key: str) -> "Target":
+        """`REQ-34` / `TH-12` in the key grammar of `domain/keys` (any case, « req34 »); no other type."""
+        parsed = parse_key(key)
+        if parsed is None or parsed.type not in TARGET_TYPES:
+            raise TargetKeyError(f"not a target key: {key[:40]!r} (REQ-34 or TH-12)")
+        return cls("request" if parsed.type == "request" else "theme", parsed.id)
+
+
+def request_key(request_id: int) -> str:
+    return Target("request", request_id).key
+
+
+def theme_key(theme_id: int) -> str:
+    return Target("theme", theme_id).key
+
+
+def need_ref(need_id: int) -> str:
+    """How an entry names a need: `need:5` (a need has no typed key, D1)."""
+    return f"{NEED_PREFIX}{need_id}"
+
+
+def shown(own: str | None, generated: str) -> str:
+    """The title or label every reader shows: the PO's own when she set one, else the generated one."""
+    return generated if own is None else own
+
+
+@dataclass(frozen=True)
+class Naming:
+    """A target's two texts: what a run generated, and the PO's own (None: not set)."""
+
+    generated: str
+    own: str | None = None
+
+    @property
+    def shown(self) -> str:
+        return shown(self.own, self.generated)
+
+    def as_json(self) -> dict[str, str | None]:
+        return {"generated": self.generated, "own": self.own}
+
+    @classmethod
+    def of(cls, data: Mapping[str, Any]) -> "Naming":
+        return cls(generated=str(data["generated"]), own=data.get("own"))
+
+
+# ── Refusals ────────────────────────────────────────────────────────────────────────────────────────
+
+TitleProblem = Literal["empty", "too_long", "unchanged"]
+UndoRefusal = Literal["not_undoable", "already_undone", "target_gone", "changed_since"]
+# Why an operation cannot apply: the same request on both sides, a request into the theme it is in, the last
+# need of a request (merge or delete it instead), a story or a PO priority on a request that would disappear
+# (merge, delete: the story and the PO's decision would lose their request; TV.1's S5 guard); a priority on a
+# bug (`is_bug`: bugs are triaged by severity, never ranked) or equal to the current one (`same_priority`); a
+# new request made of needs that are no longer open (`not_open`: placed or set aside since, P7's `create`).
+Refusal = Literal[
+    "same_request",
+    "same_theme",
+    "last_need",
+    "has_story",
+    "has_po_priority",
+    "is_bug",
+    "same_priority",
+    "not_open",
+]
+REFUSALS: tuple[Refusal, ...] = get_args(Refusal)
+
+
+class TitleRefused(ValueError):
+    def __init__(self, problem: TitleProblem, detail: str) -> None:
+        super().__init__(detail)
+        self.problem = problem
+
+
+class OperationRefused(ValueError):
+    def __init__(self, reason: Refusal, detail: str) -> None:
+        super().__init__(detail)
+        self.reason = reason
+
+
+def clean_title(text: str, target: Target, now: Naming) -> str:
+    """The new title as stored: trimmed, blanks collapsed. Refused when empty, longer than the column, or what
+    is shown now."""
+    title = " ".join(text.split())
+    if not title:
+        raise TitleRefused("empty", "the title is empty")
+    limit = MAX_CHARS[target.type]
+    if len(title) > limit:
+        raise TitleRefused("too_long", f"the title has {len(title)} characters, {limit} at most")
+    if title == now.shown:
+        raise TitleRefused("unchanged", f"{target.key} is already titled {title!r}")
+    return title
+
+
+# ── State: the rows an operation reads ──────────────────────────────────────────────────────────────
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class RequestRow(_Frozen):
+    """A `request` row as the log keeps it, to put it back with the same id (its centroid and evidence are
+    derived from its needs, so they are recomputed rather than kept)."""
+
+    id: int
+    title: str
+    description: str
+    theme_id: int | None
+    kind: str
+    plane_issue_id: str | None
+    status: str
+    backlog_match: dict[str, Any] | None
+    first_run_id: int | None
+    # The PO's: None for a request made by a proposal (P7's `create`), whose own title and keep mark are
+    # written by `SetOwn` and `Keep` like any other change's.
+    po_title: str | None = None
+    po_kept_at: datetime | None = None
+
+
+class RequestState(_Frozen):
+    """A request now: its row, its needs, and what would lose it if it disappeared."""
+
+    row: RequestRow
+    need_ids: tuple[int, ...]  # sorted
+    stories: int  # stories drafted from it
+    po_priority: bool  # a PO override of its priority (`score.source = po`) that is not empty
+    override: Override = Override()  # the PO's current override (its latest PO `score` row); empty: none
+
+    @property
+    def naming(self) -> Naming:
+        return Naming(self.row.title, self.row.po_title)
+
+    @property
+    def key(self) -> str:
+        return request_key(self.row.id)
+
+    def facts(self) -> dict[str, Any]:
+        """What a proposal saw and an undo expects: its own title, theme, needs, PO priority and stories (an
+        undo that would delete the request is refused once a story rests on it, P7's `create`)."""
+        return {
+            "own": self.row.po_title,
+            "theme": self.row.theme_id,
+            "needs": list(self.need_ids),
+            "priority": self.override.model_dump(mode="json"),
+            "stories": self.stories,
+        }
+
+
+class ThemeState(_Frozen):
+    id: int
+    label: str
+    po_label: str | None
+    po_kept_at: datetime | None
+
+    @property
+    def naming(self) -> Naming:
+        return Naming(self.label, self.po_label)
+
+    @property
+    def key(self) -> str:
+        return theme_key(self.id)
+
+    def facts(self) -> dict[str, Any]:
+        return {"own": self.po_label}
+
+
+class NeedState(_Frozen):
+    id: int
+    feedback_id: int
+    request_id: int | None
+    excluded: bool  # « Pas une demande » (`excluded_at` set)
+    statement: str  # René's words
+
+    def facts(self) -> dict[str, Any]:
+        return {"request": self.request_id, "excluded": self.excluded}
+
+
+State = RequestState | ThemeState | NeedState
+
+
+@dataclass(frozen=True)
+class World:
+    """The rows a change reads, by id; a row absent does not exist."""
+
+    requests: Mapping[int, RequestState] = field(default_factory=dict)
+    themes: Mapping[int, ThemeState] = field(default_factory=dict)
+    needs: Mapping[int, NeedState] = field(default_factory=dict)
+
+    def request(self, request_id: int) -> RequestState:
+        if (found := self.requests.get(request_id)) is None:
+            raise TargetNotFound(f"{request_key(request_id)} does not exist")
+        return found
+
+    def theme(self, theme_id: int) -> ThemeState:
+        if (found := self.themes.get(theme_id)) is None:
+            raise TargetNotFound(f"{theme_key(theme_id)} does not exist")
+        return found
+
+    def need(self, need_id: int) -> NeedState:
+        if (found := self.needs.get(need_id)) is None:
+            raise TargetNotFound(f"need {need_id} does not exist")
+        return found
+
+    def state(self, ref: str) -> State | None:
+        """A row by the name an entry gives it (`REQ-34`, `TH-12`, `need:5`); None when it does not exist."""
+        kind, ident = parse_ref(ref)
+        if kind == "need":
+            return self.needs.get(ident)
+        return self.requests.get(ident) if kind == "request" else self.themes.get(ident)
+
+    def shown(self, ref: str) -> str:
+        """A request's title or a theme's label as shown now; the key when it does not exist."""
+        found = self.state(ref)
+        return found.naming.shown if isinstance(found, RequestState | ThemeState) else ref
+
+
+RefKind = Literal["request", "theme", "need"]
+
+
+def parse_ref(ref: str) -> tuple[RefKind, int]:
+    if ref.startswith(NEED_PREFIX):
+        return "need", int(ref.removeprefix(NEED_PREFIX))
+    target = Target.parse(ref)
+    return target.type, target.id
+
+
+# ── Writes: what the store executes, in order ───────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class SetOwn:
+    """The PO's own title or label (None: back to the generated one)."""
+
+    target: Target
+    own: str | None
+
+
+@dataclass(frozen=True)
+class Keep:
+    """The PO shaped this row: a reset keeps it (`po_kept_at`, set once)."""
+
+    target: Target
+
+
+@dataclass(frozen=True)
+class SetTheme:
+    request_id: int
+    theme_id: int | None
+
+
+@dataclass(frozen=True)
+class SetNeeds:
+    """These needs into a request (None: open), excluded (« Pas une demande ») or not."""
+
+    need_ids: tuple[int, ...]
+    request_id: int | None
+    excluded: bool = False
+
+
+@dataclass(frozen=True)
+class DeleteRequest:
+    request_id: int
+
+
+@dataclass(frozen=True)
+class InsertRequest:
+    """A request put back with its id (an undone merge or delete); a theme gone since leaves it unthemed."""
+
+    row: RequestRow
+
+
+@dataclass(frozen=True)
+class SetPriority:
+    """The PO's override of a request's priority, as a new PO `score` row (an empty one clears it)."""
+
+    request_id: int
+    override: Override
+
+
+Write = SetOwn | Keep | SetTheme | SetNeeds | DeleteRequest | InsertRequest | SetPriority
+
+
+def write_json(write: Write) -> dict[str, Any]:
+    match write:
+        case SetOwn(target, own):
+            return {"op": "own", "ref": target.key, "own": own}
+        case Keep(target):
+            return {"op": "keep", "ref": target.key}
+        case SetTheme(request_id, theme_id):
+            return {"op": "theme", "request": request_id, "theme": theme_id}
+        case SetNeeds(need_ids, request_id, excluded):
+            return {"op": "needs", "ids": list(need_ids), "request": request_id, "excluded": excluded}
+        case DeleteRequest(request_id):
+            return {"op": "delete_request", "request": request_id}
+        case InsertRequest(row):
+            return {"op": "insert_request", "row": row.model_dump(mode="json")}
+        case SetPriority(request_id, override):
+            return {"op": "priority", "request": request_id, "override": override.model_dump(mode="json")}
+
+
+def write_of(data: Mapping[str, Any]) -> Write:
+    op = data["op"]
+    if op == "own":
+        return SetOwn(Target.parse(data["ref"]), data["own"])
+    if op == "keep":
+        return Keep(Target.parse(data["ref"]))
+    if op == "theme":
+        return SetTheme(int(data["request"]), data["theme"])
+    if op == "needs":
+        return SetNeeds(tuple(int(i) for i in data["ids"]), data["request"], bool(data["excluded"]))
+    if op == "delete_request":
+        return DeleteRequest(int(data["request"]))
+    if op == "insert_request":
+        return InsertRequest(RequestRow.model_validate(data["row"]))
+    if op == "priority":
+        return SetPriority(int(data["request"]), Override.model_validate(data["override"]))
+    raise ValueError(f"unknown write {op!r}")
+
+
+# ── Inverse and undo ────────────────────────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Expect:
+    """What a row must hold for an undo to apply: present or absent, and some of its `facts()`."""
+
+    ref: str
+    exists: bool = True
+    facts: Mapping[str, Any] = field(default_factory=dict)
+
+    def as_json(self) -> dict[str, Any]:
+        return {"ref": self.ref, "exists": self.exists, "facts": dict(self.facts)}
+
+    @classmethod
+    def of(cls, data: Mapping[str, Any]) -> "Expect":
+        return cls(str(data["ref"]), bool(data.get("exists", True)), dict(data.get("facts", {})))
+
+
+@dataclass(frozen=True)
+class Inverse:
+    operation: str
+    expect: tuple[Expect, ...]
+    writes: tuple[Write, ...]
+    refresh: tuple[int, ...] = ()
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "operation": self.operation,
+            "expect": [e.as_json() for e in self.expect],
+            "writes": [write_json(w) for w in self.writes],
+            "refresh": list(self.refresh),
+        }
+
+    @classmethod
+    def of(cls, data: Mapping[str, Any]) -> "Inverse":
+        """An entry's inverse; a rename logged before P6a (`set` / `expect` by key) reads the same."""
+        if "set" in data:
+            return cls(
+                str(data["operation"]),
+                tuple(Expect(key, True, {"own": seen["own"]}) for key, seen in data["expect"].items()),
+                tuple(SetOwn(Target.parse(key), value["own"]) for key, value in data["set"].items()),
+            )
+        return cls(
+            str(data["operation"]),
+            tuple(Expect.of(e) for e in data["expect"]),
+            tuple(write_of(w) for w in data["writes"]),
+            tuple(int(i) for i in data.get("refresh", ())),
+        )
+
+    @property
+    def refs(self) -> list[str]:
+        """The rows an undo reads (and locks) to check `expect`."""
+        return [e.ref for e in self.expect]
+
+
+def undo_refusal(inverse: Inverse | None, undone: bool, world: World) -> UndoRefusal | None:
+    """Why an entry cannot be undone now, or None when it can."""
+    if inverse is None:
+        return "not_undoable"
+    if undone:
+        return "already_undone"
+    for expect in inverse.expect:
+        found = world.state(expect.ref)
+        if found is None:
+            if expect.exists:
+                return "target_gone"
+            continue
+        if not expect.exists:
+            return "changed_since"
+        facts = found.facts()
+        if any(facts.get(name) != value for name, value in expect.facts.items()):
+            return "changed_since"
+    return None
+
+
+# ── A proposal, a change ────────────────────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class ProposalDraft:
+    """A `change_proposal` row's content, computed by code."""
+
+    targets: list[str]
+    payload: dict[str, Any]
+    expected: dict[str, Any]
+    diff: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ChangeDraft:
+    """A `change_log` entry's content, computed by code: what was there, what is now, how to go back, and the
+    writes that make it so."""
+
+    targets: list[str]
+    before: dict[str, Any]
+    after: dict[str, Any]
+    inverse: dict[str, Any] | None
+    writes: tuple[Write, ...]
+    refresh: tuple[int, ...] = ()  # requests whose centroid and evidence follow their needs (G2)
+
+
+def kept(state: RequestState | ThemeState) -> bool:
+    return (state.row.po_kept_at if isinstance(state, RequestState) else state.po_kept_at) is not None
+
+
+# ── A request that disappears (merge, delete) ───────────────────────────────────────────────────
+
+
+def removable(request: RequestState, operation: str) -> None:
+    """A request about to disappear holds no story and no PO priority; else `OperationRefused`, with why."""
+    if request.stories:
+        raise OperationRefused("has_story", f"{request.key} has {request.stories} story: {operation} refused")
+    if request.po_priority:
+        raise OperationRefused("has_po_priority", f"{request.key} has the PO's priority: {operation} refused")
+
+
+def snapshot(request: RequestState) -> dict[str, Any]:
+    """What the log keeps of a request that disappears: its row, its needs, its title as shown."""
+    return {
+        "row": request.row.model_dump(mode="json"),
+        "needs": list(request.need_ids),
+        "title": request.naming.shown,
+    }
+
+
+# ── What a history line and a card show ─────────────────────────────────────────────────────────────
+
+
+class Named(_Frozen):
+    """A request or a theme as a line names it: its key and its title (as shown then)."""
+
+    key: str
+    title: str
+
+
+class NeedNamed(_Frozen):
+    id: int
+    feedback_key: str  # FB-382: where the need was read
+    statement: str  # René's words
+
+
+class ChangeDetail(_Frozen):
+    """One change, as a history line or a card shows it; the UI words it per operation (FR / EN).
+
+    `before` / `after`: one line each (a rename: the titles; a reprioritize: the override in short; the
+    others: the keys involved)."""
+
+    before: str
+    after: str
+    subject: Named | None = None  # merge: the request absorbed; move, delete: the request
+    source: Named | None = None  # move: the theme it left; place: the request the need left
+    destination: Named | None = None  # merge: the request kept; move: the theme; place: the request
+    need: NeedNamed | None = None  # place: the need
+    needs: int | None = None  # merge: the needs moved; delete: the needs set aside
+    override_before: Override | None = None  # reprioritize: the request's override before (empty: none)
+    override_after: Override | None = None  # reprioritize: the override it set
+
+
+def named(key: str, data: Mapping[str, Any] | None) -> Named | None:
+    """A `Named` from what an entry kept of a row (`{"title": …}`); None when it kept nothing."""
+    return None if data is None else Named(key=key, title=str(data["title"]))
+
+
+def named_now(state: RequestState | ThemeState) -> dict[str, Any]:
+    return {"title": state.naming.shown}
+
+
+def sorted_ids(ids: Sequence[int]) -> tuple[int, ...]:
+    return tuple(sorted(set(ids)))
+
+
+# ── A typed answer to a proposal (D2) ───────────────────────────────────────────────────────────────
+
+TypedDecision = Literal["apply", "reject"]
+# The whole message, folded (lower case, no accents, punctuation and blanks collapsed), must be one of these:
+# « Oui ! », « ok », « vas-y » apply; « non », « ignore » reject. Anything longer is a question for René.
+_TYPED: dict[str, TypedDecision] = {
+    **dict.fromkeys(
+        (
+            "oui",
+            "ok",
+            "okay",
+            "d accord",
+            "vas y",
+            "go",
+            "yes",
+            "applique",
+            "appliquer",
+            "oui applique",
+            "oui vas y",
+            "oui ok",
+            "c est bon",
+            "valide",
+        ),
+        "apply",
+    ),
+    **dict.fromkeys(("non", "no", "ignore", "ignorer", "non merci", "laisse tomber"), "reject"),
+}
+
+
+def typed_words(message: str) -> str:
+    """A whole typed message as a closed list of phrasings is matched against: lower case, no accents, its
+    words joined by one space, punctuation dropped (« Oui ! » → « oui », « Vas-y » → « vas y »)."""
+    folded = "".join(
+        c for c in unicodedata.normalize("NFKD", message) if not unicodedata.combining(c)
+    ).lower()
+    return " ".join(re.findall(r"[a-z]+", folded))
+
+
+def typed_decision(message: str) -> TypedDecision | None:
+    """« oui » → apply, « non » → reject, when the whole message is one of a few phrasings; else None."""
+    return _TYPED.get(typed_words(message))

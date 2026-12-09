@@ -1,0 +1,8 @@
+{
+  "owner": {
+    "username": "<GITHUB_USERNAME>"
+  },
+  "records": {
+    "A": ["<SERVER_IPV4>"]
+  }
+}

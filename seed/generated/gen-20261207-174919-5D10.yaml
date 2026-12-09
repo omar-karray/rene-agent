@@ -1,0 +1,295 @@
+batch: gen-20261207-174919-5D10
+tag: 5D10
+created_at: '2026-12-07T17:49:19.513686Z'
+settings:
+  count: 5
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules:
+  - spart_ai
+  injections: 0
+  window_days: 14
+  seed: 52357
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '2'
+  seedgen_draft: '4'
+usage:
+  calls: 6
+  input_tokens: 26958
+  output_tokens: 911
+seconds: 6.0
+accounts:
+- id: ACC-67
+  ref: NEW-1
+  name: Aquilon Solutions
+  domain: aquilon-solutions.test
+  industry: Conseil en transformation digitale
+  city: Lyon
+  plan: business
+  seats: 101
+  segment: mid
+  mrr: 1919
+  contract_mrr_eur: null
+  contacts:
+  - name: Élodie Moreau
+    role: Directrice des opérations
+    email: elodie.moreau@aquilon-solutions.test
+  - name: Thomas Lambert
+    role: Responsable des projets clients
+    email: thomas.lambert@aquilon-solutions.test
+items:
+- id: GEN-5D10-01
+  channel: email
+  account_id: ACC-23
+  account_name: Quartz Analytics
+  new_account: false
+  author:
+    name: Maxime Laurent
+    email: maxime.laurent@quartz-analytics.test
+    role: CTO
+    persona: null
+    new: false
+  subject: Accès à Spart AI pour l'offre Team
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Nous utilisons actuellement l'offre Team et nous serions très intéressés par l'accès à Spart AI pour nos équipes. La possibilité de résumer rapidement les discussions ou de générer des descriptions de tâches nous ferait gagner un temps précieux, surtout avec nos projets data qui impliquent beaucoup de collaboration.
+
+    Est-ce que l'ouverture de la bêta à l'offre Team est prévue ? Cela nous permettrait d'optimiser notre workflow sans avoir à changer d'offre.
+
+    Merci d'avance pour votre retour.
+
+    Maxime Laurent
+    CTO, Quartz Analytics
+  comment_on: null
+  comment_on_title: null
+  days_ago: 11
+  time: '19:59'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-5D10-01
+    channel: email
+    account_id: ACC-23
+    segment: smb
+    author_email: maxime.laurent@quartz-analytics.test
+    internal_author: false
+    days_ago: 11
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-31
+    backlog_match: BL-31
+    flags: []
+    sentiment: -0.1
+    urgency: 2
+    module: spart_ai
+    need: Accéder à Spart AI avec l'offre Team
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:49:30.202258Z'
+  loaded_at: '2026-12-07T17:49:41.065916Z'
+- id: GEN-5D10-02
+  channel: inapp
+  account_id: ACC-30
+  account_name: Médivelle
+  new_account: false
+  author:
+    name: Corinne Vidal
+    email: corinne.vidal@medivelle.test
+    role: Cheffe de projet déploiement
+    persona: null
+    new: false
+  subject: null
+  body: Spart AI ne répond plus depuis ce matin sur le projet Télésuivi
+  comment_on: null
+  comment_on_title: null
+  days_ago: 7
+  time: '12:50'
+  words:
+  - 5
+  - 25
+  labels:
+    id: GEN-5D10-02
+    channel: inapp
+    account_id: ACC-30
+    segment: mid
+    author_email: corinne.vidal@medivelle.test
+    internal_author: false
+    days_ago: 7
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.4
+    urgency: 3
+    module: spart_ai
+    need: L'assistant Spart AI ne fonctionne plus dans un projet
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:49:30.882110Z'
+  loaded_at: '2026-12-07T17:49:41.065916Z'
+- id: GEN-5D10-03
+  channel: intake
+  account_id: ACC-67
+  account_name: Aquilon Solutions
+  new_account: true
+  author:
+    name: Élodie Moreau
+    email: elodie.moreau@aquilon-solutions.test
+    role: Directrice des opérations
+    persona: null
+    new: true
+  subject: Spart AI ne répond plus aux questions sur les projets
+  body: Depuis hier, Spart AI ne répond plus du tout quand on lui pose une question sur l'avancement d'un projet. Le panneau
+    reste vide. Réinstallation de l'appli et redémarrage du navigateur sans effet.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 11
+  time: '19:24'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-5D10-03
+    channel: intake
+    account_id: ACC-67
+    segment: mid
+    author_email: elodie.moreau@aquilon-solutions.test
+    internal_author: false
+    days_ago: 11
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.7
+    urgency: 2
+    module: spart_ai
+    need: Obtenir des réponses de Spart AI aux questions sur les projets
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:49:32.235254Z'
+  loaded_at: '2026-12-07T17:49:41.065916Z'
+- id: GEN-5D10-04
+  channel: comment
+  account_id: ACC-67
+  account_name: Aquilon Solutions
+  new_account: true
+  author:
+    name: Thomas Lambert
+    email: thomas.lambert@aquilon-solutions.test
+    role: Responsable des projets clients
+    persona: null
+    new: true
+  subject: null
+  body: 'Sur « Spart AI : activer ou désactiver l''assistant par projet » : chez nous, certains projets sensibles ne doivent
+    pas utiliser l''IA. Une activation sélective serait idéale.'
+  comment_on: BL-32
+  comment_on_title: 'Spart AI : activer ou désactiver l''assistant par projet'
+  days_ago: 12
+  time: '19:06'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-5D10-04
+    channel: comment
+    account_id: ACC-67
+    segment: mid
+    author_email: thomas.lambert@aquilon-solutions.test
+    internal_author: false
+    days_ago: 12
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-32
+    backlog_match: BL-32
+    flags: []
+    sentiment: 0.0
+    urgency: 1
+    module: spart_ai
+    need: Pouvoir activer ou désactiver Spart AI par projet et non pour tout l'espace de travail
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:49:33.619640Z'
+  loaded_at: '2026-12-07T17:49:41.065916Z'
+- id: GEN-5D10-05
+  channel: email
+  account_id: ACC-42
+  account_name: Pontavel Inspection
+  new_account: false
+  author:
+    name: Agnès Vernier
+    email: agnes.vernier@pontavel.test
+    role: Responsable des opérations
+    persona: null
+    new: false
+  subject: Demande d'activation sélective de Spart AI
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Nous utilisons Spart AI depuis quelques semaines sur notre espace de travail Business, et l'outil nous est déjà très utile pour résumer les tâches ou répondre à des questions sur l'avancement des projets. Cependant, nous rencontrons une limitation qui commence à peser sur notre organisation : l'assistant est activé pour l'ensemble de l'espace de travail, alors que nous aurions besoin de pouvoir l'activer ou le désactiver **par projet**.
+
+    En effet, certains de nos projets impliquent des données sensibles ou des échanges confidentiels avec des partenaires externes. Même si Spart AI respecte les droits d'accès des utilisateurs, nous préférerions pouvoir désactiver l'assistant sur ces projets spécifiques pour éviter tout risque, même théorique, de fuite ou de mauvaise interprétation. À l'inverse, sur les projets internes ou moins critiques, nous aimerions continuer à en bénéficier pleinement.
+
+    Aujourd'hui, la seule solution serait de désactiver Spart AI pour tout l'espace, ce qui nous priverait de ses avantages sur la majorité de nos projets. Une granularité au niveau du projet serait donc idéale pour concilier sécurité et efficacité.
+
+    Merci de nous indiquer si cette évolution est envisagée, et dans quel délai elle pourrait être mise en place.
+
+    Cordialement,
+    Agnès Vernier
+    Responsable des opérations, Pontavel Inspection
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '14:48'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-5D10-05
+    channel: email
+    account_id: ACC-42
+    segment: mid
+    author_email: agnes.vernier@pontavel.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-32
+    backlog_match: BL-32
+    flags: []
+    sentiment: 0.1
+    urgency: 1
+    module: spart_ai
+    need: Pouvoir activer ou désactiver Spart AI par projet plutôt que pour tout l'espace de travail
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:49:35.473451Z'
+  loaded_at: '2026-12-07T17:49:41.065916Z'
+dropped: []

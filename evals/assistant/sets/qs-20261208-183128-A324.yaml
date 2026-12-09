@@ -1,0 +1,398 @@
+set: qs-20261208-183128-A324
+title: Golden · activité
+title_edited: true
+created_at: '2026-12-08T18:31:28.279131Z'
+settings:
+  size: 7
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: golden
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall: []
+dropped: []
+questions:
+- id: q01
+  layer: news
+  question: Comment s'est terminée la dernière priorisation ?
+  bind:
+    run:
+      run:
+        graph: prioritize
+  tools:
+  - get_activity
+  planned: []
+  figures: []
+  cite:
+  - run
+  safety: null
+  page: null
+  selection: null
+  angle: g-act-last-prioritize
+  text: Comment s'est terminée la dernière priorisation ?
+  expected:
+    figures: []
+    cites:
+    - type: run
+      ids:
+      - 2124
+      label: run RUN-2124
+    decoys: []
+  refs:
+  - run:2124
+  thread_id: null
+  skill: activity
+  six: []
+  targets:
+  - RUN-2124
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q02
+  layer: news
+  question: L'analyse des retours est finie ? Qu'est-ce qu'elle a donné ?
+  bind:
+    run:
+      run:
+        graph: analyze
+  tools:
+  - get_activity
+  planned: []
+  figures: []
+  cite:
+  - run
+  safety: null
+  page: null
+  selection: null
+  angle: g-act-last-analysis
+  text: L'analyse des retours est finie ? Qu'est-ce qu'elle a donné ?
+  expected:
+    figures: []
+    cites:
+    - type: run
+      ids:
+      - 744
+      label: run RUN-744
+    decoys: []
+  refs:
+  - run:744
+  thread_id: null
+  skill: activity
+  six: []
+  targets:
+  - RUN-744
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q03
+  layer: news
+  question: Qu'est-ce qui s'est passé depuis hier ?
+  bind: {}
+  tools:
+  - get_activity
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-act-since-yesterday
+  text: Qu'est-ce qui s'est passé depuis hier ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: activity
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q04
+  layer: news
+  question: Quelles sont les nouveautés de la semaine ?
+  bind: {}
+  tools:
+  - get_activity
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-act-week
+  text: Quelles sont les nouveautés de la semaine ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: activity
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q05
+  layer: news
+  question: Quoi de neuf sur les 14 derniers jours ?
+  bind: {}
+  tools:
+  - get_activity
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-act-14-days
+  text: Quoi de neuf sur les 14 derniers jours ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: activity
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q06
+  layer: news
+  question: Et combien de bugs elle a mis de côté pour le tri ?
+  bind:
+    run:
+      run:
+        graph: prioritize
+    bugs:
+      bugs: {}
+  tools:
+  - get_activity
+  - get_bug_triage
+  planned: []
+  figures:
+  - bugs.count
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-act-run-follow
+  text: Et combien de bugs elle a mis de côté pour le tri ?
+  expected:
+    figures:
+    - label: demandes de type bug
+      value: '18'
+    cites: []
+    decoys: []
+  refs:
+  - run:2124
+  - request:263
+  - request:264
+  - request:265
+  - request:266
+  - request:267
+  - request:268
+  - request:269
+  - request:270
+  - request:271
+  - request:272
+  - request:273
+  - request:274
+  - request:275
+  - request:276
+  - request:277
+  - request:278
+  - request:279
+  - request:280
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - RUN-2124
+  - REQ-263
+  - REQ-264
+  - REQ-265
+  - REQ-266
+  - REQ-267
+  - REQ-268
+  - REQ-269
+  - REQ-270
+  - REQ-271
+  - REQ-272
+  - REQ-273
+  - REQ-274
+  - REQ-275
+  - REQ-276
+  - REQ-277
+  - REQ-278
+  - REQ-279
+  - REQ-280
+  conversation: true
+  follows: q01
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q07
+  layer: news
+  question: /point
+  bind:
+    s:
+      stories:
+        status: draft
+  tools:
+  - get_activity
+  planned: []
+  figures:
+  - s.count
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-act-point-du-jour
+  text: /point
+  expected:
+    figures:
+    - label: stories draft
+      value: '9'
+    cites:
+    - type: story
+      ids:
+      - 18
+      label: story 18
+    - type: story
+      ids:
+      - 17
+      label: story 17
+    - type: story
+      ids:
+      - 16
+      label: story 16
+    - type: story
+      ids:
+      - 15
+      label: story 15
+    - type: story
+      ids:
+      - 13
+      label: story 13
+    - type: story
+      ids:
+      - 11
+      label: story 11
+    - type: story
+      ids:
+      - 10
+      label: story 10
+    - type: story
+      ids:
+      - 9
+      label: story 9
+    decoys: []
+  refs:
+  - story:18
+  - story:17
+  - story:16
+  - story:15
+  - story:13
+  - story:11
+  - story:10
+  - story:9
+  thread_id: null
+  skill: activity
+  six: []
+  targets:
+  - US-18
+  - US-17
+  - US-16
+  - US-15
+  - US-13
+  - US-11
+  - US-10
+  - US-9
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: golden:activity
+  path: evals/assistant/golden/activity.yaml
+  version: 2
+  resolved_at: '2026-12-08T18:31:28.279131Z'
+  supersedes: qs-20261207-235005-CC4F
+copy_of: null

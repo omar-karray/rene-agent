@@ -1,0 +1,21 @@
+---
+// Replaces Starlight's ThemeProvider so the wiki opens in its dark look, like the product page, instead of following
+// the system setting. A first visit (nothing stored) is stored as « dark », so the theme menu shows « Sombre »; a
+// reader who picks « Clair » or « Auto » keeps that choice (Starlight stores it under the same key). Inline, before
+// the first paint, like the original: no flash of the wrong theme.
+---
+
+<script is:inline>
+	(() => {
+		const key = 'starlight-theme';
+		let stored = null;
+		try {
+			stored = localStorage.getItem(key);
+			if (stored === null) localStorage.setItem(key, (stored = 'dark'));
+		} catch {
+			stored = 'dark';
+		}
+		const theme = stored || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script>

@@ -2,7 +2,7 @@
 title: Notifications
 book: Produit
 slug: module-notifications
-tags: [module, notifications, e-mail, push, slack]
+tags: [module, notifications, e-mail, push, slack, discord]
 sources: [product.notifications, BL-06, BL-18, release 4.11, release 4.12]
 ---
 
@@ -22,7 +22,8 @@ web, par e-mail ou sur leur téléphone.
 - Résumé quotidien par e-mail (version 4.11) : un seul e-mail par jour qui regroupe les notifications.
 - Notifications push sur les applications mobiles iOS et Android, avec un nouveau moteur depuis la version 4.12.
 
-Les notifications vers Slack sont fournies par l'intégration Slack (voir la page « Intégrations »).
+Les notifications vers Slack et vers Discord sont fournies par les intégrations Slack et Discord (voir la page
+« Intégrations »). Les automatisations peuvent aussi envoyer un e-mail (voir la page « Automatisations »).
 
 ## Notifications : limites connues
 

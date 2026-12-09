@@ -1,17 +1,17 @@
 /**
  * The health contracts of copilot-api and how the product UI reads them.
  *
- * Pure functions only (no React, no fetch, no path aliases): parsing, tones and the model badge live here, so they can
+ * Pure functions only (no React, no fetch, no path aliases): parsing, tones and the chat model's choice live here, so they can
  * be checked without a browser. Words come from the dictionaries in ./i18n.
  */
+import type { ChatChoice } from "./chat-choice";
 import type { Dictionary } from "./i18n/fr";
-import { DICTIONARIES, formatLatency, type Locale } from "./i18n/locale";
 
 // ── GET /api/health ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type OverallStatus = "ok" | "degraded" | "down";
 export type CheckStatus = OverallStatus | "disabled";
-export type ActiveLlm = "local" | "mistral" | "replay";
+export type ActiveLlm = "local" | "mistral";
 
 export type Check = {
   id: string;
@@ -35,7 +35,7 @@ export type HealthReport = {
 
 const OVERALL_STATUSES: readonly string[] = ["ok", "degraded", "down"];
 const CHECK_STATUSES: readonly string[] = ["ok", "degraded", "down", "disabled"];
-const ACTIVE_LLMS: readonly string[] = ["local", "mistral", "replay"];
+const ACTIVE_LLMS: readonly string[] = ["local", "mistral"];
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -77,24 +77,109 @@ export function parseHealth(raw: unknown): HealthReport {
 
 // ── GET /api/health/llm (LLMRouter.health() in api/app/core/llm.py) ─────────────────────────────────────────────────
 
+/** A provider a graph, or the PO's chat, can run on (ADR-062). */
+export type ChatModel = ActiveLlm;
+
 export type ProviderHealth = {
-  provider: "local" | "mistral";
+  provider: ChatModel;
   status: "ok" | "unreachable" | "misconfigured" | "model_missing";
+  /** Where it runs, as the UIs name it (TC.21: `LOCAL_LLM_LABEL`, « Mistral »). Absent from an older API. */
+  label?: string;
+  /** The default model, the one `status` checks as served. */
   model: string;
+  /** The product's models, those René's chat may choose (TC.14: `MISTRAL_MODELS`; the self-hosted server: its one).
+   * Absent from an older API. */
+  models?: string[];
+  /** The lab's extra models (TC.30: `MISTRAL_LAB_MODELS`), for the question workbench only. Absent from an older API. */
+  lab_models?: string[];
   latency_ms: number | null;
   detail: string;
+  /** Refused by the app whatever its health: the cloud provider until PII masking exists (TT.1). */
+  locked: boolean;
+  /** Why it cannot be chosen now (Mistral without its key), English, from the API; null: it can. */
+  refusal: string | null;
 };
 
 export type LlmHealth = {
+  /** The process's provider, `default`: what a graph with no choice of its own runs on. */
   active: ActiveLlm;
+  /** The environment default (`LLM_PROVIDER`). */
+  default: ChatModel;
+  /** René's chat until the PO chooses: the console's choice for it, else the default. */
+  chat_default: ChatModel;
+  /** Its model: the console's model for the chat, else that provider's default. Absent from an older API. */
+  chat_default_model?: string;
   providers: ProviderHealth[];
-  replay: { recordings: number; recording: boolean };
 };
+
+/**
+ * The provider René's chat answers on (ADR-062): the PO's own choice when it can answer, else the console's choice for
+ * the chat. `choice`: what this browser keeps.
+ */
+export function chatProvider(llm: LlmHealth, choice: ChatChoice | null): ChatModel {
+  return usableChoice(llm, choice)?.provider ?? llm.chat_default;
+}
+
+/** A provider's allowed models (an older API sends none: its default alone). */
+export function allowedModels(health: ProviderHealth): string[] {
+  return health.models?.length ? health.models : [health.model].filter(Boolean);
+}
+
+/**
+ * The PO's choice if its provider can answer now (a key removed since it was made: back to the console's). A model the
+ * API no longer lists is dropped, the provider kept: the chat then answers on that provider's default.
+ */
+export function usableChoice(llm: LlmHealth, choice: ChatChoice | null): ChatChoice | null {
+  const health = llm.providers.find((p) => p.provider === choice?.provider);
+  if (choice === null || health === undefined || health.refusal !== null) return null;
+  return choice.model !== null && allowedModels(health).includes(choice.model) ? choice : { ...choice, model: null };
+}
+
+/**
+ * The model René's chat answers on (TC.14), resolved as the API does: the PO's model > the console's model when the PO
+ * chose the console's provider > the provider's default. Null when the API does not say.
+ */
+export function chatModel(llm: LlmHealth, choice: ChatChoice | null): string | null {
+  const usable = usableChoice(llm, choice);
+  const provider = usable?.provider ?? llm.chat_default;
+  if (usable?.model) return usable.model;
+  if (provider === llm.chat_default && llm.chat_default_model) return llm.chat_default_model;
+  return llm.providers.find((p) => p.provider === provider)?.model ?? null;
+}
+
+/**
+ * Where a provider runs, in a model menu (« Mac mini », « Mistral »): the API's label (TC.21, `LOCAL_LLM_LABEL`), so the
+ * self-hosted server is renamed in `.env`, not in the code; the dictionary's word while the API does not say.
+ */
+export function hostName(llm: LlmHealth, provider: ChatModel, d: Dictionary): string {
+  return llm.providers.find((p) => p.provider === provider)?.label || d.ai.hosts[provider];
+}
+
+/** A model's short readable name (« small » for `mistral-small-2603`): the dictionary's, else its family. */
+export function modelName(model: string, d: Dictionary): string {
+  const family = modelFamily(model);
+  return d.ai.modelNames[family] ?? family;
+}
+
+// ── GET /api/health/storage (Storage.health() in api/app/core/storage.py) ───────────────────────────────────────────
+
+export type StorageBackend = "s3" | "local";
+
+export type BackendHealth = {
+  backend: StorageBackend;
+  status: "ok" | "unreachable" | "misconfigured";
+  /** Bucket and endpoint, or directory: never a credential. */
+  location: string;
+  latency_ms: number | null;
+  error: string | null;
+};
+
+export type StorageHealth = { active: StorageBackend; backends: BackendHealth[] };
 
 // ── Tones and labels ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Visual tone, mapped to colours by the components. */
-export type Tone = "ok" | "warn" | "bad" | "off" | "replay" | "pending";
+export type Tone = "ok" | "warn" | "bad" | "off" | "pending";
 
 export const OVERALL_TONE: Record<HealthReport["status"], Tone> = { ok: "ok", degraded: "warn", down: "bad", unknown: "off" };
 
@@ -120,26 +205,12 @@ export function shortModel(model: string): string {
   return model.slice(model.lastIndexOf("/") + 1);
 }
 
-export type ModelBadge = { text: string; tone: Tone; title: string };
+// The tokens after a model's family name: its size, its quantization, its channel ("26b", "a4b", "qat", "latest").
+const MODEL_DETAIL = /^(\d+(\.\d+)?[bmk]|a\d+b|e\d+b|qat|latest|instruct|it|chat|gguf|mlx|fp\d+|q\d\w*|\d{4})$/i;
 
-/** The header badge: which model answers right now. `failed`: the last call to /api/health/llm failed. */
-export function modelBadge(llm: LlmHealth | undefined, failed: boolean, locale: Locale): ModelBadge {
-  const b = DICTIONARIES[locale].badge;
-  if (failed) return { text: b.text(b.apiDown), tone: "bad", title: b.apiDownTitle };
-  if (!llm) return { text: b.text("…"), tone: "pending", title: b.pendingTitle };
-  const name = b.providers[llm.active];
-  if (llm.active === "replay") {
-    return { text: b.text(`${name} · ${b.recordings(llm.replay.recordings)}`), tone: "replay", title: b.replayTitle };
-  }
-  const provider = llm.providers.find((p) => p.provider === llm.active);
-  if (!provider) return { text: b.text(name), tone: "off", title: b.unknownTitle };
-  if (provider.status === "ok") {
-    const latency = provider.latency_ms === null ? "" : ` (${formatLatency(provider.latency_ms, locale)})`;
-    return { text: b.text(`${name} · ${shortModel(provider.model)}`), tone: "ok", title: b.responds(provider.model + latency) };
-  }
-  return {
-    text: b.text(`${name} · ${b.problems[provider.status]}`),
-    tone: "bad",
-    title: [provider.model, provider.detail].filter(Boolean).join(" · "),
-  };
+/** `google/gemma-4-26b-a4b-qat` → `gemma-4`, `mistral-small-latest` → `mistral-small`: the « René » chip's short name. */
+export function modelFamily(model: string): string {
+  const tokens = shortModel(model).split(":")[0].split("-");
+  const end = tokens.findIndex((token, i) => i > 0 && MODEL_DETAIL.test(token));
+  return (end === -1 ? tokens : tokens.slice(0, end)).join("-");
 }

@@ -1,0 +1,128 @@
+{
+ "kind": "critic",
+ "provider": "mistral",
+ "model": "mistral-medium-2604",
+ "prompt": "invest_critic v2",
+ "date": "2026-12-08T18:31:10+00:00",
+ "repeat": null,
+ "limit": 2,
+ "embedder": null,
+ "critic": null,
+ "revision": "886b45c+dirty",
+ "wall_s": 6.3,
+ "summary": {
+  "cases": 2,
+  "failed": [],
+  "detection_rate": null,
+  "flagged_rate": null,
+  "false_ko_rate": 0.0,
+  "missed": [],
+  "false_ko": []
+ },
+ "items": [
+  {
+   "id": "BL-01",
+   "expect_ko": [],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ok",
+    "valuable": "fragile",
+    "estimable": "ok",
+    "small": "ok",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story ne dépend d'aucune autre story ou fonctionnalité non existante dans Cadenza (l'export CSV des tâches est déjà mentionné comme existant dans les fonctionnalités actuelles, mais ici il s'agit d'une liste de tâches, ce qui est distinct).",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit un besoin fonctionnel (exporter en CSV) sans imposer de solution technique ou de détails d'implémentation.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "fragile",
+     "reason": "Le bénéfice ('retravailler dans un tableur') est concret mais vague, et aucun besoin client n'est cité pour justifier cette valeur.",
+     "fix": "Ajouter un besoin client explicite dans la story ou dans les besoins cités, par exemple : 'Les chefs de projet ont besoin d'exporter les tâches pour les analyser hors de Cadenza.'"
+    },
+    {
+     "key": "estimable",
+     "level": "ok",
+     "reason": "Le périmètre est clair : export CSV d'une liste de tâches avec des champs précis, et gestion des filtres. Rien n'est hors scope ou ambigu.",
+     "fix": null
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story couvre une seule capacité (export CSV d'une liste de tâches) avec des critères d'acceptation précis et limités.",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Tous les critères d'acceptation décrivent des résultats observables (fichier CSV téléchargé, contenu vérifiable, respect des filtres).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 3.27
+  },
+  {
+   "id": "BL-02",
+   "expect_ko": [],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ok",
+    "valuable": "fragile",
+    "estimable": "ok",
+    "small": "ok",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story s'appuie sur une fonctionnalité existante (vue Gantt) et ne dépend d'aucune autre story ou chantier non livré.",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit un besoin utilisateur (exporter en PNG) sans imposer de solution technique figée.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "fragile",
+     "reason": "Le bénéfice ('insérer dans un point d'avancement client') est concret, mais aucun besoin client n'est cité pour le justifier.",
+     "fix": "Ajouter un besoin client explicite, par exemple : 'Les chefs de projet ont besoin de partager visuellement l'avancement avec leurs clients.'"
+    },
+    {
+     "key": "estimable",
+     "level": "ok",
+     "reason": "Le périmètre est clair (export PNG de la vue Gantt affichée, respect du zoom et des couleurs) et les critères d'acceptation sont précis.",
+     "fix": null
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story couvre une seule capacité (export en PNG) avec des critères limités et précis.",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Tous les critères d'acceptation décrivent des résultats observables (téléchargement d'une image PNG, respect du zoom et des couleurs).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 2.75
+  }
+ ]
+}

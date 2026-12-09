@@ -1,0 +1,817 @@
+{
+ "kind": "draft",
+ "provider": "local",
+ "model": "google/gemma-4-26b-a4b-qat",
+ "prompt": "draft_story v2",
+ "date": "2026-12-08T17:33:03+00:00",
+ "repeat": null,
+ "embedder": null,
+ "critic": true,
+ "summary": {
+  "cases": 8,
+  "samples": 0,
+  "failed": [],
+  "persona_rate": 0.875,
+  "cited_within_shown_rate": 1.0,
+  "key_recall": 0.896,
+  "problem_rate": 1.0,
+  "criteria_rate": 1.0,
+  "name_hit_cases": [],
+  "invented_figure_cases": [
+   "eu-hosting",
+   "time-spent"
+  ],
+  "first_critique_pass_rate": 0.375,
+  "calls": 16,
+  "calls_per_case": 2.0,
+  "seconds": 121.4,
+  "seconds_per_case": 15.2
+ },
+ "items": [
+  {
+   "id": "gantt-pdf",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "sophie",
+   "gold_personas": [
+    "sophie"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0195#0",
+    "FB-0176#1",
+    "FB-0187#0",
+    "FB-0227#0",
+    "FB-0156#0",
+    "FB-0112#0",
+    "FB-0270#0",
+    "FB-0252#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 3,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 23.97,
+   "story": {
+    "title": "Exporter le diagramme de Gantt en format PDF",
+    "persona_id": "sophie",
+    "as_a": "cheffe de projet",
+    "i_want": "exporter l'intégralité de la vue Gantt au format PDF avec une gestion de la pagination",
+    "so_that": "je puisse transmettre un planning complet et lisible à l'extérieur",
+    "acceptance_criteria": [
+     {
+      "given": "je suis sur la vue Gantt d'un projet",
+      "when": "je lance l'export PDF",
+      "then": "un fichier PDF contenant l'intégralité de la frise est généré"
+     },
+     {
+      "given": "le diagramme de Gantt est long",
+      "when": "le document PDF est généré",
+      "then": "le contenu est réparti sur plusieurs pages de manière lisible"
+     },
+     {
+      "given": "le diagramme contient des jalons",
+      "when": "je consulte le PDF exporté",
+      "then": "les jalons sont clairement visibles et lisibles sur les pages"
+     }
+    ],
+    "out_of_scope": [
+     "exportation de la vue Gantt en format image PNG",
+     "exportation des détails des tâches (descriptions, commentaires) via l'export PDF"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "Quel est le format de pagination optimal pour garantir la lisibilité des jalons (par semaine, par mois ou par nombre de tâches) ?"
+    ],
+    "evidence_ids": [
+     "195",
+     "176",
+     "187",
+     "227",
+     "156",
+     "112",
+     "270",
+     "252"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 195,
+      "position": 0
+     },
+     {
+      "feedback_id": 176,
+      "position": 1
+     },
+     {
+      "feedback_id": 187,
+      "position": 0
+     },
+     {
+      "feedback_id": 227,
+      "position": 0
+     },
+     {
+      "feedback_id": 156,
+      "position": 0
+     },
+     {
+      "feedback_id": 112,
+      "position": 0
+     },
+     {
+      "feedback_id": 270,
+      "position": 0
+     },
+     {
+      "feedback_id": 252,
+      "position": 0
+     }
+    ],
+    "problem": "Les utilisateurs ne peuvent pas obtenir une vue complète de leur diagramme de Gantt lors d'un export image ou PDF.",
+    "module": "gantt"
+   }
+  },
+  {
+   "id": "eu-hosting",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "noemie",
+   "gold_personas": [
+    "marc",
+    "noemie"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0217#0",
+    "FB-0248#0",
+    "FB-0075#0",
+    "FB-0109#0",
+    "FB-0008#0",
+    "FB-0145#0",
+    "FB-0179#0",
+    "FB-0034#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 2,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [
+    "2"
+   ],
+   "first_critique_passed": false,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 15.47,
+   "story": {
+    "title": "Garantir l'hébergement des données dans l'Union européenne",
+    "persona_id": "noemie",
+    "as_a": "responsable conformité et risques",
+    "i_want": "obtenir un engagement contractuel garantissant que l'hébergement des données et des sauvegardes s'effectue exclusivement au sein de l'Union européenne",
+    "so_that": "je puisse répondre aux exigences de conformité et de localisation des données",
+    "acceptance_criteria": [
+     {
+      "given": "un client demande une garantie de localisation des données",
+      "when": "un avenant ou une clause est ajouté aux conditions contractuelles",
+      "then": "l'engagement stipule que l'hébergement des données et des sauvegardes est exclusivement situé dans l'Union européenne"
+     },
+     {
+      "given": "le contrat est mis à jour",
+      "when": "l'audit de conformité est réalisé",
+      "then": "la garantie de localisation des données et des copies de sauvegarde dans l'UE est explicitement mentionnée noir sur blanc"
+     }
+    ],
+    "out_of_scope": [
+     "Gestion technique de la migration des serveurs vers l'UE",
+     "Audit technique des centres de données"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "L'engagement doit-il être intégré directement dans les CGU ou via un avenant spécifique pour chaque client ?",
+     "Doit-on fournir un document de certification tiers (ex: SOC2, ISO) en complément de l'engagement contractuel ?"
+    ],
+    "evidence_ids": [
+     "217",
+     "248",
+     "75",
+     "109",
+     "8",
+     "145",
+     "179",
+     "34"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 217,
+      "position": 0
+     },
+     {
+      "feedback_id": 248,
+      "position": 0
+     },
+     {
+      "feedback_id": 75,
+      "position": 0
+     },
+     {
+      "feedback_id": 109,
+      "position": 0
+     },
+     {
+      "feedback_id": 8,
+      "position": 0
+     },
+     {
+      "feedback_id": 145,
+      "position": 0
+     },
+     {
+      "feedback_id": 179,
+      "position": 0
+     },
+     {
+      "feedback_id": 34,
+      "position": 0
+     }
+    ],
+    "problem": "Les entreprises ne peuvent pas répondre à leurs exigences de conformité sans un engagement écrit sur la localisation des données dans l'UE.",
+    "module": "admin"
+   }
+  },
+  {
+   "id": "saml-sso",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "marc",
+   "gold_personas": [
+    "marc"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0073#0",
+    "FB-0180#0",
+    "FB-0100#0",
+    "FB-0128#0",
+    "FB-0060#0",
+    "FB-0004#0",
+    "FB-0030#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 2,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": false,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 15.11,
+   "story": {
+    "title": "Implémenter l'authentification unique via SAML",
+    "persona_id": "marc",
+    "as_a": "responsable des systèmes d'information d'un grand groupe",
+    "i_want": "me connecter à Cadenza via le protocole SAML",
+    "so_that": "je puisse utiliser un système de gestion d'identité centralisé pour contrôler les accès",
+    "acceptance_criteria": [
+     {
+      "given": "un administrateur configure le SSO SAML dans un espace de travail",
+      "when": "un utilisateur tente de se connecter à Cadenza",
+      "then": "il est redirigé vers l'identité provider (IdP) pour s'authentifier"
+     },
+     {
+      "given": "l'authentification SAML est activée",
+      "when": "un utilisateur quitte l'entreprise et son compte est désactivé dans l'annuaire",
+      "then": "il ne peut plus accéder à son espace de travail Cadenza"
+     }
+    ],
+    "out_of_scope": [
+     "Provisionnement automatique des utilisateurs via SCIM"
+    ],
+    "dependencies": [
+     "Authentification et sécurité : SSO SAML et SCIM"
+    ],
+    "open_questions": [
+     "Quels sont les Identity Providers (IdP) prioritaires à supporter en plus d'Azure AD ?",
+     "L'activation du SSO SAML doit-elle être une option par espace de travail ?"
+    ],
+    "evidence_ids": [
+     "73",
+     "180",
+     "100",
+     "128",
+     "60",
+     "4",
+     "30"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 73,
+      "position": 0
+     },
+     {
+      "feedback_id": 180,
+      "position": 0
+     },
+     {
+      "feedback_id": 100,
+      "position": 0
+     },
+     {
+      "feedback_id": 128,
+      "position": 0
+     },
+     {
+      "feedback_id": 60,
+      "position": 0
+     },
+     {
+      "feedback_id": 4,
+      "position": 0
+     },
+     {
+      "feedback_id": 30,
+      "position": 0
+     }
+    ],
+    "problem": "Les entreprises ne peuvent pas intégrer Cadenza à leur système de gestion d'identité centralisé.",
+    "module": "auth"
+   }
+  },
+  {
+   "id": "api-quota",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "adrien",
+   "gold_personas": [
+    "adrien"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0350#0",
+    "FB-0329#0",
+    "FB-0368#0",
+    "FB-0433#0",
+    "FB-0382#0",
+    "FB-0382#1"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 0.5,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 2,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": false,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 13.95,
+   "story": {
+    "title": "Augmenter le quota journalier de l'API",
+    "persona_id": "adrien",
+    "as_a": "engineering manager dans une scale-up SaaS",
+    "i_want": "disposer d'un quota journalier de requêtes API plus élevé pour l'offre Business",
+    "so_that": "mes intégrations ne s'interrompent pas en plein milieu de journée et mes tableaux de pilotage restent alimentés",
+    "acceptance_criteria": [
+     {
+      "given": "un espace de travail avec l'offre Business",
+      "when": "le nombre de requêtes API dépasse le quota actuel",
+      "then": "l'API ne refuse plus les appels tant que le nouveau plafond journalier n'est pas atteint"
+     },
+     {
+      "given": "un utilisateur de l'offre Business",
+      "when": "il utilise l'API",
+      "then": "il bénéficie d'une limite de requêtes plus confortable que celle de l'offre standard"
+     }
+    ],
+    "out_of_scope": [
+     "possibilité d'ajustement personnalisé du quota",
+     "facturation par tranche de requêtes en cas de dépassement"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "Quel est le nouveau plafond journalier cible pour l'offre Business ?"
+    ],
+    "evidence_ids": [
+     "350",
+     "329",
+     "368",
+     "433",
+     "382"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 350,
+      "position": 0
+     },
+     {
+      "feedback_id": 329,
+      "position": 0
+     },
+     {
+      "feedback_id": 368,
+      "position": 0
+     },
+     {
+      "feedback_id": 433,
+      "position": 0
+     },
+     {
+      "feedback_id": 382,
+      "position": 0
+     },
+     {
+      "feedback_id": 382,
+      "position": 1
+     }
+    ],
+    "problem": "Les utilisateurs subissent des interruptions de service lorsque le quota journalier de l'API est épuisé.",
+    "module": "api"
+   }
+  },
+  {
+   "id": "time-spent",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "sophie",
+   "gold_personas": [
+    "sophie"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0214#0",
+    "FB-0136#0",
+    "FB-0002#0",
+    "FB-0044#0",
+    "FB-0258#0",
+    "FB-0102#0",
+    "FB-0016#0",
+    "FB-0088#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 2,
+   "expected_problem": 2,
+   "problem_ok": true,
+   "criteria": 4,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [
+    "1.5"
+   ],
+   "first_critique_passed": false,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 15.93,
+   "story": {
+    "title": "Déclarer le temps passé sur une tâche",
+    "persona_id": "sophie",
+    "as_a": "collaborateur",
+    "i_want": "noter le temps passé sur une tâche",
+    "so_that": "je puisse éviter la double saisie et centraliser le suivi du temps",
+    "acceptance_criteria": [
+     {
+      "given": "je suis sur la vue d'une tâche",
+      "when": "je saisis une durée ou un temps passé",
+      "then": "le temps est enregistré et cumulé pour cette tâche"
+     },
+     {
+      "given": "je souhaite déclarer mon temps",
+      "when": "je saisis mon temps pendant que je travaille ou au moment où je ferme la tâche",
+      "then": "la déclaration est prise en compte"
+     },
+     {
+      "given": "une tâche possède plusieurs déclarations de temps",
+      "when": "je consulte la tâche",
+      "then": "le cumul du temps passé est affiché"
+     },
+     {
+      "given": "je suis un utilisateur sans droits d'édition",
+      "when": "je consulte une tâche",
+      "then": "je peux voir le temps passé mais pas le modifier"
+     }
+    ],
+    "out_of_scope": [
+     "suivi du temps par projet ou par séquence",
+     "exportation du temps passé en CSV"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "Doit-on permettre la saisie de temps en format décimal (ex: 1.5h) ou uniquement en HH:MM ?",
+     "Le temps doit-il être lié à une activité spécifique ou simplement à la tâche ?"
+    ],
+    "evidence_ids": [
+     "214",
+     "136",
+     "2",
+     "44",
+     "258",
+     "102",
+     "16",
+     "88"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 214,
+      "position": 0
+     },
+     {
+      "feedback_id": 136,
+      "position": 0
+     },
+     {
+      "feedback_id": 2,
+      "position": 0
+     },
+     {
+      "feedback_id": 44,
+      "position": 0
+     },
+     {
+      "feedback_id": 258,
+      "position": 0
+     },
+     {
+      "feedback_id": 102,
+      "position": 0
+     },
+     {
+      "feedback_id": 16,
+      "position": 0
+     },
+     {
+      "feedback_id": 88,
+      "position": 0
+     }
+    ],
+    "problem": "Le suivi du temps passé nécessite une double saisie fastidieuse.",
+    "module": "tasks"
+   }
+  },
+  {
+   "id": "slack-duplicates",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "adrien",
+   "gold_personas": [
+    "adrien"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0081#0",
+    "FB-0255#0",
+    "FB-0046#0",
+    "FB-0124#0",
+    "FB-0169#0",
+    "FB-0029#0",
+    "FB-0010#0",
+    "FB-0229#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 2,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 12.57,
+   "story": {
+    "title": "Supprimer les doublons de notifications Slack",
+    "persona_id": "adrien",
+    "as_a": "engineering manager",
+    "i_want": "recevoir un seul message Slack lors de la création ou de la modification d'une tâche",
+    "so_that": "les canaux de communication ne soient pas encombrés par des messages identiques",
+    "acceptance_criteria": [
+     {
+      "given": "une tâche est créée dans Cadenza",
+      "when": "l'intégration Slack est active",
+      "then": "un seul message de notification est envoyé sur le canal Slack configuré"
+     },
+     {
+      "given": "une tâche existante est modifiée dans Cadenza",
+      "when": "l'intégration Slack est active",
+      "then": "un seul message de notification est envoyé sur le canal Slack configuré (soit un nouveau message, soit la mise à jour du message précédent)"
+     }
+    ],
+    "out_of_scope": [],
+    "dependencies": [],
+    "open_questions": [],
+    "evidence_ids": [
+     "81",
+     "255",
+     "46",
+     "124",
+     "169",
+     "29",
+     "10",
+     "229"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 81,
+      "position": 0
+     },
+     {
+      "feedback_id": 255,
+      "position": 0
+     },
+     {
+      "feedback_id": 46,
+      "position": 0
+     },
+     {
+      "feedback_id": 124,
+      "position": 0
+     },
+     {
+      "feedback_id": 169,
+      "position": 0
+     },
+     {
+      "feedback_id": 29,
+      "position": 0
+     },
+     {
+      "feedback_id": 10,
+      "position": 0
+     },
+     {
+      "feedback_id": 229,
+      "position": 0
+     }
+    ],
+    "problem": "Les canaux de communication Slack sont encombrés par des messages de notification identiques lors de la création et de la modification d'une tâche.",
+    "module": "integrations"
+   }
+  },
+  {
+   "id": "chronometer",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "sophie",
+   "gold_personas": [
+    "sophie"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0044#1",
+    "FB-0200#0",
+    "FB-0088#1"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": null,
+   "expected_problem": null,
+   "problem_ok": true,
+   "criteria": 2,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": false,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 11.45,
+   "story": {
+    "title": "Intégrer un chronomètre de suivi du temps",
+    "persona_id": "sophie",
+    "as_a": "cheffe de projet",
+    "i_want": "lancer un chronomètre directement depuis une tâche",
+    "so_that": "je puisse suivre le temps passé sur une activité en temps réel",
+    "acceptance_criteria": [
+     {
+      "given": "une tâche ouverte",
+      "when": "je clique sur le bouton démarrer",
+      "then": "un chronomètre s'affiche et décompte le temps passé en temps réel"
+     },
+     {
+      "given": "un chronomètre est en cours",
+      "when": "je clique sur le bouton arrêter",
+      "then": "le chronomètre s'arrête et le temps total est enregistré dans la tâche"
+     }
+    ],
+    "out_of_scope": [],
+    "dependencies": [],
+    "open_questions": [
+     "Le temps total doit-il être affiché dans la vue Liste ou uniquement dans la vue détaillée de la tâche ?",
+     "Doit-on prévoir une option pour modifier manuellement le temps passé si l'utilisateur oublie de lancer le chrono ?"
+    ],
+    "evidence_ids": [
+     "44",
+     "200",
+     "88"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 44,
+      "position": 1
+     },
+     {
+      "feedback_id": 200,
+      "position": 0
+     },
+     {
+      "feedback_id": 88,
+      "position": 1
+     }
+    ],
+    "problem": null,
+    "module": "tasks"
+   }
+  },
+  {
+   "id": "subcontractors",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "noemie",
+   "gold_personas": [
+    "marc"
+   ],
+   "persona_ok": false,
+   "cited": [
+    "FB-0179#1",
+    "FB-0145#1",
+    "FB-0034#1"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 0.667,
+   "problem": null,
+   "expected_problem": null,
+   "problem_ok": true,
+   "criteria": 2,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 12.98,
+   "story": {
+    "title": "Extraire la liste des sous-traitants et leur pays d'établissement",
+    "persona_id": "noemie",
+    "as_a": "responsable conformité et risques",
+    "i_want": "obtenir la liste des sous-traitants incluant leur pays d'établissement",
+    "so_that": "je puisse compléter mon registre au titre de DORA",
+    "acceptance_criteria": [
+     {
+      "given": "je suis dans le module Administration et facturation",
+      "when": "je demande l'extraction de la liste des sous-traitants",
+      "then": "un fichier contenant la liste des sous-traitants et leur pays d'établissement est généré"
+     },
+     {
+      "given": "la liste des sous-traitants est générée",
+      "when": "je consulte le document",
+      "then": "le pays d'établissement est mentionné pour chaque entité intervenant dans le traitement des données"
+     }
+    ],
+    "out_of_scope": [
+     "notification lors de l'ajout d'un nouveau sous-traitant"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "Quel format de fichier est attendu pour cette extraction (CSV, PDF, etc.) ?"
+    ],
+    "evidence_ids": [
+     "179",
+     "145",
+     "34"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 179,
+      "position": 1
+     },
+     {
+      "feedback_id": 145,
+      "position": 1
+     },
+     {
+      "feedback_id": 34,
+      "position": 1
+     }
+    ],
+    "problem": null,
+    "module": "admin"
+   }
+  }
+ ]
+}

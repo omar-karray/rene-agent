@@ -1,0 +1,254 @@
+---
+// Hero screenshot: the Kanban board of an agency project (persona Sophie), with the detail of one task open on top
+// (sub-tasks, a comment with a mention) and a notification toast; the two overlays drift at their own rate.
+import Avatar from './Avatar.astro';
+import Card from './Card.astro';
+import Mark from './Mark.astro';
+import Shot from './Shot.astro';
+import { stack } from './geometry';
+
+interface Props {
+	label: string;
+}
+const { label } = Astro.props;
+
+type Tone = 0 | 1 | 2 | 'c';
+interface CardData {
+	label: string;
+	lines: string[];
+	initials: string;
+	tone: Tone;
+	due?: string;
+	sub?: string;
+	state?: 'active' | 'done';
+}
+const columns: { name: string; count: string; cards: CardData[] }[] = [
+	{
+		name: 'À faire',
+		count: '3',
+		cards: [
+			{ label: 'Contenu', lines: ['Rédiger les textes de la', 'page Offres'], initials: 'CL', tone: 1, due: '16 déc.' },
+			{ label: 'Client', lines: ['Préparer le point client', 'du jeudi'], initials: 'SM', tone: 'c', due: '11 déc.' },
+			{ label: 'Contenu', lines: ['Choisir les photos d’équipe'], initials: 'TB', tone: 2 },
+		],
+	},
+	{
+		name: 'En cours',
+		count: '3/4',
+		cards: [
+			{
+				label: 'Design',
+				lines: ['Maquettes de la page', 'd’accueil'],
+				initials: 'SM',
+				tone: 'c',
+				due: '12 déc.',
+				sub: '3/5',
+				state: 'active',
+			},
+			{ label: 'Dev', lines: ['Intégrer le formulaire', 'de contact'], initials: 'TB', tone: 2, due: '13 déc.' },
+			{ label: 'Client', lines: ['Rétroplanning de mise', 'en ligne'], initials: 'SM', tone: 'c', sub: '1/4' },
+		],
+	},
+	{
+		name: 'En revue',
+		count: '2',
+		cards: [
+			{ label: 'Design', lines: ['Charte typographique'], initials: 'CL', tone: 1, due: '10 déc.' },
+			{ label: 'Dev', lines: ['Version mobile du menu'], initials: 'MK', tone: 0 },
+		],
+	},
+	{
+		name: 'Terminé',
+		count: '8',
+		cards: [
+			{ label: 'Client', lines: ['Arborescence validée'], initials: 'SM', tone: 'c', state: 'done' },
+			{ label: 'Client', lines: ['Atelier de lancement'], initials: 'CL', tone: 1, state: 'done' },
+		],
+	},
+];
+const COL_X = 244;
+const COL_W = 226;
+const COL_GAP = 12;
+const projects = ['Refonte du site vitrine', 'Campagne de printemps', 'Rapport annuel', 'Identité visuelle'];
+const tabs = ['Tableau', 'Liste', 'Calendrier', 'Gantt', 'Sprints'];
+const subtasks: [string, boolean][] = [
+	['Grille et typographies', true],
+	['Version bureau', true],
+	['Version tablette', true],
+	['Version mobile', false],
+	['Relecture client', false],
+];
+---
+
+<Shot label={label} class="shot--hero">
+	<svg viewBox="0 0 1200 620" width="1200" height="620" aria-hidden="true">
+		<rect x="0.5" y="0.5" width="1199" height="619" rx="14" class="sv-win"></rect>
+		<!-- top bar -->
+		<path d="M0.5 48.5h1199" class="sv-line"></path>
+		<Mark x={20} y={13} size={22} />
+		<text x="52" y="29" font-size="14.5" class="sv-t sv-b">Cadenza</text>
+		<rect x="420" y="12" width="360" height="25" rx="6" class="sv-panel"></rect>
+		<circle cx="438" cy="24" r="5" class="sv-line-strong" stroke-width="1.6"></circle>
+		<path d="M442 28l4 4" class="sv-line-strong" stroke-width="1.6"></path>
+		<text x="454" y="28.5" font-size="12" class="sv-m">Rechercher dans les tâches et commentaires</text>
+		<rect x="752" y="17" width="18" height="15" rx="3" class="sv-panel-2"></rect>
+		<text x="761" y="28.5" font-size="10.5" text-anchor="middle" class="sv-m sv-mono">/</text>
+		<path d="M1131 20a7 7 0 0 1 14 0v6l2 4h-18l2-4z" class="sv-line-strong" stroke-width="1.5"></path>
+		<circle cx="1146" cy="18" r="3.5" class="sv-c"></circle>
+		<Avatar x={1172} y={24} r={12} initials="SM" tone="c" />
+
+		<!-- sidebar -->
+		<path d="M1 49h223v558a12 12 0 0 1 -12 12h-199a12 12 0 0 1 -12 -12z" class="sv-side"></path>
+		<path d="M224.5 49v570" class="sv-line"></path>
+		<text x="22" y="82" font-size="13" class="sv-m">Mes tâches</text>
+		<text x="204" y="82" font-size="11" text-anchor="end" class="sv-m sv-mono">12</text>
+		<text x="22" y="110" font-size="13" class="sv-m">Notifications</text>
+		<rect x="186" y="98" width="20" height="16" rx="4" class="sv-c-deep"></rect>
+		<text x="196" y="110" font-size="10.5" text-anchor="middle" class="sv-c-text sv-mono">3</text>
+		<text x="22" y="152" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">PROJETS</text>
+		{
+			projects.map((name, i) => (
+				<g>
+					{i === 0 && <rect x="10" y={164 + i * 32} width="204" height="30" rx="6" class="sv-panel" />}
+					<rect
+						x="22"
+						y={175 + i * 32}
+						width="8"
+						height="8"
+						rx="2"
+						class={i === 0 ? 'sv-c' : 'sv-bar-2'}
+					/>
+					<text x="40" y={183.5 + i * 32} font-size="13" class={i === 0 ? 'sv-t sv-sb' : 'sv-m'}>
+						{name}
+					</text>
+				</g>
+			))
+		}
+		<text x="22" y="330" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">ÉQUIPE</text>
+		<Avatar x={32} y={356} initials="SM" tone="c" />
+		<Avatar x={52} y={356} initials="TB" tone={2} />
+		<Avatar x={72} y={356} initials="CL" tone={1} />
+		<Avatar x={92} y={356} initials="MK" />
+
+		<!-- project header -->
+		<text x="244" y="80" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">PROJET · WEB</text>
+		<text x="244" y="108" font-size="22" letter-spacing="-0.4" class="sv-t sv-b">Refonte du site vitrine</text>
+		<rect x="968" y="84" width="88" height="30" rx="7" class="sv-line-strong"></rect>
+		<path d="M984 94h14M986.5 99h9M989 104h4" class="sv-line-strong" style="stroke: #8f96a0" stroke-width="1.5"></path>
+		<text x="1004" y="103.5" font-size="12.5" class="sv-m">Filtrer</text>
+		<rect x="1066" y="84" width="114" height="30" rx="7" class="sv-c"></rect>
+		<text x="1123" y="103.5" font-size="12.5" text-anchor="middle" class="sv-ink sv-b" style="font-family: var(--sans)"
+			>Nouvelle tâche</text
+		>
+		{
+			tabs.map((tab, i) => (
+				<text x={244 + i * 92} y="150" font-size="13" class={i === 0 ? 'sv-t sv-sb' : 'sv-m'}>
+					{tab}
+				</text>
+			))
+		}
+		<path d="M224.5 163.5h975" class="sv-line"></path>
+		<rect x="244" y="162" width="56" height="2.5" rx="1" class="sv-c"></rect>
+
+		<!-- board -->
+		{
+			columns.map((column, c) => {
+				const x = COL_X + c * (COL_W + COL_GAP);
+				const ys = stack(214, column.cards.map((card) => card.lines.length));
+				return (
+					<g>
+						<text x={x + 2} y="198" font-size="13" class="sv-t sv-sb">
+							{column.name}
+						</text>
+						<text
+							x={x + COL_W - 2}
+							y="198"
+							font-size="11.5"
+							text-anchor="end"
+							class={column.count.includes('/') ? 'sv-c-text sv-mono' : 'sv-m sv-mono'}
+						>
+							{column.count}
+						</text>
+						{column.cards.map((card, i) => (
+							<Card x={x} y={ys[i]} w={COL_W} {...card} />
+						))}
+					</g>
+				);
+			})
+		}
+	</svg>
+
+	<!-- the task detail, open on the active card -->
+	<div class="layer" data-depth="2" style="left: 63.5%; top: 30%; width: 35%;">
+		<svg viewBox="0 0 420 456" width="420" height="456" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="419" height="455" rx="12" class="sv-win" style="stroke: #2f353e"></rect>
+			<text x="22" y="34" font-size="11.5" class="sv-m sv-mono">WEB-24</text>
+			<rect x="78" y="21" width="66" height="19" rx="4" class="sv-c-deep"></rect>
+			<text x="111" y="34.5" font-size="11" text-anchor="middle" class="sv-c-text">En cours</text>
+			<path d="M392 22l10 10M402 22l-10 10" class="sv-line-strong" style="stroke: #5f6670" stroke-width="1.5"></path>
+			<text x="22" y="70" font-size="18" letter-spacing="-0.2" class="sv-t sv-b">Maquettes de la page d’accueil</text>
+
+			<text x="22" y="104" font-size="11" class="sv-m">Responsables</text>
+			<Avatar x={32} y={124} r={10} initials="SM" tone="c" />
+			<Avatar x={50} y={124} r={10} initials="TB" tone={2} />
+			<text x="150" y="104" font-size="11" class="sv-m">Échéance</text>
+			<text x="150" y="128.5" font-size="12.5" class="sv-t sv-mono">12 déc.</text>
+			<text x="262" y="104" font-size="11" class="sv-m">Étiquette</text>
+			<rect x="262" y="114" width="52" height="19" rx="4" class="sv-panel-2"></rect>
+			<text x="270" y="127.5" font-size="11" class="sv-m">Design</text>
+
+			<path d="M22 154.5h376" class="sv-line"></path>
+			<text x="22" y="180" font-size="12.5" class="sv-t sv-sb">Sous-tâches</text>
+			<text x="398" y="180" font-size="11.5" text-anchor="end" class="sv-c-text sv-mono">3/5</text>
+			<rect x="22" y="190" width="376" height="4" rx="2" class="sv-bar"></rect>
+			<rect x="22" y="190" width="225.6" height="4" rx="2" class="sv-c"></rect>
+			{
+				subtasks.map(([text, done], i) => (
+					<g>
+						<rect
+							x="22.5"
+							y={208.5 + i * 25}
+							width="13"
+							height="13"
+							rx="3.5"
+							class={done ? 'sv-c' : 'sv-line-strong'}
+						/>
+						{done && (
+							<path
+								d={`M25.5 ${215 + i * 25}l3 3 5-5.5`}
+								stroke="#03181d"
+								stroke-width="1.8"
+								fill="none"
+							/>
+						)}
+						<text x="46" y={219.5 + i * 25} font-size="12.5" class={done ? 'sv-m' : 'sv-t'}>
+							{text}
+						</text>
+					</g>
+				))
+			}
+
+			<path d="M22 342.5h376" class="sv-line"></path>
+			<Avatar x={34} y={370} r={12} initials="TB" tone={2} />
+			<text x="54" y="368" font-size="12.5" class="sv-t sv-sb">Théo</text>
+			<text x="92" y="368" font-size="11" class="sv-m sv-mono">il y a 2 h</text>
+			<text x="54" y="388" font-size="12.5" class="sv-t">
+				<tspan class="sv-c-text sv-sb">@Sophie</tspan> la v2 est en ligne. Tu valides la
+			</text>
+			<text x="54" y="406" font-size="12.5" class="sv-t">version mobile avant jeudi ?</text>
+			<rect x="22" y="420" width="376" height="24" rx="6" class="sv-panel"></rect>
+			<text x="32" y="436" font-size="11.5" class="sv-m">Répondre… @ pour mentionner</text>
+		</svg>
+	</div>
+
+	<!-- notification toast -->
+	<div class="layer" data-depth="1" style="left: 2.5%; top: 74%; width: 27%;">
+		<svg viewBox="0 0 320 76" width="320" height="76" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="319" height="75" rx="11" class="sv-panel" stroke="#2f353e"></rect>
+			<Avatar x={34} y={38} r={14} initials="TB" tone={2} />
+			<circle cx="45" cy="27" r="4.5" class="sv-c" stroke="#15181d" stroke-width="2"></circle>
+			<text x="60" y="33" font-size="13" class="sv-t sv-sb">Théo vous a mentionnée</text>
+			<text x="60" y="53" font-size="11.5" class="sv-m sv-mono">WEB-24 · Maquettes de la page…</text>
+		</svg>
+	</div>
+</Shot>

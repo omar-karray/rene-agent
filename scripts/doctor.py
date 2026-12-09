@@ -26,8 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MIN_MEMORY_GB = 12  # Plane + our stack; 16 GB recommended
 URLS = [  # (label, Host header, path): everything goes through Traefik on 127.0.0.1:80
-    ("PO Copilot UI", "copilot.localhost", "/"),
-    ("PO Copilot API", "copilot.localhost", "/api/health/live"),
+    ("René UI", "copilot.localhost", "/"),
+    ("René API", "copilot.localhost", "/api/health/live"),
     ("Dev console", "copilot.localhost", "/console"),
     ("Mailpit", "mail.localhost", "/"),
     ("Plane", "plane.localhost", "/"),
@@ -36,7 +36,20 @@ URLS = [  # (label, Host header, path): everything goes through Traefik on 127.0
     ("Traefik dashboard", "traefik.localhost", "/dashboard/"),
 ]
 # Keys a human may leave empty for now (filled when the matching task lands), and keys `make bootstrap` fills.
-HUMAN_KEYS = {"LMSTUDIO_MODEL", "MISTRAL_API_KEY", "MISTRAL_MODEL", "DEMO_NOW"}
+HUMAN_KEYS = {
+    "LOCAL_LLM_MODEL",
+    "LMSTUDIO_MODEL",
+    "MISTRAL_API_KEY",
+    "MISTRAL_MODEL",
+    "MISTRAL_MODELS",
+    "MISTRAL_LAB_MODELS",
+    "DEMO_NOW",
+}
+# Keys whose empty value means a default (ADR-078): the embeddings use the self-hosted LLM's server and key.
+DEFAULTED_KEYS = {"EMBEDDINGS_URL", "EMBEDDINGS_API_KEY"}
+# The `local` provider's keys were named after LM Studio (ADR-078): a new name left empty is set by its legacy
+# twin.
+NEW_PREFIX, LEGACY_PREFIX = "LOCAL_LLM_", "LMSTUDIO_"
 BOOTSTRAP_KEYS = {"PLANE_API_KEY", "PLANE_WEBHOOK_SECRET"}
 GREEN, RED, YELLOW, DIM, RESET = "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
 
@@ -200,6 +213,13 @@ def print_env(env: dict[str, str]) -> bool:
     for key, value in env.items():
         if value:
             print(f"  {mark(True)} {key:<24} {DIM}set ({len(value)} chars){RESET}")
+            continue
+        legacy = LEGACY_PREFIX + key.removeprefix(NEW_PREFIX)
+        if key.startswith(NEW_PREFIX) and env.get(legacy):
+            print(f"  {mark(True)} {key:<24} {DIM}empty: {legacy} sets it{RESET}")
+            continue
+        if key in DEFAULTED_KEYS:
+            print(f"  {mark(True)} {key:<24} {DIM}empty: the self-hosted LLM's (ADR-078){RESET}")
             continue
         state = None if key in HUMAN_KEYS else False
         ok &= state is None

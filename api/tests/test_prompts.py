@@ -29,6 +29,17 @@ def test_a_prompt_file_has_a_version_and_two_sections(tmp_path: Path) -> None:
     assert "human note" not in prompt.system + prompt.user  # comments are for humans, never sent
 
 
+def test_the_history_is_the_notes_after_the_header_one_entry_per_version(tmp_path: Path) -> None:
+    text = PROMPT.replace(
+        "<!-- v3: tightened the rubric (human note, never sent) -->",
+        "<!-- v1 (T4.1): first grid,\n     on two lines.\n     v2: anchors. -->\n<!-- v3: tightened. -->",
+    )
+    prompt = load_prompt("demo", write(tmp_path, text))
+
+    assert prompt.history == ("v1 (T4.1): first grid, on two lines.", "v2: anchors.", "v3: tightened.")
+    assert "anchors" not in prompt.system + prompt.user
+
+
 def test_rendering_is_single_pass_so_customer_text_is_never_expanded(tmp_path: Path) -> None:
     prompt = load_prompt("demo", write(tmp_path, PROMPT))
 
@@ -72,7 +83,11 @@ def test_a_malformed_prompt_file_is_refused(tmp_path: Path, text: str) -> None:
 
 
 def test_shipped_prompts_load() -> None:
-    assert load_prompt("extract_feedback").version
-    for name in ("match_backlog", "write_feature_request"):  # T4.4
+    assert load_prompt("read_feedback").version
+    for name in ("match_to_backlog", "write_requests"):  # T4.4
         prompt = load_prompt(name)
         assert prompt.version and "{besoin}" in prompt.user and "{" not in prompt.system
+    for name in ("invest_critic", "revise_story", "estimate_story"):  # T6.2, T6.3: the story is delimited
+        prompt = load_prompt(name)
+        assert prompt.version and "<story>\n{story}\n</story>" in prompt.user
+        assert "{story}" not in prompt.system  # model text from customer words: user part only (rule 11)

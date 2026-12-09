@@ -1,0 +1,69 @@
+# Golden · what happened (the activity feed, `get_activity`, ADR-064 and lane E2b). Before E2: « la dernière
+# priorisation » right in 0 of 10 answers (s22–s27).
+
+- id: g-act-last-prioritize
+  layer: news
+  skill: activity
+  why: "s23/q05, s25/q03, s26/q05, s27/q02, s31/q07 — RUN-746 refused by the check, « 55 demandes classées » only."
+  question: "Comment s'est terminée la dernière priorisation ?"
+  bind:
+    run: {run: {graph: prioritize}}
+  tools: [get_activity]
+  cite: [run]
+  requires: "the prioritize run's outcome line and the latest mode (lane E2b); runs citable (lane E2a)"
+
+- id: g-act-last-analysis
+  layer: news
+  skill: activity
+  why: "s22/q05, s24/q07 — Gemma answered with no tool; medium right; a reset placed after the run it preceded."
+  question: "L'analyse des retours est finie ? Qu'est-ce qu'elle a donné ?"
+  bind:
+    run: {run: {graph: analyze}}
+  tools: [get_activity]
+  cite: [run]
+
+- id: g-act-since-yesterday
+  layer: news
+  skill: activity
+  why: "s25/q02, s26/q03, s27/q01 — Gemma read « rien de nouveau depuis le dernier message » as « rien depuis hier »."
+  question: "Qu'est-ce qui s'est passé depuis hier ?"
+  tools: [get_activity]
+
+- id: g-act-week
+  layer: news
+  skill: activity
+  why: "s26/q04, s27/q03 — medium filtered the event types itself and dropped the analysis from the week."
+  question: "Quelles sont les nouveautés de la semaine ?"
+  tools: [get_activity]
+
+- id: g-act-14-days
+  layer: news
+  skill: activity
+  why: "s26/q01 — medium called get_themes for « quoi de neuf », Gemma used since « last_visit »."
+  question: "Quoi de neuf sur les 14 derniers jours ?"
+  tools: [get_activity]
+
+- id: g-act-run-follow
+  layer: news
+  skill: follow_up
+  follows: g-act-last-prioritize
+  why: "a follow-up on a run: its outcome, without naming it again."
+  question: "Et combien de bugs elle a mis de côté pour le tri ?"
+  bind:
+    run: {run: {graph: prioritize}}
+    bugs: {bugs: {}}
+  tools: [get_activity, get_bug_triage]
+  figures: [bugs.count]
+  requires: "the prioritize run's outcome line (lane E2b)"
+
+- id: g-act-point-du-jour
+  layer: news
+  skill: activity
+  fresh: true  # a skill started by command: a new thread, so the questions after it run outside the skill
+  why: "v2.3 — « Point du jour » started by `/point`: every figure comes from a tool (the drafts waiting: code's count)."
+  question: "/point"
+  bind:
+    s: {stories: {status: draft}}
+  tools: [get_activity]
+  figures: [s.count]
+  cite: [s]

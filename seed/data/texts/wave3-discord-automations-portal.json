@@ -1,0 +1,164 @@
+{
+  "FB-0338": {
+    "body": "Même besoin au fablab : les messages d'une tâche sont éparpillés dans le salon Discord. Un fil par tâche nous permettrait de retrouver toute l'histoire d'une réparation de machine au même endroit, au lieu de remonter le salon."
+  },
+  "FB-0339": {
+    "body": "le salon Discord se tait au bout de quelques jours, aucun message d'erreur. l'équipe a raté des retours importants sur les plans, bloquant"
+  },
+  "FB-0341": {
+    "body": "idée : pouvoir créer une tâche Cadenza direct depuis un message Discord. les retours de l'équipe créa tombent là-bas, ce serait top d'en faire une tâche sans changer d'outil"
+  },
+  "FB-0342": {
+    "subject": "Notifications Discord : reconnexion obligatoire",
+    "body": "Bonjour,\n\nNous suivons nos projets de post-production dans un salon Discord relié à Cadenza. Problème : régulièrement, plus rien n'y arrive, et la seule façon de faire revenir les notifications, c'est de déconnecter l'intégration Discord puis de la reconnecter. Ça repart, jusqu'à la prochaine fois.\n\nEntre-temps, l'équipe passe à côté de changements importants : un retour client sur un montage, une tâche repassée en cours, une remarque du réalisateur. On s'en rend compte trop tard, parfois juste avant une livraison.\n\nPouvez-vous regarder ça rapidement ? On ne peut pas surveiller l'intégration en permanence.\n\nAxel Mounier\nMotion designer, Studio Taffetas"
+  },
+  "FB-0343": {
+    "body": "dans Discord les mentions s'affichent en code illisible au lieu du prénom, on ne sait pas qui est concerné"
+  },
+  "FB-0346": {
+    "subject": "Discord : choisir les événements envoyés par salon",
+    "body": "Bonjour,\n\nCôté produit, l'intégration Discord nous rend service. On aimerait aller un cran plus loin sur le paramétrage.\n\nBesoin : pouvoir choisir, salon par salon, quels événements Cadenza y publie. Nos publics n'ont pas les mêmes attentes :\n- l'équipe pédagogique veut surtout les changements de statut, pour savoir quand un module de cours passe en relecture ou en production ;\n- les développeurs veulent les commentaires et les mentions, pour réagir vite pendant le sprint ;\n- le salon de coordination n'a besoin que des mentions.\n\nAujourd'hui, le réglage ne permet pas ce tri : c'est tout ou rien.\n\nProposition : une case à cocher par type d'événement (statut, commentaire, mention) dans les réglages de chaque salon. Ce serait suffisant pour nous, pas besoin de filtres complexes ni de règles conditionnelles. Chaque équipe recevrait ce qui la concerne, et chaque salon serait plus utile à son public.\n\nRien d'urgent, l'intégration fonctionne bien en l'état. Mais est-ce que c'est prévu ? On serait partants pour tester une première version.\n\nPaul Moisan\nProduct manager, Classyne"
+  },
+  "FB-0349": {
+    "subject": "Demandes reçues sur Discord à ressaisir dans Cadenza",
+    "body": "Bonjour,\n\nUne remarque de fond sur notre façon de travailler avec Discord, sans urgence.\n\nContexte : notre serveur Discord sert de point de contact avec les agriculteurs et les opérateurs qui utilisent nos drones de cartographie. C'est là qu'ils signalent ce qui ne va pas : une parcelle mal recalée, un capteur qui décroche, une suggestion sur le rendu des cartes. Notre équipe y échange aussi en interne, entre deux essais en vol.\n\nConstat : chacune de ces demandes doit être recopiée à la main dans Cadenza pour entrer dans notre suivi. Quelqu'un relit le message, ouvre le projet, crée la tâche, colle le texte, ajoute le lien vers la discussion. C'est fastidieux, et quand la personne chargée de ce tri est absente, des demandes restent sur Discord sans jamais rejoindre nos jalons de prototype ou de firmware.\n\nBesoin : un moyen de faire passer une demande de Discord vers Cadenza sans ressaisie, pour que tout ce qui concerne le produit vive au même endroit et reste traçable jusqu'à la version de firmware qui le corrige.\n\nEst-ce envisagé ? Nous serions volontaires pour tester.\n\nSabine Huet\nCheffe de projet hardware, Sillonaire"
+  },
+  "FB-0356": {
+    "body": "quand on clique sur le lien de la tâche dans Discord on tombe sur une page introuvable, les porteurs de projet sont perdus"
+  },
+  "FB-0357": {
+    "subject": "Intégration Discord : un seul projet remonte",
+    "body": "Bonjour,\n\nJe vous écris au sujet de l'intégration Discord, que nous utilisons pour suivre nos développements.\n\nContexte : chacun de nos projets Cadenza est relié à son propre salon sur notre serveur Discord. Un salon pour le firmware de vol, un pour le prototype de la nouvelle nacelle de capteurs, un pour la certification CE, un pour les retours des agriculteurs qui testent nos cartographies. L'idée était que chaque équipe suive son salon sans garder Cadenza ouvert toute la journée.\n\nConstat : seuls les messages d'un de ces projets arrivent sur Discord. Les autres salons restent muets, alors que les tâches correspondantes bougent bien dans Cadenza (changements de statut, commentaires, mentions). Nous avons vérifié la configuration salon par salon, elle nous semble correcte.\n\nConséquence : l'équipe passe à côté de changements importants. Un composant en retard signalé dans un commentaire, un jalon de prototype qui glisse : personne ne l'a vu, puisque rien n'est arrivé dans Discord. Sur un projet matériel, une information qui ne circule pas se paie vite en délai.\n\nPourriez-vous investiguer ? Je peux vous transmettre la liste de nos projets et des salons associés si cela aide.\n\nCordialement,\nSabine Huet\nCheffe de projet hardware, Sillonaire"
+  },
+  "FB-0359": {
+    "subject": "Titres de tâches tronqués dans Discord",
+    "body": "Dans les messages que Cadenza publie sur Discord, les titres de tâche un peu longs sont coupés au milieu d'un mot. Chez nous, les titres portent souvent le nom du module et la révision de carte : on ne sait plus de quelle tâche il s'agit.\nAttendu : un titre complet, ou au moins coupé proprement."
+  },
+  "FB-0374": {
+    "subject": "Changer le statut d'une tâche depuis Discord",
+    "body": "Bonjour,\n\nNos formateurs passent leurs journées sur Discord, où ils échangent avec les stagiaires et suivent les notifications Cadenza du projet de formation. Quand une tâche est finie (un support corrigé, une évaluation notée), ils doivent pourtant ouvrir Cadenza, retrouver la tâche et la déplacer de colonne. Beaucoup oublient, et le tableau n'est plus à jour.\n\nIl nous faudrait pouvoir changer le statut d'une tâche directement depuis Discord, par exemple à partir du message de notification. Ça leur éviterait un aller-retour entre les deux outils.\n\nEst-ce prévu ?\n\nFlorence Blanc\nResponsable pédagogique"
+  },
+  "FB-0375": {
+    "subject": "Plus aucune notification dans notre salon Discord",
+    "body": "Constaté : rien n'arrive plus dans le salon Discord où nos bêta-testeurs suivent le développement du nouveau module Eurorack.\nConséquence : la communauté est passée à côté de changements importants, notamment un correctif de firmware à tester en priorité.\nAttendu : que les notifications Cadenza arrivent de nouveau dans Discord.\n\nTristan"
+  },
+  "FB-0376": {
+    "body": "+1. Notre salon Discord reçoit absolument tout ce qui se passe sur le projet du film (créations, statuts, commentaires, mentions) et ça devient dur à suivre pour les animateurs. Ce que décrit ce ticket nous irait très bien."
+  },
+  "FB-0384": {
+    "subject": "Automatisation déclenchée par les échéances",
+    "body": "Nous suivons des dossiers de subvention avec des dates de dépôt impératives. Il manque un déclencheur d'automatisation lié aux échéances : prévenir la personne responsable quand l'échéance approche, ou relancer quand elle est dépassée. Pour l'instant on surveille à l'œil, et des oublis arrivent.\n\nNathalie"
+  },
+  "FB-0391": {
+    "subject": "Discord : notifications interrompues sans erreur",
+    "body": "Bonjour,\n\nNous avons relié notre projet de production de cours au salon Discord de l'équipe pédagogique. Au début, tout fonctionne : création de tâche, changement de statut, commentaires, mentions, tout arrive dans le salon. Puis, au bout de quelques jours, plus rien. Le salon reste silencieux alors que le projet continue de vivre dans Cadenza.\n\nCe qui nous gêne le plus, c'est l'absence totale de signal. Aucun message d'erreur côté Cadenza, rien non plus côté Discord, et l'intégration apparaît toujours comme active dans les paramètres du projet. Impossible de savoir quand le flux s'est arrêté, ni pourquoi. Nous avons d'abord soupçonné un réglage de notre serveur Discord, sans rien trouver d'anormal.\n\nLe phénomène s'est reproduit plusieurs fois, toujours de la même manière : quelques jours de bon fonctionement, puis un arrêt silencieux.\n\nConstaté : plus aucun message dans le salon après quelques jours, sans erreur visible nulle part.\nAttendu : des notifications qui continuent d'arriver, ou au minimum un message d'erreur quand l'envoi échoue.\n\nFranchement, on commence à ne plus se fier à cette intégration. Merci de regarder ça.\n\nLucie Ternant\nResponsable des contenus pédagogiques, Classyne"
+  },
+  "FB-0394": {
+    "body": "le portail client affiche des tâches qu'on n'a jamais cochées « Visible dans le portail » !! c'est grave la"
+  },
+  "FB-0395": {
+    "subject": "Automatisation : e-mail au client envoyé deux fois",
+    "body": "Bonjour,\n\nNous avons mis en place une automatisation sur un projet de mission : quand une tâche passe dans la colonne Terminé et porte l'étiquette Livrable, Cadenza envoie un e-mail au client pour le prévenir que le document est disponible. Sur le papier, c'est exactement ce qu'il nous fallait.\n\nProblème : l'e-mail part deux fois. À chaque livrable terminé, le client reçoit le même message à quelques instants d'intervalle. Nous avons vérifié la configuration : il n'existe qu'une seule règle de ce type dans le projet, avec une seule action d'envoi, et la tâche n'a été déplacée qu'une fois.\n\nVotre documentation indique pourtant qu'une automatisation ne s'exécute qu'une fois pour un même événement. Ce n'est visiblement pas le cas chez nous.\n\nPour un cabinet de conseil, c'est gênant : nos interlocuteurs sont des directions générales, et un envoi répété donne une image peu soignée de notre organisation. Certains consultants hésitent désormais à passer leurs tâches en Terminé, ce qui fausse notre suivi.\n\nConstaté : e-mail au client envoyé deux fois pour un seul passage en Terminé.\nAttendu : un seul envoi par événement, comme prévu.\n\nMerci de regarder ce point.\n\nOlivier Chauvin\nManager de mission, Altimance Conseil"
+  },
+  "FB-0399": {
+    "body": "Oui ! Nos clients suivent déjà l'avancement dans le portail, il ne leur manque qu'un moyen de valider un livrable sur place. Ce serait parfait pour clore une étape de maquete proprement."
+  },
+  "FB-0403": {
+    "body": "Les fils, pourquoi pas, mais au fablab ce qui nous manque d'abord, c'est de transformer un message Discord en tâche Cadenza. Un membre signale une imprimante bouchée dans le salon, et il faut aller créer la tâche ailleurs."
+  },
+  "FB-0408": {
+    "subject": "Portail client : et si le client pouvait commenter ?",
+    "body": "Bonjour Camille,\n\nOn a ouvert le portail client sur nos derniers événements et les retours sont très bons : nos clients adorent suivre l'avancement sans avoir à nous appeler.\n\nUne suggestion pour la suite : leur permettre de laisser un commentaire sur les tâches qu'on rend visibles dans le portail. Pour un séminaire, par exemple, le client pourrait réagir directement sur la tâche « Choix du traiteur » ou « Signalétique d'accueil », là où il voit déjà l'information.\n\nRien d'urgent, mais ce serait un vrai plus. C'est dans les tuyaux ?\n\nBelle journée,\nElsa Moulin\nCheffe de projet événementiel, Collectif Orée"
+  },
+  "FB-0409": {
+    "subject": "Automatisations qui se déclenchent en boucle",
+    "body": "Madame, Monsieur,\n\nJe vous signale un dysfonctionnement des automatisations constaté sur l'un de nos projets éditoriaux.\n\nDeux règles y sont actives, chacune déplaçant une tâche d'une colonne vers une autre. Elles se déclenchent mutuellement : la tâche fait des allers-retours incessants entre « À relire » et « En cours ». Or votre documentation affirme qu'une action réalisée par une automatisation ne déclenche pas d'autre automatisation, et que les boucles sont impossibles.\n\nCe comportement n'est pas conforme à ce qui nous a été présenté, et il n'est pas acceptable pour un outil déployé à l'échelle du groupe. Je vous remercie de me confirmer la prise en compte de cet incident et de m'en indiquer la cause.\n\nCordialement,\nAgathe Morin\nResponsable outils collaboratifs, Médiapôle Lumen"
+  },
+  "FB-0411": {
+    "subject": "Portail client : commentaires internes exposés",
+    "body": "Signalement de sécurité.\n\nConstaté : sur un projet dont le portail client est activé, les commentaires internes d'une tâche sont affichés au client lorsqu'il ouvre le lien du portail. Ces commentaires sont des échanges entre nos agents et n'ont pas vocation à être diffusés à l'extérieur.\n\nAttendu : conformément à votre documentation, aucun commentaire ne doit apparaître dans le portail, quelle que soit la tâche.\n\nIl s'agit d'un défaut de cloisonnement que nous devons qualifier dans le cadre de notre politique de sécurité. Merci de nous indiquer la cause, le périmètre concerné et le délai de correction envisagé.\n\nGérald Picard\nResponsable de la sécurité des systèmes d'information, Arvelle Numérique"
+  },
+  "FB-0416": {
+    "body": "les mentions des collègues arrivent en code bizarre dans Discord, pas leur nom. sur le terrain on sait pas qui est visé"
+  },
+  "FB-0426": {
+    "subject": "Automatisations au niveau de l'espace de travail",
+    "body": "Bonjour,\n\nCôté équipe dev, les automatisations ont vite trouvé leur place : quand une tâche passe en revue, on assigne automatiquement la personne chargée de la qualité. Sur un produit de télésurveillance médicale, ce contrôle n'a rien d'optionnel.\n\nNotre besoin : définir une automatisation une seule fois, au niveau de l'espace de travail, et qu'elle s'applique à tous nos projets, y compris ceux créés plus tard. Aujourd'hui une règle reste attachée à son projet, et rien ne garantit qu'un nouveau projet démarre avec les mêmes garde-fous.\n\nEst-ce envisagé ? Ça simplifierait aussi nos revues qualité.\n\nMehdi Saïdi\nEngineering manager, Médivelle"
+  },
+  "FB-0427": {
+    "body": "Oui, un fil Discord par tâche svp : là les échanges sur une même tâche se perdent dans le salon."
+  },
+  "FB-0429": {
+    "body": "ce serait bien de pouvoir choisir ce qu'on envoie dans chaque salon Discord : les statuts pour les beta-testeurs, les commentaires et mentions pour l'équipe firmware. là on n'a pas la main"
+  },
+  "FB-0435": {
+    "subject": "Validations client éparpillées dans les e-mails",
+    "body": "Bonjour,\n\nLe portail client est une vraie réussite chez nous : nos clients suivent l'avancement de leur mission sans avoir à nous solliciter.\n\nIl reste un trou dans le dispositif : les validations. Aujourd'hui, quand un client approuve un livrable (une note de cadrage, un diagnostic, une recommandation), il le fait par e-mail. Ces accords arrivent chez le consultant qui a envoyé le document, parfois chez l'associé, parfois en réponse à un vieux fil sans rapport. Résultat : ils se perdent. Au moment de clôturer une phase, on ne sait plus si le client a bien validé, ni quelle version, et il faut fouiller les boîtes de chacun pour retrouver la trace.\n\nPour un cabinet de conseil, cette trace compte : elle conditionne la suite de la mission et, souvent, la facturation de l'étape.\n\nBesoin : que ces validations soient recueillies au même endroit que le suivi de la mission, là où le client se rend déjà, pour que l'équipe les retrouve sans effort.\n\nRien de pressant, mais si le sujet est à l'étude, nous serions ravis d'y contribuer.\n\nOlivier Chauvin\nManager de mission, Altimance Conseil"
+  },
+  "FB-0438": {
+    "subject": "Même automatisation à refaire dans chaque projet",
+    "body": "Chez nous, chaque gamme a son projet, et chacun a besoin de la même règle : prévenir le marketing quand une fiche produit passe en Terminé. Aujourd'hui on la recrée a la main projet par projet, avec le risque d'en oublier une ou de se tromper de réglage. On aimerait éviter cette ressaisie.\n\nAntoine"
+  },
+  "FB-0439": {
+    "body": "les porteurs de projet nous écrivent sur Discord et on recopie chaque demande à la main dans Cadenza. pas pratique, il manque un passage direct de l'un à l'autre"
+  },
+  "FB-0440": {
+    "subject": "Discord muet tant qu'on ne reconnecte pas",
+    "body": "Les notifs Cadenza ne passent plus dans notre salon Discord tant qu'on n'a pas déconnecté puis reconnecté l'intégration. Entre-temps, les membres du fablab ratent des changements importants : machine en panne, atelier annulé, créneau déplacé. On ne peut pas reconnecter a la main en permanence.\n\nRémi"
+  },
+  "FB-0441": {
+    "subject": "Lien Discord vers les tâches",
+    "body": "Bonjour,\n\nPetit souci avec Discord : dans les messages envoyés par Cadenza, le lien vers la tâche mène à une page introuvable. Nos formateurs doivent donc rechercher la tâche à la main.\n\nMerci d'avance,\nFlorence Blanc\nResponsable pédagogique, Institut Montaigu Formation"
+  },
+  "FB-0442": {
+    "subject": "Notre client a reçu une rafale d'e-mails",
+    "body": "Bonjour,\n\nSur une série que nous produisons, une automatisation prévient le diffuseur par e-mail quand un épisode est validé. Elle s'est emballée : le diffuseur a reçu toute une série d'e-mails identiques, coup sur coup.\n\nIl s'en est plaint auprès de notre production, à juste titre. Faute de mieux, nous avons mis en pause toutes les automatisations du projet, y compris celles qui nous faisaient vraiment gagner du temps sur le suivi des plans.\n\nNous avons besoin de comprendre ce qui s'est passé avant de les réactiver. Pouvez-vous regarder en priorité ?\n\nKevin Tran\nCoordinateur pipeline, Pellicane Animation"
+  },
+  "FB-0449": {
+    "subject": "URGENT : notre client a lu nos échanges internes",
+    "body": "Bonjour,\n\nNotre client vient de lire, dans le portail client, des échanges internes qui ne lui étaient pas destinés : nos discussions sur la marge de la mission et des remarques sur lui. C'est catastrophique. Merci de nous répondre au plus vite.\n\nSarah Benoît\nOffice manager, Altimance Conseil"
+  },
+  "FB-0451": {
+    "subject": "Portail client coupé sur tous nos projets",
+    "body": "Suite à l'incident de confidentialité constaté sur le portail client, où des informations internes sont apparues côté client alors qu'elles n'auraient jamais dû l'être, nous avons désactivé le portail sur l'ensemble de nos projets, sans exception.\n\nIl restera coupé tant qu'une correction ne nous aura pas été confirmée par écrit. Nos rédactions et nos partenaires extérieurs perdent ainsi l'accès au suivi qui leur avait été promis, ce qui pèse directement sur nos engagements.\n\nNous attendons :\n- la cause de l'anomalie ;\n- le périmètre des données exposées ;\n- un délai de correction.\n\nAgathe Morin\nResponsable outils collaboratifs, Médiapôle Lumen"
+  },
+  "FB-0460": {
+    "body": "Même besoin au cabinet : que nos clients puissent valider un livrable, la liasse par exemple, directement dans le portail."
+  },
+  "FB-0461": {
+    "subject": "Automatisations du projet suspendues après une plainte",
+    "body": "Une automatisation de notre projet de déploiement pour les communes s'est comportée de façon anormale en écrivant à une mairie. La commune s'en est plainte auprès de nous et nous avons dû suspendre toutes les automatisations du projet. Il nous faut une analyse rapide : l'équipe est bloquée.\n\nMartine Lebrun"
+  },
+  "FB-0465": {
+    "subject": "Discord : titres coupés en plein mot",
+    "body": "Sur notre salon Discord, dès qu'un titre de tâche est un peu long, il est tronqué au beau milieu d'un mot. « Refonte de l'identité visuelle, décli… » ne dit pas grand-chose : on finit par ouvrir la tâche pour savoir de quoi il s'agit. Gênant pour l'équipe créa, qui suit tout depuis Discord."
+  },
+  "FB-0467": {
+    "body": "ce serait top une automatisation qui se lance quand une échéance approche ou est depassée, pr relancer les transporteurs à temps"
+  },
+  "FB-0468": {
+    "subject": "Une règle pour tous les projets ?",
+    "body": "Bonjour,\n\nLes automatisations c'est pratique sur nos chantiers d'inspection. Par contre j'aimerais créer une règle une seule fois pour tous les projets de l'espace, pas ouvrage par ouvrage. Ce serait possible ?\n\nMalik Benaïssa\nTechnicien d'inspection, Pontavel Inspection"
+  },
+  "FB-0471": {
+    "body": "est-ce que nos clients pourraient commenter les tâches visibles dans le portail ? pour les retours sur les épisodes doublés ce serait idéal"
+  },
+  "FB-0475": {
+    "subject": "Salon Discord difficile à suivre",
+    "body": "Bonjour,\n\nTout ce qui bouge sur le projet de l'atelier atterrit dans notre salon Discord, et les membres du fablab ont du mal à s'y retrouver. Il nous faudrait un moyen d'y mettre de l'ordre : c'est envisagé ?\n\nBonne journée,\nRémi Gaudin\nAnimateur du fablab, Fablab La Rivetière"
+  },
+  "FB-0477": {
+    "body": "notre automatisation envoie deux fois l'e-mail client quand une tâche passe en Terminé. client mécontent, on a mis toutes celles du projet en pause"
+  },
+  "FB-0479": {
+    "subject": "Statut des tâches depuis Discord ?",
+    "body": "Bonjour Camille,\n\nToute l'équipe créa vit sur Discord. Pouvoir passer une tâche en Terminé sans quitter Discord nous éviterait pas mal d'allers-retours. C'est envisageable ?\n\nGaël Prévost\nDirecteur artistique, Plume et Pixel"
+  },
+  "FB-0480": {
+    "subject": "Portail client : des tâches non cochées visibles",
+    "body": "Bonjour Hugo,\n\nGros souci avec le portail client. On n'a coché « Visible dans le portail » que sur une poignée de livrables, et pourtant notre client voit aussi des tâches qu'on n'a jamais sélectionnées : de la prod interne, des corrections qu'on n'avait aucune intention de lui montrer.\n\nD'après votre doc, aucune tâche n'est visible tant qu'elle n'est pas cochée. Là, ce n'est clairement pas le cas.\n\nIl nous faut une correction rapide : je ne peux pas continuer à envoyer ce lien à nos clients dans ces conditions.\n\nCamille Bertin\nCheffe de projet digital, Nuance Digitale"
+  },
+  "FB-0485": {
+    "body": "sur tous nos projets reliés à Discord, un seul envoie encore ses messages, les autres salons sont muets. l'équipe rate des changements importants (retakes, validations de plans), c'est vraiment penible, il faut corriger vite"
+  }
+}

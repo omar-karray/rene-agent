@@ -30,7 +30,7 @@ from app.core.storage import (
     check_key,
 )
 from app.main import app
-from app.storage_routes import get_storage
+from app.platform.storage import get_storage
 
 pytestmark = pytest.mark.anyio
 

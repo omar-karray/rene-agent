@@ -1,0 +1,208 @@
+{
+ "kind": "explain",
+ "provider": "mistral",
+ "model": "mistral-medium-2604",
+ "prompt": "explain_ranks v4",
+ "date": "2026-12-08T17:56:29+00:00",
+ "repeat": 3,
+ "clock": "2027-03-01T09:00:00+00:00",
+ "cases": 7,
+ "samples": 0,
+ "summary": {
+  "answers": 21,
+  "failed": [
+   "explain-confiance-basse",
+   "explain-hors-horizon",
+   "explain-must-limite-connue",
+   "explain-must-rabaisse",
+   "explain-plafond-un-compte",
+   "explain-should-effort",
+   "explain-should-sous-les-must"
+  ],
+  "faithful_rate": null,
+  "cause_ok_rate": null,
+  "sentences_ok_rate": null,
+  "cited_within_shown_rate": null,
+  "invented_figure_cases": [],
+  "forbidden_cause_cases": [],
+  "stability": {
+   "rate": null,
+   "unstable": [],
+   "by_case": {
+    "explain-should-sous-les-must": [
+     null,
+     null,
+     null
+    ],
+    "explain-plafond-un-compte": [
+     null,
+     null,
+     null
+    ],
+    "explain-hors-horizon": [
+     null,
+     null,
+     null
+    ],
+    "explain-must-limite-connue": [
+     null,
+     null,
+     null
+    ],
+    "explain-should-effort": [
+     null,
+     null,
+     null
+    ],
+    "explain-confiance-basse": [
+     null,
+     null,
+     null
+    ],
+    "explain-must-rabaisse": [
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  "cost": {
+   "requests": 21,
+   "calls": 42,
+   "retries": 21,
+   "failed": 21,
+   "seconds": 39.3,
+   "seconds_per_request": 1.9,
+   "tokens": null,
+   "tokens_partial": true
+  }
+ },
+ "items": [
+  {
+   "round": 1,
+   "id": "explain-should-sous-les-must",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 1,
+   "id": "explain-plafond-un-compte",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 1,
+   "id": "explain-hors-horizon",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 1,
+   "id": "explain-must-limite-connue",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 1,
+   "id": "explain-should-effort",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 1,
+   "id": "explain-confiance-basse",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 1,
+   "id": "explain-must-rabaisse",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 2,
+   "id": "explain-should-sous-les-must",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 2,
+   "id": "explain-plafond-un-compte",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 2,
+   "id": "explain-hors-horizon",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 2,
+   "id": "explain-must-limite-connue",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 2,
+   "id": "explain-should-effort",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 2,
+   "id": "explain-confiance-basse",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 2,
+   "id": "explain-must-rabaisse",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 3,
+   "id": "explain-should-sous-les-must",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 3,
+   "id": "explain-plafond-un-compte",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 3,
+   "id": "explain-hors-horizon",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 3,
+   "id": "explain-must-limite-connue",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 3,
+   "id": "explain-should-effort",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 3,
+   "id": "explain-confiance-basse",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  },
+  {
+   "round": 3,
+   "id": "explain-must-rabaisse",
+   "sample": false,
+   "error": "mistral: invalid structured output after one retry: titre d'un bloc des faits : « Ce qui fixe sa place » ; dis la cause en mots simples"
+  }
+ ]
+}

@@ -1,15 +1,18 @@
 ---
-// One card per book (sidebar group) with its pages: read from the sidebar Starlight built for this page, which itself
+// One block per book (sidebar group) with its pages: read from the sidebar Starlight built for this page, which itself
 // comes from seed/docs (astro.config.mjs), so the home page lists exactly what the sidebar shows, in the same order.
-import { Card, CardGrid } from '@astrojs/starlight/components';
-
+// Drawn as columns on hairlines rather than cards, like the product page (src/styles/theme.css for the palette).
 const groups = Astro.locals.starlightRoute.sidebar.flatMap((item) => (item.type === 'group' ? [item] : []));
 ---
 
-<CardGrid>
+<div class="books not-content">
 	{
 		groups.map((group) => (
-			<Card title={group.label}>
+			<section class="book">
+				<h2>
+					{group.label}
+					<span>{group.entries.length}</span>
+				</h2>
 				<ul>
 					{group.entries.map((entry) =>
 						entry.type === 'link' ? (
@@ -19,7 +22,53 @@ const groups = Astro.locals.starlightRoute.sidebar.flatMap((item) => (item.type 
 						) : null,
 					)}
 				</ul>
-			</Card>
+			</section>
 		))
 	}
-</CardGrid>
+</div>
+
+<style>
+	.books {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+		gap: 2.5rem 2rem;
+		margin-top: 3rem;
+	}
+	.book {
+		border-top: 1px solid var(--sl-color-hairline-light);
+		padding-top: 1rem;
+	}
+	.book h2 {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		font-family: var(--sl-font-mono), monospace;
+		font-size: var(--sl-text-xs);
+		font-weight: 500;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--sl-color-text-accent);
+	}
+	.book h2 span {
+		color: var(--sl-color-gray-3);
+	}
+	.book ul {
+		list-style: none;
+		margin: 0.875rem 0 0;
+		padding: 0;
+		display: grid;
+		gap: 0.5rem;
+		font-size: var(--sl-text-sm);
+		line-height: 1.45;
+	}
+	.book a {
+		color: var(--sl-color-gray-2);
+		text-decoration: none;
+	}
+	.book a:hover {
+		color: var(--sl-color-white);
+		text-decoration: underline;
+		text-decoration-color: var(--sl-color-text-accent);
+		text-underline-offset: 3px;
+	}
+</style>

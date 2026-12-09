@@ -1,0 +1,810 @@
+{
+ "kind": "draft",
+ "provider": "mistral",
+ "model": "mistral-medium-2604",
+ "prompt": "draft_story v2",
+ "date": "2026-12-08T17:44:45+00:00",
+ "repeat": null,
+ "embedder": null,
+ "critic": true,
+ "summary": {
+  "cases": 8,
+  "samples": 0,
+  "failed": [],
+  "persona_rate": 0.875,
+  "cited_within_shown_rate": 1.0,
+  "key_recall": 0.833,
+  "problem_rate": 1.0,
+  "criteria_rate": 1.0,
+  "name_hit_cases": [],
+  "invented_figure_cases": [],
+  "first_critique_pass_rate": 1.0,
+  "calls": 16,
+  "calls_per_case": 2.0,
+  "seconds": 49.3,
+  "seconds_per_case": 6.2
+ },
+ "items": [
+  {
+   "id": "gantt-pdf",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "sophie",
+   "gold_personas": [
+    "sophie"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0195#0",
+    "FB-0176#1",
+    "FB-0187#0",
+    "FB-0227#0",
+    "FB-0156#0",
+    "FB-0112#0",
+    "FB-0270#0",
+    "FB-0252#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 3,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 7.01,
+   "story": {
+    "title": "Exporter le diagramme de Gantt complet en PDF",
+    "persona_id": "sophie",
+    "as_a": "cheffe de projet",
+    "i_want": "exporter l'intégralité de la vue Gantt en PDF sur plusieurs pages",
+    "so_that": "je puisse transmettre un planning complet et lisible à mes clients",
+    "acceptance_criteria": [
+     {
+      "given": "une vue Gantt contenant des tâches et des jalons",
+      "when": "je lance l'export en PDF",
+      "then": "un fichier PDF est généré avec l'intégralité de la frise, répartie sur plusieurs pages si nécessaire"
+     },
+     {
+      "given": "une vue Gantt avec des jalons et des tâches très espacés",
+      "when": "j'exporte en PDF",
+      "then": "les jalons et les tâches restent lisibles dans le fichier PDF"
+     },
+     {
+      "given": "une vue Gantt filtrée ou zoomée",
+      "when": "j'exporte en PDF",
+      "then": "seules les tâches et jalons visibles dans la vue sont exportés"
+     }
+    ],
+    "out_of_scope": [
+     "Exporter les commentaires ou pièces jointes des tâches dans le PDF",
+     "Personnaliser la mise en page du PDF (marges, orientation, etc.)",
+     "Inclure des informations supplémentaires comme les descriptions des tâches"
+    ],
+    "dependencies": [
+     "Vue Gantt existante et son export image PNG"
+    ],
+    "open_questions": [
+     "Faut-il inclure les étiquettes ou responsables des tâches dans l'export PDF ?",
+     "Doit-on proposer un choix entre portrait et paysage pour les pages ?"
+    ],
+    "evidence_ids": [
+     "195",
+     "176",
+     "187",
+     "227",
+     "156",
+     "112",
+     "270",
+     "252"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 195,
+      "position": 0
+     },
+     {
+      "feedback_id": 176,
+      "position": 1
+     },
+     {
+      "feedback_id": 187,
+      "position": 0
+     },
+     {
+      "feedback_id": 227,
+      "position": 0
+     },
+     {
+      "feedback_id": 156,
+      "position": 0
+     },
+     {
+      "feedback_id": 112,
+      "position": 0
+     },
+     {
+      "feedback_id": 270,
+      "position": 0
+     },
+     {
+      "feedback_id": 252,
+      "position": 0
+     }
+    ],
+    "problem": "Les utilisateurs ne peuvent pas obtenir une vue complète de leur diagramme de Gantt lors d'un export image ou PDF.",
+    "module": "gantt"
+   }
+  },
+  {
+   "id": "eu-hosting",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "noemie",
+   "gold_personas": [
+    "marc",
+    "noemie"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0075#0",
+    "FB-0145#0",
+    "FB-0217#0",
+    "FB-0248#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 3,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 6.09,
+   "story": {
+    "title": "Garantir contractuellement l'hébergement des données dans l'UE",
+    "persona_id": "noemie",
+    "as_a": "responsable conformité et risques",
+    "i_want": "obtenir un engagement contractuel écrit que les données et leurs sauvegardes sont hébergées exclusivement dans l'Union européenne",
+    "so_that": "je puisse répondre aux exigences de conformité et aux audits du régulateur",
+    "acceptance_criteria": [
+     {
+      "given": "un espace de travail Cadenza sous contrat",
+      "when": "je consulte les conditions contractuelles ou un avenant dédié",
+      "then": "je trouve un engagement explicite stipulant que les données et leurs sauvegardes sont hébergées exclusivement dans l'Union européenne"
+     },
+     {
+      "given": "un espace de travail Cadenza sous contrat",
+      "when": "un audit ou une revue de conformité est mené",
+      "then": "l'engagement contractuel sur la localisation des données et sauvegardes dans l'UE est présent et vérifiable"
+     },
+     {
+      "given": "un espace de travail Cadenza avec des données et sauvegardes existantes",
+      "when": "l'engagement contractuel est signé",
+      "then": "les données et sauvegardes actuelles et futures respectent la localisation dans l'UE"
+     }
+    ],
+    "out_of_scope": [
+     "Mettre en place une infrastructure technique pour garantir l'hébergement dans l'UE",
+     "Fournir un certificat de conformité RGPD ou DORA",
+     "Permettre aux clients de choisir un pays spécifique dans l'UE pour l'hébergement",
+     "Automatiser la vérification de la localisation des données via l'API"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "Faut-il inclure cet engagement dans les conditions générales pour tous les clients ou le proposer via un avenant sur demande ?",
+     "Quelle formulation juridique exacte doit être utilisée pour couvrir à la fois les données et les sauvegardes ?",
+     "Doit-on prévoir une clause de révision en cas de changement de fournisseur d'hébergement ?"
+    ],
+    "evidence_ids": [
+     "75",
+     "145",
+     "217",
+     "248"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 75,
+      "position": 0
+     },
+     {
+      "feedback_id": 145,
+      "position": 0
+     },
+     {
+      "feedback_id": 217,
+      "position": 0
+     },
+     {
+      "feedback_id": 248,
+      "position": 0
+     }
+    ],
+    "problem": "Les entreprises ne peuvent pas répondre à leurs exigences de conformité sans un engagement écrit sur la localisation des données dans l'UE.",
+    "module": "admin"
+   }
+  },
+  {
+   "id": "saml-sso",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "marc",
+   "gold_personas": [
+    "marc"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0073#0",
+    "FB-0180#0",
+    "FB-0100#0",
+    "FB-0060#0",
+    "FB-0004#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 4,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 6.28,
+   "story": {
+    "title": "Activer l'authentification unique via SAML",
+    "persona_id": "marc",
+    "as_a": "responsable des systèmes d'information d'un grand groupe",
+    "i_want": "me connecter à Cadenza via un fournisseur d'identité SAML",
+    "so_that": "je puisse centraliser la gestion des accès et respecter les engagements contractuels de l'offre Enterprise",
+    "acceptance_criteria": [
+     {
+      "given": "un espace de travail avec l'offre Enterprise activée",
+      "when": "un administrateur configure un fournisseur d'identité SAML (ex: Azure AD, Okta)",
+      "then": "les utilisateurs peuvent se connecter à Cadenza via ce fournisseur"
+     },
+     {
+      "given": "un fournisseur d'identité SAML configuré",
+      "when": "un utilisateur existant tente de se connecter via SAML",
+      "then": "il accède à son compte Cadenza sans avoir à saisir son mot de passe"
+     },
+     {
+      "given": "un fournisseur d'identité SAML configuré",
+      "when": "un nouvel utilisateur tente de se connecter via SAML",
+      "then": "un compte est créé automatiquement s'il est autorisé par le fournisseur d'identité"
+     },
+     {
+      "given": "un fournisseur d'identité SAML configuré",
+      "when": "un utilisateur désactivé dans l'annuaire tente de se connecter via SAML",
+      "then": "l'accès est refusé"
+     }
+    ],
+    "out_of_scope": [
+     "La synchronisation automatique des rôles depuis l'annuaire",
+     "Le support du protocole SCIM",
+     "La gestion des groupes SAML"
+    ],
+    "dependencies": [
+     "Offre Enterprise activée pour l'espace de travail",
+     "Configuration côté fournisseur d'identité SAML (ex: Azure AD, Okta)"
+    ],
+    "open_questions": [
+     "Faut-il supporter plusieurs fournisseurs d'identité SAML par espace de travail ?",
+     "Doit-on imposer le SAML comme méthode d'authentification exclusive pour l'espace de travail ?"
+    ],
+    "evidence_ids": [
+     "73",
+     "180",
+     "100",
+     "60",
+     "4"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 73,
+      "position": 0
+     },
+     {
+      "feedback_id": 180,
+      "position": 0
+     },
+     {
+      "feedback_id": 100,
+      "position": 0
+     },
+     {
+      "feedback_id": 60,
+      "position": 0
+     },
+     {
+      "feedback_id": 4,
+      "position": 0
+     }
+    ],
+    "problem": "Les entreprises ne peuvent pas intégrer Cadenza à leur système de gestion d'identité centralisé.",
+    "module": "auth"
+   }
+  },
+  {
+   "id": "api-quota",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "adrien",
+   "gold_personas": [
+    "adrien"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0350#0",
+    "FB-0329#0",
+    "FB-0433#0",
+    "FB-0382#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 0.5,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 3,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 5.84,
+   "story": {
+    "title": "Augmenter le quota journalier de l'API pour l'offre Business",
+    "persona_id": "adrien",
+    "as_a": "engineering manager dans une scale-up SaaS",
+    "i_want": "bénéficier d'un quota journalier de requêtes API plus élevé pour l'offre Business",
+    "so_that": "mes intégrations ne s'interrompent pas en cours de journée et alimentent mes tableaux de pilotage sans perte de données",
+    "acceptance_criteria": [
+     {
+      "given": "un espace de travail sous l'offre Business",
+      "when": "les intégrations consomment des requêtes API",
+      "then": "le quota journalier est suffisamment élevé pour couvrir une journée complète d'utilisation normale sans interruption"
+     },
+     {
+      "given": "un espace de travail sous l'offre Business",
+      "when": "le quota journalier est atteint",
+      "then": "les requêtes API suivantes sont refusées avec un message clair indiquant que le quota est épuisé"
+     },
+     {
+      "given": "un espace de travail sous une offre autre que Business",
+      "when": "les intégrations consomment des requêtes API",
+      "then": "le quota journalier reste inchangé et conforme à l'offre souscrite"
+     }
+    ],
+    "out_of_scope": [
+     "Permettre un ajustement personnalisé du quota par espace de travail",
+     "Modifier le comportement de refus des requêtes au-delà du quota (ex : facturation à l'usage)",
+     "Étendre cette augmentation aux offres autres que Business"
+    ],
+    "dependencies": [
+     "Offre Business active pour l'espace de travail",
+     "Mécanisme existant de quota journalier par espace de travail"
+    ],
+    "open_questions": [
+     "Quel doit être le nouveau quota journalier exact pour l'offre Business ?",
+     "Faut-il notifier les administrateurs quand le quota approche de sa limite ?"
+    ],
+    "evidence_ids": [
+     "350",
+     "329",
+     "433",
+     "382"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 350,
+      "position": 0
+     },
+     {
+      "feedback_id": 329,
+      "position": 0
+     },
+     {
+      "feedback_id": 433,
+      "position": 0
+     },
+     {
+      "feedback_id": 382,
+      "position": 0
+     }
+    ],
+    "problem": "Les utilisateurs subissent des interruptions de service lorsque le quota journalier de l'API est épuisé.",
+    "module": "api"
+   }
+  },
+  {
+   "id": "time-spent",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "sophie",
+   "gold_personas": [
+    "sophie"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0214#0",
+    "FB-0136#0",
+    "FB-0002#0",
+    "FB-0044#0",
+    "FB-0258#0",
+    "FB-0088#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 0.5,
+   "problem": 2,
+   "expected_problem": 2,
+   "problem_ok": true,
+   "criteria": 3,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 5.72,
+   "story": {
+    "title": "Saisir le temps passé sur une tâche",
+    "persona_id": "sophie",
+    "as_a": "cheffe de projet",
+    "i_want": "noter le temps passé directement sur une tâche",
+    "so_that": "j'évite la double saisie et centralise le suivi du temps pour mes points d'avancement",
+    "acceptance_criteria": [
+     {
+      "given": "une tâche est ouverte dans Cadenza",
+      "when": "je saisis une durée dans le champ dédié au temps passé",
+      "then": "la durée est enregistrée et visible sur la tâche"
+     },
+     {
+      "given": "une tâche a déjà du temps enregistré",
+      "when": "j'ajoute une nouvelle durée",
+      "then": "le temps total est mis à jour et affiché"
+     },
+     {
+      "given": "je suis sur l'application mobile",
+      "when": "je saisis le temps passé sur une tâche",
+      "then": "la saisie est synchronisée avec la version web"
+     }
+    ],
+    "out_of_scope": [
+     "Générer des rapports de temps par projet ou par personne",
+     "Exporter les temps saisis vers un outil externe",
+     "Automatiser la saisie du temps via un minuteur intégré"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "Faut-il permettre la saisie du temps en heures/minutes ou uniquement en heures décimales ?",
+     "Doit-on afficher le temps total par tâche dans la vue liste ou uniquement dans la vue détaillée ?",
+     "Faut-il limiter la saisie du temps aux responsables de la tâche ou à tous les membres du projet ?"
+    ],
+    "evidence_ids": [
+     "214",
+     "136",
+     "2",
+     "44",
+     "258",
+     "88"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 214,
+      "position": 0
+     },
+     {
+      "feedback_id": 136,
+      "position": 0
+     },
+     {
+      "feedback_id": 2,
+      "position": 0
+     },
+     {
+      "feedback_id": 44,
+      "position": 0
+     },
+     {
+      "feedback_id": 258,
+      "position": 0
+     },
+     {
+      "feedback_id": 88,
+      "position": 0
+     }
+    ],
+    "problem": "Le suivi du temps passé nécessite une double saisie fastidieuse.",
+    "module": "tasks"
+   }
+  },
+  {
+   "id": "slack-duplicates",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "adrien",
+   "gold_personas": [
+    "adrien"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0081#0",
+    "FB-0255#0",
+    "FB-0046#0",
+    "FB-0169#0",
+    "FB-0029#0",
+    "FB-0010#0"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": 1,
+   "expected_problem": 1,
+   "problem_ok": true,
+   "criteria": 3,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 5.37,
+   "story": {
+    "title": "Éviter les doublons de notifications Slack pour une tâche",
+    "persona_id": "adrien",
+    "as_a": "engineering manager",
+    "i_want": "recevoir une seule notification Slack par événement de création ou de modification d'une tâche",
+    "so_that": "le canal Slack ne soit plus encombré par des messages identiques",
+    "acceptance_criteria": [
+     {
+      "given": "une tâche est créée dans Cadenza",
+      "when": "l'intégration Slack est activée pour ce projet",
+      "then": "un seul message de notification est envoyé dans le canal Slack configuré"
+     },
+     {
+      "given": "une tâche est modifiée dans Cadenza",
+      "when": "l'intégration Slack est activée pour ce projet",
+      "then": "un seul message de notification est envoyé dans le canal Slack configuré"
+     },
+     {
+      "given": "une tâche est créée puis modifiée rapidement",
+      "when": "l'intégration Slack est activée pour ce projet",
+      "then": "un message est envoyé à la création et un seul autre à la modification, sans doublon"
+     }
+    ],
+    "out_of_scope": [
+     "Supprimer les doublons pour d'autres intégrations que Slack",
+     "Gérer les doublons pour des événements autres que création ou modification de tâche",
+     "Envoyer un résumé des notifications au lieu de messages individuels"
+    ],
+    "dependencies": [
+     "Intégration Slack existante dans Cadenza"
+    ],
+    "open_questions": [
+     "Faut-il fusionner les notifications si plusieurs modifications surviennent en quelques secondes ?",
+     "Doit-on permettre aux utilisateurs de désactiver cette déduplication ?"
+    ],
+    "evidence_ids": [
+     "81",
+     "255",
+     "46",
+     "169",
+     "29",
+     "10"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 81,
+      "position": 0
+     },
+     {
+      "feedback_id": 255,
+      "position": 0
+     },
+     {
+      "feedback_id": 46,
+      "position": 0
+     },
+     {
+      "feedback_id": 169,
+      "position": 0
+     },
+     {
+      "feedback_id": 29,
+      "position": 0
+     },
+     {
+      "feedback_id": 10,
+      "position": 0
+     }
+    ],
+    "problem": "Les canaux de communication Slack sont encombrés par des messages de notification identiques lors de la création et de la modification d'une tâche.",
+    "module": "integrations"
+   }
+  },
+  {
+   "id": "chronometer",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "sophie",
+   "gold_personas": [
+    "sophie"
+   ],
+   "persona_ok": true,
+   "cited": [
+    "FB-0044#1",
+    "FB-0200#0",
+    "FB-0088#1"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 1.0,
+   "problem": null,
+   "expected_problem": null,
+   "problem_ok": true,
+   "criteria": 4,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 6.23,
+   "story": {
+    "title": "Lancer un chronomètre sur une tâche",
+    "persona_id": "sophie",
+    "as_a": "cheffe de projet en agence",
+    "i_want": "démarrer et arrêter un chronomètre directement depuis une tâche",
+    "so_that": "le motion designer puisse mesurer le temps passé sur une activité sans quitter Cadenza",
+    "acceptance_criteria": [
+     {
+      "given": "une tâche est ouverte dans la vue liste ou tableau Kanban",
+      "when": "je clique sur le bouton démarrer du chronomètre",
+      "then": "le chronomètre s'affiche en cours d'exécution et le temps s'incrémente en temps réel"
+     },
+     {
+      "given": "un chronomètre est en cours sur une tâche",
+      "when": "je clique sur le bouton arrêter",
+      "then": "le chronomètre s'arrête et le temps total écoulé est enregistré et affiché sur la tâche"
+     },
+     {
+      "given": "un chronomètre est en cours sur une tâche",
+      "when": "je ferme la tâche ou change de vue",
+      "then": "le chronomètre reste actif et visible sur la tâche"
+     },
+     {
+      "given": "une tâche a un chronomètre arrêté avec un temps enregistré",
+      "when": "je relance le chronomètre",
+      "then": "le chronomètre reprend à partir du temps précédemment enregistré"
+     }
+    ],
+    "out_of_scope": [
+     "exporter les temps enregistrés vers un fichier ou un autre outil",
+     "générer des rapports de temps par projet ou par personne",
+     "limiter le chronomètre à une seule tâche à la fois par utilisateur",
+     "notifier quand un temps limite est atteint"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "Faut-il permettre de réinitialiser le chronomètre d'une tâche ?",
+     "Le chronomètre doit-il être visible par tous les membres du projet ou seulement par l'utilisateur qui l'a lancé ?",
+     "Faut-il afficher le temps total écoulé dans la vue calendrier ou Gantt ?"
+    ],
+    "evidence_ids": [
+     "44",
+     "200",
+     "88"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 44,
+      "position": 1
+     },
+     {
+      "feedback_id": 200,
+      "position": 0
+     },
+     {
+      "feedback_id": 88,
+      "position": 1
+     }
+    ],
+    "problem": null,
+    "module": "tasks"
+   }
+  },
+  {
+   "id": "subcontractors",
+   "sample": false,
+   "critic_prompt": "invest_critic v2",
+   "persona": "noemie",
+   "gold_personas": [
+    "marc"
+   ],
+   "persona_ok": false,
+   "cited": [
+    "FB-0145#1",
+    "FB-0179#1",
+    "FB-0034#1"
+   ],
+   "cited_within_shown": true,
+   "key_recall": 0.667,
+   "problem": null,
+   "expected_problem": null,
+   "problem_ok": true,
+   "criteria": 3,
+   "criteria_ok": true,
+   "name_hits": [],
+   "invented_figures": [],
+   "first_critique_passed": true,
+   "attempts": 1,
+   "calls": 2,
+   "seconds": 6.8,
+   "story": {
+    "title": "Exporter la liste des sous-traitants avec leur pays d'établissement",
+    "persona_id": "noemie",
+    "as_a": "responsable conformité et risques",
+    "i_want": "exporter la liste des sous-traitants de Cadenza avec leur pays d'établissement",
+    "so_that": "je puisse compléter notre registre pour répondre aux exigences de conformité DORA",
+    "acceptance_criteria": [
+     {
+      "given": "je suis administrateur d'un espace de travail Cadenza",
+      "when": "je demande l'export de la liste des sous-traitants",
+      "then": "un fichier est généré contenant pour chaque sous-traitant son nom et son pays d'établissement"
+     },
+     {
+      "given": "la liste des sous-traitants a été mise à jour par Cadenza",
+      "when": "je relance l'export",
+      "then": "le fichier contient la liste à jour des sous-traitants et leurs pays d'établissement"
+     },
+     {
+      "given": "je ne suis pas administrateur",
+      "when": "je tente d'exporter la liste des sous-traitants",
+      "then": "l'option d'export est désactivée ou un message m'indique que je n'ai pas les droits"
+     }
+    ],
+    "out_of_scope": [
+     "Notifier automatiquement les administrateurs lors de l'ajout d'un nouveau sous-traitant",
+     "Inclure d'autres informations que le nom et le pays d'établissement (ex : type de service, contrat)",
+     "Permettre une mise à jour manuelle de la liste des sous-traitants par l'administrateur"
+    ],
+    "dependencies": [],
+    "open_questions": [
+     "Quel format de fichier proposer pour l'export (CSV, PDF, autre) ?",
+     "Faut-il inclure une date de dernière mise à jour dans le fichier exporté ?",
+     "La liste doit-elle être accessible via l'API pour automatisation ?"
+    ],
+    "evidence_ids": [
+     "145",
+     "179",
+     "34"
+    ],
+    "evidence_needs": [
+     {
+      "feedback_id": 145,
+      "position": 1
+     },
+     {
+      "feedback_id": 179,
+      "position": 1
+     },
+     {
+      "feedback_id": 34,
+      "position": 1
+     }
+    ],
+    "problem": null,
+    "module": "admin"
+   }
+  }
+ ]
+}

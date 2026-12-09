@@ -1,0 +1,791 @@
+{
+ "meta": {
+  "kind": "match",
+  "variant": "v1",
+  "date": "2026-12-04T12:19:19+00:00",
+  "drafts": 23,
+  "work_items": 27,
+  "floor": 0.6,
+  "prompt": "match_to_backlog v1",
+  "provider": "local",
+  "model": "google/gemma-4-26b-a4b-qat",
+  "calls": 15,
+  "shortlist_size": 3,
+  "parent_limit": 0,
+  "wall_s": 24.4
+ },
+ "metrics": {
+  "per_draft": {
+   "precision": 1.0,
+   "recall": 0.6153846153846154,
+   "misses": [
+    "single-333: matched None, labels say BL-19",
+    "single-400: matched None, labels say BL-09",
+    "single-424: matched None, labels say BL-10",
+    "single-503: matched None, labels say BL-07",
+    "single-589: matched None, labels say BL-26"
+   ]
+  },
+  "per_feedback": {
+   "precision": 0.990990990990991,
+   "recall": 0.9482758620689655
+  },
+  "recall_split": {
+   "with_parent": 0.6153846153846154,
+   "without_parent": null
+  },
+  "shortlist_recall": {
+   "all": [
+    10,
+    13
+   ],
+   "with_parent": [
+    10,
+    13
+   ],
+   "without_parent": [
+    0,
+    0
+   ]
+  },
+  "off_label": {
+   "comments": 12,
+   "pulled": []
+  },
+  "errors": 0
+ },
+ "rows": [
+  {
+   "key": "theme-1",
+   "theme": "Export PDF du Gantt complet",
+   "evidence": [
+    "FB-0006",
+    "FB-0026",
+    "FB-0038",
+    "FB-0055",
+    "FB-0067",
+    "FB-0072",
+    "FB-0086",
+    "FB-0099",
+    "FB-0112",
+    "FB-0119",
+    "FB-0129",
+    "FB-0131",
+    "FB-0143",
+    "FB-0156",
+    "FB-0168",
+    "FB-0176",
+    "FB-0184",
+    "FB-0187",
+    "FB-0192",
+    "FB-0194",
+    "FB-0195",
+    "FB-0197",
+    "FB-0204",
+    "FB-0206",
+    "FB-0212",
+    "FB-0213",
+    "FB-0221",
+    "FB-0224",
+    "FB-0227",
+    "FB-0233",
+    "FB-0235",
+    "FB-0242",
+    "FB-0245",
+    "FB-0250",
+    "FB-0252",
+    "FB-0253",
+    "FB-0262",
+    "FB-0263",
+    "FB-0270",
+    "FB-0271"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-02",
+    "BL-11",
+    "BL-01"
+   ],
+   "similarity": [
+    0.828,
+    0.6967,
+    0.6375
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0192",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0204",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0221",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0253",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0270",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0271",
+     "under": "BL-02"
+    }
+   ],
+   "reason": "Le besoin concerne l'exportation complète de la vue Gantt au format PDF avec gestion du découpage, alors que le ticket 1 ne propose qu'une capture PNG de la zone visible à l'écran.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-2",
+   "theme": "Notifications push Android défectueuses",
+   "evidence": [
+    "FB-0138",
+    "FB-0146",
+    "FB-0147",
+    "FB-0150",
+    "FB-0151",
+    "FB-0154",
+    "FB-0157",
+    "FB-0159",
+    "FB-0162",
+    "FB-0166",
+    "FB-0170",
+    "FB-0171",
+    "FB-0172",
+    "FB-0185",
+    "FB-0189",
+    "FB-0196",
+    "FB-0198",
+    "FB-0207",
+    "FB-0215",
+    "FB-0220",
+    "FB-0225",
+    "FB-0231",
+    "FB-0236",
+    "FB-0239",
+    "FB-0249",
+    "FB-0256",
+    "FB-0264",
+    "FB-0267"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "no candidate"
+  },
+  {
+   "key": "theme-3",
+   "theme": "Tâches récurrentes par fréquence",
+   "evidence": [
+    "FB-0001",
+    "FB-0011",
+    "FB-0023",
+    "FB-0035",
+    "FB-0042",
+    "FB-0049",
+    "FB-0063",
+    "FB-0074",
+    "FB-0084",
+    "FB-0093",
+    "FB-0106",
+    "FB-0114",
+    "FB-0122",
+    "FB-0135",
+    "FB-0149",
+    "FB-0161",
+    "FB-0173",
+    "FB-0186",
+    "FB-0201",
+    "FB-0243",
+    "FB-0266",
+    "FB-0272"
+   ],
+   "expected": "BL-07",
+   "matched": "BL-07",
+   "shortlist": [
+    "BL-07",
+    "BL-10",
+    "BL-09"
+   ],
+   "similarity": [
+    0.7925,
+    0.7366,
+    0.6679
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin concerne la mise en place de tâches récurrentes selon différentes fréquences, ce qui correspond exactement à la description du ticket 1.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-4",
+   "theme": "Saisie du temps passé par tâche",
+   "evidence": [
+    "FB-0002",
+    "FB-0016",
+    "FB-0025",
+    "FB-0039",
+    "FB-0044",
+    "FB-0054",
+    "FB-0062",
+    "FB-0070",
+    "FB-0088",
+    "FB-0102",
+    "FB-0110",
+    "FB-0113",
+    "FB-0136",
+    "FB-0160",
+    "FB-0167",
+    "FB-0200",
+    "FB-0214",
+    "FB-0230",
+    "FB-0244",
+    "FB-0258"
+   ],
+   "expected": "BL-10",
+   "matched": "BL-10",
+   "shortlist": [
+    "BL-10",
+    "BL-09",
+    "BL-11"
+   ],
+   "similarity": [
+    0.8592,
+    0.7038,
+    0.6738
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin concerne l'ajout d'une fonctionnalité de saisie du temps passé (manuelle ou via chronomètre) sur les tâches, ce qui correspond exactement au titre du ticket 1.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-5",
+   "theme": "Doublons et saturation de l'intégration Slack",
+   "evidence": [
+    "FB-0010",
+    "FB-0029",
+    "FB-0031",
+    "FB-0046",
+    "FB-0058",
+    "FB-0066",
+    "FB-0081",
+    "FB-0094",
+    "FB-0104",
+    "FB-0124",
+    "FB-0132",
+    "FB-0142",
+    "FB-0169",
+    "FB-0188",
+    "FB-0199",
+    "FB-0255",
+    "FB-0261"
+   ],
+   "expected": "BL-06",
+   "matched": "BL-06",
+   "shortlist": [
+    "BL-06"
+   ],
+   "similarity": [
+    0.6914
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin concerne la réduction de la redondance des messages Slack lors des modifications de tâches, ce que le ticket propose de résoudre en regroupant les notifications et en supprimant les doublons.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-6",
+   "theme": "Authentification unique SSO SAML",
+   "evidence": [
+    "FB-0004",
+    "FB-0028",
+    "FB-0030",
+    "FB-0052",
+    "FB-0060",
+    "FB-0073",
+    "FB-0089",
+    "FB-0100",
+    "FB-0118",
+    "FB-0128",
+    "FB-0152",
+    "FB-0177",
+    "FB-0180",
+    "FB-0216",
+    "FB-0232",
+    "FB-0254"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-20"
+   ],
+   "similarity": [
+    0.6609
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0089",
+     "under": "BL-20"
+    },
+    {
+     "feedback": "FB-0118",
+     "under": "BL-20"
+    }
+   ],
+   "reason": "Le besoin concerne la mise en œuvre du protocole SSO SAML pour l'authentification unique, tandis que le ticket traite de la double authentification (2FA), ce qui est explicitement mentionné comme ne remplaçant pas le SSO dans le besoin.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-7",
+   "theme": "Champs personnalisés par projet",
+   "evidence": [
+    "FB-0005",
+    "FB-0018",
+    "FB-0027",
+    "FB-0047",
+    "FB-0053",
+    "FB-0064",
+    "FB-0079",
+    "FB-0098",
+    "FB-0101",
+    "FB-0126",
+    "FB-0144",
+    "FB-0155",
+    "FB-0178",
+    "FB-0205",
+    "FB-0208",
+    "FB-0219",
+    "FB-0234"
+   ],
+   "expected": "BL-09",
+   "matched": "BL-09",
+   "shortlist": [
+    "BL-09",
+    "BL-01",
+    "BL-10"
+   ],
+   "similarity": [
+    0.8748,
+    0.6909,
+    0.6427
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin demande la création de champs personnalisés typés au niveau du projet pour les tâches, ce qui correspond exactement à la description du ticket 1.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-8",
+   "theme": "Journal d'audit des actions d'administration",
+   "evidence": [
+    "FB-0003",
+    "FB-0014",
+    "FB-0033",
+    "FB-0065",
+    "FB-0080",
+    "FB-0091",
+    "FB-0097",
+    "FB-0117",
+    "FB-0127",
+    "FB-0137",
+    "FB-0175",
+    "FB-0182",
+    "FB-0211",
+    "FB-0247",
+    "FB-0257"
+   ],
+   "expected": "BL-19",
+   "matched": "BL-19",
+   "shortlist": [
+    "BL-19",
+    "BL-10",
+    "BL-01"
+   ],
+   "similarity": [
+    0.856,
+    0.6236,
+    0.6029
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin concerne la mise en place d'un journal d'audit pour tracer les actions des administrateurs, ce qui correspond exactement au titre du ticket 1.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-9",
+   "theme": "Intégration de GitLab aux tâches",
+   "evidence": [
+    "FB-0012",
+    "FB-0021",
+    "FB-0036",
+    "FB-0057",
+    "FB-0078",
+    "FB-0082",
+    "FB-0108",
+    "FB-0123",
+    "FB-0133",
+    "FB-0153",
+    "FB-0190",
+    "FB-0202",
+    "FB-0223",
+    "FB-0265"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-16",
+    "BL-27",
+    "BL-10"
+   ],
+   "similarity": [
+    0.783,
+    0.6108,
+    0.6067
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0123",
+     "under": "BL-16"
+    },
+    {
+     "feedback": "FB-0202",
+     "under": "BL-16"
+    },
+    {
+     "feedback": "FB-0223",
+     "under": "BL-16"
+    }
+   ],
+   "reason": "Le besoin concerne l'intégration de GitLab pour lier des commits et merge requests aux tâches, tandis que le ticket 1 traite de l'intégration de GitHub pour les pull requests.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-10",
+   "theme": "Gestion des dépendances dans le Gantt",
+   "evidence": [
+    "FB-0013",
+    "FB-0019",
+    "FB-0041",
+    "FB-0056",
+    "FB-0077",
+    "FB-0087",
+    "FB-0095",
+    "FB-0111",
+    "FB-0130",
+    "FB-0158",
+    "FB-0191",
+    "FB-0203",
+    "FB-0238",
+    "FB-0260"
+   ],
+   "expected": "BL-11",
+   "matched": "BL-11",
+   "shortlist": [
+    "BL-11",
+    "BL-10",
+    "BL-16"
+   ],
+   "similarity": [
+    0.8566,
+    0.7562,
+    0.7124
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin demande la mise en place de liens de dépendance et la mise à jour automatique des tâches dans le diagramme de Gantt, ce qui correspond exactement au ticket 1.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-11",
+   "theme": "Engagement contractuel hébergement données UE",
+   "evidence": [
+    "FB-0008",
+    "FB-0034",
+    "FB-0061",
+    "FB-0075",
+    "FB-0109",
+    "FB-0145",
+    "FB-0179",
+    "FB-0217",
+    "FB-0248"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "no candidate"
+  },
+  {
+   "key": "theme-12",
+   "theme": "Échec de l'envoi de photos sur iPad",
+   "evidence": [
+    "FB-0274",
+    "FB-0281",
+    "FB-0286",
+    "FB-0293",
+    "FB-0296",
+    "FB-0306",
+    "FB-0311"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "no candidate"
+  },
+  {
+   "key": "theme-13",
+   "theme": "Intégration de plateformes de gestion de code",
+   "evidence": [
+    "FB-0228",
+    "FB-0276",
+    "FB-0279",
+    "FB-0287",
+    "FB-0298",
+    "FB-0308"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-16",
+    "BL-27",
+    "BL-11"
+   ],
+   "similarity": [
+    0.8113,
+    0.6401,
+    0.6249
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0279",
+     "under": "BL-16"
+    }
+   ],
+   "reason": "Le besoin concerne l'intégration de services de gestion de code (Bitbucket, Azure DevOps, Gitea) pour lier les tâches aux pull requests, tandis que le ticket 1 concerne spécifiquement GitHub.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-14",
+   "theme": "Webhooks et automatisation via API",
+   "evidence": [
+    "FB-0280",
+    "FB-0285",
+    "FB-0288",
+    "FB-0290",
+    "FB-0294",
+    "FB-0309",
+    "FB-0313"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "no candidate"
+  },
+  {
+   "key": "theme-15",
+   "theme": "Gestion et restriction des jetons d'API",
+   "evidence": [
+    "FB-0277",
+    "FB-0278",
+    "FB-0295",
+    "FB-0305",
+    "FB-0314"
+   ],
+   "expected": "BL-26",
+   "matched": "BL-26",
+   "shortlist": [
+    "BL-26"
+   ],
+   "similarity": [
+    0.842
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin demande une gestion granulaire et sécurisée des jetons d'API (permissions, expiration, rotation, administration) et le ticket 1 couvre l'intégralité de ces fonctionnalités.",
+   "attempts": 1
+  },
+  {
+   "key": "theme-16",
+   "theme": "Réception des e-mails d'invitation",
+   "evidence": [
+    "FB-0275",
+    "FB-0283",
+    "FB-0291",
+    "FB-0303"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "no candidate"
+  },
+  {
+   "key": "single-353",
+   "theme": null,
+   "evidence": [
+    "FB-0068",
+    "FB-0174"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-16",
+    "BL-09"
+   ],
+   "similarity": [
+    0.6424,
+    0.6102
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Le besoin concerne l'intégration de fichiers Google Drive dans les tâches, tandis que les tickets proposés traitent de la liaison de pull requests GitHub ou de l'ajout de champs personnalisés.",
+   "attempts": 1
+  },
+  {
+   "key": "single-333",
+   "theme": null,
+   "evidence": [
+    "FB-0048"
+   ],
+   "expected": "BL-19",
+   "matched": null,
+   "shortlist": [
+    "BL-19"
+   ],
+   "similarity": [
+    0.6261
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin concerne l'automatisation de la revue des accès, tandis que le ticket propose un journal d'audit des actions des administrateurs, ce qui est une fonctionnalité différente.",
+   "attempts": 1
+  },
+  {
+   "key": "single-400",
+   "theme": null,
+   "evidence": [
+    "FB-0115"
+   ],
+   "expected": "BL-09",
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "no candidate"
+  },
+  {
+   "key": "single-424",
+   "theme": null,
+   "evidence": [
+    "FB-0139"
+   ],
+   "expected": "BL-10",
+   "matched": null,
+   "shortlist": [
+    "BL-10"
+   ],
+   "similarity": [
+    0.6029
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin concerne le détail des jours passés pour la facturation en régie, tandis que le ticket propose un suivi du temps passé par tâche, ce qui est une granularité différente.",
+   "attempts": 1
+  },
+  {
+   "key": "single-503",
+   "theme": null,
+   "evidence": [
+    "FB-0218"
+   ],
+   "expected": "BL-07",
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "no candidate"
+  },
+  {
+   "key": "single-589",
+   "theme": null,
+   "evidence": [
+    "FB-0289"
+   ],
+   "expected": "BL-26",
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "no candidate"
+  },
+  {
+   "key": "single-604",
+   "theme": null,
+   "evidence": [
+    "FB-0304"
+   ],
+   "expected": "BL-27",
+   "matched": "BL-27",
+   "shortlist": [
+    "BL-27"
+   ],
+   "similarity": [
+    0.6886
+   ],
+   "hinted": [],
+   "parented": true,
+   "off_label": [],
+   "reason": "Le besoin demande une reprise correcte de l'historique lors de l'import Jira, tandis que le ticket propose d'étendre les données importées (sous-tâches, sprints, pièces jointes) pour assurer une migration complète.",
+   "attempts": 1
+  }
+ ]
+}

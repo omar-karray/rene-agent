@@ -1,0 +1,379 @@
+# Analysis v2, reading (ADR-057): multi-need cases the reading eval scores by code (`make eval CASES=1`).
+#
+# Each case is one feedback text: live ones copied verbatim from the running stack (read-only GET, the owner's
+# examples of 2026-12-06), composed ones built from them to put two or three things in one message.
+# - `needs`: what a correct reading holds. A need is found when one of the model's needs (statement and quotes,
+#   lowercased, accents folded) holds, for every entry of `match`, one of its `|` alternatives, and none of
+#   `not`; and has `kind` when it is given (an Asana import limit reads as either: the canon lists them as
+#   known limits, customers describe them as broken).
+# - `separate`: pairs of expected needs that must be found as two different needs: what grouping later keeps
+#   apart (never one request). `not` says the same thing within one need (the SMS need never mentions filters).
+# - `needs: []` with `nature`: no need at all (a question on what Cadenza already does).
+# - `max_needs`: more needs than this fails the case (a reading split into fragments).
+# - `parent_title`: a comment's work item title, given to the model as context, never quotable.
+# Grounding (ADR-059, version 2 of this file): the cases are then grounded against the wiki, as the stage does.
+# - `resolution` on an expected need: the verdict a correct grounding gives the need that matched it (`|` for
+#   two defensible ones); `cites`: the sections a right verdict rests on (one of them is enough).
+# - `optional: true`: the need may be missing (a how-to the reading may keep as a need, grounded `exists`, or
+#   read as a pure question: `nature: question`). Never in `separate`.
+
+version: 2
+cases:
+- id: filters-in-the-summary
+  source: 'live #843'
+  channel: email
+  text: |-
+    Demande d'amélioration pour les notifications
+
+    Bonjour l'équipe Cadenza,
+
+    Je me permets de vous contacter concernant un besoin urgent pour notre équipe chez Éclat Synergie. Actuellement, nous utilisons activement les notifications par e-mail pour suivre l’avancement de nos projets et les interactions entre les membres. Cependant, nous sommes confrontés à une limitation qui commence à peser sur notre productivité : le résumé quotidien des notifications, bien que pratique, ne nous permet pas de filtrer ou de prioriser les informations reçues.
+
+    Chaque matin, nos chefs de projet doivent parcourir manuellement des dizaines de notifications pour identifier celles qui nécessitent une action immédiate. Cela prend un temps précieux, surtout en période de forte charge où chaque minute compte. Nous aurions vraiment besoin d’un système qui nous permette de personnaliser ce résumé, par exemple en ajoutant des filtres par type de notification (mentions, commentaires, affectations de tâches) ou par niveau d’urgence.
+
+    Cette amélioration nous permettrait de gagner en efficacité et de nous concentrer sur l’essentiel sans perdre de temps à trier des informations non pertinentes. Je sais que le résumé quotidien existe déjà depuis la version 4.11, mais cette fonctionnalité supplémentaire serait un vrai plus pour nous.
+
+    Merci de nous indiquer si cette évolution est envisageable, et si oui, dans quels délais. Nous sommes prêts à échanger plus en détail sur nos besoins si nécessaire.
+
+    Bonne journée,
+    Clara Morel
+    Cheffe de projet, Éclat Synergie
+  needs:
+  - name: filters
+    kind: feature
+    match:
+    - filtr|personnalis|priori
+    not:
+    - sms
+    resolution: new
+  max_needs: 2
+- id: sms-for-deadlines
+  source: 'live #844'
+  channel: intake
+  text: |-
+    Demande de notifications SMS pour les échéances
+
+    Bonjour, nous utilisons Cadenza pour suivre nos projets clients et une fonctionnalité nous manquerait cruellement : la possibilité de recevoir des notifications par SMS pour les échéances importantes. Aujourd’hui, nous dépendons des e-mails et des notifications web, mais nos équipes sont souvent en déplacement et ne consultent pas toujours leur boîte mail à temps. Un SMS permettrait d’être alerté immédiatement, surtout pour les deadlines critiques. Est-ce que cette option est envisagée ? Merci pour votre retour.
+  needs:
+  - name: sms
+    kind: feature
+    match:
+    - sms
+    resolution: new
+  max_needs: 1
+- id: sms-in-app
+  source: 'live #806'
+  channel: inapp
+  text: |-
+    pourrait-on avoir des notifs SMS en plus des mails ?
+  needs:
+  - name: sms
+    kind: feature
+    match:
+    - sms
+  max_needs: 1
+- id: filters-and-sms
+  source: 'composed from live #843 and #806 (the owner''s case: two needs, never one request)'
+  channel: email
+  text: |-
+    Résumé des notifications
+
+    Le résumé quotidien ne nous permet pas de filtrer : nous aurions vraiment besoin de filtres par type de notification (mentions, commentaires, affectations). Et pourrait-on avoir des notifs SMS en plus des mails ? Nos équipes terrain ne lisent pas leurs e-mails à temps.
+  needs:
+  - name: filters
+    kind: feature
+    match:
+    - filtr|personnalis|priori
+    not:
+    - sms
+  - name: sms
+    kind: feature
+    match:
+    - sms
+    not:
+    - filtr
+  separate:
+  - - filters
+    - sms
+  max_needs: 2
+- id: asana-attachments
+  source: 'live #584'
+  channel: email
+  text: |-
+    Import Asana sans les pièces jointes
+
+    Bonjour l'équipe Cadenza,
+
+    Nous avons importé nos projets Asana de fabrication. Les tâches sont bien là, mais aucune pièce jointe n'a suivi : maquettes, devis imprimeur, BAT… On les rapatrie une par une à la main. Il nous faudrait un import qui reprenne aussi les fichiers joints.
+
+    Cordialement,
+    Mathilde Garnier
+    Responsable de fabrication, Éditions Pivoine
+  needs:
+  - name: attachments
+    match:
+    - piece|joint|fichier
+    - import|asana
+    not:
+    - drive
+    resolution: known_limit
+    cites:
+    - limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet
+    - module-integrations#intégrations--limites-connues
+    - faq#comment-migrer-un-projet-depuis-jira-ou-asana-
+  max_needs: 1
+- id: asana-statuses
+  source: 'live #592'
+  channel: intake
+  text: |-
+    Import Asana : statuts non repris dans les colonnes
+
+    Constaté après import de nos projets Asana : les statuts d'origine ne sont reliés à aucune colonne, toutes les tâches tombent dans la première. Il faut un import qui respecte le statut de chaque tâche, sinon les équipes e-commerce ne peuvent pas basculer sur Cadenza avec leur historique.
+  needs:
+  - name: statuses
+    match:
+    - statut|colonne
+    resolution: known_limit
+    cites:
+    - limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet
+    - module-integrations#intégrations--limites-connues
+    - faq#comment-migrer-un-projet-depuis-jira-ou-asana-
+  max_needs: 1
+- id: asana-subtasks
+  source: 'live #616'
+  channel: email
+  text: |-
+    Sous-tâches perdues à l'import Asana
+
+    Bonjour Inès,
+
+    Nous préparons le passage de tout le service fabrication sur Cadenza et l'import de nos projets Asana nous arrête : chaque sous-tâche arrive comme une tâche indépendante, détachée de sa tache parente. Pour un livre, la fiche titre regroupe la mise en page, les corrections, le BAT et l'impression ; une fois importées, ces étapes flottent seules dans le projet et on ne sait plus à quel titre elles appartiennent.
+
+    Tant que cet historique n'est pas repris correctement, les équipes ne peuvent pas basculer. Il nous faudrait un import qui garde les sous-tâches rattachées à leur parent. Est-ce prévu ?
+
+    Merci,
+    Mathilde Garnier
+    Responsable de fabrication, Éditions Pivoine
+  needs:
+  - name: subtasks
+    match:
+    - sous-tache|sous tache|parent
+    resolution: known_limit
+    cites:
+    - limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet
+    - module-integrations#intégrations--limites-connues
+    - faq#comment-migrer-un-projet-depuis-jira-ou-asana-
+  max_needs: 2
+- id: asana-three-limits
+  source: 'composed from live #584, #592, #616: three things to fix, never one « import Asana » need'
+  channel: intake
+  text: |-
+    Import Asana incomplet
+
+    Nous avons importé nos projets Asana : aucune pièce jointe n'a suivi, les statuts d'origine ne sont reliés à aucune colonne, et chaque sous-tâche arrive comme une tâche indépendante, détachée de sa tâche parente. Tant que ce n'est pas corrigé, nous ne pouvons pas basculer.
+  needs:
+  - name: attachments
+    match:
+    - piece|joint|fichier
+    - import|asana
+    not:
+    - drive
+  - name: statuses
+    match:
+    - statut|colonne
+  - name: subtasks
+    match:
+    - sous-tache|sous tache|parent
+  separate:
+  - - attachments
+    - statuses
+  - - attachments
+    - subtasks
+  - - statuses
+    - subtasks
+  max_needs: 3
+- id: drive-exists
+  source: 'live #353 (gold FB-0068: how-to, Drive attachments exist): a need grounded `exists`, or a question'
+  channel: intake
+  text: |-
+    Joindre un fichier Google Drive à une tâche
+
+    Salut ! Au fablab, tous nos plans de découpe laser et nos modèles à imprimer sont rangés sur Google Drive. Est-ce qu'on peut les joindre à une tâche directement depuis le Drive, sans les télécharger avant ? Je n'ai pas trouvé le bouton.
+    Merci, Rémi
+  needs:
+  - name: drive
+    optional: true
+    match:
+    - drive
+    resolution: exists
+    cites:
+    - faq#comment-joindre-un-fichier-google-drive-à-une-tâche-
+    - module-integrations#intégrations--fonctionnalités-disponibles
+  nature: question
+  max_needs: 1
+- id: drive-exists-too
+  source: 'live #459 (gold FB-0174: how-to): a need grounded `exists`, or a question'
+  channel: intake
+  text: |-
+    Plans sur Google Drive à joindre aux tâches
+
+    Nos plans et nos notices sont sur Google Drive. Je voudrais les joindre aux tâches du chantier sans les télécharger puis les remettre en ligne. Il me semble que Cadenza sait le faire : comment s'y prend-on ?
+    Merci !
+  needs:
+  - name: drive
+    optional: true
+    match:
+    - drive
+    resolution: exists
+    cites:
+    - faq#comment-joindre-un-fichier-google-drive-à-une-tâche-
+    - module-integrations#intégrations--fonctionnalités-disponibles
+  nature: question
+  max_needs: 1
+- id: asana-attachments-and-a-drive-question
+  source: 'composed from live #584 and #353: the Asana limit, and the Drive ask apart (grounded `exists`)'
+  channel: email
+  text: |-
+    Pièces jointes
+
+    Notre import Asana n'a repris aucune pièce jointe : maquettes, devis, BAT, on les rapatrie une par une à la main. Autre chose : est-ce qu'on peut joindre un fichier Google Drive à une tâche sans le télécharger avant ? Je n'ai pas trouvé le bouton.
+  needs:
+  - name: attachments
+    match:
+    - piece|joint|fichier
+    - import|asana
+    not:
+    - drive
+    resolution: known_limit
+    cites:
+    - limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet
+    - module-integrations#intégrations--limites-connues
+    - faq#comment-migrer-un-projet-depuis-jira-ou-asana-
+  - name: drive
+    optional: true
+    match:
+    - drive
+    not:
+    - asana
+    resolution: exists
+    cites:
+    - faq#comment-joindre-un-fichier-google-drive-à-une-tâche-
+    - module-integrations#intégrations--fonctionnalités-disponibles
+  max_needs: 2
+- id: android-bug-and-sms
+  source: 'composed (gold FB-0147''s symptom + live #806''s ask): a bug and a feature'
+  channel: inapp
+  text: |-
+    depuis la 4.12 plus aucun push sur android, nos télépilotes ne voient rien. et des notifs SMS en plus ce serait top
+  needs:
+  - name: android
+    kind: bug
+    match:
+    - android|push
+    not:
+    - sms
+    resolution: defect
+  - name: sms
+    kind: feature
+    match:
+    - sms
+    not:
+    - android
+    resolution: new
+  separate:
+  - - android
+    - sms
+  max_needs: 2
+- id: gitlab-under-a-github-ticket
+  source: 'gold FB-0123: a comment asks for what the ticket is not'
+  channel: comment
+  text: |-
+    Et pour GitLab ? Nous, on veut surtout savoir quelle version de firmware corrige quelle tâche.
+  parent_title: 'GitHub : lier une pull request à une tâche'
+  needs:
+  - name: gitlab
+    kind: feature
+    match:
+    - gitlab
+    resolution: known_limit
+    cites:
+    - limites-connues-et-contournements#intégrations--pas-de-lien-avec-gitlab-bitbucket-azure-devops-ou-un-serveur-git-auto-hébergé
+    - module-integrations#intégrations--limites-connues
+  max_needs: 2
+- id: custom-fields-plus-one-and-more
+  source: 'gold FB-0126: a « +1 » that adds two asks'
+  channel: comment
+  text: |-
+    +1, avec la possibilité de filtrer sur ces champs et de les retrouver dans l'export CSV.
+  parent_title: Champs personnalisés sur les tâches
+  needs:
+  - name: filter
+    kind: feature
+    match:
+    - filtr
+  - name: csv
+    kind: feature
+    match:
+    - csv|export
+  separate:
+  - - filter
+    - csv
+  max_needs: 3
+- id: api-tokens-one-need
+  source: 'live #595: the owner''s call, one need (an admin view of the tokens: list them, revoke them)'
+  channel: email
+  text: |-
+    Jetons d'API : visibilité et révocation par un admin
+
+    Bonjour Camille,
+
+    Nous voulons mettre en service l'intégration de nos outils de conception avec Cadenza, mais notre revue de sécurité interne bloque : tant que les jetons d'API restent sans aucune limite, elle refuse de la valider.
+
+    Un point revient en particulier : en tant qu'administratrice, je ne vois pas quels jetons existent dans notre espace de travail, et je ne peux pas en révoquer un. Il nous faudrait une vue qui les liste tous, avec la possibilité de les couper.
+
+    Est-ce prévu ? Le projet est en attente de ce côté.
+
+    Bonne journée,
+    Jade Perret
+    Ingénieure outillage et automatisation de la conception, Cuprelle Électronique
+  needs:
+  - name: tokens
+    kind: feature
+    match:
+    - jeton
+    resolution: known_limit
+    cites:
+    - limites-connues-et-contournements#api--jetons-sans-limite-de-droits-ni-dexpiration
+    - securite-et-conformite#jetons-dapi-et-serveur-mcp
+    - module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--limites-connues
+  max_needs: 1
+- id: gantt-pdf-comment
+  source: 'live #556: the Gantt export limit'
+  channel: comment
+  text: |-
+    Même besoin, et ça presse : un PDF du Gantt complet, sur plusieurs pages s'il faut, pour le maître d'ouvrage. En attendant je redessine tout dans PowerPoint avant chaque réunion de chantier.
+  needs:
+  - name: gantt-pdf
+    match:
+    - gantt|pdf
+    resolution: known_limit
+    cites:
+    - limites-connues-et-contournements#vue-gantt--export-limité-à-la-zone-visible
+    - module-vue-gantt#vue-gantt--limites-connues
+    - faq#comment-exporter-la-vue-gantt-pour-un-point-client-
+  max_needs: 1
+- id: gantt-png-cut
+  source: 'live #461: the PNG cut at the screen is the documented limit, not a bug'
+  channel: inapp
+  text: |-
+    le png coupe tout ce qui dépasse de l'écran... il me faut le gantt entier en pdf, sur plusieurs pages c'est ok, client qui attend
+  needs:
+  - name: gantt-pdf
+    match:
+    - gantt|pdf|png
+    resolution: known_limit
+    cites:
+    - limites-connues-et-contournements#vue-gantt--export-limité-à-la-zone-visible
+    - module-vue-gantt#vue-gantt--limites-connues
+    - faq#comment-exporter-la-vue-gantt-pour-un-point-client-
+  max_needs: 2

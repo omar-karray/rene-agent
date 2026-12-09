@@ -2,7 +2,38 @@
  * Typed client for copilot-api. Same origin: Traefik routes /api to the API.
  * `request()` is shared with the developer console (app/console/_lib/api.ts); `api` holds the product endpoints.
  */
-import { parseHealth, type HealthReport, type LlmHealth } from "./health";
+import type {
+  ChangeVia,
+  ChangeView,
+  DecisionAction,
+  Fate,
+  OperationArgs,
+  Preview,
+  ProposalView,
+  TargetType,
+} from "./changes";
+import type { GuidedAction, GuidedView } from "./guided";
+import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
+import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
+import type {
+  BatchReport,
+  BatchRequest,
+  BugTriage,
+  EvidencePage,
+  CustomerRequest,
+  FeedbackDetail,
+  FeedbackItem,
+  InsightsSummary,
+  RequestDetail,
+  RunStatus,
+  StoryAction,
+  StoryListItem,
+  StoryOutcome,
+  StoryStatus,
+  StoryView,
+  Theme,
+  UserStory,
+} from "./product";
 
 /** A non-2xx answer (status set) or an unreadable body. Network failures stay the fetch TypeError. */
 export class ApiError extends Error {
@@ -29,16 +60,149 @@ export async function request<T>(path: string, { dataStatuses = [], ...init }: R
   const isData = response.ok || dataStatuses.includes(response.status);
   // A 503 without JSON is Traefik saying the API is gone, not the API's own report.
   if (isData && body !== undefined) return body as T;
-  const detail =
-    typeof body === "object" && body !== null && "detail" in body && typeof body.detail === "string"
-      ? body.detail
-      : `HTTP ${response.status}${isData ? " (invalid JSON)" : ""}`;
-  throw new ApiError(response.status, detail);
+  throw new ApiError(response.status, errorDetail(body) ?? `HTTP ${response.status}${isData ? " (invalid JSON)" : ""}`);
+}
+
+/** The API's `detail`: a string, or FastAPI's list of validation errors (`[{loc, msg}]`) joined in one line. */
+function errorDetail(body: unknown): string | null {
+  if (typeof body !== "object" || body === null || !("detail" in body)) return null;
+  const { detail } = body;
+  if (typeof detail === "string") return detail;
+  if (!Array.isArray(detail)) return null;
+  const lines = detail.map((d: { loc?: unknown[]; msg?: unknown }) =>
+    [Array.isArray(d.loc) ? d.loc.slice(1).join(".") : "", typeof d.msg === "string" ? d.msg : ""]
+      .filter(Boolean)
+      .join(": "),
+  );
+  return lines.filter(Boolean).join("; ") || null;
+}
+
+/** A JSON request body with its content type. */
+export function jsonBody(method: "POST" | "PATCH" | "PUT", body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
+
+/** `?lens=…` when a lens is chosen: none is a plain count of accounts. */
+function lensQuery(lens: string | null): string {
+  return lens ? `?${new URLSearchParams({ lens })}` : "";
+}
+
+/** What a feedback list shows: a theme's members, or the ids an evidence list cites. */
+export type FeedbackFilter = { theme: number } | { ids: readonly number[] };
+const MAX_IDS = 50; // the API's bound
+
+function feedbackQuery(filter: FeedbackFilter): string {
+  const params = new URLSearchParams();
+  if ("theme" in filter) params.set("theme", String(filter.theme));
+  else filter.ids.slice(0, MAX_IDS).forEach((id) => params.append("ids", String(id)));
+  return params.toString();
 }
 
 export const api = {
   /** Overall status and one row per dependency; 200 or 503 with the same body. */
   health: async (): Promise<HealthReport> => parseHealth(await request<unknown>("/health", { dataStatuses: [503] })),
-  /** Active LLM provider, every provider's health and the replay store. */
+  /** Every provider's health and whether it can be chosen, and the defaults. */
   llmHealth: () => request<LlmHealth>("/health/llm"),
+  /** Both storage backends and the active one. */
+  storageHealth: () => request<StorageHealth>("/health/storage"),
+  /** Switches the storage backend at runtime (demo fallback). */
+  setStorage: (backend: StorageBackend) =>
+    request<{ active: StorageBackend }>("/storage/active", jsonBody("PUT", { backend })),
+
+  /** Every theme, largest first, with its counts, its requests (one per kind at most) and up to three quotes. */
+  themes: () => request<Theme[]>("/themes"),
+  /** The requests, both kinds (a `bug` one goes to triage, never to a story). */
+  requests: () => request<CustomerRequest[]>("/requests"),
+  /** One theme as the list shows it, for its own page; 404 when unknown. */
+  theme: (id: number) => request<Theme>(`/themes/${id}`),
+  /** One request with its theme, backlog match, rank (under `lens`) or severity, and stories; 404 when unknown. */
+  requestDetail: (id: number, lens: string | null) =>
+    request<RequestDetail>(`/requests/${id}${lens ? `?${new URLSearchParams({ lens })}` : ""}`),
+  /** One page of a request's evidence, newest first, each row with its stored quote, and the total. */
+  requestEvidence: (id: number, offset: number, limit: number) =>
+    request<EvidencePage>(`/requests/${id}/evidence?${new URLSearchParams({ offset: String(offset), limit: String(limit) })}`),
+  /** Every bug request with its severity (S1–S3) and the facts behind it, most severe first. */
+  triage: () => request<BugTriage[]>("/triage"),
+  /** The counts above the theme cards and « À regarder », in the API's order. */
+  insightsSummary: () => request<InsightsSummary>("/insights/summary"),
+  /** One feedback, whole, with its account, themes, request and source. */
+  feedback: (id: number) => request<FeedbackDetail>(`/feedback/${id}`),
+  /** A theme's members or the cited ids (at most 50), newest first. */
+  feedbackList: (filter: FeedbackFilter) => request<FeedbackItem[]>(`/feedback?${feedbackQuery(filter)}`),
+
+  /**
+   * The plan now (TV.1): the horizon, the capacity, the features in plan order with the cut line, the bug lane, what
+   * is not ranked. Rebuilt by code from the stored judgments under a lens (none: a plain count); no model call.
+   */
+  plan: (lens: string | null) => request<PlanView>(`/prioritize${lensQuery(lens)}`),
+  /** What a what-if would move (Impact, Effort, MoSCoW of up to ten requests, a trial horizon): code, never saved. */
+  previewPlan: (body: PreviewRequest) => request<PreviewView>("/prioritize/preview", jsonBody("POST", body)),
+  /** René's explanation of one request's place, written now (one model call). */
+  explain: (requestId: number) =>
+    request<RationaleView>(`/prioritize/explain/${requestId}`, { method: "POST" }),
+  /** Starts a prioritize run (model calls): 202 with its id, 409 while it or an analysis runs. */
+  runPrioritize: () => request<{ run_id: number }>("/prioritize/run", { method: "POST" }),
+  /** The last prioritize run and whether it still runs: follow it at `/runs/{run_id}/trace`. */
+  prioritizeStatus: () => request<RunStatus>("/prioritize/run"),
+
+  /**
+   * Drafts, critiques (INVEST) and estimates a story, then pauses for the PO's review: synchronous, 3 to 7 model
+   * calls (about a minute). Nothing is written to Plane.
+   */
+  draftStory: (requestId: number) =>
+    request<StoryOutcome>("/stories/draft", jsonBody("POST", { request_id: requestId })),
+  /** The stories, newest first, optionally of one status; `waiting` says which wait for the PO. */
+  stories: (status?: StoryStatus) =>
+    request<StoryListItem[]>(status ? `/stories?status=${status}` : "/stories"),
+  story: (storyId: number) => request<StoryView>(`/stories/${storyId}`),
+  /** The PO's decision; `story` (the edits) comes with `approve` only. Approve is the only path to Plane. */
+  resumeStory: (storyId: number, action: StoryAction, story?: UserStory) =>
+    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", story ? { action, story } : { action })),
+  /** « Réessayer l'envoi »: the failed push of an approved story, from the node that failed; 409 when none to retry. */
+  pushStory: (storyId: number) => request<StoryOutcome>(`/stories/${storyId}/push`, { method: "POST" }),
+  /** Drafts the top N of the plan in the background, one review each: 202 with its run id; 409 while a run is open. */
+  startBatch: (body: BatchRequest) => request<{ run_id: number }>("/stories/batch", jsonBody("POST", body)),
+  /** One batch's report, items in plan order (drafted, skipped with its reason, failed). */
+  batch: (runId: number) => request<BatchReport>(`/stories/batch/${runId}`),
+  /** The latest batch's report; 404 while there has been none. */
+  latestBatch: () => request<BatchReport>("/stories/batch"),
+
+  /** The PO's own title for a request or a theme (ADR-063): applied at once, logged, undoable. 422: title refused. */
+  rename: (type: TargetType, id: number, title: string) =>
+    request<ChangeView>(`/${type === "request" ? "requests" : "themes"}/${id}/rename`, jsonBody("POST", { title })),
+  /** A target's change log (`REQ-34`, `TH-12`), newest first. */
+  changes: (target: string) => request<ChangeView[]>(`/changes?${new URLSearchParams({ target })}`),
+  /** What a merge, a move, « Pas une demande » or a placement would do now, or why it cannot; nothing is written. */
+  previewChange: (args: OperationArgs) => request<Preview>("/changes/preview", jsonBody("POST", args)),
+  /** The PO confirms it: applied at once, logged, undoable. 409 `{reason}` when it no longer applies. */
+  applyChange: (args: OperationArgs) => request<ChangeView>("/changes", jsonBody("POST", args)),
+  /** What became of a request that no longer exists (`REQ-34`); 404 when the log says nothing of it. */
+  changeFate: (target: string) => request<Fate>(`/changes/fate?${new URLSearchParams({ target })}`),
+  /** « Annuler »: the entry's inverse, by code; 409 with the reason when it cannot be undone now. */
+  undoChange: (entryId: number, via: ChangeVia = "screen") =>
+    request<ChangeView>(`/changes/${entryId}/undo`, jsonBody("POST", { via })),
+  /** A change René proposed in the chat. */
+  proposal: (id: number) => request<ProposalView>(`/proposals/${id}`),
+  /** The PO's decision on it; `title` with `edit` only. A second decision answers the first. */
+  decideProposal: (id: number, action: DecisionAction, title?: string) =>
+    request<ProposalView>(`/proposals/${id}/decision`, jsonBody("POST", title === undefined ? { action } : { action, title })),
+
+  /** « Analyser avec René » (P7): the session as the Flux panel shows it; no model call. */
+  guided: () => request<GuidedView>("/analysis/guided"),
+  /**
+   * A new session over the unread feedback, run to its first proposal (synchronous: a few model calls); a session that
+   * waits is answered as it is. 409 while another analysis runs or a step is running.
+   */
+  startGuided: () => request<GuidedView>("/analysis/guided/start", { method: "POST" }),
+  /**
+   * The PO's answer to the proposal on screen (`title` with `edit` only), then on to the next. An answer to another
+   * proposal moves nothing. 422: the title is refused; 409: a step is running.
+   */
+  decideGuided: (proposalId: number, action: GuidedAction, title?: string) =>
+    request<GuidedView>(
+      "/analysis/guided/decision",
+      jsonBody("POST", title === undefined ? { proposal_id: proposalId, action } : { proposal_id: proposalId, action, title }),
+    ),
+  /** « Reprendre »: a paused session goes on where it stopped. */
+  resumeGuided: () => request<GuidedView>("/analysis/guided/resume", { method: "POST" }),
 };

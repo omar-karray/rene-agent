@@ -14,17 +14,18 @@ is registered as a **factory** (the dev server's documented hook, an async conte
   graph without a context schema: same nodes and edges, nothing opened, and no JSON schema generated from
   dataclasses whose fields are clients;
 - for a run (`runtime.execution_runtime` set), it opens the live context exactly as `make ingest` /
-  `make analyze` do, records a `run` row (`stats.source = "studio"`, with the per-node steps of TC.3), and
+  `make analysis` do, records a `run` row (`stats.source = "studio"`, with the per-node steps of TC.3), and
   yields the compiled graph bound to that context; the context is closed and the row finished when the run
   ends, failed or not.
 
 Binding is done by `LiveGraph`, a subclass of the compiled graph built from the graph's own attributes
 (as `Pregel.copy` does) that overrides `astream` only: every way the server runs a graph (`ainvoke`,
 `astream_events` v2/v3) goes through it. It passes the live context whatever Studio sends (the context is
-infrastructure, not a run option), raises `recursion_limit` to the graph's need (analyze loops two steps
-per chunk: `RECURSION_LIMIT`), and adds the run's handlers to its callbacks: the step recorder (TC.3) and,
+infrastructure, not a run option), raises `recursion_limit` to the graph's need (the analysis loops per
+chunk: `RECURSION_LIMIT`), and adds the run's handlers to its callbacks: the step recorder (TC.3) and,
 for analyze, the call log (TC.4), so a Studio run's model calls show in the console like any other.
-The graph code itself is not forked: `ingest.GRAPH` and `analyze.GRAPH` are reused as they are.
+The graph code itself is not forked: `ingest.GRAPH` and the analysis's `pipeline.GRAPH` (v2, since the v1
+graph was deleted in TC.39) are reused as they are.
 """
 
 from __future__ import annotations
@@ -42,13 +43,16 @@ from langchain_core.runnables.config import merge_configs
 from langgraph.graph.state import CompiledStateGraph
 from langgraph_sdk.runtime import ServerRuntime
 
+from app.analysis.context import live_context as analysis_context
+from app.analysis.graphs import pipeline as analysis_graph
+from app.analysis.graphs.runner import RECURSION_LIMIT as ANALYSIS_RECURSION_LIMIT
+from app.console.assignments import live_router
 from app.core.llm import LLMRouter
 from app.core.settings import get_settings
 from app.core.storage import Storage
-from app.graphs import analyze as analyze_graph
-from app.graphs import ingest as ingest_graph
-from app.graphs.calls import CallLog
-from app.graphs.recorder import StepRecorder
+from app.ingest import graph as ingest_graph
+from app.runtime.calls import CallLog
+from app.runtime.recorder import StepRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -147,30 +151,29 @@ def factory(graph: Graph, open_run: OpenRun, *, min_recursion: int = DEFAULT_REC
 async def _ingest_run() -> AsyncIterator[LiveRun]:
     settings = get_settings()
     async with ingest_graph.ingest_context(settings, Storage.from_settings(settings)) as context:
-        run_id = await context.store.start_run("ingest", context.clock())
+        run_id = await context.store.start_run("ingest")
 
         async def finish(stats: dict[str, Any]) -> None:
-            await context.store.finish_run(run_id, context.clock(), stats)
+            await context.store.finish_run(run_id, stats)
 
         yield LiveRun(context=context, run_id=run_id, finish=finish)
 
 
 @cache
 def _router() -> LLMRouter:
-    """One router per dev-server process, like the API's (the API's runtime switch does not reach it)."""
-    return LLMRouter()
+    """One router per dev-server process, like the API's (the console's choice per graph reaches it: it is in
+    the database)."""
+    return live_router()
 
 
 @asynccontextmanager
 async def _analyze_run() -> AsyncIterator[LiveRun]:
-    router = _router()
-    provider = router.active
-    model = router.configs[provider].model if provider != "replay" else "replay"
-    context = analyze_graph.analyze_context(get_settings(), router, logger.info)
-    run_id = await context.store.start_run(context.clock(), provider, model)
+    router = await _router().for_graph("analyze")  # the console's choice, pinned for this run (ADR-062)
+    context = analysis_context(get_settings(), router, logger.info)
+    run_id = await context.runs.start_run(router.provider, router.model_name)
 
     async def finish(stats: dict[str, Any]) -> None:
-        await context.store.finish_run(run_id, context.clock(), stats)
+        await context.runs.finish_run(run_id, stats)
 
     calls = [CallLog(run_id, context.calls)] if context.calls is not None else []
     yield LiveRun(context=replace(context, run_id=run_id), run_id=run_id, finish=finish, handlers=calls)
@@ -178,4 +181,4 @@ async def _analyze_run() -> AsyncIterator[LiveRun]:
 
 # Registered in langgraph.json: "ingest": "./app/studio.py:ingest", "analyze": "./app/studio.py:analyze".
 ingest = factory(ingest_graph.GRAPH, _ingest_run)
-analyze = factory(analyze_graph.GRAPH, _analyze_run, min_recursion=analyze_graph.RECURSION_LIMIT)
+analyze = factory(analysis_graph.GRAPH, _analyze_run, min_recursion=ANALYSIS_RECURSION_LIMIT)

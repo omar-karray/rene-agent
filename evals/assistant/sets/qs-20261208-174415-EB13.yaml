@@ -1,0 +1,154 @@
+set: qs-20261208-174415-EB13
+title: /point
+title_edited: true
+created_at: '2026-12-08T17:44:15.710246Z'
+settings:
+  size: 10
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: thread
+model: google/gemma-4-26b-a4b-qat
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2113
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall: []
+dropped: []
+questions:
+- id: t01
+  layer: objects
+  question: /point
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: accueil
+  selection: null
+  angle: thread
+  text: /point
+  expected:
+    figures: []
+    cites: []
+  refs: []
+  thread_id: null
+  skill: null
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded:
+    turn: 1
+    status: done
+    provider: local
+    model: google/gemma-4-26b-a4b-qat
+    answer: |-
+      Voici le point sur les demandes prioritaires pour l'horizon actuel :
+
+      - [Journaliser et exporter les actions des administrateurs](REQ-224) : position 1 (Must), score RICE de 2.62 (rang RICE : 8).
+      - [Mettre en œuvre l'authentification unique via SAML](REQ-233) : position 2 (Must), score RICE de 2.25 (rang RICE : 11).
+      - [Garantir l'hébergement des données dans l'Union européenne](REQ-245) : position 3 (Must), score RICE de 1.38 (rang RICE : 17).
+
+      Ces trois demandes sont prévues pour le prochain sprint.
+    refs:
+    - REQ-224
+    - REQ-233
+    - REQ-245
+    tools:
+    - name: get_activity
+      args:
+        since: last_visit
+      summary:
+        count: 0
+        ids: {}
+      ms: 10
+    - name: list_items
+      args:
+        type: story
+        status: draft
+        limit: 8
+      summary:
+        count: 8
+        ids:
+          story:
+          - 18
+          - 17
+          - 16
+          - 15
+          - 13
+          - 11
+          - 10
+          - 9
+          request:
+          - 235
+          - 250
+          - 226
+          - 245
+          - 222
+          - 208
+          - 223
+          - 224
+        labels:
+          story:18: Permettre l'authentification via un fournisseur d'identité externe
+          story:17: Gérer le provisioning des comptes via SCIM
+          story:16: Augmenter le quota journalier de l'API
+          story:15: Fournir un document d'engagement de localisation des données dans l'UE
+          story:13: Lier des merge requests GitLab aux tâches
+          story:11: Exporter la vue Gantt complète en document de planification
+          story:10: Éviter la redondance des notifications Slack
+          story:9: Consulter et exporter le journal d'audit des administrateurs
+        filters:
+          status: draft
+      ms: 6
+    - name: list_items
+      args:
+        type: request
+        sort: rank
+        limit: 3
+      summary:
+        count: 3
+        ids:
+          request:
+          - 224
+          - 233
+          - 245
+          backlog:
+          - 20
+        labels:
+          request:224: Journaliser et exporter les actions des administrateurs
+          request:233: Mettre en œuvre l'authentification unique via SAML
+          request:245: Garantir l'hébergement des données dans l'Union européenne
+        filters: {}
+      ms: 67
+    seconds: 24.04
+    input_tokens: 24660
+    output_tokens: 340
+    error: null
+    run_id: 2120
+    asked_at: '2026-12-08T16:41:18Z'
+imported_from: null
+from_thread:
+  thread_id: chat-30bd8410804d4e71a76ea42210b81965
+  title: /point

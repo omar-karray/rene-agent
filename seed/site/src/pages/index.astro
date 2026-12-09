@@ -1,28 +1,293 @@
 ---
-// Home page of the wiki. It is the only page written for the site itself: every other page is a seed/docs file.
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import BookCards from '../components/BookCards.astro';
+// Cadenza's product page, the site's front door at `/` (the wiki home is /wiki/). A standalone page, not Starlight:
+// near-black, one cyan accent, IBM Plex (self-hosted with @fontsource, no font CDN), SVG screenshots that pop in and
+// drift with the scroll. All copy is in src/data/landing.ts; the styles and the motion rules in src/styles/landing.css.
+// Cadenza is fictional: the footer says so on this page, the wiki's banner on every wiki page.
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '../styles/landing.css';
+import sans400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url';
+import sans600 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url';
+import GanttShot from '../components/shots/GanttShot.astro';
+import HeroShot from '../components/shots/HeroShot.astro';
+import IntegrationsShot from '../components/shots/IntegrationsShot.astro';
+import KanbanShot from '../components/shots/KanbanShot.astro';
+import Mark from '../components/shots/Mark.astro';
+import MobileShot from '../components/shots/MobileShot.astro';
+import ReportingShot from '../components/shots/ReportingShot.astro';
+import SpartAiShot from '../components/shots/SpartAiShot.astro';
+import SprintsShot from '../components/shots/SprintsShot.astro';
+import * as copy from '../data/landing';
+import type { ShotId } from '../data/landing';
+import { typeset } from '../data/typography';
+
+const { features, featuresIntro, footer, hero, integrations, nav, nouveautes, pricing, spartAi, wikiHref } = typeset(copy);
+const shots: Record<ShotId, typeof KanbanShot> = {
+	kanban: KanbanShot,
+	gantt: GanttShot,
+	sprints: SprintsShot,
+	reporting: ReportingShot,
+	mobile: MobileShot,
+	integrations: IntegrationsShot,
+};
+const title = `Cadenza · ${hero.title.replace(/\.$/, '')}`;
 ---
 
-<StarlightPage
-	frontmatter={{
-		title: 'Accueil',
-		template: 'splash',
-		hero: {
-			title: 'Wiki interne de Cadenza',
-			tagline:
-				'Vision, OKR, fiches produit, PRD, notes de version et support de Cadenza, éditeur imaginaire d’un logiciel SaaS de gestion de projet.',
-			actions: [
-				{ text: 'Lire la vision produit', link: '/vision-et-strategie/vision-produit/', icon: 'right-arrow' },
-			],
-		},
-	}}
->
-	<p>
-		Cadenza n’existe pas. C’est l’entreprise simulée pour laquelle travaille <strong>PO Copilot</strong>, l’agent
-		IA qui aide un Product Owner à analyser les retours clients, prioriser et rédiger les user stories. Ce wiki joue
-		le rôle de son Notion ou de son Confluence : l’agent y lit la stratégie pour juger l’impact d’une demande et
-		l’état réel de chaque module. Toute personne, entreprise et adresse citée ici est inventée.
-	</p>
-	<div class="wiki-books"><BookCards /></div>
-</StarlightPage>
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={hero.lead} />
+		<!-- Fictional company: never indexed (robots.txt says the same). -->
+		<meta name="robots" content="noindex, nofollow" />
+		<meta name="theme-color" content="#0a0b0d" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="preload" href={sans400} as="font" type="font/woff2" crossorigin />
+		<link rel="preload" href={sans600} as="font" type="font/woff2" crossorigin />
+	</head>
+	<body>
+		<a class="skip" href="#contenu">Aller au contenu</a>
+
+		<header class="topbar">
+			<div class="wrap">
+				<a class="wordmark" href="/" aria-label="Cadenza, accueil">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><Mark /></svg>
+					Cadenza
+				</a>
+				<nav aria-label="Sections">
+					{nav.map((item) => <a href={item.href}>{item.label}</a>)}
+				</nav>
+				<a class="btn btn--ghost btn--small" href={wikiHref}>Wiki interne</a>
+			</div>
+		</header>
+
+		<main id="contenu">
+			<section class="hero wrap" aria-labelledby="hero-title">
+				<a class="news" href={hero.news.href}>
+					<span class="tag">{hero.news.label}</span>
+					<span>{hero.news.text} <span aria-hidden="true">→</span></span>
+				</a>
+				<div class="hero-grid">
+					<h1 id="hero-title">{hero.title}</h1>
+					<div>
+						<p class="lead">{hero.lead}</p>
+						<div class="actions">
+							<a class="btn btn--primary" href={hero.primary.href}>{hero.primary.label}</a>
+							<a class="btn btn--ghost" href={hero.secondary.href}>
+								{hero.secondary.label} <span class="arrow" aria-hidden="true">→</span>
+							</a>
+						</div>
+					</div>
+				</div>
+				<div class="hero-shot">
+					<HeroShot label={hero.shotLabel} />
+				</div>
+			</section>
+
+			<section id={spartAi.id} class="section wrap spotlight" aria-labelledby="spart-title">
+				<div class="spotlight-head">
+					<div>
+						<p class="eyebrow">{spartAi.eyebrow}</p>
+						<h2 id="spart-title">{spartAi.title}</h2>
+					</div>
+					<div>
+						<p class="text">{spartAi.text}</p>
+						<a class="more" href={spartAi.href}>
+							{spartAi.linkLabel} <span aria-hidden="true">→</span>
+						</a>
+					</div>
+				</div>
+				<div class="spotlight-shot">
+					<SpartAiShot label={spartAi.shotLabel} />
+				</div>
+				<ul class="points spotlight-points">
+					{spartAi.points.map((point) => <li>{point}</li>)}
+				</ul>
+				<div class="fineprint">
+					{spartAi.fineprint.map((line) => <p>{line}</p>)}
+				</div>
+			</section>
+
+			<section id="fonctionnalites" class="section wrap" aria-labelledby="features-title">
+				<div class="section-head">
+					<p class="eyebrow">Fonctionnalités</p>
+					<h2 id="features-title" style="margin-top: 1rem">{featuresIntro.title}</h2>
+					<p>{featuresIntro.text}</p>
+				</div>
+				<div class="features">
+					{
+						features.map((feature) => {
+							const FeatureShot = shots[feature.shot];
+							return (
+								<article id={feature.id} class="feature" aria-labelledby={`${feature.id}-title`}>
+									<div class="copy">
+										<p class="eyebrow">{feature.eyebrow}</p>
+										<h3 id={`${feature.id}-title`}>{feature.title}</h3>
+										<p class="text">{feature.text}</p>
+										<ul class="points">
+											{feature.points.map((point) => (
+												<li>{point}</li>
+											))}
+										</ul>
+										<a class="more" href={feature.href}>
+											Lire la fiche du module <span aria-hidden="true">→</span>
+										</a>
+									</div>
+									<FeatureShot label={feature.shotLabel} />
+								</article>
+							);
+						})
+					}
+				</div>
+				<div class="marks">
+					<p class="meta">{integrations.title}</p>
+					<ul aria-label="Intégrations et ouvertures">
+						{
+							integrations.items.map((item) => (
+								<li>
+									{item.name}
+									<small>{item.note}</small>
+								</li>
+							))
+						}
+					</ul>
+				</div>
+			</section>
+
+			{
+				nouveautes.items.length > 0 && (
+					<section id="nouveautes" class="section wrap" aria-labelledby="news-title">
+						<div class="section-head">
+							<p class="eyebrow">Version {nouveautes.version}</p>
+							<h2 id="news-title" style="margin-top: 1rem">
+								{nouveautes.title}
+							</h2>
+							<p>{nouveautes.text}</p>
+						</div>
+						<ul class="news-list">
+							{nouveautes.items.map((item) => (
+								<li>
+									<h3>
+										{item.href ? <a href={item.href}>{item.title}</a> : item.title}
+										{item.tag && <span class="tag">{item.tag}</span>}
+									</h3>
+									<p>{item.text}</p>
+								</li>
+							))}
+						</ul>
+						<a class="more" href={nouveautes.href}>
+							Lire les notes de version <span aria-hidden="true">→</span>
+						</a>
+					</section>
+				)
+			}
+
+			<section id="tarifs" class="section wrap" aria-labelledby="pricing-title">
+				<div class="section-head">
+					<p class="eyebrow">Tarifs</p>
+					<h2 id="pricing-title" style="margin-top: 1rem">{pricing.title}</h2>
+					<p>{pricing.text}</p>
+				</div>
+				<div class="plans">
+					{
+						pricing.plans.map((plan) => (
+							<div class="plan">
+								<p class="meta">{plan.name}</p>
+								<p class="price">{plan.price}</p>
+								<p class="unit">{plan.unit}</p>
+								<ul>
+									{plan.includes.map((line) => (
+										<li>{line}</li>
+									))}
+								</ul>
+							</div>
+						))
+					}
+				</div>
+				<div class="plans-foot">
+					<p>{pricing.footnote}</p>
+					<a class="more" style="margin-top: 0" href={pricing.href}>
+						Détail des offres <span aria-hidden="true">→</span>
+					</a>
+				</div>
+			</section>
+		</main>
+
+		<footer class="footer">
+			<div class="wrap">
+				<div class="footer-top">
+					<div>
+						<a class="wordmark" href="/">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><Mark /></svg>
+							Cadenza
+						</a>
+						<p>{footer.tagline}</p>
+					</div>
+					<nav aria-label="Pied de page">
+						<ul>
+							{
+								footer.links.map((link) => (
+									<li>
+										<a href={link.href}>{link.label}</a>
+									</li>
+								))
+							}
+						</ul>
+					</nav>
+				</div>
+				<p class="fiction" role="note"><strong>Entreprise imaginaire.</strong> {footer.fiction}</p>
+			</div>
+		</footer>
+
+		<!--
+			Motion fallback for browsers without scroll-driven animations (landing.css explains the three cases).
+			Adds .motion-js only once the observer is set up, so a failure leaves every screenshot visible.
+		-->
+		<script is:inline>
+			(() => {
+				if (CSS.supports('animation-timeline: view()')) return;
+				if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+				if (!('IntersectionObserver' in window)) return;
+				const shots = [...document.querySelectorAll('[data-shot]')];
+				const visible = new Set();
+				let queued = false;
+				const update = () => {
+					queued = false;
+					const vh = innerHeight;
+					for (const shot of visible) {
+						const r = shot.getBoundingClientRect();
+						const p = (r.top + r.height / 2 - vh / 2) / ((vh + r.height) / 2);
+						shot.style.setProperty('--p', Math.max(-1, Math.min(1, p)).toFixed(3));
+					}
+				};
+				const queue = () => {
+					if (!queued) {
+						queued = true;
+						requestAnimationFrame(update);
+					}
+				};
+				const io = new IntersectionObserver(
+					(entries) => {
+						for (const entry of entries) {
+							if (entry.isIntersecting) {
+								entry.target.classList.add('is-in');
+								visible.add(entry.target);
+							} else visible.delete(entry.target);
+						}
+						queue();
+					},
+					{ rootMargin: '0px 0px -8% 0px' },
+				);
+				shots.forEach((shot) => io.observe(shot));
+				addEventListener('scroll', queue, { passive: true });
+				addEventListener('resize', queue);
+				document.documentElement.classList.add('motion-js');
+			})();
+		</script>
+	</body>
+</html>

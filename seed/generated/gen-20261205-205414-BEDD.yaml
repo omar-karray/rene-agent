@@ -1,0 +1,78 @@
+batch: gen-20261205-205414-BEDD
+tag: BEDD
+created_at: '2026-12-05T20:54:14.208899Z'
+settings:
+  count: 1
+  channels: null
+  kinds: null
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 14
+  seed: 1
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '3'
+usage:
+  calls: 1
+  input_tokens: 4600
+  output_tokens: 205
+seconds: 2.0
+accounts: []
+items:
+- id: GEN-BEDD-01
+  channel: email
+  account_id: ACC-36
+  account_name: Lyrelle Doublage
+  new_account: false
+  author:
+    name: Rachida Mansour
+    email: rachida.mansour@lyrelle-doublage.test
+    role: Cheffe de projet localisation
+    persona: sophie
+    new: false
+  subject: Demande de journal d'audit pour l'administration
+  body: |-
+    Bonjour Camille,
+
+    Dans notre activité de doublage, on gère des projets avec des délais serrés et des équipes qui changent souvent. Aujourd’hui, quand un membre quitte l’équipe ou qu’un rôle est modifié, on n’a aucun moyen de savoir qui a fait quoi dans l’admin. Ça nous pose problème pour les retours clients ou les audits internes.
+
+    Un journal d’audit des actions des administrateurs nous serait vraiment utile pour tracer les changements. Est-ce que c’est prévu dans une prochaine version ?
+
+    Merci d’avance pour votre retour,
+    Rachida Mansour
+    Cheffe de projet localisation, Lyrelle Doublage
+  comment_on: null
+  comment_on_title: null
+  days_ago: 2
+  time: 08:30
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-BEDD-01
+    channel: email
+    account_id: ACC-36
+    segment: smb
+    author_email: rachida.mansour@lyrelle-doublage.test
+    internal_author: false
+    days_ago: 2
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-19
+    backlog_match: BL-19
+    flags: []
+    sentiment: 0.1
+    urgency: 3
+    module: admin
+    need: Avoir un journal d'audit des actions des administrateurs pour tracer les modifications.
+  warnings: []
+  redrafted: false
+  review:
+    status: pending
+    edited: false
+    at: null
+  loaded_at: null
+dropped: []

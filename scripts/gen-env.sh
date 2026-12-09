@@ -14,6 +14,12 @@ added=0
 while IFS= read -r line; do
   [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
   key="${BASH_REMATCH[1]}"
+  # The local provider's keys were named after LM Studio (ADR-078): a .env that still uses LMSTUDIO_<x> keeps it
+  # and does not get LOCAL_LLM_<x> beside it (two names for one value, and the new one would win).
+  legacy="${key/#LOCAL_LLM_/LMSTUDIO_}"
+  if [[ "$legacy" != "$key" ]] && grep -q "^${legacy}=" .env; then
+    continue
+  fi
   if ! grep -q "^${key}=" .env; then
     echo "$line" >> .env
     added=$((added + 1))
@@ -31,8 +37,10 @@ while grep -q '=<generated>$' .env; do
 done
 echo "generated ${count} secret(s)"
 
-# PLANE_API_KEY / PLANE_WEBHOOK_SECRET are filled by `make bootstrap`; DEMO_NOW empty means the real clock.
-missing=$(grep -E '^[A-Z0-9_]+=$' .env | grep -vE '^(DEMO_NOW|PLANE_API_KEY|PLANE_WEBHOOK_SECRET)=' \
+# PLANE_API_KEY / PLANE_WEBHOOK_SECRET are filled by `make bootstrap`; DEMO_NOW empty means the real clock;
+# EMBEDDINGS_URL / EMBEDDINGS_API_KEY empty mean the self-hosted LLM's server and key (ADR-078).
+missing=$(grep -E '^[A-Z0-9_]+=$' .env \
+  | grep -vE '^(DEMO_NOW|PLANE_API_KEY|PLANE_WEBHOOK_SECRET|EMBEDDINGS_URL|EMBEDDINGS_API_KEY)=' \
   | cut -d= -f1 | tr '\n' ' ' || true)
 [[ -n "$missing" ]] && echo "still empty (filled by a human, see docs/PLAN.md §7): $missing"
 exit 0

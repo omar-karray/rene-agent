@@ -1,0 +1,134 @@
+---
+title: "Asking René"
+description: "How to ask René about the data and the method, what he reads, and how an answer is built and checked."
+sidebar:
+  order: 30
+---
+
+René answers questions about Cadenza's feedback, requests, themes, plan, stories and backlog, and about how his own method and the app work. This page is for the PO and for anyone who wants to know where an answer comes from: how to say what the question is about, what René reads before he answers, how a reply is checked before it is shown, and what he does when a question is ambiguous. A **thread** is one conversation; the window is described on [The chat window](/assistant/window/).
+
+## The subject bar
+
+Above the composer, the **subject bar** (« Sujet ») names the one object the conversation is about: a feedback (« Retour »), a request (« Demande »), a theme (« Thème »), a story (« Story »), a backlog item (« Backlog »), an account (« Compte »), a run (« Traitement »), a wiki section (« Wiki »), a documentation section (« Doc ») or a product module (« Module »). René reads the subject first, so a short question such as « pourquoi est-elle à ce rang ? » is understood.
+
+Only the PO changes the subject; René never does. The hint of the bar says it: the subject changes when the PO writes a key (or mentions it with `@`), chooses the object on screen, or removes it.
+
+- A chip with the object's key and title shows the subject. « Ne plus parler de « … » » removes it.
+- When an object is open on screen (in the side panel or on its own page) and is not the subject, a second chip marks it « À l'écran » (On screen). Clicking it makes that object the subject (« Parler de « … », ouvert à l'écran »). Its cross, « Ne plus envoyer « … » avec vos messages, jusqu'au prochain objet ouvert », stops René from receiving it with the messages, until another object is opened.
+- Under a message of the PO, « depuis » (from) names the object that was open on screen when the message was sent.
+- When the subject cannot be changed, the bar says « Le sujet n'a pas pu être changé. »
+
+## Mentioning an object
+
+Typing `@` in the composer opens the **picker** of objects to cite. Type a few letters of a title or a number after the `@` and the list narrows: each row shows the object's key and title, its kind (« Fonctionnalité » or « Bug » for a request) and its counts (feedback, requests). Code finds the objects, not the model.
+
+| Key | What it does |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move through the rows. |
+| <kbd>Enter</kbd> or <kbd>Tab</kbd> | Insert the object's key in place of the `@…` and make it the subject. |
+| <kbd>Esc</kbd> | Close the list until that `@` is gone. |
+
+The list is named « Objets à citer ». While it searches it says « Recherche… », with no match « Aucun objet ne correspond. », and if the search fails « La recherche ne répond pas. » Its footer reads « ↑ ↓ pour choisir · Entrée ou Tab pour citer · Échap pour fermer ».
+
+A key typed by hand works the same way: `REQ-<n>` for a request, `FB-<n>` a feedback, `TH-<n>` a theme, `US-<n>` a story, `CAD-<n>` a backlog item, `ACC-<n>` an account. A bare number such as « #382 » is looked up by code in each kind; when it names several objects René asks which one (see [When a number is ambiguous](#when-a-number-is-ambiguous)).
+
+## Starters
+
+An empty thread shows « Pour commencer » (To start) with two or three ready-made questions for the screen the PO is on. A click sends the question.
+
+| Screen | Starters |
+|---|---|
+| « Tableau de bord » | « Quels sujets ressortent le plus des retours ? », « Quelles demandes sont en tête du classement ? », « Y a-t-il des bugs critiques ? » |
+| « Analyse » | « Quels thèmes sont en forte hausse ? », « Que disent les grands comptes ? », « Quels retours ont été signalés comme suspects ? » |
+| « Priorisation » | « Pourquoi la première demande est-elle en tête ? », « Quelles sont les cinq premières demandes en RICE ? », « Quels bugs sont classés à part ? » |
+| « Stories » | « Rédige une story pour la demande en tête du classement », « Quels retours justifient la demande en tête ? » |
+| « Flux » | « Quels sujets ressortent le plus des retours ? », « Y a-t-il des bugs critiques ? » |
+| « Réglages » and « État du système » | « Quels sujets ressortent le plus des retours ? », « Quelles demandes sont en tête du classement ? » |
+
+When an object is selected, its starters come first. A feedback: « Quels autres retours disent la même chose que … ? ». A request: « Pourquoi la demande … est-elle à ce rang ? » and « Rédige une story pour la demande … ». A theme: « Résume le thème … et ses citations » and « Quels comptes parlent du thème … ? ». A story: « Où en est la story … ? ». The `…` stands for the object's key.
+
+## What René reads
+
+René does not know the data by heart: before each answer he calls tools that read it. In the thread the calls are folded into one line, « René consulte les données… · 2 outils » while they run and « René a utilisé 2 outils » afterwards (with the number refused, if any). Opening the line lists each call, with « en cours… » while it runs, its « Paramètres » (arguments), its « Trouvé » (the number of results, or « Aucun élément. »), and the « Filtres » it ran with, so a period or a theme carried over from the previous question is visible (for example « derniers 30 jours » or « poussés par René »). A refused call says « refusé ».
+
+René reads through these tools. The chip of each shows the tool's name unless it has a French label.
+
+| Tool | What it reads |
+|---|---|
+| `get_items` | Objects by their keys, up to 8, kinds mixed: a request with its totals and accounts, a feedback with its needs, a theme with its requests, a story, a backlog item, an account, a wiki or documentation section, a module. |
+| `list_items` | A list of one kind, filtered and sorted by code with its true total: the ranking (RICE and MoSCoW), the bug triage by severity, rising themes, stories waiting for the PO, backlog items René pushed, accounts, modules. |
+| `count_items` | A count by code, with the same filters, optionally split by a field. Every number in an answer comes from here or from a total. |
+| `search` | A subject in one corpus: customer feedback (by meaning), requests and themes (by title words), the Plane backlog, Cadenza's wiki, or René's own documentation (this site). |
+| `get_method` (« Lecture de la méthode ») | René's method as the code applies it: a rule, a formula, thresholds, with a computed example. |
+| `get_activity` | What happened in René over a period: runs (when, how long, how they ended, what they produced) and actions (batches, plan adjustments, changes, stories, settings). |
+| `simulate_ranking` (« Simuler le classement ») | A what-if on the plan: a request with another Impact, Effort or MoSCoW, another lens or horizon. The code returns the cut line before and after and the requests that move; nothing is saved. |
+| `draft_story` (« Brouillon de story ») | The story of a request ([Drafting a story in chat](/assistant/stories-from-chat/)). |
+| `propose_rename`, `propose_priority` (« Proposition de renommage », « Proposer une priorité »), and, inside `/organiser`, `propose_merge`, `propose_move`, `propose_delete` (« Proposer une fusion », « Proposer un déplacement », « Proposer « Pas une demande » ») | A change to decide on a card ([Proposals](/assistant/proposals/)). |
+| `decide_proposal` (« Décision sur la proposition ») | The chip of a typed « oui » or « non » that code applied. |
+
+Other tool names appear on the chips of older conversations and when the console sets the assistant to its older tool set: « Recherche dans les retours », « Comptage des retours », « Lecture des thèmes », « Lecture du classement », « Lecture d'une fiche », « Recherche dans le backlog », « Recherche dans le wiki Cadenza », « Recherche dans la documentation de René », « Lecture des modules du produit », « Liste des comptes clients », « Explication d'un score » and « Lecture du triage des bugs ». They read the same things as the tools above.
+
+Two more labels can appear under a message. « trouvé par René » marks an object René read before thinking, because the PO named it: the model starts from that card. « Objets possibles » (Possible objects) heads the chips of a question code asked.
+
+## How an answer is built and checked
+
+Every message goes through the same steps. Code prepares, the model reads and writes, code checks.
+
+1. **Prepare.** Code reads the objects the PO named (keys, `@` mentions, the subject, the selection on screen), notes where the thread's proposals and stories stand, and adds a short digest of what happened since the last visit. It does so before any model call.
+2. **Read.** René calls tools, one per round, **up to 4 rounds** per message. An invalid call is retried once. When the rounds are used he writes the answer with what he found.
+3. **Answer.** A separate call writes the answer in French, in a fixed structure, and cites the objects it used by key. The text streams as a draft marked « Vérification… ».
+4. **Check.** Code checks the answer before the PO reads it: every object it cites was actually read, every figure comes from a tool result or a total (René never counts or computes in his head), a key is not linked to another object, a drafted story is not rewritten. A link to an object that was not read is removed (« 1 lien retiré (objet non lu) »).
+5. **One retry.** If the check fails, the reasons are fed back to the model for one new attempt: « La première version n'a pas passé la vérification : René la corrige. »
+6. **The code's fallback.** If the second attempt fails too, the PO gets a fallback written by code: « René n'a pas pu vérifier sa réponse : ses chiffres ou ses références ne venaient pas des données. Voici ce que les outils ont rendu. » followed by what the tools returned (« Ce que l'outil a rendu », « Ce que les 3 outils ont rendu »). When the problem is the question itself, code asks what the PO is looking for instead: « René n'a pas pu vérifier sa réponse : il vous demande plutôt ce que vous cherchez. »
+
+<figure class="diagram">
+
+```mermaid
+sequenceDiagram
+  accTitle: One turn of the chat
+  accDescr: The PO sends a message. Code prepares the context and reads the objects the PO named. René reads with tools, at most 4 rounds. René writes the answer. Code checks it; if it fails, René retries once, and if it still fails code shows the tools' results. The checked answer reaches the PO.
+  participant PO
+  participant Code
+  participant Rene as René (model)
+  participant Tools
+  PO->>Code: message
+  Code->>Code: prepare: named objects, screen, digest
+  loop up to 4 rounds
+    Code->>Rene: context and tools
+    Rene->>Tools: read
+    Tools-->>Rene: results computed by code
+  end
+  Rene->>Code: answer with its references
+  Code->>Code: check figures and references
+  alt check fails
+    Code->>Rene: reasons, one retry
+    Rene->>Code: second answer
+  end
+  Code->>PO: checked answer, or the fallback
+```
+
+<figcaption>The model reads and writes; code prepares the context and decides whether the answer may be shown.</figcaption>
+</figure>
+
+**Evidence.** Each answer ends with « Sources (n) »: one chip per object it cites, grouped by kind, each opening the object (a feedback, a request, a theme or a story in the side panel, a backlog item in Plane, a run in the console, a wiki or documentation section in a new tab). A reference to an account has no page of its own and says so. A chip's tooltip names the action, for example « Ouvrir la demande REQ-<n> : ce que le classement range ».
+
+## Method questions
+
+René answers questions about how he works from two places: the method catalogue (`get_method`), which holds the rules as the code applies them with a computed example, and this documentation (`search` on the documentation corpus), which holds the screens, the buttons and the reasons. For a threshold or a formula he reads the catalogue first. He searches French first and English only when French finds nothing, so a question in French finds the page the PO reads. A question about how the app or the console works (a button, an action) goes to the documentation, never to the method catalogue. The generated catalogue is on [Method reference](/method/reference/).
+
+## When a number is ambiguous
+
+A bare number can name several objects: « #382 » can be a feedback and a request. René does not guess. Code looks the number up in each kind and, when the thread, the subject and the screen do not settle it, asks without calling the model: « Le numéro 382 désigne plusieurs objets : [FB-<n>] (le retour) ou [REQ-<n>] (la demande) ? Écrivez la clé pour que je lise le bon. » The candidates are chips the PO can open. When the PO says « l'autre » (the other one) and no single object is meant, René asks the same way, or, with nothing to point at, « De quel autre objet parlez-vous ? Rien dans notre conversation ne le désigne encore : écrivez sa clé ou sélectionnez-le à l'écran. » A number that names nothing is told as such.
+
+## The conversation budget
+
+Each model call holds a bounded amount of text, so a long conversation stays fast and reliable: about 1,200 tokens of history (the oldest exchanges are left out, the newest kept), 400 for the subject's working set, 4,000 for this turn's tool results (the newest whole, older ones abridged to their figures, then to their keys) and 8,000 in total. The meter under the composer (« 1,8 k jetons ») shows the tokens of the last reply, with a ring that fills as the model's context window fills; its tooltip gives the window used and its size with a percentage. When the ring is nearly full, start a new conversation (« Nouvelle conversation ») to begin with an empty context. The tokens are counted by the model's provider, never estimated.
+
+## Related
+
+- [The chat window](/assistant/window/): sizes, history, notices and keyboard.
+- [Proposals: « oui » / « non »](/assistant/proposals/): changes René suggests.
+- [Drafting a story in chat](/assistant/stories-from-chat/): asking for a story.
+- [What René can and cannot do](/assistant/limits/): reads and writes, rounds, untrusted text.
+- [Method reference](/method/reference/): the rules René reads with `get_method`.
+- [The assistant graph](/core/assistant/): how a turn is built.

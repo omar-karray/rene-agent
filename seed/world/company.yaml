@@ -23,7 +23,7 @@ team:
     name: Camille Moreau
     role: Product Owner
     email: camille.moreau@cadenza.test
-    note: Utilisatrice de PO Copilot. Reçoit environ 180 retours clients par semaine sur 3 canaux.
+    note: Utilisatrice de René, le copilote des Product Owners de Cadenza. Reçoit environ 180 retours clients par semaine sur 3 canaux.
   - id: nadia
     name: Nadia Benali
     role: Chief Product Officer
@@ -49,20 +49,47 @@ team:
 
 # Offres. Le prix est par siège et par mois ; Enterprise est négocié (contract_mrr_eur sur le compte).
 plans:
+# Vague 3 : quota journalier de l'API par offre, option API étendue (offres payantes), portail client (offres
+# payantes), automatisations (Business, Enterprise), Spart AI en bêta (Business, Enterprise). Détail : page wiki
+# « Offres et tarifs ».
   - id: free
     name: Gratuit
     price_per_seat_eur: 0
     max_seats: 10
+    includes: ["API publique : 1 000 requêtes par jour"]
   - id: team
     name: Team
     price_per_seat_eur: 9
+    includes:
+      - "API publique : 10 000 requêtes par jour"
+      - option API étendue
+      - portail client
   - id: business
     name: Business
     price_per_seat_eur: 19
+    includes:
+      - "API publique : 50 000 requêtes par jour"
+      - option API étendue
+      - portail client
+      - automatisations (20 actives au plus)
+      - assistant Spart AI (bêta)
   - id: enterprise
     name: Enterprise
     price_per_seat_eur: null    # sur devis
-    includes: [SLA 99,9 %, support dédié, journal d'audit (prévu), SSO SAML (promis, non livré)]
+    includes:
+      - SLA 99,9 %
+      - support dédié
+      - journal d'audit (prévu)
+      - SSO SAML (promis, non livré)
+      - "API publique : 200 000 requêtes par jour"
+      - option API étendue
+      - portail client
+      - automatisations (sans limite)
+      - assistant Spart AI (bêta)
+
+# Option API étendue (offres payantes) : 49 € par mois et par espace de travail ; au-delà du quota journalier, chaque
+# tranche entamée de 10 000 requêtes est facturée 3 €, sur la facture du mois suivant (ligne « Dépassement API »).
+# Ne sont jamais comptés : requêtes refusées ou en erreur, appels du serveur MCP en bêta, Spart AI.
 
 # Segments : dérivés du nombre de sièges par le code, jamais saisis à la main.
 segments:
@@ -74,13 +101,33 @@ segments:
 releases:
   - version: "4.10"
     days_ago: 70
-    highlights: [Vue calendrier des échéances]
+    highlights:
+      - Vue calendrier des échéances
+      - Application iPad avec photos jointes aux tâches
+      - Assistant Spart AI en bêta (offres Business et Enterprise)
   - version: "4.11"
     days_ago: 42
-    highlights: [Import de tableaux depuis Trello, Résumé quotidien par e-mail]
+    highlights:
+      - Import de tableaux depuis Trello
+      - Résumé quotidien par e-mail
+      - Import de projets depuis Jira et Asana
+      - API publique v2 et nouvelle version des webhooks (signature, nouvelles tentatives automatiques)
+      - Quotas journaliers de l'API par offre et option API étendue
+      - Intégration Discord (notifications)
   - version: "4.12"
     days_ago: 21
-    highlights: [Nouveau moteur de notifications push pour iOS et Android]
+    highlights:
+      - Nouveau moteur de notifications push pour iOS et Android
+      - Serveur MCP en bêta pour les assistants IA
+      - Export d'une tâche en PDF et d'un projet en Markdown
+      - Automatisations et portail client en bêta ouverte
+  # Vague 3 : 4.13 suit la 4.12 (21 jours) ; elle ne peut pas être plus ancienne. Les deux fonctions étaient en bêta
+  # ouverte depuis la 4.12, d'où des retours clients dès la quatrième semaine avant DEMO_NOW.
+  - version: "4.13"
+    days_ago: 14
+    highlights:
+      - Automatisations disponibles pour tous (offres Business et Enterprise), avec l'historique des exécutions
+      - Portail client disponible pour tous (offres payantes), avec la date d'expiration des liens
 
 # Vocabulaire produit, pour que données, prompts et interface parlent la même langue.
 glossary:
@@ -93,3 +140,7 @@ glossary:
   sprint: Période de 2 semaines avec un engagement en points.
   étiquette: Libellé libre posé sur une tâche.
   siège: Utilisateur facturé dans un espace de travail.
+  automatisation: Règle « quand… si… alors… » qui exécute des actions sur les tâches d'un projet.
+  portail client: Vue en lecture seule de l'avancement d'un projet, partagée avec un client par un lien.
+  Spart AI: Assistant IA intégré à Cadenza (bêta).
+  quota de l'API: Nombre de requêtes à l'API publique autorisées par jour et par espace de travail.

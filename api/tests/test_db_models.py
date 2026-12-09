@@ -12,12 +12,26 @@ from sqlalchemy.schema import CreateIndex, CreateTable
 
 from app.core.embeddings import EMBEDDING_DIM
 from app.db.models import (
+    ActivityActor,
+    ActivityType,
+    AssignedProvider,
     Base,
+    BenchMode,
+    BenchSlot,
+    BenchStatus,
+    BenchVerdict,
+    ChangeActor,
+    ChangeOperation,
+    ChangeVia,
     Channel,
-    FeatureStatus,
+    EvalSource,
+    EvalStatus,
     FeedbackKind,
     Framework,
     Moscow,
+    NeedKind,
+    ProposalStatus,
+    RequestStatus,
     ScoreSource,
     Segment,
     StoryStatus,
@@ -29,13 +43,24 @@ SECTION_5 = {
     "feedback",
     "theme",
     "feedback_theme",
-    "feature_request",
+    "request",
     "evidence",
     "score",
     "story",
     "run",
     "llm_system_prompt",
     "llm_call",
+    "chat_thread",
+    "knowledge_chunk",
+    "feedback_need",
+    "change_proposal",
+    "change_log",
+    "model_assignment",
+    "bench_session",
+    "bench_question",
+    "bench_answer",
+    "activity_event",
+    "eval_run",
 }
 
 
@@ -70,7 +95,16 @@ def test_feedback_is_unique_per_channel_and_source_ref() -> None:
     assert ("channel", "source_ref") in uniques
 
 
-@pytest.mark.parametrize(("table", "column"), [("feedback", "embedding"), ("theme", "centroid")])
+@pytest.mark.parametrize(
+    ("table", "column"),
+    [
+        ("feedback", "embedding"),
+        ("theme", "centroid"),
+        ("knowledge_chunk", "embedding"),
+        ("feedback_need", "embedding"),
+        ("request", "centroid"),
+    ],
+)
 def test_vectors_have_the_embedding_model_dimension(table: str, column: str) -> None:
     assert TABLES[table].c[column].type.dim == EMBEDDING_DIM  # type: ignore[attr-defined]
     assert f"{column} VECTOR({EMBEDDING_DIM})" in ddl(table)
@@ -82,6 +116,28 @@ def test_feedback_embedding_has_a_cosine_hnsw_index() -> None:
     assert "USING hnsw (embedding vector_cosine_ops)" in sql
 
 
+def test_a_knowledge_chunk_is_unique_by_its_natural_key_and_searchable_two_ways() -> None:
+    """ADR-052: upsert on its natural key; HNSW cosine on the vector, GIN on the generated tsv."""
+    uniques = {
+        tuple(c.columns.keys())
+        for c in TABLES["knowledge_chunk"].constraints
+        if isinstance(c, UniqueConstraint)
+    }
+    assert ("source", "lang", "page_slug", "anchor") in uniques
+    indexes = {
+        i.name: str(CreateIndex(i).compile(dialect=postgresql.dialect()))
+        for i in TABLES["knowledge_chunk"].indexes
+    }
+    assert "USING hnsw (embedding vector_cosine_ops)" in indexes["ix_knowledge_chunk_embedding_hnsw"]
+    assert "USING gin (tsv)" in indexes["ix_knowledge_chunk_tsv"]
+    table = ddl("knowledge_chunk")
+    assert (
+        "tsv TSVECTOR GENERATED ALWAYS AS (setweight(to_tsvector(CASE WHEN lang = 'fr' THEN 'french'" in table
+    )
+    assert "CONSTRAINT ck_knowledge_chunk_source CHECK (source IN ('wiki', 'docs'))" in table
+    assert "CONSTRAINT ck_knowledge_chunk_lang CHECK (lang IN ('fr', 'en'))" in table
+
+
 def test_feedback_keeps_the_model_that_produced_its_vector() -> None:
     assert "embedding_model" in TABLES["feedback"].c
 
@@ -90,11 +146,12 @@ def test_feedback_keeps_the_model_that_produced_its_vector() -> None:
     ("table", "link"),
     [
         ("evidence", ("feedback_id", "feedback.id")),
-        ("evidence", ("feature_request_id", "feature_request.id")),
+        ("evidence", ("request_id", "request.id")),
+        ("feedback_need", ("feedback_id", "feedback.id")),
         ("feedback_theme", ("feedback_id", "feedback.id")),
         ("feedback_theme", ("theme_id", "theme.id")),
-        ("score", ("feature_request_id", "feature_request.id")),
-        ("story", ("feature_request_id", "feature_request.id")),
+        ("score", ("request_id", "request.id")),
+        ("story", ("request_id", "request.id")),
     ],
 )
 def test_evidence_is_enforced_by_foreign_keys(table: str, link: tuple[str, str]) -> None:
@@ -121,11 +178,27 @@ def test_a_theme_records_the_runs_that_created_and_last_fed_it() -> None:
         ("account", "segment", Segment),
         ("feedback", "channel", Channel),
         ("feedback", "kind", FeedbackKind),
-        ("feature_request", "status", FeatureStatus),
+        ("feedback_need", "kind", NeedKind),
+        ("request", "status", RequestStatus),
         ("score", "framework", Framework),
         ("score", "moscow", Moscow),
         ("score", "source", ScoreSource),
         ("story", "status", StoryStatus),
+        ("change_proposal", "operation", ChangeOperation),
+        ("change_proposal", "status", ProposalStatus),
+        ("change_log", "actor", ChangeActor),
+        ("change_log", "via", ChangeVia),
+        ("model_assignment", "provider", AssignedProvider),
+        ("bench_answer", "slot", BenchSlot),
+        ("bench_answer", "mode", BenchMode),
+        ("bench_answer", "status", BenchStatus),
+        ("bench_answer", "verdict", BenchVerdict),
+        ("bench_answer", "provider", AssignedProvider),
+        ("activity_event", "type", ActivityType),
+        ("activity_event", "actor", ActivityActor),
+        ("eval_run", "provider", AssignedProvider),
+        ("eval_run", "source", EvalSource),
+        ("eval_run", "status", EvalStatus),
     ],
 )
 def test_vocabularies_are_varchar_with_a_named_check(table: str, column: str, vocabulary: type) -> None:
@@ -144,7 +217,7 @@ def test_feedback_ranges_are_checked() -> None:
 
 
 def test_defaults_for_new_rows() -> None:
-    assert "status VARCHAR(10) DEFAULT 'new' NOT NULL" in ddl("feature_request")
+    assert "status VARCHAR(10) DEFAULT 'new' NOT NULL" in ddl("request")
     assert "status VARCHAR(8) DEFAULT 'draft' NOT NULL" in ddl("story")
     assert "stats JSONB DEFAULT '{}' NOT NULL" in ddl("run")
 
@@ -168,3 +241,63 @@ def test_score_units_follow_the_scoring_module() -> None:
     """Reach is a weighted sum under a strategy lens (2.5 accounts), effort in story points: floats."""
     for column in ("reach", "impact", "confidence", "effort", "value"):
         assert f"{column} DOUBLE PRECISION" in ddl("score")
+
+
+def test_a_need_belongs_to_its_feedback_and_reopens_when_its_request_goes() -> None:
+    """ADR-057: a feedback's needs go with it; deleting a request sets its needs' `request_id` to NULL."""
+    on_delete = {fk.parent.name: fk.ondelete for fk in TABLES["feedback_need"].foreign_keys}
+    expected = {"feedback_id": "CASCADE", "request_id": "SET NULL", "read_run_id": None}
+    expected["grounded_run_id"] = None
+    assert on_delete == expected
+    uniques = {
+        tuple(c.columns.keys())
+        for c in TABLES["feedback_need"].constraints
+        if isinstance(c, UniqueConstraint)
+    }
+    assert ("feedback_id", "position") in uniques
+
+
+def test_a_feedback_may_back_several_requests_and_a_theme_hold_several() -> None:
+    """0014 lifted the uniqueness of `ix_evidence_feedback_id` and of `(theme_id, kind)`."""
+    assert {i.name: i.unique for i in TABLES["evidence"].indexes} == {"ix_evidence_feedback_id": False}
+    assert not [c for c in TABLES["request"].constraints if isinstance(c, UniqueConstraint)]
+
+
+def test_a_change_is_logged_once_and_undone_once() -> None:
+    """ADR-063: a proposal applies once (a double resume writes nothing more); an entry is undone once."""
+    uniques = {
+        tuple(c.columns.keys()) for c in TABLES["change_log"].constraints if isinstance(c, UniqueConstraint)
+    }
+    assert {("proposal_id",), ("undoes_id",)} <= uniques
+    assert {("proposal_id", "change_proposal.id"), ("undoes_id", "change_log.id"), ("run_id", "run.id")} == (
+        foreign_keys("change_log")
+    )
+    assert "status VARCHAR(8) DEFAULT 'waiting' NOT NULL" in ddl("change_proposal")
+
+
+def test_the_pos_titles_sit_beside_the_generated_ones() -> None:
+    """ADR-063: a run writes `title` / `label`, the PO `po_title` / `po_label`; both kept."""
+    assert TABLES["request"].c.po_title.nullable and TABLES["theme"].c.po_label.nullable
+
+
+def test_a_bench_answer_outlives_its_thread_and_run_but_not_its_session() -> None:
+    """TC.15: answers keep their own copy; a deleted run leaves the answer, a deleted session takes all."""
+    assert foreign_keys("bench_answer") == {("session_id", "bench_session.id"), ("run_id", "run.id")}
+    assert foreign_keys("bench_question") == {("session_id", "bench_session.id")}
+    on_delete = {fk.parent.name: fk.ondelete for fk in TABLES["bench_answer"].foreign_keys}
+    assert on_delete == {"session_id": "CASCADE", "run_id": "SET NULL"}
+    answer = ddl("bench_answer")
+    assert "status VARCHAR(7) DEFAULT 'running' NOT NULL" in answer
+    assert "thread_id VARCHAR(64)," in answer  # text, no foreign key: a deleted thread leaves the answer
+    assert "PRIMARY KEY (session_id, question_id)" in ddl("bench_question")
+    assert "model VARCHAR(100)," in ddl("model_assignment")  # NULL: the provider's configured model
+
+
+def test_an_activity_event_names_who_did_it_and_outlives_its_run() -> None:
+    """P4 (ADR-064): `username` defaults to `local` (no gate); a deleted run leaves the event."""
+    event = ddl("activity_event")
+    assert "id BIGSERIAL NOT NULL" in event
+    assert "username VARCHAR(64) DEFAULT 'local' NOT NULL" in event
+    assert "refs JSONB DEFAULT '[]' NOT NULL" in event and "data JSONB DEFAULT '{}' NOT NULL" in event
+    on_delete = {fk.parent.name: fk.ondelete for fk in TABLES["activity_event"].foreign_keys}
+    assert on_delete == {"run_id": "SET NULL"}

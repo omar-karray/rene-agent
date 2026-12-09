@@ -13,6 +13,8 @@ Facts this client is built on, checked against the running v1.5.1 (docs/PLANE.md
 """
 
 import asyncio
+import html
+import re
 import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
@@ -31,6 +33,13 @@ RATE_LIMIT_ATTEMPTS = 3  # first try + two waits for the window to reset
 MAX_RATE_LIMIT_WAIT_S = 60.0  # Plane's window is one minute
 ERROR_DETAIL_CHARS = 300
 EMPTY_HTML = "<p></p>"
+_TAG = re.compile(r"<[^>]+>")
+
+
+def html_text(fragment: str | None) -> str:
+    """Plane's HTML (a description, a comment) as plain text: tags dropped, entities decoded, whitespace
+    collapsed. The one place it is stripped: the backlog check and the backlog snapshot read it alike."""
+    return " ".join(html.unescape(_TAG.sub(" ", fragment or "")).split())
 
 
 # ── Errors ──────────────────────────────────────────────────────────────────────────────────────────
@@ -91,6 +100,7 @@ class WorkItem(_Model):
     state: str | None = None
     priority: Priority = "none"
     labels: list[str] = []
+    parent: str | None = None  # the parent work item's id (a story drafted under a matched item, TV.1)
     external_source: str | None = None
     external_id: str | None = None
     created_at: datetime
@@ -125,7 +135,8 @@ class NewWorkItem(_Model):
     description_html: str = EMPTY_HTML
     state: str | None = None
     priority: Priority = "none"
-    labels: list[str] = []
+    labels: list[str] = []  # label ids (a story's payload names them; the push resolves the names)
+    parent: str | None = None  # the parent work item's id; omitted when None (`exclude_none`)
     external_source: str | None = None
     external_id: str | None = None
 
@@ -226,6 +237,16 @@ class PlaneClient:
         )
         return WorkItem.model_validate(body)
 
+    async def delete_work_item(self, project_id: str, item_id: str) -> bool:
+        """Delete one work item (Plane answers 204); False when it does not exist. Only the e2e run uses it,
+        to take back the stories a previous run pushed (G1): nothing in the product deletes from the
+        backlog."""
+        try:
+            await self._call("DELETE", f"/projects/{project_id}/work-items/{item_id}/")
+        except PlaneNotFound:
+            return False
+        return True
+
     async def set_external_ref(
         self, project_id: str, item_id: str, external_source: str, external_id: str
     ) -> WorkItem:
@@ -309,6 +330,10 @@ class PlaneClient:
             params = {"per_page": PAGE_SIZE, "cursor": page["next_cursor"]}
 
     async def _json(self, method: str, path: str, **kwargs: Any) -> Any:
+        return (await self._call(method, path, **kwargs)).json()
+
+    async def _call(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        """The response of a call that succeeded; Plane's errors as typed exceptions."""
         response = await self._send(method, path, **kwargs)
         if response.status_code == 404:
             raise PlaneNotFound(f"{method} {path}: not found", 404)
@@ -320,7 +345,7 @@ class PlaneClient:
             raise PlaneError(f"{method} {path}: HTTP {response.status_code}: {reason}", response.status_code)
         if response.is_error:
             raise PlaneError(f"{method} {path}: HTTP {response.status_code}", response.status_code)
-        return response.json()
+        return response
 
     async def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         """The response, after waiting out up to `RATE_LIMIT_ATTEMPTS - 1` rate limits (seeding bursts)."""

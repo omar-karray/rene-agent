@@ -1,0 +1,47 @@
+---
+title: "Start here"
+description: "What René is, a 30-second tour of what it does, the whole system in one film and where to go next."
+hero:
+  tagline: An AI agent that helps a SaaS Product Owner understand customer feedback, prioritize requests and write user stories, then pushes them to the backlog once the PO has approved them.
+  actions:
+    - text: René App
+      link: /app/
+      icon: right-arrow
+    - text: Core
+      link: /core/
+      variant: minimal
+---
+
+import SystemFilm from '../../components/SystemFilm.astro';
+
+René is the copilot of the Product Owners at Cadenza, a fictional project-management SaaS. He reads the customer feedback that arrives by e-mail, in Plane and inside the application, groups it into themes, ranks the requests with a score the PO can take apart, and drafts user stories. Nothing reaches the Plane backlog without the PO's approval.
+
+## What René does
+
+René does four things, in this order. Code computes every number; the model reads and writes, and every claim keeps the feedback that justifies it.
+
+- **Read.** Each message becomes the needs it holds, with the customer's own words as evidence. A message that tries to give orders to the AI is flagged, never obeyed. See « Analyse » and « Flux » in [René App](/app/).
+- **Group.** Needs that say the same thing become requests, and requests become themes, with the trends and the rising ones. See « Analyse » and « Demandes ».
+- **Rank.** Requests are scored with RICE and sorted into MoSCoW classes by code, then laid out as a plan over the next sprints. See « Priorisation ».
+- **Write.** The model drafts a user story with acceptance criteria and an estimate. The PO reviews it, and only an approval creates the work item in Plane. See « Stories ».
+
+A chat assistant, also called René, answers questions about the same data on every screen.
+
+## The system film
+
+<SystemFilm />
+
+## Where to go next
+
+| I want to... | Go to |
+|---|---|
+| Use René as a Product Owner: read, rank, approve | [René App](/app/) |
+| Ask René a question or run a guided analysis | [René, the assistant](/assistant/) |
+| Understand how a score, a plan or a story is built | [Method](/method/) |
+| Run, inspect and tune the pipeline | [Console](/console/) |
+| Read the technical reference: stack, graphs, data, privacy | [Core](/core/) |
+| Judge the quality and the guarantees | [Trust](/core/trust/) and [Quality and evals](/core/quality/) |
+
+## About this project
+
+René was designed and built by Omar Karray for the Thiga AI Product Builder test. The source code is on [GitHub](https://github.com/omar-karray/rene-agent). Cadenza and all its customers, people and data are invented, and every e-mail address uses the reserved `.test` domain.

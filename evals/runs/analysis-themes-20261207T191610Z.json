@@ -1,0 +1,237 @@
+{
+ "at": "2026-12-07T19:16:14+00:00",
+ "measure": "themes",
+ "constants": {
+  "THEME_DISTANCE": 0.22,
+  "THEME_ATTACH_SIMILARITY": 0.78,
+  "MIN_REQUESTS": 2,
+  "MIN_FEEDBACK": 4
+ },
+ "traced": 486,
+ "labels": {
+  "TH-102": "Intégration Discord dans Cadenza",
+  "TH-103": "Champs et suivi des tâches personnalisés",
+  "TH-104": "Gestion des tâches et API",
+  "TH-105": "Intégration du serveur MCP avec les tâches et sprints",
+  "TH-106": "Export et rendu des plannings et tâches",
+  "TH-107": "Automatisation des tâches et échéances",
+  "TH-108": "Recherche avancée dans les tâches et documents",
+  "TH-109": "Authentification unique et provisioning des comptes",
+  "TH-110": "Portail client pour la validation des livrables",
+  "TH-111": "Notifications et alertes en temps réel",
+  "TH-112": "Intégration des outils de gestion de code et de projet",
+  "TH-113": "Fonctionnalités et fiabilité de Spart AI",
+  "TH-114": "Gestion des droits et sécurité des jetons d'API",
+  "TH-115": "Fiabilité des webhooks API",
+  "TH-116": "Gestion des invitations et accès",
+  "TH-117": "Gestion des notifications Slack par tâche",
+  "TH-118": "Historique des actions d'administration",
+  "TH-119": "Localisation des données et sauvegardes dans l'UE",
+  "TH-120": "Navigation clavier dans les tableaux Kanban",
+  "TH-121": "Envoi de pièces jointes depuis mobile"
+ },
+ "scores": {
+  "themes": 20,
+  "themed_requests": 50,
+  "unthemed_requests": 13,
+  "requests_per_theme": 2.5,
+  "largest_theme": 5,
+  "single_request_themes": 5,
+  "mixed_kind_themes": 11,
+  "family_purity": 0.866,
+  "topic_purity": 0.58,
+  "families": [
+   {
+    "family": "gantt",
+    "topics": 2,
+    "feedback": 54,
+    "theme": "TH-106",
+    "recall": 1.0,
+    "purity": 0.783
+   },
+   {
+    "family": "api",
+    "topics": 5,
+    "feedback": 36,
+    "theme": "TH-104",
+    "recall": 0.833,
+    "purity": 0.882
+   },
+   {
+    "family": "spart",
+    "topics": 6,
+    "feedback": 35,
+    "theme": "TH-113",
+    "recall": 1.0,
+    "purity": 1.0
+   },
+   {
+    "family": "mcp",
+    "topics": 5,
+    "feedback": 31,
+    "theme": "TH-105",
+    "recall": 0.935,
+    "purity": 1.0
+   },
+   {
+    "family": "android",
+    "topics": 1,
+    "feedback": 29,
+    "theme": "TH-111",
+    "recall": 1.0,
+    "purity": 0.967
+   },
+   {
+    "family": "discord",
+    "topics": 4,
+    "feedback": 25,
+    "theme": "TH-102",
+    "recall": 1.0,
+    "purity": 1.0
+   },
+   {
+    "family": "recurring",
+    "topics": 1,
+    "feedback": 22,
+    "theme": "TH-107",
+    "recall": 1.0,
+    "purity": 0.688
+   },
+   {
+    "family": "time",
+    "topics": 1,
+    "feedback": 21,
+    "theme": "TH-103",
+    "recall": 1.0,
+    "purity": 0.6
+   },
+   {
+    "family": "search",
+    "topics": 4,
+    "feedback": 19,
+    "theme": "TH-108",
+    "recall": 1.0,
+    "purity": 1.0
+   },
+   {
+    "family": "custom",
+    "topics": 1,
+    "feedback": 18,
+    "theme": "TH-103",
+    "recall": 0.778,
+    "purity": 0.4
+   },
+   {
+    "family": "slack",
+    "topics": 1,
+    "feedback": 17,
+    "theme": "TH-117",
+    "recall": 1.0,
+    "purity": 1.0
+   },
+   {
+    "family": "audit",
+    "topics": 1,
+    "feedback": 16,
+    "theme": "TH-118",
+    "recall": 0.938,
+    "purity": 1.0
+   },
+   {
+    "family": "export",
+    "topics": 3,
+    "feedback": 15,
+    "theme": "TH-106",
+    "recall": 1.0,
+    "purity": 0.217
+   },
+   {
+    "family": "sso",
+    "topics": 1,
+    "feedback": 15,
+    "theme": "TH-109",
+    "recall": 1.0,
+    "purity": 1.0
+   },
+   {
+    "family": "gitlab",
+    "topics": 1,
+    "feedback": 14,
+    "theme": "TH-112",
+    "recall": 1.0,
+    "purity": 0.56
+   },
+   {
+    "family": "automation",
+    "topics": 2,
+    "feedback": 10,
+    "theme": "TH-107",
+    "recall": 1.0,
+    "purity": 0.312
+   },
+   {
+    "family": "portal",
+    "topics": 2,
+    "feedback": 9,
+    "theme": "TH-110",
+    "recall": 0.889,
+    "purity": 1.0
+   },
+   {
+    "family": "eu",
+    "topics": 1,
+    "feedback": 7,
+    "theme": "TH-119",
+    "recall": 1.0,
+    "purity": 0.875
+   },
+   {
+    "family": "ipad",
+    "topics": 1,
+    "feedback": 7,
+    "theme": "TH-121",
+    "recall": 1.0,
+    "purity": 1.0
+   },
+   {
+    "family": "invite",
+    "topics": 1,
+    "feedback": 6,
+    "theme": "TH-116",
+    "recall": 0.833,
+    "purity": 1.0
+   },
+   {
+    "family": "jira",
+    "topics": 1,
+    "feedback": 6,
+    "theme": "TH-112",
+    "recall": 1.0,
+    "purity": 0.24
+   },
+   {
+    "family": "git",
+    "topics": 1,
+    "feedback": 5,
+    "theme": "TH-112",
+    "recall": 1.0,
+    "purity": 0.2
+   },
+   {
+    "family": "webhooks",
+    "topics": 1,
+    "feedback": 5,
+    "theme": "TH-115",
+    "recall": 1.0,
+    "purity": 1.0
+   }
+  ],
+  "split_topics": [
+   "audit_log",
+   "custom_fields",
+   "slack_duplicates"
+  ],
+  "families_recovered": 14,
+  "oversized": false
+ }
+}

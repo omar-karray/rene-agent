@@ -1,0 +1,227 @@
+{
+ "at": "2026-12-07T20:32:13+00:00",
+ "measure": "sweep",
+ "constants": {
+  "THEME_DISTANCE": 0.22,
+  "THEME_ATTACH_SIMILARITY": 0.78,
+  "MIN_REQUESTS": 2,
+  "MIN_FEEDBACK": 4
+ },
+ "traced": 486,
+ "requests": 73,
+ "points": [
+  {
+   "distance": 0.14,
+   "themes": 36,
+   "unthemed_requests": 31,
+   "requests_per_theme": 1.17,
+   "family_purity": 0.914,
+   "topic_purity": 0.77,
+   "families_recovered": 9,
+   "families": 24,
+   "incremental_agreement": 0.9996
+  },
+  {
+   "distance": 0.15,
+   "themes": 35,
+   "unthemed_requests": 29,
+   "requests_per_theme": 1.26,
+   "family_purity": 0.915,
+   "topic_purity": 0.756,
+   "families_recovered": 9,
+   "families": 24,
+   "incremental_agreement": 0.9989
+  },
+  {
+   "distance": 0.16,
+   "themes": 35,
+   "unthemed_requests": 29,
+   "requests_per_theme": 1.26,
+   "family_purity": 0.915,
+   "topic_purity": 0.756,
+   "families_recovered": 9,
+   "families": 24,
+   "incremental_agreement": 0.9985
+  },
+  {
+   "distance": 0.17,
+   "themes": 33,
+   "unthemed_requests": 28,
+   "requests_per_theme": 1.36,
+   "family_purity": 0.915,
+   "topic_purity": 0.747,
+   "families_recovered": 9,
+   "families": 24,
+   "incremental_agreement": 0.9985
+  },
+  {
+   "distance": 0.18,
+   "themes": 30,
+   "unthemed_requests": 26,
+   "requests_per_theme": 1.57,
+   "family_purity": 0.908,
+   "topic_purity": 0.734,
+   "families_recovered": 8,
+   "families": 24,
+   "incremental_agreement": 0.9985
+  },
+  {
+   "distance": 0.19,
+   "themes": 27,
+   "unthemed_requests": 25,
+   "requests_per_theme": 1.78,
+   "family_purity": 0.851,
+   "topic_purity": 0.676,
+   "families_recovered": 9,
+   "families": 24,
+   "incremental_agreement": 0.9977
+  },
+  {
+   "distance": 0.2,
+   "themes": 25,
+   "unthemed_requests": 25,
+   "requests_per_theme": 1.92,
+   "family_purity": 0.851,
+   "topic_purity": 0.649,
+   "families_recovered": 10,
+   "families": 24,
+   "incremental_agreement": 0.9962
+  },
+  {
+   "distance": 0.21,
+   "themes": 25,
+   "unthemed_requests": 24,
+   "requests_per_theme": 1.96,
+   "family_purity": 0.853,
+   "topic_purity": 0.646,
+   "families_recovered": 10,
+   "families": 24,
+   "incremental_agreement": 0.9966
+  },
+  {
+   "distance": 0.22,
+   "themes": 25,
+   "unthemed_requests": 21,
+   "requests_per_theme": 2.08,
+   "family_purity": 0.83,
+   "topic_purity": 0.63,
+   "families_recovered": 10,
+   "families": 24,
+   "incremental_agreement": 0.9954
+  },
+  {
+   "distance": 0.23,
+   "themes": 24,
+   "unthemed_requests": 18,
+   "requests_per_theme": 2.29,
+   "family_purity": 0.796,
+   "topic_purity": 0.594,
+   "families_recovered": 11,
+   "families": 24,
+   "incremental_agreement": 0.9935
+  },
+  {
+   "distance": 0.24,
+   "themes": 22,
+   "unthemed_requests": 17,
+   "requests_per_theme": 2.55,
+   "family_purity": 0.765,
+   "topic_purity": 0.566,
+   "families_recovered": 12,
+   "families": 24,
+   "incremental_agreement": 0.9943
+  },
+  {
+   "distance": 0.25,
+   "themes": 20,
+   "unthemed_requests": 17,
+   "requests_per_theme": 2.8,
+   "family_purity": 0.741,
+   "topic_purity": 0.542,
+   "families_recovered": 9,
+   "families": 24,
+   "incremental_agreement": 0.9901
+  },
+  {
+   "distance": 0.26,
+   "themes": 19,
+   "unthemed_requests": 16,
+   "requests_per_theme": 3.0,
+   "family_purity": 0.742,
+   "topic_purity": 0.53,
+   "families_recovered": 10,
+   "families": 24,
+   "incremental_agreement": 0.9855
+  },
+  {
+   "distance": 0.27,
+   "themes": 18,
+   "unthemed_requests": 15,
+   "requests_per_theme": 3.22,
+   "family_purity": 0.731,
+   "topic_purity": 0.514,
+   "families_recovered": 10,
+   "families": 24,
+   "incremental_agreement": 0.9848
+  },
+  {
+   "distance": 0.28,
+   "themes": 16,
+   "unthemed_requests": 15,
+   "requests_per_theme": 3.62,
+   "family_purity": 0.623,
+   "topic_purity": 0.461,
+   "families_recovered": 8,
+   "families": 24,
+   "incremental_agreement": 0.9764
+  },
+  {
+   "distance": 0.29,
+   "themes": 15,
+   "unthemed_requests": 14,
+   "requests_per_theme": 3.93,
+   "family_purity": 0.581,
+   "topic_purity": 0.419,
+   "families_recovered": 7,
+   "families": 24,
+   "incremental_agreement": 0.9581
+  },
+  {
+   "distance": 0.3,
+   "themes": 14,
+   "unthemed_requests": 13,
+   "requests_per_theme": 4.29,
+   "family_purity": 0.545,
+   "topic_purity": 0.383,
+   "families_recovered": 6,
+   "families": 24,
+   "incremental_agreement": 0.9467
+  },
+  {
+   "distance": 0.31,
+   "themes": 11,
+   "unthemed_requests": 12,
+   "requests_per_theme": 5.55,
+   "family_purity": 0.504,
+   "topic_purity": 0.32,
+   "families_recovered": 6,
+   "families": 24,
+   "incremental_agreement": 0.9269
+  },
+  {
+   "distance": 0.32,
+   "themes": 11,
+   "unthemed_requests": 11,
+   "requests_per_theme": 5.64,
+   "family_purity": 0.507,
+   "topic_purity": 0.325,
+   "families_recovered": 6,
+   "families": 24,
+   "incremental_agreement": 0.8908
+  }
+ ],
+ "plateau": [
+  0.2,
+  0.22
+ ]
+}

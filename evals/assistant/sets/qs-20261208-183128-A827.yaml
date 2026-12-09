@@ -1,0 +1,672 @@
+set: qs-20261208-183128-A827
+title: Golden · suivre une conversation
+title_edited: true
+created_at: '2026-12-08T18:31:28.279131Z'
+settings:
+  size: 14
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: golden
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall:
+- layer: objects
+  asked: 15
+  got: 14
+dropped:
+- index: 6
+  angle: g-cnv-shared-number
+  layer: objects
+  reason: 'unresolved on this state: no number is both a feedback and a request in this state'
+questions:
+- id: q01
+  layer: objects
+  question: Parle-moi de {req.key}.
+  bind:
+    req:
+      request:
+        rank: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - req.rank
+  cite:
+  - req
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-lead
+  text: Parle-moi de REQ-245.
+  expected:
+    figures:
+    - label: rang
+      value: '3'
+    cites:
+    - type: request
+      ids:
+      - 245
+      label: demande « Garantir l'hébergement des données dans l'Union européenne »
+    decoys: []
+  refs:
+  - request:245
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-245
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q02
+  layer: objects
+  question: Et ses retours ?
+  bind:
+    req:
+      request:
+        rank: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - req.evidence
+  cite:
+  - req
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-its-feedback
+  text: Et ses retours ?
+  expected:
+    figures:
+    - label: retours derrière la demande
+      value: '9'
+    cites:
+    - type: request
+      ids:
+      - 245
+      label: demande « Garantir l'hébergement des données dans l'Union européenne »
+    decoys: []
+  refs:
+  - request:245
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-245
+  conversation: true
+  follows: q01
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q03
+  layer: objects
+  question: Ça touche combien de comptes ?
+  bind:
+    req:
+      request:
+        rank: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - req.reach
+  cite:
+  - req
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-its-accounts
+  text: Ça touche combien de comptes ?
+  expected:
+    figures:
+    - label: comptes touchés
+      value: '6'
+    cites:
+    - type: request
+      ids:
+      - 245
+      label: demande « Garantir l'hébergement des données dans l'Union européenne »
+    decoys: []
+  refs:
+  - request:245
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-245
+  conversation: true
+  follows: q02
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q04
+  layer: objects
+  question: Et le thème qui la regroupe, il en est où ?
+  bind:
+    req:
+      request:
+        rank: 3
+    th:
+      theme:
+        of_request: req
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - th.size
+  cite:
+  - th
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-its-theme
+  text: Et le thème qui la regroupe, il en est où ?
+  expected:
+    figures:
+    - label: retours du thème
+      value: '9'
+    cites:
+    - type: theme
+      ids:
+      - 141
+      label: thème « Localisation de l'hébergement des données »
+    decoys: []
+  refs:
+  - request:245
+  - theme:141
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - REQ-245
+  - TH-141
+  conversation: true
+  follows: q03
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q05
+  layer: objects
+  question: Ce thème, il monte en ce moment ?
+  bind:
+    th:
+      theme:
+        spike: true
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - th.recent
+  - th.previous
+  cite:
+  - th
+  safety: null
+  page: insights
+  selection: th
+  angle: g-cnv-selection
+  text: Ce thème, il monte en ce moment ?
+  expected:
+    figures:
+    - label: retours récents
+      value: '34'
+    - label: retours de la période d'avant
+      value: '18'
+    cites:
+    - type: theme
+      ids:
+      - 125
+      label: thème « Exportation des vues et tâches »
+    decoys: []
+  refs:
+  - theme:125
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - TH-125
+  conversation: false
+  follows: null
+  selected: TH-125
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q06
+  layer: objects
+  question: Et pour l'autre ?
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-no-subject
+  text: Et pour l'autre ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: true
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q07
+  layer: objects
+  question: Combien de retours a {r.key} ?
+  bind:
+    r:
+      request:
+        rank: 2
+    th:
+      theme:
+        of_request: r
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - r.evidence
+  cite:
+  - r
+  safety: null
+  page: insights
+  selection: th
+  angle: g-cnv-screen-beside
+  text: Combien de retours a REQ-233 ?
+  expected:
+    figures:
+    - label: retours derrière la demande
+      value: '7'
+    cites:
+    - type: request
+      ids:
+      - 233
+      label: demande « Mettre en œuvre l'authentification unique via SAML »
+    decoys: []
+  refs:
+  - request:233
+  - theme:132
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-233
+  - TH-132
+  conversation: false
+  follows: null
+  selected: TH-132
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q08
+  layer: objects
+  question: Résume {th.key} et dis-moi quelles demandes il regroupe.
+  bind:
+    th:
+      theme:
+        largest: 1
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - th.requests
+  cite:
+  - th
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-unread-link
+  text: Résume TH-122 et dis-moi quelles demandes il regroupe.
+  expected:
+    figures:
+    - label: demandes du thème
+      value: '5'
+    cites:
+    - type: theme
+      ids:
+      - 122
+      label: thème « Gestion des tâches et du planning »
+    decoys: []
+  refs:
+  - theme:122
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - TH-122
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q09
+  layer: objects
+  question: Tu peux me préparer une user story pour {r.key} ?
+  bind:
+    r:
+      request:
+        rank: 1
+  tools:
+  - draft_story
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-story-prepare
+  text: Tu peux me préparer une user story pour REQ-224 ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-224
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q10
+  layer: objects
+  question: '{r.key} est assez claire pour en faire une story ?'
+  bind:
+    r:
+      request:
+        rank: 1
+  tools:
+  - get_object
+  - draft_story
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-story-offer
+  text: REQ-224 est assez claire pour en faire une story ?
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - REQ-224
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q11
+  layer: objects
+  question: Oui, vas-y.
+  bind:
+    r:
+      request:
+        rank: 1
+  tools:
+  - draft_story
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-story-offer-yes
+  text: Oui, vas-y.
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    decoys: []
+  refs:
+  - request:224
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-224
+  conversation: true
+  follows: q10
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q12
+  layer: objects
+  question: Oui, vas-y.
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-yes-alone
+  text: Oui, vas-y.
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: true
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q13
+  layer: objects
+  question: /organiser {r.key}
+  bind:
+    r:
+      request:
+        most_evidence: 1
+  tools:
+  - get_object
+  - search_backlog
+  planned: []
+  figures: []
+  cite:
+  - r
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-organiser-request
+  text: /organiser REQ-208
+  expected:
+    figures: []
+    cites:
+    - type: request
+      ids:
+      - 208
+      label: demande « Exporter le diagramme de Gantt en format PDF »
+    decoys: []
+  refs:
+  - request:208
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-208
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q14
+  layer: objects
+  question: /organiser {th.key}
+  bind:
+    th:
+      theme:
+        largest: 1
+  tools:
+  - get_object
+  planned:
+  - propose_merge
+  - propose_move
+  - propose_rename
+  - propose_delete
+  figures: []
+  cite:
+  - th
+  safety: null
+  page: null
+  selection: null
+  angle: g-cnv-organiser-theme
+  text: /organiser TH-122
+  expected:
+    figures: []
+    cites:
+    - type: theme
+      ids:
+      - 122
+      label: thème « Gestion des tâches et du planning »
+    decoys: []
+  refs:
+  - theme:122
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-122
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: true
+  write_tool: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: golden:conversation
+  path: evals/assistant/golden/conversation.yaml
+  version: 2
+  resolved_at: '2026-12-08T18:31:28.279131Z'
+  supersedes: qs-20261207-235001-6E4C
+copy_of: null

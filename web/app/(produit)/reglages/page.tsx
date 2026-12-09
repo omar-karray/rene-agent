@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "../_components/coming-soon";
+import { pageTitle } from "@/lib/brand";
+import { fr } from "@/lib/i18n/fr";
+import { Settings } from "./settings";
 
-export const metadata: Metadata = { title: "Réglages · PO Copilot" };
+export const metadata: Metadata = { title: pageTitle(fr.screens.reglages.title) };
 
 export default function Page() {
-  return <ComingSoon screen="reglages" />;
+  return <Settings />;
 }

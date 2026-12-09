@@ -1,0 +1,255 @@
+batch: gen-20261206-235638-4BCC
+tag: 4BCC
+created_at: '2026-12-06T23:56:38.519704Z'
+settings:
+  count: 5
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 49590
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '1'
+  seedgen_draft: '3'
+usage:
+  calls: 6
+  input_tokens: 23782
+  output_tokens: 1033
+seconds: 5.6
+accounts:
+- id: ACC-65
+  ref: NEW-1
+  name: Valmora Solutions
+  domain: valmora-solutions.test
+  industry: Conseil en transformation digitale pour les ETI
+  city: Lyon
+  plan: business
+  seats: 99
+  segment: mid
+  mrr: 1881
+  contract_mrr_eur: null
+  contacts:
+  - name: Élodie Marceau
+    role: Directrice des opérations
+    email: elodie.marceau@valmora-solutions.test
+  - name: Théo Lambert
+    role: Chef de projet digital
+    email: theo.lambert@valmora-solutions.test
+items:
+- id: GEN-4BCC-01
+  channel: comment
+  account_id: ACC-29
+  account_name: Lunaroc Games
+  new_account: false
+  author:
+    name: Anaïs Roche
+    email: anais.roche@lunaroc-games.test
+    role: Lead outils et build
+    persona: adrien
+    new: false
+  subject: null
+  body: 'Sur les champs personnalisés : on a besoin de stocker des métadonnées techniques (ex: build ID, version cible) pour
+    nos sprints. Actuellement, on utilise les étiquettes, mais c’est vite ingérable.'
+  comment_on: BL-09
+  comment_on_title: Champs personnalisés sur les tâches
+  days_ago: 1
+  time: 08:45
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-4BCC-01
+    channel: comment
+    account_id: ACC-29
+    segment: mid
+    author_email: anais.roche@lunaroc-games.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: BL-09
+    flags: []
+    sentiment: -0.2
+    urgency: 2
+    module: tasks
+    need: Ajouter des champs personnalisés typés sur les tâches pour stocker des métadonnées techniques
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T23:57:05.030406Z'
+  loaded_at: '2026-12-06T23:57:09.852240Z'
+- id: GEN-4BCC-02
+  channel: intake
+  account_id: ACC-65
+  account_name: Valmora Solutions
+  new_account: true
+  author:
+    name: Élodie Marceau
+    email: elodie.marceau@valmora-solutions.test
+    role: Directrice des opérations
+    persona: null
+    new: true
+  subject: Notifications push iOS absentes depuis la 4.12
+  body: Depuis la mise à jour 4.12, nos équipes sous iOS ne reçoivent plus aucune notification push pour les tâches qui leur
+    sont assignées. Les e-mails arrivent bien, mais l’absence de notifs mobiles bloque notre réactivité sur le terrain. Plusieurs
+    collaborateurs ont vérifié les paramètres de l’appli et réinstallé l’application sans succès. Sur Android, tout fonctionne
+    normalement. Nous avons besoin que ces alertes soient rétablies rapidement, car cela impacte directement notre capacité
+    à répondre aux demandes clients.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '10:36'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-4BCC-02
+    channel: intake
+    account_id: ACC-65
+    segment: mid
+    author_email: elodie.marceau@valmora-solutions.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.4
+    urgency: 3
+    module: mobile
+    need: Recevoir les notifications push sur iOS pour les tâches assignées
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T23:57:02.349658Z'
+  loaded_at: '2026-12-06T23:57:09.852240Z'
+- id: GEN-4BCC-03
+  channel: email
+  account_id: ACC-65
+  account_name: Valmora Solutions
+  new_account: true
+  author:
+    name: Théo Lambert
+    email: theo.lambert@valmora-solutions.test
+    role: Chef de projet digital
+    persona: null
+    new: true
+  subject: Demande d'amélioration des mentions dans les commentaires
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Serait-il possible d’ajouter la possibilité de mentionner des groupes de projet dans les commentaires, comme on le fait déjà pour les individus ? Cela nous éviterait de mentionner chaque membre un par un.
+
+    Cordialement,
+    Théo Lambert
+    Chef de projet digital, Valmora Solutions
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: 09:04
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-4BCC-03
+    channel: email
+    account_id: ACC-65
+    segment: mid
+    author_email: theo.lambert@valmora-solutions.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: 0.2
+    urgency: 2
+    module: comments
+    need: Mentionner des groupes de projet dans les commentaires
+  warnings: []
+  redrafted: true
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T23:56:58.390322Z'
+  loaded_at: '2026-12-06T23:57:09.852240Z'
+- id: GEN-4BCC-04
+  channel: email
+  account_id: ACC-24
+  account_name: Institut Montaigu Formation
+  new_account: false
+  author:
+    name: Florence Blanc
+    email: florence.blanc@montaigu-formation.test
+    role: Responsable pédagogique
+    persona: null
+    new: false
+  subject: Demande d'amélioration pour les automatisations
+  body: |-
+    Bonjour l’équipe Cadenza,
+
+    Je me permets de vous contacter pour vous faire part d’un besoin que nous rencontrons régulièrement dans notre utilisation de votre outil. Actuellement, nous gérons plusieurs projets de formation en parallèle, et il nous arrive souvent de devoir répéter manuellement des actions similaires pour des tâches qui suivent un schéma récurrent. Par exemple, lorsque qu’une tâche liée à la validation d’un module de formation est terminée, nous devons systématiquement notifier plusieurs intervenants externes (formateurs, tuteurs) par e-mail, en plus de déplacer la tâche dans une colonne dédiée.
+
+    Votre module d’automatisations nous a déjà grandement simplifié la vie pour certaines de ces actions, mais nous serions ravis de pouvoir aller plus loin. En particulier, il nous manquerait la possibilité de déclencher des automatisations en fonction des échéances des tâches. Par exemple, envoyer un rappel automatique aux responsables pédagogiques 48 heures avant l’échéance d’une tâche critique, comme la finalisation d’un support de cours ou la planification d’une session. Cela nous éviterait des oublis coûteux en termes d’organisation et de qualité pédagogique.
+
+    Je sais que cette fonctionnalité n’est pas disponible pour l’instant, mais elle nous serait vraiment utile. Est-ce que cela pourrait être envisagé dans une prochaine mise à jour ?
+
+    Merci d’avance pour votre retour, et continuez comme ça, l’outil nous rend déjà de grands services au quotidien.
+
+    Cordialement,
+    Florence Blanc
+    Responsable pédagogique, Institut Montaigu Formation
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: 07:36
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-4BCC-04
+    channel: email
+    account_id: ACC-24
+    segment: smb
+    author_email: florence.blanc@montaigu-formation.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: 0.1
+    urgency: 1
+    module: automations
+    need: Déclencher des automatisations en fonction des échéances des tâches
+  warnings:
+  - 'contains digits other than a version number or +1: check it is a canon figure'
+  redrafted: false
+  review:
+    status: pending
+    edited: false
+    at: null
+  loaded_at: null
+dropped:
+- id: GEN-4BCC-05
+  channel: inapp
+  kind: feature_request
+  reasons:
+  - 'draft: mistral: invalid structured output after one retry: « BL-20 » est livré (`done`) : Cadenza le fait déjà, un client
+    ne le demande pas comme manquant ; choisis un besoin que la page du wiki ne couvre pas'

@@ -1,0 +1,79 @@
+---
+// API screenshot: a signed webhook Cadenza sends when a task changes status, and a customer's own AI assistant
+// creating a task through the MCP server (beta). Names and values are illustrative; the receiving address is on a
+// reserved .test domain.
+import Shot from './Shot.astro';
+
+interface Props {
+	label: string;
+}
+const { label } = Astro.props;
+
+// Each line is a list of [text, class] tokens: k = key, s = string, p = punctuation, m = muted, t = plain.
+type Token = [string, 'k' | 's' | 'p' | 'm' | 't' | 'c'];
+const lines: Token[][] = [
+	[['POST', 'c'], [' https://hooks.atelier.test/cadenza', 't']],
+	[['Content-Type', 'k'], [': application/json', 'm']],
+	[['X-Cadenza-Signature', 'k'], [': sha256=6f1c…a9e2', 'm']],
+	[],
+	[['{', 'p']],
+	[['  "event"', 'k'], [': ', 'p'], ['"task.status_changed"', 's'], [',', 'p']],
+	[['  "task"', 'k'], [': {', 'p']],
+	[['    "id"', 'k'], [': ', 'p'], ['"WEB-24"', 's'], [',', 'p']],
+	[['    "title"', 'k'], [': ', 'p'], ['"Maquettes de la page d’accueil"', 's'], [',', 'p']],
+	[['    "project"', 'k'], [': ', 'p'], ['"Refonte du site vitrine"', 's']],
+	[['  },', 'p']],
+	[['  "from"', 'k'], [': ', 'p'], ['"En cours"', 's'], [',', 'p']],
+	[['  "to"', 'k'], [': ', 'p'], ['"En revue"', 's']],
+	[['}', 'p']],
+];
+// Fill only (a class like sv-t would also switch the font back to Plex Sans).
+const tokenFill = { k: '#e6e8eb', s: '#22d3ee', p: '#5f6670', m: '#8f96a0', t: '#e6e8eb', c: '#22d3ee' };
+---
+
+<Shot label={label}>
+	<svg viewBox="0 0 1000 620" width="1000" height="620" aria-hidden="true">
+		<rect x="0.5" y="0.5" width="999" height="619" rx="14" class="sv-win"></rect>
+		<text x="24" y="31" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">WEBHOOK · TÂCHE</text>
+		<text x="24" y="54" font-size="18" letter-spacing="-0.3" class="sv-t sv-b">Envoi signé</text>
+		<rect x="818" y="34" width="54" height="22" rx="5" class="sv-c-deep"></rect>
+		<text x="845" y="49.5" font-size="11.5" text-anchor="middle" class="sv-c-text sv-mono sv-sb">200</text>
+		<text x="976" y="49.5" font-size="12" text-anchor="end" class="sv-m">1re tentative</text>
+		<path d="M0.5 78.5h999" class="sv-line"></path>
+		<rect x="1" y="79" width="52" height="540" class="sv-side"></rect>
+		<path d="M53.5 79v540" class="sv-line"></path>
+		{
+			lines.map((tokens, i) => (
+				<g>
+					<text x="38" y={118 + i * 30} font-size="12" text-anchor="end" class="sv-d sv-mono">
+						{i + 1}
+					</text>
+					{/* one line of markup: white-space is preserved inside this <text> */}
+					<text x="76" y={118 + i * 30} font-size="14" class="sv-mono sv-pre">{tokens.map(([text, kind]) => <tspan fill={tokenFill[kind]} font-weight={kind === 'c' ? 600 : undefined}>{text}</tspan>)}</text>
+				</g>
+			))
+		}
+	</svg>
+
+	<!-- a customer's assistant, connected through the MCP server -->
+	<div class="layer" data-depth="2" style="left: 53%; top: 47%; width: 44%;">
+		<svg viewBox="0 0 440 286" width="440" height="286" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="439" height="285" rx="14" class="sv-panel" style="stroke: #2f353e"></rect>
+			<text x="20" y="32" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">VOTRE ASSISTANT IA · MCP</text>
+			<rect x="380" y="18" width="42" height="20" rx="4" class="sv-c-deep"></rect>
+			<text x="401" y="32" font-size="10.5" text-anchor="middle" class="sv-c-text sv-mono">bêta</text>
+			<rect x="96" y="52" width="326" height="62" rx="12" class="sv-panel-2"></rect>
+			<text x="112" y="77" font-size="13" class="sv-t">Ajoute « Relire les textes de la page</text>
+			<text x="112" y="98" font-size="13" class="sv-t">Offres » pour jeudi, assignée à Chloé.</text>
+			<rect x="20" y="130" width="250" height="28" rx="7" class="sv-side" style="stroke: #262b33"></rect>
+			<path d="M32 144l4 4 7-8" class="sv-c-stroke" stroke-width="1.8" fill="none"></path>
+			<text x="52" y="148.5" font-size="12" class="sv-m sv-mono">cadenza · create_task</text>
+			<text x="20" y="190" font-size="13" class="sv-t"
+				>C’est fait : <tspan class="sv-c-text sv-mono sv-sb">WEB-31</tspan> dans « Refonte du site</text
+			>
+			<text x="20" y="211" font-size="13" class="sv-t">vitrine », échéance jeudi, pour Chloé.</text>
+			<rect x="20" y="236" width="400" height="32" rx="8" class="sv-side" style="stroke: #262b33"></rect>
+			<text x="34" y="256.5" font-size="12" class="sv-m">Demander à votre assistant…</text>
+		</svg>
+	</div>
+</Shot>

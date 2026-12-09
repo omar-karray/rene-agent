@@ -1,0 +1,120 @@
+{
+  "analyze": {
+    "width": 1100,
+    "height": 620,
+    "nodes": [
+      { "id": "load_unread_feedback", "x": 80, "y": 82 },
+      { "id": "read_feedback", "x": 235, "y": 82, "model": true },
+      { "id": "check_readings", "x": 390, "y": 82 },
+      { "id": "embed_needs", "x": 545, "y": 82 },
+      { "id": "save_readings", "x": 700, "y": 82 },
+      { "id": "load_ungrounded_needs", "x": 80, "y": 232 },
+      { "id": "retrieve_sections", "x": 235, "y": 232 },
+      { "id": "judge_needs", "x": 390, "y": 232, "model": true },
+      { "id": "save_groundings", "x": 545, "y": 232 },
+      { "id": "load_open_needs", "x": 80, "y": 382 },
+      { "id": "attach_to_requests", "x": 225, "y": 382 },
+      { "id": "group_new_needs", "x": 370, "y": 382 },
+      { "id": "write_requests", "x": 515, "y": 382, "model": true },
+      { "id": "match_to_backlog", "x": 660, "y": 382, "model": true },
+      { "id": "save_requests", "x": 805, "y": 382 },
+      { "id": "load_unthemed_requests", "x": 80, "y": 532 },
+      { "id": "assign_to_themes", "x": 235, "y": 532 },
+      { "id": "group_new_themes", "x": 390, "y": 532 },
+      { "id": "name_themes", "x": 545, "y": 532, "model": true },
+      { "id": "save_themes", "x": 700, "y": 532 }
+    ],
+    "edges": [
+      { "from": "load_unread_feedback", "to": "read_feedback" },
+      { "from": "read_feedback", "to": "check_readings" },
+      { "from": "check_readings", "to": "embed_needs" },
+      { "from": "embed_needs", "to": "save_readings" },
+      { "from": "save_readings", "to": "read_feedback", "conditional": true, "via": [[467.5, 8]], "label": [467.5, 22] },
+      { "from": "save_readings", "to": "load_ungrounded_needs", "conditional": true, "via": [[700, 157], [80, 157]] },
+      { "from": "save_readings", "to": "__end__", "conditional": true, "end": [790, 82] },
+      { "from": "load_ungrounded_needs", "to": "retrieve_sections" },
+      { "from": "retrieve_sections", "to": "judge_needs" },
+      { "from": "judge_needs", "to": "save_groundings" },
+      { "from": "save_groundings", "to": "retrieve_sections", "conditional": true, "via": [[390, 182]], "label": [390, 196] },
+      { "from": "save_groundings", "to": "load_open_needs", "conditional": true, "via": [[545, 307], [80, 307]] },
+      { "from": "save_groundings", "to": "__end__", "conditional": true, "end": [635, 232] },
+      { "from": "load_open_needs", "to": "attach_to_requests" },
+      { "from": "attach_to_requests", "to": "group_new_needs" },
+      { "from": "group_new_needs", "to": "write_requests" },
+      { "from": "write_requests", "to": "match_to_backlog", "conditional": true },
+      { "from": "write_requests", "to": "save_requests", "conditional": true, "via": [[660, 336]] },
+      { "from": "match_to_backlog", "to": "save_requests" },
+      { "from": "save_requests", "to": "load_unthemed_requests", "conditional": true, "via": [[805, 457], [80, 457]] },
+      { "from": "save_requests", "to": "__end__", "conditional": true, "end": [895, 382] },
+      { "from": "load_unthemed_requests", "to": "assign_to_themes" },
+      { "from": "assign_to_themes", "to": "group_new_themes" },
+      { "from": "group_new_themes", "to": "name_themes" },
+      { "from": "name_themes", "to": "save_themes" },
+      { "from": "save_themes", "to": "__end__", "end": [790, 532] }
+    ]
+  },
+  "prioritize": {
+    "width": 1100,
+    "height": 136,
+    "nodes": [
+      { "id": "load_requests", "x": 70, "y": 66 },
+      { "id": "select_evidence", "x": 205, "y": 66 },
+      { "id": "assess_impact", "x": 340, "y": 66, "model": true },
+      { "id": "score_rice", "x": 475, "y": 66 },
+      { "id": "propose_moscow", "x": 610, "y": 66, "model": true },
+      { "id": "rank_requests", "x": 745, "y": 66 },
+      { "id": "explain_ranks", "x": 880, "y": 66, "model": true },
+      { "id": "save_judgments", "x": 1015, "y": 66 }
+    ],
+    "edges": [
+      { "from": "load_requests", "to": "select_evidence" },
+      { "from": "select_evidence", "to": "assess_impact" },
+      { "from": "assess_impact", "to": "score_rice" },
+      { "from": "score_rice", "to": "propose_moscow" },
+      { "from": "propose_moscow", "to": "rank_requests" },
+      { "from": "rank_requests", "to": "explain_ranks" },
+      { "from": "explain_ranks", "to": "save_judgments" },
+      { "from": "save_judgments", "to": "__end__", "end": [1075, 66] }
+    ]
+  },
+  "ingest": {
+    "width": 1100,
+    "height": 214,
+    "nodes": [
+      { "id": "fetch_mailpit", "x": 200, "y": 32, "label": "left" },
+      { "id": "fetch_plane_intake", "x": 200, "y": 82, "label": "left" },
+      { "id": "fetch_plane_comments", "x": 200, "y": 132, "label": "left" },
+      { "id": "fetch_storage_drops", "x": 200, "y": 182, "label": "left" },
+      { "id": "normalize_messages", "x": 390, "y": 107 },
+      { "id": "drop_duplicates", "x": 550, "y": 107 },
+      { "id": "save_feedback", "x": 710, "y": 107 },
+      { "id": "attribute_relayed", "x": 870, "y": 107 },
+      { "id": "archive_payloads", "x": 1015, "y": 107 }
+    ],
+    "edges": [
+      { "from": "fetch_mailpit", "to": "normalize_messages", "via": [[300, 107]] },
+      { "from": "fetch_plane_intake", "to": "normalize_messages", "via": [[300, 107]] },
+      { "from": "fetch_plane_comments", "to": "normalize_messages", "via": [[300, 107]] },
+      { "from": "fetch_storage_drops", "to": "normalize_messages", "via": [[300, 107]] },
+      { "from": "normalize_messages", "to": "drop_duplicates" },
+      { "from": "drop_duplicates", "to": "save_feedback" },
+      { "from": "save_feedback", "to": "attribute_relayed" },
+      { "from": "attribute_relayed", "to": "archive_payloads" },
+      { "from": "archive_payloads", "to": "__end__", "end": [1075, 107] }
+    ]
+  },
+  "knowledge": {
+    "width": 1100,
+    "height": 118,
+    "nodes": [
+      { "id": "read_sections", "x": 330, "y": 48 },
+      { "id": "embed_sections", "x": 550, "y": 48 },
+      { "id": "save_sections", "x": 770, "y": 48 }
+    ],
+    "edges": [
+      { "from": "read_sections", "to": "embed_sections" },
+      { "from": "embed_sections", "to": "save_sections" },
+      { "from": "save_sections", "to": "__end__", "end": [840, 48] }
+    ]
+  }
+}

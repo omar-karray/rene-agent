@@ -12,6 +12,8 @@ from typing import Literal
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.assistant.tools.sets.names import ToolSetChoice
+
 # api/app/core/settings.py → the repository root, when the API runs outside docker.
 _REPO_DIR = Path(__file__).resolve().parents[3]
 
@@ -36,18 +38,54 @@ class Settings(BaseSettings):
     s3_secret_access_key: SecretStr = SecretStr("")
     s3_bucket: str = "po-copilot"
     local_storage_dir: Path = Path("var/storage")
-    # embedding model files (T1.2, app/core/embeddings.py): the `copilot-models` volume in the container
+    # embeddings (ADR-055, app/core/embeddings.py): `server` = a self-hosted model server (`EMBEDDINGS_URL`,
+    # else the `local` provider's `LOCAL_LLM_URL`, ADR-078) serving `embeddings_model` (the id its `/models`
+    # lists); `local` = the same model in process (fastembed), the fallback, whose files sit in the
+    # `copilot-models` volume. Switching backend means `make embeddings-reembed`.
+    embeddings_backend: Literal["server", "local"] = "server"
+    embeddings_model: str = "text-embedding-embeddinggemma-300m"
     embeddings_cache_dir: Path = Path("var/models")
     traefik_url: str = "http://traefik"
     # the two published sites (Cloudflare Workers, ADR-021), shown and checked in the console
-    docs_site_url: str = "https://thiga-po-copilot.ok-demo.workers.dev"
+    docs_site_url: str = "https://rene-docs.ok-demo.workers.dev"
     cadenza_wiki_url: str = "https://cadenza-wiki.ok-demo.workers.dev"
     web_url: str = "http://copilot-web:3000"
+    # what a browser opens (app/core/links.py): the URLs above are docker-internal
+    plane_public_url: str = "http://plane.localhost"
+    mailpit_public_url: str = "http://mail.localhost"
     # docs/ and seed/ of the repository: mounted at /repo in the container (console endpoints).
     repo_dir: Path = _REPO_DIR
+    # the knowledge index brought in step with its sources at API start-up (ADR-052, `console.knowledge`):
+    # off unless set, so `make test` and a bare `uvicorn` never start one; docker-compose.yml turns it on
+    knowledge_refresh_on_start: bool = False
+    # the runs a stopped process left open closed as interrupted at API start-up (ADR-056, `app/db/runs.py`):
+    # off unless set, so `make test` never reaches a database; docker-compose.yml turns it on
+    close_dead_runs_on_start: bool = False
     # demo clock (rule 13, ADR-022, app/core/clock.py): ISO-8601 with an offset; empty = the real clock
     demo_now: datetime | None = None
     demo_timezone: str = "Europe/Paris"  # the PO's and the dataset's local time
+    # René proposes changes to the analysis in the chat (René v2 P3, ADR-063, D7): the `propose_rename` tool
+    # is bound only when on; the PO's renames on the pages, the proposals' buttons and undo work either way
+    assistant_writes: bool = False
+    # René's read tools (`app/assistant/tools/sets/`, ADR-068): `v2`, six general tools, the default (ADR-082:
+    # a tie on quality on the golden sets, about a third faster on the self-hosted model), or `v1`, thirteen
+    # named tools; the write tools are the same in both. The older names `six` and `classic` are read as
+    # `v2` and `v1` (ADR-084)
+    assistant_tools: ToolSetChoice = "v2"
+    # the live-demo simulator (TS.4, app/simulator/simulate.py): `POST /simulate/inject` answers 403 when off
+    simulate_enabled: bool = True
+    # the weekly digest (T8.3, app/screens/digest.py): a fictional .test address, never the support inbox
+    digest_to: str = "po@cadenza.test"
+    digest_from: str = "copilot@cadenza.test"
+    web_public_url: str = "http://copilot.localhost"  # the product as a browser opens it: the digest's links
+    # the chat model's context length in tokens (ADR-061, `app/assistant/memory/budget.py`): René warns in the
+    # logs before a call nears it, and the turn's usage reports it; empty = unknown, nothing is compared
+    context_window: int | None = None
+
+    @field_validator("context_window", mode="before")
+    @classmethod
+    def _context_window(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("demo_now", mode="before")
     @classmethod
@@ -58,7 +96,7 @@ class Settings(BaseSettings):
     @classmethod
     def _demo_now_offset(cls, value: datetime | None) -> datetime | None:
         if value is not None and value.tzinfo is None:
-            raise ValueError("DEMO_NOW needs an offset, e.g. 2026-12-10T18:00:00+01:00")
+            raise ValueError("DEMO_NOW needs an offset, e.g. 2026-12-04T09:00:00+01:00")
         return value
 
 

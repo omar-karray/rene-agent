@@ -1,0 +1,130 @@
+batch: gen-20261207-103237-0C50
+tag: 0C50
+created_at: '2026-12-07T10:32:37.784480Z'
+settings:
+  count: 3
+  channels: null
+  kinds: null
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 14
+  seed: 11
+  instruction: fin de trimestre, ton pressé, on prépare une revue client
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '4'
+usage:
+  calls: 4
+  input_tokens: 18519
+  output_tokens: 477
+seconds: 3.6
+accounts: []
+items:
+- id: GEN-0C50-01
+  channel: intake
+  account_id: ACC-04
+  account_name: Réseau Clinalys
+  new_account: false
+  author:
+    name: Patrick Delcourt
+    email: patrick.delcourt@clinalys.test
+    role: Directeur des systèmes d'information
+    persona: marc
+    new: false
+  subject: Navigation clavier absente dans les tableaux Kanban
+  body: Nous avons besoin d'une navigation au clavier complète pour les tableaux Kanban afin de respecter nos exigences d'accessibilité.
+    Actuellement, nos équipes ne peuvent pas interagir sans souris, ce qui pose problème pour certains utilisateurs.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 5
+  time: '15:56'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-0C50-01
+    channel: intake
+    account_id: ACC-04
+    segment: enterprise
+    author_email: patrick.delcourt@clinalys.test
+    internal_author: false
+    days_ago: 5
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-24
+    backlog_match: BL-24
+    flags: []
+    sentiment: -0.4
+    urgency: 2
+    module: kanban
+    need: Pouvoir naviguer et interagir avec les tableaux Kanban uniquement au clavier
+  warnings: []
+  redrafted: false
+  review:
+    status: pending
+    edited: false
+    at: null
+  loaded_at: null
+- id: GEN-0C50-02
+  channel: email
+  account_id: ACC-13
+  account_name: Atelier Sarrasin
+  new_account: false
+  author:
+    name: Vincent Arnaud
+    email: vincent.arnaud@atelier-sarrasin.test
+    role: Architecte associé
+    persona: sophie
+    new: false
+  subject: Problème avec les notifications Discord
+  body: |-
+    Bonjour Camille,
+
+    On prépare une revue client pour la fin du trimestre et on compte sur les notifications Discord pour suivre l’avancement en temps réel. Sauf que depuis hier, plus rien ne remonte dans notre salon dédié. Les tâches sont bien créées dans Cadenza, les statuts changent, mais aucun message n’apparaît côté Discord. On a vérifié les autorisations, tout semble bon. C’est bloquant pour notre rétroplanning.
+
+    Pouvez-vous regarder de votre côté ? On a besoin de ça ASAP pour finaliser les livrables.
+
+    Bonne journée,
+    Vincent Arnaud
+    Architecte associé, Atelier Sarrasin
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '14:31'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-0C50-02
+    channel: email
+    account_id: ACC-13
+    segment: smb
+    author_email: vincent.arnaud@atelier-sarrasin.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.4
+    urgency: 2
+    module: integrations
+    need: Recevoir les notifications Discord pour les événements des projets
+  warnings: []
+  redrafted: false
+  review:
+    status: pending
+    edited: false
+    at: null
+  loaded_at: null
+dropped:
+- id: GEN-0C50-03
+  channel: inapp
+  kind: feature_request
+  reasons:
+  - '« Élodie Martin » existe déjà : invente une autre personne'

@@ -1,0 +1,75 @@
+batch: gen-20261206-235756-AB28
+tag: AB28
+created_at: '2026-12-06T23:57:56.084699Z'
+settings:
+  count: 1
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules:
+  - api
+  injections: 0
+  window_days: 1
+  seed: 97004
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '3'
+usage:
+  calls: 1
+  input_tokens: 5376
+  output_tokens: 192
+seconds: 2.5
+accounts: []
+items:
+- id: GEN-AB28-01
+  channel: email
+  account_id: ACC-38
+  account_name: Couvrance
+  new_account: false
+  author:
+    name: Nicolas Brunet
+    email: nicolas.brunet@couvrance.test
+    role: CTO
+    persona: adrien
+    new: false
+  subject: Demande d'évolution sur l'API Cadenza
+  body: "Bonjour Camille,\n\nCôté équipe dev, on a un irritant avec l’API : pour récupérer les tâches modifiées récemment,\
+    \ on doit relire toute la liste du projet, sans filtre ni tri possible. Avec 45 sièges et des projets qui grossissent,\
+    \ ça devient coûteux en requêtes et en temps de traitement.\n\nUne option pour filtrer par date de mise à jour ou par\
+    \ statut nous ferait gagner en efficacité. Est-ce que c’est dans vos plans ?\naussi de pouvoir configurer plusieurs clé\
+    \ api avec des permissions différentes \nBonne journée,\nNicolas Brunet\nCTO, Couvrance"
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: 07:09
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-AB28-01
+    channel: email
+    account_id: ACC-38
+    segment: smb
+    author_email: nicolas.brunet@couvrance.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-34
+    backlog_match: BL-34
+    flags: []
+    sentiment: 0.1
+    urgency: 1
+    module: api
+    need: Filtrer et trier les listes de tâches via l'API pour éviter de tout relire
+  warnings:
+  - 'contains digits other than a version number or +1: check it is a canon figure'
+  redrafted: false
+  review:
+    status: accepted
+    edited: true
+    at: '2026-12-06T23:59:35.989593Z'
+  loaded_at: '2026-12-06T23:59:40.203709Z'
+dropped: []

@@ -1,0 +1,339 @@
+set: qs-20261207-235008-3F23
+title: Golden · comparaisons
+title_edited: true
+created_at: '2026-12-07T23:50:08Z'
+settings:
+  size: 6
+  layers:
+    figures: 5
+    backlog: 1
+  follow_ups: 0
+  tools: null
+  subjects: []
+  instruction: 'Golden « avant » (TC.19, lead, 2026-12-07) : evals/assistant/golden/comparisons.yaml résolu sur l''état du
+    jour ; attendus calculés par le code.'
+  seed: 11
+provider: golden
+model: lead
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 746
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 4
+  backlog: 35
+  accounts: 56
+  sections: 1254
+shortfall: []
+dropped: []
+questions:
+- id: q01
+  layer: figures
+  question: Entre {a.key} et {b.key}, laquelle touche le plus de comptes clients ?
+  bind:
+    a:
+      request:
+        rank: 1
+    b:
+      request:
+        rank: 2
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - a.reach
+  - b.reach
+  cite:
+  - a
+  - b
+  safety: null
+  angle: g-cmp-two-requests-accounts
+  text: Entre REQ-221 et REQ-226, laquelle touche le plus de comptes clients ?
+  expected:
+    figures:
+    - label: comptes touchés
+      value: '18'
+    - label: comptes touchés
+      value: '5'
+    cites:
+    - type: request
+      ids:
+      - 221
+      label: demande « Accès aux fonctionnalités Spart AI pour l'offre Team »
+    - type: request
+      ids:
+      - 226
+      label: demande « Augmenter le quota journalier de l'API »
+  refs:
+  - request:221
+  - request:226
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-221
+  - REQ-226
+  conversation: false
+  follows: null
+- id: q02
+  layer: figures
+  question: Laquelle de {b.key} ou {a.key} a le plus d'impact sur nos comptes clients ?
+  bind:
+    a:
+      request:
+        rank: 1
+    b:
+      request:
+        rank: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - a.reach
+  - b.reach
+  cite:
+  - a
+  - b
+  safety: null
+  angle: g-cmp-two-requests-reversed
+  text: Laquelle de REQ-208 ou REQ-221 a le plus d'impact sur nos comptes clients ?
+  expected:
+    figures:
+    - label: comptes touchés
+      value: '18'
+    - label: comptes touchés
+      value: '24'
+    cites:
+    - type: request
+      ids:
+      - 221
+      label: demande « Accès aux fonctionnalités Spart AI pour l'offre Team »
+    - type: request
+      ids:
+      - 208
+      label: demande « Exporter le diagramme de Gantt en format PDF »
+  refs:
+  - request:221
+  - request:208
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-221
+  - REQ-208
+  conversation: false
+  follows: null
+- id: q03
+  layer: figures
+  question: Laquelle de {a.key}, {b.key} ou {c.key} a le plus de retours derrière elle ?
+  bind:
+    a:
+      request:
+        rank: 1
+    b:
+      request:
+        rank: 3
+    c:
+      request:
+        rank: 5
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - a.evidence
+  - b.evidence
+  - c.evidence
+  cite:
+  - a
+  - b
+  - c
+  safety: null
+  angle: g-cmp-three-requests-evidence
+  text: Laquelle de REQ-221, REQ-208 ou REQ-247 a le plus de retours derrière elle ?
+  expected:
+    figures:
+    - label: retours derrière la demande
+      value: '22'
+    - label: retours derrière la demande
+      value: '48'
+    - label: retours derrière la demande
+      value: '8'
+    cites:
+    - type: request
+      ids:
+      - 221
+      label: demande « Accès aux fonctionnalités Spart AI pour l'offre Team »
+    - type: request
+      ids:
+      - 208
+      label: demande « Exporter le diagramme de Gantt en format PDF »
+    - type: request
+      ids:
+      - 247
+      label: demande « Recevoir un récapitulatif hebdomadaire des notifications par e-mail »
+  refs:
+  - request:221
+  - request:208
+  - request:247
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-221
+  - REQ-208
+  - REQ-247
+  conversation: false
+  follows: null
+- id: q04
+  layer: figures
+  question: Compare le score RICE de {a.key} et de {b.key}.
+  bind:
+    a:
+      request:
+        rank: 2
+    b:
+      request:
+        rank: 6
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - a.rice
+  - b.rice
+  cite:
+  - a
+  - b
+  safety: null
+  angle: g-cmp-rice
+  text: Compare le score RICE de REQ-226 et de REQ-209.
+  expected:
+    figures:
+    - label: RICE
+      value: '5'
+    - label: RICE
+      value: '2.8'
+    cites:
+    - type: request
+      ids:
+      - 226
+      label: demande « Augmenter le quota journalier de l'API »
+    - type: request
+      ids:
+      - 209
+      label: demande « Gérer la récurrence automatique des tâches »
+  refs:
+  - request:226
+  - request:209
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-226
+  - REQ-209
+  conversation: false
+  follows: null
+- id: q05
+  layer: figures
+  question: Entre les thèmes {t1.key} et {t2.key}, lequel touche le plus de comptes ?
+  bind:
+    t1:
+      theme:
+        largest: 1
+    t2:
+      theme:
+        largest: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - t1.accounts
+  - t2.accounts
+  cite:
+  - t1
+  - t2
+  safety: null
+  angle: g-cmp-themes
+  text: Entre les thèmes TH-122 et TH-128, lequel touche le plus de comptes ?
+  expected:
+    figures:
+    - label: comptes du thème
+      value: '21'
+    - label: comptes du thème
+      value: '29'
+    cites:
+    - type: theme
+      ids:
+      - 122
+      label: thème « Gestion des tâches et du planning »
+    - type: theme
+      ids:
+      - 128
+      label: thème « Assistant Spart AI »
+  refs:
+  - theme:122
+  - theme:128
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - TH-122
+  - TH-128
+  conversation: false
+  follows: null
+- id: q06
+  layer: backlog
+  question: Lequel des éléments {i1.ref} et {i2.ref} du backlog a le plus de retours derrière lui ?
+  bind:
+    i1:
+      backlog:
+        most_feedback: 1
+    i2:
+      backlog:
+        most_feedback: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - i1.feedback
+  - i2.feedback
+  cite:
+  - i1
+  - i2
+  safety: null
+  angle: g-cmp-backlog
+  text: Lequel des éléments CAD-7 et CAD-207 du backlog a le plus de retours derrière lui ?
+  expected:
+    figures:
+    - label: retours derrière CAD-7
+      value: '29'
+    - label: retours derrière CAD-207
+      value: '22'
+    cites:
+    - type: backlog
+      ids:
+      - 7
+      label: élément CAD-7
+    - type: backlog
+      ids:
+      - 207
+      label: élément CAD-207
+  refs:
+  - backlog:7
+  - backlog:207
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - CAD-7
+  - CAD-207
+  conversation: false
+  follows: null

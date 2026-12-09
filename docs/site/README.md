@@ -1,7 +1,7 @@
-# PO Copilot docs site (`docs/site`)
+# René docs site (`docs/site`)
 
 The public documentation site, bilingual (English the reference at the root, French translation under `src/content/docs/fr/`, same paths; ADR-036): Astro Starlight, built to static files in `dist/` and served by a
-**Cloudflare Worker with static assets** (`thiga-po-copilot`), deployed by **Workers Builds** on every push.
+**Cloudflare Worker with static assets** (`rene-docs`, https://rene-docs.ok-demo.workers.dev), deployed from `main` by **Workers Builds**: path `docs/site`, build `pnpm install --frozen-lockfile && pnpm run build` (the lint included), deploy `npx wrangler deploy`, `NODE_VERSION=24`. The Worker's name must equal `name` in `wrangler.jsonc`. `make docs-deploy` publishes the same build from a machine.
 This README is not published (only `src/` and `public/` end up in `dist/`).
 
 ## Local commands (from the repo root)
@@ -15,19 +15,231 @@ make docs-lint   # fresh build, then scripts/docs_lint.py on src/, public/ and d
 From this folder: `pnpm run build` (fails closed: `astro build && python3 ../../scripts/docs_lint.py src public dist`),
 `pnpm run deploy:dry-run` (`wrangler deploy --dry-run`: reads `dist/`, uploads nothing).
 
-Content lives in `src/content/docs/` (one Markdown page per block, sidebar in `astro.config.mjs`); diagrams are a
-hand-written SVG in `public/diagrams/` and text diagrams in code blocks (no Mermaid: it needs either a heavy
-client-side library or a headless browser at build time).
+Content lives in `src/content/docs/` (one Markdown page per block, sidebar in `astro.config.mjs`); diagrams are
+Mermaid blocks in the pages, in one shared style (next section). The docs start at `/start/` (« Start here »,
+`start.mdx`); the root is the landing.
+
+## The landing (`/` and `/fr/`)
+
+René's front door, not a docs page: `src/pages/index.astro` and `src/pages/fr/index.astro`, both thin wrappers
+around `src/components/Landing.astro`. It is a standalone Astro page rather than Starlight's splash template,
+because the splash keeps Starlight's header (search, theme switch) and follows the light/dark switch, while the
+landing must stay black and carry nothing but the essentials. It is always black, with René's violet as its one
+accent: the product's AI colour in its dark variant (`--ai` #a898f5, tint #1e1a30, text on violet #15112b, from
+`web/app/globals.css`), so the page reads as the product, not as the documentation; IBM Plex Sans and Mono,
+vendored in `src/fonts/` (the same latin files as the app, OFL). It holds the name and the « copilote des
+Product Owners de Cadenza » line, one sentence on what René does, the two links (« Read the documentation → »
+to `/start/`, and GitHub) above the film so the way in is on the first screen, René's product film (next
+paragraph), wider than the text column (up to 86rem), set directly on the black, with no card or border
+around it (its inner frames keep their thin outlines), and the author line. It sets the few Starlight variables
+the film reads, with René's neutrals. The language switch is a single EN/FR link in the top corner.
+
+**The product film** (`<SystemFilm film="product" />`, owner's requests of 2026-12-05: « more product-focused and
+less technical, but still somehow technical », then « the main animation in the centre, well worked; the stack as
+little cubes stacked under René; use the left and the right; no graphs: show the console, the web app and Plane; no
+steps at the bottom; the system as a whole, how René is built, then all the interactions, following the scenario »).
+One continuous scene of 35 s that loops (it fades out and plays again), on a stage wider than the docs film's
+(960 × 480) and wider than the text column (up to 86rem). **Centre: René**, the model chip, larger, named « René »
+over « self-hosted LLM », its top lighting whenever the model works, with the « LLM server » slab under it (no orbit
+or halo around it: owner, 2026-12-05); René sits midway between the channels and the frames; **under
+it, the stack it is built with**, as slabs in the chip's style stacked in one column (its graphs on LangGraph, the
+LLM server, Postgres + pgvector, S3 storage), dropping in at the start, a slab lighting when the story uses it.
+**Left: the channels** (e-mails, Intake, comments, in-app), wired to René. **Right: three minimal product frames** on
+one bus from René: the **developer console** (one run a row, `ingest`, `analyze`, `prioritize`, `stories`,
+`assistant`, a pip a step lighting in turn with the real node name beside it, `interrupt()` while the story waits,
+a tick when done; English, as the console is), the **PO's web app** (its real screens and words from
+`web/lib/i18n/`: Flux, Analyse, Priorisation, Stories, « Valider et envoyer dans Plane », the « Demander à René »
+chat) and **Plane** (the backlog, where the approved story lands). The frames' smallest text is 10 units: at 1440 px
+the film is 1344 px wide, a unit is 1.4 px, so that text is 14 px. The scenario: René and its stack (0–1.5 s);
+messages flow in, the first at 1.5 s, a repeat is dropped, each kept with its id, Flux lists them; René reads and
+names the themes, code groups them (6.3); René judges, code ranks (11.5); René drafts the story and waits, the PO
+clicks approve, the click goes back to René and only then does the story travel to Plane (16.7); the PO asks in the
+chat, a tool reads Postgres, René answers citing ids that code checks (24.7); the whole system held, its last caption
+on (30–35). A caption of a few words
+under the stack (8 at most, or the build fails) and a quiet legend of the colours: violet René and what it writes,
+grey code and its numbers, white the PO. Feedback ids travel with the work, from the channels to the chat's answer.
+No subtitle band, no chapter bar, no visible caption under the film: a discreet play/pause only (the figure keeps
+its accessible name, description and a caption for assistive tech). Reduced motion: the final frame, which shows the
+whole system (René on its stack, the channels, every run done, the story in Plane, the chat's answer).
+**Phones**: under 720 px wide (the player's `COMPACT`) the film would be under about 660 px, its frames' text under
+7 px, unreadable while it moves; 720 sits under the narrowest tablet in portrait (744 px) and above every phone held
+upright (≤ 430 px). There the page shows the same still, the whole system, and a « Watch the animation » / « Voir
+l’animation » button (« View full screen » under reduced motion) opens the film in a native modal `<dialog>` over the
+whole viewport: the stage and the play button move into it and the film plays from its start; Escape or the close
+button shut it, focus goes to the close button and comes back to the button, the page does not scroll behind it
+(`html.sf-locked`), reduced motion still shows the still. Held upright, it says to turn the phone; on its side the
+film takes the whole height and, being 2:1, nearly the whole width, the close and play buttons in a slim rail on the
+right. Its words are in `product-text.ts`.
+**The loop's restart**: when the 35 s end, every animation of the scene has finished and holds the final frame; the
+scene fades out over 0.6 s, then all of it is cancelled and rebuilt from the first frame while invisible, and fades in.
+The finished animations are set aside during the fade (`held` in `player.ts`) and never played again: `play()` on a
+finished Web Animation rewinds it to its start, which used to snap the film to its first, empty frame as the fade
+began and replay its opening under it (and, on the docs pages, refill the progress bar during the fade). It shares
+the system film's engine: the primitives (`scenes.ts` exports them, and `drawScene()` around one scene; `model()`
+takes an optional name, width, cue and `bare`), the cues and the player (a `drop` effect for the stack; a film
+without a progress bar keeps time with an empty animation), but it is authored directly on the real clock (no
+subtitles to hold, so no `timing.ts` pace); its scene is `src/components/system-film/product-scenes.ts`, its words
+`product-text.ts` (English and French, reusing the system film's shared words). Its palette is set on
+`.sf-product` (René's violet from the landing's `--ai`, neutrals, white for the PO), since it only ever plays on the
+black. Its anchor is `#rene-film`; the whole system film lives on « Start here » (`/start/#system-film`), where every
+single chapter's « See the whole system → » leads.
+
+## Diagrams
+
+Every diagram on the site is a Mermaid block, drawn in the browser by `astro-mermaid` (the library loads only on pages
+that have one; the build needs no headless browser). The style is defined **once**: `astro.config.mjs`
+(`mermaidConfig`: `base` theme, site font, spacing, and `themeCSS` mapping the four classes below) and
+`src/styles/custom.css` (the `--dg-*` colours, light and dark, and the frame). A diagram never styles itself.
+
+Rules (the docs lint, `scripts/docs_lint.py`, enforces the mechanical ones on `src/content/**/*.md[x]`):
+
+- **Mermaid only.** No text-art diagram in a code block (box-drawing characters, ▶ ▼ ⇄…), no image diagram (nothing
+  under `public/diagrams/`, no `<img>` or `![]()` pointing at one). *Linted.*
+- **No restyling.** No `%%{init}%%`, `classDef`, `style` or `linkStyle`: colours come from the config. *Linted.*
+- **Accessible.** `accTitle:` and `accDescr:` on every diagram; the description says in a sentence or two what the
+  diagram shows, facts included. *Linted.*
+- **Four classes, one meaning each**, assigned with `class a,b step` (any other class name is refused, *linted*):
+
+  | Class | Means | Colour |
+  |---|---|---|
+  | `src` | an input, a source of data, a result, or plain infrastructure | neutral grey |
+  | `step` | a step run by our code or the agent | indigo (the site accent) |
+  | `po` | a decision or pause that belongs to the PO (or a human) | amber |
+  | `ext` | a system outside PO Copilot: Plane, the models, Mistral, Mailpit… | green |
+
+- **Layout.** `flowchart LR` by default, `flowchart TD` when it reads better (branches, loops, or an LR diagram
+  wider than the column). About 10 nodes at most: split a bigger one into two diagrams.
+- **Labels.** Short, sentence case, no emojis, no trailing punctuation. A node may carry a second line of detail
+  after `<br/>`; break long labels by hand with `<br/>` (Mermaid wraps at 200 px otherwise). English labels on
+  English pages, French labels on the French twin (product UI names in French « » on English pages are fine).
+  Keep every fact of the prose (numbers, bounds such as « 2 at most »).
+- **Node ids** are plain words; avoid Mermaid keywords (`end`, `call`, `class`, `click`, `style`, `default`,
+  `graph`, `subgraph`): `call` or `end` as an id breaks the parse.
+- **Frame and caption.** Wrap the block in `<figure class="diagram">` with a one-line `<figcaption>` (blank lines
+  around the fence, as below). The frame centres the diagram, scales it down to the content column on a wide
+  screen and scrolls it sideways on a phone.
+- **Check it with your eyes**, light and dark, before calling it done: `pnpm run build && pnpm run preview`.
+
+Copy-ready:
+
+````md
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: From a request to Plane
+  accDescr: A request becomes a draft; the PO approves it, then it is written to Plane.
+  request[Request]
+  draft[Draft<br/>written by the agent]
+  review[The PO reviews]
+  plane[Work item in Plane]
+  request --> draft --> review -- approves --> plane
+  class request src
+  class draft step
+  class review po
+  class plane ext
+```
+
+<figcaption>One line that says what to take away from the diagram.</figcaption>
+</figure>
+````
+
+### Animation: the one exception
+
+The site has **one animated synthesis of the whole system**, `src/components/SystemFilm.astro`: six chapters (the
+stack, the inputs, Understand, Prioritize, Formalize, the assistant), each with a play/pause button, a subtitle
+that explains each step as it fires, a caption that sums the chapter up, and a transcript. It is the only diagram on the site that is not Mermaid, by the owner's decision, and it stays the only
+one (the landing's product film is the same component, `film="product"`): every other diagram is a Mermaid block.
+
+- **Where it is.** The whole film, with clickable chapters, opens the solution section of « Start here » (English
+  and French); the landing plays René's shorter product film instead (« The landing », above).
+  Each chapter also stands alone on its own page, after the page's opening paragraph or note and before the
+  detail, in both languages: `<SystemFilm chapter="stack" />` on `foundations/stack`, `inputs` on
+  `product/pipeline`, `understand`, `prioritize`, `formalize` on their `product/` pages, `assistant` on
+  `product/assistant`. A single chapter puts only its own drawing in the page, loops (it plays, holds its last
+  frame for a moment, fades out, plays again), and its caption links back to the whole film on « Start here »
+  instead of to the page it is on.
+  These pages are `.mdx` so they can hold the component; their Mermaid diagrams stay and carry the detail.
+- **One step at a time, explained.** A chapter is a sequence of steps (a node is reached, a brick rises, a call
+  goes to the model). At each, its node lights (only the current node is lit) and a subtitle under the drawing
+  names it in mono, coloured by what fires (indigo our code, green the model, amber the PO, grey infrastructure),
+  with one short sentence true to the code. Under the subtitle, the step marker: one dot per step, past dots
+  full grey, the current one filling in its colour during the dwell, the next ones empty. The band is hidden from
+  screen readers and never `aria-live`: the transcript lists every step, « Step k of n », in both languages.
+- **An eased rhythm: travel, then dwell** (`src/components/system-film/timing.ts`, computed, never hand-tuned).
+  The run travels to the next node in `MOVE` (0.5 s at the reading pace), easing out into it; then the step
+  dwells for `DWELL` (2.8 s, the same for every step) while its subtitle is read. The motion never freezes: during a dwell the
+  step's own effects unfold gently (a beam to the model, a chip, a label, never longer than `DUR_CAP` × their
+  authored length) and the lit node breathes (`BREATH`, 1.75 s); nothing reaches the next node before the dwell
+  is over, and only the current node or brick is lit. Whatever leaves during a step (`out`: a beam, a
+  highlight) leaves when the run moves on, so it stays for the whole dwell. A subtitle is at most `MAX_WORDS`
+  words (10, the name excluded: shown from its node's arrival until the next one's, about 3.3 s at a brisk
+  3 words a second): a longer one fails the build.
+  The scenes are drawn on a quick authored clock; `STEPS` in `scenes.ts` gives the authored moment each step
+  fires, and every cue is mapped piecewise onto the real clock after drawing (the build-up before the first step
+  is stretched by `INTRO`). After the last dwell, `END` (1 s), and the chapter ends exactly when its progress
+  bar is full. Every chapter lasts the same in English and French. These are the reading pace (`PACES.read`:
+  0.5 s travel, 2.8 s dwell, the six chapters in about 3 min), used on the docs pages. An overview pace remains available (`<SystemFilm pace="overview" />`,
+  `PACES.overview`: an eased 0.3 s travel, 1 s per step, effects capped at 1.2 × their length, 0.5 s at the end;
+  the six chapters in about 74 s), where the subtitles act as labels; the landing used it until it got its own
+  product film.
+  In the Stack chapter each brick rises and
+  lights at its own step, in the subtitles' order, and Traefik's route to a service is drawn when it rises.
+- **Code, not an image.** Inline SVG drawn at build time, plus a small player on the Web Animations API: no video,
+  GIF or image file, nothing in `public/`, no animation or 3D library. So it is text a reviewer can diff, it
+  follows the light/dark switch live (the same `--dg-*` colours and `src`/`step`/`po`/`ext` meanings as the
+  Mermaid diagrams), it is translated like a page, and it can be checked against the code. Each instance gets its
+  own ids, so two films on a page never collide.
+- **Two zones in the Stack chapter.** The Docker stack (the compose services) and the AI stack (the self-hosted
+  server, LM Studio on the Mac mini today, with its swappable open-weight model, Gemma today or Mistral; apart,
+  the Mistral cloud API, padlocked until pseudonymization). The graph chapters label the model brick « LLM ·
+  active model »: the provider is a setting, not part of the drawing. The Docker logo on the Docker zone comes
+  from Simple Icons (CC0); the trademark belongs to its owner and is used only to identify the product. The AI
+  zone carries a neutral chip glyph drawn in the film's style; products and models are named in text, never by
+  a logo.
+- **Accessible.** It plays only when on screen and in a visible tab, the Pause button stops it (WCAG 2.2.2),
+  `prefers-reduced-motion: reduce` shows each chapter as a still frame, and the transcript says everything the
+  drawing shows.
+- **Keep it true.** The bricks and nodes are the real names. When the stack or a graph changes, edit
+  `src/components/system-film/scenes.ts` (what is drawn and when: services from `docker-compose.yml`, nodes from
+  the `add_node` calls of the graph modules in `api/app/`, the assistant's tools from `assistant_tools.py`) and
+  `src/components/system-film/text.ts` (labels, step subtitles of about ten words, captions and transcript,
+  English and French; labels three words at most). A new step needs its anchor and kind in `STEPS` (`scenes.ts`) and its words in
+  `text.ts`, in the same order; the build fails if the counts differ. The player, `src/components/system-film/player.ts`, rarely needs a change. Then build and look at
+  every chapter, light and dark, on « Start here » and on its page, as for a Mermaid diagram (and the landing's
+  product film, if the change touches a graph it draws under the hood).
 
 ## Rules for content (AGENTS.md rule 14)
 
 English first, then its French twin, written for an outside reader. Never: the brief, agent-internal docs or the raw journal, secrets, private
-IPs or hostnames, real e-mail addresses (use `*.test` or `example.com`), the owner's personal details. The internal
-developer console gets at most one sentence. The docs lint enforces the mechanical part; the rest is review.
+IPs or hostnames, real e-mail addresses (use `*.test` or `example.com`), the owner's personal details. The docs lint enforces the mechanical part; the rest is review.
+
+### The six groups
+
+The sidebar has six groups, each with its own audience and voice:
+
+| Group | Folder | For | Voice |
+|---|---|---|---|
+| Start here | `start.mdx` | everyone | A short tour, the system film, where to go next |
+| René App | `app/` | the PO | How to use each screen, second person |
+| René, the assistant | `assistant/` | the PO | How to ask, the skills, the proposals |
+| Method | `method/` | the PO and reviewers | How a score, a plan or a story is built |
+| Console | `console/` | operators and developers | How to run and tune the pipeline |
+| Core | `core/` | developers and reviewers | The technical reference, third person, present tense |
+
+Every English page has a full French twin under `fr/` at the same path. Pages say what the product does now: no history, no task or decision numbers, no plans.
+
+### Screenshots
+
+Screenshots of the product live in `src/assets/screens/`, one file per screen, named after the page that uses them. They show the demo data only.
+
+### Anchor contract
+
+Some headings are anchors that other pages and the application link to. Their text is frozen in both languages (for example Core's « Customer text is data, never instructions »). Change such a heading only together with every link to it, and keep a redirect in `redirects.json` for a page that moves.
 
 ## Deployment: Cloudflare Workers (static assets) + Workers Builds
 
-The Worker `thiga-po-copilot` already exists and is connected to the GitHub repo. `wrangler.jsonc` here holds its
+The Worker `rene-docs` exists and is connected to the GitHub repo `omar-karray/rene-agent` (public). `wrangler.jsonc` here holds its
 config: same `name`, `assets.directory = ./dist`, `not_found_handling = "404-page"` (Starlight builds `dist/404.html`),
 `html_handling = "auto-trailing-slash"`, `workers_dev = true`, no Worker script.
 
@@ -35,7 +247,7 @@ config: same `name`, `assets.directory = ./dist`, `not_found_handling = "404-pag
 
 | Setting | Value |
 |---|---|
-| Git repository | the PO Copilot repo (it is **private**: the Cloudflare GitHub app must be granted access to it, under GitHub → Settings → Applications → Cloudflare Workers and Pages → Repository access) |
+| Git repository | the project repo, `omar-karray/rene-agent` (the Cloudflare GitHub app must have access to it: GitHub → Settings → Applications → Cloudflare Workers and Pages → Repository access) |
 | Root directory (path) | `docs/site` |
 | Build command | `pnpm install --frozen-lockfile && pnpm run build` |
 | Deploy command | `npx wrangler deploy` (the default; runs the `wrangler` pinned in this `package.json`) |

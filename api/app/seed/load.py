@@ -21,6 +21,8 @@ carry their date; Plane cannot store a past `created_at` (docs/PLANE.md), so a P
 it on its relay line (`app/connectors/relay.py`), and ingestion stores it in our database (owner decision).
 
 Usage: `python -m app.seed.load [accounts] [storage] [mailpit] [plane]` (all when none is named), `make seed`.
+The developer console runs the same targets through `seed_target` (`POST /console/seed/run`,
+`app/console/seed.py`).
 """
 
 import asyncio
@@ -55,7 +57,7 @@ from app.core.storage import Storage, StorageError
 from app.db.models import Account as AccountRow
 from app.db.session import DatabaseNotConfigured, dispose_engine, get_sessionmaker
 from app.domain.vocabulary import Channel
-from app.graphs.ingest_normalize import INAPP_PREFIX
+from app.ingest.normalize import INAPP_PREFIX
 from app.seed.scenario import FeedbackItem
 from app.seed.world import BacklogItem, World, load_world, mrr_eur, segment_of
 
@@ -350,60 +352,82 @@ async def seed_plane(
     ]
 
 
+# ── One target, shared by the command line and the console ─────────────────────────────────────────
+
+
+# What a target that cannot be reached raises: reported for that target, the others still run.
+SEED_ERRORS: tuple[type[Exception], ...] = (
+    PlaneError,
+    MailpitError,
+    StorageError,
+    SQLAlchemyError,
+    DatabaseNotConfigured,
+    smtplib.SMTPException,
+    OSError,
+)
+
+
+@dataclass(frozen=True)
+class Dataset:
+    """The frozen dataset, dated for this run (rule 13): read once, then seeded target by target."""
+
+    seed_dir: Path
+    items: list[FeedbackItem]
+    dates: dict[str, datetime]
+    timezone: str
+
+    @classmethod
+    def load(cls, settings: Settings) -> "Dataset":
+        seed_dir = settings.repo_dir / "seed"
+        items = load_feedback(seed_dir)
+        tz = ZoneInfo(settings.demo_timezone)
+        return cls(seed_dir=seed_dir, items=items, dates=dated(items, now(settings), tz), timezone=tz.key)
+
+
+async def seed_target(
+    target: Target, settings: Settings, dataset: Dataset, storage: Storage
+) -> list[Outcome]:
+    """Seeds one target; raises one of `SEED_ERRORS` when it cannot be reached. `storage` is the caller's:
+    the command line builds one from the settings, the API passes its active backend (the one ingest reads).
+    The database engine is left open: the API shares it with every request, the command line closes it."""
+    if target == "accounts":
+        async with get_sessionmaker()() as session:
+            return [await seed_accounts(session, account_rows(load_world(dataset.seed_dir / "world")))]
+    if target == "storage":
+        return [await seed_storage(storage, dataset.items, dataset.dates)]
+    if target == "mailpit":
+        async with MailpitClient.from_settings(settings) as mailpit:
+            return [await seed_mailpit(mailpit, settings, dataset.items, dataset.dates)]
+    backlog = load_world(dataset.seed_dir / "world").backlog
+    async with PlaneClient.from_settings(settings) as plane:
+        return await seed_plane(plane, backlog, dataset.items, dataset.dates)
+
+
 # ── Command line ────────────────────────────────────────────────────────────────────────────────────
 
 
 async def seed(targets: Sequence[Target], settings: Settings) -> int:
     """Seeds each target in turn; a failing target is reported and the others still run. 1 if any failed."""
-    seed_dir = settings.repo_dir / "seed"
-    items = load_feedback(seed_dir)
-    tz = ZoneInfo(settings.demo_timezone)
-    dates = dated(items, now(settings), tz)
-    print(f"dataset: {len(items)} items, latest dated {max(dates.values()):%Y-%m-%d %H:%M} ({tz.key})")
+    dataset = Dataset.load(settings)
+    latest = max(dataset.dates.values())
+    print(f"dataset: {len(dataset.items)} items, latest dated {latest:%Y-%m-%d %H:%M} ({dataset.timezone})")
+    storage = Storage.from_settings(settings)
     failed = False
-    for target in targets:
-        started = clock_time.perf_counter()
-        try:
-            outcomes = await _seed_one(target, settings, seed_dir, items, dates)
-        except (
-            PlaneError,
-            MailpitError,
-            StorageError,
-            SQLAlchemyError,
-            DatabaseNotConfigured,
-            smtplib.SMTPException,
-            OSError,
-        ) as e:
-            print(f"{target}: FAILED: {type(e).__name__}: {e}")
-            failed = True
-            continue
-        elapsed = clock_time.perf_counter() - started
-        for outcome in outcomes:
-            print(f"{outcome} ({elapsed:.1f} s)")
+    try:
+        for target in targets:
+            started = clock_time.perf_counter()
+            try:
+                outcomes = await seed_target(target, settings, dataset, storage)
+            except SEED_ERRORS as e:
+                print(f"{target}: FAILED: {type(e).__name__}: {e}")
+                failed = True
+                continue
+            elapsed = clock_time.perf_counter() - started
+            for outcome in outcomes:
+                print(f"{outcome} ({elapsed:.1f} s)")
+    finally:
+        await dispose_engine()  # this process's own engine (accounts), if it was built
     return 1 if failed else 0
-
-
-async def _seed_one(
-    target: Target,
-    settings: Settings,
-    seed_dir: Path,
-    items: Sequence[FeedbackItem],
-    dates: dict[str, datetime],
-) -> list[Outcome]:
-    if target == "accounts":
-        try:
-            async with get_sessionmaker()() as session:
-                return [await seed_accounts(session, account_rows(load_world(seed_dir / "world")))]
-        finally:
-            await dispose_engine()
-    if target == "storage":
-        return [await seed_storage(Storage.from_settings(settings), items, dates)]
-    if target == "mailpit":
-        async with MailpitClient.from_settings(settings) as mailpit:
-            return [await seed_mailpit(mailpit, settings, items, dates)]
-    backlog = load_world(seed_dir / "world").backlog
-    async with PlaneClient.from_settings(settings) as plane:
-        return await seed_plane(plane, backlog, items, dates)
 
 
 def main(argv: Sequence[str]) -> int:

@@ -1,0 +1,161 @@
+batch: gen-20261207-175120-B24E
+tag: B24E
+created_at: '2026-12-07T17:51:20.923423Z'
+settings:
+  count: 5
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules:
+  - spart_ai
+  injections: 0
+  window_days: 1
+  seed: 52357
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '2'
+  seedgen_draft: '4'
+usage:
+  calls: 9
+  input_tokens: 42279
+  output_tokens: 1097
+seconds: 7.4
+accounts:
+- id: ACC-68
+  ref: NEW-1
+  name: Nexalys Solutions
+  domain: nexalys-solutions.test
+  industry: Conseil en transformation digitale
+  city: Lyon
+  plan: business
+  seats: 101
+  segment: mid
+  mrr: 1919
+  contract_mrr_eur: null
+  contacts:
+  - name: Élodie Moreau
+    role: Directrice des opérations
+    email: elodie.moreau@nexalys-solutions.test
+  - name: Thomas Lambert
+    role: Responsable des projets clients
+    email: thomas.lambert@nexalys-solutions.test
+items:
+- id: GEN-B24E-03
+  channel: intake
+  account_id: ACC-68
+  account_name: Nexalys Solutions
+  new_account: true
+  author:
+    name: Élodie Moreau
+    email: elodie.moreau@nexalys-solutions.test
+    role: Directrice des opérations
+    persona: null
+    new: true
+  subject: Spart AI ne répond plus aux questions sur les projets
+  body: Depuis ce matin, Spart AI ne fournit plus de réponses aux questions posées sur l'avancement des projets. Le panneau
+    latéral s'affiche, mais reste vide après validation. Cela bloque nos équipes en attente de synthèses urgentes.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '16:32'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-B24E-03
+    channel: intake
+    account_id: ACC-68
+    segment: mid
+    author_email: elodie.moreau@nexalys-solutions.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.4
+    urgency: 3
+    module: spart_ai
+    need: Obtenir des réponses de Spart AI sur l'avancement des projets
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:51:36.972578Z'
+  loaded_at: '2026-12-07T17:51:46.693725Z'
+- id: GEN-B24E-05
+  channel: email
+  account_id: ACC-37
+  account_name: Tracebrume
+  new_account: false
+  author:
+    name: Léa Dubois
+    email: lea.dubois@tracebrume.test
+    role: Responsable produit
+    persona: null
+    new: true
+  subject: Accès à Spart AI pour l'offre Team
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Nous utilisons actuellement l'offre Team et nous serions très intéressés par l'accès à Spart AI pour nos équipes. Cet assistant pourrait nous aider à accélérer la rédaction des descriptions de tâches et à mieux suivre l'avancement des projets, ce qui est crucial pour notre activité.
+
+    Est-il prévu d'étendre la bêta de Spart AI à l'offre Team dans un avenir proche ? Cela nous permettrait de tester son utilité avant d'envisager une migration vers une offre supérieure.
+
+    Merci d'avance pour votre retour.
+
+    Cordialement,
+    Léa Dubois
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '12:03'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-B24E-05
+    channel: email
+    account_id: ACC-37
+    segment: smb
+    author_email: lea.dubois@tracebrume.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-31
+    backlog_match: BL-31
+    flags: []
+    sentiment: 0.0
+    urgency: 2
+    module: spart_ai
+    need: Accéder à Spart AI avec l'offre Team
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:51:39.659754Z'
+  loaded_at: '2026-12-07T17:51:46.693725Z'
+dropped:
+- id: GEN-B24E-01
+  channel: email
+  kind: feature_request
+  reasons:
+  - 'le texte reprend les mots d''un retour déjà écrit : écris-le autrement'
+- id: GEN-B24E-02
+  channel: inapp
+  kind: bug
+  reasons:
+  - 'le texte reprend les mots d''un retour déjà écrit : écris-le autrement'
+- id: GEN-B24E-04
+  channel: comment
+  kind: feature_request
+  reasons:
+  - 'le texte reprend les mots d''un retour déjà écrit : écris-le autrement'

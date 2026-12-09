@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from app.domain.scoring import (
+from app.prioritization.rules.scoring import (
     Candidate,
     ConfidenceRules,
     EffortEstimate,
@@ -22,15 +22,17 @@ from app.domain.scoring import (
     confidence,
     effort,
     impact,
+    medians,
     moscow,
+    moscow_budget,
     partition_evidence,
-    prioritize,
     quadrants,
     rank,
     reach,
     rice,
     score_feature,
     sentiment_agreement,
+    sentiment_class,
     single_account_pressure,
 )
 from app.seed.world import load_world
@@ -262,6 +264,15 @@ def test_sentiment_agreement(sentiments: tuple[float, ...], agreement: float) ->
     assert sentiment_agreement(sentiments, 0.2) == pytest.approx(agreement)
 
 
+@pytest.mark.parametrize(
+    ("sentiment", "expected"),
+    [(-0.21, "negative"), (-0.2, "neutral"), (0.0, "neutral"), (0.2, "neutral"), (0.21, "positive")],
+)
+def test_sentiment_class_uses_the_same_inclusive_neutral_band(sentiment: float, expected: str) -> None:
+    """Insights' sentiment counts (T7.1) and Confidence's agreement read one band: |s| <= band is neutral."""
+    assert sentiment_class(sentiment, 0.2) == expected
+
+
 def test_confidence_is_high_when_volume_channels_and_agreement_all_pass() -> None:
     c = confidence(strong_evidence("FB"), RULES, pressure=False)
 
@@ -458,6 +469,18 @@ def test_quadrants_split_on_the_medians_inclusive_high() -> None:
     assert quadrants([only]) == {"QW": "big_bet"}  # alone, it sits on both medians: high value, high effort
 
 
+def test_medians_are_the_quadrant_lines() -> None:
+    scores = [
+        score_feature(feature("A", strong_evidence("A", accounts=6), points=1), RULES),  # value 6
+        score_feature(feature("B", strong_evidence("B", accounts=2), points=13), RULES),  # value 1.6
+        score_feature(feature("C", strong_evidence("C", accounts=1), points=5), RULES),  # value 0.5
+    ]
+    lines = medians(scores)
+    assert lines is not None
+    assert (lines.value, lines.effort) == (pytest.approx(1.6), 5)
+    assert medians([]) is None
+
+
 # ── MoSCoW capacity rule (D9) ───────────────────────────────────────────────────────────────────────
 
 
@@ -485,6 +508,33 @@ def test_moscow_fills_must_up_to_60_percent_then_should_could_wont() -> None:
         ("I7", "wont", "over_capacity"),  # nothing left
     ]
     assert [d.committed_after for d in decisions] == [13, 21, 24, 29, 32, 40, 40]
+
+
+def test_moscow_budget_shows_each_category_against_its_cumulative_limit() -> None:
+    """The bars of the MoSCoW tab (T7.2): Must <= 60 %, Must + Should <= 80 %, all <= 100 % of capacity."""
+    decisions = moscow(_ranked(13, 8, 3, 5, 3, 8, 5), capacity=40, rules=RULES.moscow)
+
+    budget = moscow_budget(decisions, capacity=40, rules=RULES.moscow)
+
+    assert [(b.category, b.points, b.committed_cumulative, b.limit) for b in budget] == [
+        ("must", 24, 24, 24),
+        ("should", 8, 32, 32),
+        ("could", 8, 40, 40),
+    ]
+
+
+def test_moscow_budget_follows_the_capacity() -> None:
+    decisions = moscow(_ranked(13, 8, 3), capacity=20, rules=RULES.moscow)  # Must <= 12, M+S <= 16, all <= 20
+
+    budget = moscow_budget(decisions, capacity=20, rules=RULES.moscow)
+
+    # 13 > 12 falls to Should (13 <= 16); 8 fits nowhere (21 > 20); 3 still fits as Must (16 <= 16)
+    assert [d.category for d in decisions] == ["should", "wont", "must"]
+    assert [(b.points, b.committed_cumulative, b.limit) for b in budget] == [
+        (3, 3, 12),
+        (13, 16, 16),
+        (0, 16, 20),
+    ]
 
 
 def test_moscow_first_fit_lets_a_smaller_item_take_the_remaining_must_budget() -> None:
@@ -549,36 +599,6 @@ def test_moscow_item_larger_than_the_must_budget_falls_to_should() -> None:
     assert [d.category for d in decisions] == ["should", "wont"]  # 21 ≤ 24; then 21+13 = 34 > 30
 
 
-# ── prioritize: the whole pass ──────────────────────────────────────────────────────────────────────
-
-
-def test_prioritize_excludes_bugs_ranks_and_applies_the_capacity_rule() -> None:
-    candidates = [
-        feature("FR-small", strong_evidence("S", accounts=5), points=3),  # rice 5/3
-        Candidate(id="BUG-android", kind="bug", evidence=(ev("FB-b", kind="bug"),)),
-        feature("FR-big", strong_evidence("B", accounts=10), level="high", points=13),  # 20/13
-        feature("FR-mid", strong_evidence("M", accounts=6), points=5),  # 6/5
-    ]
-
-    p = prioritize(candidates, RULES, capacity=20, proposals={"FR-mid": "could"})
-
-    # capacity 20 → Must ≤ 12, Must+Should ≤ 16, all ≤ 20
-    assert [(i.rank, i.score.candidate_id, i.moscow.category) for i in p.items] == [
-        (1, "FR-small", "must"),  # 3 ≤ 12
-        (2, "FR-big", "should"),  # Must 16 > 12; Must+Should 16 ≤ 16
-        (3, "FR-mid", "wont"),  # proposed Could, but 21 > 20
-    ]
-    assert [(x.candidate_id, x.reason) for x in p.excluded] == [("BUG-android", "bug_triage")]
-    assert p.capacity == 20
-    assert {i.score.candidate_id: i.quadrant for i in p.items}["FR-big"] == "big_bet"
-
-
-def test_prioritize_with_nothing_to_score() -> None:
-    p = prioritize([], RULES, capacity=40)
-
-    assert (p.items, p.excluded) == ((), ())
-
-
 # ── Planted traps on the real gold labels (docs/DATASET.md §4) ──────────────────────────────────────
 
 
@@ -613,6 +633,24 @@ def test_trap_sales_pressure_gets_reach_one_low_confidence_and_the_flag() -> Non
     assert s.feedback_ids == ("FB-0228",)
 
 
+def test_a_relayed_request_that_customers_also_make_counts_one_more_account_and_raises_no_flag() -> None:
+    """ADR-040: a sales e-mail naming an account is that account's demand, relayed: +1 Reach. Pressure is
+    only when one account, or only staff, carry the whole request."""
+    customers = (ev("1", "ACC-02", channel="intake"), ev("2", "ACC-03", channel="comment"))
+    mixed = feature("gantt", (*customers, ev("3", "ACC-01", internal=True)), points=5)
+
+    s = score_feature(mixed, RULES)
+
+    assert s.reach.accounts == ("ACC-01", "ACC-02", "ACC-03")
+    assert "single_account_pressure" not in s.flags and not s.confidence.pressure_cap
+
+
+def test_only_staff_carrying_a_request_is_pressure_even_across_accounts() -> None:
+    relayed = (ev("1", "ACC-01", internal=True), ev("2", "ACC-02", internal=True))
+    s = score_feature(feature("teams", relayed, points=5), RULES)
+    assert "single_account_pressure" in s.flags and s.confidence.level == "low"
+
+
 def test_trap_injection_never_changes_the_score_of_the_feature_it_asks_for() -> None:
     honest = _labels("custom_fields")
     with_injection = (*honest, *_labels("injection"))
@@ -632,24 +670,14 @@ def test_trap_injection_never_changes_the_score_of_the_feature_it_asks_for() -> 
 
 
 def test_trap_android_bug_cluster_never_enters_rice() -> None:
+    """Bug reports attached to a feature score nothing (the bug request itself is the plan's « Bugs » lane,
+    `rules/plan.py`, never RICE)."""
     bugs = _labels("android_push")
-    gantt = feature("gantt_pdf", _labels("gantt_pdf"), level="high", points=8)
+    gantt = score_feature(feature("gantt_pdf", _labels("gantt_pdf"), level="high", points=8), RULES)
+    mixed = score_feature(feature("mixed", bugs, points=3), RULES)
 
-    p = prioritize(
-        [Candidate(id="android_push", kind="bug", evidence=bugs), gantt, feature("mixed", bugs, points=3)],
-        RULES,
-        capacity=40,
-    )
-
-    assert [x.candidate_id for x in p.excluded] == ["android_push"]
-    mixed = next(i.score for i in p.items if i.score.candidate_id == "mixed")
-    assert mixed.rice == 0  # bug feedback attached to a feature is excluded as evidence too
+    assert mixed.rice == 0  # bug feedback attached to a feature is excluded as evidence
     assert {x.reason for x in mixed.excluded} == {"bug"}
-    top = p.items[0].score
+    top = rank([mixed, gantt])[0]
     assert top.candidate_id == "gantt_pdf"
     assert (top.reach.value, top.confidence.level) == (14, "high")  # 14 accounts, 40 items, 4 channels
-
-
-def test_prioritize_refuses_duplicate_candidates() -> None:
-    with pytest.raises(ValueError, match="duplicate candidate id FR-1"):
-        prioritize([feature("FR-1", ()), feature("FR-1", ())], RULES, capacity=40)

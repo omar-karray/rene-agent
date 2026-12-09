@@ -1,0 +1,82 @@
+"""Wires the `assistant` graph (ARCHITECTURE §4.5, ADR-045): the PO's chat, a small custom tool loop.
+
+  START ─ prepare ─┬─ guide ─ END            (a step of the guided analysis: code runs it, TC.37)
+                   ├─ clarify ─ END          (a bare number naming several objects: code asks, ADR-060)
+                   └─ agent ─┬─ tools ─ agent      (one tool per round, at most MAX_ROUNDS rounds)
+                             ├─ agent              (an invalid call: one retry, the error as its answer)
+                             └─ answer ─ END       (no tool call, or the cap reached)
+
+Each node lives in its own module of this package: `prepare.py`, `guide.py`, `clarify.py`, `agent.py`,
+`tool_call.py` (the `tools` node) and `answer.py`. `prepare` routes to `guide` when the message is a step of
+the guided analysis, to `clarify` when it has a question to ask, else to `agent`; `agent` sets `next` to
+`tools`, `agent` or `answer`; `tools` always returns to `agent`.
+
+A custom loop rather than LangGraph's prebuilt agent: every model call goes through `LLMRouter` (the
+concurrency gate, redaction, hard rule 3), the answer is a separate structured call checked by code (rule 2),
+and the loop holds code checks the prebuilt one cannot (arguments, caps, the PO's story intent). Node names
+are part of every stored checkpoint: they never change.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+
+from app.assistant.graph.agent import agent
+from app.assistant.graph.answer import answer
+from app.assistant.graph.clarify import clarify
+from app.assistant.graph.guide import guide
+from app.assistant.graph.prepare import prepare
+from app.assistant.graph.state import AssistantContext, AssistantState
+from app.assistant.graph.tool_call import tool_call
+
+
+def after_prepare(state: AssistantState) -> str:
+    """`guide` for a step of the guided analysis, `clarify` when `prepare` has a question to ask, else
+    `agent`."""
+    if state.get("guided"):
+        return "guide"
+    return "clarify" if state.get("clarify") else "agent"
+
+
+def after_agent(state: AssistantState) -> str:
+    """Where `agent` routed the turn (`next`), `answer` by default."""
+    return state.get("next", "answer")
+
+
+def build_graph() -> StateGraph[AssistantState, AssistantContext, AssistantState, AssistantState]:
+    """The uncompiled graph: its six nodes and their edges."""
+    graph = StateGraph(AssistantState, context_schema=AssistantContext)
+    graph.add_node("prepare", prepare)
+    graph.add_node("guide", guide)
+    graph.add_node("clarify", clarify)
+    graph.add_node("agent", agent)
+    graph.add_node("tools", tool_call)
+    graph.add_node("answer", answer)
+    graph.add_edge(START, "prepare")
+    graph.add_conditional_edges("prepare", after_prepare, ["guide", "clarify", "agent"])
+    graph.add_edge("guide", END)
+    graph.add_edge("clarify", END)
+    graph.add_conditional_edges("agent", after_agent, ["tools", "agent", "answer"])
+    graph.add_edge("tools", "agent")
+    graph.add_edge("answer", END)
+    return graph
+
+
+type CompiledAssistant = CompiledStateGraph[AssistantState, AssistantContext, AssistantState, AssistantState]
+
+GRAPH = build_graph().compile(name="assistant")  # drawn by the console; turns compile with the checkpointer
+
+
+def thread_config(thread_id: str, callbacks: Sequence[BaseCallbackHandler] = ()) -> RunnableConfig:
+    """The run config that addresses a thread's checkpoint, with the callbacks that trace the turn."""
+    return {"configurable": {"thread_id": thread_id}, "callbacks": list(callbacks)}
+
+
+def compiled(checkpointer: BaseCheckpointSaver[Any]) -> CompiledAssistant:
+    """The graph on a checkpointer: how a turn runs and how a thread is read or written between turns."""
+    return build_graph().compile(checkpointer=checkpointer, name="assistant")

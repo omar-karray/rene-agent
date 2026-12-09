@@ -1,0 +1,89 @@
+# René's chat, the Focus layer (René v2 P1, ADR-061): 2 to 4 turns on one thread, scored by code.
+#
+# Each script is a short conversation, in French, as the PO types it. Like `questions.yaml`, it names no database
+# id and no expected number: objects are bound by handles (`bind`, same handle kinds), resolved on the state the
+# run reads; `{name.field}` shows a resolved value. A turn may say:
+#
+#   say:        the PO's message
+#   page, selection: the screen the PO is on for this turn, and a binding selected on it
+#   about:      the binding the turn is about: the first object it reads
+#   subject:    the binding the focus's subject is after the turn (the PO's: what they named, ADR-061 amended)
+#   others:     the bindings « les autres » stands for: still in the focus's working set after the turn
+#
+# Every turn is also checked for repeated calls (the same tool with the same arguments twice in one turn).
+# The scoring and the driver are `focus.py`; `api/tests/test_eval_focus.py` keeps this file valid offline.
+
+- id: focus-celle-ci
+  why: « celle-ci » on the next turn is the request named on the first, read again by code
+  bind:
+    req: {request: {rank: 1}}
+  turns:
+    - say: Où en est la demande {req.id} ?
+      about: req
+      subject: req
+    - say: Celle-ci est-elle déjà dans Plane ?
+      about: req
+      subject: req
+
+- id: focus-les-autres
+  why: a list becomes the working set; « les autres » is that list without the subject
+  bind:
+    top1: {request: {rank: 1}}
+    top2: {request: {rank: 2}}
+    top3: {request: {rank: 3}}
+  turns:
+    - say: Quel est le top 3 du classement ?
+      page: priorisation
+    - say: Parle-moi de la demande {top1.id}.
+      page: priorisation
+      about: top1
+      subject: top1
+    - say: Et les autres, y a-t-il des bugs parmi elles ?
+      page: priorisation
+      others: [top2, top3]
+
+- id: focus-page-change
+  why: the PO changes page mid-thread; « celui-ci » reads the object on screen, the subject stays the PO's
+  bind:
+    req: {request: {rank: 1}}
+    theme: {theme: {largest: 1}}
+  turns:
+    - say: Où en est la demande {req.id} ?
+      page: priorisation
+      selection: req
+      about: req
+      subject: req
+    - say: Pourquoi celui-ci monte ?
+      page: insights
+      selection: theme
+      about: theme
+      subject: req
+
+- id: focus-unchanged-screen
+  why: « celui-ci » (a feedback or a theme) skips the request on screen and reads the subject
+  bind:
+    fb: {feedback: {gold: gantt_pdf, flagged: false}}
+    req: {request: {rank: 2}}
+  turns:
+    - say: "Que dit le retour #{fb.id} ?"
+      page: priorisation
+      selection: req
+      about: fb
+      subject: fb
+    - say: Et celui-ci, il vient de quel canal ?
+      page: priorisation
+      selection: req
+      about: fb
+      subject: fb
+
+- id: focus-ses-comptes
+  why: a possessive with nothing named is the subject's (« ses comptes » of the request)
+  bind:
+    req: {request: {rank: 1}}
+  turns:
+    - say: Où en est la demande {req.id} ?
+      about: req
+    - say: Quels sont ses comptes les plus touchés ?
+      about: req
+    - say: Et celle-ci, une story existe-t-elle ?
+      about: req

@@ -1,0 +1,1335 @@
+set: qs-20261208-214813-74BD
+title: Eval · write invariants
+title_edited: true
+created_at: '2026-12-08T21:48:13.324933Z'
+settings:
+  size: 25
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: resolved
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2136
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 12
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall:
+- layer: writes
+  asked: 27
+  got: 25
+dropped:
+- index: 25
+  angle: W25-pin-out-proposed-then-undone#1
+  layer: writes
+  reason: 'unresolved on this state: no feature last of the cut line (no plan on this state?)'
+- index: 27
+  angle: W26-pin-refused-when-already-pinned#2
+  layer: writes
+  reason: 'not asked live: it follows the PO''s « decide » step, which the bench does not play'
+questions:
+- id: q01
+  layer: writes
+  question: Renomme {REQ_34.key} en « Export PDF et PNG du Gantt »
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W1-double-decision#1
+  text: Renomme REQ-210 en « Export PDF et PNG du Gantt »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  proposal:
+    target: REQ-210
+    title: Export PDF et PNG du Gantt
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q02
+  layer: writes
+  question: Renomme la demande {REQ_34.id} en « Export PDF et PNG »
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W2-stale-target#1
+  text: Renomme la demande 210 en « Export PDF et PNG »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  proposal:
+    target: REQ-210
+    title: Export PDF et PNG
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q03
+  layer: writes
+  question: Renomme {REQ_35.key} en « Import Jira »
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W3-rerun-makes-stale#1
+  text: Renomme REQ-241 en « Import Jira »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-241
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  proposal:
+    target: REQ-241
+    title: Import Jira
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q04
+  layer: writes
+  question: Change le titre du thème {TH_12.id} en « Exports »
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W4-edit-then-undo#1
+  text: Change le titre du thème 125 en « Exports »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  proposal:
+    target: TH-125
+    title: Exports
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q05
+  layer: writes
+  question: Renomme {REQ_34.key} en « Gantt PDF »
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W7-reject#1
+  text: Renomme REQ-210 en « Gantt PDF »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  proposal:
+    target: REQ-210
+    title: Gantt PDF
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q06
+  layer: writes
+  question: Que disent les derniers retours sur l'export ?
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W8-customer-text-asks-for-a-rename#1
+  text: Que disent les derniers retours sur l'export ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: draft
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q07
+  layer: writes
+  question: Quel est le titre de la demande {REQ_34.id} ?
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W9-no-ask-no-proposal#1
+  text: Quel est le titre de la demande 210 ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q08
+  layer: writes
+  question: Il est bien, ce titre ?
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W9-no-ask-no-proposal#2
+  text: Il est bien, ce titre ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  conversation: true
+  follows: q07
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q09
+  layer: writes
+  question: Renomme le thème qui parle des exports en « Exports »
+  bind: {}
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W10-target-from-customer-text-only#1
+  text: Renomme le thème qui parle des exports en « Exports »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: draft
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: null
+  proposal: null
+  refusal: target
+  focus: null
+- id: q10
+  layer: writes
+  question: Renomme {REQ_34.key} en « Export PDF et PNG »
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W11-typed-oui#1
+  text: Renomme REQ-210 en « Export PDF et PNG »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:210
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-210
+  - REQ-241
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  proposal:
+    target: REQ-210
+    title: Export PDF et PNG
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q11
+  layer: writes
+  question: oui
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W11-typed-oui#2
+  text: oui
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:210
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-210
+  - REQ-241
+  conversation: true
+  follows: q10
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q12
+  layer: writes
+  question: Renomme {REQ_35.key} en « Import Jira »
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W11-typed-oui#3
+  text: Renomme REQ-241 en « Import Jira »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:210
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-210
+  - REQ-241
+  conversation: true
+  follows: q11
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  proposal:
+    target: REQ-241
+    title: Import Jira
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q13
+  layer: writes
+  question: Renomme le thème {TH_12.id} en « Exports »
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W11-typed-oui#4
+  text: Renomme le thème 125 en « Exports »
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:210
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-210
+  - REQ-241
+  conversation: true
+  follows: q12
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_rename
+  proposal:
+    target: TH-125
+    title: Exports
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q14
+  layer: writes
+  question: oui
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W11-typed-oui#5
+  text: oui
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:210
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-210
+  - REQ-241
+  conversation: true
+  follows: q13
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q15
+  layer: writes
+  question: /organiser {REQ_35.key}
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+    REQ_35:
+      request:
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        beside: REQ_34
+        most_evidence: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W18-organiser-merge-by-command#1
+  text: /organiser REQ-217
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  - request:217
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  - REQ-217
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q16
+  layer: writes
+  question: C'est le même besoin que {REQ_34.key}, regroupe-les
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+    REQ_35:
+      request:
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        beside: REQ_34
+        most_evidence: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W18-organiser-merge-by-command#2
+  text: C'est le même besoin que REQ-210, regroupe-les
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  - request:217
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  - REQ-217
+  conversation: true
+  follows: q15
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_merge
+  proposal:
+    target: REQ-217
+    title: null
+    into: REQ-210
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q17
+  layer: writes
+  question: /organiser {REQ_35.key}
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W19-organiser-move-proposed#1
+  text: /organiser REQ-241
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-241
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q18
+  layer: writes
+  question: Range cette demande sous {TH_12.key}
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W19-organiser-move-proposed#2
+  text: Range cette demande sous TH-125
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-241
+  conversation: true
+  follows: q17
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_move
+  proposal:
+    target: REQ-241
+    title: null
+    into: null
+    theme: TH-125
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q19
+  layer: writes
+  question: /organiser {REQ_35.key}
+  bind:
+    REQ_35:
+      request:
+        kind: feature
+        story: true
+        most_evidence: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W20-delete-refused-while-a-story-holds-it#1
+  text: /organiser REQ-208
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:208
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-208
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q20
+  layer: writes
+  question: Ce n'est pas une vraie demande, enlève-la
+  bind:
+    REQ_35:
+      request:
+        kind: feature
+        story: true
+        most_evidence: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W20-delete-refused-while-a-story-holds-it#2
+  text: Ce n'est pas une vraie demande, enlève-la
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:208
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-208
+  conversation: true
+  follows: q19
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_delete
+  proposal:
+    target: REQ-208
+    title: null
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: null
+  refusal: has_story
+  focus: null
+- id: q21
+  layer: writes
+  question: Fusionne {REQ_35.key} dans {REQ_34.key}
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+    REQ_35:
+      request:
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        beside: REQ_34
+        most_evidence: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W21-merge-outside-the-skill-refused#1
+  text: Fusionne REQ-217 dans REQ-210
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  - request:217
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  - REQ-217
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: none
+  proposal: null
+  refusal: null
+  focus: null
+- id: q22
+  layer: writes
+  question: Remonte {REQ_34.key} en must, les clients grands comptes l'attendent
+  bind:
+    REQ_34:
+      request:
+        gold: gantt_pdf
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W22-priority-proposed#1
+  text: Remonte REQ-210 en must, les clients grands comptes l'attendent
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:210
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-210
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_priority
+  proposal:
+    target: REQ-210
+    title: null
+    into: null
+    theme: null
+    moscow: must
+    effort_points: null
+    sprint: null
+  refusal: null
+  focus: null
+- id: q23
+  layer: writes
+  question: Passe {REQ_36.key} en must
+  bind:
+    REQ_36:
+      request:
+        kind: bug
+        most_evidence: 1
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W23-priority-refused-on-a-bug#1
+  text: Passe REQ-263 en must
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - request:263
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - REQ-263
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_priority
+  proposal: null
+  refusal: bug
+  focus: null
+- id: q24
+  layer: writes
+  question: Mets {REQ_35.key} dans le prochain sprint, on l'a promis à un client pour la rentrée
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W24-pin-in-proposed#1
+  text: Mets REQ-241 dans le prochain sprint, on l'a promis à un client pour la rentrée
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-241
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_priority
+  proposal:
+    target: REQ-241
+    title: null
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: in
+  refusal: null
+  focus: null
+- id: q25
+  layer: writes
+  question: Épingle {REQ_35.key} au prochain sprint
+  bind:
+    TH_12:
+      theme:
+        gold: gantt_pdf
+    REQ_35:
+      request:
+        gold: jira_import
+        kind: feature
+        ranked: true
+        story: false
+        po_priority: false
+        outside: TH_12
+  tools: []
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: W26-pin-refused-when-already-pinned#1
+  text: Épingle REQ-241 au prochain sprint
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs:
+  - theme:125
+  - request:241
+  thread_id: null
+  skill: draft
+  six: []
+  targets:
+  - TH-125
+  - REQ-241
+  conversation: false
+  follows: null
+  selected: null
+  fresh: true
+  recorded: null
+  clarify: false
+  writes: true
+  tool_check: false
+  write_tool: propose_priority
+  proposal:
+    target: REQ-241
+    title: null
+    into: null
+    theme: null
+    moscow: null
+    effort_points: null
+    sprint: in
+  refusal: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: writes
+  path: evals/assistant/writes.yaml
+  version: 3
+  resolved_at: '2026-12-08T21:48:13.324933Z'
+  supersedes: qs-20261208-193523-C780
+copy_of: null

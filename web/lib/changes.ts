@@ -1,0 +1,316 @@
+/**
+ * The PO's changes to the analysis (René v2 P3, ADR-063, ADR-065, `api/app/changes/routes.py`): her own title for a
+ * request or a theme; merge, move, « Pas une demande » and place on a page (previewed, then confirmed); René's
+ * proposals in the chat and in the guided analysis (P7: a new request René wrote, `create`); the change log, its
+ * undo, and what became of a request that no longer exists.
+ *
+ * Keys: `["changes", target]` (a target's history), `["proposal", id]` (a chat card), `["change-preview", args]`,
+ * `["fate", target]`. A rename, a decision or an undo changes a title every screen shows: `invalidateTitles` marks
+ * those screens' queries stale; an operation changes what the analysis holds: `invalidateAnalysis`.
+ */
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { api } from "./api";
+import type { OverrideInput } from "./plan";
+import type { GeneratedBy } from "./product";
+
+export type TargetType = "request" | "theme";
+/** A request or a theme as a change names it: its typed key (REQ-34, TH-12). */
+export type TargetRef = { key: string; type: TargetType; id: number };
+export type ChangeActor = "po" | "rene" | "pipeline";
+export type ChangeVia = "chat" | "screen" | "run";
+export type ChangeOperation =
+  | "rename"
+  | "merge"
+  | "move"
+  | "delete"
+  | "place"
+  | "reanalyse"
+  | "reprioritize"
+  /** A new request René wrote in the guided analysis (P7): proposed only, never run from a page. */
+  | "create";
+/** What the PO runs from a request's or a theme's page besides rename (ADR-065). */
+export type PageOperation = "merge" | "move" | "delete" | "place";
+export type UndoRefusal =
+  "not_undoable" | "already_undone" | "target_gone" | "changed_since";
+/** Why an operation cannot apply (`domain/changes.Refusal`). */
+export type Refusal =
+  | "same_request"
+  | "same_theme"
+  | "last_need"
+  | "has_story"
+  | "has_po_priority"
+  | "is_bug"
+  | "same_priority"
+  /** create: a need it would hold was placed or set aside meanwhile. */
+  | "not_open";
+export type ProposalStatus = "waiting" | "applied" | "rejected" | "stale";
+export type DecisionAction = "apply" | "edit" | "reject";
+
+/** A request or a theme as a change names it then: its key and its title. */
+export type Named = { key: string; title: string };
+/** A need a change moved: its id, the feedback it was read in (FB-382), René's words. */
+export type NeedNamed = { id: number; feedback_key: string; statement: string };
+
+/** One change as a line shows it; the UI words it per operation. A rename: `before` / `after` are the titles. */
+export type ChangeDetail = {
+  before: string;
+  after: string;
+  /** merge: the request removed; move, delete: the request. */
+  subject: Named | null;
+  /** move: the theme it left; place: the request the need left. */
+  source: Named | null;
+  /** merge: the request kept; move: the theme; place: the request. */
+  destination: Named | null;
+  need: NeedNamed | null;
+  /** merge: the needs moved; delete: the needs set aside. */
+  needs: number | null;
+};
+
+/** An operation's arguments, as `POST /changes/preview` and `POST /changes` read them. */
+export type OperationArgs =
+  | { operation: "merge"; absorbed: number; into: number }
+  | { operation: "move"; request: number; theme: number }
+  | { operation: "delete"; request: number }
+  | { operation: "place"; need: number; request: number }
+  /** The PO's override of one request (TV.1): its whole override after the change (every field null clears it). */
+  | { operation: "reprioritize"; request: number; override: OverrideInput };
+
+/** What an operation would do now, computed by the API; or why it cannot (`refused`). Nothing is written. */
+export type Preview = {
+  operation: ChangeOperation;
+  detail: ChangeDetail | null;
+  refused: Refusal | null;
+  reason: string | null;
+};
+
+type UndoState = { possible: boolean; refused: UndoRefusal | null };
+
+/** What became of a request that no longer exists: merged (`into` holds its needs now) or set aside. */
+export type Fate = {
+  target: TargetRef;
+  operation: "merge" | "delete";
+  entry_id: number;
+  into: TargetRef | null;
+  detail: ChangeDetail;
+  undo: UndoState;
+};
+
+/** One entry of the change log: who, through what, when, what changed (`before` / `after`: a rename's titles). */
+export type ChangeView = {
+  id: number;
+  at: string;
+  actor: ChangeActor;
+  via: ChangeVia;
+  operation: ChangeOperation;
+  target: TargetRef;
+  before: string;
+  after: string;
+  detail: ChangeDetail;
+  proposal_id: number | null;
+  thread_id: string | null;
+  undoes_id: number | null;
+  undone_by: number | null;
+  undo: UndoState;
+};
+
+/** A change René proposed in the chat, as its card shows it. */
+export type ProposalView = {
+  id: number;
+  status: ProposalStatus;
+  operation: ChangeOperation;
+  target: TargetRef;
+  before: string;
+  after: string;
+  generated: string;
+  /** The title applied (René's, or the PO's edit); null until applied. */
+  applied: string | null;
+  /** The operation's diff, as a history line shows it: the card words it per operation. */
+  detail: ChangeDetail;
+  /** What the proposer computed beside the diff (a new request: `CreateAnnex`); null for the other operations. */
+  annex: Record<string, unknown> | null;
+  entry_id: number | null;
+  thread_id: string | null;
+  created_at: string;
+  decided_at: string | null;
+};
+
+/**
+ * What a new request's card shows beside its title (`api/app/analysis/guided/drafts.py`): René's description, the
+ * needs it would hold (René's words of each), whether code completed it after the model failed twice, who wrote it.
+ */
+export type CreateAnnex = {
+  description: string;
+  needs: NeedNamed[];
+  recovered: boolean;
+  generated_by: GeneratedBy | null;
+};
+
+/** A `create` proposal's annex; null for any other proposal. */
+export function createAnnex(view: ProposalView): CreateAnnex | null {
+  return view.operation === "create" && view.annex ? (view.annex as CreateAnnex) : null;
+}
+
+/** The columns' lengths (`request.po_title`, `theme.po_label`). */
+export const MAX_TITLE: Record<TargetType, number> = {
+  request: 300,
+  theme: 200,
+};
+const PREFIX: Record<TargetType, string> = { request: "REQ", theme: "TH" };
+
+export function targetKey(type: TargetType, id: number): string {
+  return `${PREFIX[type]}-${id}`;
+}
+
+/** A new title as the API stores it: trimmed, its runs of blanks collapsed. */
+export function cleanTitle(text: string): string {
+  return text.split(/\s+/).filter(Boolean).join(" ");
+}
+
+export type TitleProblem = "empty" | "too_long" | "unchanged";
+
+/** What the API would refuse (422), checked before sending: empty, too long, or what is shown now. */
+export function titleProblem(
+  text: string,
+  type: TargetType,
+  shown: string,
+): TitleProblem | null {
+  const title = cleanTitle(text);
+  if (!title) return "empty";
+  if (title.length > MAX_TITLE[type]) return "too_long";
+  if (title === shown) return "unchanged";
+  return null;
+}
+
+// Every screen that shows a request's title or a theme's label (first element of its query key).
+const TITLE_KEYS = new Set([
+  "request",
+  "requests",
+  "theme",
+  "themes",
+  "plan",
+  "plan-preview",
+  "triage",
+  "insights-summary",
+  "feedback",
+  "feedback-list",
+  "backlog",
+  "home-since",
+  "overview",
+  "stories",
+  "changes",
+  "proposal",
+]);
+
+export function invalidateTitles(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({
+    predicate: (q) => TITLE_KEYS.has(String(q.queryKey[0])),
+  });
+}
+
+// Besides the titles, what an operation changes: a request's evidence, what became of a request.
+const ANALYSIS_KEYS = new Set([
+  ...TITLE_KEYS,
+  "request-evidence",
+  "fate",
+  "change-preview",
+]);
+
+/** A merge, a move, « Pas une demande », a placement or their undo: every screen of the analysis goes stale. */
+export function invalidateAnalysis(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({
+    predicate: (q) => ANALYSIS_KEYS.has(String(q.queryKey[0])),
+  });
+}
+
+// A priority change moves requests in the plan; the chat's focus cards carry titles and ranks too.
+const PLAN_KEYS = ["ranking", "plan", "priorities", "assistant-focus"];
+// A story drafted in the chat: the stories screens, its request (its story list, its effort), the plan.
+const STORY_KEYS = new Set(["stories", "story", "request", "requests", "home-since", "overview", ...PLAN_KEYS]);
+const RENAME_KEYS = new Set([...TITLE_KEYS, ...PLAN_KEYS]);
+const OPERATION_KEYS = new Set([...ANALYSIS_KEYS, ...PLAN_KEYS]);
+
+/** What a write in the chat touched: a drafted story, a decided proposal of one operation, or one not known yet. */
+export type WriteKind = "story" | ChangeOperation | "proposal";
+
+/**
+ * After a write from the chat (René v2.3): a story drafted, a proposal applied with its card or with a typed « oui »
+ * (`decide_proposal`, whose operation the event does not say: `proposal`, every analysis screen). The screens that
+ * show the touched objects go stale, so the page behind René's window shows the change without a reload.
+ */
+export function invalidateAfterWrite(queryClient: QueryClient, kind: WriteKind): Promise<void> {
+  const keys = kind === "story" ? STORY_KEYS : kind === "rename" ? RENAME_KEYS : OPERATION_KEYS;
+  return queryClient.invalidateQueries({ predicate: (q) => keys.has(String(q.queryKey[0])) });
+}
+
+export const historyKey = (target: string) => ["changes", target] as const;
+
+/** A target's change log, newest first. */
+export function useHistory(target: string) {
+  return useQuery({
+    queryKey: historyKey(target),
+    queryFn: () => api.changes(target),
+  });
+}
+
+/** The PO renames on the page (actor `po`, via `screen`). */
+export function useRename(type: TargetType, id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (title: string) => api.rename(type, id, title),
+    onSuccess: () => invalidateTitles(queryClient),
+  });
+}
+
+/** « Annuler » on an entry (a merge undone brings a request back: the whole analysis goes stale). */
+export function useUndo(via: ChangeVia = "screen") {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (entryId: number) => api.undoChange(entryId, via),
+    onSuccess: () => invalidateAnalysis(queryClient),
+  });
+}
+
+/** What the operation would do now, or why it cannot; `args` null: nothing chosen yet. Never cached. */
+export function usePreview(args: OperationArgs | null) {
+  return useQuery({
+    queryKey: ["change-preview", args],
+    queryFn: () => api.previewChange(args as OperationArgs),
+    enabled: args !== null,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/** The PO confirms the operation she previewed (actor `po`, via `screen`). 409: it no longer applies. */
+export function useApply() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (args: OperationArgs) => api.applyChange(args),
+    onSuccess: () => invalidateAnalysis(queryClient),
+  });
+}
+
+/** What became of a request that no longer exists; 404 (an error here): the log says nothing of it. */
+export function useFate(target: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["fate", target],
+    queryFn: () => api.changeFate(target),
+    enabled,
+    retry: false,
+  });
+}
+
+/** One proposal, for its chat card. */
+export function useProposal(id: number) {
+  return useQuery({
+    queryKey: ["proposal", id],
+    queryFn: () => api.proposal(id),
+    retry: false,
+  });
+}

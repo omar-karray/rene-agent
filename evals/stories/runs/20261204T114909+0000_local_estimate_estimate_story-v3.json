@@ -1,0 +1,1176 @@
+{
+ "kind": "estimate",
+ "provider": "local",
+ "model": "google/gemma-4-26b-a4b-qat",
+ "prompt": "estimate_story v3",
+ "date": "2026-12-04T11:45:57+00:00",
+ "repeat": 3,
+ "embedder": "fake",
+ "summary": {
+  "estimates": 12,
+  "failed": 3,
+  "exact_rate": 1.0,
+  "within_one_step_rate": 1.0,
+  "stability_rate": 1.0,
+  "by_story": {
+   "BL-01": [
+    2,
+    2,
+    2
+   ],
+   "BL-02": [
+    null,
+    null,
+    null
+   ],
+   "BL-03": [
+    5,
+    5,
+    5
+   ],
+   "BL-04": [
+    8,
+    8,
+    8
+   ],
+   "BL-05": [
+    13,
+    13,
+    13
+   ]
+  }
+ },
+ "items": [
+  {
+   "round": 1,
+   "id": "BL-01",
+   "truth": 2,
+   "estimate": {
+    "points": 2,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus petite que BL-02 car elle ne nécessite pas de rendu graphique complexe mais une simple conversion de données. Elle est également plus simple que BL-03 car elle ne gère pas d'interactions sociales ou de notifications.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.48
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.47
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.45
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_petite",
+      "why": "la gestion des filtres et de la structure de données est plus simple qu'une vue calendrier interactive"
+     },
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_petite",
+      "why": "l'export de données textuelles est moins complexe que la gestion des notifications et des mentions"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_petite",
+      "why": "la génération d'un fichier CSV est moins lourde que le rendu d'une image PNG d'une vue complexe"
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "l'exportation de données existantes est bien moins complexe que l'importation massive de données externes"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "donnees",
+      "why": "il faut extraire les attributs des tâches selon les filtres actifs"
+     },
+     {
+      "area": "interface",
+      "why": "l'ajout d'un bouton d'exportation est une action simple"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 9.37
+  },
+  {
+   "round": 1,
+   "id": "BL-02",
+   "error": "LLMOutputError: local: invalid structured output after one retry: « la story est plus grosse que BL-04 (8 points) » contredit tes 8 points : plus grosse que la référence demande plus de 8 points, plus petite moins, comparable au plus un cran d'écart sur l'échelle ; corrige la relation ou les points"
+  },
+  {
+   "round": 1,
+   "id": "BL-03",
+   "truth": 5,
+   "estimate": {
+    "points": 5,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-01 (2 points) car elle nécessite une interface de recherche dynamique et un déclenchement de notifications. Elle est plus petite que BL-04 (8 points) car elle ne demande pas de gestion de calendrier complexe mais utilise le moteur de notifications existant.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.54
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.48
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.44
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "la gestion des notifications et des membres est déjà en place dans le moteur de notifications"
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_petite",
+      "why": "la gestion des membres et des vues est déjà mature"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "l'export CSV est une simple extraction de données alors que la mention nécessite une logique d'interface et de notification"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "l'export d'image est une fonction de rendu alors que la mention implique une interaction utilisateur et un moteur de notification"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "interface",
+      "why": "il faut implémenter une liste de suggestions lors de la saisie du caractère @"
+     },
+     {
+      "area": "serveur",
+      "why": "le système doit vérifier les droits d'accès des membres mentionnés avant d'envoyer les notifications"
+     },
+     {
+      "area": "integration",
+      "why": "il faut lier l'événement de publication du commentaire au moteur de notifications web et e-mail"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 2,
+   "seconds": 17.43
+  },
+  {
+   "round": 1,
+   "id": "BL-04",
+   "truth": 8,
+   "estimate": {
+    "points": 8,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-02 car elle implique une interaction utilisateur via le drag-and-drop et une mise à jour de l'historique. Elle est plus petite que BL-05 car elle ne nécessite pas de gérer des flux de données externes massifs et complexes.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.46
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.46
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_grosse",
+      "why": "la gestion du drag-and-drop et de l'historique est plus complexe que la simple notification"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "la vue calendrier nécessite une gestion d'interface interactive et visuelle"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "la gestion du calendrier mensuel et du drag-and-drop est plus complexe que l'export d'image"
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "la création d'une vue calendrier est moins complexe que l'import massif de données externes"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "interface",
+      "why": "le drag-and-drop et l'affichage dynamique des tâches sur un calendrier mensuel demandent un travail d'interface important"
+     },
+     {
+      "area": "serveur",
+      "why": "la mise à jour de l'échéance et la traçabilité dans l'historique nécessitent des appels API et des écritures en base de données"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 9.88
+  },
+  {
+   "round": 1,
+   "id": "BL-05",
+   "truth": 13,
+   "estimate": {
+    "points": 13,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-04 car elle nécessite une gestion asynchrone pour les imports volumineux. Elle dépasse largement BL-01 car elle implique une transformation de données complexe (cartes, listes, membres, pièces jointes) plutôt qu'un simple export.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.54
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.46
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.45
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.42
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_grosse",
+      "why": "l'importation de données complexes est plus lourde que la simple gestion des mentions"
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_grosse",
+      "why": "la gestion d'un import asynchrone avec barre de progression est plus complexe qu'une vue calendrier"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "l'importation de données structurées est plus complexe qu'un simple export CSV"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "la conversion de données externes est plus complexe qu'une capture d'écran"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "donnees",
+      "why": "il faut mapper les structures JSON de Trello vers le modèle de données de Cadenza"
+     },
+     {
+      "area": "serveur",
+      "why": "l'importation de plus de 1 000 cartes nécessite un traitement en arrière-plan pour ne pas bloquer l'interface"
+     },
+     {
+      "area": "interface",
+      "why": "une barre de progression et un rapport d'invitation des membres sont nécessaires"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 10.16
+  },
+  {
+   "round": 2,
+   "id": "BL-01",
+   "truth": 2,
+   "estimate": {
+    "points": 2,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus petite que BL-02 car elle ne nécessite pas de rendu graphique complexe mais une simple conversion de données. Elle est également plus simple que BL-03 car elle ne gère pas d'interactions sociales ou de notifications.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.48
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.47
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.45
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_petite",
+      "why": "la gestion des filtres et de la structure de données est plus simple qu'une vue calendrier interactive"
+     },
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_petite",
+      "why": "l'export de données textuelles est moins complexe que la gestion des notifications et des mentions"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_petite",
+      "why": "la génération d'un fichier CSV est moins lourde que le rendu d'une image PNG d'une vue complexe"
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "l'exportation de données existantes est bien moins complexe que l'importation massive de données externes"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "donnees",
+      "why": "il faut extraire les attributs des tâches selon les filtres actifs"
+     },
+     {
+      "area": "interface",
+      "why": "l'ajout d'un bouton d'exportation est une action simple"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 9.34
+  },
+  {
+   "round": 2,
+   "id": "BL-02",
+   "error": "LLMOutputError: local: invalid structured output after one retry: « la story est plus grosse que BL-04 (8 points) » contredit tes 8 points : plus grosse que la référence demande plus de 8 points, plus petite moins, comparable au plus un cran d'écart sur l'échelle ; corrige la relation ou les points"
+  },
+  {
+   "round": 2,
+   "id": "BL-03",
+   "truth": 5,
+   "estimate": {
+    "points": 5,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-01 (2 points) car elle nécessite une interface de recherche dynamique et un déclenchement de notifications. Elle est plus petite que BL-04 (8 points) car elle ne demande pas de gestion de calendrier complexe mais utilise le moteur de notifications existant.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.54
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.48
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.44
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "la gestion des notifications et des membres est déjà en place dans le moteur de notifications"
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_petite",
+      "why": "la gestion des membres et des vues est déjà mature"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "l'export CSV est une simple extraction de données alors que la mention nécessite une logique d'interface et de notification"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "l'export d'image est une fonction de rendu alors que la mention implique une interaction utilisateur et un moteur de notification"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "interface",
+      "why": "il faut implémenter une liste de suggestions lors de la saisie du caractère @"
+     },
+     {
+      "area": "serveur",
+      "why": "le système doit vérifier les droits d'accès des membres mentionnés avant d'envoyer les notifications"
+     },
+     {
+      "area": "integration",
+      "why": "il faut lier l'événement de publication du commentaire au moteur de notifications web et e-mail"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 2,
+   "seconds": 17.72
+  },
+  {
+   "round": 2,
+   "id": "BL-04",
+   "truth": 8,
+   "estimate": {
+    "points": 8,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-02 car elle implique une interaction utilisateur via le drag-and-drop et une mise à jour de l'historique. Elle est plus petite que BL-05 car elle ne nécessite pas de gérer des flux de données externes massifs et complexes.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.46
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.46
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_grosse",
+      "why": "la gestion du drag-and-drop et de l'historique est plus complexe que la simple notification"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "la vue calendrier nécessite une gestion d'interface interactive et visuelle"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "la gestion du calendrier mensuel et du drag-and-drop est plus complexe que l'export d'image"
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "la création d'une vue calendrier est moins complexe que l'import massif de données externes"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "interface",
+      "why": "le drag-and-drop et l'affichage dynamique des tâches sur un calendrier mensuel demandent un travail d'interface important"
+     },
+     {
+      "area": "serveur",
+      "why": "la mise à jour de l'échéance et la traçabilité dans l'historique nécessitent des appels API et des écritures en base de données"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 9.9
+  },
+  {
+   "round": 2,
+   "id": "BL-05",
+   "truth": 13,
+   "estimate": {
+    "points": 13,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-04 car elle nécessite une gestion asynchrone pour les imports volumineux. Elle dépasse largement BL-01 car elle implique une transformation de données complexe (cartes, listes, membres, pièces jointes) plutôt qu'un simple export.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.54
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.46
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.45
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.42
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_grosse",
+      "why": "l'importation de données complexes est plus lourde que la simple gestion des mentions"
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_grosse",
+      "why": "la gestion d'un import asynchrone avec barre de progression est plus complexe qu'une vue calendrier"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "l'importation de données structurées est plus complexe qu'un simple export CSV"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "la conversion de données externes est plus complexe qu'une capture d'écran"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "donnees",
+      "why": "il faut mapper les structures JSON de Trello vers le modèle de données de Cadenza"
+     },
+     {
+      "area": "serveur",
+      "why": "l'importation de plus de 1 000 cartes nécessite un traitement en arrière-plan pour ne pas bloquer l'interface"
+     },
+     {
+      "area": "interface",
+      "why": "une barre de progression et un rapport d'invitation des membres sont nécessaires"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 10.16
+  },
+  {
+   "round": 3,
+   "id": "BL-01",
+   "truth": 2,
+   "estimate": {
+    "points": 2,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus petite que BL-02 car elle ne nécessite pas de rendu graphique complexe mais une simple conversion de données. Elle est également plus simple que BL-03 car elle ne gère pas d'interactions sociales ou de notifications.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.48
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.47
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.45
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_petite",
+      "why": "la gestion des filtres et de la structure de données est plus simple qu'une vue calendrier interactive"
+     },
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_petite",
+      "why": "l'export de données textuelles est moins complexe que la gestion des notifications et des mentions"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_petite",
+      "why": "la génération d'un fichier CSV est moins lourde que le rendu d'une image PNG d'une vue complexe"
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "l'exportation de données existantes est bien moins complexe que l'importation massive de données externes"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "donnees",
+      "why": "il faut extraire les attributs des tâches selon les filtres actifs"
+     },
+     {
+      "area": "interface",
+      "why": "l'ajout d'un bouton d'exportation est une action simple"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 9.27
+  },
+  {
+   "round": 3,
+   "id": "BL-02",
+   "error": "LLMOutputError: local: invalid structured output after one retry: « la story est plus grosse que BL-04 (8 points) » contredit tes 8 points : plus grosse que la référence demande plus de 8 points, plus petite moins, comparable au plus un cran d'écart sur l'échelle ; corrige la relation ou les points"
+  },
+  {
+   "round": 3,
+   "id": "BL-03",
+   "truth": 5,
+   "estimate": {
+    "points": 5,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-01 (2 points) car elle nécessite une interface de recherche dynamique et un déclenchement de notifications. Elle est plus petite que BL-04 (8 points) car elle ne demande pas de gestion de calendrier complexe mais utilise le moteur de notifications existant.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.54
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.48
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.44
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "la gestion des notifications et des membres est déjà en place dans le moteur de notifications"
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_petite",
+      "why": "la gestion des membres et des vues est déjà mature"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "l'export CSV est une simple extraction de données alors que la mention nécessite une logique d'interface et de notification"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "l'export d'image est une fonction de rendu alors que la mention implique une interaction utilisateur et un moteur de notification"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "interface",
+      "why": "il faut implémenter une liste de suggestions lors de la saisie du caractère @"
+     },
+     {
+      "area": "serveur",
+      "why": "le système doit vérifier les droits d'accès des membres mentionnés avant d'envoyer les notifications"
+     },
+     {
+      "area": "integration",
+      "why": "il faut lier l'événement de publication du commentaire au moteur de notifications web et e-mail"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 2,
+   "seconds": 17.61
+  },
+  {
+   "round": 3,
+   "id": "BL-04",
+   "truth": 8,
+   "estimate": {
+    "points": 8,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-02 car elle implique une interaction utilisateur via le drag-and-drop et une mise à jour de l'historique. Elle est plus petite que BL-05 car elle ne nécessite pas de gérer des flux de données externes massifs et complexes.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.51
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.46
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "similarity": 0.46
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_grosse",
+      "why": "la gestion du drag-and-drop et de l'historique est plus complexe que la simple notification"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "la vue calendrier nécessite une gestion d'interface interactive et visuelle"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "la gestion du calendrier mensuel et du drag-and-drop est plus complexe que l'export d'image"
+     },
+     {
+      "reference_id": "BL-05",
+      "title": "Importer des tableaux depuis Trello",
+      "points": 13,
+      "relation": "plus_petite",
+      "why": "la création d'une vue calendrier est moins complexe que l'import massif de données externes"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "interface",
+      "why": "le drag-and-drop et l'affichage dynamique des tâches sur un calendrier mensuel demandent un travail d'interface important"
+     },
+     {
+      "area": "serveur",
+      "why": "la mise à jour de l'échéance et la traçabilité dans l'historique nécessitent des appels API et des écritures en base de données"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 9.81
+  },
+  {
+   "round": 3,
+   "id": "BL-05",
+   "truth": 13,
+   "estimate": {
+    "points": 13,
+    "scale": [
+     1,
+     2,
+     3,
+     5,
+     8,
+     13,
+     21
+    ],
+    "rationale": "La story est plus grosse que BL-04 car elle nécessite une gestion asynchrone pour les imports volumineux. Elle dépasse largement BL-01 car elle implique une transformation de données complexe (cartes, listes, membres, pièces jointes) plutôt qu'un simple export.",
+    "stale": false,
+    "prompt": "estimate_story v3",
+    "references_shown": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "similarity": 0.54
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "similarity": 0.46
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "similarity": 0.45
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "similarity": 0.42
+     }
+    ],
+    "comparisons": [
+     {
+      "reference_id": "BL-03",
+      "title": "Mentionner un membre dans un commentaire avec notification",
+      "points": 5,
+      "relation": "plus_grosse",
+      "why": "l'importation de données complexes est plus lourde que la simple gestion des mentions"
+     },
+     {
+      "reference_id": "BL-04",
+      "title": "Vue calendrier des échéances",
+      "points": 8,
+      "relation": "plus_grosse",
+      "why": "la gestion d'un import asynchrone avec barre de progression est plus complexe qu'une vue calendrier"
+     },
+     {
+      "reference_id": "BL-01",
+      "title": "Exporter une liste de tâches en CSV",
+      "points": 2,
+      "relation": "plus_grosse",
+      "why": "l'importation de données structurées est plus complexe qu'un simple export CSV"
+     },
+     {
+      "reference_id": "BL-02",
+      "title": "Exporter la vue Gantt en image PNG",
+      "points": 3,
+      "relation": "plus_grosse",
+      "why": "la conversion de données externes est plus complexe qu'une capture d'écran"
+     }
+    ],
+    "drivers": [
+     {
+      "area": "donnees",
+      "why": "il faut mapper les structures JSON de Trello vers le modèle de données de Cadenza"
+     },
+     {
+      "area": "serveur",
+      "why": "l'importation de plus de 1 000 cartes nécessite un traitement en arrière-plan pour ne pas bloquer l'interface"
+     },
+     {
+      "area": "interface",
+      "why": "une barre de progression et un rapport d'invitation des membres sont nécessaires"
+     }
+    ],
+    "split_suggested": false,
+    "split_threshold": 13,
+    "split": []
+   },
+   "attempts": 1,
+   "seconds": 10.05
+  }
+ ]
+}

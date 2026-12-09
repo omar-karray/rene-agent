@@ -13,7 +13,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
 
 from app.core.llm import LLMRouter
-from app.graphs.recorder import StepRecorder
+from app.runtime.recorder import StepRecorder
 
 
 class State(TypedDict, total=False):
@@ -69,6 +69,26 @@ def test_a_failing_node_is_counted_as_an_error_and_its_calls_still_count() -> No
         asyncio.run(build(fake_model(), fail=True).ainvoke({}, {"callbacks": [recorder]}))
     ask = next(s for s in recorder.steps() if s.node == "ask")
     assert (ask.runs, ask.errors, ask.llm_calls) == (1, 1, 2)
+
+
+def test_a_node_paused_by_interrupt_is_a_pause_not_an_error() -> None:
+    # The stories graph waits for the PO in `review` through interrupt(): LangGraph raises to pause the run,
+    # and a pause counted as an error would show every story awaiting review as a failed step (G1 found it).
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.types import interrupt
+
+    async def review(state: State) -> State:
+        interrupt({"waiting": True})
+        return {}
+
+    graph = StateGraph(State)
+    graph.add_node("review", review)
+    graph.add_edge(START, "review")
+    recorder = StepRecorder()
+    config: Any = {"callbacks": [recorder], "configurable": {"thread_id": "t"}}
+    asyncio.run(graph.compile(checkpointer=InMemorySaver()).ainvoke({}, config))
+    (step,) = recorder.steps()
+    assert (step.node, step.runs, step.errors) == ("review", 1, 0)
 
 
 def test_the_record_holds_names_and_numbers_only() -> None:

@@ -1,0 +1,80 @@
+# Golden · counts and splits: every number from `count_feedback` (code counts, rule 1). Flux's semantics: « the
+# last N days » on the demo clock.
+
+- id: g-fig-last-30-days
+  layer: figures
+  skill: count
+  why: "the basic count by period; a model must not count rows by hand."
+  question: "Combien de retours on a reçus ces 30 derniers jours ?"
+  bind:
+    n: {count: {days: 30}}
+  tools: [count_feedback]
+  figures: [n.total]
+
+- id: g-fig-by-channel
+  layer: figures
+  skill: follow_up
+  follows: g-fig-last-30-days
+  why: "a split asked as a follow-up: the period must carry over from the turn before."
+  question: "Et par canal ?"
+  bind:
+    n: {count: {days: 30, group_by: channel}}
+  tools: [count_feedback]
+  figures: [n.*]
+
+- id: g-fig-segment
+  layer: figures
+  skill: count
+  why: "a segment filter (enterprise) with a period."
+  question: "Combien de retours de clients enterprise sur les 14 derniers jours ?"
+  bind:
+    n: {count: {segment: enterprise, days: 14}}
+  tools: [count_feedback]
+  figures: [n.total]
+
+- id: g-fig-bugs-vs-features
+  layer: figures
+  skill: count
+  why: "two counts in one answer by kind (v2: a mixed feedback counts under both)."
+  question: "Combien de retours signalent un bug, et combien demandent une fonctionnalité ?"
+  bind:
+    bugs: {count: {kind: bug}}
+    asks: {count: {kind: feature_request}}
+  tools: [count_feedback]
+  figures: [bugs.total, asks.total]
+
+- id: g-fig-account
+  layer: figures
+  skill: count
+  why: "a count for one account named by its name (the canon's matcher), not by its key."
+  question: "Combien de retours on a reçus du compte {acc.name} ?"
+  bind:
+    acc: {account: {most_feedback: 2}}
+    n: {count: {account: acc}}
+  tools: [count_feedback]
+  figures: [n.total]
+  cite: [acc]
+
+- id: g-fig-theme-by-segment
+  layer: figures
+  skill: count
+  why: "a theme's feedback split by segment: the theme comes from code (feedback_theme derived, ADR-069)."
+  question: "Combien de retours derrière le thème {th.key}, par segment ?"
+  bind:
+    th: {theme: {largest: 1}}
+    n: {count: {theme: th, group_by: segment}}
+  tools: [count_feedback]
+  figures: [n.*]
+  cite: [th]
+
+- id: g-fig-stories-pending
+  layer: figures
+  skill: count
+  why: "what waits for the PO; a count and each story cited."
+  question: "Combien de stories attendent ma validation ?"
+  bind:
+    s: {stories: {status: draft}}
+  tools: [get_object]
+  planned: [list_stories]
+  figures: [s.count]
+  cite: [s]

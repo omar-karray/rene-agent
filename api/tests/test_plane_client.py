@@ -227,3 +227,15 @@ async def test_a_refused_call_carries_planes_reason() -> None:
 
 def test_a_blank_description_becomes_planes_empty_paragraph() -> None:
     assert NewWorkItem(name="Mode sombre", description_html="").description_html == "<p></p>"
+
+
+@respx.mock
+async def test_delete_work_item_answers_whether_it_existed() -> None:
+    """G1's e2e takes back the stories an earlier run pushed: Plane answers 204, or 404 for a missing item."""
+    route = respx.delete(f"{WS}/projects/{PID}/work-items/{ITEM}/").mock(
+        side_effect=[httpx.Response(204), httpx.Response(404, json=fixture("not_found"))]
+    )
+    async with client() as plane:
+        assert await plane.delete_work_item(PID, ITEM) is True
+        assert await plane.delete_work_item(PID, ITEM) is False
+    assert route.call_count == 2

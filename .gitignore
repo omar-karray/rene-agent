@@ -31,3 +31,12 @@ api/var/
 
 # Agent worktrees (Claude Code)
 .claude/worktrees/
+
+# e2e stage files (G1): rewritten each run; each checked run is kept as evals/runs/e2e-<time>.json
+evals/runs/e2e/
+
+# Question sets archived from the workbench (2026-12-08): a local reference, never shipped
+evals/assistant/sets-archive/
+
+# The test brief: kept locally for the agents (AGENTS.md), never published
+docs/BREIF.md

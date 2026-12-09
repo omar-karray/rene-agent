@@ -1,0 +1,176 @@
+/* The wiki in the product page's style (src/styles/landing.css): IBM Plex, one cyan accent, near-black, hairlines,
+   few grey surfaces. Loaded after custom.css, so these values win over its accent. Starlight's own styles sit in
+   cascade layers: these unlayered rules override them without !important.
+   Contrast (WCAG AA needs 4.5:1 for text): dark, links #22d3ee on #0a0b0d 10.9, body #c2c7ce 11.6;
+   light, links #0e7490 on #fff 5.4, body #2a2f37 13.4. */
+
+:root {
+	--sl-font: 'IBM Plex Sans';
+	--sl-font-mono: 'IBM Plex Mono';
+
+	--sl-color-accent-low: #0b2a31;
+	--sl-color-accent: #0891b2;
+	--sl-color-accent-high: #22d3ee;
+
+	--sl-color-white: #f2f3f5;
+	--sl-color-gray-1: #e4e6ea;
+	--sl-color-gray-2: #c2c7ce;
+	--sl-color-gray-3: #8f96a0;
+	--sl-color-gray-4: #5f6670;
+	--sl-color-gray-5: #2a2f37;
+	--sl-color-gray-6: #15181d;
+	--sl-color-black: #0a0b0d;
+
+	--sl-color-bg-nav: var(--sl-color-black);
+	--sl-color-bg-sidebar: var(--sl-color-black);
+	--sl-color-bg-inline-code: #171a1f;
+	--sl-color-hairline: #1d2127;
+	--sl-color-hairline-light: #2a2f37;
+	--sl-color-hairline-shade: #1d2127;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #e0f7fb;
+	--sl-color-accent: #0e7490;
+	--sl-color-accent-high: #164e63;
+
+	--sl-color-white: #0a0b0d;
+	--sl-color-gray-1: #17191d;
+	--sl-color-gray-2: #2a2f37;
+	--sl-color-gray-3: #4b525c;
+	--sl-color-gray-4: #6b727c;
+	--sl-color-gray-5: #c9cdd3;
+	--sl-color-gray-6: #e8eaed;
+	--sl-color-gray-7: #f5f6f7;
+	--sl-color-black: #ffffff;
+
+	--sl-color-bg-nav: var(--sl-color-black);
+	--sl-color-bg-sidebar: var(--sl-color-black);
+	--sl-color-bg-inline-code: #f0f2f4;
+	--sl-color-hairline: #e8eaed;
+	--sl-color-hairline-light: #e8eaed;
+	--sl-color-hairline-shade: #e8eaed;
+}
+
+body {
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/* Header and sidebar on the page background, split by hairlines only. */
+.header {
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+.site-title {
+	gap: 0.625rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	color: var(--sl-color-white);
+}
+.site-title.site-title {
+	font-size: var(--sl-text-lg);
+}
+/* The theme menu is sized for English labels; « Sombre » in Plex needs a little more. */
+starlight-theme-select label {
+	--sl-select-width: 7.25em !important;
+}
+.site-title img {
+	height: 1.5rem;
+	width: auto;
+}
+.sidebar-pane {
+	border-inline-end: 1px solid var(--sl-color-hairline);
+}
+
+/* Current page in the sidebar: a quiet tint and a cyan rule, not a filled block. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+	color: var(--sl-color-text-accent);
+	background-color: var(--sl-color-accent-low);
+	box-shadow: inset 2px 0 0 var(--sl-color-text-accent);
+	border-radius: 0 4px 4px 0;
+}
+.sidebar-content summary .group-label .large {
+	font-family: var(--sl-font-mono), monospace;
+	font-size: var(--sl-text-xs);
+	font-weight: 500;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--sl-color-gray-3);
+}
+
+/* Type: tighter headings, mono metadata. */
+.sl-markdown-content :is(h1, h2, h3, h4),
+h1#_top {
+	letter-spacing: -0.02em;
+	font-weight: 600;
+}
+h1#_top {
+	letter-spacing: -0.03em;
+}
+.sl-markdown-content code:not(:where(.not-content *)) {
+	font-size: 0.875em;
+	border-radius: 4px;
+}
+
+/* Tables: hairlines, mono headers, no fills. */
+.sl-markdown-content th:not(:where(.not-content *)) {
+	font-family: var(--sl-font-mono), monospace;
+	font-size: var(--sl-text-xs);
+	font-weight: 500;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--sl-color-gray-3);
+	background: none;
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	border-bottom-color: var(--sl-color-hairline-light);
+}
+.sl-markdown-content tr:nth-child(2n):not(:where(.not-content *)) {
+	background: none;
+}
+
+/* Pagination and buttons: flat, hairline-bordered. */
+.pagination-links a {
+	border-color: var(--sl-color-hairline-light);
+	box-shadow: none;
+	border-radius: 10px;
+}
+.pagination-links a:hover {
+	border-color: var(--sl-color-text-accent);
+}
+.sl-link-button {
+	border-radius: 8px;
+	font-weight: 500;
+}
+
+/* Splash home (/wiki/): left-aligned, smaller than Starlight's default hero. */
+.hero .stack {
+	text-align: start;
+}
+.hero .copy {
+	align-items: flex-start;
+}
+.hero h1 {
+	letter-spacing: -0.035em;
+	font-size: clamp(var(--sl-text-3xl), calc(0.5rem + 4vw), var(--sl-text-5xl));
+}
+.hero .actions {
+	justify-content: flex-start;
+}
+
+/* The fiction notice (FictionNotice.astro): quieter than its amber default, still on every page. The doubled
+   class and the html[data-theme] prefix outrank the component's scoped rules ([data-theme='dark'] .x[data-astro-cid]). */
+html[data-theme] body .fiction-notice.fiction-notice {
+	background-color: var(--sl-color-gray-6);
+	color: var(--sl-color-gray-2);
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+html[data-theme] body .fiction-notice.fiction-notice strong {
+	color: var(--sl-color-white);
+	font-weight: 600;
+}
+html[data-theme='light'] body .fiction-notice.fiction-notice {
+	background-color: var(--sl-color-gray-7);
+}

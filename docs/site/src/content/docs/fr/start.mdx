@@ -1,0 +1,47 @@
+---
+title: "Commencer"
+description: "Ce qu'est René, un tour en 30 secondes de ce qu'il fait, le système entier en un film et où aller ensuite."
+hero:
+  tagline: Un agent IA qui aide un Product Owner de SaaS à comprendre les retours clients, arbitrer les priorités et rédiger les user stories, puis les pousse dans le backlog après sa validation.
+  actions:
+    - text: René App
+      link: /fr/app/
+      icon: right-arrow
+    - text: Core
+      link: /fr/core/
+      variant: minimal
+---
+
+import SystemFilm from '../../../components/SystemFilm.astro';
+
+René est le copilote des Product Owners de Cadenza, un éditeur SaaS fictif de gestion de projet. Il lit les retours clients qui arrivent par e-mail, dans Plane et dans l'application, les regroupe en thèmes, classe les demandes avec un score que la PO peut démonter, et rédige des user stories. Rien n'arrive dans le backlog Plane avant que la PO l'ait approuvé.
+
+## Ce que fait René
+
+René fait quatre choses, dans cet ordre. Le code calcule chaque nombre ; le modèle lit et écrit, et chaque affirmation garde les retours qui la justifient.
+
+- **Lire.** Chaque message devient les besoins qu'il contient, avec les mots du client comme preuve. Un message qui tente de donner des ordres à l'IA est signalé, jamais obéi. Voir « Analyse » et « Flux » dans [René App](/fr/app/).
+- **Regrouper.** Les besoins qui disent la même chose deviennent des demandes, et les demandes des thèmes, avec les tendances et les thèmes en hausse. Voir « Analyse » et « Demandes ».
+- **Classer.** Les demandes reçoivent un score RICE et une classe MoSCoW calculés par le code, puis sont disposées en plan sur les prochains sprints. Voir « Priorisation ».
+- **Rédiger.** Le modèle rédige une user story avec ses critères d'acceptation et une estimation. La PO la relit, et seule une approbation crée l'élément de travail dans Plane. Voir « Stories ».
+
+Un assistant de conversation, lui aussi appelé René, répond aux questions sur les mêmes données, sur chaque écran.
+
+## Le film du système
+
+<SystemFilm />
+
+## Où aller ensuite
+
+| Je veux... | Aller à |
+|---|---|
+| Utiliser René en tant que PO : lire, classer, approuver | [René App](/fr/app/) |
+| Poser une question à René ou lancer une analyse guidée | [René, l'assistant](/fr/assistant/) |
+| Comprendre comment un score, un plan ou une story est construit | [Méthode](/fr/method/) |
+| Lancer, inspecter et régler le pipeline | [Console](/fr/console/) |
+| Lire la référence technique : stack, graphes, données, confidentialité | [Core](/fr/core/) |
+| Juger la qualité et les garanties | [Confiance](/fr/core/trust/) et [Qualité et évaluations](/fr/core/quality/) |
+
+## À propos de ce projet
+
+René a été conçu et réalisé par Omar Karray pour le test Thiga AI Product Builder. Le code source est sur [GitHub](https://github.com/omar-karray/rene-agent). Cadenza, ses clients, ses personnes et ses données sont inventés, et chaque adresse e-mail utilise le domaine réservé `.test`.

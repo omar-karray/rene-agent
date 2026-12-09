@@ -1,0 +1,131 @@
+---
+// Gantt screenshot: the timeline of a hardware project (persona Élise), tasks and milestones over eight weeks, the
+// week zoom and the PNG export. No dependency arrows: dependencies are still in development (product.yaml, BL-11).
+import Mark from './Mark.astro';
+import Shot from './Shot.astro';
+
+interface Props {
+	label: string;
+}
+const { label } = Astro.props;
+
+const X0 = 268; // start of the timeline
+const WEEK = 88.5; // width of a week
+const ROW0 = 150;
+const ROW = 44;
+const weeks = ['S49', 'S50', 'S51', 'S52', 'S1', 'S2', 'S3', 'S4'];
+const TODAY = 3.6; // in weeks from the left edge
+// [name, start week, length in weeks, done fraction]
+const tasks: [string, number, number, number][] = [
+	['Schéma électronique', 0, 1.6, 1],
+	['Commande des composants', 1.1, 2.5, 1],
+	['Assemblage prototype 1', 3, 1.7, 0.35],
+	['Tests firmware 1.4', 4.3, 1.7, 0],
+	['Pré-certification CE', 5.5, 2.1, 0],
+	['Prototype 2', 6.2, 1.6, 0],
+];
+const milestones: [string, number][] = [
+	['Prototype validé', 6],
+	['Dossier CE déposé', 7.6],
+];
+const rows = tasks.length + milestones.length;
+---
+
+<Shot label={label}>
+	<svg viewBox="0 0 1000 540" width="1000" height="540" aria-hidden="true">
+		<rect x="0.5" y="0.5" width="999" height="539" rx="14" class="sv-win"></rect>
+		<Mark x={24} y={22} size={22} />
+		<text x="58" y="31" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">PROJET · PROTO</text>
+		<text x="58" y="52" font-size="18" letter-spacing="-0.3" class="sv-t sv-b">Prototype capteur v2</text>
+		<rect x="676" y="26" width="150" height="30" rx="7" class="sv-panel"></rect>
+		<rect x="679" y="29" width="76" height="24" rx="5" class="sv-panel-2"></rect>
+		<text x="717" y="45.5" font-size="12" text-anchor="middle" class="sv-t sv-sb">Semaine</text>
+		<text x="790" y="45.5" font-size="12" text-anchor="middle" class="sv-m">Mois</text>
+		<rect x="838.5" y="26.5" width="138" height="29" rx="7" class="sv-line-strong"></rect>
+		<path d="M854 35v9h12v-9M860 32v9M856.5 38.5l3.5 3.5 3.5-3.5" class="sv-c-stroke" stroke-width="1.5"></path>
+		<text x="874" y="45.5" font-size="12" class="sv-t">Exporter en image</text>
+		<path d="M0.5 78.5h999" class="sv-line"></path>
+
+		<!-- calendar header -->
+		<text x={X0 + 8} y="104" font-size="12" class="sv-t sv-sb">Décembre</text>
+		<text x={X0 + 4 * WEEK + 8} y="104" font-size="12" class="sv-t sv-sb">Janvier</text>
+		<path d={`M${X0 + 4 * WEEK} 90v${rows * ROW + 60}`} class="sv-line-strong"></path>
+		{
+			weeks.map((week, i) => (
+				<g>
+					<text x={X0 + i * WEEK + 8} y="128" font-size="11" class="sv-m sv-mono">
+						{week}
+					</text>
+					{i > 0 && i !== 4 && <path d={`M${X0 + i * WEEK + 0.5} 114v${rows * ROW + 36}`} class="sv-line" />}
+				</g>
+			))
+		}
+		<path d={`M24 ${ROW0 - 10.5}h952`} class="sv-line"></path>
+		<path d={`M${X0 - 0.5} 90v${rows * ROW + 60}`} class="sv-line"></path>
+
+		<!-- tasks -->
+		{
+			tasks.map(([name, start, length, done], i) => {
+				const y = ROW0 + i * ROW;
+				const x = X0 + start * WEEK;
+				const w = length * WEEK;
+				return (
+					<g>
+						<text x="24" y={y + 17} font-size="13" class="sv-t">
+							{name}
+						</text>
+						<rect x={x} y={y + 4} width={w} height="18" rx="5" class="sv-c-deep" />
+						{done > 0 && <rect x={x} y={y + 4} width={w * done} height="18" rx="5" class="sv-c" />}
+						{done > 0 && done < 1 && <rect x={x + w * done - 5} y={y + 4} width="5" height="18" class="sv-c" />}
+					</g>
+				);
+			})
+		}
+		<!-- milestones -->
+		{
+			milestones.map(([name, at], i) => {
+				const y = ROW0 + (tasks.length + i) * ROW;
+				const x = X0 + at * WEEK;
+				return (
+					<g>
+						<path d={`M24 ${y + 9}l4.5 4.5-4.5 4.5-4.5-4.5z`} transform="translate(4.5 0)" class="sv-c" />
+						<text x="42" y={y + 17} font-size="13" class="sv-t sv-sb">
+							{name}
+						</text>
+						<path d={`M${x} ${y + 3}l10 10-10 10-10-10z`} class="sv-c" style="stroke: #0f1114; stroke-width: 2" />
+					</g>
+				);
+			})
+		}
+		<!-- today -->
+		<path d={`M${X0 + TODAY * WEEK} 138v${rows * ROW + 12}`} class="sv-c-stroke" stroke-width="1.5"></path>
+		<rect x={X0 + TODAY * WEEK - 40} y="134" width="80" height="18" rx="4" class="sv-c"></rect>
+		<text x={X0 + TODAY * WEEK} y="146.5" font-size="10.5" text-anchor="middle" class="sv-ink sv-mono sv-sb"
+			>Aujourd’hui</text
+		>
+	</svg>
+
+	<!-- export done: what the PNG holds -->
+	<div class="layer" data-depth="1" style="left: 69%; top: -7%; width: 33%;">
+		<svg viewBox="0 0 330 92" width="330" height="92" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="329" height="91" rx="11" class="sv-panel" style="stroke: #2f353e"></rect>
+			<rect x="16" y="18" width="56" height="56" rx="7" class="sv-panel-2"></rect>
+			<rect x="24" y="32" width="26" height="6" rx="2" class="sv-c"></rect>
+			<rect x="34" y="44" width="30" height="6" rx="2" class="sv-c-deep"></rect>
+			<rect x="28" y="56" width="22" height="6" rx="2" class="sv-c-deep"></rect>
+			<text x="86" y="38" font-size="13" class="sv-t sv-sb">Image exportée</text>
+			<text x="86" y="58" font-size="11.5" class="sv-m sv-mono">prototype-capteur-v2.png</text>
+			<text x="86" y="75" font-size="11" class="sv-m">Zone affichée, zoom semaine</text>
+		</svg>
+	</div>
+
+	<!-- milestone tooltip -->
+	<div class="layer" data-depth="2" style="left: 54%; top: 62%; width: 23%;">
+		<svg viewBox="0 0 230 96" width="230" height="96" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="229" height="95" rx="10" class="sv-win" style="stroke: #2f353e"></rect>
+			<text x="16" y="28" font-size="10.5" letter-spacing="1" class="sv-c-text sv-mono">JALON</text>
+			<text x="16" y="52" font-size="15" class="sv-t sv-b">Prototype validé</text>
+			<text x="16" y="76" font-size="11.5" class="sv-m sv-mono">À venir · fin S2</text>
+		</svg>
+	</div>
+</Shot>

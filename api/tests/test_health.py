@@ -14,20 +14,19 @@ from pydantic import SecretStr
 from app.core.llm import LLMRouter
 from app.core.settings import Settings
 from app.core.storage import LocalBackend, S3Backend, Storage
-from app.health import (
+from app.main import app
+from app.platform.health import (
     Check,
     CheckStatus,
     collect_checks,
     failure_detail,
     overall_status,
     provider_verdict,
-    replay_verdict,
     required_checks,
     run_checks,
 )
-from app.llm_routes import get_llm_router
-from app.main import app
-from app.probes import PgProbe
+from app.platform.llm import get_llm_router
+from app.platform.probes import PgProbe
 
 pytestmark = pytest.mark.anyio
 
@@ -75,7 +74,7 @@ def test_overall_status(statuses: list[tuple[CheckStatus, bool]], expected: str)
 
 def test_required_checks_follow_the_active_provider() -> None:
     assert required_checks("local") == {"database", "storage", "llm_local"}
-    assert required_checks("replay") == {"database", "storage", "llm_replay"}
+    assert required_checks("mistral") == {"database", "storage", "llm_mistral"}
 
 
 def test_a_locked_provider_is_disabled_whatever_its_server_says() -> None:
@@ -100,12 +99,11 @@ def test_provider_verdicts() -> None:
     )
     failed = provider_verdict(None, locked=False, failure="pas de réponse")
     assert failed == ("down", "pas de réponse")
-
-
-def test_empty_replay_is_a_missing_fallback_or_a_dead_provider() -> None:
-    assert replay_verdict(3, active=False) == ("ok", "3 réponses enregistrées")
-    assert replay_verdict(0, active=False)[0] == "disabled"  # not set up yet: not a failure
-    assert replay_verdict(0, active=True)[0] == "down"
+    # an inactive provider with no key in .env is a choice, not a failure (Mistral is never locked since TT.1)
+    assert provider_verdict(health("misconfigured"), locked=False, unset=True) == (
+        "disabled",
+        "non configuré",
+    )
 
 
 def test_failure_details_name_the_error_type_only() -> None:
@@ -126,6 +124,7 @@ def stack(request: httpx.Request, *, down: frozenset[str] = frozenset()) -> http
         ("plane-proxy", "/api/v1/users/me/"): {"email": "admin@cadenza.test"},
         ("plane-proxy", "/api/v1/workspaces/cadenza/projects/"): {"results": [{"id": "p1"}, {"id": "p2"}]},
         ("mac-mini.test", "/v1/models"): {"data": [{"id": "gemma"}]},
+        ("api.mistral.ai", "/v1/models"): {"data": [{"id": "mistral-medium-2604"}]},
     }
     if (host, path) in routes:
         return httpx.Response(200, json=routes[(host, path)])
@@ -145,10 +144,7 @@ async def run(
     limit_s: float = 3.5,
 ) -> list[Check]:
     transport = httpx.MockTransport(lambda r: stack(r, down=down))
-    replay = tmp_path / "replay"
-    replay.mkdir(exist_ok=True)
-    (replay / "recorded.json").write_text("{}")
-    llm = LLMRouter({**ENV, "LLM_REPLAY_DIR": str(replay)}, transport=transport)
+    llm = LLMRouter(ENV, transport=transport)
     s3 = S3Backend(  # no endpoint: `misconfigured` without any network call
         endpoint_url="", region="us-east-1", access_key_id="", secret_access_key="s3-secret", bucket="b"
     )
@@ -157,18 +153,18 @@ async def run(
         return await collect_checks(SETTINGS, client, llm, storage, pg_probe=pg_probe, limit_s=limit_s)
 
 
-async def test_a_healthy_stack_is_ok_with_mistral_disabled(tmp_path: Path) -> None:
+async def test_a_healthy_stack_is_ok_with_mistral_available(tmp_path: Path) -> None:
     checks = await run(tmp_path)
 
     assert {c.id: (c.status, c.required) for c in checks} == {
         "database": ("ok", True), "storage": ("ok", True), "mailpit": ("ok", False), "plane": ("ok", False),
-        "llm_local": ("ok", True), "llm_mistral": ("disabled", False), "llm_replay": ("ok", False),
+        "llm_local": ("ok", True), "llm_mistral": ("ok", False),
     }  # fmt: skip
     by_id = {c.id: c for c in checks}
     assert by_id["storage"].label == "Stockage (local)"
     assert by_id["database"].detail == "PostgreSQL 16.10, pgvector 0.8.7"
     assert by_id["plane"].detail == "2 projets"
-    assert by_id["llm_mistral"].latency_ms is None
+    assert by_id["llm_mistral"].detail == "mistral-medium-2604"  # usable since TT.1 (PII masked)
     assert overall_status(checks) == "ok"
 
 
@@ -212,8 +208,8 @@ async def test_no_secret_in_the_checks_even_when_an_error_message_carries_one(tm
 
 
 @pytest.fixture
-def client(tmp_path: Path) -> Iterator[TestClient]:
-    router = LLMRouter({**ENV, "LLM_REPLAY_DIR": str(tmp_path)})
+def client() -> Iterator[TestClient]:
+    router = LLMRouter(ENV)
     app.dependency_overrides[get_llm_router] = lambda: router
     yield TestClient(app)
     app.dependency_overrides.clear()

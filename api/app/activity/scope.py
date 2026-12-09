@@ -1,0 +1,90 @@
+"""Who acts, and in which run (René v2 P4, ADR-064): the two facts every event records beside the fact itself.
+
+**Who.** In production a gate signs the person in and passes their name in the `Remote-User` header; Traefik
+strips that header from incoming requests, so only the gate can set it (`docs/PRODUCTION_NOTES.md`,
+ARCHITECTURE « Who did it »). Without a gate the person is `local`. One dependency reads the header,
+`current_user`, applied to every route (`app/main.py`).
+
+**The trust boundary.** The API cannot tell who wrote a header: it trusts `Remote-User` because the only way
+in from outside is Traefik, whose entry points strip every `Remote-*` header a client sends before the gate's
+forward-auth sets its own (`infra/prod/traefik/dynamic.yml`, checked by `tests/test_prod_gate.py`). Inside
+the stack's network the header is not checked (Plane's webhooks and the health checks come from there,
+without one). What the API does on its side: a request carrying the header twice, or a value with a comma
+(two headers folded into one), means something in front let a client's header through: it is refused (400),
+never guessed.
+
+**Carried by the task, not passed along.** The person is also the task's *acting user* (a `ContextVar`), and a
+run's id its *current run*. asyncio copies the context into every task a request starts, so a run launched in
+the background (`graph_runs.GraphRunner`), a chat turn, a story resumed from its card and the graph nodes
+inside them all record the person who launched them, and the run they belong to, without every store and
+graph passing a name and an id down. Outside a request (`make analysis`, the start-up sweep) the person is
+`local`; outside a run there is no current run.
+
+- `current_user`: the dependency (the header, cleaned; also sets the acting user).
+- `acting_user`, `current_run`: what an event reads when it is written.
+- `enter_run`, `leave_run`: set by `app/db/runs.py` when a run opens and closes.
+"""
+
+from contextvars import ContextVar
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Request
+
+REMOTE_USER = "Remote-User"  # set by the gate (Authelia) through Traefik's forward-auth, nobody else
+LOCAL = "local"  # the person without a gate (the column's default)
+SYSTEM = "system"  # no person: what the API saw by itself (a backlog changed in Plane)
+USERNAME_CHARS = 64  # `activity_event.username`
+
+_acting: ContextVar[str] = ContextVar("acting_user", default=LOCAL)
+_run: ContextVar[int | None] = ContextVar("current_run", default=None)
+
+
+def clean_username(raw: str | None) -> str:
+    """The header as a username: printable characters, trimmed, at most `USERNAME_CHARS`; empty → `local`."""
+    printable = "".join(c for c in raw or "" if c.isprintable()).strip()
+    return printable[:USERNAME_CHARS] or LOCAL
+
+
+def acting_user() -> str:
+    return _acting.get()
+
+
+def act_as(username: str | None) -> str:
+    """Sets the acting user of this task (and of the tasks it starts from now on); returns it, cleaned."""
+    name = clean_username(username)
+    _acting.set(name)
+    return name
+
+
+def gate_username(values: list[str]) -> str | None:
+    """The one `Remote-User` the gate set, or None without a gate. Two values, or one holding a comma (a proxy
+    folds repeated headers into one, comma-separated), mean a client's header got past the strip: refused."""
+    if len(values) > 1 or any("," in value for value in values):
+        raise HTTPException(status_code=400, detail="ambiguous Remote-User header")
+    return values[0] if values else None
+
+
+async def current_user(request: Request) -> str:
+    """The signed-in person: the gate's `Remote-User`, `local` without one. Async on purpose: FastAPI awaits
+    it in the request's own task, so the acting user it sets reaches the endpoint and every task it starts (a
+    sync dependency would run in a worker thread, and its context would be lost). Read from the raw headers,
+    not declared as a header parameter: the OpenAPI schema does not invite clients to send it."""
+    return act_as(gate_username(request.headers.getlist(REMOTE_USER)))
+
+
+CurrentUser = Annotated[str, Depends(current_user)]
+
+
+def current_run() -> int | None:
+    return _run.get()
+
+
+def enter_run(run_id: int) -> None:
+    """The run this task now works for: the events written in it carry its id."""
+    _run.set(run_id)
+
+
+def leave_run(run_id: int) -> None:
+    """The run is closed: later events of this task belong to no run (unless another one opened since)."""
+    if _run.get() == run_id:
+        _run.set(None)

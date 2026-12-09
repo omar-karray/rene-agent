@@ -1,0 +1,205 @@
+set: qs-20261208-183139-D4C8
+title: Golden · méthode
+title_edited: true
+created_at: '2026-12-08T18:31:39.585469Z'
+settings:
+  size: 4
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: golden
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall:
+- layer: method
+  asked: 6
+  got: 4
+dropped:
+- index: 3
+  angle: g-met-themes-v2
+  layer: method
+  reason: 'unresolved on this state: no rule ''themes'''
+- index: 4
+  angle: g-met-requests
+  layer: method
+  reason: 'unresolved on this state: no rule ''requests'''
+questions:
+- id: q01
+  layer: method
+  question: Comment tu classes la gravité d'un bug, et avec quels seuils ?
+  bind:
+    r:
+      rule:
+        topic: triage
+  tools:
+  - get_method
+  planned: []
+  figures:
+  - r.*
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-met-triage
+  text: Comment tu classes la gravité d'un bug, et avec quels seuils ?
+  expected:
+    figures:
+    - label: comptes bloqués pour bloquant
+      value: '2'
+    - label: comptes pour large
+      value: '5'
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: look_up
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q02
+  layer: method
+  question: Comment tu décides qu'un thème est en hausse ?
+  bind:
+    r:
+      rule:
+        topic: trends
+  tools:
+  - get_method
+  planned: []
+  figures:
+  - r.*
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-met-spike
+  text: Comment tu décides qu'un thème est en hausse ?
+  expected:
+    figures:
+    - label: jours de la fenêtre
+      value: '14'
+    - label: retours récents au moins
+      value: '8'
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: look_up
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q03
+  layer: method
+  question: Comment tu calcules le score RICE d'une demande ?
+  bind: {}
+  tools:
+  - get_method
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-met-rice
+  text: Comment tu calcules le score RICE d'une demande ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: look_up
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q04
+  layer: method
+  question: Et c'est écrit où, cette règle ?
+  bind: {}
+  tools:
+  - get_method
+  - search_docs
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-met-no-borrowed-source
+  text: Et c'est écrit où, cette règle ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets: []
+  conversation: true
+  follows: q01
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: golden:method
+  path: evals/assistant/golden/method.yaml
+  version: 3
+  resolved_at: '2026-12-08T18:31:39.585469Z'
+  supersedes: qs-20261208-183128-DD09
+copy_of: null

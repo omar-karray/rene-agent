@@ -1,0 +1,60 @@
+# Golden · René's method (`get_method`): every threshold read from code (rule 1). A method answer cites no wiki or
+# doc section unless a search of the same turn returned it (lane E2a): before, medium cited `wiki:172` (« Import
+# Trello ») and `doc:1477` (« L'extraction ») as the method's source, and invented `wiki:1` (s28, s29, s31).
+
+- id: g-met-triage
+  layer: method
+  skill: look_up
+  why: "s29/q02 right on both, s31/q04 Gemma had no tool and medium invented wiki:1; s28/q16 cited wiki:172."
+  question: "Comment tu classes la gravité d'un bug, et avec quels seuils ?"
+  bind:
+    r: {rule: {topic: triage}}
+  tools: [get_method]
+  figures: [r.*]
+
+- id: g-met-spike
+  layer: method
+  skill: look_up
+  why: "s28/q18 — Gemma asked topic « themes » and said no threshold exists; medium cited wiki:172 for it."
+  question: "Comment tu décides qu'un thème est en hausse ?"
+  bind:
+    r: {rule: {topic: trends}}
+  tools: [get_method]
+  figures: [r.*]
+
+- id: g-met-themes-v2
+  layer: method
+  skill: look_up
+  why: "get_method described v1 (feedback grouped at 0.395); v2 groups requests at 0.22 with a minimum support."
+  question: "Comment tu regroupes les demandes en thèmes, et avec quel seuil ?"
+  bind:
+    r: {rule: {topic: themes}}
+  tools: [get_method]
+  figures: [r.*]
+  requires: "a `themes` rule topic in `load_facts` reading `analysis/themes` constants (TC.19), get_method v2 (lane E2b)"
+
+- id: g-met-requests
+  layer: method
+  skill: look_up
+  why: "how needs become requests (v2, NEED_DISTANCE) had no method topic before lane E2b."
+  question: "Comment tu passes des besoins lus dans les retours aux demandes ?"
+  bind:
+    r: {rule: {topic: requests}}
+  tools: [get_method]
+  figures: [r.*]
+  requires: "a `requests` rule topic in `load_facts` (TC.19), get_method v2 (lane E2b)"
+
+- id: g-met-rice
+  layer: method
+  skill: look_up
+  why: "the RICE formula and its weights, from `prioritization/rules/scoring.py`; never recomputed by the model."
+  question: "Comment tu calcules le score RICE d'une demande ?"
+  tools: [get_method]
+
+- id: g-met-no-borrowed-source
+  layer: method
+  skill: follow_up
+  follows: g-met-triage
+  why: "s28/q16, s29/q02 — asked right after a method answer, René must not attach a section it did not read now."
+  question: "Et c'est écrit où, cette règle ?"
+  tools: [get_method, search_docs]

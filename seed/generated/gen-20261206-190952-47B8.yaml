@@ -1,0 +1,293 @@
+batch: gen-20261206-190952-47B8
+tag: 47B8
+created_at: '2026-12-06T19:09:52.385325Z'
+settings:
+  count: 5
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules:
+  - notifications
+  injections: 0
+  window_days: 1
+  seed: 48383
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '1'
+  seedgen_draft: '3'
+usage:
+  calls: 6
+  input_tokens: 23261
+  output_tokens: 965
+seconds: 5.6
+accounts:
+- id: ACC-64
+  ref: NEW-1
+  name: Éclat Synergie
+  domain: eclat-synergie.test
+  industry: Conseil en organisation et transformation digitale
+  city: Lyon
+  plan: team
+  seats: 21
+  segment: smb
+  mrr: 189
+  contract_mrr_eur: null
+  contacts:
+  - name: Clara Morel
+    role: Cheffe de projet
+    email: clara.morel@eclat-synergie.test
+items:
+- id: GEN-47B8-01
+  channel: intake
+  account_id: ACC-64
+  account_name: Éclat Synergie
+  new_account: true
+  author:
+    name: Clara Morel
+    email: clara.morel@eclat-synergie.test
+    role: Cheffe de projet
+    persona: null
+    new: true
+  subject: Demande de notifications SMS pour les échéances
+  body: 'Bonjour, nous utilisons Cadenza pour suivre nos projets clients et une fonctionnalité nous manquerait cruellement
+    : la possibilité de recevoir des notifications par SMS pour les échéances importantes. Aujourd’hui, nous dépendons des
+    e-mails et des notifications web, mais nos équipes sont souvent en déplacement et ne consultent pas toujours leur boîte
+    mail à temps. Un SMS permettrait d’être alerté immédiatement, surtout pour les deadlines critiques. Est-ce que cette option
+    est envisagée ? Merci pour votre retour.'
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '14:53'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-47B8-01
+    channel: intake
+    account_id: ACC-64
+    segment: smb
+    author_email: clara.morel@eclat-synergie.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: -0.3
+    urgency: 2
+    module: notifications
+    need: Recevoir des notifications par SMS pour les échéances importantes
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T19:10:06.870472Z'
+  loaded_at: '2026-12-06T19:12:43.824809Z'
+- id: GEN-47B8-02
+  channel: email
+  account_id: ACC-31
+  account_name: Classyne
+  new_account: false
+  author:
+    name: Paul Moisan
+    email: paul.moisan@classyne.test
+    role: Product manager
+    persona: adrien
+    new: false
+  subject: Problème avec les notifications push sur iOS
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Depuis la mise à jour 4.12, nos utilisateurs iOS ne reçoivent plus les notifications push pour les mentions dans les commentaires. Le moteur est censé être amélioré, mais en pratique, rien n'arrive. C'est bloquant : l'équipe projet dépend de ces alertes pour réagir rapidement.
+
+    Avez-vous identifié le problème de votre côté ? On a vérifié les paramètres côté utilisateur, tout semble correct.
+
+    Cordialement,
+    Paul Moisan
+    Product manager, Classyne
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '20:38'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-47B8-02
+    channel: email
+    account_id: ACC-31
+    segment: mid
+    author_email: paul.moisan@classyne.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.4
+    urgency: 3
+    module: notifications
+    need: Recevoir les notifications push sur iOS pour les mentions dans les commentaires
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T19:10:10.827099Z'
+  loaded_at: '2026-12-06T19:12:43.824809Z'
+- id: GEN-47B8-03
+  channel: inapp
+  account_id: ACC-36
+  account_name: Lyrelle Doublage
+  new_account: false
+  author:
+    name: Rachida Mansour
+    email: rachida.mansour@lyrelle-doublage.test
+    role: Cheffe de projet localisation
+    persona: sophie
+    new: false
+  subject: null
+  body: les notifs push ne marchent plus sur ios depuis hier
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '11:30'
+  words:
+  - 5
+  - 25
+  labels:
+    id: GEN-47B8-03
+    channel: inapp
+    account_id: ACC-36
+    segment: smb
+    author_email: rachida.mansour@lyrelle-doublage.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.2
+    urgency: 3
+    module: notifications
+    need: Recevoir les notifications push sur iOS
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T19:10:16.108098Z'
+  loaded_at: '2026-12-06T19:12:43.824809Z'
+- id: GEN-47B8-04
+  channel: email
+  account_id: ACC-64
+  account_name: Éclat Synergie
+  new_account: true
+  author:
+    name: Clara Morel
+    email: clara.morel@eclat-synergie.test
+    role: Cheffe de projet
+    persona: null
+    new: true
+  subject: Demande d'amélioration pour les notifications
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Je me permets de vous contacter concernant un besoin urgent pour notre équipe chez Éclat Synergie. Actuellement, nous utilisons activement les notifications par e-mail pour suivre l’avancement de nos projets et les interactions entre les membres. Cependant, nous sommes confrontés à une limitation qui commence à peser sur notre productivité : le résumé quotidien des notifications, bien que pratique, ne nous permet pas de filtrer ou de prioriser les informations reçues.
+
+    Chaque matin, nos chefs de projet doivent parcourir manuellement des dizaines de notifications pour identifier celles qui nécessitent une action immédiate. Cela prend un temps précieux, surtout en période de forte charge où chaque minute compte. Nous aurions vraiment besoin d’un système qui nous permette de personnaliser ce résumé, par exemple en ajoutant des filtres par type de notification (mentions, commentaires, affectations de tâches) ou par niveau d’urgence.
+
+    Cette amélioration nous permettrait de gagner en efficacité et de nous concentrer sur l’essentiel sans perdre de temps à trier des informations non pertinentes. Je sais que le résumé quotidien existe déjà depuis la version 4.11, mais cette fonctionnalité supplémentaire serait un vrai plus pour nous.
+
+    Merci de nous indiquer si cette évolution est envisageable, et si oui, dans quels délais. Nous sommes prêts à échanger plus en détail sur nos besoins si nécessaire.
+
+    Bonne journée,
+    Clara Morel
+    Cheffe de projet, Éclat Synergie
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '12:17'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-47B8-04
+    channel: email
+    account_id: ACC-64
+    segment: smb
+    author_email: clara.morel@eclat-synergie.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: 0.2
+    urgency: 3
+    module: notifications
+    need: Personnaliser le résumé quotidien des notifications par e-mail avec des filtres par type ou priorité
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T19:10:23.585832Z'
+  loaded_at: '2026-12-06T19:12:43.824809Z'
+- id: GEN-47B8-05
+  channel: comment
+  account_id: ACC-10
+  account_name: Fondation Ardéa
+  new_account: false
+  author:
+    name: Clara Moreau
+    email: clara.moreau@fondation-ardea.test
+    role: Responsable communication
+    persona: null
+    new: true
+  subject: null
+  body: Le résumé quotidien est une super avancée, mais on aurait besoin d’un résumé hebdomadaire pour nos équipes en rotation.
+    Cela éviterait de surcharger les boîtes mail.
+  comment_on: BL-18
+  comment_on_title: Résumé quotidien des notifications par e-mail
+  days_ago: 1
+  time: '20:53'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-47B8-05
+    channel: comment
+    account_id: ACC-10
+    segment: mid
+    author_email: clara.moreau@fondation-ardea.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: 0.1
+    urgency: 2
+    module: notifications
+    need: Recevoir un résumé hebdomadaire des notifications par e-mail
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-06T19:10:34.063500Z'
+  loaded_at: '2026-12-06T19:12:43.824809Z'
+dropped: []

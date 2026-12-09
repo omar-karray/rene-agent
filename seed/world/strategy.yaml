@@ -43,8 +43,10 @@ delivery:
   sprint_length_days: 14
   sprint_capacity_points: 40      # deux équipes, vélocité moyenne observée
   squads: 2
+  horizon_sprints: 3              # le plan couvre 3 sprints : 120 points (TV.1)
+  bug_reserve: 0.2                # 20 % de la capacité réservés aux bugs ; un bug S1 passe toujours
 
-# Règles de scoring (T5.1), lues par api/app/domain/scoring.py. Le modèle choisit un niveau d'Impact avec la
+# Règles de scoring (T5.1), lues par api/app/prioritization/rules/scoring.py. Le modèle choisit un niveau d'Impact avec la
 # grille ci-dessous et propose une catégorie MoSCoW ; le code calcule tout le reste (règle 1 : le LLM lit et écrit,
 # le code calcule). Les formules sont documentées dans le module et sur la page « Arbitrer les priorités ».
 scoring:
@@ -71,17 +73,42 @@ scoring:
       rubric: >
         Débloque directement un OKR du semestre (signature ou renouvellement Enterprise, churn TPE / PME)
         ou lève un blocage qui empêche les clients concernés d'utiliser Cadenza.
-  confidence:                       # 3 critères remplis → high, 2 → medium, 0 ou 1 → low
-    min_items: 5                    # volume : au moins 5 retours retenus
+  # Confiance (TV.1, décision 4) : quatre critères, volume en comptes distincts, diversité, accord, et
+  # l'ancrage (au moins un besoin que la documentation confirme : limite connue ou défaut). high_criteria
+  # remplis ou plus → high, medium_criteria → medium, moins → low. min_items reste celui du classement v1
+  # jusqu'à sa bascule (3 critères → high, 2 → medium).
+  confidence:
+    min_items: 5                    # v1 : au moins 5 retours retenus
+    min_accounts: 3                 # volume : au moins 3 comptes distincts (un compte qui écrit six fois est une voix)
     min_channels: 2                 # diversité : au moins 2 canaux distincts
     min_agreement: 0.7              # accord : 70 % des retours du même côté (les neutres comptent des deux)
     neutral_band: 0.2               # |sentiment| <= 0,2 = neutre
+    high_criteria: 3                # 3 critères sur 4 → high
+    medium_criteria: 2              # 2 critères sur 4 → medium
     values: { low: 0.5, medium: 0.8, high: 1.0 }
   effort_tshirt_points: { XS: 1, S: 2, M: 5, L: 8, XL: 13 }   # estimation en taille de t-shirt → points
   moscow:                           # parts cumulées de la capacité (D9, règle DSDM)
     must: 0.6                       # Must <= 60 %
     should: 0.8                     # Must + Should <= 80 %
     could: 1.0                      # Must + Should + Could <= 100 %, le reste en Won't
+  # Plafond sur signal faible (TV.1, décision 3) : une demande portée par un seul compte, ou de confiance basse,
+  # ne peut pas être proposée au-dessus de Could. Le code applique la règle à la proposition du modèle ; le
+  # plafond que le PO fixe lui-même n'est jamais réduit.
+  ceiling_cap:
+    flags: [single_account_pressure, weak_signal]
+    cap: could
+
+# Triage des bugs (TT.4) : un bug ne passe pas par RICE, il reçoit une sévérité. Comptée en comptes, jamais en
+# messages. S1 = bloquant et large, S2 = l'un des deux, S3 = aucun. L'ancienneté s'affiche, elle ne change pas
+# le niveau.
+triage:
+  blocking_accounts: 2              # bloquant : au moins 2 comptes signalent une urgence 3 (quelque chose est cassé)
+  large_accounts: 5                 # large : au moins 5 comptes touchés, ou un compte Enterprise
+  # Un thème peut produire deux demandes : une fonctionnalité et un bug. Ses signalements de bug forment une
+  # demande bug à part (triée ici) dès qu'ils viennent d'au moins 2 comptes distincts : un seul compte peut tenir
+  # à son environnement, deux comptes font un défaut du produit. En dessous, ils restent dans la demande de
+  # fonctionnalité, hors RICE, et la demande l'affiche. Un thème fait seulement de bugs donne toujours un bug.
+  bug_request_min_accounts: 2
 
 principles:
   - Un bug qui casse un usage existant passe avant une nouvelle fonctionnalité.

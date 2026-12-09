@@ -14,20 +14,19 @@ Grading: business understanding 20 · approach 20 · presentation 20 · technica
 - [ ] `SIM_ENABLED=false`: simulation frozen. Only deliberate `inject_signal` runs during the demo
 - [ ] Mac mini LM Studio: reachable from the laptop (LAN or Tailscale), model loaded, sleep and idle unload off, one warm-up call per graph
 - [ ] Mistral key valid, toggle tested once
-- [ ] Replay mode recorded for the golden path (`LLM_PROVIDER=replay`), last-resort fallback
 - [ ] Backup video of the full demo on the desktop
 - [ ] Browser: one window, tabs in order (copilot, plane, mail, wiki, prefect), zoom 125 %, bookmarks bar hidden, notifications off
 - [ ] Claude Desktop (or another MCP client) connected to `http://copilot.localhost/mcp`
-- [ ] Laptop on power, screen mirroring tested. **Network is required** for the LLM (Mac mini, Mistral); storage is local (silo): venue wifi tested, phone hotspot ready; offline = replay + `local` storage (runtime switch in Réglages)
+- [ ] Laptop on power, screen mirroring tested. **Network is required** for the LLM (Mac mini, Mistral); storage is local (silo): venue wifi tested, phone hotspot ready; offline = no model: keep the backup video ready; `local` storage (runtime switch in the console, Pipeline › Utilities)
 
 ## 2. Demo script (10 min, timed)
 
 | Time | Screen | Show | Say (key line) |
 |---|---|---|---|
 | 0:00 | Plane + Mailpit | Messy backlog, Intake queue, 60 unread emails | "This is Camille's Monday: 180 feedbacks a week across 3 channels, about 2 hours of triage." |
-| 0:45 | PO Copilot home | "Depuis votre dernière visite": 2 new themes, Gantt spike, ranking moves; time-saved counter | "The agent brings the news; she doesn't go looking." |
+| 0:45 | René home | "Depuis votre dernière visite": 46 new feedback in the week by channel, the Gantt PDF spike (23 vs 9), the S1 Android bug; one click sends the same news as a mail (Mailpit) | "The agent brings the news; she doesn't go looking." |
 | 1:30 | Insights | Theme cards → Gantt export spike → drill into quotes and channels. Point out the **injection email badge** and the **Android bug** routed to triage, not RICE | "Every number opens on its evidence. And this email tried to give the agent orders: it's treated as data." |
-| 3:00 | Priorisation | RICE table → "Pourquoi ?" on SSO (few accounts, high MRR, sales pressure flag) → switch **lens** Rétention SMB ↔ Croissance enterprise: SSO and Gantt swap places | "Prioritizing is a strategic choice. The agent makes the trade-off explicit; Camille decides." |
+| 3:00 | Priorisation | RICE table → "Pourquoi ?" on SSO (few accounts, high MRR, sales pressure flag) → switch **lens** and read its explainer: it re-weighs Reach by segment, nothing else (Impact stays the model's). SSO (6 enterprise accounts) is #7 with no lens, **#6 under Croissance enterprise** (the audit log passes Gantt: #4 / #5), **#10 under Rétention SMB** (Gantt holds #4). Checked by code on the golden state (run 46, `GET /prioritize?lens=`, 0 calls) | "Prioritizing is a strategic choice. The lens only re-weighs who is asking; the agent makes the trade-off explicit; Camille decides." |
 | 4:30 | Priorisation | Override Impact on one item → instant re-rank (no LLM call) · MoSCoW at 40 pts capacity | "The math is code: instant, reproducible, testable." |
 | 5:15 | Proposition de sprint | Capacity 40 pts → recommended set, what's cut and why | "A PO decides a sprint, not a table." |
 | 6:00 | User story | Gantt export: draft → INVEST critic fixes → 5 pts relative to 3 similar past stories → **Valider** → item appears in Plane → close-the-loop replies drafted for the 14 customers | "Nothing touches the backlog without her approval." |
@@ -37,7 +36,7 @@ Grading: business understanding 20 · approach 20 · presentation 20 · technica
 | 9:45 | Mailpit | Weekly digest email | "Feedback comes in by email; decisions go out by email." |
 
 **Fallbacks** (all runtime switches, PLAN §6): Mac mini stalls → Mistral toggle (1 click). Venue network down → phone
-hotspot. Both fail → replay mode + `local` storage. Total failure → backup video, then continue on slides.
+hotspot. Both fail → the screens show what is already analysed (rankings, themes, stories stay readable), `local` storage. Total failure → backup video, then continue on slides.
 
 ## 3. Architecture (5 min) and approach (5 min)
 

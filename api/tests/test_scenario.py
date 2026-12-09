@@ -73,10 +73,33 @@ def test_committed_slots_and_labels_are_up_to_date(scenario: Scenario, slots: li
     assert labels["labels"] == [lb.model_dump(mode="json") for lb in labels_from_slots(slots)]
 
 
-def test_ids_are_sequential_and_chronological(slots: list[Slot]) -> None:
+def test_ids_are_sequential_and_chronological_within_each_wave(scenario: Scenario, slots: list[Slot]) -> None:
     assert [s.id for s in slots] == [f"FB-{i:04d}" for i in range(1, len(slots) + 1)]
-    keys = [(-s.days_ago, s.time) for s in slots]
+    wave = {t.id: t.wave for t in scenario.themes}
+    keys = [(wave[s.theme], -s.days_ago, s.time) for s in slots]
     assert keys == sorted(keys)
+
+
+# Items already written and read, per wave: FB-0001…FB-0273 (wave 1, read by the owner in T2.2), then
+# FB-0274…FB-0316 (wave 2). A later wave must leave every one of them byte-identical.
+FROZEN_UP_TO_WAVE = {1: 273, 2: 316}
+
+
+@pytest.mark.parametrize(("wave", "count"), FROZEN_UP_TO_WAVE.items())
+def test_a_later_wave_never_renumbers_or_changes_an_earlier_slot(
+    world: World, scenario: Scenario, slots: list[Slot], wave: int, count: int
+) -> None:
+    earlier = scenario.model_copy(update={"themes": [t for t in scenario.themes if t.wave <= wave]})
+    alone = expand(world, earlier)
+
+    assert len(alone) == count
+    assert slots[: len(alone)] == alone
+    assert all(scenario.theme(s.theme).wave > wave for s in slots[len(alone) :])
+
+
+def test_later_waves_leave_day_0_to_wave_1(scenario: Scenario, slots: list[Slot]) -> None:
+    # `make seed` anchors dates on the last item of day 0 (app/seed/load.py): a later wave must not move it
+    assert all(s.days_ago >= 1 for s in slots if scenario.theme(s.theme).wave > 1)
 
 
 def test_counts_per_theme_and_channel_match_the_spec(scenario: Scenario, slots: list[Slot]) -> None:
@@ -91,10 +114,10 @@ def test_counts_per_theme_and_channel_match_the_spec(scenario: Scenario, slots: 
 def test_volume_targets(slots: list[Slot]) -> None:
     per_channel = Counter(s.channel for s in slots)
 
-    assert 260 <= len(slots) <= 300
-    assert 90 <= per_channel["email"] <= 110
-    assert 70 <= per_channel["intake"] <= 90
-    assert 80 <= per_channel["comment"] + per_channel["inapp"] <= 100
+    assert 470 <= len(slots) <= 500  # 273 in wave 1, 43 in wave 2, 170 in wave 3
+    assert 150 <= per_channel["email"] <= 175
+    assert 145 <= per_channel["intake"] <= 170
+    assert 150 <= per_channel["comment"] + per_channel["inapp"] <= 180
 
 
 def test_live_inject_themes_are_not_in_the_frozen_data(scenario: Scenario, slots: list[Slot]) -> None:

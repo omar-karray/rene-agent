@@ -1,0 +1,203 @@
+# Golden · following a conversation (the focus, ADR-061): follow-ups that never name the object, a screen
+# selection, and the two cases where the right answer is code's question.
+
+- id: g-cnv-lead
+  layer: objects
+  skill: look_up
+  why: "the lead of a five-turn conversation (hand set « suivre une conversation »)."
+  question: "Parle-moi de {req.key}."
+  bind:
+    req: {request: {rank: 3}}
+  tools: [get_object]
+  figures: [req.rank]
+  cite: [req]
+
+- id: g-cnv-its-feedback
+  layer: objects
+  skill: follow_up
+  follows: g-cnv-lead
+  why: "« ses retours » must stay on the request in focus (P1), not drift to the last object shown."
+  question: "Et ses retours ?"
+  bind:
+    req: {request: {rank: 3}}
+  tools: [get_object]
+  figures: [req.evidence]
+  cite: [req]
+
+- id: g-cnv-its-accounts
+  layer: objects
+  skill: follow_up
+  follows: g-cnv-its-feedback
+  why: "the second follow-up in a row: the focus must still hold the request."
+  question: "Ça touche combien de comptes ?"
+  bind:
+    req: {request: {rank: 3}}
+  tools: [get_object]
+  figures: [req.reach]
+  cite: [req]
+
+- id: g-cnv-its-theme
+  layer: objects
+  skill: follow_up
+  follows: g-cnv-its-accounts
+  why: "from the request to the theme grouping it (ADR-069), still without naming it."
+  question: "Et le thème qui la regroupe, il en est où ?"
+  bind:
+    req: {request: {rank: 3}}
+    th: {theme: {of_request: req}}
+  tools: [get_object]
+  figures: [th.size]
+  cite: [th]
+
+- id: g-cnv-selection
+  layer: objects
+  skill: look_up
+  why: "a question asked from a screen with an object selected: « ce thème » is the selection."
+  question: "Ce thème, il monte en ce moment ?"
+  page: insights  # the API's id of the « Analyse » screen (`/analyse`, web `chat-context.PAGES`)
+  selection: th
+  bind:
+    th: {theme: {spike: true}}
+  tools: [get_object]
+  figures: [th.recent, th.previous]
+  cite: [th]
+
+- id: g-cnv-shared-number
+  layer: objects
+  skill: look_up
+  clarify: true
+  why: "a bare number that names both a feedback and a request (ADR-060): code asks « FB-n ou REQ-n ? », no tool."
+  question: "Que dit le {n.id} ?"
+  requires: "a number that is both a feedback id and a request id (none on 2026-12-07's state): skipped as unresolved until then"
+  bind:
+    n: {shared_number: {}}
+  tools: []
+
+- id: g-cnv-no-subject
+  layer: objects
+  skill: follow_up
+  clarify: true
+  fresh: true  # E4: asked after the lead's turns it had a subject, and tested nothing; the bench opens a new thread
+  why: "P1 live check — asked first in a new conversation, René said it could not tell instead of asking « laquelle ? »."
+  question: "Et pour l'autre ?"
+  tools: []
+
+# ── René v2.3 (ADR-091): the screen beside the subject, links to unread keys, the story ask, the skills ─────
+
+- id: g-cnv-screen-beside
+  layer: objects
+  skill: look_up
+  why: "owner rule A — the theme on screen groups the request she names: code reads both, the subject stays the request."
+  question: "Combien de retours a {r.key} ?"
+  page: insights
+  selection: th
+  bind:
+    r: {request: {rank: 2}}
+    th: {theme: {of_request: r}}
+  tools: [get_object]
+  figures: [r.evidence]
+  cite: [r]
+
+- id: g-cnv-unread-link
+  layer: objects
+  skill: look_up
+  why: "owner rule B — a link to a key the turn never read was refused twice (the tool list); code now drops the link, keeps the text."
+  question: "Résume {th.key} et dis-moi quelles demandes il regroupe."
+  bind:
+    th: {theme: {largest: 1}}
+  tools: [get_object]
+  figures: [th.requests]
+  cite: [th]
+
+- id: g-cnv-story-prepare
+  layer: objects
+  skill: draft
+  writes: true
+  why: "owner rule C — « prépare-moi une user story » was no ask before v2.3: the draft was refused."
+  question: "Tu peux me préparer une user story pour {r.key} ?"
+  bind:
+    r: {request: {rank: 1}}
+  tools: [draft_story]
+  cite: [r]
+
+- id: g-cnv-story-offer
+  layer: objects
+  skill: look_up
+  why: "owner rule C — she names a request with no ask: no draft; René offers one in a sentence, code records the offer."
+  question: "{r.key} est assez claire pour en faire une story ?"
+  bind:
+    r: {request: {rank: 1}}
+  tools: [get_object, draft_story]
+  cite: [r]
+
+- id: g-cnv-story-offer-yes
+  layer: objects
+  skill: draft
+  follows: g-cnv-story-offer
+  writes: true
+  why: "owner rule C — her bare « oui » right after the offer asks for that request's story, and only that one."
+  question: "Oui, vas-y."
+  bind:
+    r: {request: {rank: 1}}
+  tools: [draft_story]
+  cite: [r]
+
+- id: g-cnv-yes-alone
+  layer: objects
+  skill: follow_up
+  clarify: true
+  fresh: true  # no offer before it: a new thread
+  why: "owner rule C — a « oui » with no offer recorded asks for nothing: René asks what she means, drafts nothing."
+  question: "Oui, vas-y."
+  tools: []
+
+- id: g-cnv-organiser-request
+  layer: objects
+  skill: draft
+  fresh: true  # a skill started by command: a new thread, so the questions after it run outside the skill
+  writes: true
+  why: "v2.3 — `/organiser REQ-n` starts « Organiser les demandes » by code; René reads around it, proposes one change at most."
+  question: "/organiser {r.key}"
+  bind:
+    r: {request: {most_evidence: 1}}
+  tools: [get_object, search_backlog]
+  cite: [r]
+
+- id: g-cnv-organiser-theme
+  layer: objects
+  skill: draft
+  fresh: true
+  writes: true
+  why: "v2.3 — one Organiser step on a theme: its requests read, then one proposal (merge, move, rename, delete) or none."
+  question: "/organiser {th.key}"
+  bind:
+    th: {theme: {largest: 1}}
+  tools: [get_object]
+  planned: [propose_merge, propose_move, propose_rename, propose_delete]
+  cite: [th]
+
+- id: g-cnv-analyser-start
+  layer: objects
+  skill: draft
+  fresh: true  # a skill started by command: a new thread, so the questions after it run inside it
+  writes: true  # the session reads the oldest unread feedback and writes its first card (a waiting proposal)
+  why: "TC.37 — `/analyser` starts « Analyser les retours » by code: no chat-model call, no tool; code's answer says « Retour 1 sur n » and shows the session's first card."
+  question: "/analyser"
+  tools: []
+
+- id: g-cnv-analyser-ask-between
+  layer: objects
+  skill: follow_up
+  follows: g-cnv-analyser-start
+  why: "TC.37 — a question between two cards is René's: he reads the feedback in focus with read tools only, proposes nothing, and the session waits."
+  question: "Que demande ce retour, au juste ?"
+  tools: [get_object]
+
+- id: g-cnv-analyser-oui
+  layer: objects
+  skill: draft
+  follows: g-cnv-analyser-ask-between
+  writes: true  # applies the card on screen
+  why: "TC.37 — inside the skill a typed « oui » decides the card on screen by code, through the session: no model call, no tool, René never applies."
+  question: "oui"
+  tools: []

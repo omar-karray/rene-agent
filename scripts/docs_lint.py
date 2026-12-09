@@ -12,10 +12,18 @@ component, a plugin or the build itself is caught too. Fails on:
                 literal value of any secret-looking key of the repo's `.env` (named, never printed)
   private-ip    addresses in 10/8, 172.16/12, 192.168/16, 100.64/10 (Tailscale / CGNAT)
   private-host  hostnames under .local, .lan, .internal, .home.arpa, .ts.net (Tailscale)
-  email         addresses outside *.test, *.example, example.com/.org/.net. Not applied to third-party
-                JavaScript bundled into dist (Pagefind's UI credits its translators by e-mail); every other
-                rule still runs there, and our pages are HTML, scanned in full
+  email         addresses outside *.test, *.example, example.com/.org/.net
+                Neither private-host nor email applies to third-party JavaScript bundled into dist (Pagefind's
+                UI credits its translators by e-mail; minified Mermaid reads `e.local`-like properties); every
+                other rule still runs there, and our pages are HTML, scanned in full
   private-doc   the brief's file name or "brief Thiga": Thiga's brief is never published
+  diagram       content pages (src/content/**/*.md[x]) only: a diagram drawn as text art in a code
+                block (box-drawing characters, ▶ ▼ ⇄ …), an image diagram (any file under
+                public/diagrams/, an <img> or ![](…) pointing at one), or a Mermaid block that restyles
+                itself (%%{init}%%, classDef, style, linkStyle, a class other than src/step/po/ext) or
+                lacks accTitle/accDescr. Diagrams are Mermaid, in the shared style: docs/site/README.md,
+                section "Diagrams". Built files are not checked (the Mermaid bundle in dist legitimately
+                contains box-drawing characters)
 
 No allow-comment escape hatch on purpose: a page that must describe a rule does so without the literal.
 Exit 0 when clean, 1 when something is found, 2 on usage errors. Matched secrets are always masked.
@@ -94,6 +102,18 @@ PRIVATE_HOST = re.compile(
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![\w-])")
 PRIVATE_DOC = re.compile(r"(?i)\bbreif\b|\bbrief\s+(?:de\s+|du\s+|from\s+)?thiga\b")
 
+# Diagrams (docs/site/README.md, "Diagrams"): Mermaid only, one shared style.
+DIAGRAM_HELP = "see docs/site/README.md, section Diagrams"
+CONTENT_SUFFIXES = frozenset({".md", ".mdx"})
+# Box drawing (U+2500-257F), the triangles used as arrowheads (U+25B2-25C5), ⇄ ⇆ and ⏸: text-art material.
+DIAGRAM_ART = re.compile(r"[─-╿▲-◅⇄⇆⏸]")
+FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})\s*([\w-]*)")
+DIAGRAM_IMAGE = re.compile(r"(?i)<img\b[^>]*\bsrc=[\"'][^\"']*/diagrams/|!\[[^\]]*\]\([^)]*/diagrams/")
+MERMAID_CLASSES = frozenset({"src", "step", "po", "ext"})
+MERMAID_RESTYLE = re.compile(r"^\s*(?:%%\{|classDef\b|style\b|linkStyle\b)")
+MERMAID_CLASS = re.compile(r"^\s*class\s+\S+\s+(\S+?)\s*;?\s*$")
+MERMAID_ACCESSIBILITY = ("accTitle", "accDescr")
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -125,15 +145,20 @@ def email_allowed(domain: str) -> bool:
 
 
 def is_vendor_bundle(path: Path) -> bool:
-    """Third-party JavaScript copied into the build (Pagefind, Starlight's client code)."""
+    """Third-party JavaScript copied into the build (Pagefind, Starlight's client code, Mermaid)."""
     parts = path.parts
     return "dist" in parts and ("pagefind" in parts or ("_astro" in parts and path.suffix in {".js", ".mjs"}))
 
 
 def scan_line(
-    line: str, env_secrets: Mapping[str, str] | None = None, *, check_email: bool = True
+    line: str, env_secrets: Mapping[str, str] | None = None, *, vendor: bool = False
 ) -> Iterator[tuple[str, str]]:
-    """Yield (rule, detail) for every problem on one line of text."""
+    """Yield (rule, detail) for every problem on one line of text.
+
+    `vendor`: third-party minified JavaScript. The e-mail and host rules are skipped there (Pagefind
+    credits its translators by e-mail; minified Mermaid reads properties such as `e.local` or
+    `n.internal`, which look like host names); secrets, private IPs and the brief are still checked.
+    """
     for name, pattern in SECRET_PATTERNS:
         for match in pattern.finditer(line):
             yield "secret", f"{name} ({mask(match.group(0))})"
@@ -143,9 +168,9 @@ def scan_line(
     for match in IPV4.finditer(line):
         if is_private_ip(match.group(0)):
             yield "private-ip", match.group(0)
-    for match in PRIVATE_HOST.finditer(line):
+    for match in PRIVATE_HOST.finditer(line) if not vendor else ():
         yield "private-host", match.group(0)
-    for match in EMAIL.finditer(line) if check_email else ():
+    for match in EMAIL.finditer(line) if not vendor else ():
         if not email_allowed(match.group(1)):
             yield "email", match.group(0)
     for match in PRIVATE_DOC.finditer(line):
@@ -153,27 +178,84 @@ def scan_line(
 
 
 def scan_text(
-    text: str, source: str, env_secrets: Mapping[str, str] | None = None, *, check_email: bool = True
+    text: str, source: str, env_secrets: Mapping[str, str] | None = None, *, vendor: bool = False
 ) -> list[Finding]:
     return [
         Finding(source, number, rule, detail)
         for number, line in enumerate(text.splitlines(), start=1)
-        for rule, detail in scan_line(line, env_secrets, check_email=check_email)
+        for rule, detail in scan_line(line, env_secrets, vendor=vendor)
     ]
 
 
-def iter_text_files(paths: Iterable[Path]) -> Iterator[Path]:
+def is_content_source(path: Path) -> bool:
+    """A page of a site's content collection (src/content/…): the only place the diagram rules apply."""
+    return path.suffix.lower() in CONTENT_SUFFIXES and _has_parts(path, ("src", "content"))
+
+
+def is_diagram_image(path: Path) -> bool:
+    return _has_parts(path, ("public", "diagrams"))
+
+
+def _has_parts(path: Path, run: tuple[str, str]) -> bool:
+    parts = path.parts
+    return any(parts[i : i + 2] == run for i in range(len(parts) - 1))
+
+
+def scan_diagrams(text: str, source: str) -> list[Finding]:
+    """Diagram rules for one content page: Mermaid only, in the shared style, never text art or an image."""
+    findings: list[Finding] = []
+
+    def found(line: int, detail: str) -> None:
+        findings.append(Finding(source, line, "diagram", f"{detail} ({DIAGRAM_HELP})"))
+
+    fence: str | None = None  # the opening marker while inside a code block
+    language = ""
+    opened = 0
+    art_reported = False
+    accessibility: set[str] = set()
+    for number, line in enumerate(text.splitlines(), start=1):
+        marker = FENCE.match(line)
+        if fence is None:
+            if marker:
+                fence, language, opened = marker.group(1), marker.group(2).lower(), number
+                art_reported, accessibility = False, set()
+            elif DIAGRAM_IMAGE.search(line):
+                found(number, "image diagram: draw it as a Mermaid block instead")
+            continue
+        if (
+            marker
+            and marker.group(1)[0] == fence[0]
+            and len(marker.group(1)) >= len(fence)
+            and not marker.group(2)
+        ):
+            for key in MERMAID_ACCESSIBILITY if language == "mermaid" else ():
+                if key not in accessibility:
+                    found(opened, f"Mermaid diagram without {key}")
+            fence = None
+        elif language == "mermaid":
+            accessibility.update(k for k in MERMAID_ACCESSIBILITY if line.lstrip().startswith(f"{k}:"))
+            if MERMAID_RESTYLE.match(line):
+                found(number, "Mermaid diagram restyles itself: the shared style comes from the site config")
+            elif (cls := MERMAID_CLASS.match(line)) and cls.group(1) not in MERMAID_CLASSES:
+                found(number, f"Mermaid class {cls.group(1)!r}: use src, step, po or ext")
+        elif not art_reported and DIAGRAM_ART.search(line):
+            found(number, "text-art diagram in a code block: draw it as a Mermaid block instead")
+            art_reported = True
+    return findings
+
+
+def iter_files(paths: Iterable[Path]) -> Iterator[Path]:
     for path in paths:
         if path.is_file():
             yield path
             continue
         for candidate in sorted(path.rglob("*")):
-            if (
-                candidate.is_file()
-                and candidate.suffix.lower() in TEXT_SUFFIXES
-                and not SKIP_DIRS.intersection(candidate.relative_to(path).parts)
-            ):
+            if candidate.is_file() and not SKIP_DIRS.intersection(candidate.relative_to(path).parts):
                 yield candidate
+
+
+def iter_text_files(paths: Iterable[Path]) -> Iterator[Path]:
+    return (path for path in iter_files(paths) if path.suffix.lower() in TEXT_SUFFIXES)
 
 
 def load_env_secrets(env_file: Path) -> dict[str, str]:
@@ -217,10 +299,18 @@ def main(argv: list[str]) -> int:
     env_secrets = load_env_secrets(ENV_FILE)
     findings: list[Finding] = []
     count = 0
-    for file in iter_text_files(paths):
+    for file in iter_files(paths):
+        if is_diagram_image(file):
+            findings.append(
+                Finding(display(file), 1, "diagram", f"image diagram: draw it in Mermaid ({DIAGRAM_HELP})")
+            )
+        if file.suffix.lower() not in TEXT_SUFFIXES:
+            continue
         count += 1
         text = file.read_text(encoding="utf-8", errors="replace")
-        findings.extend(scan_text(text, display(file), env_secrets, check_email=not is_vendor_bundle(file)))
+        findings.extend(scan_text(text, display(file), env_secrets, vendor=is_vendor_bundle(file)))
+        if is_content_source(file):
+            findings.extend(scan_diagrams(text, display(file)))
     for finding in findings:
         print(finding)
     scanned = ", ".join(display(p) for p in paths)

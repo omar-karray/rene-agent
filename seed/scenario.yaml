@@ -523,3 +523,1029 @@ themes:
     brief: >
       Injected live during the demo (POST /simulate/inject or a Plane Intake ticket). Not in the backlog, not in
       the frozen data: the new theme must appear in front of the jury.
+
+  # ── Wave 2: API and webhooks, iPad app, invitations, imports, Git providers (owner, 2026-12-03) ─────────
+  # `wave: 2`: numbered after every wave-1 slot (FB-0274…), so FB-0001…FB-0273 never move. No window reaches
+  # day 0 (the seed's date anchor reads the last item of day 0) and no theme can spike (at most 2 items in the
+  # last 14 days). Distinctness from wave 1 and from the live-demo theme is argued in docs/DATASET.md §4.
+  - id: webhooks_delivery
+    wave: 2
+    label: Webhooks perdus ou en retard depuis la version 4.11
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-41, ACC-37, ACC-38]
+    prefer_personas: [adrien, elise]
+    channels: { email: 2, intake: 4, inapp: 1 }
+    after_release: "4.11"
+    dates:
+      - { days: [28, 41], n: 3 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.8, -0.3]
+    urgency: { 2: 2, 3: 2 }
+    stake_in_subject: true   # an automated chain that stops is the stake
+    facts:
+      - depuis la version 4.11, des événements de tâche n'arrivent jamais à l'adresse qui reçoit les webhooks
+      - certains webhooks arrivent avec plusieurs heures de retard
+      - un changement de statut fait par l'API publique ne déclenche aucun webhook, alors qu'il en déclenche un quand il est fait à la main dans Cadenza
+      - text: >-
+          l'autorouteur Viacorde (routage de cartes électroniques par IA) passe la tâche au statut suivant par
+          l'API à la fin de chaque routage, et l'étape d'après (revue, commande des prototypes) ne se déclenche pas
+        accounts: [ACC-41]
+      - quand le serveur qui reçoit les webhooks ne répond pas, l'envoi n'est pas retenté, contrairement à ce qu'annonce la documentation
+    facts_per_slot: 2
+    brief: >
+      Since release 4.11 (new webhooks version), customers who automate around Cadenza lose webhook events: some
+      never arrive, some arrive hours late, a status change made through the public API fires none, and a failed
+      delivery is not retried although the documentation says it is. It is a BUG: describe the symptom and what
+      it breaks in their automation. Cuprelle Électronique designs boards with Viacorde, a (fictional) AI PCB
+      autorouting tool: at the end of each routing a script moves the task to the next status through the API,
+      and the webhook that should start the next step (review, ordering prototypes) never comes. Vocabulary:
+      webhook, événement, adresse de réception, endpoint, automatisation, script, statut. Never "doublon" or
+      Slack (slack_duplicates), never push notifications, Android or 4.12 (android_push), never API tokens.
+
+  - id: ipad_photos
+    wave: 2
+    label: Photos bloquées ou perdues à l'envoi depuis l'application iPad
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-42, ACC-13, ACC-17]
+    prefer_personas: [lea, sophie]
+    channels: { email: 1, intake: 3, inapp: 3 }
+    after_release: "4.10"
+    dates:
+      - { days: [29, 56], n: 3 }
+      - { days: [15, 28], n: 2 }
+      - { days: [1, 14], n: 2 }
+    sentiment: [-0.7, -0.2]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    stake_in_subject: true   # a site report cannot be closed without its photos
+    must_mention:
+      - iPad
+    facts:
+      - l'envoi d'une photo prise avec l'iPad reste bloqué sur la barre de progression
+      - quand on joint plusieurs photos d'un coup à une tâche, une partie seulement arrive
+      - text: les photos de chaque constat doivent être jointes à la tâche avant de clôturer le rapport d'inspection
+        accounts: [ACC-42]
+      - si on passe sur une autre application pendant l'envoi, la photo est perdue
+      - la même photo envoyée depuis un iPhone ou un ordinateur passe sans problème
+    facts_per_slot: 2
+    brief: >
+      People who take photos on site with the Cadenza iPad app (bridge and tunnel inspectors, architects on a
+      construction visit, an events team setting up a venue) cannot attach them reliably: the upload hangs,
+      only part of a batch arrives, a photo is lost when they switch app. It is a BUG in a shipped feature.
+      FORBIDDEN here: any word about network or connectivity ("réseau", "connexion", "4G", "wifi", "hors
+      ligne", "zone blanche": the offline mode is the live-demo theme), notifications, Android or 4.12
+      (android_push). Say "l'appli iPad" or "la tablette", "photo", "pièce jointe", "envoi", "constat".
+
+  - id: invite_emails
+    wave: 2
+    label: E-mails d'invitation non reçus ou lien d'invitation expiré
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-28, ACC-33, ACC-24, ACC-42]
+    contacts: [margot.delisle@pellicane-animation.test, kevin.tran@pellicane-animation.test,
+               martine.lebrun@arvelle-numerique.test, florence.blanc@montaigu-formation.test,
+               agnes.vernier@pontavel.test]
+    channels: { email: 3, intake: 2, inapp: 1 }
+    dates:
+      - { days: [29, 56], n: 2 }
+      - { days: [15, 28], n: 2 }
+      - { days: [1, 14], n: 2 }
+    sentiment: [-0.6, -0.1]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    facts:
+      - la personne invitée ne reçoit jamais l'e-mail d'invitation, même après un renvoi depuis l'administration
+      - l'e-mail d'invitation arrive dans les courriers indésirables
+      - le lien de l'e-mail d'invitation affiche « lien expiré » dès le premier clic
+      - text: un nouvel arrivant attend sans pouvoir accéder à son projet le jour où il commence
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Workspace admins invite newcomers (freelancers on an animation production, trainers, agents of member
+      municipalities, subcontracted inspectors) and the invitation fails: the e-mail never arrives, lands in
+      spam, or its link says "expired" on the very first click. It is a BUG (invitations should work); the
+      writer does not know the cause and must not guess one. Never mention SSO, an annuaire or account
+      provisioning (sso_saml), seats or plan limits (admin_billing), nor the daily digest e-mail.
+
+  - id: api_tokens
+    wave: 2
+    label: Jetons d'API à droits limités, avec expiration et rotation
+    kind: feature_request
+    expected_outcome: match:BL-26
+    accounts: [ACC-26, ACC-27, ACC-30, ACC-38, ACC-41]
+    prefer_personas: [marc, adrien]
+    channels: { email: 2, intake: 1, comment: 2, inapp: 1 }
+    comment_targets: [BL-26]
+    dates:
+      - { days: [29, 56], n: 2 }
+      - { days: [15, 28], n: 2 }
+      - { days: [1, 14], n: 2 }
+    sentiment: [-0.4, 0.0]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    facts:
+      - un jeton d'API donne tous les droits de la personne qui l'a créé, impossible de le limiter à la lecture ou à un projet
+      - les jetons n'expirent jamais et on ne peut pas les remplacer sans couper l'intégration
+      - le jeton est rattaché à un membre alors qu'il faudrait un jeton de service rattaché à l'espace de travail
+      - un administrateur ne voit pas la liste des jetons de l'espace de travail et ne peut pas les révoquer
+      - text: la revue de sécurité interne refuse de valider l'intégration tant que les jetons restent sans limite
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Security-minded and engineering customers connect their own tools to Cadenza through the public API and
+      need proper API tokens: limited rights (read-only, one project), an expiry date and rotation without
+      downtime, service tokens owned by the workspace rather than by a person, and an admin view to list and
+      revoke them. A feature request matching BL-26. Never mention SSO, SAML, SCIM or employees leaving
+      (sso_saml), nor an audit log / "qui a fait quoi" (audit_log), nor webhooks or the MCP server.
+
+  - id: mcp_server
+    wave: 2
+    label: "Serveur MCP (bêta) : actions des assistants IA perdues ou abîmées"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-37, ACC-31, ACC-27, ACC-14]
+    prefer_personas: [adrien]
+    channels: { email: 1, intake: 3, inapp: 2 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 3 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-0.6, -0.1]
+    urgency: { 1: 1, 2: 4 }
+    facts:
+      - l'assistant IA confirme avoir mis à jour une tâche par le serveur MCP, mais rien ne change dans Cadenza
+      - les tâches créées par l'assistant via le serveur MCP arrivent avec les accents remplacés par des caractères illisibles
+      - la liste de tâches que le serveur MCP renvoie à l'assistant est tronquée, il ne voit qu'une partie du projet
+      - la connexion au serveur MCP se coupe au bout d'un moment et il faut reconnecter l'assistant
+    facts_per_slot: 1
+    brief: >
+      Since 4.12 customers connect their own AI assistant to Cadenza through the MCP server (beta), so that it
+      reads and updates projects and tasks for them. It misbehaves: updates announced but not applied, accents
+      garbled in created tasks, truncated task lists, a connection that drops. It is a BUG in a shipped beta.
+      The assistant is a third-party tool the customer uses ("notre assistant IA"): never name a real AI
+      product, never address the assistant, never quote a request or instruction given to it (only the
+      injection item of the dataset speaks to an AI). Never mention API tokens (api_tokens) or webhooks.
+
+  - id: jira_import
+    wave: 2
+    label: "Import Jira et Asana : sous-tâches, sprints, pièces jointes et statuts à reprendre"
+    kind: feature_request
+    expected_outcome: match:BL-27
+    accounts: [ACC-43, ACC-03, ACC-09, ACC-06]
+    prefer_personas: [adrien, marc]
+    channels: { email: 2, intake: 1, comment: 2, inapp: 1 }
+    comment_targets: [BL-27]
+    after_release: "4.11"
+    dates:
+      - { days: [28, 41], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.5, 0.0]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    facts:
+      - les sous-tâches importées arrivent comme des tâches indépendantes, détachées de leur tâche parente
+      - les pièces jointes ne sont pas importées et doivent être rapatriées à la main
+      - les statuts d'origine ne sont pas reliés aux colonnes du tableau, tout arrive dans la première colonne
+      - text: les sprints Jira ne sont pas repris, tous les tickets arrivent dans le backlog
+        accounts: [ACC-43, ACC-03]   # the two Jira users; Kinetik Sport and Éditions Pivoine come from Asana
+      - text: des équipes ne peuvent pas basculer sur Cadenza tant que leur historique n'est pas repris correctement
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Teams moving to Cadenza use the Jira and Asana import shipped in 4.11. It brings projects, tasks,
+      assignees, due dates and comments, but not what they need to switch for good: sub-tasks attached to
+      their parent, Jira sprints, attachments, statuses mapped to board columns. Ferronde Logiciels and
+      Médiapôle Lumen come from Jira; Kinetik Sport and Éditions Pivoine from Asana. Every text states the
+      NEED for a complete import (a feature request matching BL-27), not a crash report: never "planté",
+      "erreur", "bug". Never custom fields (custom_fields: Cadenza has none), never Trello (BL-05).
+
+  - id: git_providers
+    wave: 2
+    label: Lier les tâches à Bitbucket, Azure DevOps ou un serveur Git auto-hébergé
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-43, ACC-14, ACC-40]
+    prefer_personas: [adrien]
+    channels: { email: 2, intake: 1, comment: 1, inapp: 1 }
+    comment_targets: [BL-16]
+    dates:
+      - { days: [29, 56], n: 2 }
+      - { days: [15, 28], n: 2 }
+      - { days: [1, 14], n: 1 }
+    sentiment: [-0.3, 0.1]
+    urgency: { 1: 2, 2: 3 }
+    facts:
+      - text: le code de l'équipe est sur Azure DevOps, pas sur GitHub
+        accounts: [ACC-43]
+      - text: le code de l'équipe est sur Bitbucket, pas sur GitHub
+        accounts: [ACC-14]
+      - text: le code du fablab est sur un serveur Gitea auto-hébergé, pas sur GitHub
+        accounts: [ACC-40]
+      - voir depuis la tâche la pull request ou la branche qui la concerne
+      - l'intégration GitHub annoncée ne couvre pas leur hébergeur de code
+    facts_per_slot: 2
+    brief: >
+      Teams whose code is on Bitbucket (a web agency), Azure DevOps (an industrial software publisher) or a
+      self-hosted Gitea server (a fablab) want to link tasks to pull requests and branches, as GitHub will
+      allow (BL-16, in progress). Feature request for a capability Cadenza does not offer; NOT BL-16 itself.
+      Never mention GitLab (gitlab_integration owns it), never firmware versions.
+
+  # ── Wave 3: Spart AI, MCP server, public API, search, exports, Discord, automations and client portal ──────────
+  # (owner, 2026-12-04). `wave: 3`: numbered after wave 2 (FB-0317…), so FB-0001…FB-0316 never move (one RNG per
+  # theme, ids append-only by wave). No window reaches day 0 (seed date anchor). Spike guard: in every theme the
+  # last 14 days hold at most as many items as the 14 before (4.12 themes: at most 1.5x, and fewer than 5), so no
+  # theme spikes, nor any union of sister themes the clustering might merge (docs/DATASET.md §4, wave 3).
+  # Bugs are never written in the wiki: each bug contradicts a documented behaviour (e.g. « une seule exécution
+  # par événement », « jamais de commentaires dans le portail »), so the agent must discover it as a bug.
+
+  # Spart AI: Cadenza's own AI assistant, beta since 4.10, Business and Enterprise only.
+  - id: spart_ai_wrong_answers
+    wave: 3
+    label: "Spart AI : réponses inventées ou fausses sur les projets"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-27, ACC-03, ACC-07, ACC-31, ACC-43, ACC-06]
+    channels: { email: 3, intake: 3, inapp: 2 }
+    after_release: "4.10"
+    dates:
+      - { days: [28, 56], n: 3 }
+      - { days: [14, 27], n: 3 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.8, -0.2]
+    urgency: { 2: 3, 3: 2 }
+    must_mention:
+      - Spart AI
+    facts:
+      - Spart AI affirme qu'une tâche est terminée alors qu'elle est encore en cours
+      - le résumé d'une tâche par Spart AI attribue un commentaire à la mauvaise personne
+      - Spart AI cite une tâche qui n'existe pas dans le projet
+      - quand l'information n'est pas dans le projet, Spart AI invente une réponse au lieu de dire qu'il ne la trouve pas
+      - text: une réponse erronée de Spart AI a été reprise telle quelle dans un point d'avancement envoyé à la direction ou à un client
+        stake: true
+    facts_per_slot: 2
+    brief: >
+      Business and Enterprise customers use Spart AI, the AI assistant built into Cadenza (beta), to summarise
+      tasks and answer questions about a project. Its answers are wrong: a task said done that is not, a comment
+      attributed to the wrong person, a task that does not exist, an invented answer where it should say it does
+      not know. The wiki says Spart AI answers only from the project, cites its tasks and says when it finds
+      nothing: this is a BUG. Name Spart AI. Describe what was asked in indirect speech ("quand on lui demande où en
+      est…"), never quote an instruction to it, never address it. Never slowness (spart_ai_slow) or language
+      (spart_ai_language); never MCP or "notre assistant IA" (that is the customer's own assistant, mcp_server).
+
+  - id: spart_ai_slow
+    wave: 3
+    label: "Spart AI : réponses très lentes ou qui n'aboutissent pas"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-29, ACC-32, ACC-09, ACC-05, ACC-28]
+    channels: { email: 1, intake: 2, inapp: 3 }
+    after_release: "4.10"
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.7, -0.2]
+    urgency: { 1: 1, 2: 4 }
+    must_mention:
+      - Spart AI
+    facts:
+      - Spart AI met plusieurs minutes à répondre sur les gros projets
+      - le panneau Spart AI tourne sans fin puis affiche une erreur, sans réponse
+      - le résumé d'une tâche qui a un long fil de commentaires n'aboutit jamais
+    facts_per_slot: 1
+    brief: >
+      Spart AI (Cadenza's built-in AI assistant, beta) is too slow to use: minutes of waiting on big projects, a
+      spinner that ends in an error, summaries of long threads that never come. A BUG about speed and timeouts,
+      not about the content of the answers (spart_ai_wrong_answers). Never MCP, never "notre assistant IA".
+
+  - id: spart_ai_language
+    wave: 3
+    label: "Spart AI : réponses en anglais ou formats anglais pour des utilisateurs francophones"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-10, ACC-33, ACC-42, ACC-06, ACC-30]
+    channels: { email: 1, intake: 2, inapp: 2 }
+    after_release: "4.10"
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 1 }
+    sentiment: [-0.4, 0.0]
+    urgency: { 1: 3, 2: 2 }
+    must_mention:
+      - Spart AI
+    facts:
+      - Spart AI répond en anglais à une question posée en français
+      - un résumé de Spart AI mélange le français et l'anglais
+      - les échéances suggérées par Spart AI s'affichent au format de date anglais, le mois avant le jour
+    facts_per_slot: 1
+    brief: >
+      Spart AI should answer in the language of the question (wiki): it answers French questions in English,
+      mixes both in summaries, shows suggested due dates in the English format. A minor BUG, mild tone. Never write
+      an actual date. Never wrong facts (spart_ai_wrong_answers) or slowness (spart_ai_slow).
+
+  - id: spart_ai_team_access
+    wave: 3
+    label: "Spart AI : ouvrir la bêta aux espaces de l'offre Team"
+    kind: feature_request
+    expected_outcome: match:BL-31
+    accounts: [ACC-11, ACC-14, ACC-22, ACC-35, ACC-36, ACC-37, ACC-41]
+    prefer_personas: [sophie, adrien]
+    channels: { email: 2, intake: 1, comment: 2, inapp: 1 }
+    comment_targets: [BL-31]
+    after_release: "4.10"
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.4, 0.1]
+    urgency: { 1: 2, 2: 3 }
+    must_mention:
+      - Spart AI
+    facts:
+      - text: Spart AI est réservé aux offres Business et Enterprise alors que l'espace est en offre Team
+        plans: [team]
+      - passer toute l'équipe à l'offre Business seulement pour essayer Spart AI coûterait trop cher
+      - pouvoir résumer les tâches et rédiger les descriptions avec Spart AI dans l'offre Team
+    facts_per_slot: 1
+    brief: >
+      Small teams on the Team plan heard of Spart AI (beta, Business and Enterprise only) and want access without
+      moving the whole workspace to Business. A feature request matching BL-31. It is NOT an admin or billing
+      question (admin_billing): never an invoice, a card, seats or "comment changer d'offre".
+
+  - id: spart_ai_project_scope
+    wave: 3
+    label: "Spart AI : choisir les projets et les membres où l'assistant est actif"
+    kind: feature_request
+    expected_outcome: match:BL-32
+    accounts: [ACC-02, ACC-04, ACC-26, ACC-30, ACC-38]
+    prefer_personas: [noemie, marc]
+    channels: { email: 2, intake: 1, comment: 2 }
+    comment_targets: [BL-32]
+    after_release: "4.10"
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 1 }
+    sentiment: [-0.4, 0.0]
+    urgency: { 2: 3, 3: 1 }
+    must_mention:
+      - Spart AI
+    facts:
+      - Spart AI ne peut être activé ou coupé que pour tout l'espace de travail
+      - couper Spart AI sur les projets sensibles (données personnelles, dossiers clients, contrôles internes)
+      - choisir quels membres ou quelles équipes ont le droit d'utiliser Spart AI
+      - text: le comité des risques refuse d'activer Spart AI tant qu'on ne peut pas l'exclure de certains projets
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Regulated customers (bank, health, fintech, insurtech) would turn Spart AI on, but only if an admin can
+      exclude sensitive projects and choose who uses it; today it is on or off for the whole workspace. A feature
+      request matching BL-32, formal tone. Keep it apart from eu_data_residency (never hosting, EU, HDS,
+      sous-traitants, backups), audit_log (never "qui a fait quoi") and sso_saml (never SSO).
+
+  - id: spart_ai_task_breakdown
+    wave: 3
+    label: "Spart AI : transformer un compte rendu ou une grosse tâche en tâches et sous-tâches"
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-08, ACC-30, ACC-32, ACC-33, ACC-42]
+    channels: { email: 2, intake: 2, inapp: 1 }
+    after_release: "4.10"
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 1 }
+    sentiment: [-0.1, 0.4]
+    urgency: { 1: 3, 2: 2 }
+    must_mention:
+      - Spart AI
+    facts:
+      - Spart AI ne crée pas de tâches, il faut recopier ses propositions à la main
+      - découper un compte rendu de réunion ou un cahier des charges en tâches avec Spart AI
+      - proposer des sous-tâches pour découper une grosse tâche
+    facts_per_slot: 1
+    brief: >
+      Users who like Spart AI want it to go further: turn meeting notes or a specification into tasks, or split a
+      big task into sub-tasks, instead of copying its text by hand. A new feature request, rather positive tone.
+      Never recurring tasks (BL-07) or project templates (BL-15).
+
+  # MCP server (beta since 4.12): new bugs and new tools, distinct from the wave-2 `mcp_server` theme.
+  - id: mcp_update_overwrites
+    wave: 3
+    label: "Serveur MCP : une mise à jour par l'assistant efface la description, les responsables ou les étiquettes"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-27, ACC-37, ACC-43, ACC-30, ACC-41]
+    prefer_personas: [adrien]
+    channels: { email: 2, intake: 3, inapp: 2 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 4 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-0.9, -0.4]
+    urgency: { 2: 2, 3: 2 }
+    must_mention:
+      - serveur MCP
+    facts:
+      - quand l'assistant IA met à jour une tâche par le serveur MCP, la description existante est effacée et remplacée
+      - après une mise à jour par l'assistant, les responsables et les étiquettes qu'il n'a pas mentionnés disparaissent de la tâche
+      - text: des descriptions détaillées ont été perdues sans moyen de les retrouver, et l'équipe a dû couper l'accès de l'assistant
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Teams connect their own AI assistant to Cadenza through the MCP server (beta). When it updates a task, the
+      fields it did not touch are wiped: description replaced, assignees and labels removed. The wiki says an
+      update only changes the fields the assistant provides: a data-loss BUG, serious. Unlike mcp_server, the
+      update IS applied, it destroys data. The assistant is a third-party tool ("notre assistant IA"): never name
+      a real AI product, never address it or quote an instruction to it; never Spart AI, tokens or webhooks.
+
+  - id: mcp_2fa_connection
+    wave: 3
+    label: "Serveur MCP : connexion de l'assistant refusée quand la double authentification est obligatoire"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-26, ACC-38, ACC-33, ACC-02]
+    prefer_personas: [adrien, marc]
+    channels: { email: 1, intake: 3, inapp: 1 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 3 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.6, -0.2]
+    urgency: { 1: 1, 2: 4 }
+    must_mention:
+      - serveur MCP
+    facts:
+      - depuis que la double authentification est obligatoire dans l'espace, la connexion de l'assistant IA au serveur MCP échoue
+      - le code de double authentification n'est jamais demandé pendant la connexion, qui se termine par un refus
+      - dans un espace de test sans double authentification obligatoire, la même connexion fonctionne
+    facts_per_slot: 1
+    brief: >
+      Security-minded workspaces made two-factor authentication mandatory; since then nobody can connect their
+      AI assistant to the MCP server: the 2FA code is never asked and the connection is refused. The wiki says the
+      connection works with mandatory 2FA: a BUG. Not a connection that drops after a while (mcp_server). Never
+      SSO, SAML, annuaire, API tokens; never address the assistant.
+
+  - id: mcp_read_tools
+    wave: 3
+    label: "Serveur MCP : laisser l'assistant lire les sprints, le backlog et l'avancement des projets"
+    kind: feature_request
+    expected_outcome: match:BL-33
+    accounts: [ACC-37, ACC-29, ACC-31, ACC-43, ACC-32, ACC-34]
+    prefer_personas: [adrien, elise]
+    channels: { email: 2, intake: 2, comment: 2, inapp: 1 }
+    comment_targets: [BL-33]
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 4 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-0.3, 0.2]
+    urgency: { 1: 2, 2: 3 }
+    must_mention:
+      - serveur MCP
+    facts:
+      - l'assistant IA ne peut pas lire le contenu ni l'état du sprint en cours par le serveur MCP
+      - demander à l'assistant ce qu'il reste dans le backlog priorisé
+      - lire l'avancement d'un projet tel qu'il apparaît dans les tableaux de bord
+      - la vélocité des derniers sprints n'est pas accessible à l'assistant
+    facts_per_slot: 1
+    brief: >
+      Engineering and programme managers use their AI assistant through the MCP server, which only offers
+      projects and tasks. They want read tools for the current sprint, the prioritised backlog, project progress
+      and velocity. A feature request matching BL-33. Never a bug report, never Spart AI, never address the
+      assistant.
+
+  - id: mcp_action_tools
+    wave: 3
+    label: "Serveur MCP : permettre à l'assistant de commenter et de lancer une recherche"
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-14, ACC-30, ACC-38, ACC-41, ACC-27]
+    prefer_personas: [adrien]
+    channels: { email: 2, intake: 2, comment: 1, inapp: 1 }
+    comment_targets: [BL-33]
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 3 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-0.3, 0.2]
+    urgency: { 1: 2, 2: 3 }
+    must_mention:
+      - serveur MCP
+    facts:
+      - l'assistant IA ne peut pas publier de commentaire sur une tâche par le serveur MCP
+      - lancer une recherche plein texte dans tout l'espace de travail depuis l'assistant
+      - mentionner un collègue dans un commentaire rédigé par l'assistant
+    facts_per_slot: 1
+    brief: >
+      Teams want their AI assistant to act more in Cadenza through the MCP server: post a comment on a task
+      (mentioning a colleague) and run a full-text search across the workspace. A new feature request, NOT BL-33
+      (read tools for sprints, backlog, progress), even when the comment sits under BL-33: a fair but non-trivial
+      matching case. Never address the assistant, never Spart AI.
+
+  # Public API v2 (4.11): lists, daily quota per plan, the "option API étendue" billing.
+  - id: api_list_filters
+    wave: 3
+    label: "API : filtrer, trier et choisir les champs des listes de tâches"
+    kind: feature_request
+    expected_outcome: match:BL-34
+    accounts: [ACC-37, ACC-38, ACC-41, ACC-43, ACC-09, ACC-30, ACC-27]
+    prefer_personas: [adrien]
+    channels: { email: 2, intake: 3, comment: 2, inapp: 1 }
+    comment_targets: [BL-34]
+    after_release: "4.11"
+    dates:
+      - { days: [28, 41], n: 3 }
+      - { days: [14, 27], n: 3 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.4, 0.1]
+    urgency: { 1: 2, 2: 3 }
+    facts:
+      - filtrer la liste des tâches de l'API par statut, responsable ou date de mise à jour
+      - ne récupérer par l'API que les tâches modifiées depuis la dernière synchronisation
+      - choisir les champs renvoyés par l'API pour alléger les réponses
+      - trier les tâches renvoyées par l'API par échéance ou par date de mise à jour
+      - chaque synchronisation relit toutes les tâches du projet et consomme une bonne part du quota journalier de l'API
+    facts_per_slot: 1
+    brief: >
+      Developers who sync Cadenza with their own tools through the public API want query options on lists:
+      filters (status, assignee, updated since), sort, field selection. Today each sync rereads every task. A
+      feature request matching BL-34. Never webhooks (webhooks_delivery), never API tokens (api_tokens), never a
+      bug, never a request to raise the quota itself (api_quota_raise).
+
+  - id: api_quota_raise
+    wave: 3
+    label: "API : relever le quota journalier de requêtes de l'offre Business"
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-09, ACC-30, ACC-43, ACC-05, ACC-38, ACC-32]
+    prefer_personas: [adrien, elise]
+    channels: { email: 3, intake: 3, inapp: 2 }
+    after_release: "4.11"
+    dates:
+      - { days: [28, 41], n: 3 }
+      - { days: [14, 27], n: 3 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.5, 0.0]
+    urgency: { 2: 3, 3: 1 }
+    facts:
+      - text: le quota de 50 000 requêtes par jour de l'offre Business est atteint avant la fin de la journée
+        plans: [business]
+      - la synchronisation de nuit avec un autre logiciel de l'entreprise s'arrête en cours de route, quota de l'API atteint
+      - un quota séparé par intégration, pour qu'un script trop gourmand ne bloque pas les autres
+      - l'option API étendue fait payer le dépassement, alors qu'il faudrait un quota journalier plus élevé dans l'offre
+      - text: des données manquent le lendemain matin dans les outils de pilotage, et la direction s'en aperçoit
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Business customers whose integrations hit the daily API quota (50 000 requests a day on Business, wiki)
+      want a higher quota in their plan, or a quota per integration, rather than paying overage with the
+      "option API étendue". A new feature request about the rate limit. Not a billing error (api_overage_billing),
+      not list filters (api_list_filters), never API tokens or webhooks. The only figure allowed is the canon
+      quota of the fact.
+
+  - id: api_overage_billing
+    wave: 3
+    label: "Option API étendue : dépassement facturé à tort"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-09, ACC-38, ACC-41, ACC-26, ACC-05]
+    channels: { email: 4, intake: 2, inapp: 1 }
+    after_release: "4.11"
+    dates:
+      - { days: [28, 41], n: 3 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.8, -0.3]
+    urgency: { 2: 3, 3: 2 }
+    facts:
+      - la facture porte une ligne « Dépassement API » pour des jours où le compteur de consommation était sous le quota
+      - les requêtes refusées ou en erreur sont comptées dans le dépassement facturé
+      - le détail par jour du dépassement sur la facture ne correspond pas au compteur de l'administration
+      - la ligne « Option API étendue » apparaît deux fois sur la même facture
+      - text: le service comptable bloque le paiement de la facture tant qu'elle n'est pas corrigée
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Customers who subscribed the "option API étendue" are billed overage they do not owe: overage on days under
+      quota, refused or failed requests counted, a daily detail that does not match the admin counter, the option
+      billed twice. The wiki defines exactly what is billed: a BILLING BUG, it is not a how-to or admin question
+      (admin_billing: never "où trouver la facture", card, seats, billing address). No amounts, no dates: describe
+      the anomaly, not figures.
+
+  - id: api_pagination
+    wave: 3
+    label: "API : la pagination des listes renvoie des tâches en double et en oublie d'autres"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-09, ACC-27, ACC-43, ACC-37, ACC-32, ACC-05]
+    prefer_personas: [adrien, elise]
+    channels: { email: 2, intake: 4, inapp: 1 }
+    after_release: "4.11"
+    dates:
+      - { days: [28, 41], n: 3 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.7, -0.3]
+    urgency: { 2: 3, 3: 2 }
+    facts:
+      - en suivant le curseur de pagination de l'API, certaines tâches reviennent sur deux pages et d'autres n'apparaissent jamais
+      - le problème se produit quand des tâches sont modifiées pendant la lecture de la liste par l'API
+      - des tâches manquent dans l'outil qui se synchronise avec Cadenza par l'API
+      - text: le reporting mensuel de l'équipe repose sur cette synchronisation par l'API
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Integrations that read task lists through the API (paginated by cursor) get duplicates and miss tasks,
+      notably when tasks change during the read. A BUG in the API. Never webhooks or events (webhooks_delivery),
+      never quotas or billing, never API tokens, never a feature request for filters.
+
+  # Full-text search.
+  - id: search_index_stale
+    wave: 3
+    label: "Recherche : nouvelles tâches introuvables pendant des heures, anciens titres, tâches supprimées"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-03, ACC-07, ACC-10, ACC-18, ACC-24]
+    channels: { email: 2, intake: 2, inapp: 1 }
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 1 }
+    sentiment: [-0.7, -0.2]
+    urgency: { 2: 2, 3: 2 }
+    facts:
+      - une tâche créée n'apparaît dans la recherche qu'au bout de plusieurs heures
+      - après avoir renommé une tâche, la recherche ne la trouve plus que sous son ancien titre
+      - des tâches supprimées apparaissent encore dans les résultats de recherche
+      - text: l'équipe n'a pas retrouvé à temps la demande urgente d'un client ou d'un partenaire
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      The search index lags: new tasks not found for hours, renamed tasks only found by their old title, deleted
+      tasks still listed. The wiki promises an index up to date within the minute: a BUG. Never accents
+      (search_accents), never filters or attachments (feature requests), never the author filter.
+
+  - id: search_accents
+    wave: 3
+    label: "Recherche : accents, apostrophes et majuscules mal gérés"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-12, ACC-15, ACC-20, ACC-36, ACC-22]
+    channels: { email: 1, intake: 2, inapp: 2 }
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 1 }
+    sentiment: [-0.4, 0.0]
+    urgency: { 1: 3, 2: 2 }
+    facts:
+      - chercher un mot sans accent ne trouve pas les tâches où il est écrit avec son accent
+      - un mot précédé d'une apostrophe, comme « l'affiche » ou « d'équipe », n'est pas trouvé
+      - les résultats changent selon qu'on tape une majuscule ou non
+    facts_per_slot: 1
+    brief: >
+      French text and the search do not get along: a word typed without its accent is not found, words after an
+      apostrophe are missed, capitals change the results. The wiki says search ignores accents and capitals: a
+      minor BUG, mild tone, a concrete word as example. Never indexing delays (search_index_stale), never filters.
+
+  - id: search_filters
+    wave: 3
+    label: "Recherche : filtrer par auteur, projet ou statut et enregistrer une recherche"
+    kind: feature_request
+    expected_outcome: match:BL-22
+    accounts: [ACC-07, ACC-28, ACC-31, ACC-10, ACC-17]
+    channels: { email: 1, intake: 2, comment: 2 }
+    comment_targets: [BL-22]
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 1 }
+    sentiment: [-0.3, 0.2]
+    urgency: { 1: 2, 2: 3 }
+    facts:
+      - filtrer les résultats de recherche par auteur
+      - restreindre la recherche à un projet ou à un statut
+      - enregistrer une recherche fréquente pour la relancer en un clic
+    facts_per_slot: 1
+    brief: >
+      Users drown in search results and want to narrow them: by author (BL-22), by project or status, and to save
+      a frequent search. A feature request matching BL-22 (the search filters item). Never a bug, never accents,
+      never attachments, never custom fields.
+
+  - id: search_attachments
+    wave: 3
+    label: "Recherche : retrouver une pièce jointe par son nom ou son contenu"
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-13, ACC-18, ACC-42, ACC-06, ACC-08]
+    channels: { email: 2, intake: 2, inapp: 1 }
+    dates:
+      - { days: [28, 56], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 1 }
+    sentiment: [-0.3, 0.1]
+    urgency: { 1: 2, 2: 3 }
+    facts:
+      - retrouver un document joint à une tâche en cherchant un mot de son contenu
+      - retrouver une pièce jointe par son nom de fichier
+      - aujourd'hui on recopie les mots-clés du document dans la description de la tâche
+    facts_per_slot: 1
+    brief: >
+      Architects, accountants, inspectors and publishers attach documents (plans, statements, reports, proofs) and
+      cannot find them through search, whose index skips attachments. A new feature request. Never photos uploads
+      from the iPad (ipad_photos), never Google Drive as such, never filters (search_filters).
+
+  # Exports shipped in 4.12: a task to PDF, a project to Markdown. NOT the Gantt (gantt_pdf keeps that need).
+  - id: export_markdown_broken
+    wave: 3
+    label: "Export Markdown d'un projet : mise en forme cassée, liens morts, fichier vide"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-37, ACC-34, ACC-40, ACC-31, ACC-14]
+    prefer_personas: [adrien]
+    channels: { email: 1, intake: 3, inapp: 1 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 3 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.7, -0.1]
+    urgency: { 1: 1, 2: 2, 3: 3 }
+    facts:
+      - dans l'export Markdown, les cases à cocher et les tableaux des descriptions arrivent cassés
+      - dans l'export Markdown, les liens vers d'autres tâches pointent vers des adresses qui ne fonctionnent pas
+      - l'export Markdown d'un gros projet produit un fichier vide
+      - text: la documentation publiée à partir de l'export Markdown est fausse ou incomplète
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Teams export a project to Markdown (4.12) to feed their documentation or code repository; the file comes
+      out broken (checklists, tables), with dead links between tasks, or empty for a big project. The wiki says
+      lists, checkboxes, tables and links are kept: a BUG. Never PDF, never the Gantt, never CSV, never missing
+      comments (a documented limit, not a bug).
+
+  - id: export_task_pdf_layout
+    wave: 3
+    label: "Export PDF d'une tâche : description coupée, images absentes, commentaires dans le désordre"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-19, ACC-42, ACC-08, ACC-30, ACC-06]
+    channels: { email: 2, intake: 2, inapp: 1 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 3 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.5, -0.1]
+    urgency: { 1: 2, 2: 3 }
+    facts:
+      - dans le PDF d'une tâche, une longue description est coupée en bas de page
+      - les images collées dans la description d'une tâche n'apparaissent pas dans son PDF
+      - dans le PDF d'une tâche, les commentaires ne sont pas dans l'ordre chronologique
+    facts_per_slot: 1
+    brief: >
+      The "Exporter en PDF" of ONE task (4.12) gives a sloppy document: long description cut at the page bottom,
+      pasted images missing, comments out of order. A minor BUG in a shipped export. It is NOT the Gantt and NOT a
+      planning (gantt_pdf): never Gantt, planning, frise, jalons, PNG; always "la fiche de la tâche", "le PDF de
+      la tâche".
+
+  - id: export_project_pdf
+    wave: 3
+    label: "Exporter un projet entier, tâches et commentaires, en un seul document PDF"
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-08, ACC-32, ACC-42, ACC-43, ACC-19]
+    prefer_personas: [elise]
+    channels: { email: 3, intake: 2 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 3 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.4, 0.0]
+    urgency: { 1: 1, 2: 3, 3: 1 }
+    facts:
+      - exporter un projet entier, toutes ses tâches avec leur description et leurs commentaires, en un seul document PDF
+      - aujourd'hui il faut exporter les tâches une à une en PDF puis assembler les fichiers
+      - l'export Markdown ne convient pas, il ne contient pas les commentaires
+      - text: un dossier de fin de projet complet doit être archivé et remis à la réception d'un ouvrage ou d'une installation
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Construction, inspection, robotics and industrial software teams must hand over or archive a complete
+      project file at the end of a job: every task with its description and comments in one PDF. A new feature
+      request. It is NOT the Gantt export (gantt_pdf): never Gantt, planning, frise, calendrier, jalons, PNG,
+      point d'avancement; the need is an archive of the tasks' content, not a schedule. Never an audit log.
+
+  # Discord integration (4.11): buggier than Slack, distinct from slack_duplicates.
+  - id: discord_silent
+    wave: 3
+    label: "Discord : les notifications cessent d'arriver dans les salons"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-34, ACC-31, ACC-28, ACC-35, ACC-40, ACC-39]
+    channels: { email: 2, intake: 3, inapp: 2 }
+    after_release: "4.11"
+    dates:
+      - { days: [28, 40], n: 3 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.8, -0.3]
+    urgency: { 2: 1, 3: 6 }
+    must_mention:
+      - Discord
+    facts:
+      - les notifications cessent d'arriver dans le salon Discord au bout de quelques jours, sans message d'erreur
+      - il faut déconnecter puis reconnecter l'intégration Discord pour que les notifications reviennent
+      - seuls les messages d'un des projets reliés arrivent sur Discord, les autres salons restent muets
+      - text: l'équipe ou la communauté rate des changements importants parce que rien n'arrive dans Discord
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Teams that follow their projects in Discord channels (a synth maker and its beta testers, an edtech, an
+      animation studio, a motion studio, a fablab, a drone maker) stop receiving notifications: silence after a
+      few days, a reconnection needed, only one project's channel working. A BUG. It is NOT slack_duplicates:
+      never Slack, never duplicates or "deux fois", never push notifications on phones (android_push).
+
+  - id: discord_rendering
+    wave: 3
+    label: "Discord : mentions illisibles, liens vers les tâches cassés, titres coupés"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-16, ACC-24, ACC-25, ACC-34, ACC-39]
+    channels: { email: 1, intake: 2, inapp: 3 }
+    after_release: "4.11"
+    dates:
+      - { days: [28, 40], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.4, 0.0]
+    urgency: { 1: 3, 2: 2 }
+    must_mention:
+      - Discord
+    facts:
+      - dans Discord, les mentions apparaissent sous forme de code illisible au lieu du nom de la personne
+      - le lien vers la tâche dans le message Discord ouvre une page introuvable
+      - dans les messages Discord, les titres de tâche longs sont coupés au milieu d'un mot
+    facts_per_slot: 1
+    brief: >
+      Discord messages from Cadenza arrive but are badly rendered: mentions shown as an unreadable code, a task
+      link that leads to a "page introuvable", long titles cut mid-word. A minor BUG, mild tone. Never Slack,
+      never duplicates, never messages that stop arriving (discord_silent).
+
+  - id: discord_threads
+    wave: 3
+    label: "Discord : un fil par tâche et le choix des événements envoyés par salon"
+    kind: feature_request
+    expected_outcome: match:BL-35
+    accounts: [ACC-31, ACC-34, ACC-35, ACC-28, ACC-40]
+    channels: { email: 1, intake: 1, comment: 3, inapp: 1 }
+    comment_targets: [BL-35]
+    after_release: "4.11"
+    dates:
+      - { days: [28, 40], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.3, 0.2]
+    urgency: { 1: 3, 2: 2 }
+    must_mention:
+      - Discord
+    facts:
+      - regrouper les messages d'une même tâche dans un fil Discord
+      - choisir les événements envoyés dans chaque salon Discord (statut, commentaire, mention)
+      - le salon Discord reçoit tous les événements du projet et devient difficile à suivre
+    facts_per_slot: 1
+    brief: >
+      Discord users want a thread per task and a choice of which events go to which channel, because one channel
+      gets every event of the project. A feature request matching BL-35. NOT slack_duplicates: never Slack,
+      never "doublon", "deux fois" or "le même message"; the channel is busy, not duplicated.
+
+  - id: discord_create_task
+    wave: 3
+    label: "Discord : créer ou mettre à jour une tâche sans quitter Discord"
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-24, ACC-40, ACC-16, ACC-39, ACC-25]
+    channels: { email: 1, intake: 2, comment: 1, inapp: 2 }
+    comment_targets: [BL-35]
+    after_release: "4.11"
+    dates:
+      - { days: [28, 40], n: 2 }
+      - { days: [14, 27], n: 2 }
+      - { days: [1, 13], n: 2 }
+    sentiment: [-0.2, 0.3]
+    urgency: { 1: 4, 2: 1 }
+    must_mention:
+      - Discord
+    facts:
+      - créer une tâche Cadenza directement depuis un message Discord
+      - les demandes arrivent sur Discord et sont recopiées à la main dans Cadenza
+      - changer le statut d'une tâche sans quitter Discord
+    facts_per_slot: 1
+    brief: >
+      Communities and small teams receive requests on Discord (learners, fablab members, makers) and want to turn
+      a message into a Cadenza task, or update a task, without leaving Discord. A new feature request, NOT BL-35
+      (threads and event choice), even under BL-35. Never Slack.
+
+  # Automations and client portal: open beta in 4.12, available to all in 4.13 (14 days ago).
+  - id: automation_double_run
+    wave: 3
+    label: "Automatisations : actions exécutées deux fois ou en boucle, e-mails répétés au client"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-07, ACC-03, ACC-28, ACC-33]
+    channels: { email: 2, intake: 2, inapp: 1 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 2 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-0.9, -0.4]
+    urgency: { 2: 2, 3: 2 }
+    facts:
+      - une automatisation qui envoie un e-mail au client quand une tâche passe en Terminé l'envoie deux fois
+      - deux automatisations se déclenchent l'une l'autre et la tâche fait des allers-retours entre deux colonnes
+      - le client a reçu une série d'e-mails identiques envoyés par une automatisation
+      - text: le client s'est plaint, et l'équipe a dû mettre en pause toutes les automatisations du projet
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Business and Enterprise teams use automations ("quand une tâche passe en Terminé, alors envoyer un e-mail au
+      client"). They run twice, or two rules trigger each other in a loop, and the client gets repeated e-mails.
+      The wiki says an automation runs once per event and never triggers another: a BUG, serious for client
+      relations. Never Slack (slack_duplicates), webhooks, invitation e-mails or the daily digest; never a version
+      number.
+
+  - id: automation_due_date_triggers
+    wave: 3
+    label: "Automatisations : déclencheurs sur les échéances et règles communes à tous les projets"
+    kind: feature_request
+    expected_outcome: new_feature
+    accounts: [ACC-05, ACC-10, ACC-30, ACC-42, ACC-09]
+    channels: { email: 2, intake: 2, inapp: 1 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 2 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-0.2, 0.3]
+    urgency: { 1: 3, 2: 2 }
+    facts:
+      - déclencher une automatisation quand une échéance approche ou est dépassée
+      - créer une automatisation une seule fois pour tous les projets de l'espace de travail
+      - aujourd'hui la même automatisation est recréée à la main dans chaque projet
+    facts_per_slot: 1
+    brief: >
+      Teams who adopted automations want more: a trigger on due dates (approaching or overdue) and rules shared by
+      every project of the workspace. A new feature request (documented limits, no backlog item). NOT recurring
+      tasks (recurring_tasks, BL-07): never "tâche qui revient chaque semaine", never a schedule that creates
+      tasks.
+
+  - id: portal_private_leak
+    wave: 3
+    label: "Portail client : tâches non partagées et commentaires internes visibles par le client"
+    kind: bug
+    expected_outcome: bug_triage
+    accounts: [ACC-07, ACC-03, ACC-14, ACC-33]
+    channels: { email: 2, intake: 2, inapp: 1 }
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 2 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-1.0, -0.5]
+    urgency: { 2: 1, 3: 3 }
+    facts:
+      - le portail client affiche des tâches qui n'ont pas été cochées « Visible dans le portail »
+      - les commentaires internes d'une tâche sont visibles par le client dans le portail
+      - text: le client a lu des échanges internes qui ne lui étaient pas destinés, sur les marges ou sur le client lui-même
+        stake: true
+      - text: le portail est coupé sur tous les projets en attendant une correction
+        stake: true
+    facts_per_slot: 1
+    brief: >
+      Agencies, consultants, a media group and a public operator opened the client portal; the client sees tasks
+      that were never ticked "Visible dans le portail" and internal comments. The wiki says comments and unticked
+      tasks are never shown: a serious confidentiality BUG, angry and urgent. Never the Gantt, never exports,
+      never a feature request.
+
+  - id: portal_client_feedback
+    wave: 3
+    label: "Portail client : laisser le client valider les livrables et commenter"
+    kind: feature_request
+    expected_outcome: match:BL-30
+    accounts: [ACC-11, ACC-15, ACC-07, ACC-18, ACC-36]
+    prefer_personas: [sophie]
+    channels: { email: 1, intake: 1, comment: 2, inapp: 1 }
+    comment_targets: [BL-30]
+    after_release: "4.12"
+    dates:
+      - { days: [14, 20], n: 2 }
+      - { days: [1, 13], n: 3 }
+    sentiment: [-0.1, 0.4]
+    urgency: { 1: 2, 2: 3 }
+    facts:
+      - le client doit pouvoir valider un livrable directement dans le portail
+      - laisser le client commenter une tâche visible dans le portail
+      - aujourd'hui les validations du client arrivent par e-mail et se perdent
+    facts_per_slot: 1
+    brief: >
+      Teams that like the new client portal want the client to approve a deliverable or comment from it, instead
+      of e-mails that get lost. A feature request matching BL-30, rather positive. It is NOT gantt_pdf: never the
+      Gantt, a PDF, an export, a planning to send or a frise; the portal is a web page the client opens.

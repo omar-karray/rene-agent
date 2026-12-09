@@ -1,53 +1,167 @@
-"""PO Copilot API entry point.
+"""René API entry point.
 
-Routers per concern (health, LLM, storage, system, console + graphs & runs, webhooks, ingest, analysis,
-stories),
-plus an SSE probe that proves streaming passes through Traefik unbuffered (T0.2).
+Routers per concern (health, LLM, storage, system, console + graphs & runs + seed + reset + checks + run
+comparison + generator, webhooks, ingest, analysis, prioritize, stories, catalog, requests and their evidence,
+triage, feedback, insights, assistant, activity), plus an SSE probe that proves streaming passes
+through Traefik unbuffered (T0.2).
 """
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import FastAPI, Query
+from fastapi import Depends, FastAPI, Query
 from fastapi.responses import StreamingResponse
 
 from app import __version__
-from app.analysis_routes import router as analysis_router
-from app.console import router as console_router
-from app.console_graphs import router as console_graphs_router
-from app.db.session import dispose_engine
-from app.health import router as health_router
-from app.ingest_routes import router as ingest_router
-from app.llm_routes import router as llm_router
-from app.storage_routes import router as storage_router
-from app.stories_routes import close_stories_runtime
-from app.stories_routes import router as stories_router
-from app.system import router as system_router
-from app.webhooks import router as webhooks_router
+from app.activity.routes import router as activity_router
+from app.activity.scope import current_user
+from app.analysis.guided.routes import router as guided_router
+from app.analysis.routes import router as analysis_router
+from app.assistant.routes import router as assistant_router
+from app.backlog.routes import router as backlog_router
+from app.backlog.webhooks import router as webhooks_router
+from app.bench.routes import router as bench_router
+from app.bench.set_routes import router as bench_sets_router
+from app.changes.routes import router as changes_router
+from app.console.checks import router as console_checks_router
+from app.console.graphs import router as console_graphs_router
+from app.console.knowledge import router as console_knowledge_router
+from app.console.knowledge import start_refresh
+from app.console.models import router as console_models_router
+from app.console.outcomes import router as console_outcomes_router
+from app.console.prompts import router as console_prompts_router
+from app.console.providers import router as console_providers_router
+from app.console.reset import router as console_reset_router
+from app.console.seed import router as console_seed_router
+from app.core import brand
+from app.core.settings import Settings, get_settings
+from app.db import runs
+from app.db.checkpointer import close_shared_checkpointer
+from app.db.session import dispose_engine, get_sessionmaker
+from app.evalruns.routes import router as evalruns_router
+from app.ingest.routes import router as ingest_router
+from app.platform.health import router as health_router
+from app.platform.llm import router as llm_router
+from app.platform.storage import router as storage_router
+from app.platform.system import router as system_router
+from app.prioritization.routes import router as prioritize_router
+from app.prioritization.strategy import router as strategy_router
+from app.questiongen.routes import router as questiongen_router
+from app.retrieval.routes import router as knowledge_router
+from app.screens.catalog import router as catalog_router
+from app.screens.evidence import router as evidence_router
+from app.screens.feed import router as feed_router
+from app.screens.feedback import router as feedback_router
+from app.screens.home import router as home_router
+from app.screens.insights import router as insights_router
+from app.screens.picker import router as picker_router
+from app.screens.requests import router as request_router
+from app.screens.triage import router as triage_router
+from app.seedgen.routes import router as seedgen_router
+from app.simulator.routes import router as simulate_router
+from app.stories.routes import router as stories_router
+
+logger = logging.getLogger(__name__)
+
+
+def log_app_info() -> None:
+    """The `app.*` loggers at INFO, beside uvicorn's own lines and in their format. Uvicorn configures only
+    its loggers; without this, Python's fallback shows warnings only, and an info line such as the knowledge
+    index's start-up refresh (« refreshing as run #N ») never reaches `docker compose logs`."""
+    logger = logging.getLogger("app")
+    if logger.handlers:  # the module imported twice (tests, reload): one handler only
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False  # not printed a second time by a root handler
+
+
+async def close_dead_runs_quietly() -> None:
+    """The runs a stopped process left open (the API restarted mid-run), closed as interrupted, so the
+    console never shows them running (ADR-056). Never raises: a database out of reach must not stop
+    the API."""
+    try:
+        closed = await runs.close_dead_runs(get_sessionmaker())
+    except Exception as e:  # the next `open_runs` closes them anyway
+        logger.warning("runs: start-up check skipped (%s: %s)", type(e).__name__, e)
+        return
+    if closed:
+        logger.info("runs: closed as interrupted, their process is gone: %s", ", ".join(closed))
+
+
+def start_closing_dead_runs(settings: Settings) -> asyncio.Task[None] | None:
+    """At API start-up, when `CLOSE_DEAD_RUNS_ON_START` is on: in the background, start-up does not wait."""
+    return asyncio.create_task(close_dead_runs_quietly()) if settings.close_dead_runs_on_start else None
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    log_app_info()
+    sweep = start_closing_dead_runs(get_settings())
+    # The knowledge index brought in step with its sources, in the background: start-up does not wait for it,
+    # and with nothing changed it does nothing (ADR-052, `console.knowledge.start_refresh`).
+    refresh = start_refresh(get_settings())
     yield
-    await close_stories_runtime()  # the stories checkpointer's pool, if a story request opened it
+    if sweep is not None and not sweep.done():
+        sweep.cancel()
+    if refresh is not None and not refresh.done():
+        refresh.cancel()  # still reading the state; a rebuild it started belongs to its runner
+    await close_shared_checkpointer()  # the graphs' checkpointer pool, if a request opened it
     await dispose_engine()  # the engine is built on first use (app/db/session.py); close its pool
 
 
-app = FastAPI(title="PO Copilot API", version=__version__, lifespan=lifespan)
+# Every request names its person (`Remote-User` from the production gate, `local` without one): the activity
+# feed records who did what (ADR-064, `app/activity/scope.py`).
+app = FastAPI(
+    title=f"{brand.NAME} API", version=__version__, lifespan=lifespan, dependencies=[Depends(current_user)]
+)
 app.include_router(health_router)
+app.include_router(activity_router)  # who did what (console), run ends for the chat's notices (ADR-064)
 app.include_router(webhooks_router)
 app.include_router(llm_router)
 app.include_router(storage_router)
 app.include_router(system_router)
 app.include_router(analysis_router)
-app.include_router(console_router)
+app.include_router(guided_router)  # « Analyser avec René »: the guided analysis, the Flux panel's (P7)
 app.include_router(console_graphs_router)
+app.include_router(console_models_router)  # one model per graph (ADR-062)
+app.include_router(console_providers_router)  # each provider's .env keys, read-only, and a test (ADR-078)
+app.include_router(console_prompts_router)
+app.include_router(console_seed_router)
+app.include_router(console_reset_router)
+app.include_router(console_checks_router)
+app.include_router(console_knowledge_router)
+app.include_router(console_outcomes_router)
+app.include_router(seedgen_router)  # the feedback generator: a dev tool, outside René (TC.7)
+app.include_router(questiongen_router)  # René's question sets: questions to evaluate the chat
+app.include_router(bench_router)  # the question workbench: a set asked to René on two models, judged (TC.15)
+app.include_router(evalruns_router)  # the step evals: launched, recorded, compared (TC.32, ADR-095)
+app.include_router(bench_sets_router)  # the bench's sets: lead sources resolved on the state, copies (TC.32)
 app.include_router(ingest_router)
+app.include_router(simulate_router)
+app.include_router(prioritize_router)  # v2 (TV.1 V3): the plan, the what-if, runs, « Expliquer »
 app.include_router(stories_router)
+app.include_router(catalog_router)
+app.include_router(request_router)
+app.include_router(changes_router)  # the PO renames, decides René's proposals, undoes (ADR-063)
+app.include_router(evidence_router)
+app.include_router(triage_router)
+app.include_router(feedback_router)
+app.include_router(insights_router)
+app.include_router(assistant_router)
+app.include_router(picker_router)  # René's `@` picker: objects named by key or words, found by code
+app.include_router(home_router)
+app.include_router(strategy_router)
+app.include_router(feed_router)
+app.include_router(backlog_router)
+app.include_router(knowledge_router)  # a section of the wiki or the docs, for René's chips
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}

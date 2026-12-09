@@ -1,0 +1,360 @@
+{
+ "meta": {
+  "embeddings": "text-embedding-embeddinggemma-300m",
+  "date": "2026-12-07T11:51:21+00:00",
+  "revision": "13c14d7+dirty",
+  "ground_k": 4,
+  "ground_floor": 0.3
+ },
+ "summary": {
+  "pairs": 20,
+  "documented": 17,
+  "recall_at": {
+   "1": 0.765,
+   "2": 0.824,
+   "3": 1.0,
+   "4": 1.0,
+   "5": 1.0,
+   "6": 1.0,
+   "8": 1.0
+  },
+  "mrr": 0.853,
+  "floor": {
+   "floor": 0.52,
+   "documented_best": [
+    0.525,
+    0.839
+   ],
+   "undocumented_best": [
+    0.612,
+    0.653
+   ],
+   "undocumented_below": [
+    0,
+    3
+   ]
+  }
+ },
+ "pairs": [
+  {
+   "id": "asana-attachments",
+   "documented": true,
+   "rank": 1,
+   "best": 0.7076,
+   "hits": [
+    "limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet",
+    "faq#comment-migrer-un-projet-depuis-jira-ou-asana-",
+    "notes-de-version-4-11#version-411--import-de-projets-depuis-jira-et-asana",
+    "module-integrations#intégrations--limites-connues",
+    "module-integrations#intégrations--éléments-de-backlog-liés",
+    "module-integrations#intégrations--pourquoi-le-statut-est--partiel-",
+    "module-integrations#intégrations--fonctionnalités-disponibles",
+    "prd-import-de-tableaux-depuis-trello#import-trello--user-story"
+   ]
+  },
+  {
+   "id": "asana-statuses",
+   "documented": true,
+   "rank": 1,
+   "best": 0.6663,
+   "hits": [
+    "limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet",
+    "faq#comment-migrer-un-projet-depuis-jira-ou-asana-",
+    "notes-de-version-4-11#version-411--import-de-projets-depuis-jira-et-asana",
+    "module-integrations#intégrations--éléments-de-backlog-liés",
+    "module-integrations#intégrations--limites-connues",
+    "module-listes-et-taches#listes-et-tâches--éléments-de-backlog-liés",
+    "prd-import-de-tableaux-depuis-trello#import-trello--en-tête",
+    "prd-import-de-tableaux-depuis-trello#import-trello--critères-dacceptation"
+   ]
+  },
+  {
+   "id": "asana-subtasks",
+   "documented": true,
+   "rank": 1,
+   "best": 0.6598,
+   "hits": [
+    "limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet",
+    "notes-de-version-4-11#version-411--import-de-projets-depuis-jira-et-asana",
+    "faq#comment-migrer-un-projet-depuis-jira-ou-asana-",
+    "module-integrations#intégrations--éléments-de-backlog-liés",
+    "module-integrations#intégrations--limites-connues",
+    "module-listes-et-taches#listes-et-tâches--éléments-de-backlog-liés",
+    "module-integrations#intégrations--pourquoi-le-statut-est--partiel-",
+    "module-listes-et-taches#listes-et-tâches--fonctionnalités-disponibles"
+   ]
+  },
+  {
+   "id": "drive-attach",
+   "documented": true,
+   "rank": 1,
+   "best": 0.8385,
+   "hits": [
+    "faq#comment-joindre-un-fichier-google-drive-à-une-tâche-",
+    "module-integrations#intégrations--fonctionnalités-disponibles",
+    "faq#comment-exporter-une-tâche-ou-un-projet-",
+    "module-integrations#intégrations--éléments-de-backlog-liés",
+    "module-listes-et-taches#listes-et-tâches--éléments-de-backlog-liés",
+    "module-listes-et-taches#listes-et-tâches--fonctionnalités-disponibles",
+    "faq#peut-on-se-connecter-avec-un-compte-google-",
+    "limites-connues-et-contournements#tâches--export-pdf-tâche-par-tâche-export-markdown-sans-commentaires"
+   ]
+  },
+  {
+   "id": "drive-attach-too",
+   "documented": true,
+   "rank": 1,
+   "best": 0.7893,
+   "hits": [
+    "faq#comment-joindre-un-fichier-google-drive-à-une-tâche-",
+    "module-integrations#intégrations--fonctionnalités-disponibles",
+    "faq#comment-exporter-une-tâche-ou-un-projet-",
+    "module-integrations#intégrations--éléments-de-backlog-liés",
+    "module-listes-et-taches#listes-et-tâches--fonctionnalités-disponibles",
+    "module-listes-et-taches#listes-et-tâches--éléments-de-backlog-liés",
+    "limites-connues-et-contournements#tâches--export-pdf-tâche-par-tâche-export-markdown-sans-commentaires",
+    "module-integrations#intégrations--limites-connues"
+   ]
+  },
+  {
+   "id": "gantt-pdf",
+   "documented": true,
+   "rank": 2,
+   "best": 0.715,
+   "hits": [
+    "notes-de-version-4-12#version-412--exports-pdf-dune-tâche-et-markdown-dun-projet",
+    "limites-connues-et-contournements#vue-gantt--export-limité-à-la-zone-visible",
+    "limites-connues-et-contournements#tâches--export-pdf-tâche-par-tâche-export-markdown-sans-commentaires",
+    "faq#comment-exporter-une-tâche-ou-un-projet-",
+    "module-vue-gantt#vue-gantt--limites-connues",
+    "faq#comment-exporter-la-vue-gantt-pour-un-point-client-",
+    "module-vue-gantt#vue-gantt--fonctionnalités-disponibles",
+    "module-listes-et-taches#listes-et-tâches--fonctionnalités-disponibles"
+   ]
+  },
+  {
+   "id": "gantt-png-cut",
+   "documented": true,
+   "rank": 1,
+   "best": 0.8036,
+   "hits": [
+    "limites-connues-et-contournements#vue-gantt--export-limité-à-la-zone-visible",
+    "module-vue-gantt#vue-gantt--limites-connues",
+    "module-vue-gantt#vue-gantt--fonctionnalités-disponibles",
+    "faq#comment-exporter-la-vue-gantt-pour-un-point-client-",
+    "notes-de-version-4-12#version-412--exports-pdf-dune-tâche-et-markdown-dun-projet",
+    "limites-connues-et-contournements#tâches--export-pdf-tâche-par-tâche-export-markdown-sans-commentaires",
+    "limites-connues-et-contournements#rapports--pas-de-rapport-client-prêt-à-envoyer",
+    "module-tableaux-de-bord-et-rapports#tableaux-de-bord-et-rapports--limites-connues"
+   ]
+  },
+  {
+   "id": "gantt-milestones",
+   "documented": true,
+   "rank": 1,
+   "best": 0.6705,
+   "hits": [
+    "module-vue-gantt#vue-gantt--rôle-du-module",
+    "module-vue-gantt#vue-gantt--limites-connues",
+    "module-vue-gantt#vue-gantt--fonctionnalités-disponibles",
+    "limites-connues-et-contournements#vue-gantt--pas-encore-de-dépendances-entre-tâches",
+    "module-vue-gantt#vue-gantt--éléments-de-backlog-liés",
+    "limites-connues-et-contournements#vue-gantt--export-limité-à-la-zone-visible",
+    "prd-vue-calendrier-des-echeances#vue-calendrier--critères-dacceptation",
+    "vue-d-ensemble-du-produit#catalogue-des-modules"
+   ]
+  },
+  {
+   "id": "daily-summary-off",
+   "documented": true,
+   "rank": 1,
+   "best": 0.7124,
+   "hits": [
+    "faq#comment-recevoir-un-seul-e-mail-par-jour-",
+    "notes-de-version-4-11#version-411--résumé-quotidien-par-e-mail",
+    "module-notifications#notifications--fonctionnalités-disponibles",
+    "securite-et-conformite#portail-client-et-automatisations",
+    "module-notifications#notifications--éléments-de-backlog-liés",
+    "limites-connues-et-contournements#automatisations--pas-déchéances-un-projet-à-la-fois",
+    "module-automatisations#automatisations--fonctionnalités-disponibles",
+    "securite-et-conformite#assistant-spart-ai-et-données"
+   ]
+  },
+  {
+   "id": "api-tokens",
+   "documented": true,
+   "rank": 1,
+   "best": 0.7147,
+   "hits": [
+    "limites-connues-et-contournements#api--jetons-sans-limite-de-droits-ni-dexpiration",
+    "securite-et-conformite#jetons-dapi-et-serveur-mcp",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--limites-connues",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--quotas-de-lapi",
+    "limites-connues-et-contournements#api--listes-sans-filtres-et-quota-partagé",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--éléments-de-backlog-liés",
+    "vue-d-ensemble-du-produit#glossaire-produit",
+    "offres-et-tarifs#option-api-étendue"
+   ]
+  },
+  {
+   "id": "recurring-tasks",
+   "documented": true,
+   "rank": 1,
+   "best": 0.5246,
+   "hits": [
+    "limites-connues-et-contournements#tâches--pas-de-tâches-récurrentes",
+    "limites-connues-et-contournements#automatisations--pas-déchéances-un-projet-à-la-fois",
+    "module-automatisations#automatisations--éléments-de-backlog-liés",
+    "module-listes-et-taches#listes-et-tâches--notes-sur-le-backlog",
+    "prd-vue-calendrier-des-echeances#vue-calendrier--critères-dacceptation",
+    "module-notifications#notifications--éléments-de-backlog-liés",
+    "limites-connues-et-contournements#portail-client--lecture-seule-sans-gantt-ni-export",
+    "limites-connues-et-contournements#tâches--échéances-décalées-hors-du-fuseau-de-paris"
+   ]
+  },
+  {
+   "id": "gitlab",
+   "documented": true,
+   "rank": 3,
+   "best": 0.6772,
+   "hits": [
+    "module-integrations#intégrations--pourquoi-le-statut-est--partiel-",
+    "module-integrations#intégrations--éléments-de-backlog-liés",
+    "limites-connues-et-contournements#intégrations--pas-de-lien-avec-gitlab-bitbucket-azure-devops-ou-un-serveur-git-auto-hébergé",
+    "module-integrations#intégrations--limites-connues",
+    "module-integrations#intégrations--fonctionnalités-disponibles",
+    "module-integrations#intégrations--rôle-du-module",
+    "notes-de-version-4-11#version-411--références-internes",
+    "module-integrations#_top"
+   ]
+  },
+  {
+   "id": "gitlab-self-hosted",
+   "documented": true,
+   "rank": 1,
+   "best": 0.6231,
+   "hits": [
+    "limites-connues-et-contournements#intégrations--pas-de-lien-avec-gitlab-bitbucket-azure-devops-ou-un-serveur-git-auto-hébergé",
+    "module-integrations#intégrations--éléments-de-backlog-liés",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--outils-du-serveur-mcp",
+    "module-integrations#intégrations--pourquoi-le-statut-est--partiel-",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--éléments-de-backlog-liés",
+    "module-integrations#intégrations--limites-connues",
+    "module-integrations#intégrations--fonctionnalités-disponibles",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--rôle-du-module"
+   ]
+  },
+  {
+   "id": "mcp-sprint",
+   "documented": true,
+   "rank": 3,
+   "best": 0.7227,
+   "hits": [
+    "module-assistant-spart-ai#assistant-spart-ai--rôle-du-module",
+    "notes-de-version-4-12#version-412--serveur-mcp-en-bêta",
+    "limites-connues-et-contournements#api--serveur-mcp-en-bêta",
+    "faq#comment-connecter-un-assistant-ia-à-cadenza-",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--outils-du-serveur-mcp",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--éléments-de-backlog-liés",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--serveur-mcp-et-sécurité",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--fonctionnalités-disponibles"
+   ]
+  },
+  {
+   "id": "invitation-spam",
+   "documented": true,
+   "rank": 1,
+   "best": 0.6806,
+   "hits": [
+    "faq#un-invité-na-pas-reçu-son-e-mail-dinvitation--que-faire-",
+    "module-notifications#notifications--éléments-de-backlog-liés",
+    "faq#comment-recevoir-un-seul-e-mail-par-jour-",
+    "module-integrations#intégrations--éléments-de-backlog-liés",
+    "module-administration-et-facturation#administration-et-facturation--fonctionnalités-disponibles",
+    "module-integrations#intégrations--limites-connues",
+    "notes-de-version-4-11#version-411--résumé-quotidien-par-e-mail",
+    "limites-connues-et-contournements#intégrations--pas-de-microsoft-teams"
+   ]
+  },
+  {
+   "id": "android-push",
+   "documented": true,
+   "rank": 1,
+   "best": 0.7488,
+   "hits": [
+    "notes-de-version-4-12#version-412--nouveau-moteur-de-notifications-push",
+    "notes-de-version-4-12#version-412--nouveautés-principales",
+    "notes-de-version-4-12#version-412--références-internes",
+    "module-notifications#notifications--fonctionnalités-disponibles",
+    "notes-de-version-4-12#version-412--ce-que-les-utilisateurs-doivent-faire",
+    "notes-de-version-4-12#version-412--pour-qui",
+    "notes-de-version-4-11#version-411--résumé-quotidien-par-e-mail",
+    "module-applications-mobiles#applications-mobiles--fonctionnalités-disponibles"
+   ]
+  },
+  {
+   "id": "time-tracking",
+   "documented": true,
+   "rank": 3,
+   "best": 0.5654,
+   "hits": [
+    "module-administration-et-facturation#administration-et-facturation--fonctionnalités-disponibles",
+    "module-administration-et-facturation#_top",
+    "module-listes-et-taches#listes-et-tâches--éléments-de-backlog-liés",
+    "offres-et-tarifs#option-api-étendue",
+    "faq#comment-fonctionne-la-facturation-de-loption-api-étendue-",
+    "prd-portail-client#portail-client--problème",
+    "module-administration-et-facturation#administration-et-facturation--éléments-de-backlog-liés",
+    "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--quotas-de-lapi"
+   ]
+  },
+  {
+   "id": "summary-filters",
+   "documented": false,
+   "rank": null,
+   "best": 0.6251,
+   "hits": [
+    "module-notifications#notifications--éléments-de-backlog-liés",
+    "notes-de-version-4-11#version-411--résumé-quotidien-par-e-mail",
+    "faq#comment-recevoir-un-seul-e-mail-par-jour-",
+    "module-notifications#notifications--fonctionnalités-disponibles",
+    "module-commentaires-et-mentions#commentaires-et-mentions--éléments-de-backlog-liés",
+    "module-listes-et-taches#listes-et-tâches--éléments-de-backlog-liés",
+    "module-commentaires-et-mentions#commentaires-et-mentions--fonctionnalités-disponibles",
+    "module-notifications#notifications--rôle-du-module"
+   ]
+  },
+  {
+   "id": "sms",
+   "documented": false,
+   "rank": null,
+   "best": 0.6534,
+   "hits": [
+    "module-notifications#notifications--fonctionnalités-disponibles",
+    "notes-de-version-4-11#version-411--résumé-quotidien-par-e-mail",
+    "module-notifications#notifications--rôle-du-module",
+    "faq#comment-recevoir-un-seul-e-mail-par-jour-",
+    "module-notifications#notifications--éléments-de-backlog-liés",
+    "limites-connues-et-contournements#intégrations--pas-de-microsoft-teams",
+    "notes-de-version-4-12#version-412--nouveau-moteur-de-notifications-push",
+    "module-notifications#notifications--limites-connues"
+   ]
+  },
+  {
+   "id": "sms-deadlines",
+   "documented": false,
+   "rank": null,
+   "best": 0.6119,
+   "hits": [
+    "module-notifications#notifications--fonctionnalités-disponibles",
+    "module-notifications#notifications--rôle-du-module",
+    "notes-de-version-4-11#version-411--résumé-quotidien-par-e-mail",
+    "notes-de-version-4-10#version-410--vue-calendrier-des-échéances",
+    "notes-de-version-4-12#version-412--nouveau-moteur-de-notifications-push",
+    "module-notifications#_top",
+    "faq#comment-voir-toutes-mes-échéances-du-mois-",
+    "notes-de-version-4-12#version-412--références-internes"
+   ]
+  }
+ ]
+}

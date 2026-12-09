@@ -2,7 +2,7 @@
 
 Everything runs in ONE docker compose stack. The split below is conceptual, for the presentation:
 
-- **The product**, PO Copilot (`copilot-api`, `copilot-web`): what Thiga grades.
+- **The product**, René (`copilot-api`, `copilot-web`): what Thiga grades.
 - **The simulated company**, Cadenza (Plane, BookStack, Mailpit, Prefect + `copilot-flows`): a living environment so
   the agent works on something that moves.
 
@@ -29,7 +29,7 @@ connectors. No LLM decision logic lives in a flow, and HITL stays in LangGraph.
 |---|---|---|
 | `simulate_activity` | every `SIM_INTERVAL_MINUTES` (10) | Faker for accounts, names and timestamps + local LLM for French feedback text, driven by the scenario file → sends emails (Mailpit SMTP), creates Intake tickets and comments (Plane API), drops in-app comments (storage `drops/`) |
 | `inject_signal` | manual, with params `signal`, `count`, `segment` | Demo button: "+15 Gantt export requests from SMB accounts" |
-| `ingest_and_analyze` | every 15 min | `POST /ingest/run` then `/analysis/run` |
+| `ingest_and_analyze` | every 15 min | `POST /ingest/run`, wait for its end (both answer 202 at once: follow `GET /runs/{id}/trace` to `done`), then `/analysis/run` |
 | `reprioritize` | nightly 02:00 | `POST /prioritize`, store the ranking snapshot → "what moved" |
 | `sync_backlog` | hourly | Plane + BookStack → local cache for backlog matching and strategy context |
 | `weekly_digest` | Monday 08:00 | Digest email to the PO via Mailpit |

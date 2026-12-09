@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "../_components/coming-soon";
+import { pageTitle } from "@/lib/brand";
+import { fr } from "@/lib/i18n/fr";
+import { StoriesScreen } from "./stories-screen";
 
-export const metadata: Metadata = { title: "User stories · PO Copilot" };
+export const metadata: Metadata = { title: pageTitle(fr.screens.stories.title) };
 
 export default function Page() {
-  return <ComingSoon screen="stories" />;
+  return <StoriesScreen />;
 }

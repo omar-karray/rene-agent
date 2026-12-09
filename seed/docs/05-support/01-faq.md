@@ -3,7 +3,7 @@ title: Questions fréquentes
 book: Support
 slug: faq
 tags: [support, faq, utilisation]
-sources: [product.tasks, product.kanban, product.gantt, product.sprints, product.comments, product.notifications, product.integrations, product.auth, product.admin, product.search, product.onboarding, BL-01, BL-02, BL-03, BL-04, BL-05, BL-18, BL-20]
+sources: [product.tasks, product.kanban, product.gantt, product.sprints, product.comments, product.notifications, product.mobile, product.integrations, product.api, product.auth, product.admin, product.search, product.onboarding, product.spart_ai, product.automations, product.client_portal, company.plans, BL-01, BL-02, BL-03, BL-04, BL-05, BL-18, BL-20, BL-28, BL-29]
 ---
 
 # Questions fréquentes
@@ -35,6 +35,12 @@ une notification web et un e-mail avec un lien vers la tâche.
 
 Il n'a probablement pas accès au projet. Cadenza affiche un avertissement au moment de la publication dans ce cas.
 Ajoutez-le au projet pour qu'il puisse lire le commentaire.
+
+## Comment exporter une tâche ou un projet ?
+
+Une tâche s'exporte en PDF depuis son menu (« Exporter en PDF ») : la fiche contient la description, les sous-tâches,
+les commentaires et la liste des pièces jointes. Un projet s'exporte en Markdown depuis le menu du projet (« Exporter
+en Markdown ») : toutes ses tâches, leur statut, leur description et leurs sous-tâches, sans les commentaires.
 
 ## Comment exporter la vue Gantt pour un point client ?
 
@@ -72,6 +78,12 @@ notifications de la journée.
 Connectez l'intégration Slack depuis les paramètres de l'espace de travail. Les notifications sont alors envoyées dans
 Slack.
 
+## Comment recevoir les notifications Cadenza dans Discord ?
+
+Un administrateur du serveur Discord connecte l'intégration Discord depuis les paramètres de l'espace de travail
+(depuis la version 4.11), puis chaque projet est relié à un salon. Les créations de tâches, changements de statut,
+commentaires et mentions y sont publiés avec un lien vers la tâche.
+
 ## Comment joindre un fichier Google Drive à une tâche ?
 
 Avec l'intégration Google Drive, ajoutez le fichier en pièce jointe depuis la tâche ou un commentaire.
@@ -80,6 +92,70 @@ Avec l'intégration Google Drive, ajoutez le fichier en pièce jointe depuis la 
 
 Un administrateur de l'espace de travail importe le fichier d'export JSON du tableau Trello. Les listes deviennent des
 colonnes, les cartes des tâches avec leurs commentaires. Un rapport final liste les membres à inviter.
+
+## Comment migrer un projet depuis Jira ou Asana ?
+
+Un administrateur de l'espace de travail lance l'import Jira ou Asana (depuis la version 4.11). Les tâches arrivent
+avec leurs responsables, leurs échéances et leurs commentaires ; un rapport final liste les membres à inviter. Les
+sous-tâches, les sprints, les pièces jointes et les statuts d'origine ne sont pas encore repris : voir « Limites
+connues et contournements ».
+
+## Comment brancher un outil interne sur Cadenza ?
+
+Avec l'API publique (version 2) et un jeton d'API : chaque membre crée ses jetons depuis son profil, et un jeton agit
+avec les droits de son créateur. Pour être prévenu d'un changement côté Cadenza, déclarez un webhook : Cadenza envoie
+un événement signé à votre adresse quand une tâche est créée, change de statut ou reçoit un commentaire.
+
+## Combien de requêtes l'API autorise-t-elle ?
+
+Le quota dépend de l'offre : 1 000 requêtes par jour (Gratuit), 10 000 (Team), 50 000 (Business), 200 000
+(Enterprise), pour tout l'espace de travail. La consommation du jour est visible dans l'administration, rubrique API.
+Au-delà, les requêtes sont refusées jusqu'au lendemain, sauf avec l'option API étendue.
+
+## Comment fonctionne la facturation de l'option API étendue ?
+
+L'option coûte 49 € par mois et par espace de travail. Avec elle, les requêtes au-delà du quota passent, et chaque
+tranche entamée de 10 000 requêtes de dépassement, un jour donné, est facturée 3 €. Les dépassements d'un mois
+apparaissent sur la facture du mois suivant, ligne « Dépassement API », détaillés par jour. Les requêtes refusées ou
+en erreur, les appels du serveur MCP en bêta et Spart AI ne sont pas comptés.
+
+## Comment connecter un assistant IA à Cadenza ?
+
+Avec le serveur MCP, en bêta depuis la version 4.12 : connectez-y un assistant compatible avec le protocole MCP.
+L'assistant lit vos projets et vos tâches, et crée ou met à jour des tâches à votre demande, avec vos droits.
+
+## Comment activer Spart AI ?
+
+Spart AI est en bêta pour les offres Business et Enterprise. Un administrateur l'active pour l'espace de travail dans
+les paramètres de l'espace ; chaque membre l'ouvre ensuite depuis le panneau Spart AI d'un projet ou d'une tâche.
+
+## Spart AI peut-il voir les projets auxquels je n'ai pas accès ?
+
+Non. Spart AI agit avec les droits de la personne qui l'interroge et ne lit que ce qu'elle peut voir. Il ne lit pas le
+contenu des pièces jointes, et les contenus qui lui sont transmis ne servent pas à entraîner de modèle.
+
+## Comment créer une automatisation ?
+
+Dans les paramètres du projet, rubrique Automatisations (offres Business et Enterprise) : choisissez un déclencheur,
+des conditions facultatives, puis une ou plusieurs actions. L'historique des exécutions de chaque automatisation
+montre ce qu'elle a fait sur les 30 derniers jours.
+
+## Comment montrer l'avancement d'un projet à un client ?
+
+Activez le portail client dans les paramètres du projet (offres Team, Business et Enterprise), cochez « Visible dans le
+portail » sur les tâches à montrer, puis envoyez le lien au client. Il verra l'avancement, les jalons et ces tâches,
+sans compte et en lecture seule. Le lien se révoque à tout moment et peut recevoir une date d'expiration.
+
+## Comment joindre des photos depuis le terrain ?
+
+Avec l'application iPad (depuis la version 4.10) : prenez la photo depuis la tâche, ou joignez plusieurs photos de la
+photothèque en une fois.
+
+## Un invité n'a pas reçu son e-mail d'invitation : que faire ?
+
+Demandez-lui de vérifier ses courriers indésirables, puis renvoyez l'invitation depuis la liste des membres de
+l'administration. Le lien d'invitation est à usage unique et valable 7 jours : au-delà, renvoyez une nouvelle
+invitation.
 
 ## Comment imposer la double authentification à toute l'équipe ?
 
@@ -96,7 +172,8 @@ Dans l'administration de l'espace de travail, rubrique facturation : les facture
 
 ## Comment retrouver une ancienne discussion ?
 
-Utilisez la recherche : elle porte sur le texte des tâches et des commentaires.
+Utilisez la recherche : elle porte sur le titre, la description et les sous-tâches des tâches, ainsi que sur les
+commentaires, sans tenir compte des accents ni des majuscules.
 
 ## Comment découvrir Cadenza sans toucher à nos projets ?
 

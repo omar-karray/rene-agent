@@ -1,0 +1,1258 @@
+---
+// The system film: the whole of René in six animated chapters (README.md, "Diagrams", "Animation"). The one
+// animated synthesis of the site, and the one exception to "diagrams are Mermaid": it is code (inline SVG drawn at
+// build time + a small player), never an image or a video.
+// - <SystemFilm />: the whole film, on the Home; <SystemFilm chapter="stack" />: one chapter alone, on its page
+//   (only that chapter's drawing is in the page), looping, with a link back to the whole film.
+// - Each step of a chapter is explained as it fires: a subtitle under the drawing, the step's name first, and
+//   under it the step marker, one dot per step, the current one filling while its subtitle is read. The caption under the
+//   player sums the chapter up. The transcript lists every step, so the band itself is hidden from assistive
+//   tech (it changes every few seconds: never aria-live).
+// - system-film/scenes.ts: what is drawn and when (keep it true to docker-compose.yml and the graphs in api/app/);
+// - system-film/timing.ts: the pacing: an eased move into each node, then a dwell, the same for every step;
+// - system-film/text.ts: the words, English and French;
+// - system-film/player.ts: Web Animations, play/pause, chapters, reduced motion.
+// <SystemFilm film="product" />: the landing's film instead (system-film/product-scenes.ts, product-text.ts): one
+// continuous scene of about 35 s on a wider stage, René on its stack in the centre, the channels on the left, the
+// console, the web app and Plane on the right, following the scenario. Same player and cues, but no subtitle band, no
+// chapter bar and no visible caption: only a discreet play/pause (the caption stays for assistive tech). On a phone
+// (the player's COMPACT width) it shows its still, the whole system, and « Watch the animation » opens it in a
+// full-viewport dialog.
+import { buildScene, CHAPTERS, VIEW, type ChapterKey } from './system-film/scenes';
+import { PACES, type PaceName } from './system-film/timing';
+import { WORDS, type Lang } from './system-film/text';
+import { nextId } from './system-film/ids';
+import { buildProductFilm, PRODUCT_VIEW } from './system-film/product-scenes';
+import { PRODUCT_WORDS } from './system-film/product-text';
+
+interface Props {
+	lang?: Lang;
+	chapter?: ChapterKey;
+	/** `read` (the docs pages: every subtitle held long enough to read) or `overview` (the whole system at a
+	 * glance). The product film keeps its own clock. */
+	pace?: PaceName;
+	/** The transcript disclosure (default: shown). The landing leaves it out: the film keeps its accessible name,
+	 * description and captions, and the docs pages carry the transcript. */
+	transcript?: boolean;
+	/** `system` (default): the whole system, chapter by chapter. `product`: the landing's film, one continuous scene
+	 * (whole only, no `chapter`; drawn for the landing's black, on its own clock). */
+	film?: 'system' | 'product';
+}
+const locale = Astro.props.lang ?? Astro.locals.starlightRoute?.lang ?? Astro.currentLocale ?? 'en';
+const lang: Lang = String(locale).startsWith('fr') ? 'fr' : 'en';
+const product = Astro.props.film === 'product';
+if (product && Astro.props.chapter !== undefined) throw new Error('SystemFilm: the product film is shown whole, without `chapter`');
+const words = WORDS[lang];
+const productWords = PRODUCT_WORDS[lang];
+// The product film keeps the player's words and brings its own title and description.
+const t = product ? { ...words, figure: productWords.figure, stage: productWords.stage } : words;
+const one = Astro.props.chapter === undefined ? -1 : CHAPTERS.indexOf(Astro.props.chapter);
+if (Astro.props.chapter !== undefined && one < 0) throw new Error(`SystemFilm: unknown chapter ${Astro.props.chapter}`);
+const single = one >= 0;
+const shown = single ? [t.chapterList[one]] : t.chapterList;
+const pace: PaceName = Astro.props.pace ?? 'read';
+const withTranscript = Astro.props.transcript ?? true;
+const { DWELL } = PACES[pace];
+const parts = product ? [] : single ? [buildScene(t, one, 0, pace)] : CHAPTERS.map((_, i) => buildScene(t, i, i, pace));
+const scenes = product ? buildProductFilm(words, productWords).svg : parts.map((p) => p.svg).join('');
+const view = product ? PRODUCT_VIEW : VIEW;
+const sec = (x: number) => String(Math.round(x * 100) / 100);
+// Unique per instance, so two films on one page never share an id.
+const film = product ? 'rene-film' : 'system-film'; // the whole film's anchor: /#rene-film, /start/#system-film
+const id = `${film}-${single ? CHAPTERS[one] : 'all'}-${nextId()}`;
+const homeFilm = `${t.home}#system-film`;
+---
+
+<figure
+	class:list={['sfilm', { 'sf-single': single, 'sf-product': product }]}
+	id={single ? undefined : film}
+	data-system-film
+	data-active="0"
+	data-play-label={t.playLabel}
+	data-pause-label={t.pauseLabel}
+>
+	<div class="sf-stage not-content" style={product ? `--sf-ratio: ${view.w / view.h}` : undefined}>
+		<svg
+			viewBox={`0 0 ${view.w} ${view.h}`}
+			role="img"
+			aria-labelledby={`${id}-title`}
+			aria-describedby={`${id}-captions`}
+		>
+			<title id={`${id}-title`}>{single ? t.stageOne(shown[0].title) : t.stage}</title>
+			{!single && <desc>{t.figure}</desc>}
+			<Fragment set:html={scenes} />
+		</svg>
+		{!product && (<div class="sf-subs" aria-hidden="true">
+			<div class="sf-lines">
+				{
+					parts.map((p, i) => (
+						<div class="sf-subs-scene" data-for-scene={i}>
+							{p.steps.map((s, k) => (
+								<p
+									class="sf-sub"
+									data-fx="fade"
+									data-at={sec(s.arrive)}
+									data-dur="0.25"
+									data-out={k + 1 < p.steps.length ? sec(s.arrive + DWELL) : undefined}
+								>
+									<code class={`k-${s.kind}`}>{s.label}</code> {s.text}
+								</p>
+							))}
+						</div>
+					))
+				}
+			</div>
+			<div class="sf-marks">
+				{
+					parts.map((p, i) => (
+						<div class="sf-pips" data-for-scene={i}>
+							{p.steps.map((s, k) => (
+								<span class={`sf-pip k-${s.kind}`}>
+									<span class="sf-pip-fill" data-fx="fill" data-at={sec(s.arrive)} data-dur={sec(DWELL)} />
+									{k + 1 < p.steps.length && (
+										<span class="sf-pip-done" data-fx="fade" data-at={sec(s.arrive + DWELL)} data-dur="0.25" />
+									)}
+								</span>
+							))}
+						</div>
+					))
+				}
+			</div>
+		</div>)}
+	</div>
+	<div class="sf-bar not-content">
+		<button type="button" class="sf-play" data-play aria-label={t.pauseLabel}>
+			<svg class="sf-icon" viewBox="0 0 16 16" aria-hidden="true">
+				<path class="sf-icon-pause" d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z"></path>
+				<path class="sf-icon-play" d="M5 3l8 5-8 5z"></path>
+			</svg>
+			<span class="sf-when-playing">{t.pause}</span>
+			<span class="sf-when-paused">{t.play}</span>
+		</button>
+		{
+			product ? null : single ? (
+				<span class="sf-track sf-solo" aria-hidden="true">
+					<span class="sf-fill" />
+				</span>
+			) : (
+				<div class="sf-chapters" role="group" aria-label={t.chapters}>
+					{shown.map((c, i) => (
+						<button type="button" data-chapter aria-current={i === 0 ? 'step' : undefined}>
+							<span class="sf-label">
+								<span class="sf-num">{i + 1}</span>
+								<span class="sf-name">{c.short}</span>
+							</span>
+							<span class="sf-track" aria-hidden="true">
+								<span class="sf-fill" />
+							</span>
+						</button>
+					))}
+				</div>
+			)
+		}
+	</div>
+	{
+		product && (
+			<p class="sf-watch-row">
+				<button type="button" class="sf-watch" data-watch aria-haspopup="dialog">
+					<svg class="sf-icon" viewBox="0 0 16 16" aria-hidden="true">
+						<path d="M5 3l8 5-8 5z" />
+					</svg>
+					<span class="sf-when-motion">{productWords.watch}</span>
+					<span class="sf-when-reduced">{productWords.enlarge}</span>
+				</button>
+			</p>
+		)
+	}
+	{
+		product && (
+			<dialog class="sf-dialog" data-dialog aria-labelledby={`${id}-title`}>
+				<button type="button" class="sf-close" data-close aria-label={productWords.close}>
+					<svg class="sf-icon" viewBox="0 0 16 16" aria-hidden="true">
+						<path d="M4 4l8 8M12 4l-8 8" />
+					</svg>
+				</button>
+				<div class="sf-dialog-body" data-dialog-body>
+					<p class="sf-rotate">{productWords.rotate}</p>
+				</div>
+			</dialog>
+		)
+	}
+	<figcaption class:list={['sf-captions', { 'sf-sr': product }]} id={`${id}-captions`}>
+		{
+			product ? (
+				<p class="is-current">{productWords.caption}</p>
+			) : shown.map((c, i) => (
+				<p data-caption class={i === 0 ? 'is-current' : undefined}>
+					<strong>{single ? `${c.title}.` : `${i + 1}. ${c.title}.`}</strong> {c.caption}{' '}
+					{single ? <a href={homeFilm}>{t.seeAll} →</a> : <a href={c.href}>{c.link} →</a>}
+				</p>
+			))
+		}
+	</figcaption>
+	<p class="sf-still-note">{product ? productWords.stillNote : single ? t.stillOne : t.stillNote}</p>
+	{withTranscript && (<details class="sf-transcript">
+		<summary>{t.transcript}</summary>
+		{
+			product ? (
+				<ol>
+					{productWords.transcript.map((line) => (
+						<li>{line}</li>
+					))}
+				</ol>
+			) : single ? (
+				<>
+					<p>
+						<Fragment set:html={shown[0].transcript} />
+					</p>
+					<p class="sf-steps-title">{t.stepsTitle}</p>
+					<ol class="sf-steps">
+						{shown[0].steps.map(([label, text], k, all) => (
+							<li>
+								<span class="sf-sr">{t.stepOf(k + 1, all.length)}: </span>
+								<code>{label}</code> {text}
+							</li>
+						))}
+					</ol>
+				</>
+			) : (
+				<ol>
+					{shown.map((c) => (
+						<li>
+							<strong>{c.title}.</strong> <Fragment set:html={c.transcript} /> <a href={c.href}>{c.link}</a>
+							<ol class="sf-steps" aria-label={`${c.title}: ${t.stepsTitle}`}>
+								{c.steps.map(([label, text], k, all) => (
+									<li>
+										<span class="sf-sr">{t.stepOf(k + 1, all.length)}: </span>
+										<code>{label}</code> {text}
+									</li>
+								))}
+							</ol>
+						</li>
+					))}
+				</ol>
+			)
+		}
+	</details>)}
+</figure>
+
+<script>
+	import { mountFilms } from './system-film/player';
+	mountFilms();
+</script>
+
+<style is:global>
+	/* Colours: the diagram vocabulary (custom.css, --dg-*), so the light/dark switch restyles the film live. */
+	/* The product film (film="product"), always on the landing's black: René's violet (the landing's --ai) for the
+	   model and what it writes, neutrals for code and the numbers it computes, white for the Product Owner. */
+	.sfilm.sf-product {
+		--dg-src-fill: #18181b;
+		--dg-src-stroke: #71717a;
+		--dg-src-text: #e4e4e7;
+		--dg-step-fill: #1c1c20;
+		--dg-step-stroke: #c4c4c8;
+		--dg-step-text: #ececee;
+		--dg-po-fill: #26262a;
+		--dg-po-stroke: #fafafa;
+		--dg-po-text: #fafafa;
+		--dg-ext-fill: var(--ai-muted, #1e1a30);
+		--dg-ext-stroke: var(--ai, #a898f5);
+		--dg-ext-text: #e4defd;
+	}
+	/* René, the hero: its name and sub-line; its stack's names beside the slabs. */
+	.sfilm.sf-product .hero-t {
+		font-size: 24px;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+		fill: var(--sl-color-white);
+	}
+	.sfilm.sf-product .hero-sub {
+		font-size: 12px;
+		fill: var(--dg-ext-stroke);
+	}
+	.sfilm.sf-product .stack-t {
+		font-size: 11px;
+		font-weight: 500;
+		fill: var(--sl-color-gray-2);
+	}
+	.sfilm.sf-product .stack-sub {
+		font-size: 10px;
+		font-weight: 400;
+		fill: var(--sl-color-gray-3);
+	}
+	/* The channels, the wires, the words around the frames, the caption and the legend. */
+	.sfilm.sf-product .icon {
+		fill: var(--f);
+		stroke: var(--s);
+		stroke-width: 1.1;
+	}
+	.sfilm.sf-product .icon-l {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1.1;
+	}
+	.sfilm.sf-product .wire {
+		fill: none;
+		stroke: var(--dg-src-stroke);
+		stroke-opacity: 0.45;
+		stroke-width: 1;
+		stroke-dasharray: 2 4;
+	}
+	.sfilm.sf-product :is(.side-t, .surface-t, .caption-t, .legend-t, .frame-t, .nav-t, .con-t, .con-step, .app-n, .app-ai, .stack-t, .hero-t, .hero-sub, .idc-t, .btn-t, .btn-on-t, .po-pill-t, .cursor-t) {
+		font-family: var(--__sl-font);
+	}
+	.sfilm.sf-product .sf-stage .mono {
+		font-family: var(--__sl-font-mono);
+	}
+	.sfilm.sf-product .side-t {
+		font-size: 11px;
+		fill: var(--sl-color-gray-2);
+	}
+	.sfilm.sf-product .surface-t {
+		font-size: 10.5px;
+		letter-spacing: 0.02em;
+		fill: var(--sl-color-gray-3);
+	}
+	.sfilm.sf-product .caption-t {
+		font-size: 14px;
+		fill: var(--sl-color-gray-2);
+	}
+	.sfilm.sf-product .legend-t {
+		font-size: 10px;
+		fill: var(--sl-color-gray-3);
+	}
+	/* The three product frames: an outline, a title bar, the product's own words. Their smallest text is 10 units:
+	   14 px on screen at 1440 px wide (product-scenes.ts, PRODUCT_VIEW). */
+	.sfilm.sf-product .frame {
+		fill: #111113;
+		stroke: #2e2e33;
+	}
+	.sfilm.sf-product .frame-rule {
+		stroke: #2e2e33;
+	}
+	.sfilm.sf-product .frame-t {
+		font-size: 12px;
+		font-weight: 600;
+		fill: var(--sl-color-white);
+	}
+	.sfilm.sf-product .nav-t {
+		font-size: 10.5px;
+		fill: var(--sl-color-gray-3);
+	}
+	.sfilm.sf-product .nav-t.on {
+		fill: var(--sl-color-white);
+	}
+	.sfilm.sf-product .nav-on {
+		stroke: var(--sl-color-white);
+		stroke-width: 1.5;
+	}
+	/* The console: one run a row, a pip a step (filled once done), the step at work named beside them. */
+	.sfilm.sf-product .con-t {
+		font-size: 10px;
+		fill: var(--sl-color-gray-2);
+	}
+	.sfilm.sf-product .con-step {
+		font-size: 10px;
+		fill: var(--sl-color-gray-3);
+	}
+	.sfilm.sf-product .con-step.model-t {
+		fill: var(--dg-ext-stroke);
+	}
+	.sfilm.sf-product .con-step.po-t {
+		fill: var(--dg-po-stroke);
+	}
+	.sfilm.sf-product .pip {
+		fill: none;
+		stroke: var(--dg-src-stroke);
+		stroke-opacity: 0.7;
+	}
+	.sfilm.sf-product .pip-on {
+		fill: var(--s);
+	}
+	.sfilm.sf-product .pip-ring {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1.2;
+	}
+	.sfilm.sf-product .tick {
+		stroke: var(--sl-color-gray-2);
+		stroke-width: 1.6;
+	}
+	/* The web app: the customer's words neutral, René's violet, code's numbers neutral, the PO's white. */
+	.sfilm.sf-product .pane {
+		fill: none;
+		stroke: #26262b;
+	}
+	.sfilm.sf-product .app-n {
+		font-size: 10.5px;
+		fill: var(--sl-color-gray-2);
+	}
+	.sfilm.sf-product .app-ai {
+		font-size: 11px;
+		fill: var(--dg-ext-stroke);
+	}
+	.sfilm.sf-product .app-ai.strong {
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.sfilm.sf-product .app-ai.small {
+		font-size: 10px;
+	}
+	.sfilm.sf-product .idc {
+		fill: var(--dg-src-fill);
+		stroke: var(--dg-src-stroke);
+	}
+	.sfilm.sf-product .idc-t {
+		font-size: 10px;
+		fill: var(--dg-src-text);
+	}
+	.sfilm.sf-product :is(.txt-n, .txt-ai) {
+		stroke-width: 3;
+		stroke-linecap: round;
+		transform-origin: left center;
+	}
+	.sfilm.sf-product .txt-n {
+		stroke: #3a3a40;
+	}
+	.sfilm.sf-product .txt-ai {
+		stroke: var(--dg-ext-stroke);
+		stroke-opacity: 0.7;
+	}
+	.sfilm.sf-product .score {
+		fill: var(--dg-src-stroke);
+		transform-origin: right center;
+	}
+	.sfilm.sf-product .rise {
+		fill: none;
+		stroke: var(--sl-color-gray-2);
+		stroke-width: 1.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.sfilm.sf-product .card.ai {
+		fill: #0e0e10;
+		stroke: var(--dg-ext-stroke);
+	}
+	.sfilm.sf-product .po-pill,
+	.sfilm.sf-product .btn {
+		fill: none;
+		stroke: var(--dg-po-stroke);
+		stroke-width: 1.1;
+	}
+	.sfilm.sf-product .po-pill-t {
+		font-size: 10px;
+		fill: var(--dg-po-stroke);
+	}
+	.sfilm.sf-product :is(.btn-t, .btn-on-t) {
+		font-size: 10.5px;
+		font-weight: 500;
+		fill: var(--dg-po-stroke);
+	}
+	.sfilm.sf-product .btn-on {
+		fill: var(--dg-po-stroke);
+	}
+	.sfilm.sf-product .btn-on-t {
+		fill: #0b0b0c;
+	}
+	.sfilm.sf-product .cursor {
+		fill: var(--dg-po-stroke);
+		stroke: #0b0b0c;
+		stroke-width: 1;
+		stroke-linejoin: round;
+	}
+	.sfilm.sf-product .cursor-t {
+		font-size: 10px;
+		font-weight: 600;
+	}
+	.sfilm.sf-product .click {
+		fill: none;
+		stroke: var(--dg-po-stroke);
+		stroke-width: 1.5;
+	}
+	.sfilm.sf-product .chat-win {
+		fill: #0d0d0f;
+		stroke: #3f3f46;
+	}
+	.sfilm.sf-product .bubble-po {
+		fill: var(--dg-po-fill);
+		stroke: var(--dg-po-stroke);
+	}
+	.sfilm.sf-product .bubble.a {
+		fill: var(--dg-ext-fill);
+		stroke: var(--dg-ext-stroke);
+	}
+	.sfilm.sf-product .bubble-t {
+		font-size: 10.5px;
+	}
+	.sfilm.sf-product .ai-dot {
+		fill: var(--dg-ext-stroke);
+	}
+	.sfilm.sf-product .mini-card {
+		fill: var(--dg-ext-fill);
+		stroke: var(--dg-ext-stroke);
+	}
+	/* The player: a discreet play/pause under the stage, on the right; nothing else. */
+	.sfilm.sf-product .sf-bar {
+		justify-content: flex-end;
+		margin-top: 0.25rem;
+	}
+	.sfilm.sf-product .sf-play {
+		padding: 0.2rem 0.65rem 0.2rem 0.5rem;
+		border-color: var(--sl-color-hairline);
+		color: var(--sl-color-gray-3);
+		font-size: 0.8125rem;
+	}
+	/* Phones (the player's COMPACT width, is-compact): the still inline, and a button that opens the film in a
+	   full-viewport dialog. Without the script, none of this shows: the markup is the still. */
+	.sfilm .sf-watch-row {
+		display: none;
+		margin: 0.75rem 0 0;
+	}
+	.sfilm.is-compact .sf-watch-row {
+		display: block;
+	}
+	.sfilm .sf-watch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 2.75rem;
+		padding: 0.5rem 1.1rem 0.5rem 0.9rem;
+		border: 1px solid var(--sl-color-accent);
+		border-radius: 999px;
+		background: none;
+		color: var(--sl-color-white);
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		cursor: pointer;
+	}
+	.sfilm .sf-watch .sf-icon {
+		fill: var(--sl-color-accent);
+	}
+	.sfilm:not(.is-reduced) .sf-when-reduced,
+	.sfilm.is-reduced .sf-when-motion {
+		display: none;
+	}
+	/* The still note speaks of reduced motion; a phone's still is something else. */
+	.sfilm.is-compact:not(.is-reduced) .sf-still-note {
+		display: none;
+	}
+	html.sf-locked {
+		overflow: hidden; /* the page does not scroll behind the dialog */
+	}
+	/* The dialog: the whole viewport, black; the film as large as its 2:1 frame allows (--sf-ratio, set on the
+	   stage), the close button top right, the play button under the film. */
+	.sfilm .sf-dialog {
+		box-sizing: border-box;
+		width: 100vw;
+		height: 100dvh;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 3.5rem 0.75rem 0.75rem;
+		border: 0;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-white);
+		overflow: hidden;
+	}
+	.sfilm .sf-dialog[open] {
+		display: flex;
+	}
+	.sfilm .sf-dialog::backdrop {
+		background: var(--sl-color-bg);
+	}
+	.sfilm .sf-dialog-body {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.75rem;
+	}
+	.sfilm .sf-dialog .sf-stage {
+		width: min(100%, calc((100dvh - 8rem) * var(--sf-ratio)));
+	}
+	.sfilm .sf-dialog .sf-bar {
+		width: min(100%, calc((100dvh - 8rem) * var(--sf-ratio)));
+		margin: 0;
+	}
+	.sfilm .sf-rotate {
+		order: 3;
+		margin: 0;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+	}
+	.sfilm .sf-close {
+		position: absolute;
+		top: 0.5rem;
+		right: 0.5rem;
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 999px;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-white);
+		cursor: pointer;
+	}
+	.sfilm .sf-close .sf-icon {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.6;
+		stroke-linecap: round;
+	}
+	.sfilm :is(.sf-watch, .sf-close):focus-visible {
+		outline: 2px solid var(--sl-color-accent);
+		outline-offset: 2px;
+	}
+	@media (orientation: landscape) {
+		/* A phone on its side: the film takes the whole height and, its frame being 2:1, nearly all the width; the
+		   close and play buttons stand in a slim rail on the right. */
+		.sfilm .sf-dialog {
+			padding: 0.25rem 3.75rem 0.25rem 0.25rem;
+		}
+		.sfilm .sf-dialog .sf-stage {
+			width: min(100%, calc((100dvh - 0.5rem) * var(--sf-ratio)));
+		}
+		.sfilm .sf-dialog .sf-bar {
+			position: absolute;
+			right: 0.5rem;
+			bottom: 0.5rem;
+			width: auto;
+		}
+		.sfilm .sf-dialog .sf-play {
+			width: 2.75rem;
+			height: 2.75rem;
+			justify-content: center;
+			padding: 0;
+		}
+		.sfilm .sf-dialog .sf-play :is(.sf-when-playing, .sf-when-paused),
+		.sfilm .sf-rotate {
+			display: none; /* the button keeps its accessible name (aria-label) */
+		}
+	}
+	.sfilm {
+		margin: 1.75rem 0;
+	}
+	.sfilm .sf-stage {
+		background: var(--dg-panel);
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 0.75rem;
+		overflow: hidden;
+	}
+	.sfilm .sf-stage > svg {
+		display: block;
+		width: 100%;
+		height: auto;
+		font-family: var(--__sl-font);
+	}
+	.sfilm .k-src {
+		--f: var(--dg-src-fill);
+		--s: var(--dg-src-stroke);
+		--t: var(--dg-src-text);
+	}
+	.sfilm .k-step {
+		--f: var(--dg-step-fill);
+		--s: var(--dg-step-stroke);
+		--t: var(--dg-step-text);
+	}
+	.sfilm .k-po {
+		--f: var(--dg-po-fill);
+		--s: var(--dg-po-stroke);
+		--t: var(--dg-po-text);
+	}
+	.sfilm .k-ext {
+		--f: var(--dg-ext-fill);
+		--s: var(--dg-ext-stroke);
+		--t: var(--dg-ext-text);
+	}
+	/* One chapter at a time; without the script, the first chapter's final frame. */
+	.sfilm [data-scene] {
+		display: none;
+	}
+	.sfilm[data-active='0'] [data-scene='0'],
+	.sfilm[data-active='1'] [data-scene='1'],
+	.sfilm[data-active='2'] [data-scene='2'],
+	.sfilm[data-active='3'] [data-scene='3'],
+	.sfilm[data-active='4'] [data-scene='4'],
+	.sfilm[data-active='5'] [data-scene='5'] {
+		display: inline;
+	}
+	.sfilm [data-fx] {
+		transform-box: fill-box;
+		transform-origin: center;
+	}
+	.sfilm:not(.is-anim) :is(.sf-moving, [data-out], [data-fx='pulse']),
+	.sfilm.is-anim .sf-still-only {
+		display: none;
+	}
+	.sfilm.is-anim [data-fx='draw'] {
+		stroke-dasharray: 1 1;
+	}
+	/* Bricks: thin outline, faces barely tinted, the right face lighter than the left. */
+	.sfilm :is(.f-t, .f-l, .f-r) {
+		fill: var(--f);
+		stroke: var(--s);
+		stroke-width: 1.1;
+		stroke-linejoin: round;
+		vector-effect: non-scaling-stroke;
+	}
+	.sfilm .f-l {
+		fill-opacity: 0.7;
+	}
+	.sfilm .f-r {
+		fill-opacity: 0.4;
+	}
+	.sfilm .hl,
+	.sfilm .f-t.hl {
+		fill: var(--s);
+		fill-opacity: 0.3;
+		stroke: var(--s);
+		stroke-width: 2;
+	}
+	/* Graph nodes: spheres (scenes.ts, `sphere`), in the bricks' outline and tints; lit, a ring around. */
+	.sfilm .orb {
+		fill: var(--f);
+		stroke: var(--s);
+		stroke-width: 1.1;
+		vector-effect: non-scaling-stroke;
+	}
+	.sfilm .orb-shade {
+		fill: var(--s);
+		fill-opacity: 0.16;
+	}
+	/* Light theme: the fills are near white, so a sphere takes a little of its stroke colour to read as a volume. */
+	:root[data-theme='light'] .sfilm .orb {
+		fill: color-mix(in srgb, var(--f) 84%, var(--s));
+	}
+	:root[data-theme='light'] .sfilm .orb-shade {
+		fill-opacity: 0.24;
+	}
+	.sfilm .orb-eq {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1;
+		stroke-opacity: 0.55;
+		vector-effect: non-scaling-stroke;
+	}
+	/* The product film's PO gate (product-scenes.ts); the system film marks its gate with the lit ring alone. */
+	.sfilm .gate-ring {
+		fill: none;
+		stroke: var(--dg-po-stroke);
+		stroke-width: 2;
+	}
+	.sfilm .hl-ring {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1.75;
+		stroke-opacity: 0.8;
+	}
+	.sfilm .dim {
+		opacity: 0.6;
+	}
+	.sfilm .plate {
+		fill: none;
+		stroke: var(--dg-hairline);
+		stroke-dasharray: 5 5;
+	}
+	.sfilm .divider {
+		stroke: var(--dg-hairline);
+		stroke-dasharray: 2 4;
+	}
+	.sfilm :is(.edge, .net, .beam, .rise-arrow, .scribble, .lock, .tick) {
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.sfilm .edge {
+		stroke: var(--dg-line);
+		stroke-width: 1.2;
+		stroke-opacity: 0.75;
+	}
+	.sfilm .edge.route {
+		stroke-opacity: 0.45;
+	}
+	.sfilm .edge.local {
+		stroke: var(--dg-step-stroke);
+		stroke-dasharray: 2 3;
+	}
+	.sfilm .edge.loop,
+	.sfilm .edge.faint {
+		stroke-dasharray: 3 3;
+	}
+	.sfilm .edge.faint {
+		stroke-opacity: 0.4;
+	}
+	.sfilm .net {
+		stroke: var(--dg-ext-stroke);
+		stroke-width: 1.3;
+		stroke-dasharray: 4 4;
+	}
+	.sfilm .beam {
+		stroke: var(--dg-ext-stroke);
+		stroke-width: 1.3;
+		stroke-dasharray: 3 4;
+	}
+	.sfilm .beam.db {
+		stroke: var(--dg-src-stroke);
+	}
+	/* Words in the drawing. */
+	.sfilm :is(.lbl, .sub, .hdr, .chip-t, .bubble-t) {
+		font-family: var(--__sl-font);
+	}
+	.sfilm .lbl {
+		font-size: 13px;
+		font-weight: 600;
+		fill: var(--sl-color-white);
+	}
+	.sfilm .sub {
+		font-size: 11px;
+		fill: var(--sl-color-gray-3);
+	}
+	.sfilm .hdr {
+		font-size: 12px;
+		fill: var(--sl-color-gray-3);
+	}
+	/* A halo in the panel colour keeps a label readable where a line passes under it. */
+	.sfilm .sf-stage :is(.lbl, .sub, .hdr) {
+		paint-order: stroke;
+		stroke: var(--dg-panel);
+		stroke-width: 3px;
+		stroke-linejoin: round;
+	}
+	.sfilm .sf-stage .mono {
+		font-family: var(--__sl-font-mono);
+	}
+	.sfilm .lbl.mono {
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.sfilm .lbl.node {
+		font-size: 10.5px;
+		font-weight: 400;
+		fill: var(--sl-color-gray-2);
+	}
+	/* The two zones of the Stack chapter, their mark and glyph. */
+	.sfilm .zone {
+		fill: none;
+		stroke: var(--dg-hairline);
+		stroke-width: 1;
+	}
+	.sfilm .hdr.strong {
+		font-weight: 600;
+		fill: var(--sl-color-gray-2);
+	}
+	.sfilm .logo {
+		fill: var(--s);
+	}
+	.sfilm .glyph {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1.3;
+		stroke-linecap: round;
+	}
+	.sfilm .lbl.small {
+		font-size: 12px;
+	}
+	.sfilm .net.faint {
+		stroke-opacity: 0.45;
+	}
+	/* The model's pins; an embedding's matrix (flat: a vector has no depth). */
+	.sfilm .pin {
+		fill: none;
+		stroke: var(--s);
+		stroke-width: 1.1;
+		stroke-linecap: round;
+		vector-effect: non-scaling-stroke;
+	}
+	.sfilm .mat {
+		fill: var(--dg-panel);
+		stroke: var(--s);
+		stroke-width: 1;
+		vector-effect: non-scaling-stroke;
+	}
+	.sfilm .cell {
+		fill: var(--s);
+	}
+	.sfilm .model-chip {
+		fill: var(--dg-panel);
+	}
+	.sfilm .model-name {
+		font-size: 12px;
+		font-weight: 600;
+	}
+	/* Moving things. */
+	.sfilm .sf-token {
+		fill: var(--s);
+		stroke: var(--dg-panel);
+		stroke-width: 2;
+	}
+	.sfilm :is(.sf-dot, .vec) {
+		fill: var(--s);
+	}
+	.sfilm .sf-drop {
+		fill: none;
+		stroke: var(--dg-line);
+		stroke-width: 1.5;
+	}
+	/* Themes. */
+	.sfilm .theme-ring {
+		fill: none;
+		stroke: var(--dg-src-stroke);
+		stroke-dasharray: 3 3;
+	}
+	.sfilm .theme-ring.rising {
+		fill: var(--dg-step-fill);
+		stroke: var(--dg-step-stroke);
+		stroke-dasharray: none;
+	}
+	.sfilm .theme-ring.glow {
+		fill: none;
+		stroke-width: 3;
+	}
+	.sfilm :is(.theme-lbl.rising, .rising-t) {
+		fill: var(--dg-step-stroke);
+		font-weight: 600;
+	}
+	.sfilm .rise-arrow {
+		stroke: var(--dg-step-stroke);
+		stroke-width: 2;
+	}
+	/* Chips, bars, cards. */
+	.sfilm .chip {
+		fill: var(--f);
+		stroke: var(--s);
+		stroke-width: 1;
+	}
+	.sfilm .chip-t {
+		font-size: 10.5px;
+		fill: var(--t);
+		text-anchor: middle;
+	}
+	.sfilm .chip-hl {
+		fill: none;
+		stroke: var(--dg-step-stroke);
+		stroke-width: 2.5;
+	}
+	.sfilm .bar {
+		fill: var(--dg-src-stroke);
+		fill-opacity: 0.55;
+		transform-origin: left center;
+	}
+	.sfilm .scribble {
+		stroke: var(--dg-ext-stroke);
+		stroke-width: 1.3;
+	}
+	.sfilm .model-t {
+		fill: var(--dg-ext-stroke);
+	}
+	.sfilm .card {
+		fill: var(--dg-panel);
+		stroke: var(--dg-step-stroke);
+		stroke-width: 1.1;
+	}
+	.sfilm .txt {
+		stroke: var(--dg-hairline);
+		stroke-width: 3;
+		stroke-linecap: round;
+	}
+	.sfilm .tick {
+		stroke: var(--dg-line);
+		stroke-width: 1.8;
+	}
+	.sfilm .tick.model {
+		stroke: var(--dg-ext-stroke);
+	}
+	.sfilm .tick.po {
+		stroke: var(--dg-po-stroke);
+	}
+	.sfilm .po-t {
+		fill: var(--dg-po-stroke);
+	}
+	.sfilm .po-badge {
+		fill: var(--dg-po-fill);
+		stroke: var(--dg-po-stroke);
+	}
+	.sfilm .mini-card {
+		fill: var(--dg-step-fill);
+		stroke: var(--dg-step-stroke);
+	}
+	.sfilm .lock {
+		stroke: var(--dg-line);
+		stroke-width: 1.6;
+	}
+	.sfilm .lock-hole {
+		fill: var(--dg-line);
+	}
+	.sfilm .chat {
+		fill: none;
+		stroke: var(--dg-hairline);
+	}
+	.sfilm .hair {
+		stroke: var(--dg-hairline);
+	}
+	.sfilm .ai-dot {
+		fill: var(--dg-step-stroke);
+	}
+	.sfilm .bubble.q {
+		fill: var(--dg-src-fill);
+		stroke: var(--dg-src-stroke);
+	}
+	.sfilm .bubble.a {
+		fill: var(--dg-step-fill);
+		stroke: var(--dg-step-stroke);
+	}
+	.sfilm .bubble-t {
+		font-size: 12px;
+		fill: var(--sl-color-white);
+	}
+	/* The player. */
+	.sfilm .sf-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin-top: 0.625rem;
+	}
+	.sfilm .sf-play {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		flex-shrink: 0;
+		padding: 0.3rem 0.8rem 0.3rem 0.6rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-white);
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		cursor: pointer;
+	}
+	.sfilm .sf-play:hover {
+		border-color: var(--sl-color-accent);
+	}
+	.sfilm .sf-icon {
+		width: 0.875rem;
+		height: 0.875rem;
+		fill: currentColor;
+	}
+	.sfilm:not(.is-paused) :is(.sf-icon-play, .sf-when-paused),
+	.sfilm.is-paused :is(.sf-icon-pause, .sf-when-playing) {
+		display: none;
+	}
+	.sfilm.is-still .sf-play {
+		display: none;
+	}
+	.sfilm .sf-chapters {
+		display: flex;
+		flex: 1;
+		gap: 0.25rem;
+		min-width: 0;
+	}
+	.sfilm .sf-chapters button {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		padding: 0.3rem 0.125rem;
+		border: 0;
+		background: none;
+		color: var(--sl-color-gray-3);
+		font: inherit;
+		font-size: 0.75rem;
+		line-height: 1.2;
+		text-align: start;
+		cursor: pointer;
+	}
+	.sfilm .sf-chapters button:hover,
+	.sfilm .sf-chapters button[aria-current] {
+		color: var(--sl-color-white);
+	}
+	.sfilm :is(.sf-play, .sf-chapters button):focus-visible {
+		outline: 2px solid var(--sl-color-accent);
+		outline-offset: 2px;
+		border-radius: 0.375rem;
+	}
+	.sfilm .sf-play:focus-visible {
+		border-radius: 999px;
+	}
+	.sfilm .sf-label {
+		display: flex;
+		gap: 0.25rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.sfilm .sf-num {
+		font-variant-numeric: tabular-nums;
+		color: var(--sl-color-gray-3);
+	}
+	.sfilm .sf-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.sfilm .sf-solo {
+		flex: 1;
+	}
+	.sfilm .sf-track {
+		display: block;
+		height: 3px;
+		border-radius: 2px;
+		background: var(--sl-color-gray-5);
+		overflow: hidden;
+	}
+	.sfilm .sf-fill {
+		display: block;
+		height: 100%;
+		background: var(--sl-color-accent);
+		transform: scaleX(0);
+		transform-origin: left;
+	}
+	.sfilm .sf-chapters button.is-done .sf-fill,
+	.sfilm.is-still .sf-chapters button[aria-current] .sf-fill,
+	.sfilm.is-still .sf-solo .sf-fill {
+		transform: scaleX(1);
+	}
+	/* Captions: stacked in one cell, so the height never changes between chapters (no layout shift). */
+	.sfilm .sf-captions {
+		display: grid;
+		margin-top: 0.5rem;
+	}
+	.sfilm .sf-captions > p {
+		grid-area: 1 / 1;
+		margin: 0;
+		visibility: hidden;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+	}
+	.sfilm .sf-captions > p.is-current {
+		visibility: visible;
+	}
+	.sfilm .sf-still-note {
+		display: none;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+	}
+	.sfilm.is-still .sf-still-note {
+		display: block;
+	}
+	.sfilm .sf-transcript {
+		margin-top: 0.75rem;
+		font-size: var(--sl-text-sm);
+	}
+	.sfilm .sf-transcript summary {
+		cursor: pointer;
+		color: var(--sl-color-gray-2);
+	}
+	.sfilm .sf-transcript ol {
+		margin-top: 0.5rem;
+	}
+	.sfilm .sf-transcript .sf-steps {
+		margin-top: 0.25rem;
+		list-style: lower-alpha;
+		color: var(--sl-color-gray-2);
+	}
+	.sfilm .sf-transcript .sf-steps li {
+		margin-top: 0.125rem;
+	}
+	.sfilm .sf-transcript .sf-steps-title {
+		margin: 0.5rem 0 0;
+		font-weight: 600;
+	}
+	/* The subtitle of the step firing: under the drawing, inside the stage. Every line of the film sits in the
+	   same grid cell, so the band keeps the height of the longest one (no layout shift). Shown only while the
+	   film moves; still, the transcript lists the steps. */
+	.sfilm .sf-subs {
+		padding: 0.5rem 0.875rem 0.5rem;
+		border-top: 1px solid var(--dg-hairline);
+		font-size: var(--sl-text-sm);
+		line-height: 1.4;
+		color: var(--sl-color-gray-2);
+	}
+	.sfilm:not(.is-anim) .sf-subs {
+		display: none;
+	}
+	.sfilm :is(.sf-lines, .sf-marks) {
+		display: grid;
+	}
+	.sfilm .sf-subs-scene {
+		display: contents;
+	}
+	.sfilm [data-for-scene] {
+		visibility: hidden;
+	}
+	.sfilm[data-active='0'] [data-for-scene='0'],
+	.sfilm[data-active='1'] [data-for-scene='1'],
+	.sfilm[data-active='2'] [data-for-scene='2'],
+	.sfilm[data-active='3'] [data-for-scene='3'],
+	.sfilm[data-active='4'] [data-for-scene='4'],
+	.sfilm[data-active='5'] [data-for-scene='5'] {
+		visibility: visible;
+	}
+	/* The step marker: one dot per step; past dots full grey, the current one filling in its kind's colour while
+	   its subtitle is read, the next ones empty. It shows where the chapter is and the time left on a step. */
+	.sfilm .sf-pips {
+		grid-area: 1 / 1;
+		display: flex;
+		gap: 0.375rem;
+		margin-top: 0.375rem;
+	}
+	.sfilm .sf-pip {
+		position: relative;
+		width: 0.5rem;
+		height: 0.5rem;
+		border: 1px solid var(--dg-line);
+		border-radius: 50%;
+		overflow: hidden;
+	}
+	.sfilm .sf-pip > span {
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+	}
+	.sfilm .sf-pip-fill {
+		background: var(--s);
+	}
+	.sfilm .sf-pip-done {
+		background: var(--dg-line);
+	}
+	.sfilm .sf-sub {
+		grid-area: 1 / 1;
+		margin: 0;
+	}
+	.sfilm .sf-sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.sfilm .sf-sub code {
+		margin-inline-end: 0.25rem;
+		padding: 0.05rem 0.375rem;
+		border: 1px solid var(--s);
+		border-radius: 0.25rem;
+		background: var(--f);
+		color: var(--t);
+		font-family: var(--__sl-font-mono);
+		font-size: 0.8125rem;
+		font-weight: 600;
+	}
+	@media (max-width: 40rem) {
+		/* Chapter buttons show their number only; the title stays in the accessible name. */
+		.sfilm .sf-name {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.sfilm .sf-chapters button {
+			align-items: center;
+		}
+	}
+</style>

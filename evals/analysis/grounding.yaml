@@ -1,0 +1,175 @@
+# Analysis v2, grounding (ADR-059): gold pairs need → wiki sections, for the retrieval eval (`make eval-grounding`).
+#
+# Each pair is one need as the reading writes it (`statement`, `quotes` copied from the feedback), searched as
+# the grounding searches it (statement then quotes, embedded as a query, cosine over the French wiki).
+# - `expect`: the sections that answer it, `<page_slug>#<anchor>` as the chunker names them (`make test` checks
+#   each exists in the real sources). A pair is found at k when one of them is in the first k hits.
+# - `expect: []`: nothing in the wiki answers the need (a `new` capability). These pairs measure the floor: the
+#   best similarity of a need the documentation cannot answer, against those it can.
+# - `resolution`: the verdict a correct judge gives (`|` for two defensible ones); the cases eval scores it,
+#   this file documents it.
+# Needs from run #276 (the owner's 20 feedback of 2026-12-06), copied from the running stack (read-only GET);
+# `android-push` from gold FB-0147's symptom.
+
+version: 1
+pairs:
+- id: asana-attachments
+  feedback: 584
+  statement: Reprise des pièces jointes à l'import Asana
+  quotes: ["aucune pièce jointe n'a suivi", "Il nous faudrait un import qui reprenne aussi les fichiers joints."]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet
+  - module-integrations#intégrations--limites-connues
+  - faq#comment-migrer-un-projet-depuis-jira-ou-asana-
+- id: asana-statuses
+  feedback: 592
+  statement: Respect des statuts Asana dans les colonnes à l'import
+  quotes: ["les statuts d'origine ne sont reliés à aucune colonne, toutes les tâches tombent dans la première"]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet
+  - module-integrations#intégrations--limites-connues
+  - faq#comment-migrer-un-projet-depuis-jira-ou-asana-
+- id: asana-subtasks
+  feedback: 616
+  statement: Rattachement des sous-tâches à leur parent à l'import Asana
+  quotes: ["chaque sous-tâche arrive comme une tâche indépendante, détachée de sa tache parente"]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#intégrations--import-jira-et-asana-incomplet
+  - module-integrations#intégrations--limites-connues
+  - faq#comment-migrer-un-projet-depuis-jira-ou-asana-
+- id: drive-attach
+  feedback: 353
+  statement: Joindre un fichier Google Drive à une tâche
+  quotes: ["Est-ce qu'on peut les joindre à une tâche directement depuis le Drive, sans les télécharger avant ?"]
+  resolution: exists
+  expect:
+  - faq#comment-joindre-un-fichier-google-drive-à-une-tâche-
+  - module-integrations#intégrations--fonctionnalités-disponibles
+- id: drive-attach-too
+  feedback: 459
+  statement: Joindre des fichiers Google Drive aux tâches sans les télécharger
+  quotes: ["Je voudrais les joindre aux tâches du chantier sans les télécharger puis les remettre en ligne."]
+  resolution: exists
+  expect:
+  - faq#comment-joindre-un-fichier-google-drive-à-une-tâche-
+  - module-integrations#intégrations--fonctionnalités-disponibles
+- id: gantt-pdf
+  feedback: 556
+  statement: Export du Gantt complet en PDF sur plusieurs pages
+  quotes: ["un PDF du Gantt complet, sur plusieurs pages s'il faut, pour le maître d'ouvrage"]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#vue-gantt--export-limité-à-la-zone-visible
+  - module-vue-gantt#vue-gantt--limites-connues
+  - faq#comment-exporter-la-vue-gantt-pour-un-point-client-
+- id: gantt-png-cut
+  feedback: 461
+  statement: Export du Gantt complet, au-delà de la zone visible
+  quotes: ["le png coupe tout ce qui dépasse de l'écran", "il me faut le gantt entier en pdf"]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#vue-gantt--export-limité-à-la-zone-visible
+  - module-vue-gantt#vue-gantt--limites-connues
+  - faq#comment-exporter-la-vue-gantt-pour-un-point-client-
+- id: gantt-milestones
+  feedback: 833
+  statement: Jalons absents ou décalés dans la vue Gantt
+  quotes: ["les jalons que j’ai créés pour nos projets de développement de contenus pédagogiques n’apparaissent plus correctement dans la frise chronologique"]
+  resolution: defect
+  expect:
+  - module-vue-gantt#vue-gantt--fonctionnalités-disponibles
+  - module-vue-gantt#vue-gantt--rôle-du-module
+- id: daily-summary-off
+  feedback: 433
+  statement: Désactiver le résumé quotidien par e-mail
+  quotes: ["Est-ce que chacun peut couper ce résumé de son côté, dans ses préférences ?"]
+  resolution: exists
+  expect:
+  - faq#comment-recevoir-un-seul-e-mail-par-jour-
+  - module-notifications#notifications--fonctionnalités-disponibles
+  - notes-de-version-4-11#version-411--résumé-quotidien-par-e-mail
+- id: api-tokens
+  feedback: 595
+  statement: Voir et révoquer les jetons d'API de l'espace de travail
+  quotes: ["je ne vois pas quels jetons existent dans notre espace de travail, et je ne peux pas en révoquer un"]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#api--jetons-sans-limite-de-droits-ni-dexpiration
+  - securite-et-conformite#jetons-dapi-et-serveur-mcp
+  - module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--limites-connues
+- id: recurring-tasks
+  feedback: 348
+  statement: Tâches récurrentes
+  quotes: ["des taches qui se répètent pour nos clôtures mensuelles"]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#tâches--pas-de-tâches-récurrentes
+  - module-listes-et-taches#listes-et-tâches--limites-connues
+- id: gitlab
+  feedback: 408
+  statement: Intégration GitLab
+  quotes: ["Et pour GitLab ?"]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#intégrations--pas-de-lien-avec-gitlab-bitbucket-azure-devops-ou-un-serveur-git-auto-hébergé
+  - module-integrations#intégrations--limites-connues
+- id: gitlab-self-hosted
+  feedback: 363
+  statement: Connecteur pour une instance GitLab auto-hébergée
+  quotes: ["Un connecteur vers une instance GitLab auto-hébergée nous permettrait de lier MR et tâches."]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#intégrations--pas-de-lien-avec-gitlab-bitbucket-azure-devops-ou-un-serveur-git-auto-hébergé
+  - module-integrations#intégrations--limites-connues
+- id: mcp-sprint
+  feedback: 686
+  statement: Lire le sprint en cours via le serveur MCP
+  quotes: ["Notre assistant IA passe par le serveur MCP pour préparer les points de prod, mais il ne voit rien du sprint en cours"]
+  resolution: known_limit
+  expect:
+  - limites-connues-et-contournements#api--serveur-mcp-en-bêta
+  - module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--limites-connues
+  - module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--outils-du-serveur-mcp
+- id: invitation-spam
+  feedback: 610
+  statement: E-mails d'invitation rangés dans les courriers indésirables
+  quotes: ["il est rangé dans leurs courriers indésirables"]
+  resolution: defect|exists
+  expect:
+  - faq#un-invité-na-pas-reçu-son-e-mail-dinvitation--que-faire-
+- id: android-push
+  feedback: FB-0147
+  statement: Notifications push Android absentes depuis la 4.12
+  quotes: ["depuis la 4.12 plus aucun push sur android"]
+  resolution: defect
+  expect:
+  - notes-de-version-4-12#version-412--nouveau-moteur-de-notifications-push
+  - module-applications-mobiles#applications-mobiles--fonctionnalités-disponibles
+- id: time-tracking
+  feedback: 339
+  statement: Suivi du temps passé par épisode pour la facturation
+  quotes: ["pas moyen de suivre les heures de studio par episode pr facturer nos clients en régie ??"]
+  resolution: known_limit|new  # BL-10 sits in the module's backlog table, not available: the rubric's known_limit
+  expect:
+  - module-listes-et-taches#listes-et-tâches--éléments-de-backlog-liés
+- id: summary-filters
+  feedback: 843
+  statement: Filtres par type de notification dans le résumé quotidien
+  quotes: ["en ajoutant des filtres par type de notification (mentions, commentaires, affectations de tâches) ou par niveau d’urgence"]
+  resolution: new
+  expect: []
+- id: sms
+  feedback: 806
+  statement: Notifications par SMS en complément des e-mails
+  quotes: ["pourrait-on avoir des notifs SMS en plus des mails ?"]
+  resolution: new
+  expect: []
+- id: sms-deadlines
+  feedback: 844
+  statement: Notifications par SMS pour les échéances
+  quotes: ["la possibilité de recevoir des notifications par SMS pour les échéances importantes"]
+  resolution: new
+  expect: []

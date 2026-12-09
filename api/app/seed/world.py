@@ -14,23 +14,34 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.scoring import ScoringRules
 from app.domain.vocabulary import Segment
+from app.prioritization.rules.factors import PriorityRules
+from app.prioritization.rules.triage import TriageRules
+from app.stories.estimation.scale import FIBONACCI
 
-FIBONACCI_POINTS = {1, 2, 3, 5, 8, 13, 21}
-EXPECTED_ACCOUNTS = 40
-EXPECTED_SEGMENT_SPLIT = {"enterprise": 6, "mid": 12, "smb": 22}
+FIBONACCI_POINTS = frozenset(FIBONACCI)  # one scale, estimation's (T6.3)
+EXPECTED_ACCOUNTS = 43
+EXPECTED_SEGMENT_SPLIT = {"enterprise": 6, "mid": 14, "smb": 23}
 EXPECTED_PERSONAS = 6
-EXPECTED_BACKLOG_ITEMS = 25
+EXPECTED_BACKLOG_ITEMS = 35
 EXPECTED_REFERENCE_STORIES = 5
 MUST_MAX_SHARE = 0.6  # PLAN D9: Must never takes more than 60 % of the capacity
-MATCH_TARGETS = ("BL-06", "BL-07")  # planted signals #5 and #4 must match these existing items
+# The weak-signal cap (TV.1 decision 3) lowers a ceiling into the horizon: a Must cap lowers nothing, a Won't
+# cap would push a weak signal out of the plan, which is the PO's call, not a rule's.
+CEILING_CAPS = frozenset({"should", "could"})
+# Themes matched to existing items: planted signals #5 and #4, wave 2 (API tokens, Jira/Asana import), wave 3
+# (search filters, client portal, Spart AI, MCP tools, API lists, Discord threads).
+MATCH_TARGETS = (
+    *("BL-06", "BL-07", "BL-26", "BL-27"),
+    *("BL-22", "BL-30", "BL-31", "BL-32", "BL-33", "BL-34", "BL-35"),
+)
 # Planted signals that must be discovered as NEW: no backlog title may already cover them.
 MUST_BE_ABSENT = {
     "SSO / SAML": re.compile(r"\b(sso|saml)\b", re.I),
     "Gantt PDF export": re.compile(r"\bpdf\b", re.I),
     "Microsoft Teams": re.compile(r"\bteams\b", re.I),
     "offline mode": re.compile(r"hors[ -]ligne|offline", re.I),
+    "Bitbucket / Azure DevOps": re.compile(r"bitbucket|azure devops", re.I),
 }
 
 
@@ -131,6 +142,9 @@ class Delivery(_Model):
     sprint_length_days: int
     sprint_capacity_points: int
     squads: int
+    # The plan's span (TV.1): MoSCoW fills `horizon_sprints * sprint_capacity_points`, less the bug share.
+    horizon_sprints: int = Field(ge=1)
+    bug_reserve: float = Field(ge=0, lt=1)
 
 
 class Strategy(_Model):
@@ -139,7 +153,10 @@ class Strategy(_Model):
     okrs: list[Okr]
     lenses: list[Lens]
     delivery: Delivery
-    scoring: ScoringRules  # validated by the domain model itself (scales complete and ordered)
+    # validated by the domain model itself (scales complete and ordered, confidence levels, the cap's types);
+    # v1's `ScoringRules` plus prioritization's keys, so v1 readers keep reading it unchanged
+    scoring: PriorityRules
+    triage: TriageRules  # bug severity thresholds (TT.4), positive by the domain model
     principles: list[str]
 
 
@@ -205,8 +222,12 @@ class World(_Model):
 
 
 def default_world_dir() -> Path:
-    """`seed/world/` at the repository root (api/app/seed/world.py → ../../../seed/world)."""
-    return Path(__file__).resolve().parents[3] / "seed" / "world"
+    """`seed/world/` of the repository the settings name (`REPO_DIR`: `/repo` in copilot-api, the checkout
+    otherwise), so a runner the console starts in the container reads the same world as on the host (TC.32:
+    the file's own place pointed at `/seed/world` there)."""
+    from app.core.settings import get_settings
+
+    return get_settings().repo_dir / "seed" / "world"
 
 
 def _read(path: Path) -> dict[str, object]:
@@ -325,6 +346,11 @@ def check_integrity(world: World) -> list[str]:
     for size, points in scoring.effort_tshirt_points.items():
         if points not in FIBONACCI_POINTS:
             err(f"scoring: T-shirt {size} = {points} points is not on the Fibonacci scale")
+    cap = scoring.ceiling_cap
+    if cap.cap not in CEILING_CAPS:
+        err(f"scoring: ceiling_cap {cap.cap} must be one of {sorted(CEILING_CAPS)} (decision 3)")
+    if len(set(cap.flags)) != len(cap.flags):
+        err(f"scoring: ceiling_cap lists a flag twice ({', '.join(cap.flags)})")
 
     # backlog
     if len(world.backlog) != EXPECTED_BACKLOG_ITEMS:
@@ -348,6 +374,6 @@ def check_integrity(world: World) -> list[str]:
     by_id = {b.id: b for b in world.backlog}
     for target in MATCH_TARGETS:
         if target not in by_id or by_id[target].state != "backlog":
-            err(f"{target}: must exist in state 'backlog' (match target of a planted signal)")
+            err(f"{target}: must exist in state 'backlog' (match target of a theme)")
 
     return errors

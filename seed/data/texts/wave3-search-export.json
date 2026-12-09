@@ -1,0 +1,134 @@
+{
+  "FB-0318": {
+    "subject": "Chercher un mot dans les documents joints",
+    "body": "Bonjour,\n\nJe vous écris pour une demande, rien d'urgent mais ça me rendrait bien service sur les chantiers.\n\nOn joint plein de documents à nos tâches dans Cadenza : comptes rendus de réunion de chantier, PV de réception des lots, fiches techniques des matériaux, devis des sous-traitants. Le souci, c'est le jour où il faut remettre la main dessus. Par exemple je me souviens qu'un compte rendu parlait d'une reprise d'étanchéité sur une toiture terrasse, mais impossible de me rappeler à quelle tâche il est rattaché. Je tape « étanchéité » dans la recherche et rien ne sort, parce que le mot est dans le document, pas dans la tâche.\n\nDu coup on ouvre les pièces jointes une par une, tâche après tâche, et sur une grosse opération ça prend un temps fou.\n\nCe qui nous aiderait : que la recherche lise aussi le contenu des documents joints, et qu'en tapant un mot on retombe sur la tâche qui porte le fichier.\n\nC'est quelque chose que vous pourriez envisager ?\n\nMerci d'avance,\nJulie Marchand\nConductrice de travaux, Oriel Habitat"
+  },
+  "FB-0319": {
+    "body": "Même besoin chez nous. Quand je cherche un brief, je tombe sur tout ce que l'équipe a écrit sur le sujet ; pouvoir ne garder que les tâches et commentaires d'une seule personne, notre régisseur par exemple, nous ferait gagner pas mal de temps."
+  },
+  "FB-0322": {
+    "subject": "Recherche : tâches récentes introuvables",
+    "body": "Bonjour,\n\nJe vous signale un problème qui nous a mis en difficulté. Quand quelqu'un crée une tâche, elle n'apparaît dans la recherche que plusieurs heures après. Votre documentation parle pourtant d'un index à jour dans la minute.\n\nConcrètement, une association partenaire nous a transmis une demande urgente de pièces pour un dossier de subvention. Ma collègue l'a saisie aussitôt dans Cadenza ; quelques heures plus tard, personne ne la retrouvait en tapant le nom du partenaire, et nous avons répondu trop tard.\n\nPouvez-vous regarder rapidement ce qui se passe ?\n\nCordialement,\nNathalie Girard\nCoordinatrice de programmes, Fondation Ardéa"
+  },
+  "FB-0323": {
+    "subject": "Recherche sans accent : tâches non trouvées",
+    "body": "Constaté : quand on tape un mot sans son accent dans la recherche, les tâches où il est écrit correctement ne remontent pas. Exemple chez nous : « episode » ne renvoie aucune tâche, alors que tout le projet de doublage est découpé en tâches « Épisode … ». Même chose avec « detection », qui ne trouve pas nos tâches de « détection » des répliques.\nAttendu : comme l'indique le wiki, la recherche devrait ignorer les accents.\nContexte : l'équipe et les comédiens tapent vite, souvent sans accents, et finissent par croire que la tâche n'existe pas. Pas bloquant, mais agaçant au quotidien.\nRachida"
+  },
+  "FB-0331": {
+    "body": "+1, et j'ajouterais : pouvoir limiter la recherche à un seul projet, ou aux tâches d'un statut donné. Quand je cherche « rendu compositing », je récupère tous les films du studio, y compris des plans validés depuis longtemps."
+  },
+  "FB-0340": {
+    "subject": "Tâche renommée introuvable sous son nouveau titre",
+    "body": "Constaté : après le renommage d'une tâche, la recherche ne la trouve plus que sous son ancien intitulé. Le nouveau titre ne donne aucun résultat.\nCas réel : un client nous a adressé une demande urgente concernant une déclaration à déposer. La tâche, créée sous un titre provisoire, a ensuite été renommée avec le nom du client. Mon collaborateur l'a cherchée sous ce nom, ne l'a pas trouvée, et la demande a été traitée en retard. Le client ne l'a pas bien pris.\nAttendu : la tâche doit être trouvée sous son titre actuel, comme le prévoit votre documentation.\nIsabelle Chevalier"
+  },
+  "FB-0344": {
+    "body": "la recherche zappe les mots derrière une apostrophe : « affiche » ne trouve pas ma tâche « commander l'affiche du festival »"
+  },
+  "FB-0353": {
+    "subject": "Recherche par nom de pièce jointe",
+    "body": "Besoin : retrouver une pièce jointe en tapant son nom de fichier dans la recherche, par exemple « grand-livre-provisoire ». Aujourd'hui ce nom n'est pas pris en compte, alors que nos dossiers clients contiennent beaucoup de relevés et de justificatifs joints aux tâches. Pas urgent."
+  },
+  "FB-0362": {
+    "subject": "Pièces jointes et recherche",
+    "body": "Bonjour Camille,\n\nPetite demande de fond, pas urgente, mais qui finit par nous coûter du temps.\n\nÀ l'atelier, chaque tâche de projet porte ses documents : plans, notices, comptes rendus de réunion avec le maître d'ouvrage, échanges avec le bureau d'études. Le problème, c'est que la recherche de Cadenza ne voit pas ce qu'il y a dans ces fichiers. Pour qu'une tâche ressorte quand on cherche « garde-corps » ou « menuiseries extérieures », on a pris l'habitude de recopier à la main les mots importants du document dans la description de la tâche.\n\nC'est fastidieux, on en oublie toujours, et la description finit en liste de mots-clés illisible. Les plus jeunes de l'équipe ne le font pas systématiquement, donc certains documents restent introuvables, sauf à ouvrir les pièces jointes une à une.\n\nCe qu'il nous faudrait, c'est que la recherche lise aussi les documents joints, pour qu'on arrête ce recopiage. Est-ce envisagé de votre côté ?\n\nMerci et bonne journée,\nVincent Arnaud\nArchitecte associé, Atelier Sarrasin"
+  },
+  "FB-0365": {
+    "subject": "Recherche sensible aux majuscules",
+    "body": "Constaté : la recherche ne renvoie pas les mêmes tâches selon que je tape « Lancement presse » ou « lancement presse ». Avec la majuscule, plusieurs tâches de la campagne disparaissent des résultats. Le wiki indique pourtant que les majuscules sont ignorées. Rien de grave, mais on doute à chaque recherche.\nChloé"
+  },
+  "FB-0366": {
+    "subject": "Enregistrer une recherche pour la relancer",
+    "body": "Besoin : pouvoir enregistrer une recherche que l'on fait souvent et la relancer en un clic, sans la retaper.\nContexte : à la fondation, je refais sans arrêt les mêmes recherches pour suivre nos programmes, par exemple « rapport intermédiaire » ou « convention de partenariat ». A chaque fois il faut retaper les termes exacts, et mes collègues ne tapent jamais tout à fait les mêmes, donc on ne voit pas les mêmes résultats.\nSouhait : une liste de recherches sauvegardées, accessible depuis la barre de recherche.\nCe serait un vrai gain de temps pour la coordination.\nNathalie Girard"
+  },
+  "FB-0373": {
+    "body": "Des tâches supprimées remontent toujours dans les résultats de recherche. Conséquence directe : noyée parmi ces résultats obsolètes, la demande urgente d'un partenaire n'a pas été retrouvée à temps par la rédaction. Merci de corriger ce dysfonctionnement dans les meilleurs délais."
+  },
+  "FB-0377": {
+    "subject": "Fiche PDF de tâche coupée",
+    "body": "Bonjour,\n\nOn utilise l'export PDF des tâches pour donner la fiche d'intervention aux poseurs avant qu'ils montent sur le toit. Problème : dès que la description est longue, le texte s'arrete net en bas de la page. Pas de page suivante, la fin passe à la trappe. Et c'est justement à la fin qu'on met les consignes de raccordement et de sécurité.\n\nDu coup les gars m'appellent depuis le chantier pour avoir la suite. Vous pouvez regarder ça ?\n\nMerci,\nRomain Castel\nChef d'équipe pose, Volterre Solaire"
+  },
+  "FB-0383": {
+    "subject": "Demande client ratée à cause de la recherche",
+    "body": "Bonjour,\n\nUn client nous a relancés sur une demande urgente qu'on n'a jamais traitée : la tâche était bien dans Cadenza, mais personne ne l'a retrouvée par la recherche. Franchement, c'est inacceptable. Que se passe-t-il avec votre index ?\n\nOlivier Chauvin\nManager de mission, Altimance Conseil"
+  },
+  "FB-0389": {
+    "subject": "Export PDF d'un projet complet",
+    "body": "Besoin : exporter un projet entier en un seul PDF, avec toutes ses tâches, leur description et leurs commentaires.\nContexte : sur nos programmes de robots d'entrepôt, une bonne partie des décisions techniques se prend dans les commentaires des tâches (choix d'un capteur, arbitrage sur un composant, retour d'essai d'un prototype). Pour relire un programme d'un bloc, ou le partager avec un fournisseur qui n'a pas accès à Cadenza, il nous faut un document unique et lisible.\nAttendu : depuis le menu du projet, une option qui produit ce PDF complet, dans l'ordre des tâches.\nÉlodie Marchetti"
+  },
+  "FB-0392": {
+    "subject": "Export Markdown : cases à cocher et tableaux cassés",
+    "body": "Bonjour,\n\nOn teste l'export Markdown d'un projet, depuis le menu du projet. Au fablab, chaque machine a sa tâche avec une description bien rangée : une liste de vérifications à cocher avant utilisation (buse propre, plateau calibré, aspiration branchée) et un tableau des réglages par matériau pour la decoupeuse laser. On voulait récupérer tout ça dans le dépôt où les bénévoles rangent les fiches de l'atelier.\n\nConstaté :\n- les cases à cocher sortent comme du texte brut, avec des crochets mal fermés, et on ne sait plus ce qui est coché ou non ;\n- les tableaux arrivent en vrac, les colonnes collées les unes aux autres sur une seule ligne, donc les réglages sont illisibles.\n\nAttendu : d'après le wiki, l'export conserve les cases à cocher et les tableaux. Dans Cadenza l'affichage est nickel, c'est seulement le fichier exporté qui est abîmé.\n\nPas urgent de notre côté, on est une petite asso et on peut attendre, mais ce serait dommage de devoir tout remettre en forme à la main après chaque export.\n\nMerci pour l'outil en tout cas,\nRémi, animateur du fablab"
+  },
+  "FB-0393": {
+    "subject": "Rechercher dans le contenu des pièces jointes",
+    "body": "Bonjour,\n\nUne suggestion pour la recherche, qui nous rend déjà bien service au quotidien.\n\nContexte : au service fabrication, chaque ouvrage a sa tâche dans Cadenza, et on y joint tout ce qui circule avec l'imprimeur : devis, bons à tirer, fiches techniques du papier, épreuves corrigées. Quand un sujet revient des semaines plus tard, par exemple une question sur un papier bouffant ou sur un pelliculage mat, on se souvient du mot mais pas de l'ouvrage concerné. Or la recherche ne regarde que les tâches et les commentaires : le contenu des fichiers joints lui échappe complètement.\n\nBesoin : pouvoir taper un mot présent dans un document joint et retomber sur la tâche qui le porte. Même un résultat simple, du type « trouvé dans la pièce jointe de telle tâche », nous suffirait.\n\nAujourd'hui on ouvre les fichiers un par un en espérant tomber sur le bon, ce qui marche mais prend du temps, surtout quand beaucoup de titres partent en même temps chez l'imprimeur.\n\nRien d'urgent, mais ce serait une amélioration très appréciée par l'équipe.\n\nMerci,\nMathilde Garnier\nResponsable de fabrication, Éditions Pivoine"
+  },
+  "FB-0398": {
+    "subject": "Export Markdown : liens entre tâches cassés",
+    "body": "Bonjour Camille,\n\nCôté produit, on a branché l'export Markdown d'un projet sur notre documentation interne : à chaque version de la plateforme, on exporte le projet, le fichier part dans le dépôt de la doc et il est publié pour les équipes pédagogiques et le support.\n\nProblème : dans le fichier exporté, les liens d'une tâche vers une autre tâche ne mènent nulle part. Ils pointent vers des adresses qui renvoient une erreur, alors que dans Cadenza les mêmes liens fonctionnent. Nos fiches de fonctionnalité renvoient beaucoup aux tâches de spécification liées, donc toute la navigation de la doc est cassée.\n\nConséquence concrète : la documentation actuellement publiée est incomplète et fausse par endroits. Des renvois mènent à des pages d'erreur, des pans entiers de spécification sont inaccessibles, et le support s'en sert pour répondre aux enseignants.\n\nPour l'instant on a gelé la publication et on corrige les liens à la main dans le fichier, ce qui n'est pas tenable.\n\nPouvez-vous traiter ça en priorité ? Je peux vous envoyer un export d'exemple si besoin.\n\nMerci,\nPaul Moisan\nProduct manager, Classyne"
+  },
+  "FB-0400": {
+    "subject": "Images absentes du PDF de la tâche",
+    "body": "Quand j'exporte une fiche d'inspection en PDF, les images que j'ai collées dans la description (schémas de fissures, captures du relevé) ne sortent pas. Juste du blanc à la place. Dans la tâche elles s'affichent bien. Pas urgent mais c'est genant.\nMalik"
+  },
+  "FB-0405": {
+    "subject": "Filtre par auteur dans la recherche",
+    "body": "Bonjour Hugo,\n\nSur nos missions, plusieurs consultants commentent les mêmes tâches, et je cherche souvent ce qu'une personne précise a écrit : la recommandation d'un associé, la remarque d'un consultant sur un livrable client. Aujourd'hui la recherche me renvoie tout le monde en vrac, et je dois ouvrir chaque résultat pour voir qui en est l'auteur.\n\nPouvoir filtrer les résultats par auteur nous ferait gagner un temps précieux, surtout en fin de mission quand il faut retrouver vite la position de chacun. C'est dans vos cartons ?\n\nBonne journée,\nOlivier Chauvin\nManager de mission, Altimance Conseil"
+  },
+  "FB-0412": {
+    "subject": "Exporter un projet complet en PDF",
+    "body": "Bonjour,\n\nJe vous écris au sujet de l'export PDF des tâches, que nous utilisons beaucoup depuis sa sortie.\n\nAu PMO, nous avons régulièrement besoin de rassembler le contenu complet d'un projet de déploiement de nos logiciels de supervision dans un seul document, pour nos revues internes. Aujourd'hui, la seule façon d'y arriver est d'ouvrir chaque tâche, de lancer « Exporter en PDF », d'enregistrer le fichier, puis de recommencer avec la suivante. Une fois tous les fichiers récupérés, une collègue les fusionne dans le bon ordre avec un outil externe, vérifie qu'aucune tâche n'a été oubliée et renomme le tout.\n\nSur un projet de taille moyenne, l'exercice prend une bonne partie de la journée et reste source d'erreurs : une tâche manquante, un ordre inversé, un fichier en double.\n\nIl nous faudrait un export qui produise directement un PDF unique pour l'ensemble d'un projet, depuis le menu du projet. Ce n'est pas urgent pour nous, mais ce serait un vrai confort.\n\nPouvez-vous me dire si c'est envisagé ?\n\nCordialement,\nNadège Poulain\nResponsable PMO, Ferronde Logiciels"
+  },
+  "FB-0413": {
+    "subject": "Export Markdown vide sur un gros projet",
+    "body": "Constaté : sur notre plus gros projet client (refonte d'un site e-commerce, énormément de tâches et de longues descriptions), « Exporter en Markdown » télécharge bien un fichier… mais il est vide. Aucune tâche, aucun titre, rien. Testé à plusieurs reprises, même résultat.\nSur un petit projet, l'export fonctionne correctement.\nAttendu : un fichier avec toutes les tâches du projet, comme sur les petits projets.\nFranchement décevant : on comptait dessus pour verser le contenu du projet dans notre dépôt. Pas bloquant tout de suite, mais à corriger.\nCamille"
+  },
+  "FB-0418": {
+    "body": "si je tape ceramique sans accent, aucune de mes tâches « céramique » ne sort… je perds du temps à chaque recherche"
+  },
+  "FB-0420": {
+    "subject": "Dossier de fin de chantier en PDF",
+    "body": "Bonjour,\n\nÀ la fin de chaque chantier d'inspection, on doit remettre au maître d'ouvrage un dossier complet, et le garder en archive chez nous. Ça se joue à la réception de l'ouvrage, donc pas le choix.\n\nJ'ai essayé l'export Markdown du projet, mais ça ne colle pas : les commentaires n'y sont pas, alors que c'est là qu'on note les constats et les échanges avec le bureau d'études. Sans eux le dossier ne vaut rien.\n\nIl nous faudrait un seul PDF avec tout le projet, tâches et commentaires. On a une réception qui arrive, c'est pressant.\n\nMalik Benaïssa\nTechnicien d'inspection, Pontavel Inspection"
+  },
+  "FB-0423": {
+    "subject": "Ordre des commentaires dans le PDF d'une tâche",
+    "body": "Bonjour,\n\nNous exportons régulièrement des tâches en PDF pour les joindre aux dossiers de nos opérations. Sur la fiche générée, les commentaires n'apparaissent pas dans l'ordre chronologique : une réponse précède la question à laquelle elle répond, la levée d'une réserve arrive avant la réserve elle-même.\n\nPour un document censé retracer les échanges sur un ouvrage, c'est gênant : impossible de reconstituer le fil de la discussion sans revenir dans Cadenza. Votre documentation annonce pourtant un ordre chronologique.\n\nMerci de corriger ce point.\n\nThierry Roussel\nDirecteur technique, Oriel Habitat"
+  },
+  "FB-0431": {
+    "subject": "Petit souci de recherche avec les apostrophes",
+    "body": "Bonjour Camille,\n\nRien de grave, mais je préfère vous le signaler. Quand un mot est collé à une apostrophe dans une tâche, la recherche ne le trouve pas. Par exemple, j'ai une tâche « Relire l'argumentaire commercial » : en tapant « argumentaire », elle ne sort pas. Pareil pour « Brief d'identité visuelle » quand je cherche « identité ».\n\nPour une agence qui écrit tout en français, ça arrive souvent, et on finit par douter de la recherche. Vous pourrez regarder quand vous aurez un moment ?\n\nBonne journée,\nHélène Le Gall\nDirectrice de clientèle, Agence Cormoran"
+  },
+  "FB-0436": {
+    "subject": "Export complet d'un projet pour la réception",
+    "body": "Contexte : à la réception d'une installation photovoltaïque, on doit remettre au client un dossier complet du chantier, et en garder une copie en archive. Tout est dans Cadenza : les tâches de pose, les descriptions, les remarques de l'équipe en commentaire.\nProblème : rien ne permet de sortir tout ça d'un coup. On bricole, et à chaque réception c'est la course.\nBesoin : un export du projet complet en un seul document PDF, tâches et commentaires compris, prêt à remettre et à archiver.\nLes prochaines mises en service approchent et on n'a rien de propre à remettre.\nRomain"
+  },
+  "FB-0443": {
+    "body": "ce serait bien de pouvoir taper le nom d'un fichier joint dans la recherche, genre « rapport-pile-nord », et tomber direct sur la tâche. la je fouille tâche par tâche"
+  },
+  "FB-0445": {
+    "subject": "Doc générée depuis l'export Markdown erronée",
+    "body": "On génère notre doc publique à partir de l'export Markdown d'un projet. Le résultat publié est incomplet, et par endroits faux par rapport au contenu des tâches dans Cadenza. Nos utilisateurs lisent une doc erronée en ce moment. Bloquant, à traiter vite svp.\nLéo"
+  },
+  "FB-0454": {
+    "body": "Le PDF d'une tâche tronque les descriptions longues : le texte s'interrompt en bas de page, sans suite. Pour nos fiches qualité, le document exporté est donc incomplet. À corriger quand vous le pourrez."
+  },
+  "FB-0464": {
+    "subject": "Images manquantes dans l'export PDF d'une tâche",
+    "body": "Constaté : quand on exporte une tâche en PDF, les images collées dans la description n'apparaissent pas. À leur place, un espace vide ; le texte, lui, est bien là.\nContexte : nos tâches de fabrication contiennent souvent des visuels collés directement dans la description (extrait de maquette de couverture, gabarit de pliage). On envoie la fiche PDF à l'imprimeur pour qu'il ait toutes les consignes au même endroit. Sans les images, la fiche ne sert plus à grand-chose et il faut renvoyer les visuels à part, avec un risque de confusion.\nAttendu : les images de la description présentes dans le PDF, comme le prévoit la documentation.\nMathilde Garnier"
+  },
+  "FB-0470": {
+    "subject": "Restreindre la recherche à un projet ou un statut",
+    "body": "La recherche nous rend bien service, merci ! Une suggestion : pouvoir la restreindre à un projet (un parcours de formation, par exemple) ou à un statut, pour ne voir que les modules encore en rédaction. Aujourd'hui tous les parcours remontent ensemble.\nLucie"
+  },
+  "FB-0476": {
+    "body": "export markdown du projet : les checklists de test des modules et les tableaux de brochage sortent cassés. la doc de montage publiée à partir de ce fichier est donc fausse, et elle est déjà en ligne. à corriger vite svp"
+  },
+  "FB-0478": {
+    "subject": "Export PDF d'un projet entier",
+    "body": "Bonjour,\n\nL'export PDF d'une tâche nous est utile, mais il nous manque l'étape suivante : pouvoir exporter un projet complet en un seul document PDF, avec l'ensemble de ses tâches, leurs descriptions et les commentaires échangés.\n\nSur une opération de construction, l'historique d'un lot se lit dans sa globalité ; dans l'outil, il faut naviguer de tâche en tâche pour en avoir une vue d'ensemble. Un document unique serait bien plus exploitable pour nos revues internes.\n\nCe n'est pas urgent, mais je souhaitais vous faire part de ce besoin.\n\nCordialement,\nThierry Roussel\nDirecteur technique, Oriel Habitat"
+  },
+  "FB-0486": {
+    "subject": "Nouvelles tâches absentes de la recherche",
+    "body": "Les tâches que nous créons n'apparaissent dans la recherche qu'au bout de plusieurs heures. Entre-temps, les formateurs ne les trouvent pas et viennent me demander où elles sont passées. Le wiki parle pourtant d'une mise a jour dans la minute.\nFlorence"
+  }
+}

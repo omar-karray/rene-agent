@@ -1,0 +1,148 @@
+batch: gen-20261207-175421-6755
+tag: '6755'
+created_at: '2026-12-07T17:54:21.459579Z'
+settings:
+  count: 2
+  channels: null
+  kinds: null
+  new_company_share: 0.3
+  modules:
+  - api
+  injections: 0
+  window_days: 1
+  seed: 34149
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '2'
+  seedgen_draft: '4'
+usage:
+  calls: 3
+  input_tokens: 12562
+  output_tokens: 467
+seconds: 3.0
+accounts:
+- id: ACC-69
+  ref: NEW-1
+  name: Stratéva
+  domain: strateva.test
+  industry: Conseil en stratégie et transformation digitale
+  city: Lyon
+  plan: business
+  seats: 95
+  segment: mid
+  mrr: 1805
+  contract_mrr_eur: null
+  contacts:
+  - name: Élodie Marceau
+    role: Directrice des opérations
+    email: elodie.marceau@strateva.test
+  - name: Théo Lambert
+    role: Responsable transformation digitale
+    email: theo.lambert@strateva.test
+items:
+- id: GEN-6755-01
+  channel: intake
+  account_id: ACC-69
+  account_name: Stratéva
+  new_account: true
+  author:
+    name: Élodie Marceau
+    email: elodie.marceau@strateva.test
+    role: Directrice des opérations
+    persona: null
+    new: true
+  subject: Accès limité aux données via l'API pour les sprints et backlog
+  body: Nous utilisons actuellement l'API de Cadenza pour synchroniser nos projets avec nos outils internes. Cependant, nous
+    avons remarqué que les endpoints disponibles ne permettent pas d'accéder aux sprints, au backlog ou à l'avancement global
+    des projets. Cela nous oblige à recréer manuellement ces informations dans nos tableaux de bord, ce qui est chronophage
+    et source d'erreurs. Serait-il possible d'étendre l'API pour inclure ces données ? Cela nous faciliterait grandement le
+    suivi en temps réel.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '10:06'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-6755-01
+    channel: intake
+    account_id: ACC-69
+    segment: mid
+    author_email: elodie.marceau@strateva.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-33
+    backlog_match: BL-33
+    flags: []
+    sentiment: -0.2
+    urgency: 1
+    module: api
+    need: Accéder aux sprints, au backlog et à l'avancement des projets via l'API
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:54:31.427912Z'
+  loaded_at: '2026-12-07T17:54:38.138991Z'
+- id: GEN-6755-02
+  channel: email
+  account_id: ACC-36
+  account_name: Lyrelle Doublage
+  new_account: false
+  author:
+    name: Rachida Mansour
+    email: rachida.mansour@lyrelle-doublage.test
+    role: Cheffe de projet localisation
+    persona: sophie
+    new: false
+  subject: Problème avec les webhooks et les signatures
+  body: |-
+    Bonjour Camille,
+
+    Depuis quelques jours, nos webhooks ne fonctionnent plus correctement. Les événements sont bien envoyés, mais la signature semble invalide à chaque fois. On a vérifié notre côté, tout est en ordre, et ça marchait avant. Sans ces notifications, on perd un temps fou à synchroniser manuellement les statuts des tâches avec notre outil de suivi client.
+
+    Pouvez-vous regarder de votre côté ? C’est bloquant pour notre rétroplanning.
+
+    Bonne journée,
+    Rachida Mansour
+    Cheffe de projet localisation, Lyrelle Doublage
+  comment_on: null
+  comment_on_title: null
+  days_ago: 1
+  time: '11:52'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-6755-02
+    channel: email
+    account_id: ACC-36
+    segment: smb
+    author_email: rachida.mansour@lyrelle-doublage.test
+    internal_author: false
+    days_ago: 1
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.3
+    urgency: 2
+    module: api
+    need: Recevoir des webhooks avec des signatures valides pour synchroniser les statuts des tâches
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-07T17:54:32.950682Z'
+  loaded_at: '2026-12-07T17:54:38.138991Z'
+dropped: []

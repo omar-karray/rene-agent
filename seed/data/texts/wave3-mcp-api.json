@@ -1,0 +1,207 @@
+{
+  "FB-0327": {
+    "subject": "API : pouvoir filtrer la liste des tâches",
+    "body": "Contexte : on alimente un tableau de suivi interne à partir de la liste des tâches renvoyée par l'API publique. Aujourd'hui l'appel renvoie tout le projet, sans aucun moyen de restreindre le résultat.\n\nBesoin : pouvoir passer des critères à la requête de liste, au minimum le statut, le responsable et la date de dernière modification. Par exemple ne récupérer que les tâches en cours d'un développeur, ou seulement celles touchées récemment.\n\nPour l'instant on fait le tri côté client après avoir tout téléchargé. Ça marche, mais c'est du travail inutile des deux côtés. Pas urgent chez nous, plutôt une amélioration de confort pour qui branche ses outils sur Cadenza.\n\nLéo"
+  },
+  "FB-0328": {
+    "subject": "Pagination API : doublons et tâches absentes",
+    "body": "Constaté : en enchaînant les pages avec le curseur, certaines tâches sortent deux fois et d'autres jamais.\nImpact : notre reporting mensuel est construit sur cette synchro, il est donc faux en l'état et on ne peut pas le présenter.\nAttendu : chaque tâche une fois, et une seule."
+  },
+  "FB-0329": {
+    "body": "le quota API de l'offre Business (50 000 requêtes/jour) est épuisé bien avant la fin de journée. résultat : le lendemain matin les tableaux de pilotage ont des trous et c'est la direction qui nous le fait remarquer. il nous faut un plafond plus haut"
+  },
+  "FB-0333": {
+    "subject": "Dépassement API facturé sans dépassement",
+    "body": "Bonjour,\n\nNous avons souscrit l'option API étendue pour que les échanges avec notre logiciel de gestion des tournées ne soient pas coupés en cours de journée. Sur la dernière facture, je trouve pourtant une ligne « Dépassement API » qui ne tient pas.\n\nPour plusieurs des jours portés sur cette ligne, le compteur de consommation de la rubrique API montre que nous sommes restés sous notre quota. Il n'y avait donc rien à facturer ces jours-là. C'est assez agaçant de devoir contrôler nous-mêmes chaque ligne.\n\nPouvez-vous revoir le calcul et nous envoyer une facture rectifiée ?\n\nCordialement,\nKarim Haddad\nResponsable des opérations, Logistique Varenne"
+  },
+  "FB-0345": {
+    "subject": "Requêtes refusées comptées dans le dépassement API",
+    "body": "Bonjour,\n\nJe me permets de vous écrire au sujet de la ligne « Dépassement API » de notre dernière facture, dont le calcul ne correspond pas à ce que prévoit votre documentation.\n\nUn peu de contexte : nos outils internes de suivi des cartes en développement (nomenclatures, avancement des prototypes, retours de tests) dialoguent avec Cadenza par l'API, et nous avons souscrit l'option API étendue pour ne pas être bloqués les jours de forte activité. De notre côté, nous journalisons chaque appel avec la réponse obtenue.\n\nEn rapprochant ce journal du dépassement facturé, le constat est net : les requêtes que Cadenza a refusées, ainsi que celles qui se sont terminées en erreur, sont intégrées au volume facturé. Or la page « Offres et tarifs » indique clairement que ni les unes ni les autres ne sont comptées. Les jours où nous mettons au point nos scripts, et où les erreurs sont nombreuses, l'écart devient significatif.\n\nJe ne conteste pas le principe du dépassement, qui est logique, mais le mode de calcul appliqué ne suit pas vos propres règles. Pourriez-vous vérifier le comptage, corriger la facture concernée et me confirmer que les prochaines ne seront pas touchées ?\n\nJe peux vous transmettre un extrait de notre journal si cela vous aide.\n\nBien cordialement,\nNathan Ollivier\nResponsable de programme hardware, Cuprelle Électronique"
+  },
+  "FB-0348": {
+    "subject": "Liste des tâches API incohérente",
+    "body": "Bonjour l'équipe Cadenza,\n\nNous récupérons régulièrement la liste des tâches de nos projets de lancement produit par l'API, page après page, pour alimenter notre outil de suivi des mises en ligne. Le résultat n'est pas cohérent d'une lecture à l'autre, et nous avons mis un moment à trouver le point commun : ça se produit quand quelqu'un modifie des tâches dans Cadenza pendant que notre script parcourt la liste.\n\nComme l'équipe merch travaille sur Cadenza toute la journée, difficile de trouver un créneau où rien ne bouge. Pouvez-vous regarder comment la pagination se comporte dans ce cas ?\n\nMerci,\nAntoine Perrin\nChef de produit e-commerce, Kinetik Sport"
+  },
+  "FB-0350": {
+    "subject": "Synchro de nuit interrompue par le quota API",
+    "body": "Bonjour Camille,\n\nNous faisons tourner chaque nuit une synchronisation entre Cadenza et notre logiciel interne de suivi des mises en production. Elle ne va plus au bout : elle s'interrompt en plein milieu parce que le quota journalier de l'API est épuisé, et ce qui reste attend le cycle suivant.\n\nNous avons déjà réduit nos appels autant que possible. Ce qu'il nous faudrait, c'est une limite journalière plus haute dans notre offre Business, adaptée à des intégrations qui tournent en continu. Est-ce quelque chose que vous envisagez ?\n\nBien à vous,\nMehdi Saïdi\nEngineering manager, Médivelle"
+  },
+  "FB-0351": {
+    "body": "Indispensable pour nous : ne récupérer que ce qui a changé depuis notre dernière synchro, au lieu de tout relire à chaque passage."
+  },
+  "FB-0352": {
+    "subject": "Facture Cadenza : écart sur le dépassement API",
+    "body": "Madame, Monsieur,\n\nDans le cadre du contrôle de nos factures fournisseurs, notre service comptable a relevé une incohérence sur la dernière facture de Cadenza. Le détail journalier de la ligne « Dépassement API » ne concorde pas avec le compteur de consommation affiché dans l'administration de notre espace, rubrique API : les volumes diffèrent sur plusieurs journées.\n\nEn l'état, la comptabilité suspend le règlement de cette facture jusqu'à réception d'une version rectifiée. Nos procédures ne permettent pas de valider une dépense que nous ne pouvons pas rapprocher de nos propres données.\n\nJe vous remercie de bien vouloir analyser cet écart et de nous adresser une facture corrigée dans les meilleurs délais.\n\nCordialement,\nSamia Ouali\nDirectrice conformité et risques, Ostrale Paiements"
+  },
+  "FB-0354": {
+    "body": "dès qu'un script mange tout le quota de l'API, nos autres outils sont bloqués aussi. faudrait un quota par integration svp"
+  },
+  "FB-0355": {
+    "body": "+1, on aimerait indiquer dans l'appel les seuls champs utiles : aujourd'hui les réponses sont très lourdes et on n'en exploite qu'une petite partie."
+  },
+  "FB-0358": {
+    "body": "il manque des taches dans notre outil synchronisé avec Cadenza par l'API, et tout le reporting du mois s'appuie dessus. pas top"
+  },
+  "FB-0363": {
+    "subject": "Lecture paginée des tâches pas fiable",
+    "body": "La synchro qui lit nos tâches page par page via l'API ne renvoie pas un résultat fiable, et c'est elle qui alimente le reporting mensuel de l'équipe. On ne peut plus s'y fier en l'état. Pouvez-vous regarder la pagination ?"
+  },
+  "FB-0364": {
+    "subject": "Tri des tâches dans l'API",
+    "body": "Bonjour,\n\nPetite demande côté API : pouvoir obtenir la liste des tâches déjà ordonnée, par échéance ou par dernière modification. Aujourd'hui on reclasse tout dans nos scripts. Rien d'urgent.\n\nMerci,\nSonia Benhamou\nEngineering manager, Talvenda"
+  },
+  "FB-0368": {
+    "subject": "Quota API Business trop bas pour nos intégrations",
+    "body": "Contexte : nos intégrations internes (souscription, sinistres, indicateurs de pilotage) dépassent régulièrement le quota journalier de l'API. Dans ce cas, les requêtes suivantes sont refusées et les données du jour ne remontent pas : le lendemain matin, les indicateurs suivis par la direction sont incomplets, et c'est elle qui s'en rend compte avant nous.\n\nLa seule réponse proposée aujourd'hui est l'option API étendue, qui fait payer le dépassement. Ce n'est pas ce qu'on cherche : notre usage est normal et régulier, il nous faudrait simplement un plafond journalier plus élevé, inclus dans l'offre.\n\nDemande : relever le quota de l'offre Business.\n\nNicolas"
+  },
+  "FB-0369": {
+    "subject": "Option API étendue facturée en double",
+    "body": "Constaté : la ligne « Option API étendue » figure deux fois sur la même facture, pour une seule souscription.\nConséquence : notre service comptable refuse de régler cette facture tant qu'elle n'est pas rectifiée.\nAttendu : une facture corrigée, avec une seule ligne pour l'option."
+  },
+  "FB-0378": {
+    "subject": "Serveur MCP : déposer un commentaire",
+    "body": "Bonjour Camille,\n\nNous utilisons le serveur MCP pour que notre assistant IA prépare des synthèses à partir des tâches de nos projets de cartes : retours de revue de schéma, points bloquants, questions ouvertes. Le souci, c'est qu'une fois sa synthèse rédigée, il n'a aucun moyen de la déposer en commentaire sur la tâche concernée. Le serveur ne propose rien pour ça, donc quelqu'un recopie le texte à la main dans Cadenza.\n\nPouvoir publier un commentaire sur une tâche par le serveur MCP nous ferait gagner ce temps de recopie, et l'historique resterait au bon endroit. Est-ce envisagé ?\n\nBonne journée,\nJade Perret\nIngénieure outillage et automatisation de la conception, Cuprelle Électronique"
+  },
+  "FB-0379": {
+    "subject": "Assistant IA impossible à connecter au serveur MCP",
+    "body": "Bonjour,\n\nNous avons rendu la double authentification obligatoire pour tout notre espace Cadenza, à la demande de notre comité sécurité. Depuis, plus personne dans l'équipe ne parvient à brancher son assistant IA sur le serveur MCP : la tentative de connexion échoue à chaque fois.\n\nVotre documentation précise pourtant que l'assistant se connecte avec le compte de l'utilisateur, double authentification comprise. Nous ne voulons évidemment pas revenir en arrière sur la sécurité de l'espace pour contourner le problème. Pouvez-vous regarder ce qui bloque ?\n\nCordialement,\nNicolas Brunet\nCTO, Couvrance"
+  },
+  "FB-0381": {
+    "subject": "Synchro API : éviter de relire tout le projet",
+    "body": "Contexte : un script maison synchronise nos projets de cartes avec notre outil de gestion des nomenclatures, via l'API publique. Comme la liste des tâches ne peut pas être restreinte, chaque passage relit l'intégralité du projet, même quand presque rien n'a bougé.\n\nEffet : une bonne partie de notre quota journalier part dans ces relectures complètes, ce qui laisse peu de marge aux autres usages.\n\nBesoin : des options de requête sur les listes, pour ne lire que ce qui nous sert. Ça allégerait nettement notre consommation. L'API nous rend déjà de bons services par ailleurs.\n\nJade"
+  },
+  "FB-0382": {
+    "subject": "Quota API : besoin de plus de marge",
+    "body": "Quand le quota journalier de l'API est atteint, nos tableaux de pilotage ne sont plus alimentés et des données manquent le lendemain matin. C'est la direction qui le remarque en premier, pas nous. Il nous faudrait une limite plus confortable."
+  },
+  "FB-0386": {
+    "body": "Même besoin côté studio. Notre assistant IA passe par le serveur MCP pour préparer les points de prod, mais il ne voit rien du sprint en cours : ni ce qu'il contient, ni où il en est. On recolle le tableau a la main à chaque fois, dommage."
+  },
+  "FB-0388": {
+    "subject": "Serveur MCP : description écrasée à la mise à jour",
+    "body": "Constaté : chaque fois que notre assistant IA met à jour une tâche via le serveur MCP, la description déjà rédigée saute et se retrouve remplacée par son propre texte. Le contenu initial est perdu.\nAttendu : une modification ciblée, pas un écrasement de l'existant."
+  },
+  "FB-0390": {
+    "body": "Très intéressé par ce sujet. Chez Classyne, notre assistant IA est déjà branché sur le serveur MCP et rend service pour retrouver des tâches. Là où il ne nous aide pas, c'est pour préparer les arbitrages : quand on lui demande ce qu'il reste à traiter dans le backlog priorisé, il ne dispose que de tâches en vrac, sans l'ordre que l'équipe produit a fixé. Résultat, on reconstitue la liste nous-mêmes avant chaque réunion de cadrage de nos parcours de formation. Pouvoir lire le backlog tel qu'il est classé dans Cadenza rendrait l'assistant vraiment utile à ces moments-là. Est-ce que c'est dans les prochaines étapes du serveur MCP ?"
+  },
+  "FB-0396": {
+    "subject": "MCP : responsables et étiquettes supprimés",
+    "body": "Dès que notre assistant IA passe une tâche à jour via le serveur MCP, les responsables et les étiquettes qu'il n'a pas précisés sont retirés. Il change un statut, on perd l'affectation et le classement. Les tâches deviennent orphelines dans nos vues d'équipe."
+  },
+  "FB-0397": {
+    "body": "Raccordement de notre assistant IA au serveur MCP : aucune demande de code de double authentification pendant la procédure, puis refus. Impossible de finaliser la connexion dans ces conditions. Merci de corriger."
+  },
+  "FB-0401": {
+    "subject": "Filtres sur les listes de tâches de l'API",
+    "body": "Bonjour l'équipe Cadenza,\n\nJe vous écris à propos de l'API publique, que nous utilisons de plus en plus chez Couvrance pour relier Cadenza à nos outils internes : suivi des chantiers produit, tableaux de bord de l'équipe technique, quelques scripts d'alerte maison.\n\nTous ces usages commencent de la même façon : récupérer une liste de tâches. Or aujourd'hui, la liste d'un projet arrive en bloc. Il n'est pas possible de demander seulement les tâches d'un statut donné, celles d'un responsable précis, ou celles modifiées après une certaine date. Nos scripts téléchargent donc tout, puis écartent eux-mêmes l'essentiel de ce qu'ils ont reçu.\n\nÇa fonctionne, mais c'est lourd : du code de tri dupliqué dans chaque outil, des temps de réponse plus longs que nécessaire, et une logique qui se complique à chaque nouveau besoin. Un exemple concret : pour afficher les tâches bloquées de chaque développeur, on relit l'ensemble du projet alors qu'on n'en garde qu'une poignée.\n\nCe qui nous simplifierait la vie, ce sont des paramètres de filtre sur l'appel de liste, au moins sur le statut, le responsable et la date de dernière mise à jour. Je ne sais pas si c'est déjà dans vos cartons ; si oui, je serais curieux d'en connaître les grandes lignes.\n\nRien de bloquant pour nous à court terme, c'est surtout une question de confort et de propreté.\n\nBien à vous,\nNicolas Brunet\nCTO, Couvrance"
+  },
+  "FB-0402": {
+    "subject": "Serveur MCP : recherche dans tout l'espace",
+    "body": "Besoin : que notre assistant IA puisse chercher un mot ou une expression dans l'ensemble de l'espace de travail via le serveur MCP. Aujourd'hui il doit parcourir les projets un par un pour retrouver une tâche. Pas urgent, mais trés utile."
+  },
+  "FB-0404": {
+    "subject": "Facture bloquée : dépassement API injustifié",
+    "body": "Bonjour,\n\nJe vous écris parce que la situation devient franchement pénible. Notre dernière facture Cadenza comporte une ligne « Dépassement API » que nous jugeons injustifiée : nous suivons de près l'usage de l'API par nos outils de mise en ligne du catalogue, et rien dans notre activité n'explique ce qui nous est facturé.\n\nConséquence directe : notre service comptable refuse de payer la facture tant qu'elle n'aura pas été corrigée. Je me retrouve coincé entre la comptabilité, qui me demande des explications, et un fournisseur dont la facture ne tient pas debout. Je n'ai pas souscrit l'option API étendue pour passer mon temps à justifier des lignes que je ne comprends pas.\n\nJe vous demande donc de reprendre le calcul de ce dépassement, de nous indiquer précisément d'où il vient et de nous transmettre une facture rectifiée. Tant que ce n'est pas fait, le règlement reste bloqué de notre côté, et ce n'est confortable pour personne.\n\nMerci de traiter ce point rapidement.\n\nAntoine Perrin\nChef de produit e-commerce, Kinetik Sport"
+  },
+  "FB-0406": {
+    "subject": "MCP : accès à l'avancement des projets",
+    "body": "Via le serveur MCP, notre assistant IA voit les tâches une à une mais pas l'avancement global d'un projet, celui qu'affichent les tableaux de bord. Pour le suivi de nos modules Eurorack en développement, ce serait précieux qu'il puisse le lire."
+  },
+  "FB-0407": {
+    "subject": "Serveur MCP : descriptions perdues, accès de l'assistant coupé",
+    "body": "Gravité : élevée, perte de données.\n\nContexte : une partie de l'équipe technique utilise le serveur MCP pour que notre assistant IA tienne à jour les tâches pendant les revues d'incident : changement de statut, échéance, ajout d'un responsable. Le gain de temps était réel.\n\nConstaté : les mises à jour faites par l'assistant via le serveur MCP sont bien appliquées, mais elles emportent le contenu existant avec elles. Plusieurs tâches qui portaient des descriptions très détaillées (analyses post-incident, étapes de reproduction, décisions d'architecture) se sont retrouvées vidées de ce texte. Nous avons cherché un historique ou une version précédente pour les restaurer : rien. Ces contenus sont perdus, il faudra les réécrire de mémoire quand c'est encore possible.\n\nMesure prise : nous avons coupé l'accès de l'assistant à Cadenza pour toute l'équipe, en attendant une correction. Retour à la saisie manuelle, ce qui annule pour nous l'intérêt de la bêta.\n\nAttendu : conformément à votre documentation, une mise à jour ne devrait modifier que les champs effectivement envoyés et laisser tout le reste intact. Il serait aussi utile de savoir si vous avez, de votre côté, un moyen de récupérer les descriptions effacées.\n\nJe peux vous transmettre les identifiants des tâches touchées.\n\nLéo Chassagne"
+  },
+  "FB-0414": {
+    "subject": "Quota API de l'offre Business insuffisant",
+    "body": "Contexte : chez Kinetik Sport, Cadenza est relié par l'API à plusieurs outils internes : la mise en ligne des fiches produits, le suivi des opérations commerciales et le tableau de bord de l'équipe e-commerce. Ces intégrations interrogent Cadenza tout au long de la journée pour garder les informations à jour.\n\nConstaté : le quota de l'offre Business, soit 50 000 requêtes par jour, est épuisé bien avant la fin de la journée. À partir de là, les appels sont refusés jusqu'au lendemain et nos outils travaillent sur des informations figées. En période de lancement de collection, l'équipe s'en aperçoit au pire moment.\n\nCe que nous avons déjà fait : regrouper certains appels, espacer les rafraîchissements, supprimer les lectures inutiles. Le plafond reste atteint : notre usage est simplement plus important que ce que prévoit l'offre.\n\nBesoin : un quota journalier plus élevé pour les espaces Business qui font vivre plusieurs intégrations, ou un moyen d'ajuster cette limite à notre usage réel. Nous aimerions savoir si une évolution est envisagée de votre côté.\n\nAntoine"
+  },
+  "FB-0417": {
+    "subject": "Curseur de pagination API : doublons et trous",
+    "body": "En parcourant la liste des tâches avec le curseur, on recupère certaines tâches deux fois et d'autres pas du tout. Notre reporting mensuel est alimenté par cette synchronisation : il est faux, et il part tel quel à la direction. Bloquant pour nous."
+  },
+  "FB-0419": {
+    "subject": "Descriptions remplacées par l'assistant via le serveur MCP",
+    "body": "Bonjour,\n\nNous avons branché notre assistant IA sur le serveur MCP pour qu'il tienne à jour les tâches de l'équipe pendant nos points de suivi. Un comportement nous inquiète : lorsqu'il modifie une tâche, la description que nous avions rédigée est remplacée en entier par son propre texte. Sur les tâches liées à nos modules de télésurveillance, ces descriptions contiennent des critères de validation importants, et nous les retrouvons écrasés.\n\nD'après la documentation, seuls les champs envoyés devraient changer. Pouvez-vous vérifier ce point ?\n\nCordialement,\nMehdi Saïdi\nEngineering manager, Médivelle"
+  },
+  "FB-0424": {
+    "subject": "MCP : lecture de la vélocité des sprints",
+    "body": "Notre assistant IA, connecté au serveur MCP, n'a pas accès à la vélocité des sprints précédents. Pour préparer nos revues de jalon sur les robots d'entrepôt, on doit lui fournir ces données à la main. Pouvoir la lire par le serveur MCP nous aiderait."
+  },
+  "FB-0425": {
+    "subject": "Serveur MCP et double authentification obligatoire",
+    "body": "Raccordement d'un assistant IA au serveur MCP : la même procédure, avec le même compte, aboutit sur notre espace de test, où la double authentification n'est pas imposée. Sur l'espace de production, où elle l'est, la connexion échoue. Merci d'investiguer."
+  },
+  "FB-0428": {
+    "body": "Un peu à côté de ce sujet, mais lié : chez nous l'assistant IA branché sur le serveur MCP rédige déjà de bons résumés de tâches. Ce qui manque, c'est qu'il puisse taguer le bon collègue dans son commentaire, pour que le graphiste ou le dev soit prévenu directement."
+  },
+  "FB-0430": {
+    "subject": "Serveur MCP inaccessible depuis la double authentification obligatoire",
+    "body": "Contexte : conformément à notre politique de sécurité, applicable à l'ensemble des services numériques mutualisés que nous opérons pour les communes, la double authentification a été rendue obligatoire sur notre espace Cadenza.\n\nConstaté : depuis cette activation, les agents qui utilisent un assistant IA ne peuvent plus le raccorder au serveur MCP. Chaque tentative de connexion se solde par un échec.\n\nAttendu : la documentation indique que la connexion de l'assistant prend en charge la double authentification lorsqu'elle est imposée. Nous ne reviendrons pas sur cette obligation ; nous attendons donc une correction.\n\nGérald Picard\nResponsable de la sécurité des systèmes d'information, Arvelle Numérique"
+  },
+  "FB-0432": {
+    "body": "serveur MCP : à chaque maj l'assistant vire les responsables et les etiquettes, des descriptions perdues. on a coupé son accès"
+  },
+  "FB-0433": {
+    "subject": "Traitement de nuit arrêté : quota API atteint",
+    "body": "Bonjour Hugo,\n\nNous relions chaque nuit Cadenza à notre progiciel de gestion de production, pour que l'état des lots de robots et des jalons soit aligné au matin. Ce traitement nocturne ne termine plus : il s'arrête à mi-parcours, l'API refusant nos appels parce que le quota du jour est épuisé. Les lots restants ne sont repris qu'au passage suivant, ce qui décale notre suivi.\n\nNotre besoin est simple : disposer d'une limite journalière plus généreuse, compatible avec un traitement de nuit complet. Pouvez-vous me dire si une telle évolution est à l'étude ?\n\nBien cordialement,\nÉlodie Marchetti\nResponsable de programme, Alvéane Robotique"
+  },
+  "FB-0434": {
+    "subject": "Pagination de l'API instable pendant les modifications",
+    "body": "Bonjour,\n\nNous avons observé un comportement anormal de la pagination de l'API sur la liste des tâches. Après plusieurs essais, le point commun est clair : l'anomalie n'apparaît que lorsque des tâches sont modifiées pendant que notre outil lit la liste. Si le projet reste immobile pendant la lecture, le résultat est conforme.\n\nSur nos programmes de robots, les ingénieurs mettent à jour leurs tâches en continu ; il nous est donc impossible de garantir une fenêtre sans modification. Pourriez-vous analyser la stabilité du curseur dans ce cas de figure ?\n\nCordialement,\nÉlodie Marchetti\nResponsable de programme, Alvéane Robotique"
+  },
+  "FB-0437": {
+    "body": "le serveur MCP ne permet pas à notre assistant IA de commenter une tâche, dommage, on recopie ses notes a la main"
+  },
+  "FB-0444": {
+    "body": "ce serait top que notre assistant IA puisse lire le sprint en cours (contenu + état) via le serveur MCP"
+  },
+  "FB-0447": {
+    "body": "api : on aimerait pouvoir demander uniquement les taches qui ont bougé depuis notre précédente synchro. là on doit tout recharger pour trouver les changements, c'est long et ça sert à rien"
+  },
+  "FB-0448": {
+    "subject": "Ligne « Dépassement API » injustifiée",
+    "body": "Facture reçue avec une ligne « Dépassement API ». Or, sur les jours listés, la consommation affichée dans l'administration était sous le quota. On nous fait payer un dépassement qui n'a pas eu lieu. Inacceptable, merci de corriger."
+  },
+  "FB-0453": {
+    "subject": "Serveur MCP : recherche plein texte",
+    "body": "Bonjour Camille,\n\nLe serveur MCP est devenu un vrai outil de travail chez Couvrance, merci pour cette bêta. Il nous manque cependant une brique : la recherche. Quand un collègue veut que son assistant IA retrouve toutes les tâches qui parlent d'un même contrat ou d'un même incident, l'assistant doit lister les tâches projet après projet et les relire, ce qui est lent et laisse passer des résultats.\n\nUne recherche plein texte sur tout l'espace de travail, accessible par le serveur MCP, réglerait le problème. Est-ce prévu ?\n\nBien à vous,\nNicolas Brunet\nCTO, Couvrance"
+  },
+  "FB-0455": {
+    "subject": "Incident serveur MCP : descriptions détruites",
+    "body": "Bonjour l'équipe Cadenza,\n\nJe vous alerte sur un incident sérieux lié au serveur MCP. Les mises à jour de tâches faites par notre assistant IA ont détruit des descriptions détaillées rédigées par nos équipes produit : spécifications, règles de gestion RH, critères d'acceptation. Nous n'avons trouvé aucun moyen de les récupérer.\n\nPar précaution, nous avons retiré à l'assistant tout accès à Cadenza, ce qui pénalise plusieurs équipes qui s'appuyaient dessus au quotidien. Nous avons besoin d'une correction, et si possible d'une piste pour restaurer ce qui a été perdu.\n\nCordialement,\nSonia Benhamou\nEngineering manager, Talvenda"
+  },
+  "FB-0457": {
+    "subject": "Serveur MCP et backlog priorisé",
+    "body": "Bonjour,\n\nPetit retour sur le serveur MCP, que plusieurs de nos développeurs utilisent avec leur assistant IA. Pour l'instant il ne sert qu'à consulter ou modifier des tâches isolées. Ce qui nous manque, c'est de pouvoir interroger l'assistant sur le backlog priorisé : savoir ce qu'il reste à prendre, dans l'ordre fixé par l'équipe, avant de lancer le prochain sprint. Aujourd'hui l'assistant n'a pas cette vue, donc on revient à l'écran du backlog.\n\nRien d'urgent, mais ce serait un vrai plus pour nos préparations de sprint.\n\nCordialement,\nThomas Guérin\nEngineering manager, Ferronde Logiciels"
+  },
+  "FB-0458": {
+    "body": "le dépassement API facturé inclut aussi nos requetes refusées ou en erreur, elles ne devraient pas être comptées"
+  },
+  "FB-0459": {
+    "subject": "Connexion MCP : code de double authentification jamais demandé",
+    "body": "Reproduction :\n- un membre de notre espace (double authentification obligatoire) lance le raccordement de son assistant IA au serveur MCP ;\n- il saisit ses identifiants Cadenza normalement ;\n- l'étape du code de double authentification ne s'affiche jamais ;\n- la procédure se termine par un message de refus.\n\nTesté sur plusieurs comptes et plusieurs postes, même résultat. Le reste de Cadenza demande bien le code à la connexion.\n\nAttendu : que le code soit demandé pendant le raccordement, comme pour une connexion classique, puis que l'accès soit accordé.\n\nFranchement frustrant, l'équipe est coincée sur ce point.\n\nNicolas"
+  },
+  "FB-0463": {
+    "subject": "Tâches absentes après synchro par l'API",
+    "body": "Contexte : notre outil interne de pilotage récupère les tâches Cadenza par l'API, en suivant les pages de la liste. C'est sur cette synchronisation que repose le reporting mensuel de l'équipe.\n\nConstaté : une partie des tâches présentes dans Cadenza n'arrive jamais dans notre outil. On s'en rend compte en comparant les deux listes à la main.\n\nImpact : le reporting du mois est incomplet, et l'équipe doit le corriger avant de le diffuser.\n\nAttendu : une lecture paginée qui renvoie bien toutes les tâches du projet."
+  },
+  "FB-0466": {
+    "subject": "Un quota API par intégration",
+    "body": "Bonjour Camille,\n\nJe vous écris au sujet du quota de l'API. Le vrai problème pour nous n'est pas seulement son niveau, c'est qu'il est commun à toutes nos intégrations. Il suffit qu'un script de test mal réglé parte en boucle pour vider le quota de l'espace, et ce sont alors nos intégrations critiques, celles du suivi des dispositifs de télésurveillance, qui se retrouvent bloquées jusqu'au lendemain.\n\nUn quota attribué à chaque intégration éviterait qu'un outil secondaire pénalise tous les autres. Le sujet revient souvent dans l'équipe.\n\nCordialement,\nMehdi Saïdi\nEngineering manager, Médivelle"
+  },
+  "FB-0472": {
+    "body": "via le serveur MCP, notre assistant met à jour une tâche et la description d'avant est ecrasée, remplacée par la sienne. pas normal"
+  },
+  "FB-0481": {
+    "subject": "Serveur MCP : mentions dans les commentaires de l'assistant",
+    "body": "Contexte : notre assistant IA, relié à Cadenza par le serveur MCP, prépare les retours de revue de conception sur nos cartes électroniques. Une fois le retour rédigé, il faudrait qu'il atteigne directement la bonne personne : le concepteur de la carte, l'ingénieur test, l'acheteur composants.\n\nBesoin : que l'assistant puisse mentionner un collègue dans le commentaire qu'il rédige, pour que ce collègue reçoive la notification habituelle de Cadenza. Aujourd'hui, même recopié en commentaire, le retour n'alerte personne tant qu'on n'ajoute pas la mention nous-mêmes, et on finit par relancer à la main.\n\nCe serait un vrai plus pour boucler les revues plus vite.\n\nJade"
+  },
+  "FB-0482": {
+    "subject": "API : réponses de liste trop lourdes",
+    "body": "Contexte : chaque appel de liste renvoie l'objet tâche complet, description longue comprise, alors que notre service de corrélation n'a besoin que d'une poignée d'attributs. Les réponses sont volumineuses, lentes à transférer et à parser, pour un résultat dont on jette l'essentiel.\n\nBesoin : un paramètre pour indiquer les champs à inclure dans la réponse, afin de n'obtenir que ce qui sert.\n\nPas bloquant, mais c'est un irritant quotidien sur nos traitements, et ça pèse sur nos temps de réponse côté produit.\n\nLéo"
+  },
+  "FB-0484": {
+    "subject": "Serveur MCP : lire l'avancement d'un projet",
+    "body": "Bonjour,\n\nChez Lunaroc, nous avons connecté notre assistant IA au serveur MCP pour suivre la production de nos jeux. Il lit bien les tâches, mais il lui manque la vue d'ensemble : l'avancement d'un projet tel que le montrent les tableaux de bord de Cadenza. Pour savoir où en est un jalon de build ou une version de démo, il faut encore ouvrir le tableau de bord nous-mêmes et recopier l'information.\n\nPouvoir lire cet avancement par le serveur MCP nous ferait gagner du temps sur les points de production. Est-ce prévu ?\n\nMerci,\nAnaïs Roche\nLead outils et build, Lunaroc Games"
+  }
+}

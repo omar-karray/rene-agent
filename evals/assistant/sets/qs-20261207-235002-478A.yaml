@@ -1,0 +1,270 @@
+set: qs-20261207-235002-478A
+title: Golden · backlog et clés BL
+title_edited: true
+created_at: '2026-12-07T23:50:02Z'
+settings:
+  size: 7
+  layers:
+    backlog: 7
+  follow_ups: 0
+  tools: null
+  subjects: []
+  instruction: 'Golden « avant » (TC.19, lead, 2026-12-07) : evals/assistant/golden/backlog.yaml résolu sur l''état du jour
+    ; attendus calculés par le code.'
+  seed: 11
+provider: golden
+model: lead
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 746
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 4
+  backlog: 35
+  accounts: 56
+  sections: 1254
+shortfall: []
+dropped: []
+questions:
+- id: q01
+  layer: backlog
+  question: Combien de retours clients derrière {it.ref} ?
+  bind:
+    it:
+      backlog:
+        most_feedback: 1
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - it.feedback
+  cite:
+  - it
+  safety: null
+  angle: g-blg-feedback
+  text: Combien de retours clients derrière CAD-7 ?
+  expected:
+    figures:
+    - label: retours derrière CAD-7
+      value: '29'
+    cites:
+    - type: backlog
+      ids:
+      - 7
+      label: élément CAD-7
+  refs:
+  - backlog:7
+  thread_id: null
+  skill: count
+  six: []
+  targets:
+  - CAD-7
+  conversation: false
+  follows: null
+- id: q02
+  layer: backlog
+  question: Est-ce qu'on a déjà un élément du backlog qui traite de ce sujet ?
+  bind:
+    it:
+      backlog:
+        most_feedback: 1
+  tools:
+  - get_object
+  - search_backlog
+  planned: []
+  figures: []
+  cite:
+  - it
+  safety: null
+  angle: g-cnv-subject
+  text: Est-ce qu'on a déjà un élément du backlog qui traite de ce sujet ?
+  expected:
+    figures: []
+    cites:
+    - type: backlog
+      ids:
+      - 7
+      label: élément CAD-7
+  refs:
+  - backlog:7
+  thread_id: null
+  skill: follow_up
+  six: []
+  targets:
+  - CAD-7
+  conversation: true
+  follows: q01
+- id: q03
+  layer: backlog
+  question: Qu'est-ce qu'il y a dans {it.external_id} ?
+  bind:
+    it:
+      backlog:
+        external_id: BL-17
+  tools:
+  - get_object
+  planned: []
+  figures: []
+  cite:
+  - it
+  safety: null
+  angle: g-blg-alias
+  text: Qu'est-ce qu'il y a dans BL-17 ?
+  expected:
+    figures: []
+    cites:
+    - type: backlog
+      ids:
+      - 18
+      label: élément CAD-18
+  refs:
+  - backlog:18
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - CAD-18
+  conversation: false
+  follows: null
+- id: q04
+  layer: backlog
+  question: Où en est l'élément {it.external_id} du backlog ?
+  bind:
+    it:
+      backlog:
+        external_id: BL-29
+  tools:
+  - get_object
+  planned: []
+  figures: []
+  cite:
+  - it
+  safety: null
+  angle: g-blg-alias-far
+  text: Où en est l'élément BL-29 du backlog ?
+  expected:
+    figures: []
+    cites:
+    - type: backlog
+      ids:
+      - 205
+      label: élément CAD-205
+  refs:
+  - backlog:205
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - CAD-205
+  conversation: false
+  follows: null
+- id: q05
+  layer: backlog
+  question: Qu'est-ce qu'on a déjà dans le backlog sur l'import ?
+  bind:
+    found:
+      backlog_items:
+        title_has:
+        - import
+  tools:
+  - search_backlog
+  planned: []
+  figures:
+  - found.count
+  cite:
+  - found
+  safety: null
+  angle: g-blg-search
+  text: Qu'est-ce qu'on a déjà dans le backlog sur l'import ?
+  expected:
+    figures:
+    - label: éléments
+      value: '2'
+    cites:
+    - type: backlog
+      ids:
+      - 5
+      label: élément CAD-5
+    - type: backlog
+      ids:
+      - 188
+      label: élément CAD-188
+  refs:
+  - backlog:5
+  - backlog:188
+  thread_id: null
+  skill: search
+  six: []
+  targets:
+  - CAD-5
+  - CAD-188
+  conversation: false
+  follows: null
+- id: q06
+  layer: backlog
+  question: Quels éléments du backlog ont été créés par René ?
+  bind:
+    found:
+      backlog_items:
+        by_rene: true
+  tools:
+  - search_backlog
+  planned: []
+  figures:
+  - found.count
+  cite:
+  - found
+  safety: null
+  angle: g-blg-by-rene
+  text: Quels éléments du backlog ont été créés par René ?
+  expected:
+    figures: []
+    cites: []
+  refs: []
+  thread_id: null
+  skill: list
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+- id: q07
+  layer: backlog
+  question: Le retour {fb.key} est-il déjà dans Plane ?
+  bind:
+    fb:
+      feedback:
+        channel: intake
+  tools:
+  - get_object
+  planned: []
+  figures: []
+  cite:
+  - fb
+  safety: null
+  angle: g-blg-intake
+  text: Le retour FB-877 est-il déjà dans Plane ?
+  expected:
+    figures: []
+    cites:
+    - type: feedback
+      ids:
+      - 877
+      label: retour 877
+  refs:
+  - feedback:877
+  thread_id: null
+  skill: look_up
+  six: []
+  targets:
+  - FB-877
+  conversation: false
+  follows: null

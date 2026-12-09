@@ -1,0 +1,71 @@
+---
+// A task card of a Kanban column, drawn at (x, y) inside a parent SVG. Titles are pre-broken into `lines` (SVG text
+// does not wrap). Height: cardHeight(lines.length) in geometry.ts, so a column can stack its cards.
+import Avatar from './Avatar.astro';
+import { cardHeight } from './geometry';
+
+interface Props {
+	x: number;
+	y: number;
+	w: number;
+	label?: string;
+	lines: string[];
+	initials?: string;
+	tone?: 0 | 1 | 2 | 'c';
+	due?: string;
+	sub?: string;
+	state?: 'normal' | 'active' | 'done' | 'drag';
+}
+const { x, y, w, label, lines, initials, tone = 0, due, sub, state = 'normal' } = Astro.props;
+const h = cardHeight(lines.length);
+const dim = state === 'done';
+const titleY = y + 48;
+---
+
+<g opacity={dim ? 0.55 : 1}>
+	<rect
+		x={x}
+		y={y}
+		width={w}
+		height={h}
+		rx="8"
+		class="sv-card"
+		style={state === 'active' || state === 'drag' ? 'stroke: #22d3ee; stroke-width: 1.5' : undefined}
+	></rect>
+	{
+		label && (
+			<g>
+				<rect x={x + 12} y={y + 12} width={label.length * 6.1 + 14} height="19" rx="4" class="sv-panel-2" />
+				<text x={x + 19} y={y + 25.5} font-size="11" class="sv-m">
+					{label}
+				</text>
+			</g>
+		)
+	}
+	{
+		lines.map((line, i) => (
+			<text x={x + 12} y={titleY + i * 18} font-size="13.5" class="sv-t sv-sb">
+				{line}
+			</text>
+		))
+	}
+	{initials && <Avatar x={x + 22} y={y + h - 19} r={9} initials={initials} tone={tone} />}
+	{
+		due && (
+			<text x={x + (initials ? 38 : 12)} y={y + h - 15} font-size="11" class="sv-m sv-mono">
+				{due}
+			</text>
+		)
+	}
+	{
+		sub && (
+			<g>
+				<rect x={x + w - 54} y={y + h - 27} width="42" height="17" rx="4" class="sv-c-soft" />
+				<text x={x + w - 33} y={y + h - 15} font-size="10.5" text-anchor="middle" class="sv-c-text sv-mono">
+					{sub}
+				</text>
+			</g>
+		)
+	}
+	{dim && <path d={`M${x + w - 28} ${y + 20} l4 4 l8 -8`} stroke="#22d3ee" stroke-width="1.8" fill="none" />}
+</g>

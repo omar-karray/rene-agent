@@ -11,7 +11,7 @@ from app.core.embeddings import cached_model_bytes
 from app.core.llm import LLMRouter
 from app.core.settings import Settings
 from app.core.storage import LocalBackend, Storage
-from app.system import collect
+from app.platform.system import collect
 
 pytestmark = pytest.mark.anyio
 
@@ -41,7 +41,10 @@ def stack(request: httpx.Request, *, down: set[str] = frozenset()) -> httpx.Resp
         ("plane-proxy", "/api/instances/"): {"instance": {"current_version": "1.5.1", "is_setup_done": True}},
         ("plane-proxy", "/api/v1/users/me/"): {"email": "admin@cadenza.test"},
         ("plane-proxy", "/api/v1/workspaces/cadenza/projects/"): {"results": [{"id": "p1"}]},
-        ("mac-mini.test", "/v1/models"): {"data": [{"id": "gemma"}]},
+        ("mac-mini.test", "/v1/models"): {
+            "data": [{"id": "gemma"}, {"id": "text-embedding-embeddinggemma-300m"}]
+        },
+        ("embed.test", "/v1/models"): {"data": [{"id": "text-embedding-embeddinggemma-300m"}]},
     }
     if (host, path) in routes:
         return httpx.Response(200, json=routes[(host, path)])
@@ -49,8 +52,10 @@ def stack(request: httpx.Request, *, down: set[str] = frozenset()) -> httpx.Resp
         return httpx.Response(200, headers={"Server": "Silo"})
     if host == "copilot-web":
         return httpx.Response(200, text="<html></html>")
-    if host == "thiga-po-copilot.ok-demo.workers.dev":  # behind Cloudflare Access
-        login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/thiga-po-copilot.ok-demo.workers.dev"
+    if host == "rene-docs.ok-demo.workers.dev":  # public
+        return httpx.Response(200, text="<html></html>")
+    if host == "gated-docs.example.workers.dev":  # behind Cloudflare Access
+        login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/gated-docs.example.workers.dev"
         return httpx.Response(302, headers={"location": login})
     if host == "cadenza-wiki.ok-demo.workers.dev":  # public for now
         return httpx.Response(200, text="<html></html>")
@@ -67,16 +72,19 @@ async def run(
     down: set[str] = frozenset(),  # type: ignore[assignment]
     *,
     model_pulled: bool = True,
+    env: dict[str, str] | None = None,
+    **settings_update: object,
 ) -> dict[str, dict[str, object]]:
     models = tmp_path / "models"
     if model_pulled:
         (models / "models--onnx-community--embeddinggemma-300m-ONNX").mkdir(parents=True)
         (models / "blobs").mkdir()
         (models / "blobs" / "model.onnx").write_bytes(b"0" * 1000)
-    settings = SETTINGS.model_copy(update={"embeddings_cache_dir": models})
+    settings = SETTINGS.model_copy(update={"embeddings_cache_dir": models, **settings_update})
     storage = Storage({"local": LocalBackend(tmp_path / "storage")}, active="local")
     transport = httpx.MockTransport(lambda r: stack(r, down=down))
-    llm = LLMRouter({**LOCAL_ENV, "LLM_REPLAY_DIR": str(tmp_path / "replay")}, transport=transport)
+    llm_env = {**LOCAL_ENV, **(env or {})}
+    llm = LLMRouter(llm_env, transport=transport)
     async with httpx.AsyncClient(transport=transport) as client:
         overview = await collect(settings, client, llm, storage, api_version="0.1.0", pg_probe=fake_pg)
     return {c.id: c.model_dump() for c in overview.components}
@@ -87,7 +95,7 @@ async def test_every_component_reports_status_version_and_details(tmp_path: Path
 
     assert {k: v["status"] for k, v in cards.items() if v["status"] != "planned"} == {
         "traefik": "ok", "web": "ok", "api": "ok", "postgres": "ok", "silo": "ok", "mailpit": "ok",
-        "plane": "ok", "llm-local": "ok", "llm-mistral": "degraded", "llm-replay": "ok",
+        "plane": "ok", "llm-local": "ok", "llm-mistral": "degraded",
         "storage-client": "ok", "embeddings": "ok", "docs-site": "ok", "cadenza-wiki": "ok",
     }  # fmt: skip
     assert cards["traefik"]["version"] == "3.8.0"
@@ -95,8 +103,49 @@ async def test_every_component_reports_status_version_and_details(tmp_path: Path
     assert cards["mailpit"]["details"]["tagged plane"] == "1"
     assert cards["plane"]["details"]["api key"] == "valid"
     assert cards["llm-local"]["details"]["active"] == "yes"
-    assert cards["llm-mistral"]["details"]["in the app"].startswith("locked")
+    assert (
+        cards["llm-local"]["name"] == "Mac mini · self-hosted"
+    )  # LOCAL_LLM_LABEL's default: no product name
+    assert "in the app" not in cards["llm-mistral"]["details"]  # usable since TT.1: PII masked, never locked
     assert cards["storage-client"]["details"]["active"] == "local"
+    assert cards["embeddings"]["details"] == {
+        "backend": "model server",
+        "model": "text-embedding-embeddinggemma-300m",
+        "dimension": "768",
+        "server": "the self-hosted LLM's",
+        "health": "ok",
+    }
+
+
+async def test_the_self_hosted_card_is_named_after_where_it_runs(tmp_path: Path) -> None:
+    """TC.21: LOCAL_LLM_LABEL names the card, down or not; the server product is never in it."""
+    cards = await run(tmp_path, env={"LOCAL_LLM_LABEL": "GPU box"})
+    assert cards["llm-local"]["name"] == "GPU box · self-hosted"
+    cards = await run(tmp_path / "down", down={"mac-mini.test"}, env={"LOCAL_LLM_LABEL": "GPU box"})
+    assert cards["llm-local"]["name"] == "GPU box · self-hosted"
+
+
+async def test_embeddings_on_their_own_server_are_checked_there(tmp_path: Path) -> None:
+    """EMBEDDINGS_URL (ADR-078): the card checks that server, so the chat server being down does not touch
+    it."""
+    cards = await run(tmp_path, down={"mac-mini.test"}, env={"EMBEDDINGS_URL": "http://embed.test/v1"})
+    assert cards["llm-local"]["status"] == "down"
+    assert cards["embeddings"]["status"] == "ok"
+    assert cards["embeddings"]["details"]["server"] == "its own (EMBEDDINGS_URL)"
+
+
+async def test_the_embedding_model_not_served_is_a_degraded_card_naming_what_is(tmp_path: Path) -> None:
+    cards = await run(tmp_path, embeddings_model="text-embedding-other")
+
+    assert cards["embeddings"]["status"] == "degraded"
+    assert str(cards["embeddings"]["details"]["health"]).startswith("model_missing: served: ['gemma'")
+
+
+async def test_the_in_process_fallback_shows_its_files(tmp_path: Path) -> None:
+    cards = await run(tmp_path, embeddings_backend="local")
+
+    assert cards["embeddings"]["status"] == "ok"
+    assert cards["embeddings"]["details"]["backend"] == "in process"
     assert cards["embeddings"]["details"]["in this process"] == "loads on first use"
 
 
@@ -114,10 +163,16 @@ def test_linked_model_files_are_counted_once(tmp_path: Path) -> None:
 async def test_published_sites_carry_their_link_and_who_can_read_them(tmp_path: Path) -> None:
     cards = await run(tmp_path)
 
-    assert cards["docs-site"]["url"] == "https://thiga-po-copilot.ok-demo.workers.dev"
-    assert cards["docs-site"]["details"]["access"] == "Cloudflare Access (login)"
+    assert cards["docs-site"]["url"] == "https://rene-docs.ok-demo.workers.dev"
+    assert cards["docs-site"]["details"]["access"] == "public"
     assert cards["cadenza-wiki"]["details"]["access"] == "public"
     assert cards["cadenza-wiki"]["details"]["deploy"] == "make cadenza-deploy"
+
+
+async def test_a_docs_site_behind_cloudflare_access_says_a_login_is_needed(tmp_path: Path) -> None:
+    cards = await run(tmp_path, docs_site_url="https://gated-docs.example.workers.dev")
+
+    assert cards["docs-site"]["details"]["access"] == "Cloudflare Access (login)"
 
 
 async def test_an_unreachable_site_keeps_its_link(tmp_path: Path) -> None:
@@ -128,7 +183,7 @@ async def test_an_unreachable_site_keeps_its_link(tmp_path: Path) -> None:
 
 
 async def test_a_missing_embedding_model_says_how_to_fix_it(tmp_path: Path) -> None:
-    cards = await run(tmp_path, model_pulled=False)
+    cards = await run(tmp_path, model_pulled=False, embeddings_backend="local")
 
     assert cards["embeddings"]["status"] == "down"
     assert cards["embeddings"]["details"]["fix"] == "make embeddings-pull"
@@ -140,6 +195,7 @@ async def test_a_down_service_is_one_red_card_not_a_broken_page(tmp_path: Path) 
     assert cards["plane"]["status"] == "down"
     assert "ConnectError" in cards["plane"]["details"]["error"]
     assert cards["llm-local"]["status"] == "down"
+    assert cards["embeddings"]["status"] == "down"  # the same server: both cards say so
     assert cards["mailpit"]["status"] == "ok"
 
 

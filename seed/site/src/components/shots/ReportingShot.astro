@@ -1,0 +1,129 @@
+---
+// Dashboard screenshot: progress per project and open tasks per person in an agency workspace (persona Sophie), plus
+// the CSV export. Totals are computed from the rows here, never typed.
+import Avatar from './Avatar.astro';
+import Mark from './Mark.astro';
+import Shot from './Shot.astro';
+
+interface Props {
+	label: string;
+}
+const { label } = Astro.props;
+
+const projects: [string, number][] = [
+	['Refonte du site vitrine', 72],
+	['Campagne de printemps', 45],
+	['Rapport annuel', 38],
+	['Identité visuelle', 86],
+];
+type Tone = 0 | 1 | 2 | 'c';
+const people: [string, string, Tone, number][] = [
+	['Chloé', 'CL', 1, 11],
+	['Sophie', 'SM', 'c', 9],
+	['Jules', 'JR', 0, 7],
+	['Théo', 'TB', 2, 6],
+	['Malik', 'MK', 0, 4],
+];
+const open = people.reduce((sum, [, , , n]) => sum + n, 0);
+const most = Math.max(...people.map(([, , , n]) => n));
+const stats: [string, string][] = [
+	['Tâches ouvertes', String(open)],
+	['En retard', '3'],
+	['Terminées cette semaine', '14'],
+];
+const featured = projects[0];
+const ring = 2 * Math.PI * 46;
+---
+
+<Shot label={label}>
+	<svg viewBox="0 0 1000 620" width="1000" height="620" aria-hidden="true">
+		<rect x="0.5" y="0.5" width="999" height="619" rx="14" class="sv-win"></rect>
+		<Mark x={24} y={22} size={22} />
+		<text x="58" y="31" font-size="10.5" letter-spacing="1" class="sv-m sv-mono">TOUS LES PROJETS</text>
+		<text x="58" y="52" font-size="18" letter-spacing="-0.3" class="sv-t sv-b">Tableau de bord</text>
+		<rect x="838.5" y="26.5" width="138" height="29" rx="7" class="sv-line-strong"></rect>
+		<path d="M856 35v9h12v-9M862 32v9M858.5 38.5l3.5 3.5 3.5-3.5" class="sv-c-stroke" stroke-width="1.5"></path>
+		<text x="876" y="45.5" font-size="12" class="sv-t">Exporter en CSV</text>
+		<path d="M0.5 78.5h999" class="sv-line"></path>
+
+		{
+			stats.map(([name, value], i) => (
+				<g>
+					{i > 0 && <path d={`M${24 + i * 318}.5 100v64`} class="sv-line" />}
+					<text x={24 + i * 318 + (i > 0 ? 24 : 0)} y="120" font-size="12" class="sv-m">
+						{name}
+					</text>
+					<text x={24 + i * 318 + (i > 0 ? 24 : 0)} y="156" font-size="30" letter-spacing="-0.5" class="sv-t sv-mono sv-sb">
+						{value}
+					</text>
+				</g>
+			))
+		}
+		<path d="M24 186.5h952" class="sv-line"></path>
+
+		<text x="24" y="222" font-size="13" class="sv-t sv-sb">Avancement par projet</text>
+		{
+			projects.map(([name, pct], i) => {
+				const y = 252 + i * 76;
+				return (
+					<g>
+						<text x="24" y={y + 14} font-size="13.5" class="sv-t">
+							{name}
+						</text>
+						<text x="468" y={y + 14} font-size="12" text-anchor="end" class="sv-c-text sv-mono sv-sb">
+							{pct} %
+						</text>
+						<rect x="24" y={y + 28} width="444" height="6" rx="3" class="sv-bar" />
+						<rect x="24" y={y + 28} width={(444 * pct) / 100} height="6" rx="3" class="sv-c" />
+					</g>
+				);
+			})
+		}
+
+		<path d="M508.5 206v390" class="sv-line"></path>
+		<text x="540" y="222" font-size="13" class="sv-t sv-sb">Charge par personne</text>
+		<text x="976" y="222" font-size="11.5" text-anchor="end" class="sv-m">tâches ouvertes</text>
+		{
+			people.map(([name, initials, tone, n], i) => {
+				const y = 252 + i * 64;
+				const w = (300 * n) / most;
+				return (
+					<g>
+						<Avatar x={552} y={y + 16} r={12} initials={initials} tone={tone} />
+						<text x="574" y={y + 20.5} font-size="13" class="sv-t">
+							{name}
+						</text>
+						<rect x="640" y={y + 6} width={w} height="20" rx="4" class={i === 0 ? 'sv-c' : 'sv-bar-2'} />
+						<text
+							x={648 + w}
+							y={y + 20.5}
+							font-size="12"
+							class={i === 0 ? 'sv-c-text sv-mono sv-sb' : 'sv-m sv-mono'}
+						>
+							{n}
+						</text>
+					</g>
+				);
+			})
+		}
+	</svg>
+
+	<!-- one project, up close -->
+	<div class="layer" data-depth="2" style="left: 28%; top: 73%; width: 27%;">
+		<svg viewBox="0 0 270 150" width="270" height="150" aria-hidden="true">
+			<rect x="0.5" y="0.5" width="269" height="149" rx="12" class="sv-win" style="stroke: #2f353e"></rect>
+			<circle cx="75" cy="75" r="46" class="sv-c-deep" style="fill: none; stroke: #0b3a44; stroke-width: 12"></circle>
+			<circle
+				cx="75"
+				cy="75"
+				r="46"
+				transform="rotate(-90 75 75)"
+				style={`fill: none; stroke: #22d3ee; stroke-width: 12; stroke-linecap: round; stroke-dasharray: ${(ring * featured[1]) / 100} ${ring}`}
+			></circle>
+			<text x="75" y="81" font-size="18" text-anchor="middle" class="sv-t sv-mono sv-sb">{featured[1]} %</text>
+			<text x="140" y="62" font-size="13" class="sv-t sv-sb">Refonte du</text>
+			<text x="140" y="80" font-size="13" class="sv-t sv-sb">site vitrine</text>
+			<text x="140" y="102" font-size="11" class="sv-m">tâches terminées</text>
+		</svg>
+	</div>
+</Shot>

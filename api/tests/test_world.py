@@ -1,5 +1,7 @@
 """The Cadenza canon is consistent (docs/DATASET.md §6) and its derived facts are computed by code."""
 
+from pathlib import Path
+
 import pytest
 
 from app.seed.world import World, check_integrity, load_world, mrr_eur, segment_of
@@ -46,13 +48,13 @@ def test_integrity_check_reports_plan_segment_mismatch(world: World) -> None:
     assert any("segment split" in e for e in errors)
 
 
-def test_forty_accounts_split_6_12_22_and_six_personas(world: World) -> None:
+def test_forty_three_accounts_split_6_14_23_and_six_personas(world: World) -> None:
     split = {"enterprise": 0, "mid": 0, "smb": 0}
     for a in world.accounts:
         split[segment_of(world, a.seats)] += 1
 
-    assert len(world.accounts) == 40
-    assert split == {"enterprise": 6, "mid": 12, "smb": 22}
+    assert len(world.accounts) == 43
+    assert split == {"enterprise": 6, "mid": 14, "smb": 23}  # wave 2 adds no enterprise account (SSO pool)
     assert {p.id for p in world.personas} == {"sophie", "marc", "lea", "adrien", "noemie", "elise"}
     assert mrr_eur(world, next(a for a in world.accounts if a.id == "ACC-26")) == 7400  # Enterprise contract
 
@@ -76,3 +78,18 @@ def test_integrity_check_reports_scoring_rules_outside_d9_and_fibonacci(world: W
     errors = check_integrity(broken)
     assert any("D9" in e for e in errors)
     assert any("T-shirt M" in e for e in errors)
+
+
+def test_the_default_world_follows_the_repo_the_settings_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # TC.32: a runner the console starts in copilot-api calls `load_world()` bare; `/repo` there, not `/seed`
+    from app.core.settings import get_settings
+    from app.seed.world import default_world_dir
+
+    monkeypatch.setenv("REPO_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        assert default_world_dir() == tmp_path / "seed" / "world"
+    finally:
+        get_settings.cache_clear()

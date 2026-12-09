@@ -1,0 +1,339 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Check, Pencil, Undo2, X } from "lucide-react";
+import { useT } from "@/components/locale";
+import { ObjectKey } from "@/components/object-key";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
+import type { PreviewView } from "@/lib/assistant";
+import {
+  MAX_TITLE,
+  cleanTitle,
+  createAnnex,
+  invalidateAfterWrite,
+  titleProblem,
+  useHistory,
+  useProposal,
+  useUndo,
+  type DecisionAction,
+  type ProposalView,
+} from "@/lib/changes";
+import type { Dictionary } from "@/lib/i18n/fr";
+import { parseKey } from "@/lib/keys";
+import { AiBlock, AiChip, AiText } from "../ai";
+import { changeLine } from "../analysis-edit";
+import { ErrorNote } from "../error-note";
+import { PANEL_TRIGGER } from "../feedback-sheet";
+import { MovesList } from "./moves-list";
+import { useOpenRef } from "./refs";
+
+/**
+ * A change René proposed (ADR-063, René v2.3, P7): one card for every operation (rename, merge, move, « Pas une
+ * demande », priority, a new request). It shows the diff, then Appliquer / Ignorer, and Modifier where there is a title
+ * to write (a rename, a new request: the PO writes her own; the other operations have nothing to edit). In the chat the
+ * decision goes to `POST /proposals/{id}/decision`, the only way to resume the proposal's graph; in the guided analysis
+ * (`onDecide`) to the session, which applies it and moves on: the model never applies anything. René's words are
+ * violet (a proposed title, a new request's description and needs, with who wrote them); the diff of the other
+ * operations is code's (keys, titles as shown, the needs it moves), and so are a priority proposal's moves (`preview`,
+ * computed when it was proposed): neutral ink.
+ */
+export function ProposalCard({
+  proposalId,
+  preview,
+  onDecide,
+  decidable = true,
+}: {
+  proposalId: number;
+  preview?: PreviewView;
+  /** Where the decision goes instead of the proposal's own route (the guided analysis, P7; René's chat, TC.37). */
+  onDecide?: (action: DecisionAction, title?: string) => Promise<unknown>;
+  /** False: the card shows, without its answers (a chat entry the guided session moved past, TC.37). */
+  decidable?: boolean;
+}) {
+  const t = useT();
+  const p = t.changes.proposal;
+  const queryClient = useQueryClient();
+  const openRef = useOpenRef();
+  const proposal = useProposal(proposalId);
+  const [editing, setEditing] = useState(false);
+  const decide = useMutation({
+    mutationFn: async ({ action, title }: { action: DecisionAction; title?: string }) => {
+      if (!onDecide) return api.decideProposal(proposalId, action, title);
+      await onDecide(action, title); // the session refreshes what its decision touched
+      return null;
+    },
+    onSuccess: (view: ProposalView | null) => {
+      setEditing(false);
+      if (view === null) return;
+      queryClient.setQueryData(["proposal", proposalId], view);
+      // Applied: every screen that shows the touched objects goes stale (the page behind the chat shows the change).
+      if (view.status === "applied") void invalidateAfterWrite(queryClient, view.operation);
+    },
+  });
+
+  if (proposal.isPending) return <p className="text-xs text-muted-foreground">{p.loading}</p>;
+  if (proposal.isError) return <ErrorNote error={proposal.error} byStatus={{ 404: p.notFound }} />;
+  const view = proposal.data;
+  const { target } = view;
+  const waiting = view.status === "waiting";
+  const answerable = waiting && decidable;
+  const rename = view.operation === "rename";
+  const editable = rename || view.operation === "create";
+  // A new request exists once applied: until then its key names nothing to open.
+  const exists = view.operation !== "create" || view.status === "applied";
+
+  return (
+    <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+          {p.titles[view.operation]}
+          {/* The target opens in the side panel, beside René's window (TU.9): the page stays where it is. */}
+          {exists ? (
+            <button
+              type="button"
+              onClick={() => openRef({ type: target.type, id: target.id })}
+              aria-label={p.open(target.key)}
+              aria-haspopup="dialog"
+              {...{ [PANEL_TRIGGER]: "" }}
+              className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {p.types[target.type]} {target.key}
+            </button>
+          ) : (
+            <span className="font-mono text-xs font-medium text-muted-foreground">
+              {p.types[target.type]} {target.key}
+            </span>
+          )}
+        </h3>
+        <Badge variant={waiting ? "secondary" : "outline"}>{p.statuses[view.status]}</Badge>
+      </header>
+
+      <Diff view={view} preview={preview} t={t} />
+
+      {answerable && !editing && (
+        <>
+          <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">{p.waiting}</p>
+          <footer className="flex flex-wrap items-center gap-2">
+            <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ action: "apply" })}>
+              <Check aria-hidden />
+              {decide.isPending && decide.variables.action === "apply" ? p.applying : p.apply}
+            </Button>
+            {editable && (
+              <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => setEditing(true)}>
+                <Pencil aria-hidden />
+                {p.edit}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate({ action: "reject" })}>
+              <X aria-hidden />
+              {p.reject}
+            </Button>
+          </footer>
+        </>
+      )}
+      {answerable && editing && editable && (
+        <EditForm
+          view={view}
+          pending={decide.isPending}
+          onCancel={() => setEditing(false)}
+          onSubmit={(title) => decide.mutate({ action: "edit", title })}
+        />
+      )}
+
+      {view.status === "applied" && <Applied view={view} />}
+      {view.status === "rejected" && <p className="text-xs text-muted-foreground">{p.rejected}</p>}
+      {view.status === "stale" && <p className="text-xs text-warn">{rename ? p.stale : p.staleChange}</p>}
+      {decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: p.conflict }} />}
+    </article>
+  );
+}
+
+/**
+ * What the proposal changes, per operation: a rename's titles (René's in violet); a merge, a move or « Pas une
+ * demande » in one line from the API's diff (`changeLine`, the history's words); a priority's before → after, and the
+ * moves its preview computed.
+ */
+function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView; t: Dictionary }) {
+  const p = t.changes.proposal;
+  if (view.operation === "rename") {
+    return (
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1" lang="fr">
+        <dt className="text-xs text-muted-foreground">{p.before}</dt>
+        <dd className="text-muted-foreground line-through decoration-muted-foreground/50">{view.before}</dd>
+        <dt className="text-xs text-muted-foreground">{p.after}</dt>
+        <dd className="flex items-center gap-1.5">
+          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <AiText lang="fr">{view.after}</AiText>
+        </dd>
+      </dl>
+    );
+  }
+  if (view.operation === "create") return <CreateDiff view={view} t={t} />;
+  if (view.operation === "reprioritize") {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="flex flex-wrap items-center gap-1.5 tabular-nums" lang="fr">
+          <span className="text-xs text-muted-foreground">{p.priority}</span>
+          <span className="text-muted-foreground">{view.detail.before}</span>
+          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <span>{view.detail.after}</span>
+        </p>
+        {preview && <MovesList preview={preview} />}
+      </div>
+    );
+  }
+  const line = changeLine(view.operation, view.detail, t);
+  return (
+    <p className="text-sm" lang="fr">
+      {line ?? `${view.detail.before} → ${view.detail.after}`}
+    </p>
+  );
+}
+
+/**
+ * A new request René wrote (P7): its title, its description and the needs it would hold, all his words (violet), with
+ * who wrote them (the chip: the step's run, provider and model). The needs' feedback keys open in the side panel.
+ */
+function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
+  const p = t.changes.proposal;
+  const annex = createAnnex(view);
+  const openRef = useOpenRef();
+  return (
+    <div className="flex flex-col gap-2.5" lang="fr">
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5">
+        <dt className="text-xs text-muted-foreground">{p.newTitle}</dt>
+        <dd className="flex flex-wrap items-center gap-2">
+          <AiText lang="fr" className="font-medium">
+            {view.detail.subject?.title}
+          </AiText>
+          {annex && <AiChip by={annex.generated_by} showRun />}
+        </dd>
+        {annex?.description && (
+          <>
+            <dt className="text-xs text-muted-foreground">{p.newDescription}</dt>
+            <dd>
+              <AiBlock className="text-sm">{annex.description}</AiBlock>
+            </dd>
+          </>
+        )}
+      </dl>
+      {annex && annex.needs.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h4 className="text-xs text-muted-foreground">{p.newNeeds(annex.needs.length)}</h4>
+          <ul className="flex flex-col gap-1">
+            {annex.needs.map((need) => (
+              <li key={need.id} className="flex items-baseline gap-2 text-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const key = parseKey(need.feedback_key);
+                    if (key) openRef(key);
+                  }}
+                  aria-label={p.open(need.feedback_key)}
+                  aria-haspopup="dialog"
+                  {...{ [PANEL_TRIGGER]: "" }}
+                  className="shrink-0 rounded outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <ObjectKey type="feedback" label={need.feedback_key} className="text-xs" />
+                </button>
+                <AiText lang="fr">{need.statement}</AiText>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {annex?.recovered && <p className="text-xs text-muted-foreground">{p.recovered}</p>}
+    </div>
+  );
+}
+
+function EditForm({
+  view,
+  pending,
+  onCancel,
+  onSubmit,
+}: {
+  view: ProposalView;
+  pending: boolean;
+  onCancel: () => void;
+  onSubmit: (title: string) => void;
+}) {
+  const t = useT();
+  const p = t.changes.proposal;
+  // A rename: René's title, checked against the one shown before it; a new request: René's title, checked against
+  // itself (the PO's own must differ). As the API checks them.
+  const proposed = view.operation === "create" ? (view.detail.subject?.title ?? "") : view.after;
+  const [text, setText] = useState(proposed);
+  const problem = titleProblem(text, view.target.type, view.operation === "create" ? proposed : view.before);
+  const note =
+    problem === "too_long"
+      ? t.changes.problems.too_long(MAX_TITLE[view.target.type])
+      : problem === "empty"
+        ? t.changes.problems.empty
+        : problem === "unchanged"
+          ? t.changes.problems.unchanged
+          : null;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (problem === null) onSubmit(cleanTitle(text));
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        {p.editLabel}
+        <Input
+          autoFocus
+          lang="fr"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && onCancel()}
+          aria-invalid={note !== null}
+          className="text-foreground"
+        />
+      </label>
+      {note && <p className="text-xs text-warn">{note}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={problem !== null || pending}>
+          <Check aria-hidden />
+          {pending ? p.applying : p.confirm}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
+          <X aria-hidden />
+          {p.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * What was applied and, while the change can still be undone, its « Annuler » (via the chat). A rename says the title
+ * applied; the other operations say « Appliquée » (the card above still shows what they did).
+ */
+function Applied({ view }: { view: ProposalView }) {
+  const t = useT();
+  const p = t.changes.proposal;
+  const history = useHistory(view.target.key);
+  const undo = useUndo("chat");
+  const entry = history.data?.find((e) => e.id === view.entry_id);
+  const rename = view.operation === "rename";
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="flex flex-wrap items-center gap-2 text-xs text-ok">
+        <span lang="fr">{rename ? p.applied(view.applied ?? "") : p.appliedChange}</span>
+        {entry?.undo.possible && (
+          <Button size="xs" variant="outline" className="ml-auto" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
+            <Undo2 aria-hidden />
+            {rename ? p.undo : p.undoChange}
+          </Button>
+        )}
+      </p>
+      {entry?.undone_by != null && <p className="text-xs text-muted-foreground">{rename ? p.undone : p.undoneChange}</p>}
+      {undo.isError && <ErrorNote error={undo.error} byStatus={{ 409: t.changes.history.undoConflict }} tone="warn" />}
+    </div>
+  );
+}

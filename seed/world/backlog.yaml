@@ -321,3 +321,131 @@ items:
     priority: medium
     created_days_ago: 85
     labels: [activation]
+
+  # ── Vague 2 : cibles de rapprochement (docs/DATASET.md §4) ──────────────────────
+  - id: BL-26
+    title: "API : jetons d'accès à droits limités, avec expiration et rotation"
+    kind: story
+    module: api
+    state: backlog
+    priority: medium
+    created_days_ago: 110
+    labels: [sécurité]
+    description: >
+      Les jetons d'API actuels sont personnels, portent tous les droits de leur créateur et n'expirent jamais.
+      Permettre des jetons limités (lecture seule, un projet), avec date d'expiration, rotation sans coupure,
+      jetons de service rattachés à l'espace de travail et vue administrateur pour les lister et les révoquer.
+
+  - id: BL-27
+    title: "Import Jira et Asana : reprendre sous-tâches, sprints, pièces jointes et statuts"
+    kind: story
+    module: integrations
+    state: backlog
+    priority: medium
+    created_days_ago: 41   # le lendemain de la 4.11 : les commentaires clients sur l'import sont plus récents
+    labels: [import]
+    description: >
+      L'import livré en 4.11 reprend projets, tâches, responsables, échéances et commentaires. Il reste à
+      rattacher les sous-tâches à leur parent, reprendre les sprints Jira et les pièces jointes, et relier les
+      statuts du workflow aux colonnes du tableau.
+
+  # ── Vague 3 : fonctions livrées et suites (docs/DATASET.md §4) ──────────────────
+  - id: BL-28
+    title: "Automatisations de projet : déclencheurs, conditions et actions"
+    kind: story
+    module: automations
+    state: done
+    priority: high
+    points: 13
+    created_days_ago: 150
+    labels: [automatisation]
+    description: >
+      Règles « quand… si… alors… » par projet : déclencheurs sur les changements d'une tâche, conditions sur
+      étiquette, responsable ou colonne, actions déplacer, assigner, étiqueter, commenter, envoyer un e-mail. Une
+      seule exécution par événement, sans déclenchement en chaîne. Bêta ouverte en 4.12, livré pour tous en 4.13.
+
+  - id: BL-29
+    title: "Portail client : partager l'avancement d'un projet par lien"
+    kind: story
+    module: client_portal
+    state: done
+    priority: high
+    points: 8
+    created_days_ago: 135
+    labels: [client, partage]
+    description: >
+      Vue en lecture seule pour un client externe, sans compte : avancement, jalons, tâches cochées « Visible dans
+      le portail ». Jamais de commentaires, pièces jointes, responsables ni étiquettes. Lien révocable, date
+      d'expiration facultative. Bêta ouverte en 4.12, livré pour tous en 4.13.
+
+  - id: BL-30
+    title: "Portail client : validation des livrables et commentaires du client"
+    kind: story
+    module: client_portal
+    state: backlog
+    priority: medium
+    created_days_ago: 21   # le jour de la bêta ouverte (4.12) : les commentaires clients sont plus récents
+    labels: [client, partage]
+    description: >
+      Permettre au client de valider un livrable ou de laisser un commentaire depuis le portail, sans compte
+      Cadenza, et prévenir l'équipe.
+
+  - id: BL-31
+    title: "Spart AI : ouvrir la bêta à l'offre Team"
+    kind: story
+    module: spart_ai
+    state: backlog
+    priority: medium
+    created_days_ago: 66   # peu après l'ouverture de la bêta (4.10) : les commentaires clients sont plus récents
+    labels: [spart ai, offres]
+    description: >
+      La bêta de Spart AI est réservée aux offres Business et Enterprise. Étudier l'ouverture à l'offre Team (coût
+      des appels au modèle, limite d'usage par membre).
+
+  - id: BL-32
+    title: "Spart AI : activer ou désactiver l'assistant par projet"
+    kind: story
+    module: spart_ai
+    state: backlog
+    priority: medium
+    created_days_ago: 62
+    labels: [spart ai, sécurité]
+    description: >
+      Aujourd'hui un administrateur active Spart AI pour tout l'espace de travail. Permettre de le couper pour
+      certains projets (données sensibles, dossiers clients) et de choisir qui peut l'utiliser.
+
+  - id: BL-33
+    title: "Serveur MCP : lire les sprints, le backlog et l'avancement des projets"
+    kind: story
+    module: api
+    state: backlog
+    priority: medium
+    created_days_ago: 21   # le jour de la 4.12 : les commentaires clients sur le serveur MCP sont plus récents
+    labels: [mcp, api]
+    description: >
+      Ajouter au serveur MCP des outils de lecture : contenu et état du sprint en cours, vélocité, backlog priorisé,
+      avancement d'un projet tel qu'il apparaît dans les tableaux de bord.
+
+  - id: BL-34
+    title: "API : filtres, tri et choix des champs sur les listes"
+    kind: story
+    module: api
+    state: backlog
+    priority: medium
+    created_days_ago: 50   # demandé pendant la préparation de l'API v2 (4.11)
+    labels: [api]
+    description: >
+      Filtrer les listes de tâches par statut, responsable et date de mise à jour, les trier, et choisir les champs
+      renvoyés, pour qu'une synchronisation ne relise plus tout le projet à chaque passage.
+
+  - id: BL-35
+    title: "Discord : un fil par tâche et choix des événements par salon"
+    kind: story
+    module: integrations
+    state: backlog
+    priority: low
+    created_days_ago: 41   # le lendemain de la 4.11 : les commentaires clients sur Discord sont plus récents
+    labels: [discord, notifications]
+    description: >
+      Publier les messages d'une même tâche dans un fil Discord dédié, et choisir par salon les événements envoyés
+      (statut, commentaire, mention).

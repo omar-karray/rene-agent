@@ -2,8 +2,8 @@
 title: Applications mobiles
 book: Produit
 slug: module-applications-mobiles
-tags: [module, mobile, ios, android, push]
-sources: [product.mobile, release 4.12, strategy.O3]
+tags: [module, mobile, ios, android, ipad, photos, push]
+sources: [product.mobile, release 4.10, release 4.12, strategy.O3]
 ---
 
 # Applications mobiles
@@ -18,7 +18,10 @@ un chantier, chez un client.
 ## Applications mobiles : fonctionnalités disponibles
 
 - Applications iOS et Android.
+- Application iPad (version 4.10), pensée pour le travail sur site : tâches, tableaux et pièces jointes sur grand
+  écran.
 - Consultation et mise à jour des tâches.
+- Photos prises avec l'appareil jointes directement aux tâches, une ou plusieurs à la fois.
 - Notifications push, reposant sur un nouveau moteur depuis la version 4.12.
 
 ## Applications mobiles : limites connues

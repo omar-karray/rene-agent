@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
-import { SystemHealth } from "./system-health";
+import { redirect } from "next/navigation";
 
-// Static metadata is prerendered in the default locale; the visible title follows the switch (system-health.tsx).
-export const metadata: Metadata = { title: "État du système · PO Copilot" };
-
+/** The system's state now lives in Réglages, as its last section. */
 export default function EtatPage() {
-  return <SystemHealth />;
+  redirect("/reglages#etat");
 }

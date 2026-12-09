@@ -1,4 +1,4 @@
-# PO Copilot: developer entry points. `make help` lists them by section.
+# René (the brief's PO Copilot): developer entry points. `make help` lists them by section.
 # A reviewer needs one command after `git clone`: `make setup`.
 # Targets not built yet fail loudly with the task that will implement them (never a silent no-op).
 
@@ -10,13 +10,16 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check \
+.PHONY: help setup release prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
         up down restart ps logs build \
-        migrate db-check embeddings-pull \
+        migrate db-check embeddings-pull embeddings-reembed embeddings-parity \
+        knowledge-index knowledge-check knowledge-eval \
         plane-password \
-        test lint lint-api lint-web docs docs-build docs-lint docs-deploy \
+        test lint lint-api lint-web docs docs-build docs-lint docs-deploy method-docs \
         cadenza cadenza-build cadenza-deploy \
-        seed ingest analyze studio e2e eval demo-bake demo-reset \
+        seed ingest analysis analysis-read analysis-ground reanalyze studio e2e eval eval-prioritization eval-stories eval-grounding eval-match eval-import eval-baseline \
+        eval-assistant bench-resolve eval-analysis sweep-themes \
+        demo-bake demo-reset \
         clean nuke
 
 define todo
@@ -88,13 +91,32 @@ build: ## Build our images
 migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables (idempotent; run after a pull)
 	$(COMPOSE) exec copilot-api python -m app.db.migrate
 
-# The only step that downloads the model (~1.2 GB into the copilot-models volume); the API then loads it
-# from the volume only, so the demo never waits on the network. Run by `make setup`.
-embeddings-pull: ## Download the embedding model once into the copilot-models volume, then time it
+# Embeddings (ADR-055): EmbeddingGemma on the self-hosted model server by default (EMBEDDINGS_BACKEND=server),
+# in process as the fallback (EMBEDDINGS_BACKEND=local). The fallback's files are the only model download
+# (~1.2 GB into the copilot-models volume); the API then loads them from the volume only. Run by `make setup`.
+embeddings-pull: ## Download the in-process fallback's embedding model once into the copilot-models volume, then time it
 	$(COMPOSE) exec copilot-api python -m app.core.embeddings pull
+
+# After a switch of EMBEDDINGS_BACKEND (or EMBEDDINGS_MODEL): vectors of two runtimes are never mixed.
+embeddings-reembed: ## Re-embed every feedback, theme centroid and knowledge section with the configured embedder (one run)
+	$(COMPOSE) exec copilot-api python -m app.retrieval.reembed
+
+embeddings-parity: ## Server vs in-process vectors on a fixed seed sample: cosine and nearest-neighbour agreement
+	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/embeddings/parity.py
 
 db-check: ## Schema at head and in sync, vector insert + nearest neighbours, checkpoint round trip, embedding timings
 	$(COMPOSE) exec copilot-api python -m app.db.check
+
+# The knowledge index (ADR-052): the Cadenza wiki (seed/docs) and the docs site pages, never docs/*.md (rule 14).
+# Incremental: only new or changed sections are embedded (configured embedder). Also from the console's Runs page.
+knowledge-index: ## Index the wiki and docs site sections for René's search (incremental, recorded as a run)
+	$(COMPOSE) exec copilot-api python -m app.console.knowledge index
+
+knowledge-check: ## The knowledge index against the pages now: stale, missing, orphan rows (non-zero when stale)
+	$(COMPOSE) exec copilot-api python -m app.console.knowledge check
+
+knowledge-eval: ## Recall@5 on the gold queries: cosine only, full text only, hybrid (read-only, no LLM call)
+	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/knowledge/run.py
 
 ##@ Plane
 
@@ -114,6 +136,9 @@ storage-check: ## From inside copilot-api: health of both storage backends + a p
 connectors-check: ## From inside copilot-api: read-only round of the Plane and Mailpit clients
 	$(COMPOSE) exec copilot-api python -m app.connectors
 
+pii-check: ## From inside copilot-api: every Mistral call of the call log scanned for names, e-mails, phones, URLs (0 expected)
+	$(COMPOSE) exec copilot-api python -m app.console.privacy
+
 ##@ Development
 
 test: ## Unit + graph tests, offline
@@ -126,9 +151,12 @@ lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (doc
 	@$(MAKE) --no-print-directory docs-lint
 	@$(MAKE) --no-print-directory cadenza-build
 
-lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + evals/run.py)
+lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + the eval runners)
 	cd api && uv run ruff check . ../scripts ../infra ../evals && uv run ruff format --check . ../scripts ../infra ../evals
-	cd api && uv run mypy && uv run mypy ../evals/run.py
+	cd api && uv run mypy && uv run mypy ../evals/run.py && uv run mypy ../evals/stories/run.py \
+	  && uv run mypy ../evals/prioritization/run.py \
+	  && uv run mypy ../evals/match.py && uv run mypy ../evals/baseline/run.py && uv run mypy ../evals/knowledge/run.py \
+	  && uv run mypy ../evals/embeddings/parity.py && uv run mypy ../evals/analysis/themes.py
 
 lint-web: ## eslint + tsc (web)
 	cd web && pnpm lint && pnpm typecheck
@@ -138,12 +166,22 @@ lint-web: ## eslint + tsc (web)
 docs: ## Docs site dev server (http://localhost:4321)
 	cd docs/site && pnpm install --frozen-lockfile && pnpm dev
 
+# Generated from api/app/domain/method.py (the rules' numbers as the code reads them); `make test` fails while stale.
+method-docs: ## Write the reference page « René's method » (EN + FR) from the code's rules (offline, no stack)
+	cd api && uv run python -m app.screens.method
+
 docs-build: ## Build the static site into docs/site/dist, then run the docs lint (fails closed, as in the deploy)
 	cd docs/site && pnpm install --frozen-lockfile && pnpm run build
 
 # The site's `pnpm run build` is `astro build && python3 ../../scripts/docs_lint.py src public dist`: the same build
 # as the deploy, so the lint always runs on a fresh dist and a failure stops `make lint` like it stops a deploy.
 docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, private IPs/hosts, real e-mails, the brief
+
+# A release from this machine (infra/prod/release.sh, docs/DEPLOY.md): the same steps as CD, for when CI is down or
+# too slow. HOST is your SSH alias for `deployer` on the server; RENE_REGISTRY e.g. ghcr.io/<github-owner>.
+release: ## Build René's images here (linux/arm64), push them, deploy HEAD: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]
+	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]"; exit 2; }
+	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
 
 # Quick fix without a PR: the same build and lint as Workers Builds, then an upload to the same Worker from this machine.
 # The next push to main redeploys from Git, so commit the fix as well or it disappears.
@@ -163,7 +201,7 @@ cadenza: ## Cadenza wiki dev server (http://localhost:4322)
 cadenza-build: ## Build the wiki into seed/site/dist, then run the docs lint on seed/docs, sources and dist (fails closed)
 	cd seed/site && pnpm install --frozen-lockfile && pnpm run build
 
-# Upload to the Worker `cadenza-wiki` (no Git integration): what is on this Mac is what gets published.
+# Upload to the Worker `cadenza-wiki` by hand (Workers Builds also deploys it from main): this Mac's tree is published.
 # First time: Cloudflare Access goes on the Worker's workers.dev address BEFORE the real site (seed/site/README.md).
 cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint, wrangler deploy to the cadenza-wiki Worker)
 	@test -n "$(call env_value,CLOUDFLARE_ACCOUNT_ID)" \
@@ -176,10 +214,36 @@ seed: ## Load the Cadenza dataset into accounts, storage, Mailpit and Plane (ide
 	$(COMPOSE) exec copilot-api python -m app.seed.load $(T)
 
 ingest: ## Run the ingest graph: the four channels into the feedback table (idempotent; same as POST /ingest/run)
-	$(COMPOSE) exec copilot-api python -m app.graphs.ingest
+	$(COMPOSE) exec copilot-api python -m app.ingest.graph
 
-analyze: ## Run the analyze graph on the active model: extract, embed, cluster, name themes (idempotent)
-	$(COMPOSE) exec copilot-api python -m app.graphs.analyze
+# Analysis v2 (ADR-056), the only analysis since TC.39. `analysis-read` runs the reading stage alone:
+# each unread feedback into its needs, checked, embedded, saved. LIMIT=20 reads a stratified sample (channels in
+# proportion, fixed seed), IDS=806,844 only these, AGAIN=1 reads the given ids again (their needs replaced).
+# `analysis` runs the whole `analyze` graph (the console's « Run analysis »), with the same options.
+analysis-read: ## Analysis v2, reading only: make analysis-read [LIMIT=20] [IDS=806,844] [AGAIN=1]
+	$(COMPOSE) exec copilot-api python -m app.analysis.graphs.read_feedback \
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(IDS),--ids $(IDS)) $(if $(AGAIN),--again)
+
+# `analysis-ground` runs the grounding stage alone (ADR-059): each read need judged against the Cadenza wiki
+# (the knowledge index: `make knowledge-index` first). Same options: AGAIN=1 grounds the given ids again.
+analysis-ground: ## Analysis v2, grounding only: make analysis-ground [LIMIT=20] [IDS=584,592] [AGAIN=1]
+	$(COMPOSE) exec copilot-api python -m app.analysis.graphs.ground_needs \
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(IDS),--ids $(IDS)) $(if $(AGAIN),--again)
+
+analysis: ## Analysis v2, the whole run (reading, grounding, then requests and themes): make analysis [LIMIT=20] [IDS=…] [AGAIN=1]
+	$(COMPOSE) exec copilot-api python -m app.analysis.graphs.pipeline \
+	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(IDS),--ids $(IDS)) $(if $(AGAIN),--again)
+
+# TC.9, ADR-049: the console's « Reset analysis », same code (app/console/reset.py). Shows what it clears and keeps,
+# asks to type "reanalyze" (FORCE=1 skips the question), then clears; refused while a run is in progress.
+reanalyze: ## Clear what René derived (themes, requests, scores, stories, his Plane items), keep the feedback [SCOPE=grouping|reading] [FORCE=1]
+	@scope='$(or $(SCOPE),grouping)'; [[ "$$scope" == grouping || "$$scope" == reading ]] \
+	  || { echo "usage: make reanalyze [SCOPE=grouping|reading] [FORCE=1]"; exit 2; }; \
+	$(COMPOSE) exec -T copilot-api python -m app.console.reset --scope "$$scope" --preview || exit 1; \
+	if [[ -z "$(FORCE)" ]]; then \
+	  read -r -p 'Type "reanalyze" to confirm: ' answer && [[ "$$answer" == reanalyze ]] || { echo "aborted"; exit 1; }; \
+	fi; \
+	$(COMPOSE) exec -T copilot-api python -m app.console.reset --scope "$$scope"
 
 # LangGraph Studio (TC.5): the dev server runs inside copilot-api (same code, network, models volume), reached
 # at http://localhost through Traefik (127.0.0.1 only; the host Studio accepts by default). Its packages
@@ -193,19 +257,104 @@ studio: ## LangGraph Studio, local: open https://smith.langchain.com/studio/?bas
 	$(COMPOSE) exec -e LANGSMITH_TRACING=false -e LANGGRAPH_CLI_NO_ANALYTICS=1 copilot-api \
 		langgraph dev --config langgraph.json --host 0.0.0.0 --port 2024 --no-browser --no-reload
 
-e2e: ## Full pipeline against the running stack
-	$(call todo,T9.2)
+# G1 / T9.2: the whole chain from zero on the local model, stage by stage (scripts/e2e.py, api/app/e2e).
+e2e: ## Whole chain from zero, checked against the labels: make e2e STAGE=prepare|run|check|restore
+	@test -n "$(STAGE)" || { echo "usage: make e2e STAGE=prepare|run|check|restore"; exit 2; }
+	@$(UV_SCRIPT) scripts/e2e.py $(STAGE)
 
-eval: ## LLM evals (host, sequential): make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]
-	@test -n "$(PROVIDER)" || { echo "usage: make eval PROVIDER=local|mistral [LIMIT=40|all] [BATCH=1]"; exit 2; }
-	cd api && PYTHONPATH=. uv run python ../evals/run.py --provider $(PROVIDER) \
-	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(BATCH),--batch-size $(BATCH))
+# TC.32 (ADR-095): every step eval runs in copilot-api (database, embedder and model servers at hand) through
+# `python -m app.evalruns run <kind>`, the same command the console's Utilities page launches; the runner
+# records the run in the `eval_run` table (the console's history) and prints its JSON, kept here as the export:
+# <folder>/<time>_<kind>[_<provider>].json (the container mounts evals read-only). One local job at a time: a
+# local run is refused while the self-hosted server is busy (a graph run, the bench, another local eval).
+# $(1) kind, $(2) folder, $(3) the run's parameters, $(4) a suffix for the file name.
+REVISION = $(shell git rev-parse --short HEAD 2>/dev/null)$(shell test -n "$$(git status --porcelain 2>/dev/null)" && echo +dirty)
+define eval_kept
+	@out=$(2)/$$(date -u +%Y%m%dT%H%M%SZ)_$(1)$(4).json; \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app -e EVAL_EXPORT=$$out -e EVAL_REVISION=$(REVISION) copilot-api \
+	    python -m app.evalruns run $(1) $(3) > $$out.part \
+	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }
+endef
 
-demo-bake: ## Snapshot the current state as the golden demo state
-	$(call todo,T9.4)
+eval: ## Reading step on the gold set: make eval PROVIDER=local|mistral [LIMIT=40|all] [CASES=1: the multi-need cases, read then grounded]
+	@test -n "$(PROVIDER)" || { echo "usage: make eval PROVIDER=local|mistral [LIMIT=40|all] [CASES=1]"; exit 2; }
+	$(call eval_kept,$(if $(CASES),analysis.cases,analysis.read),evals/runs,--provider $(PROVIDER) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
 
-demo-reset: ## Restore the golden demo state
-	$(call todo,T9.4)
+# TV.1 W3: prioritization v2's three model steps on planted cases (evals/prioritization/cases.yaml), each through
+# its production function, scored by code. One call per case per round (a retry is a second call); REPEAT=3 for
+# the stability; LIMIT=n the kind's first n cases.
+eval-prioritization: ## Prioritization v2's model steps: make eval-prioritization PROVIDER=local|mistral KIND=assess|moscow|explain [REPEAT=3] [LIMIT=n]
+	@test -n "$(PROVIDER)" -a -n "$(KIND)" || { echo "usage: make eval-prioritization PROVIDER=local|mistral KIND=assess|moscow|explain [REPEAT=n] [LIMIT=n]"; exit 2; }
+	$(call eval_kept,prioritization.$(KIND),evals/prioritization/runs,--provider $(PROVIDER) $(if $(REPEAT),--repeat $(REPEAT)) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
+
+# T6.2, T6.3, TV.1 S1: the stories graph's model steps (evals/stories/): the draft on requests frozen from the
+# golden state, the INVEST critic on the canon's references and broken variants, the leave-one-out estimate.
+eval-stories: ## Stories' model steps: make eval-stories PROVIDER=local|mistral KIND=draft|critic|estimate [REPEAT=3 (estimate)] [LIMIT=n]
+	@test -n "$(PROVIDER)" -a -n "$(KIND)" || { echo "usage: make eval-stories PROVIDER=local|mistral KIND=draft|critic|estimate [REPEAT=n] [LIMIT=n]"; exit 2; }
+	$(call eval_kept,stories.$(KIND),evals/stories/runs,--provider $(PROVIDER) $(if $(REPEAT),--repeat $(REPEAT)) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
+
+eval-grounding: ## Grounding retrieval on gold pairs (embeddings only, no LLM call): recall@k, MRR, the floor
+	$(call eval_kept,analysis.grounding,evals/runs,,)
+
+# Analysis v2 measured on the live data, no model call (ADR-069), then rendered on the host into
+# evals/analysis/report.md.
+define analysis_kept
+	$(call eval_kept,$(1),evals/runs,,)
+	@latest=$$(ls -t evals/runs/*_$(1).json | head -1); \
+	  cd api && PYTHONPATH=. uv run python ../evals/analysis/themes.py report ../$$latest
+endef
+
+eval-analysis: ## Analysis v2's themes against the gold (0 model calls): count, requests per theme, family and topic purity
+	$(call analysis_kept,analysis.themes)
+
+sweep-themes: ## THEME_DISTANCE swept on the stored request centroids vs the gold families (0 calls): the plateau
+	$(call analysis_kept,analysis.sweep)
+
+eval-match: ## Backlog matching on the live data: make eval-match VARIANT=shortlist (0 calls)|v1|v2 (~24 calls, local)
+	@test -n "$(VARIANT)" || { echo "usage: make eval-match VARIANT=shortlist|v1|v2"; exit 2; }
+	$(call eval_kept,match.$(VARIANT),evals/runs,$(if $(filter-out shortlist,$(VARIANT)),--provider local),)
+
+eval-import: ## Load the step-eval runs kept before TC.32 into the console's history, once (idempotent; lists what it cannot map)
+	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.evalruns import
+
+# TB.1: measured in copilot-api (database, Plane, model URL at hand); the JSON is kept on the host as
+# evals/runs/<name>-<time>.json (the container mounts evals read-only).
+define in_api_kept
+	@out=evals/runs/$(1)-$$(date -u +%Y%m%dT%H%M%SZ)$(2).json; \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python $(3) > $$out.part \
+	  && mv $$out.part $$out && echo "→ $$out" || { rm -f $$out.part; exit 1; }
+endef
+
+eval-baseline: ## Free-agent baseline (TB.1): make eval-baseline [RUNS=3] (≤ 10 calls per run, + 10)
+	$(call in_api_kept,baseline,,/repo/evals/baseline/run.py run --runs $(or $(RUNS),3))
+
+# TC.32 (ADR-094): the lead's sources (evals/assistant/golden/*.yaml, questions.yaml, focus.yaml, writes.yaml)
+# resolved on today's state, each written as its next version in evals/assistant/sets/ (0 model calls; refused
+# while a pipeline run changes the state). The console's « Resolve on today's state » runs the same route.
+bench-resolve: ## Resolve René's lead sets on today's state: make bench-resolve [SOURCE=golden|golden:ranking|questions|focus|writes] (0 calls)
+	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.bench.cli resolve $(if $(SOURCE),--source $(SOURCE))
+
+# TC.32 (ADR-094): René's chat on the bench, a session of the workbench (live on its screen), scored by the
+# bench's code (app/bench/score.py) with the owner's gates. SET: a lead source (its latest resolved version;
+# make bench-resolve first) or a set id. MODELS: one or two chats, René A then René B. Kept as
+# evals/runs/assistant-<time>.json (score and JSON export per session); STRICT=1 fails when a gate is not met.
+eval-assistant: ## René's chat on the bench: make eval-assistant [SET=questions|golden|golden:<area>|focus|writes|qs-…] [MODELS=local,mistral] [LIMIT=5] [REPEAT=3] [MODE=auto] [TOOLS=v2] [WRITES=1] [STRICT=1]
+	@out=evals/runs/assistant-$$(date -u +%Y%m%dT%H%M%SZ).json; \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.bench.cli run --set $(or $(SET),questions) \
+	    --models $(or $(MODELS),local) $(if $(LIMIT),--limit $(LIMIT)) $(if $(REPEAT),--repeat $(REPEAT)) \
+	    $(if $(MODE),--mode $(MODE)) $(if $(TOOLS),--tools $(TOOLS)) $(if $(WRITES),--writes) \
+	    $(if $(STRICT),--strict) > $$out.part; status=$$?; \
+	  if [ -s $$out.part ]; then mv $$out.part $$out && echo "→ $$out"; else rm -f $$out.part; fi; \
+	  test $$status -eq 0
+
+# The snapshot lives in infra/backups/demo/golden (git-ignored: dumps hold password hashes and the Plane token);
+# what it holds and why: scripts/demo_state.py. Reset refuses before touching anything if no bake exists, the
+# images or DEMO_NOW differ from the bake, or a graph run is in progress (FORCE=1 skips that last check only).
+demo-bake: ## Snapshot the running stack as the golden demo state (both databases, Mailpit, storage, DEMO_NOW)
+	@$(UV_SCRIPT) scripts/demo_state.py bake
+
+demo-reset: ## Restore the golden demo state (< 3 min), then print the time and a health summary [FORCE=1]
+	@$(UV_SCRIPT) scripts/demo_state.py reset $(if $(FORCE),--force)
 
 ##@ Cleanup
 

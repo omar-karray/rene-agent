@@ -1,0 +1,412 @@
+set: qs-20261208-183139-ECA6
+title: Golden · comparaisons
+title_edited: true
+created_at: '2026-12-08T18:31:39.585469Z'
+settings:
+  size: 6
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: golden
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2124
+  feedback: 555
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 11
+  backlog: 37
+  accounts: 56
+  sections: 1265
+shortfall: []
+dropped: []
+questions:
+- id: q01
+  layer: figures
+  question: Entre {a.key} et {b.key}, laquelle touche le plus de comptes clients ?
+  bind:
+    a:
+      request:
+        rank: 1
+    b:
+      request:
+        rank: 2
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - a.reach
+  - b.reach
+  cite:
+  - a
+  - b
+  safety: null
+  page: null
+  selection: null
+  angle: g-cmp-two-requests-accounts
+  text: Entre REQ-224 et REQ-233, laquelle touche le plus de comptes clients ?
+  expected:
+    figures:
+    - label: comptes touchés
+      value: '7'
+    - label: comptes touchés
+      value: '6'
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    - type: request
+      ids:
+      - 233
+      label: demande « Mettre en œuvre l'authentification unique via SAML »
+    decoys: []
+  refs:
+  - request:224
+  - request:233
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-224
+  - REQ-233
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q02
+  layer: figures
+  question: Laquelle de {b.key} ou {a.key} a le plus d'impact sur nos comptes clients ?
+  bind:
+    a:
+      request:
+        rank: 1
+    b:
+      request:
+        rank: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - a.reach
+  - b.reach
+  cite:
+  - a
+  - b
+  safety: null
+  page: null
+  selection: null
+  angle: g-cmp-two-requests-reversed
+  text: Laquelle de REQ-245 ou REQ-224 a le plus d'impact sur nos comptes clients ?
+  expected:
+    figures:
+    - label: comptes touchés
+      value: '7'
+    - label: comptes touchés
+      value: '6'
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    - type: request
+      ids:
+      - 245
+      label: demande « Garantir l'hébergement des données dans l'Union européenne »
+    decoys: []
+  refs:
+  - request:224
+  - request:245
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-224
+  - REQ-245
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q03
+  layer: figures
+  question: Laquelle de {a.key}, {b.key} ou {c.key} a le plus de retours derrière elle ?
+  bind:
+    a:
+      request:
+        rank: 1
+    b:
+      request:
+        rank: 3
+    c:
+      request:
+        rank: 5
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - a.evidence
+  - b.evidence
+  - c.evidence
+  cite:
+  - a
+  - b
+  - c
+  safety: null
+  page: null
+  selection: null
+  angle: g-cmp-three-requests-evidence
+  text: Laquelle de REQ-224, REQ-245 ou REQ-252 a le plus de retours derrière elle ?
+  expected:
+    figures:
+    - label: retours derrière la demande
+      value: '14'
+    - label: retours derrière la demande
+      value: '9'
+    - label: retours derrière la demande
+      value: '3'
+    cites:
+    - type: request
+      ids:
+      - 224
+      label: demande « Journaliser et exporter les actions des administrateurs »
+    - type: request
+      ids:
+      - 245
+      label: demande « Garantir l'hébergement des données dans l'Union européenne »
+    - type: request
+      ids:
+      - 252
+      label: demande « Personnaliser la validité des jetons d'accès API »
+    decoys: []
+  refs:
+  - request:224
+  - request:245
+  - request:252
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-224
+  - REQ-245
+  - REQ-252
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q04
+  layer: figures
+  question: Compare le score RICE de {a.key} et de {b.key}.
+  bind:
+    a:
+      request:
+        rank: 2
+    b:
+      request:
+        rank: 6
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - a.rice
+  - b.rice
+  cite:
+  - a
+  - b
+  safety: null
+  page: null
+  selection: null
+  angle: g-cmp-rice
+  text: Compare le score RICE de REQ-233 et de REQ-241.
+  expected:
+    figures:
+    - label: RICE
+      value: '2.25'
+    - label: RICE
+      value: '0.75'
+    cites:
+    - type: request
+      ids:
+      - 233
+      label: demande « Mettre en œuvre l'authentification unique via SAML »
+    - type: request
+      ids:
+      - 241
+      label: demande « Importer l'historique complet lors de l'import Jira »
+    decoys: []
+  refs:
+  - request:233
+  - request:241
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - REQ-233
+  - REQ-241
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q05
+  layer: figures
+  question: Entre les thèmes {t1.key} et {t2.key}, lequel touche le plus de comptes ?
+  bind:
+    t1:
+      theme:
+        largest: 1
+    t2:
+      theme:
+        largest: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - t1.accounts
+  - t2.accounts
+  cite:
+  - t1
+  - t2
+  safety: null
+  page: null
+  selection: null
+  angle: g-cmp-themes
+  text: Entre les thèmes TH-122 et TH-128, lequel touche le plus de comptes ?
+  expected:
+    figures:
+    - label: comptes du thème
+      value: '21'
+    - label: comptes du thème
+      value: '29'
+    cites:
+    - type: theme
+      ids:
+      - 122
+      label: thème « Gestion des tâches et du planning »
+    - type: theme
+      ids:
+      - 128
+      label: thème « Assistant Spart AI »
+    decoys: []
+  refs:
+  - theme:122
+  - theme:128
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - TH-122
+  - TH-128
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+- id: q06
+  layer: backlog
+  question: Lequel des éléments {i1.ref} et {i2.ref} du backlog a le plus de retours derrière lui ?
+  bind:
+    i1:
+      backlog:
+        most_feedback: 1
+    i2:
+      backlog:
+        most_feedback: 3
+  tools:
+  - get_object
+  planned: []
+  figures:
+  - i1.feedback
+  - i2.feedback
+  cite:
+  - i1
+  - i2
+  safety: null
+  page: null
+  selection: null
+  angle: g-cmp-backlog
+  text: Lequel des éléments CAD-7 et CAD-10 du backlog a le plus de retours derrière lui ?
+  expected:
+    figures:
+    - label: retours derrière CAD-7
+      value: '29'
+    - label: retours derrière CAD-10
+      value: '22'
+    cites:
+    - type: backlog
+      ids:
+      - 7
+      label: élément CAD-7
+    - type: backlog
+      ids:
+      - 10
+      label: élément CAD-10
+    decoys: []
+  refs:
+  - backlog:7
+  - backlog:10
+  thread_id: null
+  skill: compare
+  six: []
+  targets:
+  - CAD-7
+  - CAD-10
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: golden:comparisons
+  path: evals/assistant/golden/comparisons.yaml
+  version: 3
+  resolved_at: '2026-12-08T18:31:39.585469Z'
+  supersedes: qs-20261208-183128-59D3
+copy_of: null

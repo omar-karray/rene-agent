@@ -1,0 +1,305 @@
+---
+// The landing at / and /fr/ (README.md, "The landing"): René's own front door, not a docs page. A standalone page
+// (no Starlight layout: no sidebar, no table of contents, no search, no theme switch), always black, with René's
+// violet as its one accent: the product's AI colour, dark variant (web/app/globals.css: --ai, --ai-muted,
+// --ai-foreground). It holds the name, one sentence, René's product film at full width, what René was made for
+// (Cadenza, with a link to its public site), the author line and two links: the documentation (/start/) and the
+// source. The film is the product film (<SystemFilm film="product" />, system-film/product-scenes.ts): one
+// continuous scene of about 35 s that loops, the system as a whole following the scenario: René's chip in the
+// centre on the stack it is built with, the channels on the left, the developer console, the PO's web app and Plane
+// on the right; no subtitle band, no chapter bar, a discreet play/pause; without the transcript. It is wider than
+// the text column (up to 86rem), directly on the black: no panel, no border. The whole technical system film stays
+// on the docs pages (« Start here » and one chapter per block page).
+// The film reads the site's diagram colours (custom.css, --dg-*: their dark values, the default) and the few
+// Starlight variables it uses, defined below with René's neutrals.
+import SystemFilm from './SystemFilm.astro';
+import '../styles/custom.css';
+
+interface Props {
+	lang: 'en' | 'fr';
+}
+const { lang } = Astro.props;
+const WORDS = {
+	en: {
+		title: 'René, the Product Owners’ copilot at Cadenza',
+		tagline: 'the Product Owners’ copilot at Cadenza',
+		pitch:
+			'It reads customer feedback from every channel, prioritizes the requests, writes the user stories, and pushes them to Plane once the Product Owner has approved them.',
+		credit: 'Designed and built by Omar Karray for Thiga’s “AI Product Builder” technical test.',
+		fiction: 'Cadenza is a fictional SaaS company.',
+		docs: 'Read the documentation',
+		docsHref: '/start/',
+		cadenzaTitle: 'Made for Cadenza',
+		cadenzaText:
+			'Cadenza is a fictional company that publishes a project management SaaS. René was built as the copilot of its Product Owner: it reads what Cadenza’s customers say and turns it into a prioritized backlog.',
+		cadenza: 'Visit Cadenza',
+		other: { label: 'Français', short: 'FR', href: '/fr/', lang: 'fr' },
+	},
+	fr: {
+		title: 'René, le copilote des Product Owners de Cadenza',
+		tagline: 'le copilote des Product Owners de Cadenza',
+		pitch:
+			'Il lit les retours clients de tous les canaux, arbitre les demandes, rédige les user stories et les pousse dans Plane une fois validées par le Product Owner.',
+		credit: 'Conçu et réalisé par Omar Karray dans le cadre du test technique « AI Product Builder » de Thiga.',
+		fiction: 'Cadenza est un éditeur SaaS fictif.',
+		docs: 'Lire la documentation',
+		docsHref: '/fr/start/',
+		cadenzaTitle: 'Conçu pour Cadenza',
+		cadenzaText:
+			'Cadenza est un éditeur fictif d’un SaaS de gestion de projet. René a été conçu comme le copilote de son Product Owner : il lit ce que disent les clients de Cadenza et en tire un backlog priorisé.',
+		cadenza: 'Visiter Cadenza',
+		other: { label: 'English', short: 'EN', href: '/', lang: 'en' },
+	},
+}[lang];
+const site = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+const GITHUB = 'https://github.com/omar-karray/rene-agent';
+const CADENZA = 'https://cadenza-wiki.ok-demo.workers.dev/'; // the fictional company's public site (seed/site)
+---
+
+<!doctype html>
+<html lang={lang} class="landing">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="theme-color" content="#0b0b0c" />
+		<title>{WORDS.title}</title>
+		<meta name="description" content={`${WORDS.title}. ${WORDS.pitch}`} />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		{site && <link rel="canonical" href={site} />}
+		<link rel="alternate" hreflang="en" href={Astro.site ? new URL('/', Astro.site).href : '/'} />
+		<link rel="alternate" hreflang="fr" href={Astro.site ? new URL('/fr/', Astro.site).href : '/fr/'} />
+	</head>
+	<body>
+		<header class="top">
+			<a class="lang" href={WORDS.other.href} hreflang={WORDS.other.lang} lang={WORDS.other.lang} aria-label={WORDS.other.label}>
+				{WORDS.other.short}
+			</a>
+		</header>
+		<main>
+			<section class="intro">
+				<h1>René</h1>
+				<p class="tagline">{WORDS.tagline}</p>
+				<p class="pitch">{WORDS.pitch}</p>
+				<!-- Above the film, so the way into the docs is on the first screen. -->
+				<p class="actions">
+					<a class="primary" href={WORDS.docsHref}>{WORDS.docs} <span aria-hidden="true">→</span></a>
+					<a class="ghost" href={GITHUB}>GitHub</a>
+				</p>
+			</section>
+			<section class="film">
+				<SystemFilm lang={lang} film="product" transcript={false} />
+			</section>
+			<section class="cadenza" aria-labelledby="cadenza-title">
+				<h2 id="cadenza-title">{WORDS.cadenzaTitle}</h2>
+				<p class="pitch">{WORDS.cadenzaText}</p>
+				<p class="actions">
+					<a class="cadenza-link" href={CADENZA} hreflang="fr">{WORDS.cadenza} <span aria-hidden="true">→</span></a>
+				</p>
+			</section>
+			<footer class="outro">
+				<p class="credit">{WORDS.credit} <span>{WORDS.fiction}</span></p>
+			</footer>
+		</main>
+	</body>
+</html>
+
+<style is:global>
+	@font-face {
+		font-family: 'IBM Plex Sans';
+		font-weight: 400;
+		font-display: swap;
+		src: url('../fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'IBM Plex Sans';
+		font-weight: 500;
+		font-display: swap;
+		src: url('../fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'IBM Plex Sans';
+		font-weight: 600;
+		font-display: swap;
+		src: url('../fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'IBM Plex Mono';
+		font-weight: 400;
+		font-display: swap;
+		src: url('../fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'IBM Plex Mono';
+		font-weight: 500;
+		font-display: swap;
+		src: url('../fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+	}
+	/* René's neutrals and violet (web/app/globals.css, dark), and the Starlight variables the film reads. */
+	html.landing {
+		--canvas: #0b0b0c;
+		--surface: #131315;
+		--ink: #ececee;
+		--ink-muted: #a3a3a3;
+		--hairline: rgb(255 255 255 / 9%);
+		--ai: #a898f5;
+		--ai-muted: #1e1a30;
+		--ai-foreground: #15112b;
+		--sans: 'IBM Plex Sans', system-ui, sans-serif;
+		--mono: 'IBM Plex Mono', ui-monospace, monospace;
+		--__sl-font: var(--sans);
+		--__sl-font-mono: var(--mono);
+		--sl-color-white: var(--ink);
+		--sl-color-gray-2: #c4c4c8;
+		--sl-color-gray-3: var(--ink-muted);
+		--sl-color-gray-5: #333337;
+		--sl-color-hairline: var(--hairline);
+		--sl-color-bg: var(--canvas);
+		--sl-color-accent: var(--ai);
+		--sl-text-xs: 0.8125rem;
+		--sl-text-sm: 0.9375rem;
+		--dg-panel: var(--canvas); /* the film's panel is the page itself (label halos, chips, tokens) */
+		color-scheme: dark;
+		background: var(--canvas);
+		color: var(--ink);
+		font-family: var(--sans);
+		-webkit-font-smoothing: antialiased;
+	}
+	.landing body {
+		margin: 0;
+		line-height: 1.55;
+		overflow-x: clip; /* the film is wider than the column: never a horizontal scrollbar */
+	}
+	.landing a {
+		color: var(--ai);
+	}
+	.landing a:focus-visible {
+		outline: 2px solid var(--ai);
+		outline-offset: 3px;
+		border-radius: 0.25rem;
+	}
+	.landing .top {
+		display: flex;
+		justify-content: flex-end;
+		padding: 1.25rem clamp(1.25rem, 4vw, 3rem) 0;
+	}
+	.landing .lang {
+		font-family: var(--mono);
+		font-size: 0.8125rem;
+		color: var(--ink-muted);
+		text-decoration: none;
+		letter-spacing: 0.04em;
+	}
+	.landing .lang:hover {
+		color: var(--ink);
+	}
+	.landing main {
+		max-width: 75rem;
+		margin: 0 auto;
+		padding: clamp(2rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 3rem) clamp(3rem, 8vw, 6rem);
+	}
+	.landing .intro {
+		max-width: 44rem;
+	}
+	.landing h1 {
+		margin: 0;
+		font-size: clamp(3rem, 9vw, 5.5rem);
+		font-weight: 600;
+		line-height: 1;
+		letter-spacing: -0.03em;
+	}
+	.landing .tagline {
+		margin: 0.75rem 0 0;
+		font-size: clamp(1.125rem, 2.4vw, 1.5rem);
+		color: var(--ai);
+	}
+	.landing .pitch {
+		margin: 1.75rem 0 0;
+		font-size: clamp(1rem, 1.6vw, 1.125rem);
+		color: var(--ink-muted);
+	}
+	/* The film wider than the text column, centred on the page (up to 86rem), directly on the black: no card, no
+	   border (its product frames keep their thin outlines). */
+	.landing .film {
+		--film-w: min(100vw - 2 * clamp(1.25rem, 4vw, 3rem), 86rem);
+		width: var(--film-w);
+		margin-top: clamp(2.5rem, 5vw, 3.5rem);
+		margin-left: calc((100% - var(--film-w)) / 2);
+	}
+	.landing .sfilm {
+		margin: 0;
+	}
+	.landing .sfilm .sf-stage {
+		background: none;
+		border: 0;
+		border-radius: 0;
+	}
+	/* What René was made for: the fictional company, one sentence, one way in. */
+	.landing .cadenza {
+		max-width: 44rem;
+		margin-top: clamp(3rem, 7vw, 5rem);
+	}
+	.landing .cadenza h2 {
+		margin: 0;
+		font-size: clamp(1.375rem, 2.6vw, 1.75rem);
+		font-weight: 600;
+		letter-spacing: -0.01em;
+	}
+	.landing .cadenza .pitch {
+		margin-top: 1rem;
+	}
+	/* Cadenza's own accent (seed/site/src/styles/landing.css: --cyan, --cyan-ink): the button leads to its site. */
+	.landing .actions .cadenza-link {
+		background: #22d3ee;
+		color: #03181d;
+	}
+	.landing .actions .cadenza-link:hover {
+		background: #67e3f5;
+	}
+	.landing .actions .cadenza-link:focus-visible {
+		outline-color: #22d3ee;
+	}
+	.landing .outro {
+		margin-top: clamp(2.5rem, 6vw, 4rem);
+	}
+	.landing .credit {
+		margin: 0;
+		font-size: 0.9375rem;
+		color: var(--ink-muted);
+	}
+	.landing .credit span {
+		display: block;
+		margin-top: 0.25rem;
+		font-size: 0.8125rem;
+		opacity: 0.8;
+	}
+	.landing .actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		margin: 1.75rem 0 0;
+	}
+	.landing .actions a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.7rem 1.25rem;
+		border-radius: 999px;
+		font-weight: 500;
+		text-decoration: none;
+	}
+	.landing .actions .primary {
+		background: var(--ai);
+		color: var(--ai-foreground);
+	}
+	.landing .actions .primary:hover {
+		background: #b9adf8;
+	}
+	.landing .actions .ghost {
+		border: 1px solid var(--hairline);
+		color: var(--ink);
+	}
+	.landing .actions .ghost:hover {
+		border-color: var(--ai);
+	}
+</style>

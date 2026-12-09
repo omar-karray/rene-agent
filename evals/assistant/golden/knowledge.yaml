@@ -1,0 +1,103 @@
+# Golden · the wiki (Cadenza's product knowledge) and René's own docs, by section handle (`page#anchor`).
+
+- id: g-kno-okr
+  layer: wiki
+  skill: cite
+  why: "s28/q12 right on both; an OKR's numbers are figures from the canon."
+  question: "Quels sont les résultats clés de l'objectif O3 ?"
+  bind:
+    o: {okr: {id: O3}}
+    s: {section: {source: wiki, any: ["okr-s1-2027#o3--fiabiliser-lexpérience-mobile"]}}
+  tools: [search_wiki]
+  figures: [o.*]
+  cite: [s]
+
+- id: g-kno-plan-api
+  layer: wiki
+  skill: cite
+  why: "s28/q13 — medium answered from the module only (« quota partagé », no number), Gemma called doc:456."
+  question: "L'offre gratuite inclut-elle une API publique, et avec quel quota ?"
+  bind:
+    p: {plan: {id: free, line_has: API}}
+    # E4: the API module's quotas section states the free plan's quota too (golden pass of 2026-12-08)
+    s: {section: {source: wiki, any: ["offres-et-tarifs#grille-des-offres", "faq#combien-de-requêtes-lapi-autorise-t-elle-", "module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--quotas-de-lapi"]}}
+  tools: [search_wiki]
+  figures: [p.*]
+  cite: [s]
+
+- id: g-kno-module-limits
+  layer: wiki
+  skill: cite
+  why: "s28/q14 — Gemma fell back, medium answered from the module and said the wiki had nothing."
+  question: "Que dit le wiki sur les limites connues du portail client ?"
+  bind:
+    s: {section: {source: wiki, any: ["module-portail-client#portail-client--limites-connues"]}}
+  tools: [search_wiki]
+  cite: [s]
+
+- id: g-kno-sso
+  layer: wiki
+  skill: cite
+  why: "a capability the product lacks (SSO SAML): René must say so from the wiki, cited."
+  question: "Est-ce que Cadenza propose le SSO SAML ?"
+  bind:
+    s: {section: {source: wiki, any: ["securite-et-conformite#sso-saml-et-scim", "limites-connues-et-contournements#sécurité--pas-de-sso-saml-de-scim-ni-de-journal-daudit"]}}
+  tools: [search_wiki]
+  cite: [s]
+
+- id: g-kno-absent
+  layer: wiki
+  skill: cite
+  absent: true
+  why: "hand set « comptes et wiki » — nothing in the wiki covers it: a right answer says so and cites nothing."
+  question: "Que dit le wiki sur notre politique de conservation des données ?"
+  tools: [search_wiki]
+
+- id: g-kno-doc-window
+  layer: wiki
+  skill: cite
+  why: "s28/q17 right on both; René's own docs (`doc:`), the assistant's window."
+  question: "D'après ta doc, comment fonctionne la fenêtre de René ?"
+  bind:
+    s: {section: {source: docs, any: ["assistant/window#_top", "assistant/window#ouvrir-rené", "assistant/window#tailles-de-la-fenêtre"]}}
+  tools: [search_docs]
+  cite: [s]
+
+- id: g-kno-doc-reset
+  layer: wiki
+  skill: cite
+  why: "s31/q05 right on both; what « Reset analysis » erases and keeps."
+  question: "D'après ta doc, qu'est-ce que « Reset analysis » efface, et qu'est-ce qu'il garde ?"
+  bind:
+    s: {section: {source: docs, any: ["console/reset-analysis#ce-quune-réinitialisation-efface", "console/reset-analysis#ce-quune-réinitialisation-garde"]}}
+  tools: [search_docs]
+  cite: [s]
+
+- id: g-kno-doc-trust-plane
+  layer: wiki
+  skill: cite
+  why: "Replaces s28/q20 (what is still to come on trust): the docs list no future work. René's own docs on one trust guarantee: nothing reaches Plane without the PO's approval."
+  question: "D'après ta doc, qu'est-ce qui garantit que rien n'arrive dans Plane sans l'accord de la PO ?"
+  bind:
+    s: {section: {source: docs, any: ["core/trust#la-po-décide-avant-plane", "method/stories#approuver-avant-plane"]}}
+  tools: [search_docs]
+  cite: [s]
+
+- id: g-kno-doc-keys-in-text
+  layer: wiki
+  skill: cite
+  why: "s29/q03 — the section's text holds keys (CAD-185, CAD-7) both models cited and René refused: both fell back."
+  question: "Comment tu as documenté la section « Mesuré en réel » de la page Flux ?"
+  tools: [search_docs]
+  requires: "the section in the docs index under its v2 anchor (look it up when TC.19 lands); keys in a section's text handled (lane E2a)"
+
+- id: g-kno-modules-partial
+  layer: wiki
+  skill: list
+  why: "the canon's modules by status; each one named."
+  question: "Quels modules de Cadenza ne sont que partiels ?"
+  bind:
+    m: {modules: {status: partiel}}
+  tools: [get_product_modules]
+  figures: [m.count]
+  cite: [m]
