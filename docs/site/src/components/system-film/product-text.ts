@@ -22,7 +22,7 @@ export interface ProductWords {
 	rotate: string; // in the dialog, on a phone held upright
 	transcript: string[]; // the film, moment by moment (only if a page asks for the transcript)
 	bricks: Record<BrickId, [string, string[]]>; // each brick: its name, then its sub-lines (a short « or any… »)
-	surfaces: [string, string, string]; // over each frame on the right: the web app, the console, Plane
+	surfaces: [string, string]; // over two frames on the right: the web app, the console (Plane's bar names it)
 	nav: [string, string, string, string, string, string]; // the web app's menu, in its order (web: _lib/screens.ts)
 	rising: string; // beside the rising theme (the web app's « En hausse »)
 	requests: string[]; // the three ranked requests (written by René)
@@ -64,7 +64,7 @@ const en: ProductWords = {
 		mailpit: ['Mailpit', ['or any SMTP /', 'e-mail provider']],
 		plane: ['Plane', ['or Jira, Asana…:', 'any backlog tool', 'with an intake']],
 	},
-	surfaces: ['the PO’s web app', 'developer console', 'the backlog'],
+	surfaces: ['the PO’s web app', 'developer console'],
 	nav: ['Dashboard', 'Flux', 'Analysis', 'Requests', 'Prioritization', 'Stories'],
 	rising: 'Rising',
 	requests: ['Gantt PDF export', 'Webhooks', 'Custom fields'],
@@ -113,7 +113,7 @@ const fr: ProductWords = {
 		mailpit: ['Mailpit', ['ou tout fournisseur', 'SMTP / e-mail']],
 		plane: ['Plane', ['ou Jira, Asana… :', 'tout outil de backlog', 'avec une intake']],
 	},
-	surfaces: ['l’application du PO', 'console développeur', 'le backlog'],
+	surfaces: ['l’application du PO', 'console développeur'],
 	nav: ['Tableau de bord', 'Flux', 'Analyse', 'Demandes', 'Priorisation', 'Stories'],
 	rising: 'En hausse',
 	requests: ['Export PDF du Gantt', 'Webhooks', 'Champs perso.'],

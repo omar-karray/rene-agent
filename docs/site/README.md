@@ -27,12 +27,17 @@ because the splash keeps Starlight's header (search, theme switch) and follows t
 landing must stay black and carry nothing but the essentials. It is always black, with René's violet as its one
 accent: the product's AI colour in its dark variant (`--ai` #a898f5, tint #1e1a30, text on violet #15112b, from
 `web/app/globals.css`), so the page reads as the product, not as the documentation; IBM Plex Sans and Mono,
-vendored in `src/fonts/` (the same latin files as the app, OFL). It holds the name and the « copilote des
-Product Owners de Cadenza » line, one sentence on what René does, the two links (« Read the documentation → »
-to `/start/`, and GitHub) above the film so the way in is on the first screen, René's product film (next
-paragraph), wider than the text column (up to 86rem), set directly on the black, with no card or border
-around it (its inner frames keep their thin outlines), and the author line. It sets the few Starlight variables
-the film reads, with René's neutrals. The language switch is a single EN/FR link in the top corner.
+vendored in `src/fonts/` (the same latin files as the app, OFL). **The first screen** (owner, round 2: the film
+visible without scrolling on a laptop) holds a compact hero and the whole film: one row with « René » (the page's
+`h1`) and its « copilote des Product Owners de Cadenza » line on the left and, on the same row, the ways in on the
+right: « Read the documentation → » (`/start/`), GitHub and the EN/FR link; the sentence on what René does under
+it; then René's product film (next paragraph), wider than the text column (up to 86rem), set directly on the black,
+with no card or border around it (its inner frames keep their thin outlines). On a laptop (at least 1024 × 560) the
+film's width is also capped by the height left under the hero (`(100svh − 11.5rem) × 2`, its frame being 2:1), so
+title, sentence and film fit the first screen with the browser's own bars too: checked at 1440 × 900, 1280 × 800 and
+1440 × 780. On a phone the hero wraps (the three links stay on one line). Below the film: Cadenza and the author
+line. The landing has no light/dark switch: it is always black. It sets the few Starlight variables the film reads,
+with René's neutrals.
 
 **The product film** (`<SystemFilm film="product" />`). Owner's requests of 2026-12-05, kept: « the main animation
 in the centre, well worked; use the left and the right; show the console, the web app and Plane; no steps at the
@@ -43,7 +48,7 @@ come from those bricks; the right part complies with v2, its graphs; more minima
 One continuous scene of 36 s that loops seamlessly (below), on a stage wider than the docs film's (960 × 480) and
 wider than the text column (up to 86rem). **Centre: the stack as bricks**, all in the chip's isometric style, each
 with one detail of its own and a name and short sub-lines beside it: **René's chip** (the `model()` chip, a slab and
-its die: the « two cubes »), in René's violet, named « René », sitting on the **LLM server** (« self-hosted · Gemma 4,
+its die: the « two cubes »), in René's violet, sitting on the **LLM server** (« self-hosted · Gemma 4,
 or the Mistral API »: its slots and lights), which stands above **LangGraph** (« René's graphs »: a tiny graph on
 its top); **Postgres** (+ pgvector: its disks) and **silo** (S3 storage: its objects) on the right; **Mailpit** (« or
 any SMTP / e-mail provider »: an envelope) and **Plane** (« or Jira, Asana…: any backlog tool with an intake »: its
@@ -58,7 +63,7 @@ Plane's backlog. **Right: three minimal product frames**: the **developer consol
 English, as the console is) and the **PO's web app** (its real menu, Dashboard to Stories, and words from
 `web/lib/i18n/`: « En hausse », « Impact Fort · taille M », « À valider », « Valider et envoyer dans Plane »,
 « Envoyée dans Plane : CAD-58 », the « Demander à René » chat), both on one bus from LangGraph, and **Plane's backlog**,
-wired from the Plane brick. The Priorisation screen's RICE values are computed in `product-scenes.ts` with the
+wired from the Plane brick, with no name over its frame (its title bar says « Plane · Backlog »). The Priorisation screen's RICE values are computed in `product-scenes.ts` with the
 formula of `rules/scoring.py` and the demo strategy's values (`seed/world/strategy.yaml`), its MoSCoW categories as
 the capacity rule would place them. The frames' smallest text is 10 units: at 1440 px the film is 1344 px wide, a
 unit is 1.4 px, so that text is 14 px. The web app's menu is one `<text>` the browser lays out, its current screen an
@@ -68,7 +73,8 @@ four stages, Analyse shows the rising theme with its ids); prioritize (13.2: Ren
 plan); write (18.0: René drafts, critiques, estimates; the graph stops at `review`; the PO clicks approve, the click
 goes back to LangGraph and only then does the story travel into Plane, with its ids, and its copy to silo); ask René
 (26.1: a tool reads Postgres, René answers citing ids that code checks); the whole system held (31.6–33.6). A caption
-of a few words under the stack (8 at most, or the build fails) and a quiet legend of the colours, top left: violet
+of a few words at the top, over René's chip, where a « René » heading used to be (round 2: the page's title says it;
+8 words at most, or the build fails) and a quiet legend of the colours, top left: violet
 René and what it writes, grey code, its numbers and the outside systems, white the PO. The four feedback keys travel
 with the work, from their bricks to the chat's answer. No subtitle band, no chapter bar, no visible caption under the
 film: a discreet play/pause only (the figure keeps its accessible name, description and a caption for assistive
