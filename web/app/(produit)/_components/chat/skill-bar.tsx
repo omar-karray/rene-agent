@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,28 @@ import { focusKey } from "./subject-bar";
 const SKILLS_KEY = ["assistant-skills"] as const;
 // What the composer holds while the `/` menu is open: a slash and the start of a command, nothing else yet.
 const TYPING_COMMAND = /^\/([a-z_]*)$/;
+
+// A message that starts with a command: `/point`, `/analyser FB-412`.
+const COMMAND = /^\/([a-z_]+)(?=\s|$)/;
+
+/**
+ * The skill a `/command` starts, shown in the banner as the message leaves. The API sets it when the turn starts
+ * (`prepare`, ADR-091), but the banner reads the thread's focus, re-read only when the turn ends: without this, it
+ * kept the old skill through René's answer and switched after it. The focus read at the turn's end confirms it.
+ */
+export function useCommandSkill(threadId: string | null): (question: string) => void {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (question: string) => {
+      const name = COMMAND.exec(question)?.[1];
+      if (!name || threadId === null) return;
+      const skill = queryClient.getQueryData<SkillView[]>(SKILLS_KEY)?.find((s) => s.command === `/${name}`);
+      if (!skill) return;
+      queryClient.setQueryData<ThreadFocus>(focusKey(threadId), (focus) => (focus ? { ...focus, skill } : focus));
+    },
+    [queryClient, threadId],
+  );
+}
 
 /** The skills the composer's `/` menu offers (`GET /assistant/skills`), read once. */
 export function useSkills(enabled: boolean) {

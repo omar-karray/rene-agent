@@ -26,7 +26,7 @@ import { ModelControl, TokenControl, useLlmHealth } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
 import { AnswerMarkdown, RefLinks } from "./refs";
 import { RunNotices } from "./run-notices";
-import { SkillBanner, SlashList, useSlashPicker } from "./skill-bar";
+import { SkillBanner, SlashList, useCommandSkill, useSlashPicker } from "./skill-bar";
 import { SubjectBar, useSubject } from "./subject-bar";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
@@ -110,11 +110,14 @@ export function ChatThread({
   // The PO's own model for the chat, sent with each message when it can answer; else the console's (ADR-062).
   const choice = useChatModel();
 
+  const commandSkill = useCommandSkill(assistant.threadId);
+
   /** Sends `text` as the PO's message; false when nothing was sent (empty, or a turn still running). */
   function send(text: string): boolean {
     const question = text.trim();
     if (!question || running) return false;
     stick.current = true;
+    commandSkill(question); // a `/command`: its skill in the banner now, not after René's answer
     void assistant.send(question, context, llm.data ? usableChoice(llm.data, choice) : choice);
     return true;
   }
