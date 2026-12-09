@@ -6,12 +6,14 @@
 // chapter. Times are already on the real clock (./scenes.ts, ./timing.ts): the run travels eased into each node,
 // then the step dwells while its subtitle is read, its highlight breathing and the marker's dot filling. No library.
 //
-// The landing's film (film="product") is one scene with no progress bar, subtitles or chapter buttons: it plays,
-// fades out and plays again, as a single chapter does; an empty animation on its scene keeps its time. On a narrow
-// screen (COMPACT) it shows its still, the whole system, and a button opens it in a full-viewport dialog where it
-// plays (README.md, "The landing").
+// The landing's film (film="product") is one scene with no progress bar, subtitles or chapter buttons; an empty
+// animation on its scene keeps its time. It does not fade out: it loops seamlessly from a loop point (`data-loop` on
+// its scene, `loop()` below): its own last seconds clear the story away and leave exactly the frame of that point (the
+// stack and the empty frames standing), and every animation jumps back there together. On a narrow screen (COMPACT)
+// it shows its still, the whole system, and a button opens it in a full-viewport dialog where it plays (README.md,
+// "The landing").
 //
-// The loop's restart: when a chapter ends, all its animations have finished and, with fill 'both', hold its final
+// A single chapter's restart (the docs pages): when a chapter ends, all its animations have finished and, with fill 'both', hold its final
 // frame; the scene fades out over them, then everything is cancelled and rebuilt from the first frame while the
 // scene is invisible. The finished animations are set aside (`held`) and never played again: Animation.play() on a
 // finished animation rewinds it to its start (the Web Animations "auto-rewind"), which snapped the whole film back
@@ -88,7 +90,7 @@ function frames(el: SVGElement | HTMLElement, len: number): Keyframe[] {
 	if (d.out !== undefined) {
 		const rest = { ...shown, opacity: num(d.rest, 0) };
 		push(Number(d.out), shown);
-		push(Number(d.out) + 0.35, rest);
+		push(Number(d.out) + num(d.outdur, 0.35), rest);
 		push(len, rest);
 	} else push(len, shown);
 	return out;
@@ -206,7 +208,18 @@ class Film {
 			this.anims.push(el.animate(frames(el, len), opts));
 		const fill = this.fills[i]; // the landing's film has no progress bar: an empty animation keeps its time
 		this.clock = fill ? fill.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], opts) : scene.animate([], opts);
-		this.clock.onfinish = () => (this.scenes.length > 1 ? this.show((i + 1) % this.scenes.length) : this.restart());
+		const loop = scene.dataset.loop; // the landing's film: its loop point
+		this.clock.onfinish = () =>
+			this.scenes.length > 1 ? this.show((i + 1) % this.scenes.length) : loop ? this.loop(Number(loop)) : this.restart();
+		this.sync();
+	}
+
+	/** A film with a loop point (the landing's, `data-loop`): its last frame is drawn to be the frame at that point,
+	 * so every animation, all finished on that frame, jumps back to it together and plays on. Nothing fades, nothing
+	 * is rebuilt, and the jump shows nothing: the two frames are the same. Setting the time first means play() resumes
+	 * from there (a finished animation only rewinds to its start when play() finds it at its end). */
+	private loop(at: number) {
+		this.all((a) => (a.currentTime = at * 1000));
 		this.sync();
 	}
 

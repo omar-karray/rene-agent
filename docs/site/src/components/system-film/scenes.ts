@@ -13,7 +13,7 @@
 // coloured by the diagram classes (src grey, step indigo, po amber, ext green) through the --dg-* custom
 // properties, so the site's light/dark switch restyles them live.
 // Motion is declared, not coded here: an element carries data-fx (rise, fade, pop, grow, draw, move),
-// data-at (seconds into its chapter) and optional data-dur, data-out, data-rest, data-to, data-path. The player
+// data-at (seconds into its chapter) and optional data-dur, data-out (data-outdur), data-rest, data-to, data-path. The player
 // (./player.ts) turns these into Web Animations. Without motion (reduced motion, or no script) the markup itself
 // is the chapter's final frame: moving dots and transient beams are hidden then.
 //
@@ -34,6 +34,7 @@ interface Cue {
 	at?: number;
 	dur?: number;
 	out?: number;
+	outDur?: number; // how long leaving takes (default: the player's 0.35 s); only the landing's film sets it
 	rest?: number;
 	to?: number;
 	path?: string;
@@ -64,7 +65,8 @@ function cue(c?: Cue): string {
 		built = Math.max(built, at + dur);
 		if (c.out !== undefined) {
 			attrs.push(`data-out="${r(c.out)}"`);
-			built = Math.max(built, c.out);
+			if (c.outDur !== undefined) attrs.push(`data-outdur="${r(c.outDur)}"`);
+			built = Math.max(built, c.out + (c.outDur ?? 0));
 		}
 	}
 	for (const key of ['rest', 'to'] as const) {
