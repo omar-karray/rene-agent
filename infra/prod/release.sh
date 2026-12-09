@@ -5,6 +5,9 @@
 #   release.sh images            build René's two images at HEAD for the server's platform and push them
 #   release.sh ship <ssh-host>   send the repo at HEAD to the server and run deploy.sh activate there
 #   release.sh all <ssh-host>    both, in that order
+#   release.sh load <ssh-host>   no registry: build the two images here and load them on the server over ssh
+#                                (docker save | docker load), under the same names, so deploy.sh finds them
+#   release.sh offline <ssh-host> load, then ship
 #
 # The images: <RENE_REGISTRY>/rene-api and rene-web, tagged with the full commit sha (what deploy.sh runs) and
 # `main`, built for RENE_PLATFORM (linux/arm64: the server is a Hetzner CAX, ARM64; a Mac with Apple silicon
@@ -42,6 +45,20 @@ images() {
   done
 }
 
+load() {
+  local host=${1:?usage: release.sh load <ssh-host>} registry=${RENE_REGISTRY:?set RENE_REGISTRY, e.g. ghcr.io/<github-owner>}
+  local images=() part
+  for part in "${PARTS[@]}"; do
+    local image="$registry/rene-$part:$SHA"
+    log "build $image ($PLATFORM), kept here"
+    docker buildx build "$part" --platform "$PLATFORM" --tag "$image" \
+      --label "org.opencontainers.image.revision=$SHA" --load
+    images+=("$image")
+  done
+  log "load ${#images[@]} images on $host"
+  docker save "${images[@]}" | gzip -1 | ssh "$host" 'gunzip | docker load --quiet'
+}
+
 # shellcheck disable=SC2029 # the sha and the person's name expand here on purpose, before the command is sent
 ship() {
   local host=${1:?usage: release.sh ship <ssh-host>}
@@ -58,5 +75,10 @@ case "${1:-}" in
     images
     ship "${2:-}"
     ;;
-  *) die "usage: release.sh images | ship <ssh-host> | all <ssh-host>" ;;
+  load) load "${2:-}" ;;
+  offline)
+    load "${2:-}"
+    ship "${2:-}"
+    ;;
+  *) die "usage: release.sh images | ship <ssh-host> | all <ssh-host> | load <ssh-host> | offline <ssh-host>" ;;
 esac

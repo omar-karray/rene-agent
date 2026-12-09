@@ -179,8 +179,8 @@ docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, privat
 
 # A release from this machine (infra/prod/release.sh, docs/DEPLOY.md): the same steps as CD, for when CI is down or
 # too slow. HOST is your SSH alias for `deployer` on the server; RENE_REGISTRY e.g. ghcr.io/<github-owner>.
-release: ## Build René's images here (linux/arm64), push them, deploy HEAD: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all]
-	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all]"; exit 2; }
+release: ## Build René's images here (linux/arm64), push them, deploy HEAD: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]
+	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]"; exit 2; }
 	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
 
 # Quick fix without a PR: the same build and lint as Workers Builds, then an upload to the same Worker from this machine.
