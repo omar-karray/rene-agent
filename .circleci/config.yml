@@ -11,6 +11,7 @@
 # server through the tailnet as an ephemeral `tag:ci` node; SSH is closed to the internet.
 #
 # Rollback by hand: Trigger Pipeline on `main` with the parameter action=rollback.
+# The deploy log names the job (`ci:circleci#<build>`), never the CircleCI user: their login can be an e-mail.
 #
 # Secrets, in the CircleCI context `production` (names only, values never in the repo), given only to the deploy and
 # rollback jobs; builds of forked pull requests never receive them (CircleCI's default, kept):
@@ -180,7 +181,7 @@ jobs:
           name: build the images here, load them on the server, deploy this commit
           no_output_timeout: 30m
           command: |
-            DEPLOY_ACTOR="ci:${CIRCLE_USERNAME:-circleci}" RENE_REGISTRY=ghcr.io/omar-karray \
+            DEPLOY_ACTOR="ci:circleci#${CIRCLE_BUILD_NUM}" RENE_REGISTRY=ghcr.io/omar-karray \
               bash infra/prod/release.sh offline rene
       - run:
           name: status
@@ -195,7 +196,7 @@ jobs:
       - production-access
       - run:
           name: deploy.sh rollback
-          command: ssh rene "DEPLOY_ACTOR=ci:${CIRCLE_USERNAME:-circleci} bash /srv/rene/current/infra/prod/deploy.sh rollback"
+          command: ssh rene "DEPLOY_ACTOR=ci:circleci#${CIRCLE_BUILD_NUM} bash /srv/rene/current/infra/prod/deploy.sh rollback"
       - run:
           name: status
           when: always
