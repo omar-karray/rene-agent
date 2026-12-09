@@ -387,6 +387,15 @@ def test_rene_says_what_he_found_then_another_need_then_what_the_session_found()
     assert chat.step()["story"]["found"] == {"feedback": 2, "needs": 2, "joins": 0, "creates": 2}
 
 
+def test_a_session_with_no_need_says_nothing_to_place_not_zero_needs() -> None:
+    chat = chat_on(PRAISE)
+    chat.ask("/analyser")
+    assert "J'ai analysé 1 retour : rien à ranger." in chat.text()
+    assert (
+        chat.step()["story"]["took"][0]["needs"] == 0
+    )  # the chat says a compliment as one, from the feedback
+
+
 def test_a_need_that_joins_a_request_is_said_with_its_words() -> None:
     chat = chat_on(SMS, SMS)
     chat.ask("/analyser")

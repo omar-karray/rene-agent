@@ -279,6 +279,8 @@ def _found_line(found: Found) -> str:
         plural = "s" if found.creates > 1 else ""
         parts.append(f"{found.creates} nouvelle{plural} demande{plural}")
     detail = f" ({', '.join(parts)})" if parts else ""
+    if found.needs == 0:
+        return f"J'ai analysé {_feedback(found.feedback)} : rien à ranger."
     return f"J'ai analysé {_feedback(found.feedback)} et trouvé {_needs(found.needs)}{detail}."
 
 

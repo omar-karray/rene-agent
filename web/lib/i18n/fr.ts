@@ -2021,6 +2021,8 @@ export const fr = {
         following: "Retour suivant.",
         took: (key: string, again: boolean) => `${again ? "J'ai relu" : "J'ai analysé"} ${key}`,
         nothing: "rien à vous proposer.",
+        praise: "c'est un compliment 🙂",
+        happy: "est content :",
         found: (needs: number) => `j'y trouve ${plural(needs, "besoin", "besoins")}.`,
         first: "Je commence par le premier.",
         another: "Ce retour porte une autre proposition :",
@@ -2030,6 +2032,7 @@ export const fr = {
             f.creates ? plural(f.creates, "nouvelle demande", "nouvelles demandes") : "",
           ].filter(Boolean);
           const detail = parts.length ? ` (${parts.join(", ")})` : "";
+          if (f.needs === 0) return `J'ai analysé ${plural(f.feedback, "retour", "retours")} : rien à ranger.`;
           return `J'ai analysé ${plural(f.feedback, "retour", "retours")} et trouvé ${plural(f.needs, "besoin", "besoins")}${detail}.`;
         },
       },
