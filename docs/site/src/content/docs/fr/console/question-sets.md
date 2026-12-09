@@ -90,12 +90,12 @@ La carte est le premier bloc de la page, étiquetée "Question sets". Son en-tê
 |---|---|
 | flèche de pli | "Fold the generator" ou "Unfold the generator: write a new set, see how this one was made". Ouvre le formulaire du générateur et le détail du jeu en cours. La carte s'ouvre d'elle-même tant qu'aucun jeu n'existe. |
 | sélecteur "Question set" | Choisit le jeu en cours. Chaque option indique `<titre ou id> · <n> questions`, plus les étiquettes d'origine ci-dessus. Le plus récent en premier. Un jeu dont des sessions tournent porte un point : vert quand une question tourne, orange quand des questions sont en file (voir [l'atelier](/fr/console/assistant-workbench/#ce-qui-tourne-en-ce-moment)). |
-| case "older versions (n)" | Affichée quand des versions remplacées existent. Les ajoute au sélecteur. |
+| "Set ▾" › "Show older versions (n)" | Affiché quand des versions remplacées existent. Les ajoute au sélecteur. |
 | champ de titre ("Question set title") | Le titre du jeu ; le texte d'invite est "No title: its id names it". Entrée ou la sortie du champ l'enregistre (80 caractères au plus). Une étincelle marque un titre écrit par le générateur. Writes: le titre dans le fichier du jeu (`PUT /console/question-sets/sets/{set}/title`). |
-| boutons de copie | "Copy question set title" et "Copy question set id". Une info-bulle indique "Copied" une fois fait. |
-| "Duplicate" | Crée une copie modifiable du jeu en cours et l'ouvre. Writes: un nouveau fichier de jeu (`POST /console/question-sets/sets/{set}/duplicate`). |
-| "Edit questions" | Ouvre la boîte d'édition. Masqué pour les jeux en lecture seule et pour les jeux tirés d'une conversation. |
-| "Resolve on today's state" | Lie chaque source de référence aux données vivantes, sans aucun appel de modèle. Writes: un nouveau fichier de jeu par source modifiée (`POST /console/question-sets/resolve`). Refusé par un 409 tant qu'un run du pipeline modifie les données. |
+| "Set ▾" › "Copy set id", "Copy title" | Copient l'identifiant du jeu (affiché en tête du menu) ou son titre. Le bouton du menu indique "Set id copied" ou "Title copied" un instant. |
+| "Set ▾" › "Duplicate" | Crée une copie modifiable du jeu en cours et l'ouvre. Writes: un nouveau fichier de jeu (`POST /console/question-sets/sets/{set}/duplicate`). |
+| "Set ▾" › "Edit questions" | Ouvre la boîte d'édition. Masqué pour les jeux en lecture seule et pour les jeux tirés d'une conversation. |
+| "Set ▾" › "Resolve on today's state" | Lie chaque source de référence aux données vivantes, sans aucun appel de modèle. Writes: un nouveau fichier de jeu par source modifiée (`POST /console/question-sets/resolve`). Refusé par un 409 tant qu'un run du pipeline modifie les données. |
 | menu "New set" | "Generate set" (ouvre le formulaire du générateur), "Import set" et "From a conversation". |
 
 Après "Resolve on today's state", un bloc d'état liste chaque source avec sa nouvelle version (`<source> v<n>`) ou `<source> unchanged (v<n>)` quand la dernière version contient déjà la même chose, le nombre de questions, et les questions qu'il n'a pas pu résoudre avec la raison.

@@ -45,14 +45,14 @@ The session bar holds these controls.
 
 | Control | What it does |
 |---|---|
-| "Session" select | Picks a session. Each option reads `#<id> · <name> · <n> answers`. "no session yet" when empty. A copy button "Copy session id" copies the number. |
-| "New session" | Starts a session on the set, named after the chosen models. Writes: a session row (`POST /console/bench/sessions`). |
-| "Delete this session" (trash icon) | Asks for confirmation ("Delete this session, its notes and its answers? The runs and their model calls stay."), then deletes the session, its notes and its answers. Disabled while questions run ("Stop the session first"). Writes: deletes the session (`DELETE /console/bench/sessions/{id}`). |
+| "Session" select | Picks a session. Each option reads `#<id> · <name> · <n> answers`. "no session yet" when empty. |
+| "Session ▾" › "New session" | Starts a session on the set, named after the chosen models. Writes: a session row (`POST /console/bench/sessions`). |
+| "Session ▾" › "Delete this session" | Asks for confirmation ("Delete this session, its notes and its answers? The runs and their model calls stay."), then deletes the session, its notes and its answers. Disabled while questions run ("Stop the session first"). Writes: deletes the session (`DELETE /console/bench/sessions/{id}`). |
 | "follow" checkbox | Shown when the conversation switch is off. The chats follow the question that is running. |
 | "Launch options" (sliders icon) | Opens a popover with "First questions only" (a number; "all" when empty), "Passes (a new session each)" (1 to 10) and, when the set has questions that write, a checkbox "Ask the N questions that write (proposals, drafts)". Several passes start new sessions labelled "pass n/N"; one pass asks in the session in use. |
 | "Launch all" | Asks every question of the set (or the first N) to each chat that has a model. Adds "· N" for a limit and "×N" for passes. Disabled until a session exists and a chat has a model. Writes: queues the questions, each of which runs René for real: it calls the chosen model provider and writes run, call and answer rows (`POST /console/bench/sessions/{id}/ask-all`, or `POST /console/bench/launch` for several passes). |
 | "Stop" | Stops the queued and running questions of the session (`POST /console/bench/sessions/{id}/stop`). Disabled when nothing runs. |
-| "Export" | A menu with "Markdown (to read)" and "JSON (complete, with the model calls)". Downloads the session report (`GET /console/bench/sessions/{id}/export?format=md|json`). |
+| "Session ▾" › "Export" | A menu with "Markdown (to read)" and "JSON (complete, with the model calls)". Downloads the session report (`GET /console/bench/sessions/{id}/export?format=md|json`). |
 | "Score session" | Toggles code's score (next sections). |
 | "Compare" | Toggles the comparison of two sessions. Disabled with fewer than two sessions of the set ("Two sessions of this set are needed"). |
 | "History" | Toggles the session history. |

@@ -45,14 +45,14 @@ La barre de session contient ces contrôles.
 
 | Contrôle | Ce qu'il fait |
 |---|---|
-| sélecteur "Session" | Choisit une session. Chaque option indique `#<id> · <nom> · <n> answers`. "no session yet" quand il est vide. Un bouton de copie "Copy session id" copie le numéro. |
-| "New session" | Démarre une session sur le jeu, nommée d'après les modèles choisis. Writes: une ligne de session (`POST /console/bench/sessions`). |
-| "Delete this session" (icône corbeille) | Demande confirmation ("Delete this session, its notes and its answers? The runs and their model calls stay."), puis supprime la session, ses notes et ses réponses. Désactivé pendant que des questions tournent ("Stop the session first"). Writes: supprime la session (`DELETE /console/bench/sessions/{id}`). |
+| sélecteur "Session" | Choisit une session. Chaque option indique `#<id> · <nom> · <n> answers`. "no session yet" quand il est vide. |
+| "Session ▾" › "New session" | Démarre une session sur le jeu, nommée d'après les modèles choisis. Writes: une ligne de session (`POST /console/bench/sessions`). |
+| "Session ▾" › "Delete this session" | Demande confirmation ("Delete this session, its notes and its answers? The runs and their model calls stay."), puis supprime la session, ses notes et ses réponses. Désactivé pendant que des questions tournent ("Stop the session first"). Writes: supprime la session (`DELETE /console/bench/sessions/{id}`). |
 | case "follow" | Affichée quand l'interrupteur de conversation est éteint. Les chats suivent la question en cours. |
 | "Launch options" (icône curseurs) | Ouvre une fenêtre avec "First questions only" (un nombre ; "all" quand vide), "Passes (a new session each)" (1 à 10) et, quand le jeu a des questions qui écrivent, une case "Ask the N questions that write (proposals, drafts)". Plusieurs passes démarrent de nouvelles sessions étiquetées "pass n/N" ; une seule passe pose les questions dans la session en cours. |
 | "Launch all" | Pose chaque question du jeu (ou les N premières) à chaque chat qui a un modèle. Ajoute "· N" pour une limite et "×N" pour des passes. Désactivé tant qu'il n'y a pas de session et qu'aucun chat n'a de modèle. Writes: met les questions en file, et chacune fait tourner René pour de vrai : elle appelle le fournisseur de modèle choisi et écrit des lignes de run, d'appel et de réponse (`POST /console/bench/sessions/{id}/ask-all`, ou `POST /console/bench/launch` pour plusieurs passes). |
 | "Stop" | Arrête les questions en file et en cours de la session (`POST /console/bench/sessions/{id}/stop`). Désactivé quand rien ne tourne. |
-| "Export" | Un menu avec "Markdown (to read)" et "JSON (complete, with the model calls)". Télécharge le rapport de session (`GET /console/bench/sessions/{id}/export?format=md|json`). |
+| "Session ▾" › "Export" | Un menu avec "Markdown (to read)" et "JSON (complete, with the model calls)". Télécharge le rapport de session (`GET /console/bench/sessions/{id}/export?format=md|json`). |
 | "Score session" | Active ou désactive la note du code (sections suivantes). |
 | "Compare" | Active ou désactive la comparaison de deux sessions. Désactivé avec moins de deux sessions du jeu ("Two sessions of this set are needed"). |
 | "History" | Active ou désactive l'historique des sessions. |

@@ -90,12 +90,12 @@ The card is the first block of the page, labelled "Question sets". Its header ho
 |---|---|
 | fold arrow | "Fold the generator" or "Unfold the generator: write a new set, see how this one was made". Opens the generator form and the details of the set in use. The card opens by itself while no set exists. |
 | "Question set" select | Picks the set in use. Each option reads `<title or id> · <n> questions`, plus the origin tags above. Newest first. A set whose sessions run has a dot: green while a question runs, orange while questions are queued (see [the workbench](/console/assistant-workbench/#what-runs-now)). |
-| "older versions (n)" checkbox | Shown when superseded versions exist. Lists them in the select. |
+| "Set ▾" › "Show older versions (n)" | Shown when superseded versions exist. Lists them in the select. |
 | title field ("Question set title") | The title of the set; the placeholder is "No title: its id names it". Enter or leaving the field saves it (80 characters at most). A spark marks a title the generator wrote. Writes: the title in the set file (`PUT /console/question-sets/sets/{set}/title`). |
-| copy buttons | "Copy question set title" and "Copy question set id". A tooltip says "Copied" once done. |
-| "Duplicate" | Makes an editable copy of the set in use and opens it. Writes: a new set file (`POST /console/question-sets/sets/{set}/duplicate`). |
-| "Edit questions" | Opens the edit dialog. Hidden for read-only sets and for sets taken from a conversation. |
-| "Resolve on today's state" | Binds every reference source on the live data, without any model call. Writes: one new set file per changed source (`POST /console/question-sets/resolve`). Refused with 409 while a pipeline run changes the data. |
+| "Set ▾" › "Copy set id", "Copy title" | Copy the set's id (shown at the top of the menu) or its title. The menu button reads "Set id copied" or "Title copied" for a moment. |
+| "Set ▾" › "Duplicate" | Makes an editable copy of the set in use and opens it. Writes: a new set file (`POST /console/question-sets/sets/{set}/duplicate`). |
+| "Set ▾" › "Edit questions" | Opens the edit dialog. Hidden for read-only sets and for sets taken from a conversation. |
+| "Set ▾" › "Resolve on today's state" | Binds every reference source on the live data, without any model call. Writes: one new set file per changed source (`POST /console/question-sets/resolve`). Refused with 409 while a pipeline run changes the data. |
 | "New set" menu | "Generate set" (opens the generator form), "Import set" and "From a conversation". |
 
 After "Resolve on today's state", a status block lists each source with its new version (`<source> v<n>`) or `<source> unchanged (v<n>)` when the latest version already holds the same, the question count, and the questions it could not resolve with the reason.

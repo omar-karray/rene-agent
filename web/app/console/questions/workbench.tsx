@@ -2,28 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
   ClipboardCheck,
-  Download,
   GitCompareArrows,
   History,
   ListChecks,
   MessageSquarePlus,
   Play,
-  Plus,
   Square,
-  Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -73,6 +63,7 @@ import { BenchQuestionCard } from "./bench-question";
 import { NO_SELECTION, SelectionBar, type BenchSelection } from "./bench-selection";
 import { PANE_LABELS, useAskMode, useBenchLayout } from "./bench-workspace";
 import { CopyButton } from "./copy-button";
+import { SessionMenu } from "./session-menu";
 
 /*
  * The question workbench (TC.15, ADR-067), René's own bench: a question set asked to René on one or two models side
@@ -552,34 +543,15 @@ export function Workbench({
               ))}
             </SelectContent>
           </Select>
-          {sessionId !== null && <CopyButton text={String(sessionId)} label="Copy session id" />}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => create.mutate()}
-            disabled={create.isPending || !canAct}
-            title={actionTitle(canAct)}
-            className={cn(!canAct && READ_ONLY_HOVER)}
-          >
-            <Plus aria-hidden /> New session
-          </Button>
-          {sessionId !== null && (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              disabled={busy || remove.isPending || !canAct}
-              title={actionTitle(canAct, busy ? "Stop the session first" : "Delete this session, its notes and its answers (the runs stay)")}
-              className={cn(!canAct && READ_ONLY_HOVER)}
-              aria-label="Delete this session"
-              onClick={() => {
-                if (window.confirm("Delete this session, its notes and its answers? The runs and their model calls stay.")) {
-                  remove.mutate(sessionId);
-                }
-              }}
-            >
-              <Trash2 aria-hidden />
-            </Button>
-          )}
+          <SessionMenu
+            sessionId={sessionId}
+            canAct={canAct}
+            busy={busy}
+            creating={create.isPending}
+            removing={remove.isPending}
+            onCreate={() => create.mutate()}
+            onRemove={(id) => remove.mutate(id)}
+          />
 
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
             {busy ? `${progress.running} running · ${progress.queued} queued` : null}
@@ -627,27 +599,6 @@ export function Workbench({
           >
             <Square className="fill-current" aria-hidden /> Stop
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline" disabled={sessionId === null}>
-                <Download aria-hidden /> Export <ChevronDown aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            {sessionId !== null && (
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <a href={benchApi.exportUrl(sessionId, "md")} download>
-                    Markdown (to read)
-                  </a>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <a href={benchApi.exportUrl(sessionId, "json")} download>
-                    JSON (complete, with the model calls)
-                  </a>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            )}
-          </DropdownMenu>
           <Button
             size="sm"
             variant="outline"
