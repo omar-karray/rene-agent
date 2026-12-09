@@ -18,6 +18,7 @@ from fastapi import Depends, FastAPI, Query
 from fastapi.responses import StreamingResponse
 
 from app import __version__
+from app.activity.me import router as me_router
 from app.activity.routes import router as activity_router
 from app.activity.scope import current_user
 from app.analysis.guided.routes import router as guided_router
@@ -124,6 +125,7 @@ app = FastAPI(
 )
 app.include_router(health_router)
 app.include_router(activity_router)  # who did what (console), run ends for the chat's notices (ADR-064)
+app.include_router(me_router)  # the signed-in person and their sign-out, for the account menu (ADR-071)
 app.include_router(webhooks_router)
 app.include_router(llm_router)
 app.include_router(storage_router)

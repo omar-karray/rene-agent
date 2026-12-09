@@ -8,12 +8,13 @@ import { ChatWindow } from "./_components/chat/chat-window";
 import { FeedbackSheetProvider } from "./_components/feedback-sheet";
 import { Credit } from "./_components/credit";
 import { ProductNav, ScreensMenu, SettingsLink } from "./_components/nav";
+import { SYSTEM } from "./_lib/screens";
 import { Wordmark } from "./_components/wordmark";
 
 /**
  * The product shell, French by default (lib/i18n), light, dark or as the system says (lib/theme.ts). The top bar: the
  * wordmark, the chain's screens (a menu below 1024 px), then the settings gear (the chat's model and the system's
- * state), the language menu, the theme menu and the account's avatar (its menu not wired yet). One fixed
+ * state), the language menu, the theme menu and the account's avatar (the signed-in person, the sign-out). One fixed
  * height (h-14), sticky, translucent with a blur over what scrolls under it, a hairline below.
  * René's window (⌘K: a pill bottom left, then docked on the left or floating) and the feedback sheet (right) live
  * here, above the pages: a turn keeps streaming while the PO changes page, and every screen opens « #123 » in the
@@ -40,7 +41,7 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
                   <span aria-hidden className="mx-1.5 h-4 w-px bg-border" />
                   <LocaleMenu />
                   <ThemeMenu />
-                  <AccountMenu className="ml-1" />
+                  <AccountMenu settingsHref={SYSTEM.reglages.href} className="ml-1" />
                   <ScreensMenu className="ml-1 lg:hidden" />
                 </div>
               </div>

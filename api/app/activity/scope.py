@@ -21,6 +21,7 @@ graph passing a name and an id down. Outside a request (`make analysis`, the sta
 `local`; outside a run there is no current run.
 
 - `current_user`: the dependency (the header, cleaned; also sets the acting user).
+- `gate_header`: one gate header, refused when ambiguous (also read by `GET /me`, `app/activity/me.py`).
 - `acting_user`, `current_run`: what an event reads when it is written.
 - `enter_run`, `leave_run`: set by `app/db/runs.py` when a run opens and closes.
 """
@@ -31,6 +32,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 
 REMOTE_USER = "Remote-User"  # set by the gate (Authelia) through Traefik's forward-auth, nobody else
+# set beside it by the same gate, stripped from clients by the same middleware (the account menu, `me.py`)
+REMOTE_NAME, REMOTE_EMAIL, REMOTE_GROUPS = "Remote-Name", "Remote-Email", "Remote-Groups"
 LOCAL = "local"  # the person without a gate (the column's default)
 SYSTEM = "system"  # no person: what the API saw by itself (a backlog changed in Plane)
 USERNAME_CHARS = 64  # `activity_event.username`
@@ -56,12 +59,18 @@ def act_as(username: str | None) -> str:
     return name
 
 
-def gate_username(values: list[str]) -> str | None:
-    """The one `Remote-User` the gate set, or None without a gate. Two values, or one holding a comma (a proxy
-    folds repeated headers into one, comma-separated), mean a client's header got past the strip: refused."""
-    if len(values) > 1 or any("," in value for value in values):
-        raise HTTPException(status_code=400, detail="ambiguous Remote-User header")
+def gate_header(values: list[str], header: str, *, comma: bool = False) -> str | None:
+    """The one value the gate set for `header`, or None. Two values mean a client's header got past the strip:
+    refused (400), never guessed. So does a comma (a proxy folds repeated headers into one, comma-separated),
+    unless the header may hold one (`comma`: a display name, the comma-separated groups)."""
+    if len(values) > 1 or (not comma and any("," in value for value in values)):
+        raise HTTPException(status_code=400, detail=f"ambiguous {header} header")
     return values[0] if values else None
+
+
+def gate_username(values: list[str]) -> str | None:
+    """The one `Remote-User` the gate set, or None without a gate."""
+    return gate_header(values, REMOTE_USER)
 
 
 async def current_user(request: Request) -> str:

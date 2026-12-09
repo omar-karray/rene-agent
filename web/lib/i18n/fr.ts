@@ -4,6 +4,7 @@
  * stays French because the customer data is French. The product's name and its lines come from lib/brand.ts (ADR-048).
  */
 import { BRAND } from "../brand";
+import type { Role } from "../account";
 import type {
   BatchItemOutcome,
   BatchStatus,
@@ -79,12 +80,16 @@ export const fr = {
     themeCurrent: (name: string) => `Thème : ${name}`,
     themes: { light: "Clair", dark: "Sombre", system: "Système" } satisfies Record<ThemeChoice, string>,
     menu: "Ouvrir le menu des écrans",
+    /* The account menu (components/account-menu.tsx): the person the sign-in names, their role, the sign-out. */
     account: {
       open: "Ouvrir le menu du compte",
-      signedOut: "Non connecté",
-      soon: "Bientôt disponible",
-      settings: "Paramètres du compte",
-      signIn: "Se connecter",
+      openAs: (name: string) => `Ouvrir le menu du compte (${name})`,
+      local: "Session locale",
+      localHint: "Pas de connexion sur cette machine",
+      unavailable: "Compte indisponible",
+      /* From the sign-in's groups (`admins`, `reviewers`); any other group: a plain member. */
+      roles: { admin: "Administrateur", reviewer: "Relecteur", member: "Membre" } satisfies Record<Role, string>,
+      settings: "Réglages",
       signOut: "Se déconnecter",
     },
     tagline: BRAND.short.fr,

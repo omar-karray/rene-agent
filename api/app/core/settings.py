@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     digest_to: str = "po@cadenza.test"
     digest_from: str = "copilot@cadenza.test"
     web_public_url: str = "http://copilot.localhost"  # the product as a browser opens it: the digest's links
+    # the gate's sign-in portal as a browser opens it (Authelia, production only): the account menu's sign-out
+    # link (`GET /me`, app/activity/me.py); empty = no gate, no sign-out
+    auth_public_url: str = ""
     # the chat model's context length in tokens (ADR-061, `app/assistant/memory/budget.py`): René warns in the
     # logs before a call nears it, and the turn's usage reports it; empty = unknown, nothing is compared
     context_window: int | None = None

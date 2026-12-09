@@ -12,6 +12,7 @@ import type {
   ProposalView,
   TargetType,
 } from "./changes";
+import { parseAccount, type Account } from "./account";
 import type { GuidedAction, GuidedView } from "./guided";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
@@ -99,6 +100,8 @@ function feedbackQuery(filter: FeedbackFilter): string {
 }
 
 export const api = {
+  /** The signed-in person as the gate names them (`local` without one) and their sign-out link. */
+  me: async (): Promise<Account> => parseAccount(await request<unknown>("/me")),
   /** Overall status and one row per dependency; 200 or 503 with the same body. */
   health: async (): Promise<HealthReport> => parseHealth(await request<unknown>("/health", { dataStatuses: [503] })),
   /** Every provider's health and whether it can be chosen, and the defaults. */

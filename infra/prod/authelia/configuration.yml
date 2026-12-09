@@ -17,11 +17,16 @@
 # The bypassed routes still go through Traefik's `remote-strip`: they reach the app with no `Remote-User`.
 # ------------------------------------------------------------------------------------------------------------
 
+# The sign-in page, René's (Authelia's own options only: no custom CSS, no portal name). `auto`: light or dark
+# as the system says, as René's own « Système » theme does. The logo and favicon replace Authelia's from
+# `server.asset_path` (files `logo.png`, `favicon.ico`; infra/prod/authelia/assets/, mounted read-only by
+# compose.prod.yml; docs/DEPLOY.md says how to change them).
 theme: auto
 default_2fa_method: totp
 
 server:
   address: tcp://:9091/
+  asset_path: /config/assets/
   endpoints:
     authz:
       forward-auth:
