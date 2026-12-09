@@ -1,0 +1,73 @@
+batch: gen-20261209-162529-CB1A
+tag: CB1A
+created_at: '2026-12-09T16:25:29.920759Z'
+settings:
+  count: 1
+  channels:
+    intake: 1
+  kinds:
+    ux: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 804052501
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 4423
+  output_tokens: 107
+seconds: 1.4
+accounts: []
+items:
+- id: GEN-CB1A-01
+  channel: intake
+  account_id: ACC-02
+  account_name: Banque Orvane
+  new_account: false
+  author:
+    name: Clémentine Moreau
+    email: clementine.moreau@orvane.test
+    role: Cheffe de projet digital
+    persona: null
+    new: true
+  subject: Mentions inutiles dans les commentaires
+  body: Quand on mentionne un collègue dans un commentaire, il reçoit une notification même s’il n’a pas accès au projet.
+    Ça génère des mails inutiles et des questions en interne.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '17:25:31'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-CB1A-01
+    channel: intake
+    account_id: ACC-02
+    segment: enterprise
+    author_email: clementine.moreau@orvane.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: ux
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: -0.1
+    urgency: 2
+    module: comments
+    need: Éviter les notifications pour les mentions de personnes sans accès au projet
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-09T16:25:34.813115Z'
+  loaded_at: '2026-12-09T16:25:35.822883Z'
+dropped: []

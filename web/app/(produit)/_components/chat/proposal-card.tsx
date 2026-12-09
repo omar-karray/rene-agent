@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Pencil, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, Pencil, RotateCcw, Undo2, X } from "lucide-react";
 import { useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Badge } from "@/components/ui/badge";
@@ -45,12 +45,18 @@ export function ProposalCard({
   proposalId,
   preview,
   onDecide,
+  onReread,
   decidable = true,
 }: {
   proposalId: number;
   preview?: PreviewView;
   /** Where the decision goes instead of the proposal's own route (the guided analysis, P7; René's chat, TC.37). */
   onDecide?: (action: DecisionAction, title?: string) => Promise<unknown>;
+  /**
+   * The guided analysis's card (TC.37): « Valider » for apply, and « Réanalyser », René reads the feedback again and
+   * proposes again (the session sets this card aside).
+   */
+  onReread?: () => Promise<unknown>;
   /** False: the card shows, without its answers (a chat entry the guided session moved past, TC.37). */
   decidable?: boolean;
 }) {
@@ -60,6 +66,16 @@ export function ProposalCard({
   const openRef = useOpenRef();
   const proposal = useProposal(proposalId);
   const [editing, setEditing] = useState(false);
+  const [rereading, setRereading] = useState(false);
+  const reread = async () => {
+    if (!onReread) return;
+    setRereading(true);
+    try {
+      await onReread();
+    } finally {
+      setRereading(false);
+    }
+  };
   const decide = useMutation({
     mutationFn: async ({ action, title }: { action: DecisionAction; title?: string }) => {
       if (!onDecide) return api.decideProposal(proposalId, action, title);
@@ -118,9 +134,9 @@ export function ProposalCard({
         <>
           <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">{p.waiting}</p>
           <footer className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ action: "apply" })}>
+            <Button size="sm" disabled={decide.isPending || rereading} onClick={() => decide.mutate({ action: "apply" })}>
               <Check aria-hidden />
-              {decide.isPending && decide.variables.action === "apply" ? p.applying : p.apply}
+              {decide.isPending && decide.variables.action === "apply" ? p.applying : onReread ? p.validate : p.apply}
             </Button>
             {editable && (
               <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => setEditing(true)}>
@@ -128,7 +144,13 @@ export function ProposalCard({
                 {p.edit}
               </Button>
             )}
-            <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate({ action: "reject" })}>
+            {onReread && (
+              <Button size="sm" variant="outline" disabled={decide.isPending || rereading} onClick={() => void reread()}>
+                <RotateCcw aria-hidden />
+                {rereading ? p.rereading : p.reread}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" disabled={decide.isPending || rereading} onClick={() => decide.mutate({ action: "reject" })}>
               <X aria-hidden />
               {p.reject}
             </Button>
@@ -187,10 +209,19 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
     );
   }
   const line = changeLine(view.operation, view.detail, t);
+  const need = view.operation === "place" ? view.detail.need : null;
   return (
-    <p className="text-sm" lang="fr">
-      {line ?? `${view.detail.before} → ${view.detail.after}`}
-    </p>
+    <div className="flex flex-col gap-1.5">
+      <p className="text-sm" lang="fr">
+        {line ?? `${view.detail.before} → ${view.detail.after}`}
+      </p>
+      {/* The need's own words: two needs of one feedback joining one request are two different cards. */}
+      {need && (
+        <p className="text-sm">
+          <AiText lang="fr">« {need.statement} »</AiText>
+        </p>
+      )}
+    </div>
   );
 }
 

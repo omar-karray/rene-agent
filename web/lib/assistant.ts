@@ -57,7 +57,7 @@ export type Page = "accueil" | "insights" | "priorisation" | "stories" | "flux" 
 export type PageContext = { page: Page; selection?: Selection | null };
 
 export type Phase = "queued" | "thinking" | "tool" | "answering" | "checking";
-export type Status = { phase: Phase; tool?: string; step?: string };
+export type Status = { phase: Phase; tool?: string; step?: string; feedback_id?: number };
 /**
  * `links`: the pages the chips open, by ref key (`backlog:17` → the item in Plane), from the tool's own data. `labels`:
  * the words beside each key on the chips (a request's title, a feedback's account), read by code from the rows, by ref

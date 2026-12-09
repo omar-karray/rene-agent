@@ -1,0 +1,95 @@
+batch: gen-20261209-160347-1D00
+tag: 1D00
+created_at: '2026-12-09T16:03:47.429754Z'
+settings:
+  count: 1
+  channels:
+    intake: 1
+  kinds:
+    feature_request: 1
+  new_company_share: 1.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 1979685960
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '3'
+  seedgen_draft: '5'
+usage:
+  calls: 2
+  input_tokens: 6554
+  output_tokens: 267
+seconds: 3.7
+accounts:
+- id: ACC-72
+  ref: NEW-1
+  name: Éclatant Solutions
+  domain: eclatant-solutions.test
+  industry: Conseil en transformation digitale
+  city: Lyon
+  plan: business
+  seats: 191
+  segment: mid
+  mrr: 3629
+  contract_mrr_eur: null
+  contacts:
+  - name: Camille Dubois
+    role: Directrice des opérations
+    email: camille.dubois@eclatant-solutions.test
+  - name: Thomas Laurent
+    role: Responsable des projets clients
+    email: thomas.laurent@eclatant-solutions.test
+items:
+- id: GEN-1D00-01
+  channel: intake
+  account_id: ACC-72
+  account_name: Éclatant Solutions
+  new_account: true
+  author:
+    name: Camille Dubois
+    email: camille.dubois@eclatant-solutions.test
+    role: Directrice des opérations
+    persona: null
+    new: true
+  subject: Activer Spart AI par projet et non pour tout l'espace
+  body: Nous utilisons Cadenza en offre Business et avons activé Spart AI pour notre espace de travail. Cependant, certains
+    projets sensibles ne doivent pas être accessibles à l'assistant, même pour les utilisateurs autorisés. Actuellement, l'activation
+    est globale, ce qui nous pose un problème de conformité interne. Nous aurions besoin de pouvoir activer ou désactiver
+    Spart AI au niveau de chaque projet, afin de mieux contrôler son accès. Merci de nous indiquer si cette fonctionnalité
+    est prévue.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '17:03:51'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-1D00-01
+    channel: intake
+    account_id: ACC-72
+    segment: mid
+    author_email: camille.dubois@eclatant-solutions.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-32
+    backlog_match: BL-32
+    flags: []
+    sentiment: -0.4
+    urgency: 1
+    module: spart_ai
+    need: Activer ou désactiver Spart AI par projet plutôt que pour tout l'espace de travail
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-09T16:03:54.377710Z'
+  loaded_at: '2026-12-09T16:03:55.142511Z'
+dropped: []

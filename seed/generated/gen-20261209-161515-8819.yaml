@@ -1,0 +1,82 @@
+batch: gen-20261209-161515-8819
+tag: '8819'
+created_at: '2026-12-09T16:15:15.143723Z'
+settings:
+  count: 1
+  channels:
+    intake: 1
+  kinds:
+    bug: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 2139488272
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 4633
+  output_tokens: 338
+seconds: 3.4
+accounts: []
+items:
+- id: GEN-8819-01
+  channel: intake
+  account_id: ACC-30
+  account_name: Médivelle
+  new_account: false
+  author:
+    name: Mehdi Saïdi
+    email: mehdi.saidi@medivelle.test
+    role: Engineering manager
+    persona: adrien
+    new: false
+  subject: Double authentification non respectée malgré l'activation
+  body: "Côté équipe dev, on a un irritant récurrent avec la double authentification. On a activé l'option pour tout l'espace\
+    \ de travail Business comme prévu dans la doc, mais certains comptes continuent de se connecter sans passer par la 2FA.\
+    \ Pas de pattern évident : ça arrive sur des comptes créés avant ou après l'activation, avec ou sans historique de connexion\
+    \ Google. \n\nOn a vérifié les paramètres admin, tout semble correct. Les utilisateurs concernés reçoivent bien le mail\
+    \ de demande de 2FA, mais en cliquant sur le lien, ils atterrissent directement sur le tableau de bord sans saisie de\
+    \ code. Aucun log d'erreur côté Cadenza, et nos tests en local avec des comptes de test reproduisent le problème de manière\
+    \ aléatoire. \n\nC'est bloquant pour notre conformité interne : on ne peut pas garantir que 100% des accès sont protégés.\
+    \ On a déjà redémarré les sessions, réinitialisé les mots de passe, même désactivé/réactivé la 2FA pour l'espace… rien\
+    \ n'y fait. \n\nAttendu : que la 2FA soit systématiquement exigée pour tous les comptes, sans exception, dès qu'elle est\
+    \ activée au niveau de l'espace."
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '17:15:19'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-8819-01
+    channel: intake
+    account_id: ACC-30
+    segment: mid
+    author_email: mehdi.saidi@medivelle.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: BL-20
+    flags: []
+    sentiment: -0.8
+    urgency: 1
+    module: auth
+    need: Garantir que la double authentification obligatoire est appliquée à tous les comptes d'un espace de travail
+  warnings:
+  - 'contains digits other than a version number or +1: check it is a canon figure'
+  redrafted: false
+  review:
+    status: rejected
+    edited: false
+    at: '2026-12-09T16:16:07.231522Z'
+  loaded_at: null
+dropped: []

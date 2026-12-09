@@ -1,0 +1,84 @@
+batch: gen-20261209-152037-7014
+tag: '7014'
+created_at: '2026-12-09T15:20:37.236942Z'
+settings:
+  count: 1
+  channels:
+    email: 1
+  kinds:
+    bug: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 371931274
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 5234
+  output_tokens: 302
+seconds: 3.6
+accounts: []
+items:
+- id: GEN-7014-01
+  channel: email
+  account_id: ACC-25
+  account_name: Pépinière Lisière
+  new_account: false
+  author:
+    name: Bastien Colin
+    email: bastien.colin@pepiniere-lisiere.test
+    role: Chargé d'accompagnement
+    persona: null
+    new: false
+  subject: Problème avec les notifications Discord
+  body: |-
+    Bonjour l’équipe Cadenza,
+
+    Je me permets de vous contacter car nous rencontrons un souci avec l’intégration Discord depuis quelques jours. Nous avons configuré l’envoi des notifications d’un de nos projets vers un salon dédié, comme prévu, et tout semblait fonctionner correctement au début. Cependant, depuis peu, les notifications pour les nouveaux commentaires sur les tâches ne s’affichent plus du tout dans Discord. Les autres événements (création de tâche, changement de statut, mention) continuent d’arriver normalement, mais les commentaires sont systématiquement absents.
+
+    C’est particulièrement gênant pour nous, car notre équipe suit de près les échanges sur les tâches via Discord pour rester synchronisée. Sans ces notifications, nous devons constamment vérifier manuellement dans Cadenza pour ne rien manquer, ce qui ralentit notre workflow. Nous avons vérifié les autorisations côté Discord et tout semble en ordre. Auriez-vous une idée de ce qui pourrait causer ce dysfonctionnement ?
+
+    Merci d’avance pour votre aide.
+
+    Bastien Colin
+    Chargé d'accompagnement, Pépinière Lisière
+
+    Merci d'avance pour votre retour.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '16:20:41'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-7014-01
+    channel: email
+    account_id: ACC-25
+    segment: smb
+    author_email: bastien.colin@pepiniere-lisiere.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: null
+    flags: []
+    sentiment: -0.6
+    urgency: 1
+    module: integrations
+    need: Recevoir les notifications Discord pour les nouveaux commentaires sur les tâches
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: true
+    at: '2026-12-09T15:20:42.876709Z'
+  loaded_at: '2026-12-09T15:20:43.050170Z'
+dropped: []

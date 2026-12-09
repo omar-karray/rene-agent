@@ -19,7 +19,7 @@ import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
 import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
-import { parseKey } from "@/lib/keys";
+import { formatKey, parseKey } from "@/lib/keys";
 import { AiBlock } from "../ai";
 import { Entry, ToolGroup } from "./chat-entry";
 import { ModelControl, TokenControl, useLlmHealth } from "./composer-controls";
@@ -324,7 +324,10 @@ function toolsAtWork(live: Live): boolean {
 function liveLabel(live: Live, t: Dictionary): string | null {
   const status = live.status;
   if (status === null) return t.chat.phases.thinking;
-  if (status.phase === "tool" && status.tool === GUIDED_TOOL) return t.flux.guided.working; // no tool row: code's step
+  if (status.phase === "tool" && status.tool === GUIDED_TOOL) {
+    // no tool row: code's step; the feedback René reads now, once the step names it
+    return status.feedback_id ? t.flux.guided.reading(formatKey("feedback", status.feedback_id)) : t.flux.guided.working;
+  }
   if (status.phase === "tool" && status.tool === "draft_story") {
     return [t.chat.drafting, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · ");
   }

@@ -1,0 +1,73 @@
+batch: gen-20261209-152201-C329
+tag: C329
+created_at: '2026-12-09T15:22:01.049524Z'
+settings:
+  count: 1
+  channels:
+    intake: 1
+  kinds:
+    feature_request: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 674317010
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 5088
+  output_tokens: 105
+seconds: 2.2
+accounts: []
+items:
+- id: GEN-C329-01
+  channel: intake
+  account_id: ACC-10
+  account_name: Fondation Ardéa
+  new_account: false
+  author:
+    name: Nathalie Girard
+    email: nathalie.girard@fondation-ardea.test
+    role: Coordinatrice de programmes
+    persona: null
+    new: false
+  subject: Activer Spart AI par projet et non pour tout l'espace
+  body: Nous aimerions pouvoir activer Spart AI uniquement sur certains projets, et non pour tout l'espace de travail. Cela
+    nous permettrait de tester l'outil progressivement sans impacter toutes les équipes.
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '16:22:03'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-C329-01
+    channel: intake
+    account_id: ACC-10
+    segment: mid
+    author_email: nathalie.girard@fondation-ardea.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-32
+    backlog_match: BL-32
+    flags: []
+    sentiment: -0.1
+    urgency: 2
+    module: spart_ai
+    need: Activer ou désactiver Spart AI par projet plutôt que pour tout l'espace de travail
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-09T15:22:11.294897Z'
+  loaded_at: '2026-12-09T15:22:12.369080Z'
+dropped: []

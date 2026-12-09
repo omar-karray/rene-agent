@@ -1,0 +1,81 @@
+batch: gen-20261209-152143-03BD
+tag: 03BD
+created_at: '2026-12-09T15:21:43.411416Z'
+settings:
+  count: 1
+  channels:
+    email: 1
+  kinds:
+    feature_request: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 1039570882
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 4988
+  output_tokens: 321
+seconds: 3.0
+accounts: []
+items:
+- id: GEN-03BD-01
+  channel: email
+  account_id: ACC-17
+  account_name: Boréal Événements
+  new_account: false
+  author:
+    name: Margaux Weber
+    email: margaux.weber@boreal-evenements.test
+    role: Responsable de production
+    persona: sophie
+    new: false
+  subject: Demande d'évolution pour le portail client
+  body: "Bonjour Camille,\n\nJe me permets de vous solliciter concernant le portail client que nous utilisons pour partager\
+    \ l’avancement de nos événements avec nos clients. Actuellement, c’est un vrai gain de temps pour nous, car ils peuvent\
+    \ consulter en direct l’état des tâches et des jalons sans qu’on ait à leur envoyer des rapports manuels. \n\nCependant,\
+    \ il nous manque une fonctionnalité essentielle : la possibilité pour nos clients de valider directement les livrables\
+    \ depuis le portail. Aujourd’hui, ils doivent nous envoyer un mail ou un message pour confirmer leur accord, ce qui rallonge\
+    \ nos processus et peut générer des oublis ou des malentendus. Une validation intégrée, même basique (un bouton « Valider\
+    \ » ou « Refuser » avec un champ de commentaire), nous ferait gagner un temps précieux, surtout en période de rush où\
+    \ chaque minute compte.\n\nJe sais que le portail est encore récent, mais cette évolution serait un vrai plus pour fluidifier\
+    \ nos échanges. Est-ce que c’est quelque chose qui est envisagé à moyen terme ?\n\nMerci d’avance pour votre retour, et\
+    \ bonne journée,\nMargaux Weber\nResponsable de production, Boréal Événements"
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '16:21:46'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-03BD-01
+    channel: email
+    account_id: ACC-17
+    segment: smb
+    author_email: margaux.weber@boreal-evenements.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: feature_request
+    expected_outcome: match:BL-30
+    backlog_match: BL-30
+    flags: []
+    sentiment: -0.2
+    urgency: 1
+    module: client_portal
+    need: Permettre aux clients de valider les livrables directement depuis le portail client
+  warnings: []
+  redrafted: false
+  review:
+    status: rejected
+    edited: false
+    at: '2026-12-09T15:21:53.356461Z'
+  loaded_at: null
+dropped: []

@@ -1,0 +1,33 @@
+batch: gen-20261209-155804-EE0D
+tag: EE0D
+created_at: '2026-12-09T15:58:04.042150Z'
+settings:
+  count: 1
+  channels:
+    email: 1
+  kinds:
+    ux: 1
+  new_company_share: 1.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 1137271254
+  instruction: null
+provider: mistral
+model: mistral-small-2603
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 15.8
+accounts: []
+items: []
+dropped:
+- id: GEN-EE0D-01
+  channel: email
+  kind: ux
+  reasons:
+  - 'invent_companies: mistral: invalid structured output after one retry: références attendues [''NEW-1''], reçues [''NEW-1'',
+    ''NEW-2'', ''NEW-3'', ''NEW-4'', ''NEW-5'', ''NEW-6'', ''NEW-7'', ''NEW-8'', ''NEW-9'', ''NEW-10'']'

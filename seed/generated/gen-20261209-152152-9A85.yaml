@@ -1,0 +1,32 @@
+batch: gen-20261209-152152-9A85
+tag: 9A85
+created_at: '2026-12-09T15:21:52.997865Z'
+settings:
+  count: 1
+  channels:
+    inapp: 1
+  kinds:
+    feature_request: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 1220180855
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 2
+  input_tokens: 9229
+  output_tokens: 137
+seconds: 2.4
+accounts: []
+items: []
+dropped:
+- id: GEN-9A85-01
+  channel: inapp
+  kind: feature_request
+  reasons:
+  - '« Camille Dubois » existe déjà : invente une autre personne'

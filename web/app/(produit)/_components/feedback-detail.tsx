@@ -1,7 +1,11 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { GUIDED_READING_KEY } from "@/lib/guided";
+import { formatKey } from "@/lib/keys";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { ObjectKey } from "@/components/object-key";
 import { formatDateTime, formatEuros, formatNumber, type Locale } from "@/lib/i18n/locale";
@@ -160,8 +164,29 @@ export function FeedbackFacts({
 function AiReading({ f, id, locale, t }: { f: FeedbackDetail; id: string; locale: Locale; t: Dictionary }) {
   const ft = t.feedback;
   const r = ft.readingBlock;
+  // René reads this feedback right now in the chat (a guided step): a placeholder until his reading lands.
+  const live = useQuery<number | null>({
+    queryKey: GUIDED_READING_KEY,
+    queryFn: () => null,
+    initialData: null,
+    staleTime: Infinity,
+  });
+  if (live.data === f.id) {
+    return (
+      <section aria-labelledby={id} aria-busy className="flex flex-col gap-2">
+        <SectionLabel id={id}>{ft.reading}</SectionLabel>
+        <div className="flex flex-col gap-2 rounded-lg border border-ai/20 bg-ai-muted/40 p-4" role="status">
+          <p className="animate-pulse text-sm text-ai">{t.flux.guided.reading(formatKey("feedback", f.id))}</p>
+          <p className="text-xs text-muted-foreground">{t.flux.guided.readingHint}</p>
+          <Skeleton className="h-3 w-3/4 bg-ai/10" />
+          <Skeleton className="h-3 w-1/2 bg-ai/10" />
+          <Skeleton className="h-3 w-2/3 bg-ai/10" />
+        </div>
+      </section>
+    );
+  }
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
+    <section aria-labelledby={id} className="flex flex-col gap-2 animate-in fade-in-0 duration-500">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <SectionLabel id={id}>{ft.reading}</SectionLabel>

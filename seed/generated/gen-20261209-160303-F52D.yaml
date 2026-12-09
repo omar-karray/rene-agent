@@ -1,0 +1,84 @@
+batch: gen-20261209-160303-F52D
+tag: F52D
+created_at: '2026-12-09T16:03:03.262503Z'
+settings:
+  count: 1
+  channels:
+    email: 1
+  kinds:
+    question: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 1035187471
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 4954
+  output_tokens: 278
+seconds: 2.8
+accounts: []
+items:
+- id: GEN-F52D-01
+  channel: email
+  account_id: ACC-37
+  account_name: Tracebrume
+  new_account: false
+  author:
+    name: Emma Rivière
+    email: emma.riviere@tracebrume.test
+    role: Product manager
+    persona: null
+    new: false
+  subject: Question sur le portail client
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Nous venons d'activer le portail client pour l'un de nos projets en cours avec un client important. Tout semble fonctionner correctement, mais nous avons une petite interrogation : est-il possible de personnaliser l'apparence du portail pour qu'il reflète les couleurs de notre entreprise ?
+
+    Actuellement, le portail affiche les informations de manière très neutre, ce qui est bien, mais nous aimerions qu'il soit un peu plus aligné avec notre identité visuelle. Cela permettrait à nos clients de se sentir plus en confiance lorsqu'ils consultent l'avancement de leurs projets.
+
+    Si cette option n'est pas disponible pour le moment, ce n'est pas bloquant, mais nous serions ravis de savoir si c'est quelque chose qui pourrait être envisagé à l'avenir. Dans l'immédiat, nous continuons à utiliser le portail tel quel, car il répond déjà à un besoin important pour nous.
+
+    Merci d'avance pour votre retour, et bonne journée.
+
+    Emma Rivière
+    Product manager, Tracebrume
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '17:03:06'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-F52D-01
+    channel: email
+    account_id: ACC-37
+    segment: smb
+    author_email: emma.riviere@tracebrume.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: question
+    expected_outcome: noise
+    backlog_match: null
+    flags: []
+    sentiment: 0.1
+    urgency: 1
+    module: client_portal
+    need: Personnaliser l'apparence du portail client aux couleurs de l'entreprise
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-09T16:03:11.721114Z'
+  loaded_at: '2026-12-09T16:03:11.814023Z'
+dropped: []
