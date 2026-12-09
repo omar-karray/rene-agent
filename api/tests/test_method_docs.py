@@ -28,12 +28,12 @@ def test_a_changed_rule_makes_the_pages_stale(tmp_path: Path) -> None:
 
 def test_each_language_has_its_own_page_and_words() -> None:
     en, fr = render(RULES, "en"), render(RULES, "fr")
-    assert page_path("en").as_posix().endswith("content/docs/app/method.md")
-    assert page_path("fr").as_posix().endswith("content/docs/fr/app/method.md")
+    assert page_path("en").as_posix().endswith("content/docs/method/reference.md")
+    assert page_path("fr").as_posix().endswith("content/docs/fr/method/reference.md")
     assert en.startswith("---\ntitle: René's method, rule by rule\n")
     assert fr.startswith("---\ntitle: La méthode de René, règle par règle\n")
-    assert "[Why it is built this way](/app/prioritization/#bugs--triage)" in en
-    fr_link = "(/fr/app/prioritization/#bugs--triage)"
+    assert "[Why it is built this way](/method/bug-triage/#how-a-bug-is-triaged)" in en
+    fr_link = "(/fr/method/bug-triage/#comment-un-bug-est-trié)"
     assert f"[Pourquoi elle est construite ainsi]{fr_link}" in fr
     assert "| [Bug triage (S1 to S3)](#bug-triage-s1-to-s3) | `triage` |" in en
 

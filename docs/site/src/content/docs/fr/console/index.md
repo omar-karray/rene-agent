@@ -1,88 +1,89 @@
 ---
-title: Console
-description: "La console développeur : lancer le pipeline de René, suivre chaque passage et chaque appel au modèle, et tester René, à côté du produit."
+title: La console développeur
+description: Ce qu'est la console développeur, où se trouve chacune de ses pages et lesquels de ses boutons écrivent des données.
 sidebar:
-  order: 0
+  order: 10
 ---
 
-La console développeur est l'outil de l'opérateur. Elle se tient à côté du produit, pas dedans : le Product Owner
-travaille dans les écrans de René (voir [René App](/fr/app/)) ; qui fait tourner la stack, règle un prompt ou évalue
-René travaille ici. Elle répond à tout moment à trois questions : que fait René, qu'a-t-il envoyé au modèle et
-qu'a-t-il reçu, et la stack est-elle en bonne santé ?
+La console développeur est l'outil de l'opérateur pour René. Elle se tient à côté du produit, pas dedans : la Product Owner travaille dans les écrans de René, tandis que qui fait tourner la stack, relance le pipeline ou relit un appel au modèle travaille dans la console. Elle est servie par la même application web que le produit, à l'adresse `/console` (par exemple `http://copilot.localhost/console`), elle est uniquement en anglais, et elle lit et écrit par les routes `/console/*` de l'API et quelques routes du produit.
 
-## À quoi elle sert
+## Ce qu'est la console développeur
 
-- **Lancer le pipeline et le suivre.** Charger les données, collecter les retours, reconstruire l'index de
-  connaissances, effacer ce que René a dérivé, lancer l'analyse et la priorisation, chacune avec une vue en direct du
-  passage en cours.
-- **Relire chaque passage.** Les étapes, les durées et les comptes de chaque passage, et chaque appel au modèle tel
-  que le fournisseur l'a reçu et tel qu'il a répondu.
-- **Essayer un modèle ou un prompt.** Effacer les données dérivées, relancer, comparer avec le passage précédent.
-- **Tester René.** Parler à René en voyant tout ce qu'il reçoit et envoie, préparer des jeux de questions pour
-  l'évaluer, générer de nouveaux retours fictifs.
-- **Vérifier le système.** L'état de chaque service, le modèle actif, les autovérifications de la stack.
+La console répond à trois questions à tout moment : que fait la stack, qu'a fait une exécution étape par étape, et quel modèle répond à quel graphe. Un graphe est un programme LangGraph de René (ingest, analyze, prioritize, stories, assistant et d'autres) ; une exécution (un « run ») est un passage enregistré d'un graphe.
 
-## Où elle se trouve
+La barre du haut porte, de gauche à droite :
 
-À l'adresse `/console` de la stack en marche, servie par la même application web que le produit
-(`web/app/console/`), adossée aux routes `/console/*` de l'API. Elle n'est servie que sur la machine locale. C'est un
-outil, pas un écran du produit : elle montre les données brutes, les prompts et les appels au modèle que les écrans du
-produit cachent.
+- la marque "René / console" avec une étiquette en pointillés "dev · local" ;
+- les sections de la console (section suivante) ;
+- un lien "Open René" qui ouvre le produit dans un nouvel onglet ;
+- le menu du thème et l'avatar du compte.
 
-**En anglais seulement, exprès** ([ADR-025](/fr/core/decisions/)). Les écrans du produit sont en français par défaut,
-avec un sélecteur vers l'anglais, parce que leurs utilisateurs sont des Product Owners français. La console est
-l'outil de l'opérateur, et ses lecteurs sont des développeurs et des évaluateurs : une seule langue, pas de
-sélecteur. Ce que René écrit (thèmes, questions, retours) reste en français partout où cela s'affiche. Les libellés
-de la console sont donc cités en anglais sur ces pages, entre guillemets.
+Sous 1024 px, les sections se replient dans un seul menu (libellé du bouton "Console sections") qui reprend les mêmes groupes.
 
-## Le menu en un coup d'œil
+## La navigation
 
-La barre du haut porte les sections de tous les jours ; les écrans de référence sont derrière « More ».
+Chaque section est un lien ou un menu. Le premier groupe de "Pipeline" contient les quatre étapes dans l'ordre où les données circulent.
 
-| Menu | Écran | Page ici |
+| Section | Entrée | Adresse | Ce que fait la page |
+|---|---|---|---|
+| (lien) | "Architecture" | `/console` | État en direct de chaque service. Voir [Architecture](/fr/console/architecture/). |
+| "Pipeline" | "Ingest" | `/console/pipeline/ingest` | Charge le jeu de données de départ et collecte les retours des quatre canaux. Voir [Ingestion](/fr/console/ingest/). |
+| "Pipeline" | "Knowledge index" | `/console/pipeline/knowledge` | Reconstruit l'index du wiki Cadenza et du site de documentation. Voir [Index de connaissances](/fr/console/knowledge-index/). |
+| "Pipeline" | "Analysis" | `/console/pipeline/analysis` | Réinitialise et lance l'analyse, montre ce qu'elle a dérivé. Voir [Analyse](/fr/console/analysis/). |
+| "Pipeline" | "Prioritize" | `/console/pipeline/prioritize` | Lance la priorisation des demandes. Voir [Priorisation](/fr/console/prioritize/). |
+| "Pipeline" | "Runs" | `/console/runs` | Chaque exécution de chaque graphe, et l'onglet Graphs. Voir [Exécutions](/fr/console/runs/). |
+| "Pipeline" | "Activity" | `/console/activity` | Le flux d'activité : qui a fait quoi, quand. Voir [Activité](/fr/console/activity/). |
+| "Pipeline" | "Utilities" | `/console/pipeline/utilities` | Les contrôles de la stack, jumeaux des cibles `make *-check`. Voir [Utilitaires](/fr/console/utilities/). |
+| "Agent" | "Assistant" | `/console/assistant` | Le chat de René dans la console. Voir [Assistant](/fr/console/assistant/). |
+| "Agent" | "Prompts" | `/console/prompts` | Les fichiers de prompts que les graphes envoient. Voir [Prompts](/fr/console/prompts/). |
+| "Playground" | "Dataset generator" | `/console/generate` | Rédige des retours fictifs à partir du canon Cadenza. Voir [Générateur de jeu de données](/fr/console/dataset-generator/). |
+| "Playground" | "Assistant workbench" | `/console/questions` | Des jeux de questions posés au chat de René et notés. Voir [Établi de l'assistant](/fr/console/assistant-workbench/). |
+| "Settings" | "Models" | `/console/settings/models` | Quel fournisseur et quel modèle chaque graphe appelle. Voir [Modèles](/fr/console/models/). |
+| "Settings" | "Providers" | `/console/settings/providers` | La configuration de chaque fournisseur, en lecture seule. Voir [Fournisseurs](/fr/console/providers/). |
+| (bouton, à droite) | "Open René" | `/` | Ouvre le produit dans un nouvel onglet. |
+
+"Playground" porte une marque ambre, parce que ses pages sont des outils de développeur extérieurs aux graphes de René. Dans le menu "Pipeline", un séparateur sépare les quatre étapes de "Runs", "Activity" et "Utilities".
+
+## Redirections à l'intérieur de la console
+
+Certaines adresses renvoient vers la page qui contient leur contenu :
+
+| Adresse | Renvoie vers |
+|---|---|
+| `/console/pipeline` | `/console/pipeline/ingest` (la première étape) |
+| `/console/graphs` | `/console/runs?tab=graphs` (l'onglet Graphs de "Runs") |
+| `/console/settings` | `/console/settings/models` |
+| `/console/runs?tab=data` | `/console/pipeline/analysis?tab=data` (l'onglet Data de "Analysis") |
+
+## Actions qui écrivent et actions qui lisent
+
+Lire une page ne change jamais de donnée. Un bouton qui écrit dit ce qu'il écrit sur sa propre page, et une boîte de confirmation demande d'abord confirmation quand l'action charge des données dans les outils de la PO ou en efface.
+
+| Action | Où | Écrit |
 |---|---|---|
-| Runs | Le lanceur, la vue en direct, la comparaison, l'historique des passages, les graphes, les données | [Passages](/fr/console/runs/), [Effacer et comparer](/fr/console/reset-and-compare/), [Graphes](/fr/console/graphs/) |
-| Prompts | Chaque fichier de prompt et où il sert | [Prompts et playground](/fr/console/prompts/) |
-| Architecture | Chaque service de la stack, en direct ; le choix du modèle | [Système](/fr/console/system/) |
-| Assistant | Le chat de René sur un banc d'essai | [Banc de l'assistant](/fr/console/assistant-bench/) |
-| Playground | Une conversation brute avec le modèle actif | [Prompts et playground](/fr/console/prompts/) |
-| More → Dataset review, Tasks, Journal, Plan & docs | Les documents du projet lui-même | [Écrans du projet](/fr/console/project/) |
-| More → Generate | Le générateur de retours fictifs | [Générateur de retours](/fr/console/generator/) |
-| More → Question sets | Des questions pour évaluer le chat de René | [Jeux de questions](/fr/console/question-sets/) |
+| "Run" sur Seed (confirmé par "Load seed") | "Ingest" | Le jeu de données Cadenza dans la table des comptes, le stockage, Mailpit et Plane. |
+| "Run" sur Ingest | "Ingest" | De nouvelles lignes dans la table des retours, et les charges archivées dans le stockage. Aucun appel au modèle. |
+| "Rebuild" | "Knowledge index" | Les sections et leurs vecteurs dans l'index de connaissances. Aucun modèle de chat. |
+| "Run" sur Reset analysis | "Analysis" | Supprime ce que René a dérivé et garde les retours. Voir [Réinitialiser l'analyse](/fr/console/reset-analysis/). |
+| "Run" sur Analysis | "Analysis" | Lectures, demandes et thèmes, avec le fournisseur de modèle. |
+| "Run" sur Prioritize | "Prioritize" | Évaluations d'Impact, scores RICE, propositions MoSCoW et rang, avec le fournisseur de modèle. |
+| Contrôles | "Utilities" | Rien de durable : des tours en lecture seule, plus un dépôt, une lecture et une suppression d'un objet de test pour le stockage. |
+| Choix du modèle | "Models" et les cartes de graphes | Le modèle qu'un graphe appelle à sa prochaine exécution. |
 
-Un écran d'analyse suivra quand la nouvelle analyse (la lecture, puis les demandes et les thèmes) sera complète ;
-d'ici là, un passage d'analyse se suit sur la page Runs comme les autres.
+Tout le reste (l'onglet Runs, les onglets Graph, l'onglet Data, "Architecture", "Activity", "Prompts", "Providers") lit. Une seule action du pipeline tourne à la fois : tant qu'une tourne, chaque bouton "Run" attend, et l'API répond HTTP 409 à un second démarrage.
 
-## Comment la console pilote et observe le pipeline
+## Ce que seul make fait
 
-<figure class="diagram">
+L'API tourne dans un conteneur et ne pilote jamais Docker : quelques actions n'existent donc que sous forme de cibles `make`, lancées depuis le dépôt sur la machine hôte :
 
-```mermaid
-flowchart LR
-  accTitle: La console pilote le pipeline et lit ce qu'il enregistre
-  accDescr: L'opérateur lance une action depuis le lanceur. L'API exécute le graphe en arrière-plan, un passage à la fois, en appelant le modèle là où une étape en a besoin. Le passage publie une trace en direct faite de noms et de nombres, et enregistre sa ligne, les statistiques de ses étapes et chaque appel au modèle dans Postgres. La page Runs lit les deux, la trace pour la vue en direct, les enregistrements pour l'historique et le journal des appels.
-  operator[Opérateur]
-  runner[Lanceur<br/>une action à la fois]
-  run[Passage d'un graphe<br/>dans l'API, en arrière-plan]
-  model[Fournisseur du modèle]
-  trace[Trace en direct<br/>noms et nombres seulement]
-  records[Ligne du passage, statistiques<br/>et journal des appels dans Postgres]
-  views[Page Runs<br/>direct, historique, appels]
-  operator --> runner --> run
-  run <--> model
-  run --> trace --> views
-  run --> records --> views
-  views --> operator
-  class operator po
-  class runner,run,views step
-  class model ext
-  class trace,records src
-```
+| Cible | Ce qu'elle fait |
+|---|---|
+| `make up` | Construit et démarre toute la stack (`docker compose up -d --build`). |
+| `make demo-bake` | Fige la stack en marche comme état de démo de référence : les deux bases, Mailpit, le stockage et l'horloge de démo. |
+| `make demo-reset` | Restaure l'état de démo de référence, puis affiche l'heure et un résumé de santé. |
+| `make docs-deploy` | Construit, contrôle et déploie le site de documentation depuis la machine hôte. |
+| `make nuke` | Arrête la stack et supprime tous les volumes de données, après que l'opérateur a tapé "nuke". |
 
-<figcaption>La console lance des passages et lit deux choses qu'ils laissent : une trace pendant qu'ils tournent, un enregistrement quand ils finissent.</figcaption>
-</figure>
+`make console` ouvre la console dans le navigateur. Les autres cibles qui reproduisent un bouton de la console sont nommées sur la page de ce bouton : `make seed`, `make ingest`, `make knowledge-index`, `make reanalyze`, `make analysis`.
 
-Un bouton n'attend jamais la fin d'un passage : l'API répond aussitôt avec le numéro du passage (`202`), exécute le
-graphe en arrière-plan (`api/app/runtime/graph_runs.py`) et refuse un second passage qui chevaucherait le premier (`409`). La
-console suit ensuite ce numéro. Les mêmes passages peuvent être lancés par des cibles `make` ou depuis les écrans du
-produit ; tous arrivent dans le même historique.
+Source : `web/app/console/_components/nav.tsx`, `web/app/console/layout.tsx`, `web/app/console/runs/actions.ts`, `web/app/console/runs/runs-page.tsx`, `web/app/console/graphs/page.tsx`, `web/app/console/settings/page.tsx`, `web/app/console/pipeline/page.tsx`, `Makefile`

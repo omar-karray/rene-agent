@@ -1,107 +1,157 @@
 ---
-title: Passages
-description: "Le lanceur, la vue en direct d'un passage, l'historique des passages et le journal des appels au modèle : ce que fait René, étape par étape."
+title: Exécutions et graphes
+description: Comment lire l'historique des exécutions, les nœuds et les appels au modèle d'une exécution, la vue en direct d'une exécution en cours et le schéma de chaque graphe.
 sidebar:
-  order: 1
+  order: 90
 ---
 
-La page Runs (`/console/runs`) est l'endroit où l'on lance et suit le pipeline. De haut en bas : le **lanceur**, la
-**vue en direct** du passage en cours, les **vérifications** (voir [Système](/fr/console/system/#vérifications)), la
-comparaison avec le passage précédent (voir [Effacer et comparer](/fr/console/reset-and-compare/)), puis trois
-onglets : « Runs » (l'historique), « Graphs » (voir [Graphes](/fr/console/graphs/)) et « Data ». L'onglet ouvert est
-dans l'adresse (`?tab=`), si bien qu'une vue peut se partager par un lien.
+La page Runs (`/console/runs`) liste toutes les exécutions de tous les graphes, de toutes les origines, et dessine chaque graphe tel que le framework d'agent le décrit. Une **exécution** (« run ») est une exécution enregistrée d'un graphe (une ingestion, une analyse, une priorisation, un tour de chat). Un **graphe** est la suite fixe de **nœuds** (étapes) que traverse une exécution. Un **appel au modèle** est une requête faite au modèle par un nœud. La page est en lecture seule : les actions qui lancent des exécutions se trouvent sur les pages d'étape sous Pipeline.
 
-## Le lanceur
+La page a un titre et une phrase d'introduction ("Every run of every graph, from every source: the one going on followed live, then what each did node by node, and the graphs as LangGraph describes them. The actions are on the Pipeline pages."), un bloc "Live run", puis deux onglets : "Runs" et "Graphs". L'onglet ouvert est dans l'adresse (`?tab=graphs`), donc une vue peut être partagée par lien. La page rafraîchit la liste des exécutions toutes les 10 secondes ; l'heure du dernier rafraîchissement s'affiche à droite des onglets.
 
-Le lanceur présente le pipeline comme les deux entrées de René, puis ce qui est construit dessus :
+Deux anciennes adresses redirigent : `/console/graphs` ouvre l'onglet "Graphs", et `/console/runs?tab=data` ouvre l'onglet Data de la page Analysis.
 
-| Groupe | Action | Ce qu'elle fait | Modèle |
-|---|---|---|---|
-| Feedback | « Seed » | Écrit le jeu de données fictif de Cadenza dans les canaux (comptes, stockage, Mailpit, Plane), comme `make seed`. Demande confirmation ; relancée, elle ne crée rien. | non |
-| Feedback | « Ingest » | Lit les quatre canaux (Mailpit, l'intake et les commentaires de Plane, les dépôts in-app) dans la table des retours. Relancée, elle n'ajoute rien. | non |
-| Knowledge | « Knowledge index » → « Rebuild » | Découpe le wiki de Cadenza et ce site en sections et calcule le vecteur des seules sections nouvelles ou modifiées. | vecteurs seulement |
-| Built on them | « Reset analysis » | Efface ce que René a dérivé, garde les retours. Demande confirmation. Voir [Effacer et comparer](/fr/console/reset-and-compare/). | non |
-| Built on them | « Analysis » | Fait lire chaque nouveau retour par le modèle, vérifie et vectorise ce qu'il a trouvé. | oui |
-| Built on them | « Prioritize » | Fait évaluer l'Impact de chaque demande par le modèle, calcule le RICE dans le code, propose un MoSCoW, explique le rang. | oui |
+## Historique des exécutions dans l'onglet Runs
 
-Chaque action affiche une ligne sur ce qu'elle fait, le modèle qu'elle utilisera (ou « no model »), son dernier
-passage (numéro, ancienneté, durée, résultat en une ligne) et un bouton « Run ».
+L'onglet "Runs" liste les 30 exécutions les plus récentes, la plus récente d'abord, venant des pages d'étape, des écrans du produit, des cibles `make` et de LangGraph Studio. Il lit `GET /console/runs?limit=30`. Une exécution ouverte par un lien peut être plus ancienne : la liste remonte alors aussi loin que l'API le permet (200).
 
-**Une action à la fois.** Tant qu'un passage tourne, lancé ici, depuis un écran du produit ou par un autre appel à
-l'API, chaque bouton « Run » attend. La raison est pratique : le serveur de modèles auto-hébergé sert un appel à la
-fois, et un effacement supprime ce qu'écrivent l'analyse et la priorisation. L'API applique la même règle de son côté
-et répond `409` à un passage qui en chevaucherait un autre ; le lanceur affiche le refus en clair.
+| Colonne | Contenu |
+|---|---|
+| (chevron) | Cliquer la ligne pour ouvrir ou fermer l'exécution. |
+| "#" | La clé de l'exécution, `RUN-<n>`. |
+| "run" | Un point d'état (done, failed, running) et le nom du graphe : `ingest`, `analyze`, `prioritize`, `stories`, `draft_stories`, `assistant`, `changes`, `seed`, `reset`, `knowledge`, etc. |
+| "model" | Le fournisseur et le modèle de l'exécution sous forme de puce violette, ou "no model". |
+| "started" | L'heure de début, dans la langue du navigateur. |
+| "duration" | Des secondes, ou des minutes et secondes. "running?" quand l'exécution n'a pas d'heure de fin. |
+| "what it did" | Une ligne tirée des comptes enregistrés, par exemple "N created, N already there" pour seed, "N new, N already stored, N failed" pour ingest, "from grouping, N themes, N requests, N Plane items cleared" pour reset. Une exécution en échec affiche "failed: " et l'erreur en rouge. |
 
-**Le modèle est vérifié d'abord.** L'analyse et la priorisation sont refusées dans le lanceur, avant tout appel à
-l'API, quand le modèle actif ne peut pas tourner : non configuré, injoignable, ou le fournisseur cloud, qui reste
-verrouillé pour René tant que les données personnelles ne sont pas masquées. Le refus dit pourquoi.
+États : une exécution est "running" tant qu'elle n'a pas d'heure de fin, "failed" quand ses statistiques contiennent une erreur (ou qu'un seed a manqué une cible), "done" sinon.
 
-## La vue en direct
+| Message | Quand |
+|---|---|
+| "No run yet." | La liste est vide. |
+| "RUN-<n> is not among the last N runs the console lists." | Une exécution liée est plus ancienne que la liste. |
+| Un bloc d'erreur | L'API n'a pas répondu. |
 
-Un passage lancé depuis le lanceur ou depuis un écran du produit est suivi en direct sous les actions, comme un
-terminal montre une longue tâche. Une page rechargée retrouve le passage en cours et le suit de nouveau.
+Écrit : rien. La page ne fait que lire.
 
-- **Une ligne d'en-tête** : qui travaille et sur quel modèle (« René · *modèle* · analysing »), puis des compteurs
-  calculés à partir des événements du passage : temps écoulé, appels au modèle, tokens en entrée et en sortie, durée
-  par appel, relances et erreurs.
-- **Le graphe du passage, en direct.** Chaque étape est dessinée comme une sphère portant son nom dans le code,
-  violette quand elle appelle le modèle, grise quand seul le code travaille. L'étape en cours est allumée, les étapes
-  finies affichent leur durée, les arêtes prises sont tracées plus sombres, une boucle montre où elle en est
-  (« 125 / 361 ») avec son rythme par minute et le temps restant, et chaque appel au modèle envoie une pulsation
-  depuis son étape : ambre pour une relance, rouge pour un échec. L'analyse, la priorisation, l'ingestion et l'index de
-  connaissances ont une disposition dessinée à la main ; les autres passages affichent une ligne par étape. Avec les
-  animations réduites, rien ne bouge et les compteurs disent la même chose.
-- **Un journal en direct**, une ligne par étape qui commence ou finit et une par appel au modèle (numéro, étape,
-  modèle, secondes, tokens, issue). Il suit la ligne la plus récente, sauf si l'on remonte. Un clic sur une étape du
-  graphe filtre le journal sur cette étape ; un clic sur une ligne d'appel ouvre le prompt et la réponse de cet appel
-  depuis le journal des appels.
-- **Le résultat** à la fin du passage : ce que chaque canal a ajouté (ingest), ce que chaque cible a reçu (seed), ce
-  qui a été effacé (reset), les sections ajoutées, modifiées et supprimées (index de connaissances).
+## Les nœuds d'une exécution
 
-**En dessous.** Le passage publie une trace d'événements (`api/app/runtime/trace.py`) : une étape commencée, une
-étape finie avec sa durée et ses comptes, un appel au modèle avec son numéro, son modèle, ses secondes et ses tokens.
-**Des noms et des nombres seulement** : aucun texte client, aucun prompt, aucune réponse ne passe par la trace ; ils
-restent dans le journal des appels, lu à la demande. La trace est gardée dans la mémoire de l'API et servie à
-`GET /runs/{id}/trace` ; un onglet ouvert en retard reçoit chaque événement depuis le premier, et dessine donc la même
-image. Un passage lancé en ligne de commande (`make analysis`) tourne dans un autre processus et n'a pas de vue en
-direct : il apparaît dans l'historique quand il se termine.
+Cliquer une ligne ouvre le **tableau des étapes** de l'exécution, une ligne par nœud. Le lien a la forme `/console/runs?run=<id>&node=<node>` : il ouvre l'exécution, défile jusqu'à elle, surligne la ligne et ouvre les appels de ce nœud.
 
-## L'historique des passages
+| Colonne | Contenu |
+|---|---|
+| "node" | Le nom du nœud, en forme verbe plus objet (`read_feedback`, `assess_impact`, `save_themes`). |
+| "runs" | Combien de fois le nœud s'est exécuté (un nœud dans une boucle s'exécute une fois par lot). |
+| "time" | Le temps total du nœud, avec une barre montrant sa part de l'exécution. |
+| "model calls" | Le nombre d'appels au modèle faits par le nœud. Un nombre supérieur à zéro est un bouton violet (info-bulle "Show these calls as sent and as answered") qui ouvre le journal des appels du nœud. |
+| "errors" | Les erreurs enregistrées pour le nœud, en rouge au-dessus de zéro. |
 
-L'onglet « Runs » liste chaque passage, du plus récent au plus ancien, quelle que soit son origine (ce lanceur, un
-écran du produit, une cible `make`, LangGraph Studio) : son numéro, son graphe, son modèle, son heure de début, sa
-durée et un résultat en une ligne (« 24/24 scored, 24 explained »). Un clic sur un passage ouvre ses **étapes** :
-pour chacune, combien de fois elle a tourné, son temps total avec une barre, ses appels au modèle et ses erreurs. Les
-`stats` brutes du passage sont à un clic de plus.
+Sous le tableau, un volet "raw stats" montre les statistiques enregistrées de l'exécution en JSON. Une exécution sans temps par nœud n'affiche que ses totaux.
 
-Un clic sur le **nombre d'appels** d'une étape ouvre son **journal des appels** : chaque appel de cette étape, dans
-l'ordre, vingt par page. Chaque appel affiche son numéro, sa durée, ses tokens en entrée et en sortie, et signale une
-relance ou une erreur ; ouvert, il montre les instructions (le prompt système, stocké une fois par texte distinct),
-chaque message **tel que le fournisseur l'a reçu**, et la réponse telle que le modèle l'a écrite (en violet) ou
-l'erreur. Chaque appel nomme aussi les fichiers de prompt qu'il a utilisés, avec un lien vers la page
-[Prompts](/fr/console/prompts/).
+<figure class="diagram">
 
-« Tel que le fournisseur l'a reçu » est à prendre au pied de la lettre : le journal est écrit par un callback du
-modèle de chat lui-même (`api/app/runtime/calls.py`), après que le client LLM a appliqué le masquage pour un
-fournisseur cloud. Il montre ce qui a quitté la machine, pas ce que le code voulait envoyer. C'est la seule vue qui
-contient du texte client ; elle est lue depuis notre propre base de données et n'est envoyée nulle part.
+```mermaid
+flowchart LR
+  accTitle: D'une exécution à ses appels au modèle
+  accDescr: Une exécution est une ligne de l'historique. Elle s'ouvre sur un tableau de nœuds. Un nœud qui appelle le modèle liste ses appels. Chaque appel montre les instructions, les messages envoyés et la réponse.
+  run[Exécution<br/>ligne de l'historique]
+  node[Nœud<br/>ligne du tableau des étapes]
+  call[Appel au modèle<br/>numéro, durée, tokens]
+  text[Instructions, messages envoyés,<br/>réponse]
+  run --> node --> call --> text
+  class run src
+  class node,call step
+  class text src
+```
 
-## Passages vivants, passages interrompus
+<figcaption>Le nombre d'appels dans la ligne d'un nœud ouvre les appels de ce nœud.</figcaption>
+</figure>
 
-La ligne d'un passage ne dit rien de son processus : un passage tué par le redémarrage d'un conteneur n'écrit jamais
-sa fin, et ressemble à un passage encore en cours. Chaque passage tient donc un verrou consultatif Postgres sur une
-connexion à lui, pris dans la transaction même qui crée sa ligne, tant qu'il vit (`api/app/db/runs.py`,
-[ADR-056](/fr/core/decisions/)). Quoi qui arrête le processus, Postgres libère le verrou aussitôt. « Ce passage
-tourne-t-il encore ? » devient « son verrou est-il tenu ? ».
+## Le journal des appels d'une étape du modèle
 
-Les passages dont personne ne tient le verrou sont **fermés comme interrompus** : au démarrage de l'API, et chaque
-fois qu'une commande cherche les passages en cours (`make reanalyze`, le recalcul des vecteurs). L'historique les
-montre alors en échec, avec « interrupted: its process or task ended before the run finished », et ils ne bloquent
-plus rien. Avant cela, un passage tué par un redémarrage comptait comme en cours pendant une heure au plus, et
-bloquait l'effacement pendant ce temps.
+Le journal des appels liste chaque appel au modèle fait par un nœud, dans l'ordre des appels, tel que le fournisseur l'a reçu et tel qu'il a répondu. Le journal contient le texte client tel qu'envoyé : il reste donc dans la console.
 
-## L'onglet « Data »
+<!-- screen: console-run-calls.png -->
 
-Ce que contient le pipeline maintenant, compté par Postgres : les retours collectés, lus par le modèle, vectorisés,
-rangés dans un thème, et signalés (un texte adressé à une IA) ; les retours par canal et par type ; puis les thèmes,
-leur taille comptée par le code, leurs noms et résumés écrits par le modèle (en violet, en français).
+L'en-tête du panneau affiche "Model calls of <node>" et une plage comme "1–20 of N, as the provider received them". Il pagine par 20 avec les boutons "Previous" et "Next". Quand le nœud n'a aucun appel conservé, la plage affiche "none kept" avec une note.
+
+Chaque appel est une ligne :
+
+| Partie de la ligne | Ce qu'elle montre |
+|---|---|
+| `#<seq>` | Le numéro de l'appel dans l'exécution, le même que dans le journal en direct. |
+| Durée | Des secondes, avec deux décimales. |
+| Tokens | "entrée → sortie tokens", quand le fournisseur les a rapportés. |
+| Pastille "error" | L'appel a échoué (réseau, délai dépassé, erreur HTTP). |
+| Pastille "retry" | L'appel est la nouvelle tentative d'une réponse qui n'a pas passé la validation ; l'erreur est renvoyée au modèle. |
+| Puce du modèle | Le modèle qui a répondu. |
+| Liens de prompt | Un lien par fichier de prompt utilisé par l'appel, qui ouvre la page de ce prompt ; voir [Prompts](/fr/console/prompts/). |
+
+Cliquer la ligne l'ouvre :
+
+| Bloc | Contenu |
+|---|---|
+| Bouton "Show instructions (system prompt)" suivi de dix caractères de son empreinte | Charge à la demande les instructions rendues ("instructions · N chars") ; le bouton affiche "Hide instructions (system prompt)" quand elles sont ouvertes. Les instructions sont stockées une fois par version. |
+| "sent · <role>" | Chaque message envoyé, étiqueté de son rôle. |
+| "answer · written by the model" | La réponse structurée, indentée quand c'est du JSON, en violet. |
+| "error" | Le texte d'erreur d'un appel en échec, en rouge, à la place de la réponse. |
+
+Points d'accès : `GET /console/runs/{id}/calls?node=&offset=&limit=` (pages d'au plus 100), `GET /console/runs/{id}/calls?seq=<n>` (un appel par son numéro), `GET /console/system-prompts/{sha}` (le texte des instructions).
+
+## Vivacité d'une exécution
+
+Le bloc "Live run" en haut de la page suit l'exécution en cours, où qu'elle ait été lancée. Son en-tête dit "The pipeline's run going on, wherever it was started, followed node by node." et renvoie vers la page de son étape. Quand rien ne tourne, il dit "No run going on. Start one from its stage page under Pipeline; one started on a product screen shows here too."
+
+La vue en direct d'une exécution a quatre parties.
+
+| Partie | Ce qu'elle montre |
+|---|---|
+| Ligne d'en-tête | "René", le nom court du modèle et ce qu'il fait ("analysing", "prioritizing", "resetting", "ingesting", "seeding", "indexing knowledge", puis "finished" ou "stopped on an error"). Dessous : le temps écoulé, le nombre d'appels, les tokens en entrée et en sortie, les secondes par appel, les nouvelles tentatives et les erreurs, comptés par le code à partir de la trace. |
+| Le graphe | Chaque étape est une sphère : violette quand elle appelle le modèle, grise quand c'est du code. Les étapes terminées portent leur durée, l'étape en cours est allumée, les arêtes prises sont plus foncées, une boucle montre les éléments faits sur le total, sa cadence et le temps restant. Chaque appel au modèle envoie une impulsion depuis son étape, ambre pour une nouvelle tentative, rouge pour un échec. |
+| Lignes d'étapes | Un graphe sans disposition dessinée (seed, reset, stories et autres) affiche une ligne par étape avec son état : "waiting", "running", "done", "failed", "not reached". |
+| Le journal | Une ligne par début d'exécution, début d'étape, fin d'étape (avec ses comptes) et appel au modèle, la plus récente en bas. Un bouton "follow" revient à la fin après un défilement vers le haut. |
+
+Cliquer une étape du graphe filtre le journal sur ses lignes ; la ligne "log · all lines · click a step of the graph to see its lines only" devient le nom de l'étape avec un nombre de lignes et un bouton "all". Cliquer une ligne d'appel au modèle ("Open this call as sent and as answered") ouvre la section "Call #<n> of RUN-<n>, as sent and as answered" avec l'appel, et un bouton "Close".
+
+La trace en direct ne porte que des noms et des nombres, jamais de texte client ni de prompt. Ceux-ci restent dans le journal des appels. Une exécution en échec affiche "Error: " avec le détail sous le journal.
+
+Comment la page sait qu'une exécution est vivante :
+
+- L'API diffuse la trace de chaque exécution (`GET /runs/{id}/trace`, événements serveur). Un onglet ouvert en retard reçoit tous les événements depuis le premier. L'API garde les traces des 20 dernières exécutions.
+- Une exécution lancée par `make analysis` ou LangGraph Studio tourne dans un autre processus : elle n'a pas de trace en direct et apparaît dans l'historique quand elle se termine.
+- Une exécution est vivante tant qu'elle tient un verrou de base de données. Si son processus meurt (redémarrage, plantage), le verrou tombe et l'exécution est morte aussitôt ; l'API ferme les exécutions mortes comme interrompues au démarrage et enregistre un événement `run.interrupted`, si bien que l'historique n'affiche jamais une exécution morte comme en cours.
+- Quand une trace n'est plus disponible, la page dit "The live trace of RUN-<n> is gone (the API restarted, or the run is too old): see it in Runs."
+
+Une seule exécution du pipeline tourne à la fois. Une exécution d'une autre page d'étape bloque les boutons ici avec la ligne "<action> RUN-<n> is running: one action at a time, so the buttons here wait for it."
+
+## L'onglet Graphs
+
+L'onglet "Graphs" dessine chaque graphe connu de la console, à partir du graphe compilé lui-même : "Drawn from the compiled graphs (`get_graph().draw_mermaid()`): the picture cannot drift from the code." Il lit `GET /console/graphs`, deux cartes par ligne sur un grand écran.
+
+| Graphe | À quoi il sert |
+|---|---|
+| `ingest` | Collecte les retours des quatre canaux dans la table des retours. Aucun appel au modèle. |
+| `analyze` | Lit les besoins de chaque nouveau retour, les ancre dans le wiki, les écrit en demandes rapprochées du backlog, puis regroupe les demandes en thèmes que le modèle nomme. |
+| `prioritize` | Juge l'Impact de chaque fonctionnalité nouvelle ou modifiée, calcule le RICE par le code, propose un plafond MoSCoW, classe selon la capacité par le code, explique les fonctionnalités de l'horizon. Voir [Prioritize](/fr/console/prioritize/). |
+| `stories` | Rédige une user story, attend la relecture de la PO, ne pousse vers Plane qu'une fois approuvée. |
+| `draft_stories` | Rédige les premières fonctionnalités du plan, un fil `stories` chacune, en attente de la PO. Aucun appel au modèle propre. |
+| `assistant` | Le chat : choisit des outils de lecture par tour, puis diffuse une réponse vérifiée par le code. |
+| `changes` | Un changement que René a proposé dans le chat : en pause pour la décision de la PO, appliqué par le code. Aucun appel au modèle. |
+| `seedgen` | Outil de développement hors de René : des retours fictifs de Cadenza rédigés sur le modèle cloud. |
+| `questiongen` | Outil de la console : des questions pour évaluer René, avec les faits attendus choisis par le code. |
+
+Chaque carte contient :
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Titre | Le nom du graphe et une pastille "N nodes". |
+| Résumé | Une phrase sur le graphe. |
+| Puce du modèle avec liste déroulante | Pour les graphes dont la console choisit le modèle (`analyze`, `prioritize`, `stories`, `assistant`) : le fournisseur et le modèle de la prochaine exécution, et les derniers scores d'évaluation. Voir [Models](/fr/console/models/). |
+| Schéma | Le graphe sous forme d'image Mermaid. Les flèches en pointillés sont décidées à l'exécution. |
+| "Prompts by node" | Pour chaque nœud qui appelle le modèle, les liens vers les fichiers de prompt qu'il envoie. |
+| Pied de carte | "Last run RUN-<n>: <ce qu'elle a fait>." ou "Never run yet." |
+
+Pendant le chargement de la liste, des emplacements gris s'affichent. Une lecture en échec affiche un bloc d'erreur. Sur une page d'étape, l'onglet "Graph" montre la seule carte de son graphe ; si l'API ne liste aucun graphe de ce nom, il dit "The API lists no graph named <name>."
+
+Source : `web/app/console/runs/runs-page.tsx`, `web/app/console/runs/runs-tab.tsx`, `web/app/console/runs/calls-panel.tsx`, `web/app/console/runs/graphs-tab.tsx`, `web/app/console/runs/live-run-view.tsx`, `web/app/console/runs/live-graph-view.tsx`, `web/app/console/runs/run-format.ts`, `web/app/console/runs/graph-layouts.ts`, `web/app/console/runs/page-tabs.tsx`, `web/app/console/graphs/page.tsx`, `api/app/console/graphs.py`, `api/app/runtime/trace.py`, `api/app/runtime/graph_runs.py`, `api/app/db/runs.py`

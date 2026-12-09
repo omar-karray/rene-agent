@@ -1,85 +1,89 @@
 ---
-title: Console
-description: "The developer console: run René's pipeline, watch every run and model call, and test René, beside the product."
+title: The developer console
+description: What the developer console is, where each of its pages is, and which of its buttons write data.
 sidebar:
-  order: 0
+  order: 10
 ---
 
-The developer console is the operator's tool. It sits beside the product, not inside it: the Product Owner works in
-René's screens (see [René App](/app/)); whoever runs the stack, tunes a prompt or evaluates René works here. It
-answers three questions at any moment: what is René doing, what did it send to the model and get back, and is the
-stack healthy.
+The developer console is the operator's tool for René. It sits beside the product, not inside it: the Product Owner works in René's screens, while whoever runs the stack, re-runs the pipeline or reads a model call works in the console. It is served by the same web app as the product, at `/console` (for example `http://copilot.localhost/console`), it is English only, and it reads and writes through the API's `/console/*` routes and a few product routes.
 
-## What it is for
+## What the developer console is
 
-- **Run the pipeline and watch it.** Load the data, collect the feedback, rebuild the knowledge index, reset what
-  René derived, run Analysis and Prioritize, each with a live view of the run as it goes.
-- **Read every run.** Each run's steps, durations and counts, and each model call as the provider received it and
-  as it answered.
-- **Try a model or a prompt.** Reset the derived data, run again, compare with the run before.
-- **Test René.** Talk to René with everything it receives and sends in view, draft question sets to evaluate it,
-  generate more fictional feedback.
-- **Check the system.** Every service's status, the active model, the self-checks of the stack.
+The console answers three questions at any moment: what is the stack doing, what did a run do step by step, and which model answers which graph. A graph is one LangGraph program of René (ingest, analyze, prioritize, stories, assistant and others); a run is one recorded execution of a graph.
 
-## Where it lives
+The top bar carries, from left to right:
 
-At `/console` on the running stack, served by the same web app as the product (`web/app/console/`), backed by the
-API's `/console/*` routes. It is served on the local machine only. It is a tool, not a product screen: it shows the
-raw data, the prompts and the model calls that the product screens hide.
+- the mark "René / console" with a dashed tag "dev · local";
+- the sections of the console (next section);
+- a link "Open René" that opens the product in a new tab;
+- the theme menu and the account's avatar.
 
-**English only, on purpose** ([ADR-025](/core/decisions/)). The product screens are in French by default with an
-English switch, because the users are French Product Owners. The console is the operator's tool, and its readers are
-developers and evaluators: one language, no switch. What René writes (themes, questions, feedback) stays in French
-wherever it shows.
+Below 1024 px the sections collapse into one menu (button label "Console sections") with the same groups.
 
-## The menu at a glance
+## The navigation
 
-The top bar holds the sections used every day; the reference screens sit behind « More ».
+Each section is a link or a menu. The first group of "Pipeline" holds the four stages in the order the data flows.
 
-| Menu | Screen | Page here |
+| Section | Item | Address | What the page does |
+|---|---|---|---|
+| (link) | "Architecture" | `/console` | Live state of every service. See [Architecture](/console/architecture/). |
+| "Pipeline" | "Ingest" | `/console/pipeline/ingest` | Loads the seed dataset and collects feedback from the four channels. See [Ingest](/console/ingest/). |
+| "Pipeline" | "Knowledge index" | `/console/pipeline/knowledge` | Rebuilds the index of the Cadenza wiki and the docs site. See [Knowledge index](/console/knowledge-index/). |
+| "Pipeline" | "Analysis" | `/console/pipeline/analysis` | Resets and runs the analysis, shows what it derived. See [Analysis](/console/analysis/). |
+| "Pipeline" | "Prioritize" | `/console/pipeline/prioritize` | Runs the prioritization of the requests. See [Prioritize](/console/prioritize/). |
+| "Pipeline" | "Runs" | `/console/runs` | Every run of every graph, and the Graphs tab. See [Runs](/console/runs/). |
+| "Pipeline" | "Activity" | `/console/activity` | The activity stream: who did what, when. See [Activity](/console/activity/). |
+| "Pipeline" | "Utilities" | `/console/pipeline/utilities` | The stack's checks, the twins of the `make *-check` targets. See [Utilities](/console/utilities/). |
+| "Agent" | "Assistant" | `/console/assistant` | René's chat in the console. See [Assistant](/console/assistant/). |
+| "Agent" | "Prompts" | `/console/prompts` | The prompt files the graphs send. See [Prompts](/console/prompts/). |
+| "Playground" | "Dataset generator" | `/console/generate` | Drafts fictional feedback from the Cadenza canon. See [Dataset generator](/console/dataset-generator/). |
+| "Playground" | "Assistant workbench" | `/console/questions` | Question sets asked to René's chat and scored. See [Assistant workbench](/console/assistant-workbench/). |
+| "Settings" | "Models" | `/console/settings/models` | Which provider and model each graph calls. See [Models](/console/models/). |
+| "Settings" | "Providers" | `/console/settings/providers` | Each provider's configuration, read only. See [Providers](/console/providers/). |
+| (button, right) | "Open René" | `/` | Opens the product in a new tab. |
+
+"Playground" carries an amber mark, because its pages are developer tools outside René's own graphs. In the "Pipeline" menu a separator splits the four stages from "Runs", "Activity" and "Utilities".
+
+## Redirects inside the console
+
+Some addresses forward to the page that holds their content:
+
+| Address | Forwards to |
+|---|---|
+| `/console/pipeline` | `/console/pipeline/ingest` (the first stage) |
+| `/console/graphs` | `/console/runs?tab=graphs` (the Graphs tab of "Runs") |
+| `/console/settings` | `/console/settings/models` |
+| `/console/runs?tab=data` | `/console/pipeline/analysis?tab=data` (the Data tab of "Analysis") |
+
+## Actions that write and actions that read
+
+Reading a page never changes data. A button that writes says what it writes on its own page, and a confirmation dialog asks first when the action loads data into the PO's tools or erases data.
+
+| Action | Where | Writes |
 |---|---|---|
-| Runs | The runner, the live view, the comparison, the run history, the graphs, the data | [Runs](/console/runs/), [Reset and compare](/console/reset-and-compare/), [Graphs](/console/graphs/) |
-| Prompts | Every prompt file and where it is used | [Prompts and playground](/console/prompts/) |
-| Architecture | Every service of the stack, live; the model switch | [System](/console/system/) |
-| Assistant | René's chat on a test bench | [Assistant bench](/console/assistant-bench/) |
-| Playground | A raw conversation with the active model | [Prompts and playground](/console/prompts/) |
-| More → Dataset review, Tasks, Journal, Plan & docs | The project's own records | [Project screens](/console/project/) |
-| More → Generate | The fictional feedback generator | [Feedback generator](/console/generator/) |
-| More → Question sets | Questions to evaluate René's chat | [Question sets](/console/question-sets/) |
+| "Run" on Seed (confirmed by "Load seed") | "Ingest" | The Cadenza dataset into the accounts table, storage, Mailpit and Plane. |
+| "Run" on Ingest | "Ingest" | New rows in the feedback table, and archived payloads in storage. No model call. |
+| "Rebuild" | "Knowledge index" | Sections and their vectors in the knowledge index. No chat model. |
+| "Run" on Reset analysis | "Analysis" | Deletes what René derived and keeps the feedback. See [Reset analysis](/console/reset-analysis/). |
+| "Run" on Analysis | "Analysis" | Readings, requests and themes, using the model provider. |
+| "Run" on Prioritize | "Prioritize" | Impact assessments, RICE scores, MoSCoW proposals and the rank, using the model provider. |
+| Checks | "Utilities" | Nothing durable: read-only rounds, plus one put, get and delete of a probe object for storage. |
+| Model choice | "Models" and the graph cards | The model a graph calls on its next run. |
 
-An Analysis screen will follow once the new analysis (reading, then requests and themes) is complete; until then, an
-analysis run is followed on the Runs page like any other.
+Everything else (the Runs tab, the Graph tabs, the Data tab, "Architecture", "Activity", "Prompts", "Providers") reads. Only one pipeline action runs at a time: while one runs, every "Run" button waits, and the API answers HTTP 409 to a second start.
 
-## How the console drives and observes the pipeline
+## What only make does
 
-<figure class="diagram">
+The API runs inside a container and never drives Docker, so a few actions exist only as `make` targets, run from the repository on the host:
 
-```mermaid
-flowchart LR
-  accTitle: The console drives the pipeline and reads what it records
-  accDescr: The operator starts an action from the runner. The API runs the graph in the background, one run at a time, calling the model where a step needs it. The run publishes a live trace of names and numbers, and records its row, step stats and every model call in Postgres. The Runs page reads both: the trace for the live view, the records for the history and the call log.
-  operator[Operator]
-  runner[Runner<br/>one action at a time]
-  run[Graph run<br/>in the API, in the background]
-  model[Model provider]
-  trace[Live trace<br/>names and numbers only]
-  records[Run row, step stats<br/>and call log in Postgres]
-  views[Runs page<br/>live view, history, calls]
-  operator --> runner --> run
-  run <--> model
-  run --> trace --> views
-  run --> records --> views
-  views --> operator
-  class operator po
-  class runner,run,views step
-  class model ext
-  class trace,records src
-```
+| Target | What it does |
+|---|---|
+| `make up` | Builds and starts the whole stack (`docker compose up -d --build`). |
+| `make demo-bake` | Snapshots the running stack as the golden demo state: both databases, Mailpit, storage and the demo clock. |
+| `make demo-reset` | Restores the golden demo state, then prints the time and a health summary. |
+| `make docs-deploy` | Builds, lints and deploys the docs site from the host. |
+| `make nuke` | Stops the stack and deletes every data volume, after the operator types "nuke". |
 
-<figcaption>The console starts runs and reads two things they leave: a live trace while they go, and a record once they end.</figcaption>
-</figure>
+`make console` opens the console in the browser. The other targets that mirror a console button are named on the page of that button: `make seed`, `make ingest`, `make knowledge-index`, `make reanalyze`, `make analysis`.
 
-A button never waits for a run to finish: the API answers at once with the run's number (`202`), runs the graph in
-the background (`api/app/runtime/graph_runs.py`), and refuses a second run that would overlap (`409`). The console then
-follows that number. The same runs can be started from `make` targets or from the product screens; they all land in
-the same history.
+Source: `web/app/console/_components/nav.tsx`, `web/app/console/layout.tsx`, `web/app/console/runs/actions.ts`, `web/app/console/runs/runs-page.tsx`, `web/app/console/graphs/page.tsx`, `web/app/console/settings/page.tsx`, `web/app/console/pipeline/page.tsx`, `Makefile`

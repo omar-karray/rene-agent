@@ -244,14 +244,14 @@
          "question": 2,
          "results": 0,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6880,
+        "total": 6895,
         "window": 4000,
         "window_warning": true
        },
@@ -264,14 +264,14 @@
          "question": 2,
          "results": 0,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7344,
+        "total": 7359,
         "window": 4000,
         "window_warning": true
        },
@@ -999,7 +999,7 @@
          "question": 8,
          "results": 395,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {
@@ -1008,7 +1008,7 @@
         "over": [
          "instructions"
         ],
-        "total": 7330,
+        "total": 7345,
         "window": 4000,
         "window_warning": true
        },
@@ -1021,7 +1021,7 @@
          "question": 8,
          "results": 576,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {
@@ -1031,7 +1031,7 @@
          "instructions",
          "results"
         ],
-        "total": 7511,
+        "total": 7526,
         "window": 4000,
         "window_warning": true
        },
@@ -1044,7 +1044,7 @@
          "question": 8,
          "results": 694,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {
@@ -1054,7 +1054,7 @@
          "instructions",
          "results"
         ],
-        "total": 7629,
+        "total": 7644,
         "window": 4000,
         "window_warning": true
        },
@@ -1425,7 +1425,7 @@
          "question": 4,
          "results": 0,
          "screen": 20,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {
@@ -1434,7 +1434,7 @@
         "over": [
          "instructions"
         ],
-        "total": 7063,
+        "total": 7078,
         "window": 4000,
         "window_warning": true
        },
@@ -1447,7 +1447,7 @@
          "question": 4,
          "results": 464,
          "screen": 20,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {
@@ -1456,7 +1456,7 @@
         "over": [
          "instructions"
         ],
-        "total": 7527,
+        "total": 7542,
         "window": 4000,
         "window_warning": true
        },
@@ -1816,14 +1816,14 @@
          "question": 4,
          "results": 0,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6913,
+        "total": 6928,
         "window": null,
         "window_warning": false
        },
@@ -1836,14 +1836,14 @@
          "question": 4,
          "results": 0,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7377,
+        "total": 7392,
         "window": null,
         "window_warning": false
        },
@@ -2176,14 +2176,14 @@
          "question": 2,
          "results": 0,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6880,
+        "total": 6895,
         "window": null,
         "window_warning": false
        },
@@ -2196,14 +2196,14 @@
          "question": 2,
          "results": 0,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7344,
+        "total": 7359,
         "window": null,
         "window_warning": false
        },
@@ -2625,14 +2625,14 @@
          "question": 7,
          "results": 298,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7207,
+        "total": 7222,
         "window": null,
         "window_warning": false
        },
@@ -2645,14 +2645,14 @@
          "question": 7,
          "results": 647,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7556,
+        "total": 7571,
         "window": null,
         "window_warning": false
        },
@@ -2979,14 +2979,14 @@
          "question": 7,
          "results": 587,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7563,
+        "total": 7578,
         "window": null,
         "window_warning": false
        },
@@ -3524,14 +3524,14 @@
          "question": 6,
          "results": 0,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7022,
+        "total": 7037,
         "window": null,
         "window_warning": false
        },
@@ -3544,14 +3544,14 @@
          "question": 6,
          "results": 464,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7486,
+        "total": 7501,
         "window": null,
         "window_warning": false
        },
@@ -3564,14 +3564,14 @@
          "question": 6,
          "results": 587,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7609,
+        "total": 7624,
         "window": null,
         "window_warning": false
        },
@@ -4066,14 +4066,14 @@
          "question": 8,
          "results": 0,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7092,
+        "total": 7107,
         "window": null,
         "window_warning": false
        },
@@ -4086,14 +4086,14 @@
          "question": 8,
          "results": 104,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7196,
+        "total": 7211,
         "window": null,
         "window_warning": false
        },
@@ -4775,14 +4775,14 @@
          "question": 8,
          "results": 587,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7737,
+        "total": 7752,
         "window": null,
         "window_warning": false
        },
@@ -4795,14 +4795,14 @@
          "question": 8,
          "results": 749,
          "screen": 3,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7899,
+        "total": 7914,
         "window": null,
         "window_warning": false
        },
@@ -5438,7 +5438,7 @@
          "question": 13,
          "results": 885,
          "screen": 20,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
@@ -5446,7 +5446,7 @@
          "instructions",
          "total"
         ],
-        "total": 8112,
+        "total": 8127,
         "window": null,
         "window_warning": false
        },
@@ -5459,7 +5459,7 @@
          "question": 13,
          "results": 1004,
          "screen": 20,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
@@ -5467,7 +5467,7 @@
          "instructions",
          "total"
         ],
-        "total": 8231,
+        "total": 8246,
         "window": null,
         "window_warning": false
        },
@@ -5862,14 +5862,14 @@
          "question": 1,
          "results": 0,
          "screen": 59,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7275,
+        "total": 7290,
         "window": null,
         "window_warning": false
        },
@@ -5882,14 +5882,14 @@
          "question": 1,
          "results": 0,
          "screen": 59,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7739,
+        "total": 7754,
         "window": null,
         "window_warning": false
        },
@@ -6295,14 +6295,14 @@
          "question": 5,
          "results": 554,
          "screen": 72,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7815,
+        "total": 7830,
         "window": null,
         "window_warning": false
        },
@@ -6874,7 +6874,7 @@
          "question": 6,
          "results": 1141,
          "screen": 68,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
@@ -6882,7 +6882,7 @@
          "instructions",
          "total"
         ],
-        "total": 8381,
+        "total": 8396,
         "window": null,
         "window_warning": false
        },
@@ -6895,7 +6895,7 @@
          "question": 6,
          "results": 1210,
          "screen": 68,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
@@ -6903,7 +6903,7 @@
          "instructions",
          "total"
         ],
-        "total": 8450,
+        "total": 8465,
         "window": null,
         "window_warning": false
        },
@@ -7582,14 +7582,14 @@
          "question": 10,
          "results": 298,
          "screen": 68,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7537,
+        "total": 7552,
         "window": null,
         "window_warning": false
        },
@@ -7602,14 +7602,14 @@
          "question": 10,
          "results": 429,
          "screen": 68,
-         "tools": 5091
+         "tools": 5106
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7668,
+        "total": 7683,
         "window": null,
         "window_warning": false
        },
@@ -7897,14 +7897,14 @@
          "question": 2,
          "results": 0,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6209,
+        "total": 6224,
         "window": 4000,
         "window_warning": true
        },
@@ -7917,14 +7917,14 @@
          "question": 2,
          "results": 0,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6663,
+        "total": 6678,
         "window": 4000,
         "window_warning": true
        },
@@ -8673,7 +8673,7 @@
          "question": 8,
          "results": 407,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {
@@ -8682,7 +8682,7 @@
         "over": [
          "instructions"
         ],
-        "total": 6671,
+        "total": 6686,
         "window": 4000,
         "window_warning": true
        },
@@ -8695,7 +8695,7 @@
          "question": 8,
          "results": 589,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {
@@ -8705,7 +8705,7 @@
          "instructions",
          "results"
         ],
-        "total": 6853,
+        "total": 6868,
         "window": 4000,
         "window_warning": true
        },
@@ -8718,7 +8718,7 @@
          "question": 8,
          "results": 734,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {
@@ -8728,7 +8728,7 @@
          "instructions",
          "results"
         ],
-        "total": 6998,
+        "total": 7013,
         "window": 4000,
         "window_warning": true
        },
@@ -9083,7 +9083,7 @@
          "question": 4,
          "results": 0,
          "screen": 20,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {
@@ -9092,7 +9092,7 @@
         "over": [
          "instructions"
         ],
-        "total": 6388,
+        "total": 6403,
         "window": 4000,
         "window_warning": true
        },
@@ -9105,7 +9105,7 @@
          "question": 4,
          "results": 502,
          "screen": 20,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {
@@ -9115,7 +9115,7 @@
          "instructions",
          "results"
         ],
-        "total": 6890,
+        "total": 6905,
         "window": 4000,
         "window_warning": true
        },
@@ -9458,14 +9458,14 @@
          "question": 4,
          "results": 0,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6242,
+        "total": 6257,
         "window": null,
         "window_warning": false
        },
@@ -9478,14 +9478,14 @@
          "question": 4,
          "results": 0,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6696,
+        "total": 6711,
         "window": null,
         "window_warning": false
        },
@@ -9800,14 +9800,14 @@
          "question": 2,
          "results": 0,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6209,
+        "total": 6224,
         "window": null,
         "window_warning": false
        },
@@ -9820,14 +9820,14 @@
          "question": 2,
          "results": 0,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6663,
+        "total": 6678,
         "window": null,
         "window_warning": false
        },
@@ -10245,14 +10245,14 @@
          "question": 7,
          "results": 316,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6554,
+        "total": 6569,
         "window": null,
         "window_warning": false
        },
@@ -10265,14 +10265,14 @@
          "question": 7,
          "results": 703,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6941,
+        "total": 6956,
         "window": null,
         "window_warning": false
        },
@@ -10591,14 +10591,14 @@
          "question": 7,
          "results": 598,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6901,
+        "total": 6916,
         "window": null,
         "window_warning": false
        },
@@ -11136,14 +11136,14 @@
          "question": 6,
          "results": 0,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6349,
+        "total": 6364,
         "window": null,
         "window_warning": false
        },
@@ -11156,14 +11156,14 @@
          "question": 6,
          "results": 502,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6851,
+        "total": 6866,
         "window": null,
         "window_warning": false
        },
@@ -11176,14 +11176,14 @@
          "question": 6,
          "results": 633,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6982,
+        "total": 6997,
         "window": null,
         "window_warning": false
        },
@@ -11660,14 +11660,14 @@
          "question": 8,
          "results": 0,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6414,
+        "total": 6429,
         "window": null,
         "window_warning": false
        },
@@ -11680,14 +11680,14 @@
          "question": 8,
          "results": 78,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6492,
+        "total": 6507,
         "window": null,
         "window_warning": false
        },
@@ -12365,14 +12365,14 @@
          "question": 8,
          "results": 598,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7069,
+        "total": 7084,
         "window": null,
         "window_warning": false
        },
@@ -12385,14 +12385,14 @@
          "question": 8,
          "results": 760,
          "screen": 3,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7231,
+        "total": 7246,
         "window": null,
         "window_warning": false
        },
@@ -13028,14 +13028,14 @@
          "question": 13,
          "results": 914,
          "screen": 20,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7461,
+        "total": 7476,
         "window": null,
         "window_warning": false
        },
@@ -13048,14 +13048,14 @@
          "question": 13,
          "results": 1033,
          "screen": 20,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7580,
+        "total": 7595,
         "window": null,
         "window_warning": false
        },
@@ -13438,14 +13438,14 @@
          "question": 1,
          "results": 0,
          "screen": 59,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6597,
+        "total": 6612,
         "window": null,
         "window_warning": false
        },
@@ -13458,14 +13458,14 @@
          "question": 1,
          "results": 0,
          "screen": 59,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7051,
+        "total": 7066,
         "window": null,
         "window_warning": false
        },
@@ -13863,14 +13863,14 @@
          "question": 5,
          "results": 566,
          "screen": 72,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7149,
+        "total": 7164,
         "window": null,
         "window_warning": false
        },
@@ -14453,14 +14453,14 @@
          "question": 6,
          "results": 1164,
          "screen": 68,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7731,
+        "total": 7746,
         "window": null,
         "window_warning": false
        },
@@ -14473,14 +14473,14 @@
          "question": 6,
          "results": 1234,
          "screen": 68,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7801,
+        "total": 7816,
         "window": null,
         "window_warning": false
        },
@@ -15158,14 +15158,14 @@
          "question": 10,
          "results": 316,
          "screen": 68,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 6883,
+        "total": 6898,
         "window": null,
         "window_warning": false
        },
@@ -15178,14 +15178,14 @@
          "question": 10,
          "results": 459,
          "screen": 68,
-         "tools": 4268
+         "tools": 4283
         },
         "call": "agent",
         "cut": {},
         "over": [
          "instructions"
         ],
-        "total": 7026,
+        "total": 7041,
         "window": null,
         "window_warning": false
        },
@@ -18061,8 +18061,8 @@
    "readers": "@text:0",
    "revision": "v1.0",
    "tokens": {
-    "reads": 4520,
-    "writes": 5091
+    "reads": 4535,
+    "writes": 5106
    }
   },
   "v2": {
@@ -19322,8 +19322,8 @@
    "readers": "@text:22",
    "revision": "v2.6",
    "tokens": {
-    "reads": 3697,
-    "writes": 4268
+    "reads": 3712,
+    "writes": 4283
    }
   }
  },
@@ -20470,7 +20470,7 @@
   "Les modules du produit Cadenza tels que le catalogue les décrit : statut (disponible, partiel, absent) et limites connues (« quels modules sont partiels ? ») ; avec module (clé gantt ou nom), un seul module et ses fonctionnalités. Les retours ne sont pas rattachés aux modules : pour les compter, passe par un thème.",
   "Liste les comptes clients (des entreprises, jamais des personnes) : segment, offre, sièges, MRR, santé, retours au total et sur les N derniers jours (comptés par le code) ; filtres segment, offre, santé, nom ; tri par retours, recents, sieges ou mrr. Un compte précis se lit avec get_object et sa clé ACC-<n>.",
   "La méthode de René telle que le code l'applique : règle, formule, seuils et paramètres exacts (lus dans le code), exemple calculé. Sujets : RICE et ses facteurs, MoSCoW et capacité, lentilles, tri des bugs (S1 à S3), thèmes, pics, demandes, backlog, estimation, INVEST, retours signalés, validation avant Plane. Sans sujet : la liste. Ses règles et ses chiffres font foi : pour un seuil, une formule ou un barème, cet outil avant search_docs (qui en donne la prose) ; deux sujets, deux appels. Comment René analyse et classe, jamais comment marchent l'application ou la console (écrans, boutons, actions : search_docs).",
-  "un sujet : themes, tendances, demandes, rapprochement_backlog, rice, reach, impact, confiance, effort, valeur_effort, moscow, lentilles, triage, estimation, invest, validation, retours_signales, preuves ; ou les mots qui le nomment (thèmes en hausse, gravité, capacité) ; sans sujet : la liste des sujets",
+  "un sujet : themes, tendances, ancrage, demandes, rapprochement_backlog, rice, reach, impact, confiance, effort, valeur_effort, horizon, reserve_bugs, moscow, prochain_sprint, epingles, lentilles, triage, estimation, invest, validation, retours_signales, preuves ; ou les mots qui le nomment (thèmes en hausse, gravité, capacité) ; sans sujet : la liste des sujets",
   "Ce qui s'est passé dans René (« quoi de neuf depuis hier ? », « comment s'est terminée la dernière priorisation ? ») : une période (depuis le dernier message par défaut, la dernière visite, ou N jours), rendue entière : `resume`, en une phrase comptée par le code, puis `faits` ; ou since=latest, le dernier fait de chaque genre de types, quelle que soit sa date. Une ligne par fait : un traitement (sa clé RUN, quand, sa durée, comment il s'est terminé, ce qu'il a produit) ou une action (lot chargé, classement ajusté, changement, story, réglage).",
   "last_message : depuis le dernier message de la PO (par défaut) ; last_visit : depuis sa dernière visite ; un nombre de jours, de 1 à 90 ; latest : le dernier de chaque genre de types, quelle que soit sa date (« comment s'est terminée la dernière analyse ? »)",
   "avec since=latest : analyse, priorisation, ingestion, story, reinitialisation, lot, changement, backlog, reglage ; sans : analyse, priorisation et ingestion. Une période rend toujours tout",
@@ -20544,7 +20544,7 @@
   "<donnees_outil nom=\"get_product_modules\">\n{\"ref\": \"module:gantt\", \"type\": \"module\", \"label\": \"Vue Gantt\", \"statut\": \"partiel\", \"limites\": [\"Export PDF absent ; l'export PNG ne capture que la partie visible de l'écran\", \"Dépendances entre tâches en cours de développement (CAD-3 (aussi nommé BL-11))\"], \"fonctionnalites\": [\"frise des tâches et jalons\", \"zoom semaine / mois\", \"export image PNG d'un écran\"], \"section_limites\": {\"ref\": \"wiki:3\", \"type\": \"wiki\", \"label\": \"Vue Gantt : limites connues\", \"page\": \"Vue Gantt\"}, \"autres_sections\": [{\"ref\": \"wiki:1\", \"type\": \"wiki\", \"label\": \"Vue Gantt\"}, {\"ref\": \"wiki:2\", \"type\": \"wiki\", \"label\": \"Vue Gantt : rôle du module\"}], \"note_wiki\": \"limites et fonctionnalites : le catalogue du produit ; section_limites : la section du wiki qui les écrit, citable ; autres_sections : la page du wiki du module, à lire avec get_object avant de les citer\", \"note\": \"statut : disponible, partiel (une partie seulement), absent ; les retours ne sont pas rattachés aux modules : pour les compter, passe par un thème (get_themes, count_feedback)\"}\n</donnees_outil>",
   "<donnees_outil nom=\"list_accounts\">\n{\"filtres\": {}, \"periode\": \"les 30 derniers jours\", \"depuis\": \"2026-11-04\", \"tri\": \"mrr\", \"total\": 43, \"count\": 10, \"items\": [{\"ref\": \"ACC-01\", \"type\": \"account\", \"label\": \"Groupe Hexalis\", \"segment\": \"enterprise\", \"offre\": \"enterprise\", \"sieges\": 1200, \"mrr_eur\": 21000, \"sante\": \"orange\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-02\", \"type\": \"account\", \"label\": \"Banque Orvane\", \"segment\": \"enterprise\", \"offre\": \"enterprise\", \"sieges\": 850, \"mrr_eur\": 16500, \"sante\": \"orange\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-04\", \"type\": \"account\", \"label\": \"Réseau Clinalys\", \"segment\": \"enterprise\", \"offre\": \"enterprise\", \"sieges\": 600, \"mrr_eur\": 11200, \"sante\": \"orange\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-27\", \"type\": \"account\", \"label\": \"Talvenda\", \"segment\": \"enterprise\", \"offre\": \"enterprise\", \"sieges\": 460, \"mrr_eur\": 8300, \"sante\": \"vert\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-03\", \"type\": \"account\", \"label\": \"Médiapôle Lumen\", \"segment\": \"enterprise\", \"offre\": \"enterprise\", \"sieges\": 420, \"mrr_eur\": 7800, \"sante\": \"vert\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-26\", \"type\": \"account\", \"label\": \"Ostrale Paiements\", \"segment\": \"enterprise\", \"offre\": \"enterprise\", \"sieges\": 380, \"mrr_eur\": 7400, \"sante\": \"orange\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-08\", \"type\": \"account\", \"label\": \"Oriel Habitat\", \"segment\": \"mid\", \"offre\": \"business\", \"sieges\": 210, \"mrr_eur\": 3990, \"sante\": \"orange\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-29\", \"type\": \"account\", \"label\": \"Lunaroc Games\", \"segment\": \"mid\", \"offre\": \"business\", \"sieges\": 190, \"mrr_eur\": 3610, \"sante\": \"vert\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-05\", \"type\": \"account\", \"label\": \"Logistique Varenne\", \"segment\": \"mid\", \"offre\": \"business\", \"sieges\": 180, \"mrr_eur\": 3420, \"sante\": \"orange\", \"retours\": 0, \"retours_recents\": 0}, {\"ref\": \"ACC-32\", \"type\": \"account\", \"label\": \"Alvéane Robotique\", \"segment\": \"mid\", \"offre\": \"business\", \"sieges\": 160, \"mrr_eur\": 3040, \"sante\": \"orange\", \"retours\": 0, \"retours_recents\": 0}], \"note\": \"retours : tous les retours du compte (le même nombre que count_feedback pour ce compte) ; retours_recents : ceux de la période ; par_type : un retour compte sous chacun de ses types (un retour qui demande une fonctionnalité et signale un bug est dans les deux) ; sante : la santé du compte suivie par l'équipe (vert, orange, rouge) ; mrr_eur : revenu mensuel récurrent, en euros\"}\n</donnees_outil>",
   "<donnees_outil nom=\"get_bug_triage\">\n{\"count\": 2, \"items\": [{\"ref\": \"REQ-14\", \"type\": \"request\", \"label\": \"Push Android\", \"severity\": \"S1\", \"blocking\": {\"met\": true, \"accounts\": 5, \"threshold\": 2}, \"large\": {\"met\": true, \"accounts\": 6, \"enterprise\": 0, \"threshold\": 5}, \"accounts_by_segment\": {\"smb\": 4, \"mid\": 2}, \"reports\": 3, \"report_refs\": [\"FB-301\", \"FB-302\", \"FB-303\"], \"set_aside_refs\": [], \"first_report\": \"2026-11-20\", \"last_report\": \"2026-12-03\", \"trend\": {\"window_days\": 14, \"recent\": 3, \"previous\": 0, \"ecart\": \"+3 (14 derniers jours contre les 14 d'avant)\"}}, {\"ref\": \"REQ-16\", \"type\": \"request\", \"label\": \"Webhooks en double\", \"severity\": \"S2\", \"blocking\": {\"met\": true, \"accounts\": 3, \"threshold\": 2}, \"large\": {\"met\": false, \"accounts\": 3, \"enterprise\": 0, \"threshold\": 5}, \"accounts_by_segment\": {\"mid\": 3}, \"reports\": 2, \"report_refs\": [\"FB-401\", \"FB-402\"], \"set_aside_refs\": [], \"first_report\": null, \"last_report\": null, \"trend\": {\"window_days\": 14, \"recent\": 1, \"previous\": 1, \"ecart\": \"0 (14 derniers jours contre les 14 d'avant)\"}}]}\n</donnees_outil>",
-  "<donnees_outil nom=\"get_method\">\n{\"sujets\": [{\"sujet\": \"themes\", \"titre\": \"Les thèmes : regrouper les demandes\"}, {\"sujet\": \"tendances\", \"titre\": \"Les thèmes en hausse (pic)\"}, {\"sujet\": \"demandes\", \"titre\": \"Des besoins aux demandes\"}, {\"sujet\": \"rapprochement_backlog\", \"titre\": \"Le rapprochement avec le backlog\"}, {\"sujet\": \"rice\", \"titre\": \"Le score RICE\"}, {\"sujet\": \"reach\", \"titre\": \"Reach (portée)\"}, {\"sujet\": \"impact\", \"titre\": \"Impact\"}, {\"sujet\": \"confiance\", \"titre\": \"Confidence (confiance)\"}, {\"sujet\": \"effort\", \"titre\": \"Effort\"}, {\"sujet\": \"valeur_effort\", \"titre\": \"La vue valeur / effort\"}, {\"sujet\": \"moscow\", \"titre\": \"MoSCoW et la capacité\"}, {\"sujet\": \"lentilles\", \"titre\": \"Les lentilles stratégiques\"}, {\"sujet\": \"triage\", \"titre\": \"Le tri des bugs (S1 à S3)\"}, {\"sujet\": \"estimation\", \"titre\": \"L'estimation relative\"}, {\"sujet\": \"invest\", \"titre\": \"La critique INVEST\"}, {\"sujet\": \"validation\", \"titre\": \"La validation avant Plane\"}, {\"sujet\": \"retours_signales\", \"titre\": \"Les retours signalés\"}, {\"sujet\": \"preuves\", \"titre\": \"Les preuves et les chiffres\"}], \"note\": \"rappelle get_method avec la clé d'un sujet pour sa règle, ses paramètres et un exemple calculé\"}\n</donnees_outil>",
+  "<donnees_outil nom=\"get_method\">\n{\"sujets\": [{\"sujet\": \"themes\", \"titre\": \"Les thèmes : regrouper les demandes\"}, {\"sujet\": \"tendances\", \"titre\": \"Les thèmes en hausse (pic)\"}, {\"sujet\": \"ancrage\", \"titre\": \"L'ancrage : vérifier un besoin dans la documentation\"}, {\"sujet\": \"demandes\", \"titre\": \"Des besoins aux demandes\"}, {\"sujet\": \"rapprochement_backlog\", \"titre\": \"Le rapprochement avec le backlog\"}, {\"sujet\": \"rice\", \"titre\": \"Le score RICE\"}, {\"sujet\": \"reach\", \"titre\": \"Reach (portée)\"}, {\"sujet\": \"impact\", \"titre\": \"Impact\"}, {\"sujet\": \"confiance\", \"titre\": \"Confidence (confiance)\"}, {\"sujet\": \"effort\", \"titre\": \"Effort\"}, {\"sujet\": \"valeur_effort\", \"titre\": \"La vue valeur / effort\"}, {\"sujet\": \"horizon\", \"titre\": \"L'horizon du plan\"}, {\"sujet\": \"reserve_bugs\", \"titre\": \"La réserve bugs\"}, {\"sujet\": \"moscow\", \"titre\": \"MoSCoW et la capacité\"}, {\"sujet\": \"prochain_sprint\", \"titre\": \"La ligne du prochain sprint\"}, {\"sujet\": \"epingles\", \"titre\": \"Les épingles du prochain sprint\"}, {\"sujet\": \"lentilles\", \"titre\": \"Les lentilles stratégiques\"}, {\"sujet\": \"triage\", \"titre\": \"Le tri des bugs (S1 à S3)\"}, {\"sujet\": \"estimation\", \"titre\": \"L'estimation relative\"}, {\"sujet\": \"invest\", \"titre\": \"La critique INVEST\"}, {\"sujet\": \"validation\", \"titre\": \"La validation avant Plane\"}, {\"sujet\": \"retours_signales\", \"titre\": \"Les retours signalés\"}, {\"sujet\": \"preuves\", \"titre\": \"Les preuves et les chiffres\"}], \"note\": \"rappelle get_method avec la clé d'un sujet pour sa règle, ses paramètres et un exemple calculé\"}\n</donnees_outil>",
   "<donnees_outil nom=\"get_method\">\n{\"sujet\": \"rice\", \"titre\": \"Le score RICE\", \"regle\": \"Le code calcule le score de chaque demande de fonctionnalité à partir de ses retours : Valeur = Reach × Impact × Confidence, puis RICE = Valeur / Effort. Seuls comptent les retours de type demande de fonctionnalité et remarque d'ergonomie. Un bug n'entre jamais dans RICE : RICE pèse la valeur de quelque chose de nouveau, un bug est quelque chose de déjà vendu qui ne marche pas ; une demande bug part au tri par gravité (sujet triage) et un signalement de bug dans une demande de fonctionnalité est mis de côté. Question, compliment et risque de départ ne sont pas des demandes. Un retour signalé est exclu de tous les facteurs. Chaque retour écarté reste listé avec sa raison. Classement : RICE décroissant ; à égalité, l'effort le plus petit d'abord, puis l'id. Le modèle ne donne que le niveau d'Impact (et une taille d'effort quand la story n'est pas estimée) ; tout le reste est compté par le code.\", \"formule\": \"RICE = (Reach × Impact × Confidence) / Effort\", \"exemple\": {\"donnees\": \"Une demande de 8 retours : 6 demandes de 4 comptes sur 2 canaux, toutes du même côté, un bug et un retour signalé. Impact « Fort », taille M (5 points).\", \"resultat\": \"2 retours écartés : #7 bug (part au tri des bugs), #8 signalé (consigne adressée à une IA). Valeur = 4 × 2 × 1 = 8 ; RICE = 8 / 5 = 1,6.\"}, \"section\": null, \"note_section\": \"aucune section de la documentation ne porte ce sujet pour le moment : ne cite aucune section (ni doc: ni wiki:) ; dis que la règle et ses chiffres viennent du code de René\", \"note\": \"règles et chiffres lus dans le code au moment de l'appel : ils font foi sur toute page de documentation\"}\n</donnees_outil>",
   "<donnees_outil nom=\"get_activity\">\n{\"periode\": \"les 7 derniers jours (pas de conversation antérieure)\", \"resume\": \"7 analyses (dont 2 regroupements en thèmes) ; 4 ingestions : 14 retours reçus (e-mail 6, intake 4, commentaire 2, in-app 2) ; 4 lots générés chargés (14 retours déposés) ; 1 réinitialisation de l'analyse ; 1 réglage modifié.\", \"faits\": [\"regroupement en thèmes RUN-741 · hier 19:16 · moins d'1 s · 13 demandes sans thème\", \"regroupement en thèmes RUN-740 · hier 19:15 · 31 s · 20 thèmes créés ; 13 demandes sans thème\", \"analyse RUN-539 · hier 17:54 · 18 s · 2 retours lus ; 1 demande créée\", \"ingestion RUN-538 · hier 17:54 · 2 s · 2 retours reçus (e-mail 1, intake 1)\", \"4 lots générés chargés · hier 17:54 · 14 retours déposés (e-mail 6, intake 4, commentaire 2, in-app 2)\", \"analyse RUN-533 · hier 17:51 · 16 s · 2 retours lus\", \"ingestion RUN-532 · hier 17:51 · 3 s · 2 retours reçus (e-mail 1, intake 1)\", \"analyse RUN-529 · hier 17:49 · 25 s · 5 retours lus\", \"ingestion RUN-528 · hier 17:49 · 2 s · 5 retours reçus (e-mail 2, intake 1, commentaire 1, in-app 1)\", \"analyse RUN-511 · hier 17:19 · 27 s · 5 retours lus ; 1 demande créée\", \"ingestion RUN-510 · hier 17:18 · 3 s · 5 retours reçus (e-mail 2, intake 1, commentaire 1, in-app 1)\", \"analyse RUN-501 · hier 16:40 · 24 min · 540 retours lus ; 63 demandes créées\", \"et 2 autres faits plus anciens\"], \"horloge\": \"temps réel du serveur, pas la date de démo : « aujourd'hui », « hier » sont dits par rapport à maintenant\"}\n</donnees_outil>",
   "<donnees_outil nom=\"get_activity\">\n{\"periode\": \"le dernier de chaque genre demandé, quelle que soit sa date\", \"faits\": [\"analyse RUN-539 · hier 17:54 · 18 s · 2 retours lus ; 1 demande créée · toutes les étapes ; depuis, des étapes seules : regroupement en thèmes RUN-741, regroupement en thèmes RUN-740\", \"aucune priorisation dans le fil\", \"ingestion RUN-538 · hier 17:54 · 2 s · 2 retours reçus (e-mail 1, intake 1)\"], \"horloge\": \"temps réel du serveur, pas la date de démo : « aujourd'hui », « hier » sont dits par rapport à maintenant\"}\n</donnees_outil>",
@@ -20582,7 +20582,7 @@
   "<donnees_outil nom=\"search\">\n{\"scope\": \"backlog\", \"total\": 3, \"count\": 3, \"items\": [{\"ref\": \"CAD-4\", \"type\": \"backlog\", \"label\": \"Exporter le Gantt complet en PDF\", \"facts\": {\"state\": \"Todo\", \"state_group\": \"unstarted\", \"by_rene\": true, \"feedback_count\": 2}, \"relations\": {\"request\": {\"count\": 1, \"refs\": [\"REQ-12\"]}}}, {\"ref\": \"CAD-1\", \"type\": \"backlog\", \"label\": \"Exporter la vue Gantt en image PNG\", \"facts\": {\"aussi_nomme\": \"BL-02\", \"state\": \"Done\", \"state_group\": \"completed\", \"by_rene\": false, \"requests\": [], \"feedback_count\": 0}, \"relations\": {}}, {\"ref\": \"CAD-2\", \"type\": \"backlog\", \"label\": \"Tâches récurrentes (quotidiennes, hebdomadaires, mensuelles)\", \"facts\": {\"aussi_nomme\": \"BL-07\", \"state\": \"Backlog\", \"state_group\": \"backlog\", \"by_rene\": false, \"feedback_count\": 6}, \"relations\": {\"request\": {\"count\": 1, \"refs\": [\"REQ-44\"]}}}]}\n</donnees_outil>",
   "<donnees_outil nom=\"search\">\n{\"scope\": \"wiki\", \"note_pertinence\": \"les sections les plus proches par le sens, pas forcément celles qui répondent : cite une section seulement pour ce qu'elle dit du sujet ; si aucune n'en traite, dis que le wiki Cadenza n'en parle pas et n'en cite aucune\", \"items\": [{\"ref\": \"wiki:3\", \"type\": \"wiki\", \"label\": \"Vue Gantt : limites connues\", \"facts\": {\"rang\": 1, \"page\": \"Vue Gantt\", \"texte\": \"- Export PDF absent ; l'export PNG ne capture que la partie visible de l'écran.\", \"chemin\": \"/produit/module-vue-gantt/\"}, \"relations\": {}}, {\"ref\": \"wiki:1\", \"type\": \"wiki\", \"label\": \"Vue Gantt\", \"facts\": {\"rang\": 2, \"page\": \"Vue Gantt\", \"texte\": \"**Statut : partiel**\", \"chemin\": \"/produit/module-vue-gantt/\"}, \"relations\": {}}, {\"ref\": \"wiki:2\", \"type\": \"wiki\", \"label\": \"Vue Gantt : rôle du module\", \"facts\": {\"rang\": 3, \"page\": \"Vue Gantt\", \"texte\": \"La frise chronologique des tâches et des jalons d'un projet.\", \"chemin\": \"/produit/module-vue-gantt/\"}, \"relations\": {}}, {\"ref\": \"wiki:4\", \"type\": \"wiki\", \"label\": \"Version 4.12 : nouveautés principales\", \"facts\": {\"rang\": 4, \"page\": \"Notes de version 4.12\", \"texte\": \"Un nouveau moteur de notifications push pour iOS et Android, et le serveur MCP en bêta.\", \"chemin\": \"/notes-de-version/notes-de-version-4-12/\", \"date\": \"2026-11-13\", \"il_y_a_jours\": 21}, \"relations\": {}}]}\n</donnees_outil>",
   "<donnees_outil nom=\"search\">\n{\"scope\": \"docs\", \"note_pertinence\": \"les sections les plus proches par le sens, pas forcément celles qui répondent : cite une section seulement pour ce qu'elle dit du sujet ; si aucune n'en traite, dis que la documentation de René n'en parle pas et n'en cite aucune\", \"note\": \"la documentation explique la méthode ; les chiffres d'une demande ou d'un bug (rang, score, sévérité) viennent de get_items, list_items(type=request, sort=rank) et list_items(type=request, kind=bug)\", \"items\": [{\"ref\": \"doc:5\", \"type\": \"doc\", \"label\": \"La fenêtre\", \"facts\": {\"rang\": 1, \"page\": \"The assistant\", \"texte\": \"A pill, then a window, on every screen.\", \"chemin\": \"/fr/product/assistant/\"}, \"relations\": {}}]}\n</donnees_outil>",
-  "<donnees_outil nom=\"get_method\">\n{\"sujet\": \"moscow\", \"titre\": \"MoSCoW et la capacité\", \"regle\": \"Le modèle propose une catégorie pour chaque demande ; le code applique la règle de capacité (règle DSDM), en parts cumulées de la capacité d'un sprint (40 points) : Must au plus 60 % (24 points), Must + Should au plus 80 % (32 points), Must + Should + Could au plus 100 % (40 points) ; ce qui ne tient pas est Won't. Les Must passent en premier : le code place d'abord les demandes proposées Must, puis Should, puis Could, chacune dans l'ordre du classement. La proposition est un plafond : le code peut rétrograder, jamais promouvoir ; sans proposition, une demande peut aller jusqu'à Must. Chaque décision garde sa raison.\", \"parametres\": [{\"nom\": \"capacité d'un sprint, en points\", \"valeur\": 40, \"source\": \"seed/world/strategy.yaml · delivery.sprint_capacity_points\"}, {\"nom\": \"part cumulée Must\", \"valeur\": 0.6, \"en_pourcentage\": \"60 %\", \"source\": \"seed/world/strategy.yaml · scoring.moscow.must\"}, {\"nom\": \"part cumulée Must + Should\", \"valeur\": 0.8, \"en_pourcentage\": \"80 %\", \"source\": \"seed/world/strategy.yaml · scoring.moscow.should\"}, {\"nom\": \"part cumulée Must + Should + Could\", \"valeur\": 1, \"en_pourcentage\": \"100 %\", \"source\": \"seed/world/strategy.yaml · scoring.moscow.could\"}], \"exemple\": {\"donnees\": \"Quatre demandes proposées Must, de 3, 5, 8 et 13 points, classées (la moins coûteuse d'abord, à valeur égale).\", \"resultat\": \"3 pts → Must ; 5 pts → Must ; 8 pts → Must ; 13 pts → Should.\"}, \"section\": null, \"note_section\": \"aucune section de la documentation ne porte ce sujet pour le moment : ne cite aucune section (ni doc: ni wiki:) ; dis que la règle et ses chiffres viennent du code de René\", \"note\": \"règles et chiffres lus dans le code au moment de l'appel : ils font foi sur toute page de documentation\"}\n</donnees_outil>",
+  "<donnees_outil nom=\"get_method\">\n{\"sujet\": \"moscow\", \"titre\": \"MoSCoW et la capacité\", \"regle\": \"Le modèle propose une catégorie pour chaque demande ; le code applique la règle de capacité (règle DSDM), en parts cumulées de la capacité des fonctionnalités de l'horizon (3 sprints de 40 points, moins 20 % réservés aux bugs, soit 96 points ; sujet horizon) : Must au plus 60 % (57,6 points), Must + Should au plus 80 % (76,8 points), Must + Should + Could au plus 100 % (96 points) ; ce qui ne tient pas est Won't (« Pas cet horizon »). Les Must passent en premier : le code place d'abord les demandes proposées Must, puis Should, puis Could, chacune dans l'ordre du classement RICE, et donne à chacune la plus haute catégorie, à partir de sa proposition, qui respecte tous les budgets cumulés. La proposition est un plafond : le code peut rétrograder, jamais promouvoir ; sans proposition, une demande peut aller jusqu'à Must. Plafond des signaux faibles : une demande qui porte la pression d'un compte unique ou un signal faible ne peut pas être proposée au-dessus de Could, ce que le code applique à la proposition du modèle ; le plafond que le PO fixe lui-même n'est jamais réduit. Le plan range ensuite les fonctionnalités par catégorie (Must, Should, Could, Won't), puis par rang RICE dans chaque catégorie. Chaque décision garde sa raison.\", \"parametres\": [{\"nom\": \"capacité d'un sprint, en points\", \"valeur\": 40, \"source\": \"seed/world/strategy.yaml · delivery.sprint_capacity_points\"}, {\"nom\": \"sprints de l'horizon\", \"valeur\": 3, \"source\": \"seed/world/strategy.yaml · delivery.horizon_sprints\"}, {\"nom\": \"part de l'horizon réservée aux bugs\", \"valeur\": 0.2, \"en_pourcentage\": \"20 %\", \"source\": \"seed/world/strategy.yaml · delivery.bug_reserve\"}, {\"nom\": \"part cumulée Must\", \"valeur\": 0.6, \"en_pourcentage\": \"60 %\", \"source\": \"seed/world/strategy.yaml · scoring.moscow.must\"}, {\"nom\": \"part cumulée Must + Should\", \"valeur\": 0.8, \"en_pourcentage\": \"80 %\", \"source\": \"seed/world/strategy.yaml · scoring.moscow.should\"}, {\"nom\": \"part cumulée Must + Should + Could\", \"valeur\": 1, \"en_pourcentage\": \"100 %\", \"source\": \"seed/world/strategy.yaml · scoring.moscow.could\"}], \"exemple\": {\"donnees\": \"Huit demandes de 13 points, toutes proposées Must, classées ; puis une demande proposée Must qui porte un signal faible.\", \"resultat\": \"4 Must ; 1 Should ; 2 Could ; 1 Won't. Avec le signal faible, le plafond passe de Must à Could.\"}, \"section\": null, \"note_section\": \"aucune section de la documentation ne porte ce sujet pour le moment : ne cite aucune section (ni doc: ni wiki:) ; dis que la règle et ses chiffres viennent du code de René\", \"note\": \"règles et chiffres lus dans le code au moment de l'appel : ils font foi sur toute page de documentation\"}\n</donnees_outil>",
   "<donnees_outil nom=\"propose_rename\">\n{\"proposal_id\": 1, \"cible\": \"TH-1\", \"operation\": \"renommer\", \"titre_actuel\": \"Export Gantt en PDF\", \"titre_propose\": \"Exports\", \"statut\": \"waiting\", \"next\": \"la PO applique, modifie ou ignore la proposition avec les boutons de sa carte ; rien ne change sans sa décision\"}\n</donnees_outil>",
   "<donnees_outil nom=\"simulate_ranking\">\n{\"lens\": null, \"horizon\": {\"sprints\": 3, \"points\": 120.0}, \"ligne_de_coupe_avant\": 1, \"ligne_de_coupe_apres\": 2, \"count\": 2, \"moves\": [{\"ref\": \"REQ-12\", \"type\": \"request\", \"label\": \"SSO SAML\", \"position_avant\": 2, \"position_apres\": 1, \"categorie_avant\": \"Should\", \"categorie_apres\": \"Must\", \"ligne_de_coupe\": \"entre dans le prochain sprint\"}, {\"ref\": \"REQ-11\", \"type\": \"request\", \"label\": \"Export Gantt PDF\", \"position_avant\": 1, \"position_apres\": 2, \"categorie_avant\": \"Must\", \"categorie_apres\": \"Must\"}], \"note\": \"simulation calculée par le code, rien n'est enregistré ; seules les demandes qui changent de place sont listées ; pour changer vraiment une priorité, la PO décide (propose_priority ou l'écran Priorisation)\"}\n</donnees_outil>",
   "<donnees_outil nom=\"simulate_ranking\">\n{\"lens\": null, \"horizon\": {\"sprints\": 3, \"points\": 120.0}, \"ligne_de_coupe_avant\": 1, \"ligne_de_coupe_apres\": 1, \"count\": 0, \"moves\": [], \"note\": \"ce changement ne déplace aucune demande dans le plan\"}\n</donnees_outil>",
@@ -21318,7 +21318,7 @@
     "args": {},
     "rendered": "@text:87",
     "result": {
-     "count": 18,
+     "count": 23,
      "filters": null,
      "links": {},
      "proposal_id": null,
