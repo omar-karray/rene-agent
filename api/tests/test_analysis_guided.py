@@ -151,7 +151,11 @@ class World:
         return run(session.start(self.ctx))
 
     def decide(
-        self, action: Action, proposal_id: int | None = None, title: str | None = None, next: int | None = None
+        self,
+        action: Action,
+        proposal_id: int | None = None,
+        title: str | None = None,
+        next: int | None = None,
     ) -> GuidedView:
         current = self.view().proposal_id if proposal_id is None else proposal_id
         assert current is not None

@@ -226,7 +226,8 @@ def test_stop_then_resume_comes_back_to_the_same_card_and_skip_passes_the_feedba
 
     chat.ask("Passer")
     assert chat.text().startswith(
-        "Retour passé : ses besoins restent ouverts.\nRetour suivant. J'ai analysé FB-2 : j'y trouve 1 besoin."
+        "Retour passé : ses besoins restent ouverts.\n"
+        "Retour suivant. J'ai analysé FB-2 : j'y trouve 1 besoin."
     )
     assert chat.world.requests.rows == [] and chat.model.seen == []
 
