@@ -103,8 +103,10 @@ activate() {
   # A pull may fail when René's images were loaded without a registry (release.sh load): what matters is that every
   # image of the release is on this server once the pull is done, and a missing one stops the deploy here.
   RENE_TAG=$sha dc_in "$release" pull --quiet --ignore-pull-failures || true
-  local image
-  for image in $(RENE_TAG=$sha dc_in "$release" config --images); do
+  local image images
+  images=$(RENE_TAG=$sha dc_in "$release" config --images) || die "docker compose cannot read the release $sha"
+  [[ -n "$images" ]] || die "the release $sha names no image"
+  for image in $images; do
     docker image inspect "$image" >/dev/null 2>&1 \
       || die "image $image is not on this server: its pull failed and it was not loaded (release.sh load)"
   done

@@ -31,11 +31,12 @@ die() {
   exit 1
 }
 
-# docker compose on a release folder (default: current); its .env brings COMPOSE_FILE and every value
+# docker compose on a release folder (default: current); its .env brings COMPOSE_FILE and every value. Run from
+# inside the folder: Compose reads COMPOSE_FILE's relative paths from the working directory, not the project's.
 dc_in() {
   local dir=$1
   shift
-  docker compose --project-directory "$dir" "$@"
+  (cd "$dir" && docker compose --project-directory "$dir" "$@")
 }
 dc() { dc_in "$RENE_ROOT/current" "$@"; }
 
