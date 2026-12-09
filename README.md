@@ -29,25 +29,31 @@ decides on, and runs guided skills (`/analyser`, `/organiser`, `/point`).
 
 ```mermaid
 flowchart LR
-  subgraph sources [Feedback]
-    mail[E-mail · Mailpit]
-    plane_in[Intake and comments · Plane]
-  end
-  subgraph rene [René]
-    graphs[LangGraph graphs<br/>analysis · prioritization · stories · chat]
-    rules[Rules in code<br/>RICE · MoSCoW · capacity · triage]
-    db[(Postgres + pgvector)]
-  end
+  accTitle: How René works
+  accDescr: Customer feedback is read and grouped by René, ranked by rules in code, written as stories, and sent to the Plane backlog only after the Product Owner approves. The model server is self-hosted or the Mistral API.
+  feedback[Customer feedback<br/>e-mail · Plane intake]
+  analyse[Read and group<br/>needs · requests · themes]
+  rank[Rank<br/>RICE · MoSCoW · plan, in code]
+  write[Write stories<br/>criteria · estimate]
+  review[The PO reviews]
+  plane[Plane backlog]
   llm[Model server<br/>self-hosted or Mistral API]
-  po((Product Owner))
-  backlog[Plane backlog]
-  sources --> graphs
-  graphs <--> llm
-  graphs --> rules --> db
-  graphs --> db
-  db --> po
-  po -- approves --> backlog
+  feedback --> analyse --> rank --> write --> review -- approves --> plane
+  llm -.-> analyse
+  llm -.-> write
+  classDef src fill:#f1f5f9,stroke:#94a3b8,color:#0f172a
+  classDef step fill:#eef2ff,stroke:#6366f1,color:#1e1b4b
+  classDef po fill:#fffbeb,stroke:#d97706,color:#451a03
+  classDef ext fill:#ecfdf5,stroke:#059669,color:#022c22
+  class feedback src
+  class analyse,rank,write step
+  class review po
+  class plane,llm ext
+  linkStyle default stroke:#94a3b8
 ```
+
+<sub>Grey: input · indigo: René's steps · amber: the PO's decision · green: outside systems. The same colours as the
+[documentation's diagrams](https://rene-docs.ok-demo.workers.dev).</sub>
 
 Five rules hold everywhere:
 
