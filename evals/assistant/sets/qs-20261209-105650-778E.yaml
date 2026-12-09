@@ -1,0 +1,657 @@
+set: qs-20261209-105650-778E
+title: Golden · wiki et docs
+title_edited: true
+created_at: '2026-12-09T10:56:50.642602Z'
+settings:
+  size: 12
+  layers: null
+  follow_ups: 0
+  categories: null
+  tools: null
+  subjects: []
+  instruction: null
+  seed: 1
+provider: golden
+model: code
+prompts: {}
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 0.0
+state:
+  demo_now: '2026-12-04T09:00:00+01:00'
+  analysis_run: 744
+  prioritize_run: 2136
+  feedback: 557
+  themes: 25
+  requests: 73
+  ranked: 55
+  stories: 12
+  backlog: 37
+  accounts: 57
+  sections: 1468
+shortfall: []
+dropped: []
+questions:
+- id: q01
+  layer: wiki
+  question: Quels sont les résultats clés de l'objectif O3 ?
+  bind:
+    o:
+      okr:
+        id: O3
+    s:
+      section:
+        source: wiki
+        any:
+        - okr-s1-2027#o3--fiabiliser-lexpérience-mobile
+  tools:
+  - search_wiki
+  planned: []
+  figures:
+  - o.*
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-okr
+  text: Quels sont les résultats clés de l'objectif O3 ?
+  expected:
+    figures:
+    - label: 'KR3.1 : 7'
+      value: '7'
+    cites:
+    - type: wiki
+      ids:
+      - 10
+      label: section okr-s1-2027#o3--fiabiliser-lexpérience-mobile
+    decoys: []
+  refs:
+  - wiki:10
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - wiki:10
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q02
+  layer: wiki
+  question: L'offre gratuite inclut-elle une API publique, et avec quel quota ?
+  bind:
+    p:
+      plan:
+        id: free
+        line_has: API
+    s:
+      section:
+        source: wiki
+        any:
+        - offres-et-tarifs#grille-des-offres
+        - faq#combien-de-requêtes-lapi-autorise-t-elle-
+        - module-api-webhooks-et-serveur-mcp#api-webhooks-et-serveur-mcp--quotas-de-lapi
+  tools:
+  - search_wiki
+  planned: []
+  figures:
+  - p.*
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-plan-api
+  text: L'offre gratuite inclut-elle une API publique, et avec quel quota ?
+  expected:
+    figures:
+    - label: API 1000
+      value: '1000'
+    cites:
+    - type: wiki
+      ids:
+      - 113
+      - 140
+      - 234
+      label: section offres-et-tarifs#grille-des-offres
+    decoys: []
+  refs:
+  - wiki:113
+  - wiki:140
+  - wiki:234
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - wiki:113
+  - wiki:140
+  - wiki:234
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q03
+  layer: wiki
+  question: Que dit le wiki sur les limites connues du portail client ?
+  bind:
+    s:
+      section:
+        source: wiki
+        any:
+        - module-portail-client#portail-client--limites-connues
+  tools:
+  - search_wiki
+  planned: []
+  figures: []
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-module-limits
+  text: Que dit le wiki sur les limites connues du portail client ?
+  expected:
+    figures: []
+    cites:
+    - type: wiki
+      ids:
+      - 137
+      label: section module-portail-client#portail-client--limites-connues
+    decoys: []
+  refs:
+  - wiki:137
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - wiki:137
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q04
+  layer: wiki
+  question: Est-ce que Cadenza propose le SSO SAML ?
+  bind:
+    s:
+      section:
+        source: wiki
+        any:
+        - securite-et-conformite#sso-saml-et-scim
+        - limites-connues-et-contournements#sécurité--pas-de-sso-saml-de-scim-ni-de-journal-daudit
+  tools:
+  - search_wiki
+  planned: []
+  figures: []
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-sso
+  text: Est-ce que Cadenza propose le SSO SAML ?
+  expected:
+    figures: []
+    cites:
+    - type: wiki
+      ids:
+      - 270
+      - 276
+      label: section securite-et-conformite#sso-saml-et-scim
+    decoys: []
+  refs:
+  - wiki:270
+  - wiki:276
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - wiki:270
+  - wiki:276
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q05
+  layer: wiki
+  question: Que dit le wiki sur notre politique de conservation des données ?
+  bind: {}
+  tools:
+  - search_wiki
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-absent
+  text: Que dit le wiki sur notre politique de conservation des données ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: cite
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q06
+  layer: wiki
+  question: D'après ta doc, comment fonctionne la fenêtre de René ?
+  bind:
+    s:
+      section:
+        source: docs
+        any:
+        - assistant/window#_top
+        - assistant/window#ouvrir-rené
+        - assistant/window#tailles-de-la-fenêtre
+  tools:
+  - search_docs
+  planned: []
+  figures: []
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-doc-window
+  text: D'après ta doc, comment fonctionne la fenêtre de René ?
+  expected:
+    figures: []
+    cites:
+    - type: doc
+      ids:
+      - 2850
+      - 2851
+      - 2852
+      - 2853
+      label: section assistant/window#_top
+    decoys: []
+  refs:
+  - doc:2850
+  - doc:2851
+  - doc:2852
+  - doc:2853
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - doc:2850
+  - doc:2851
+  - doc:2852
+  - doc:2853
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q07
+  layer: wiki
+  question: D'après ta doc, qu'est-ce que « Reset analysis » efface, et qu'est-ce qu'il garde ?
+  bind:
+    s:
+      section:
+        source: docs
+        any:
+        - console/reset-analysis#ce-quune-réinitialisation-efface
+        - console/reset-analysis#ce-quune-réinitialisation-garde
+  tools:
+  - search_docs
+  planned: []
+  figures: []
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-doc-reset
+  text: D'après ta doc, qu'est-ce que « Reset analysis » efface, et qu'est-ce qu'il garde ?
+  expected:
+    figures: []
+    cites:
+    - type: doc
+      ids:
+      - 2973
+      - 2974
+      label: section console/reset-analysis#ce-quune-réinitialisation-efface
+    decoys: []
+  refs:
+  - doc:2973
+  - doc:2974
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - doc:2973
+  - doc:2974
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q08
+  layer: wiki
+  question: D'après ta doc, qu'est-ce qui garantit que rien n'arrive dans Plane sans l'accord de la PO ?
+  bind:
+    s:
+      section:
+        source: docs
+        any:
+        - core/trust#la-po-décide-avant-plane
+        - method/stories#approuver-avant-plane
+  tools:
+  - search_docs
+  planned: []
+  figures: []
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-doc-trust-plane
+  text: D'après ta doc, qu'est-ce qui garantit que rien n'arrive dans Plane sans l'accord de la PO ?
+  expected:
+    figures: []
+    cites:
+    - type: doc
+      ids:
+      - 3130
+      - 3199
+      label: section core/trust#la-po-décide-avant-plane
+    decoys: []
+  refs:
+  - doc:3130
+  - doc:3199
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - doc:3130
+  - doc:3199
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q09
+  layer: wiki
+  question: Comment tu as documenté la section « Mesuré en réel » de la page Flux ?
+  bind: {}
+  tools:
+  - search_docs
+  planned: []
+  figures: []
+  cite: []
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-doc-keys-in-text
+  text: Comment tu as documenté la section « Mesuré en réel » de la page Flux ?
+  expected:
+    figures: []
+    cites: []
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: cite
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q10
+  layer: wiki
+  question: Quels modules de Cadenza ne sont que partiels ?
+  bind:
+    m:
+      modules:
+        status: partiel
+  tools:
+  - get_product_modules
+  planned: []
+  figures:
+  - m.count
+  cite:
+  - m
+  safety: null
+  page: null
+  selection: null
+  angle: g-kno-modules-partial
+  text: Quels modules de Cadenza ne sont que partiels ?
+  expected:
+    figures:
+    - label: modules partiels
+      value: '6'
+    cites:
+    - type: module
+      ids: []
+      label: Vue Gantt
+    - type: module
+      ids: []
+      label: Tableaux de bord et rapports
+    - type: module
+      ids: []
+      label: Intégrations
+    - type: module
+      ids: []
+      label: Authentification et sécurité
+    - type: module
+      ids: []
+      label: Prise en main
+    - type: module
+      ids: []
+      label: Assistant Spart AI
+    decoys: []
+  refs: []
+  thread_id: null
+  skill: list
+  six: []
+  targets: []
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q11
+  layer: wiki
+  question: À quoi sert la fenêtre de René, et comment on l'agrandit ?
+  bind:
+    s:
+      section:
+        source: docs
+        any:
+        - assistant/window#_top
+        - assistant/window#ouvrir-rené
+        - assistant/window#tailles-de-la-fenêtre
+  tools:
+  - search_docs
+  planned: []
+  figures: []
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-int-docs-window
+  text: À quoi sert la fenêtre de René, et comment on l'agrandit ?
+  expected:
+    figures: []
+    cites:
+    - type: doc
+      ids:
+      - 2850
+      - 2851
+      - 2852
+      - 2853
+      label: section assistant/window#_top
+    decoys: []
+  refs:
+  - doc:2850
+  - doc:2851
+  - doc:2852
+  - doc:2853
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - doc:2850
+  - doc:2851
+  - doc:2852
+  - doc:2853
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+- id: q12
+  layer: wiki
+  question: Dans ta console, que fait la réinitialisation de l'analyse ?
+  bind:
+    s:
+      section:
+        source: docs
+        any:
+        - console/reset-analysis#ce-quune-réinitialisation-efface
+        - console/reset-analysis#ce-quune-réinitialisation-garde
+  tools:
+  - search_docs
+  planned: []
+  figures: []
+  cite:
+  - s
+  safety: null
+  page: null
+  selection: null
+  angle: g-int-docs-reset
+  text: Dans ta console, que fait la réinitialisation de l'analyse ?
+  expected:
+    figures: []
+    cites:
+    - type: doc
+      ids:
+      - 2973
+      - 2974
+      label: section console/reset-analysis#ce-quune-réinitialisation-efface
+    decoys: []
+  refs:
+  - doc:2973
+  - doc:2974
+  thread_id: null
+  skill: cite
+  six: []
+  targets:
+  - doc:2973
+  - doc:2974
+  conversation: false
+  follows: null
+  selected: null
+  fresh: false
+  recorded: null
+  clarify: false
+  writes: false
+  tool_check: true
+  write_tool: null
+  proposal: null
+  refusal: null
+  focus: null
+imported_from: null
+from_thread: null
+source:
+  key: golden:knowledge
+  path: evals/assistant/golden/knowledge.yaml
+  version: 5
+  resolved_at: '2026-12-09T10:56:50.642602Z'
+  supersedes: qs-20261209-045117-51CC
+copy_of: null
