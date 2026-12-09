@@ -54,25 +54,35 @@ export function useHistorySync(): (event: AssistantEvent) => void {
   );
 }
 
-/** « René · <thread id> » in a frame's header, with a button that copies the id (owner, 2026-12-07: the PO lists
- * conversations by id to have them evaluated later). The id is cut with « … » and whole on hover; « René » alone
- * before the first question. The conversation's title stays in the history list. */
-export function ChatTitle({ threadId, t }: { threadId: string | null; t: Dictionary }) {
+/**
+ * A frame's header: « René · <the conversation's title> » in the product's window (TU.13), cut with « … » and whole on
+ * hover, « René » alone before the first question. The console's bench shows the thread id instead (`show="id"`):
+ * that is what a conversation is benched by (TC.31). Both keep the button that copies the id (owner, 2026-12-07).
+ */
+export function ChatTitle({ threadId, show = "title", t }: { threadId: string | null; show?: "title" | "id"; t: Dictionary }) {
+  const title = useThreadTitle(show === "title" ? threadId : null);
+  const label = show === "id" ? threadId : title;
   return (
     <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
       <Sparkles className="size-4 shrink-0 text-ai" aria-hidden />
       <span className="shrink-0 font-semibold">{t.chat.title}</span>
-      {threadId && (
+      {threadId && label && (
         <>
           <span aria-hidden className="shrink-0 text-muted-foreground">
             ·
           </span>
-          <span className="min-w-0 truncate font-mono text-xs text-foreground/80" title={threadId}>
-            {threadId}
-          </span>
-          <CopyThreadId threadId={threadId} t={t} />
+          {show === "id" ? (
+            <span className="min-w-0 truncate font-mono text-xs text-foreground/80" title={label}>
+              {label}
+            </span>
+          ) : (
+            <span className="min-w-0 truncate text-foreground/80" title={label} lang="fr">
+              {label}
+            </span>
+          )}
         </>
       )}
+      {threadId && <CopyThreadId threadId={threadId} t={t} />}
     </h2>
   );
 }

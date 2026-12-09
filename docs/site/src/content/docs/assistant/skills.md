@@ -36,7 +36,7 @@ While a skill is active, a bar above the message box shows the skill's title and
 | `/organiser` | « Organiser les demandes » | Looks at a request or a theme's requests and proposes one change at a time: merge, move, rename or « Pas une demande ». See [/organiser](/assistant/skill-organiser/). | get_items, list_items, search, and the proposal tools: propose_rename, propose_merge, propose_move, propose_delete |
 | `/point` | « Point du jour » | Three short paragraphs: what changed since the PO's last visit, what waits for a decision, what to watch. See [/point](/assistant/skill-point/). | get_activity, list_items, count_items, get_items |
 
-The tool names appear as chips in the thread while René works. The proposal tools appear only when proposals are enabled on the deployment; without them `/organiser` can read but cannot propose.
+While René works, each call shows in the thread as a chip under its label ([What René reads](/assistant/asking/)). The proposal tools appear only when proposals are enabled on the deployment; without them `/organiser` can read but cannot propose.
 
 ## Related
 

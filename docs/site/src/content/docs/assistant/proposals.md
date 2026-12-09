@@ -53,15 +53,15 @@ A short « oui » also has one other meaning: when René offered to draft a stor
 
 | Proposal | What it does | Where he can make it |
 |---|---|---|
-| Rename (« Proposition de renommage », chip « Proposition de renommage ») | Gives a request or a theme the title René proposes or the PO's own. | In any message where the PO asks for a rename. |
-| Priority (« Proposer une priorité ») | Changes a request's Impact level, Effort in points or MoSCoW category, or pins it in or out of the next sprint. A bug is refused: its lane is severity. | In any message where the PO asks to change a priority. |
-| Merge (« Proposer une fusion ») | Merges a request into another: its needs join the kept one, it disappears. | Only inside `/organiser`. |
-| Move (« Proposer un déplacement ») | Moves a request to another theme. | Only inside `/organiser`. |
-| « Pas une demande » (« Proposer « Pas une demande » ») | Removes a request that asks nothing (a thank-you, a question the documentation already answers); its needs are set aside. | Only inside `/organiser`. |
+| Rename (« Proposition de renommage ») | Gives a request or a theme the title René proposes or the PO's own. | In any message where the PO asks for a rename. |
+| Priority (« Proposition de priorité ») | Changes a request's Impact level, Effort in points or MoSCoW category, or pins it in or out of the next sprint. A bug is refused: its lane is severity. | In any message where the PO asks to change a priority. |
+| Merge (« Proposition de fusion ») | Merges a request into another: its needs join the kept one, it disappears. | Only inside `/organiser`. |
+| Move (« Proposition de déplacement ») | Moves a request to another theme. | Only inside `/organiser`. |
+| « Pas une demande » (« Proposition « Pas une demande » ») | Removes a request that asks nothing (a thank-you, a question the documentation already answers); its needs are set aside. | Only inside `/organiser`. |
 
 Rules the code enforces whatever the model says: a request that holds a story or a priority set by the PO never disappears (merge and « Pas une demande » are refused); a request is never merged into itself or moved to the theme it is in; the last need of a request is not moved out (René proposes a merge instead). A proposal whose every field is already the request's current value is refused before it is written. A refusal comes back to René as a sentence, never as an error for the PO.
 
-A **priority** proposal shows the effect on the ranking under the card, titled « Effet sur le classement »: « Si vous appliquez la proposition : » then each request that changes place with its position before and after (« n° 4 → n° 2 », or « hors classement »), the cut line of the next sprint (« Ligne de coupe : 6 → 5 »), and the notes « entre dans le prochain sprint » or « sort du prochain sprint ». When nothing moves: « Aucune demande ne change de place. » The MoSCoW categories read « Must », « Should », « Could » and « Pas cet horizon ». « Voir sur le plan » opens the same what-if in « Priorisation » (« Ouvre cette simulation dans Priorisation : rien n'est enregistré. »). The same block follows a question of the PO such as « et si cette demande passait en Must ? »: then René used the tool « Simuler le classement » and the block says « Simulation : rien n'a changé dans le classement. »
+A **priority** proposal shows the effect on the ranking under the card, titled « Effet sur le classement »: « Si vous appliquez la proposition : » then each request that changes place with its position before and after (« n° 4 → n° 2 », or « hors classement »), the cut line of the next sprint (« Ligne de coupe : 6 → 5 »), and the notes « entre dans le prochain sprint » or « sort du prochain sprint ». When nothing moves: « Aucune demande ne change de place. » The MoSCoW categories read « Must », « Should », « Could » and « Pas cet horizon ». « Voir sur le plan » opens the same what-if in « Priorisation » (« Ouvre cette simulation dans Priorisation : rien n'est enregistré. »). The same block follows a question of the PO such as « et si cette demande passait en Must ? »: then René used the tool « Simulation du classement » and the block says « Simulation : rien n'a changé dans le classement. »
 
 <figure class="diagram">
 

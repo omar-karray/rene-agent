@@ -135,41 +135,23 @@ export function AiMark({ className }: { className?: string }) {
 }
 
 /**
- * René rewriting a text he wrote (prepared for P6/P7, where René may rename a theme or a request; not wired to any data
- * yet). `pending`: the mark stays, the words give way to a shimmering block the old words' length, announced to screen
- * readers; `written`: the new words (the children) write in once, left to right. No motion when the PO asked for less
- * (globals.css: `.ai-shimmer`, `.ai-write-in`): the block holds still, the words simply appear.
- */
-export type AiRewrite = "pending" | "written";
-
-/** The placeholder's width, in characters of the words it stands for (a block, not a line of text). */
-function placeholderChars(children: ReactNode): number {
-  const length = typeof children === "string" ? children.length : 16;
-  return Math.min(Math.max(length, 6), 40);
-}
-
-/**
  * A short text the model wrote inline (a theme's name, a request's title): René's mark before it (`AiMark`). For a
  * long block, use `AiBlock`. Pass `lang="fr"` for generated content (French in both locales); a UI label keeps the
  * page's language. `po`: the PO set this text herself (ADR-063, a `generated_label` / `generated_title` non-null), so it
- * carries no mark. `rewrite`: René is rewriting it (`AiRewrite`), e.g. `<AiText rewrite="pending">{old}</AiText>`, then
- * `<AiText rewrite="written">{next}</AiText>`.
+ * carries no mark.
  */
 export function AiText({
   children,
   className,
   lang,
   po = false,
-  rewrite,
 }: {
   children: ReactNode;
   className?: string;
   lang?: string;
   po?: boolean;
-  rewrite?: AiRewrite;
 }) {
-  const t = DICTIONARIES[useLocale()].ai;
-  if (po && rewrite === undefined) {
+  if (po) {
     return (
       <span lang={lang} className={cn("inline", className)}>
         {children}
@@ -179,22 +161,7 @@ export function AiText({
   return (
     <span className={cn("inline", className)}>
       <AiMark className="mr-1 -mt-0.5" />
-      {rewrite === "pending" ? (
-        <>
-          <span
-            aria-hidden
-            className="ai-shimmer inline-block h-[0.85em] max-w-full rounded-sm align-[-0.05em]"
-            style={{ width: `${placeholderChars(children)}ch` }}
-          />
-          <span className="sr-only" role="status">
-            {t.rewriting}
-          </span>
-        </>
-      ) : (
-        <span lang={lang} className={rewrite === "written" ? "ai-write-in" : undefined}>
-          {children}
-        </span>
-      )}
+      <span lang={lang}>{children}</span>
     </span>
   );
 }

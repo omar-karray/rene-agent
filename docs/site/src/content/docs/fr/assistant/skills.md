@@ -36,7 +36,7 @@ Tant qu'une compétence est active, une barre au-dessus de la zone de saisie mon
 | `/organiser` | « Organiser les demandes » | Regarde une demande ou les demandes d'un thème et propose un changement à la fois : fusion, déplacement, renommage ou « Pas une demande ». Voir [/organiser](/fr/assistant/skill-organiser/). | get_items, list_items, search, et les outils de proposition : propose_rename, propose_merge, propose_move, propose_delete |
 | `/point` | « Point du jour » | Trois paragraphes courts : ce qui a changé depuis la dernière visite de la PO, ce qui attend sa décision, ce qu'il faut surveiller. Voir [/point](/fr/assistant/skill-point/). | get_activity, list_items, count_items, get_items |
 
-Les noms des outils apparaissent comme des puces dans la conversation pendant que René travaille. Les outils de proposition n'existent que lorsque les propositions sont activées sur le déploiement ; sans elles, `/organiser` peut lire mais ne peut rien proposer.
+Pendant que René travaille, chaque appel apparaît dans la conversation comme une puce, sous son étiquette ([Ce que René lit](/fr/assistant/asking/)). Les outils de proposition n'existent que lorsque les propositions sont activées sur le déploiement ; sans elles, `/organiser` peut lire mais ne peut rien proposer.
 
 ## À lire aussi
 

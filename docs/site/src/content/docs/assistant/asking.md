@@ -49,24 +49,24 @@ When an object is selected, its starters come first. A feedback: « Quels autres
 
 ## What René reads
 
-René does not know the data by heart: before each answer he calls tools that read it. In the thread the calls are folded into one line, « René consulte les données… · 2 outils » while they run and « René a utilisé 2 outils » afterwards (with the number refused, if any). Opening the line lists each call, with « en cours… » while it runs, its « Paramètres » (arguments), its « Trouvé » (the number of results, or « Aucun élément. »), and the « Filtres » it ran with, so a period or a theme carried over from the previous question is visible (for example « derniers 30 jours » or « poussés par René »). A refused call says « refusé ».
+René does not know the data by heart: before each answer he calls tools that read it. In the thread the calls are folded into one line, « René consulte les données… · 2 outils » while they run and « René a utilisé 2 outils » afterwards (with the number refused, if any). Opening the line lists each call, with « en cours… » while it runs, its « Paramètres » (arguments), its number of results (« 3 résultats ») with the objects it found as chips (or « Aucun élément. »), and the « Filtres » it ran with, so a period or a theme carried over from the previous question is visible (for example « derniers 30 jours » or « poussés par René »). A refused call says « refusé ».
 
-René reads through these tools. The chip of each shows the tool's name unless it has a French label.
+René reads through these tools. Each chip shows the call's label, never the tool's own name; the labels of the general tools say what they read, from their parameters.
 
-| Tool | What it reads |
+| Chip | What René reads |
 |---|---|
-| `get_items` | Objects by their keys, up to 8, kinds mixed: a request with its totals and accounts, a feedback with its needs, a theme with its requests, a story, a backlog item, an account, a wiki or documentation section, a module. |
-| `list_items` | A list of one kind, filtered and sorted by code with its true total: the ranking (RICE and MoSCoW), the bug triage by severity, rising themes, stories waiting for the PO, backlog items René pushed, accounts, modules. |
-| `count_items` | A count by code, with the same filters, optionally split by a field. Every number in an answer comes from here or from a total. |
-| `search` | A subject in one corpus: customer feedback (by meaning), requests and themes (by title words), the Plane backlog, Cadenza's wiki, or René's own documentation (this site). |
-| `get_method` (« Lecture de la méthode ») | René's method as the code applies it: a rule, a formula, thresholds, with a computed example. |
-| `get_activity` | What happened in René over a period: runs (when, how long, how they ended, what they produced) and actions (batches, plan adjustments, changes, stories, settings). |
-| `simulate_ranking` (« Simuler le classement ») | A what-if on the plan: a request with another Impact, Effort or MoSCoW, another lens or horizon. The code returns the cut line before and after and the requests that move; nothing is saved. |
-| `draft_story` (« Brouillon de story ») | The story of a request ([Drafting a story in chat](/assistant/stories-from-chat/)). |
-| `propose_rename`, `propose_priority` (« Proposition de renommage », « Proposer une priorité »), and, inside `/organiser`, `propose_merge`, `propose_move`, `propose_delete` (« Proposer une fusion », « Proposer un déplacement », « Proposer « Pas une demande » ») | A change to decide on a card ([Proposals](/assistant/proposals/)). |
-| `decide_proposal` (« Décision sur la proposition ») | The chip of a typed « oui » or « non » that code applied. |
+| « Lecture de fiches » | Objects by their keys, up to 8, kinds mixed: a request with its totals and accounts, a feedback with its needs, a theme with its requests, a story, a backlog item, an account, a wiki or documentation section, a module. |
+| « Classement », « Triage des bugs », « Liste des demandes », « Liste des thèmes », « Liste des retours », « Besoins d'une demande », « Liste des stories », « Liste du backlog », « Liste des comptes clients », « Modules du produit » | A list of one kind, filtered and sorted by code with its true total: the ranking (RICE and MoSCoW), the bug triage by severity, rising themes, stories waiting for the PO, backlog items René pushed, accounts, modules. |
+| « Comptage des retours », « Comptage des demandes », « Comptage des thèmes »… | A count by code, with the same filters, optionally split by a field. Every number in an answer comes from here or from a total. |
+| « Recherche dans les retours », « Recherche dans les demandes », « Recherche dans les thèmes », « Recherche dans le backlog », « Recherche dans le wiki Cadenza », « Recherche dans la documentation de René » | A subject in one corpus: customer feedback (by meaning), requests and themes (by title words), the Plane backlog, Cadenza's wiki, or René's own documentation (this site). |
+| « Lecture de la méthode » | René's method as the code applies it: a rule, a formula, thresholds, with a computed example. |
+| « Activité de René » | What happened in René over a period: runs (when, how long, how they ended, what they produced) and actions (batches, plan adjustments, changes, stories, settings). |
+| « Simulation du classement » | A what-if on the plan: a request with another Impact, Effort or MoSCoW, another lens or horizon. The code returns the cut line before and after and the requests that move; nothing is saved. |
+| « Brouillon de story » | The story of a request ([Drafting a story in chat](/assistant/stories-from-chat/)). |
+| « Proposition de renommage », « Proposition de priorité », and, inside `/organiser`, « Proposition de fusion », « Proposition de déplacement », « Proposition « Pas une demande » » | A change to decide on a card ([Proposals](/assistant/proposals/)). |
+| « Décision sur la proposition » | A typed « oui » or « non » that code applied. |
 
-Other tool names appear on the chips of older conversations and when the console sets the assistant to its older tool set: « Recherche dans les retours », « Comptage des retours », « Lecture des thèmes », « Lecture du classement », « Lecture d'une fiche », « Recherche dans le backlog », « Recherche dans le wiki Cadenza », « Recherche dans la documentation de René », « Lecture des modules du produit », « Liste des comptes clients », « Explication d'un score » and « Lecture du triage des bugs ». They read the same things as the tools above.
+In English the same chips read « Reading items », « Ranking », « Bug triage », « Request list », « Counting feedback », « Feedback search », « Reading the method », « René's activity », « Ranking simulation », « Story draft », « Priority proposal » and so on. A call without a label shows « Lecture des données » (Reading the data).
 
 Two more labels can appear under a message. « trouvé par René » marks an object René read before thinking, because the PO named it: the model starts from that card. « Objets possibles » (Possible objects) heads the chips of a question code asked.
 
