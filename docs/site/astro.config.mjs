@@ -90,7 +90,7 @@ export default defineConfig({
 			},
 			customCss: ['./src/styles/custom.css'],
 			// The source repository (private: readable by the people it is shared with).
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/omar-karray/thiga-po-copilot' }],
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/omar-karray/rene-agent' }],
 			lastUpdated: false,
 			pagination: true,
 			// `slug` entries are localized by Starlight (en at the root, fr under /fr/); `translations` gives the

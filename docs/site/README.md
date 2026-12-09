@@ -239,7 +239,7 @@ Some headings are anchors that other pages and the application link to. Their te
 
 ## Deployment: Cloudflare Workers (static assets) + Workers Builds
 
-The Worker `thiga-po-copilot` already exists and is connected to the GitHub repo. `wrangler.jsonc` here holds its
+The Worker `rene-docs` exists and is connected to the GitHub repo `omar-karray/rene-agent` (public). `wrangler.jsonc` here holds its
 config: same `name`, `assets.directory = ./dist`, `not_found_handling = "404-page"` (Starlight builds `dist/404.html`),
 `html_handling = "auto-trailing-slash"`, `workers_dev = true`, no Worker script.
 
@@ -247,7 +247,7 @@ config: same `name`, `assets.directory = ./dist`, `not_found_handling = "404-pag
 
 | Setting | Value |
 |---|---|
-| Git repository | the project repo, `thiga-po-copilot` (it is **private**: the Cloudflare GitHub app must be granted access to it, under GitHub → Settings → Applications → Cloudflare Workers and Pages → Repository access) |
+| Git repository | the project repo, `omar-karray/rene-agent` (the Cloudflare GitHub app must have access to it: GitHub → Settings → Applications → Cloudflare Workers and Pages → Repository access) |
 | Root directory (path) | `docs/site` |
 | Build command | `pnpm install --frozen-lockfile && pnpm run build` |
 | Deploy command | `npx wrangler deploy` (the default; runs the `wrangler` pinned in this `package.json`) |

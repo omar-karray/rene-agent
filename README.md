@@ -1,6 +1,6 @@
 # René, the Product Owners' copilot
 
-[![CI](https://github.com/omar-karray/thiga-po-copilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omar-karray/thiga-po-copilot/actions/workflows/ci.yml)
+[![CI](https://github.com/omar-karray/rene-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omar-karray/rene-agent/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-rene--docs-0b7285)](https://rene-docs.ok-demo.workers.dev)
 ![Status](https://img.shields.io/badge/status-public%20beta-7048e8)
 
@@ -69,7 +69,7 @@ Prerequisites: Docker with **≥ 16 GB memory** (Plane is heavy), `make`, [`uv`]
 a Mistral API key.
 
 ```bash
-git clone https://github.com/omar-karray/thiga-po-copilot.git && cd thiga-po-copilot
+git clone https://github.com/omar-karray/rene-agent.git && cd rene-agent
 make setup        # secrets, the whole stack, Plane configured with no click; ~10 min the first time
 ```
 
