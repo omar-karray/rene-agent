@@ -20,36 +20,64 @@ The chat is a small hand-written loop rather than a prebuilt agent, so every mod
 <figure class="diagram">
 
 ```mermaid
-flowchart LR
+flowchart TD
   accTitle: The assistant graph
-  accDescr: Prepare runs first and decides where the turn goes. A step of the guided analysis goes to guide, and a bare number naming several objects goes to clarify; both are answered by code with no model call. Otherwise the agent picks a tool, the tools node runs it and returns to the agent, for at most 4 rounds, an invalid call getting one retry. When the agent has no tool call, or the cap is reached, the answer node writes the structured answer, which code checks.
+  accDescr: Prepare runs first. A step of the guided analysis goes to guide, a bare number naming several objects goes to clarify; code answers both with no model call. Otherwise read_intent reads what the PO wants, by code's rules or one model call. A what-if or a question on René's own docs takes code's own call in the tools node, then goes straight to the answer. A change, a question, or a read that does not hold goes to the agent, which picks one tool per round, at most 4 rounds, before the answer, which code checks.
   prepare[prepare<br/>code]
   guide[guide<br/>code]
   clarify[clarify<br/>code]
+  intent[read_intent<br/>code, else one model call]
   agent[agent<br/>model picks one tool]
   tools[tools<br/>code runs the tool]
   answer[answer<br/>model, checked by code]
   prepare --> guide
   prepare --> clarify
-  prepare --> agent
+  prepare --> intent
+  intent -- what-if, René's docs --> tools
+  intent -- change, question --> agent
   agent --> tools
-  tools --> agent
+  tools -- the agent's call --> agent
+  tools -- code's call --> answer
   agent --> answer
-  class prepare,guide,clarify,tools step
+  class prepare,guide,clarify,intent,tools step
   class agent,answer ext
 ```
 
-<figcaption>One tool per round, at most 4 rounds; `guide` and `clarify` answer by code alone.</figcaption>
+<figcaption>The intent is read first; a what-if and René's docs take code's own call, everything else the agent loop of at most 4 rounds.</figcaption>
 </figure>
 
 - **`prepare`** (code) does everything before the model's first call. It adds the PO's message and trusted notes (the page, the selection, where each story of the thread stands, the thread's proposals), settles a bare number such as « #382 » by code, starts the skill a command names, resolves what the PO's words point at and fetches those objects (at most 3), and tells the model what happened since the PO's last message.
 - **`guide`** (code) runs a step of the guided analysis with no model call.
 - **`clarify`** (code) asks which object a bare number names when it names several.
+- **`read_intent`** (code, else one model call) reads what the PO wants before any tool runs; see [Reading the intent](#reading-the-intent). It sends the turn to code's own call in `tools` (a what-if, a question on René's docs) or to `agent`.
 - **`agent`** (model) picks one tool with native tool calling. Its arguments are validated by code; an invalid call gets one retry, with the error as its answer. A turn has at most 4 tool rounds and a bounded number of model calls in tool turns.
-- **`tools`** (code) runs the tool and wraps its result as delimited data inside `<donnees_outil>`. The same read twice in one turn returns a short note instead of a second copy.
+- **`tools`** (code) runs the tool and wraps its result as delimited data inside `<donnees_outil>`. The same read twice in one turn returns a short note instead of a second copy. After the agent's call it returns to `agent`; after code's own call it goes to `answer`, or back to `agent` when the tool refused the call.
 - **`answer`** (model) writes a structured answer: the text first, so it streams first, then the references it cites as keys.
 
 Node names are part of every stored checkpoint, so they do not change.
+
+## Reading the intent
+
+Before any tool runs, `read_intent` decides what the PO's message asks for. There are four intents, a closed list:
+
+| Intent | The PO | Path |
+|---|---|---|
+| `what_if` | supposes a change to the plan to see its effect: « que donnerait REQ-127 en Must ? » | Code calls `simulate_ranking` with the change read, then the answer is written from its result |
+| `docs` | asks how René himself works: his app, his console, his documentation | Code calls `search` on this documentation with her message, then the answer |
+| `change` | asks for a real change: « passe REQ-127 en Must » | The agent loop, with a note that says to propose it (`propose_priority`, `propose_rename`) when `ASSISTANT_WRITES` is on, or that René cannot propose it here |
+| `question` | asks anything else | The agent loop, with every read tool |
+
+**Code reads first.** When exactly one of code's rules reads the message (a supposition, René's docs, a computation asked), and, for a what-if, the message says exactly one change once (a MoSCoW category or an Effort in points for the one request she named, or a horizon in sprints), the intent is read with no model call.
+
+**Otherwise, one model call.** The model of the turn, on the same provider, reads the message with the prompt `read_intent.md` and answers in a fixed schema: the intent, a confidence (`high`, `medium`, `low`) and, for a what-if, the arguments of `simulate_ranking` itself, so the read cannot hold anything the tool does not take. The answer is validated, with one retry that feeds the error back; on the Mistral API the call is pseudonymised like every other.
+
+**What it reads.** Only what the PO typed or code wrote: her message, her message before it, her page and her selection as keys, and the keys code resolved from her words and the conversation's subject. Never a tool's result and never a title, so customer text cannot change the path.
+
+**Code decides the path.** A what-if takes code's own call only when the read holds: the confidence is not `low`, a change is read, each request it changes is one she named, pointed at, has selected or is talking about, and that request exists. René's docs take code's own call when `search` is bound. Anything else goes to the agent loop, with the reason kept; the PO never sees an error. A bare number that names several objects is still answered by `clarify` first, before any read.
+
+Code's own call runs in the `tools` node like any call: its chip is marked as made by code, its result is read and cited the same way, and it takes none of the agent's rounds. The answer is checked as on every turn, so a what-if's figures are the simulation's. When the tool refuses the call (a bug, a request outside the plan, a change that changes nothing), the turn goes back to the agent loop.
+
+The read is visible in three places: a live `intent` event, `stats.intent` on the turn's run, and the « Intent read first » line of an answer's trace in the console's workbench. The `ASSISTANT_INTENT` setting turns the step on (the default) or off; with it off, with the named set of thirteen tools (which has no `simulate_ranking`), and inside a skill the PO started, the turn goes from `prepare` straight to `agent`, as before. `make eval-intent PROVIDER=local|mistral` measures the read on 40 labelled messages: intent per kind, the what-if's arguments, the path, the share of reads that fall back to the agent, and the seconds per model read.
 
 ## Tool sets
 

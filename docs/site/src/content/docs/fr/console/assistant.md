@@ -102,6 +102,8 @@ L'**interrupteur d'écritures** décide si René peut proposer des changements d
 | `false` | René ne dispose d'aucun outil de changement. Il lit et rédige des stories, et ne propose rien. Renommer sur les pages de l'application et annuler un changement fonctionnent dans les deux cas. |
 | `true` | René peut proposer le renommage d'une demande ou d'un thème et un changement de priorité. Une proposition ne change rien tant que la PO ne l'applique pas avec le bouton de sa carte. |
 
+La **lecture de l'intention** est aussi un réglage : `ASSISTANT_INTENT` vaut `true` par défaut et fait lire à René ce que veut la PO avant que l'agent choisisse un outil (une simulation, une question sur la documentation de René, un changement, toute autre question). Mettez `false` pour envoyer chaque tour directement à l'agent. La lecture ne s'applique qu'au jeu de six outils, et pas dans une compétence que la PO a démarrée.
+
 La compétence `/organiser` propose des changements avec ses propres outils, toujours décidés par la PO sur la carte. Le banc de questions a une option sous "Launch options" pour les questions qui écrivent ; elle exige `ASSISTANT_WRITES` activé, et les saute sinon.
 
 Source : `web/app/console/assistant/bench.tsx`, `web/app/console/assistant/page.tsx`, `web/app/(produit)/_components/chat/chat-history.tsx`, `api/app/assistant/routes.py`, `api/app/assistant/tools/sets/names.py`, `api/app/assistant/tools/sets/v1.py`, `api/app/assistant/tools/sets/v2.py`, `api/app/assistant/skills/`, `api/app/assistant/threads.py`, `.env.example`

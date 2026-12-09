@@ -102,6 +102,8 @@ The **writes switch** decides whether René can propose changes in the chat. It 
 | `false` | René binds no change tool. He reads and drafts stories, and proposes nothing. Renaming on the app's pages and undoing a change work either way. |
 | `true` | René can propose a rename of a request or a theme and a priority change. A proposal changes nothing until the PO applies it with the button on its card. |
 
+The **intent read** is a setting too: `ASSISTANT_INTENT` is `true` by default and makes René read what the PO wants first (a what-if, a question on René's own docs, a change, any other question) before the agent picks a tool. Set it to `false` to send every turn straight to the agent. The read applies to the six-tool set only, and not inside a skill the PO started.
+
 The skill `/organiser` proposes changes through its own tools, always decided by the PO on the card. The question workbench has an opt-in under "Launch options" for the questions that write; it needs `ASSISTANT_WRITES` on, and skips them otherwise.
 
 Source: `web/app/console/assistant/bench.tsx`, `web/app/console/assistant/page.tsx`, `web/app/(produit)/_components/chat/chat-history.tsx`, `api/app/assistant/routes.py`, `api/app/assistant/tools/sets/names.py`, `api/app/assistant/tools/sets/v1.py`, `api/app/assistant/tools/sets/v2.py`, `api/app/assistant/skills/`, `api/app/assistant/threads.py`, `.env.example`

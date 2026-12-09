@@ -20,36 +20,64 @@ Le chat est une petite boucle écrite à la main plutôt qu'un agent prêt à l'
 <figure class="diagram">
 
 ```mermaid
-flowchart LR
+flowchart TD
   accTitle: Le graphe de l'assistant
-  accDescr: Prepare s'exécute en premier et décide où va le tour. Une étape de l'analyse guidée va vers guide, et un numéro seul qui désigne plusieurs objets va vers clarify ; le code répond dans les deux cas, sans appel au modèle. Sinon l'agent choisit un outil, le nœud tools l'exécute et revient à l'agent, au plus 4 tours, un appel invalide ayant une nouvelle tentative. Quand l'agent n'a aucun appel d'outil à faire, ou que le plafond est atteint, le nœud answer écrit la réponse structurée, que le code vérifie.
+  accDescr: Prepare s'exécute en premier. Une étape de l'analyse guidée va vers guide, un numéro seul qui désigne plusieurs objets va vers clarify ; le code répond dans les deux cas, sans appel au modèle. Sinon read_intent lit ce que veut la PO, par les règles du code ou un appel au modèle. Une simulation ou une question sur la documentation de René passe par l'appel du code dans le nœud tools, puis va droit à la réponse. Une modification, une question, ou une lecture qui ne tient pas va vers l'agent, qui choisit un outil par tour, au plus 4 tours, avant la réponse, que le code vérifie.
   prepare[prepare<br/>code]
   guide[guide<br/>code]
   clarify[clarify<br/>code]
+  intent[read_intent<br/>code, sinon un appel au modèle]
   agent[agent<br/>le modèle choisit un outil]
   tools[tools<br/>le code exécute l'outil]
   answer[answer<br/>modèle, vérifié par le code]
   prepare --> guide
   prepare --> clarify
-  prepare --> agent
+  prepare --> intent
+  intent -- simulation, doc de René --> tools
+  intent -- modification, question --> agent
   agent --> tools
-  tools --> agent
+  tools -- appel de l'agent --> agent
+  tools -- appel du code --> answer
   agent --> answer
-  class prepare,guide,clarify,tools step
+  class prepare,guide,clarify,intent,tools step
   class agent,answer ext
 ```
 
-<figcaption>Un outil par tour de boucle, au plus 4 tours ; `guide` et `clarify` répondent par le code seul.</figcaption>
+<figcaption>L'intention est lue d'abord ; une simulation et la doc de René passent par l'appel du code, tout le reste par la boucle de l'agent, au plus 4 tours.</figcaption>
 </figure>
 
 - **`prepare`** (code) fait tout ce qui précède le premier appel au modèle. Il ajoute le message de la PO et des notes de confiance (la page, la sélection, l'état de chaque story du fil, les propositions du fil), règle par le code un numéro seul comme « #382 », démarre la compétence qu'une commande nomme, résout ce que désignent les mots de la PO et récupère ces objets (3 au plus), et indique au modèle ce qui s'est passé depuis le dernier message de la PO.
 - **`guide`** (code) exécute une étape de l'analyse guidée sans appel au modèle.
 - **`clarify`** (code) demande quel objet un numéro seul désigne quand il en désigne plusieurs.
+- **`read_intent`** (code, sinon un appel au modèle) lit ce que veut la PO avant tout outil ; voir [Lire l'intention](#lire-lintention). Il envoie le tour vers l'appel du code dans `tools` (une simulation, une question sur la documentation de René) ou vers `agent`.
 - **`agent`** (modèle) choisit un outil par appel d'outil natif. Ses arguments sont validés par le code ; un appel invalide a une nouvelle tentative, avec l'erreur pour réponse. Un tour compte au plus 4 tours d'outils et un nombre borné d'appels au modèle dans les tours d'outils.
-- **`tools`** (code) exécute l'outil et enveloppe son résultat comme donnée délimitée dans `<donnees_outil>`. La même lecture faite deux fois dans un tour renvoie une courte note au lieu d'une seconde copie.
+- **`tools`** (code) exécute l'outil et enveloppe son résultat comme donnée délimitée dans `<donnees_outil>`. La même lecture faite deux fois dans un tour renvoie une courte note au lieu d'une seconde copie. Après l'appel de l'agent, il revient à `agent` ; après l'appel du code, il passe à `answer`, ou revient à `agent` quand l'outil a refusé l'appel.
 - **`answer`** (modèle) écrit une réponse structurée : le texte d'abord, pour qu'il s'affiche en premier, puis les références qu'il cite sous forme de clés.
 
 Les noms de nœuds font partie de chaque point de reprise stocké : ils ne changent donc pas.
+
+## Lire l'intention
+
+Avant tout outil, `read_intent` décide de ce que demande le message de la PO. Il y a quatre intentions, une liste fermée :
+
+| Intention | La PO | Chemin |
+|---|---|---|
+| `what_if` | suppose un changement du plan pour en voir l'effet : « que donnerait REQ-127 en Must ? » | Le code appelle `simulate_ranking` avec le changement lu, puis la réponse est écrite à partir de son résultat |
+| `docs` | demande comment marche René lui-même : son application, sa console, sa documentation | Le code appelle `search` sur cette documentation avec son message, puis la réponse |
+| `change` | demande un vrai changement : « passe REQ-127 en Must » | La boucle de l'agent, avec une note qui dit de le proposer (`propose_priority`, `propose_rename`) quand `ASSISTANT_WRITES` est activé, ou que René ne peut pas le proposer ici |
+| `question` | demande autre chose | La boucle de l'agent, avec tous les outils de lecture |
+
+**Le code lit d'abord.** Quand une seule des règles du code lit le message (une supposition, la documentation de René, un calcul demandé) et, pour une simulation, que le message dit un seul changement, une seule fois (une catégorie MoSCoW ou un Effort en points pour la seule demande qu'elle a nommée, ou un horizon en sprints), l'intention est lue sans appel au modèle.
+
+**Sinon, un appel au modèle.** Le modèle du tour, chez le même fournisseur, lit le message avec le prompt `read_intent.md` et répond dans un schéma fixe : l'intention, une confiance (`high`, `medium`, `low`) et, pour une simulation, les arguments de `simulate_ranking` lui-même, si bien que la lecture ne peut rien contenir que l'outil n'accepte pas. La réponse est validée, avec une nouvelle tentative qui renvoie l'erreur ; sur l'API Mistral, l'appel est pseudonymisé comme tous les autres.
+
+**Ce qu'il lit.** Seulement ce que la PO a écrit ou ce que le code a écrit : son message, son message précédent, sa page et sa sélection sous forme de clés, et les clés que le code a résolues à partir de ses mots et du sujet de la conversation. Jamais le résultat d'un outil, jamais un titre : un texte client ne peut pas changer le chemin.
+
+**Le code décide du chemin.** Une simulation passe par l'appel du code seulement quand la lecture tient : la confiance n'est pas `low`, un changement est lu, chaque demande qu'il change est une demande qu'elle a nommée, désignée, sélectionnée ou dont elle parle, et cette demande existe. La documentation de René passe par l'appel du code quand `search` est lié. Tout le reste va à la boucle de l'agent, la raison conservée ; la PO ne voit jamais d'erreur. Un numéro seul qui désigne plusieurs objets reçoit toujours d'abord la question de `clarify`, avant toute lecture.
+
+L'appel du code s'exécute dans le nœud `tools` comme tout appel : sa pastille est marquée comme faite par le code, son résultat est lu et cité de la même façon, et il ne prend aucun des tours de l'agent. La réponse est vérifiée comme à chaque tour : les chiffres d'une simulation sont ceux de la simulation. Quand l'outil refuse l'appel (un bug, une demande hors du plan, un changement qui ne change rien), le tour revient à la boucle de l'agent.
+
+La lecture est visible à trois endroits : un événement `intent` en direct, `stats.intent` sur le run du tour, et la ligne « Intent read first » de la trace d'une réponse dans l'atelier de la console. Le réglage `ASSISTANT_INTENT` active l'étape (par défaut) ou la désactive ; désactivée, avec le jeu nommé de treize outils (qui n'a pas `simulate_ranking`), et dans une compétence que la PO a démarrée, le tour va de `prepare` directement à `agent`, comme avant. `make eval-intent PROVIDER=local|mistral` mesure la lecture sur 40 messages étiquetés : l'intention par type, les arguments de la simulation, le chemin, la part des lectures qui retombent sur l'agent, et les secondes par lecture du modèle.
 
 ## Jeux d'outils
 
