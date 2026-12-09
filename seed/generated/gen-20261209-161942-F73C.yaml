@@ -1,0 +1,81 @@
+batch: gen-20261209-161942-F73C
+tag: F73C
+created_at: '2026-12-09T16:19:42.907979Z'
+settings:
+  count: 1
+  channels:
+    email: 1
+  kinds:
+    ux: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 751264124
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 5243
+  output_tokens: 221
+seconds: 2.6
+accounts: []
+items:
+- id: GEN-F73C-01
+  channel: email
+  account_id: ACC-21
+  account_name: Vélocité Coursiers
+  new_account: false
+  author:
+    name: Inès Barbier
+    email: ines.barbier@velocite-coursiers.test
+    role: Dispatcheuse
+    persona: lea
+    new: false
+  subject: Problème avec les étiquettes dans les tâches
+  body: |-
+    Bonjour,
+
+    Dans l’appli, quand on a plein de tâches avec des étiquettes, ça devient vite le bazar. On se retrouve avec des doublons parce que tout le monde en crée à sa sauce : « Urgent », « urgent », « URGENT », « à faire aujourd’hui »… Et après, impossible de filtrer proprement. On perd un temps fou à nettoyer ça à la main.
+
+    C’est super pénible au quotidien, surtout pendant les pics de livraison. Vous pourriez pas bloquer la création de doublons ou imposer une liste fixe par projet ?
+
+    Merci d’avance.
+    Inès Barbier
+    Dispatcheuse, Vélocité Coursiers
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '17:19:46'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-F73C-01
+    channel: email
+    account_id: ACC-21
+    segment: smb
+    author_email: ines.barbier@velocite-coursiers.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: ux
+    expected_outcome: new_feature
+    backlog_match: null
+    flags: []
+    sentiment: -0.6
+    urgency: 2
+    module: tasks
+    need: Éviter les doublons d'étiquettes dans les tâches pour faciliter le filtrage
+  warnings: []
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-09T16:20:27.198691Z'
+  loaded_at: '2026-12-09T16:20:27.452249Z'
+dropped: []

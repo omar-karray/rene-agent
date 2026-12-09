@@ -67,6 +67,25 @@ class PauseView(BaseModel):
     detail: str | None = None
 
 
+class Found(BaseModel):
+    """What René found over the session, counted by code: the feedback taken, their open needs, those that
+    join a saved request, the new requests he wrote."""
+
+    feedback: int = 0
+    needs: int = 0
+    joins: int = 0
+    creates: int = 0
+
+
+def found_in(seen: list[Seen]) -> Found:
+    return Found(
+        feedback=len(seen),
+        needs=sum(s.get("needs", 0) for s in seen),
+        joins=sum(s.get("joins", 0) for s in seen),
+        creates=sum(s.get("creates", 0) for s in seen),
+    )
+
+
 class GuidedView(BaseModel):
     status: Literal["idle", "waiting", "paused", "done"]
     unread: int  # feedback never read now: what a new session would queue
@@ -77,6 +96,7 @@ class GuidedView(BaseModel):
     steps: int = 0  # the current feedback's proposals, made and still to make
     notes: list[Note] = []  # what the PO is told of the current feedback besides its proposals
     seen: list[Seen] = []  # the last feedback taken, newest first
+    found: Found = Found()  # what René found over the session (`found.feedback`: every feedback taken)
     tally: dict[str, int] = {}  # the PO's decisions over the session, by outcome
     pause: PauseView | None = None
     run_id: int | None = None  # the last step's run (its call log, in the console)
@@ -127,6 +147,7 @@ def view_of(snapshot: StateSnapshot, unread: int, run_id: int | None = None) -> 
         steps=proposed + len(values.get("drafts", [])),
         notes=[] if current is None else current["notes"],
         seen=list(reversed(seen[-SEEN_SHOWN:])),
+        found=found_in(seen),
         tally=values.get("tally", {}),
         pause=pause,
         run_id=run_id,
@@ -197,9 +218,10 @@ async def decide(ctx: GuidedContext, decision: GuidedDecision) -> GuidedView:
     return await _exclusive(ctx, Command(resume=decision.model_dump(mode="json")))
 
 
-async def resume(ctx: GuidedContext) -> GuidedView:
-    """« Reprendre »: a paused session goes on where it stopped; any other is answered as it is."""
+async def resume(ctx: GuidedContext, next: int | None = None) -> GuidedView:
+    """« Reprendre »: a paused session goes on where it stopped, `next` (a feedback the PO named) taken after
+    the current one; any other session is answered as it is."""
     waiting = waiting_for(await _graph(ctx).aget_state(_config()))
     if waiting is None or waiting["kind"] != "paused":
         return await session_view(ctx)
-    return await _exclusive(ctx, Command(resume={"action": "resume"}))
+    return await _exclusive(ctx, Command(resume={"action": "resume", "next": next}))

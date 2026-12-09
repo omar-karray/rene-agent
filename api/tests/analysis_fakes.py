@@ -88,6 +88,7 @@ class MemoryReadingStore:
     rows: dict[int, FeedbackRow] = field(default_factory=dict)
     needs: list[StoredNeed] = field(default_factory=list)
     saves: list[int] = field(default_factory=list)  # readings written per `save_readings` call
+    frozen: set[int] = field(default_factory=set)  # feedback whose reading is the PO's: never returned
 
     @classmethod
     def of(cls, *texts: str | tuple[str, Channel, str]) -> "MemoryReadingStore":
@@ -105,7 +106,7 @@ class MemoryReadingStore:
         return [
             r.item
             for i, r in sorted(self.rows.items())
-            if (again or not r.read) and (not ids or i in set(ids))
+            if (again or not r.read) and (not ids or i in set(ids)) and i not in self.frozen
         ]
 
     async def unembedded(self) -> Texts:

@@ -113,6 +113,9 @@ class AssistantState(TypedDict, total=False):
     guided: dict[str, Any] | None  # this turn's step of the guided analysis (`guided.moves.Step`), code's
     # The proposal the thread's last guided step showed (TC.37), kept across turns: a typed « oui » answers it
     guided_shown: int | None
+    # A feedback the PO named while that card waited (`/analyser FB-412`): passed with her next answer, which
+    # takes it next; then cleared
+    guided_next: int | None
     next: Literal["tools", "agent", "answer"]
     # What the PO and René are talking about (`memory/focus.py`, ADR-061), kept across turns; read it with
     # `focus_of(state)`.

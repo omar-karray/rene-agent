@@ -1,0 +1,33 @@
+batch: gen-20261209-161927-DD28
+tag: DD28
+created_at: '2026-12-09T16:19:27.131446Z'
+settings:
+  count: 1
+  channels:
+    intake: 1
+  kinds:
+    bug: 1
+  new_company_share: 1.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 1901495864
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 3.2
+accounts: []
+items: []
+dropped:
+- id: GEN-DD28-01
+  channel: intake
+  kind: bug
+  reasons:
+  - 'invent_companies: mistral: invalid structured output after one retry: « Stratéva » existe déjà : invente un autre nom;
+    domaine « strateva.test » déjà pris'

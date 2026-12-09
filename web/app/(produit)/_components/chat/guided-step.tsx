@@ -1,12 +1,21 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Pause, Play, SkipForward } from "lucide-react";
 import { useT } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { DecisionAction } from "@/lib/changes";
-import { GUIDED_KEY, stepButtons, tallyItems, type GuidedButton, type GuidedStep as Step } from "@/lib/guided";
+import {
+  GUIDED_KEY,
+  stepButtons,
+  tallyItems,
+  type GuidedButton,
+  type GuidedStep as Step,
+  type GuidedStory,
+} from "@/lib/guided";
+import { formatKey } from "@/lib/keys";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { Num } from "../text";
 import { ProposalCard } from "./proposal-card";
@@ -47,7 +56,14 @@ export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided
     await onGuided({ action, proposal_id: proposalId, ...(action === "edit" ? { title } : {}) }, said);
   };
 
-  const told = refusalLine(step, c) ?? movedLine(step, c);
+  const reread = async () => {
+    if (!onGuided || proposalId === null) return;
+    await onGuided({ action: "reread", proposal_id: proposalId }, c.said.reread);
+  };
+
+  // René tells the step (what the answer did, what he read and found); older entries have no story: the moved line.
+  const story = step.story && !step.refused ? storyLines(step.story, view?.feedback_id ?? null, t) : null;
+  const told = refusalLine(step, c) ?? (story ? null : movedLine(step, c));
   return (
     <div className="flex flex-col gap-2 text-sm">
       {told && (
@@ -55,9 +71,23 @@ export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided
           {told}
         </p>
       )}
+      {story && story.length > 0 && (
+        <div className="flex flex-col gap-1">
+          {story.map((line, i) => (
+            <p key={i}>
+              <Keyed line={line} />
+            </p>
+          ))}
+        </div>
+      )}
       {view && <Where view={view} />}
       {view && proposalId !== null && (view.status === "waiting" || view.status === "paused") && (
-        <ProposalCard proposalId={proposalId} onDecide={onGuided ? decide : undefined} decidable={buttons.decide} />
+        <ProposalCard
+          proposalId={proposalId}
+          onDecide={onGuided ? decide : undefined}
+          onReread={onGuided ? reread : undefined}
+          decidable={buttons.decide}
+        />
       )}
       {buttons.aside.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -117,6 +147,55 @@ function Where({ view }: { view: NonNullable<Step["view"]> }) {
       {view.pause && <p className="text-xs">{g.paused[view.pause.reason]}</p>}
     </div>
   );
+}
+
+const STORY_KEY = /\b(FB|REQ)-(\d{1,9})\b/g;
+
+/** A story line with its feedback and request keys as chips, as in René's answers: each opens in the side panel. */
+function Keyed({ line }: { line: string }) {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of line.matchAll(STORY_KEY)) {
+    const at = match.index ?? 0;
+    if (at > last) parts.push(line.slice(last, at));
+    const type = match[1] === "FB" ? "feedback" : "request";
+    parts.push(<RefChip key={at} value={{ type, id: Number(match[2]) }} className="mx-0.5 align-baseline" />);
+    last = at + match[0].length;
+  }
+  parts.push(line.slice(last));
+  return <>{parts}</>;
+}
+
+/**
+ * René's story of a step, in the UI's words from code's data (`guided.lines.story`): what the answer did, a feedback
+ * named behind the card, each feedback read and what he found, another proposal of the same feedback, the totals.
+ */
+function storyLines(story: GuidedStory, current: number | null, t: Dictionary): string[] {
+  const s = t.flux.guided.story;
+  const fb = (id: number) => formatKey("feedback", id);
+  const lines: string[] = [];
+  const a = story.answered;
+  if (a) {
+    const applied = a.outcome === "applied" || a.outcome === "edited";
+    const moved = t.chat.guided.moved;
+    if (applied && a.operation === "place" && a.need && a.request) lines.push(s.placed(a.need, a.request));
+    else if (applied && a.operation === "create" && a.title) lines.push(s.created(a.title, a.outcome === "edited"));
+    else if (a.outcome === "reread") lines.push(s.reread);
+    else if (a.outcome === "rejected") lines.push(moved.reject);
+    else if (a.outcome === "skipped") lines.push(moved.skip);
+    else if (a.outcome === "stale") lines.push(t.changes.proposal.staleChange);
+    else lines.push(a.outcome === "edited" ? moved.edit : moved.apply);
+  }
+  if (story.queued !== null && current !== null) lines.push(s.queued(fb(current), fb(story.queued)));
+  story.took.forEach((took, i) => {
+    const following = i > 0 || (a !== null && !took.again);
+    const head = `${following ? `${s.following} ` : ""}${s.took(fb(took.feedback_id), took.again)} : `;
+    if (took.needs === 0 || took.proposals === 0) lines.push(head + s.nothing);
+    else lines.push(head + s.found(took.needs) + (took.proposals > 1 ? ` ${s.first}` : ""));
+  });
+  if (story.another) lines.push(s.another);
+  if (story.found && story.found.feedback > 0) lines.push(s.total(story.found));
+  return lines;
 }
 
 /** Why code refused the step; a title's own problem after it. */

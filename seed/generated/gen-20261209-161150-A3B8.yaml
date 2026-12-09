@@ -1,0 +1,81 @@
+batch: gen-20261209-161150-A3B8
+tag: A3B8
+created_at: '2026-12-09T16:11:50.635103Z'
+settings:
+  count: 1
+  channels:
+    email: 1
+  kinds:
+    question: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 1716825881
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 4552
+  output_tokens: 167
+seconds: 1.7
+accounts: []
+items:
+- id: GEN-A3B8-01
+  channel: email
+  account_id: ACC-31
+  account_name: Classyne
+  new_account: false
+  author:
+    name: Paul Moisan
+    email: paul.moisan@classyne.test
+    role: Product manager
+    persona: adrien
+    new: false
+  subject: Question sur le suivi des sprints
+  body: |-
+    Bonjour Camille,
+
+    Dans notre équipe, on utilise les sprints de 2 semaines pour organiser le travail. Actuellement, on suit l’avancement via la vélocité et le tableau Kanban, mais on aimerait avoir une vue plus visuelle du reste à faire au fil des jours. Est-ce qu’il existe un moyen d’obtenir un graphique burndown pour nos sprints ?
+
+    Merci d’avance pour votre retour.
+
+    Paul Moisan
+    Product manager, Classyne
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '17:11:53'
+  words:
+  - 60
+  - 140
+  labels:
+    id: GEN-A3B8-01
+    channel: email
+    account_id: ACC-31
+    segment: mid
+    author_email: paul.moisan@classyne.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: question
+    expected_outcome: noise
+    backlog_match: BL-17
+    flags: []
+    sentiment: 0.1
+    urgency: 2
+    module: sprints
+    need: Avoir un graphique burndown pour suivre l'avancement des sprints
+  warnings:
+  - 'contains digits other than a version number or +1: check it is a canon figure'
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-09T16:11:53.850624Z'
+  loaded_at: '2026-12-09T16:11:53.946527Z'
+dropped: []

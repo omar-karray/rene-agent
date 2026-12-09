@@ -1,0 +1,93 @@
+batch: gen-20261209-153724-8447
+tag: '8447'
+created_at: '2026-12-09T15:37:24.791310Z'
+settings:
+  count: 1
+  channels:
+    comment: 1
+  kinds:
+    bug: 1
+  new_company_share: 1.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 1427104269
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_companies: '3'
+  seedgen_draft: '5'
+usage:
+  calls: 2
+  input_tokens: 6006
+  output_tokens: 196
+seconds: 3.5
+accounts:
+- id: ACC-71
+  ref: NEW-1
+  name: Éclatant Projets
+  domain: eclatant-projets.test
+  industry: Conseil en organisation et gestion de projet
+  city: Lyon
+  plan: team
+  seats: 12
+  segment: smb
+  mrr: 108
+  contract_mrr_eur: null
+  contacts:
+  - name: Clara Morel
+    role: Cheffe de projet
+    email: clara.morel@eclatant-projets.test
+  - name: Thomas Lambert
+    role: Responsable des opérations
+    email: thomas.lambert@eclatant-projets.test
+items:
+- id: GEN-8447-01
+  channel: comment
+  account_id: ACC-71
+  account_name: Éclatant Projets
+  new_account: true
+  author:
+    name: Clara Morel
+    email: clara.morel@eclatant-projets.test
+    role: Cheffe de projet
+    persona: null
+    new: true
+  subject: null
+  body: 'Sur « Accélérer le tableau Kanban au-delà de 500 cartes » : depuis hier, notre tableau de 600 cartes met 10 secondes
+    à charger, c’est ingérable en réunion.'
+  comment_on: BL-14
+  comment_on_title: Accélérer le tableau Kanban au-delà de 500 cartes
+  days_ago: 0
+  time: '16:37:28'
+  words:
+  - 20
+  - 60
+  labels:
+    id: GEN-8447-01
+    channel: comment
+    account_id: ACC-71
+    segment: smb
+    author_email: clara.morel@eclatant-projets.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: bug
+    expected_outcome: bug_triage
+    backlog_match: BL-14
+    flags: []
+    sentiment: -0.8
+    urgency: 2
+    module: kanban
+    need: Accélérer le chargement des tableaux Kanban dépassant 500 cartes
+  warnings:
+  - 'contains digits other than a version number or +1: check it is a canon figure'
+  redrafted: false
+  review:
+    status: accepted
+    edited: false
+    at: '2026-12-09T15:37:30.295492Z'
+  loaded_at: '2026-12-09T15:37:30.604367Z'
+dropped: []

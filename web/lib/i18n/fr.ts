@@ -1316,9 +1316,10 @@ export const fr = {
     guided: {
       /** What the PO's message shows when she presses a button (code reads the button, not these words). */
       said: {
-        apply: "Appliquer",
+        apply: "Valider",
         edit: (title: string) => `Modifier : « ${title} »`,
         reject: "Ignorer",
+        reread: "Réanalyser",
         skip: "Passer",
         stop: "Arrêter",
         resume: "Reprendre",
@@ -1768,6 +1769,9 @@ export const fr = {
       after: "Après",
       waiting: "Rien ne change sans votre décision.",
       apply: "Appliquer",
+      validate: "Valider",
+      reread: "Réanalyser",
+      rereading: "Relecture…",
       applying: "Application…",
       edit: "Modifier",
       editLabel: "Titre à appliquer",
@@ -2005,6 +2009,30 @@ export const fr = {
     },
     guided: {
       working: `${BRAND.name} lit le retour et prépare sa proposition…`,
+      reading: (key: string) => `${BRAND.name} lit ${key}…`,
+      readingHint: `${BRAND.name} lit ce retour dans le chat : sa lecture s'affiche ici dès qu'elle est prête.`,
+      story: {
+        placed: (need: string, request: string) => `C'est fait : le besoin « ${need} » rejoint ${request}.`,
+        created: (title: string, edited: boolean) =>
+          `C'est fait : la demande « ${title} » est créée${edited ? " avec votre titre" : ""}.`,
+        reread: "Proposition écartée : je relis ce retour.",
+        queued: (waiting: string, named: string) =>
+          `Une proposition sur ${waiting} attend encore votre décision : ${named} sera analysé juste après.`,
+        following: "Retour suivant.",
+        took: (key: string, again: boolean) => `${again ? "J'ai relu" : "J'ai analysé"} ${key}`,
+        nothing: "rien à vous proposer.",
+        found: (needs: number) => `j'y trouve ${plural(needs, "besoin", "besoins")}.`,
+        first: "Je commence par le premier.",
+        another: "Ce retour porte une autre proposition :",
+        total: (f: { feedback: number; needs: number; joins: number; creates: number }) => {
+          const parts = [
+            f.joins ? `${f.joins} ${f.joins > 1 ? "rejoignent" : "rejoint"} des demandes existantes` : "",
+            f.creates ? plural(f.creates, "nouvelle demande", "nouvelles demandes") : "",
+          ].filter(Boolean);
+          const detail = parts.length ? ` (${parts.join(", ")})` : "";
+          return `J'ai analysé ${plural(f.feedback, "retour", "retours")} et trouvé ${plural(f.needs, "besoin", "besoins")}${detail}.`;
+        },
+      },
       progress: (taken: number, total: number) => `Retour ${taken} sur ${total}`,
       step: (step: number, steps: number) => `Proposition ${step} sur ${steps}`,
       paused: {
@@ -2019,10 +2047,12 @@ export const fr = {
         rejected: (n: number) => plural(n, "ignorée", "ignorées"),
         skipped: (n: number) => plural(n, "passée", "passées"),
         stale: (n: number) => plural(n, "périmée", "périmées"),
+        reread: (n: number) => plural(n, "réanalysée", "réanalysées"),
       } satisfies Record<GuidedOutcome, (n: number) => string>,
       tallyLabel: "Vos décisions",
       notes: {
         read_failed: "Lecture invalide deux fois : ce retour reste non lu.",
+        kept: "Ce retour porte un besoin que vous avez déjà validé : sa lecture est la vôtre, il n'est pas relu. Ses besoins encore ouverts sont reproposés.",
         nothing_to_place: "Rien à ranger : ce retour n'exprime aucune demande.",
         flagged: `Retour signalé (consigne suspecte) : ${BRAND.name} ne rédige rien à partir de ses mots.`,
         flagged_only: "Ses besoins ne rejoignent aucune demande existante : ils restent ouverts.",

@@ -8,6 +8,7 @@ the routes do (`routes.busy_now`).
 """
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Protocol
 
 from app.analysis.guided import session
@@ -30,7 +31,13 @@ class GuidedSession(Protocol):
 
     async def decide(self, decision: GuidedDecision) -> GuidedView: ...
 
-    async def resume(self) -> GuidedView: ...
+    async def resume(self, next: int | None = None) -> GuidedView:
+        """A stopped session goes on, `next` (a feedback the PO named) taken after the current one."""
+        ...
+
+    def listen(self, on_reading: Callable[[int], Awaitable[None]]) -> None:
+        """Who is told the feedback each step is about to read (the chat's live status)."""
+        ...
 
     async def proposal(self, proposal_id: int) -> ProposalView | None:
         """A proposal as its card shows it; None when there is no such proposal."""
@@ -49,11 +56,15 @@ class SessionPort:
         self._open = open
         self._busy = busy
         self._ctx: GuidedContext | None = None
+        self._on_reading: Callable[[int], Awaitable[None]] | None = None
+
+    def listen(self, on_reading: Callable[[int], Awaitable[None]]) -> None:
+        self._on_reading = on_reading
 
     async def _context(self) -> GuidedContext:
         if self._ctx is None:
             self._ctx = await self._open()
-        return self._ctx
+        return self._ctx if self._on_reading is None else replace(self._ctx, on_reading=self._on_reading)
 
     async def _free(self) -> GuidedContext:
         if (why := self._busy()) is not None:
@@ -69,8 +80,8 @@ class SessionPort:
     async def decide(self, decision: GuidedDecision) -> GuidedView:
         return await session.decide(await self._free(), decision)
 
-    async def resume(self) -> GuidedView:
-        return await session.resume(await self._free())
+    async def resume(self, next: int | None = None) -> GuidedView:
+        return await session.resume(await self._free(), next)
 
     async def proposal(self, proposal_id: int) -> ProposalView | None:
         return await (await self._context()).changes.proposal(proposal_id)

@@ -1,0 +1,72 @@
+batch: gen-20261209-162449-0AA7
+tag: 0AA7
+created_at: '2026-12-09T16:24:49.482587Z'
+settings:
+  count: 1
+  channels:
+    comment: 1
+  kinds:
+    question: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 877911221
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 4588
+  output_tokens: 62
+seconds: 1.5
+accounts: []
+items:
+- id: GEN-0AA7-01
+  channel: comment
+  account_id: ACC-39
+  account_name: Sillonaire
+  new_account: false
+  author:
+    name: Quentin Ferrand
+    email: quentin.ferrand@sillonaire.test
+    role: Responsable des opérations terrain
+    persona: lea
+    new: false
+  subject: null
+  body: C'est possible d'exporter plus qu'un écran en PNG ?
+  comment_on: BL-02
+  comment_on_title: Exporter la vue Gantt en image PNG
+  days_ago: 0
+  time: '17:24:51'
+  words:
+  - 5
+  - 25
+  labels:
+    id: GEN-0AA7-01
+    channel: comment
+    account_id: ACC-39
+    segment: smb
+    author_email: quentin.ferrand@sillonaire.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: question
+    expected_outcome: noise
+    backlog_match: BL-02
+    flags: []
+    sentiment: 0.2
+    urgency: 2
+    module: gantt
+    need: Exporter la vue Gantt complète en une seule image
+  warnings: []
+  redrafted: false
+  review:
+    status: rejected
+    edited: false
+    at: '2026-12-09T16:24:51.827362Z'
+  loaded_at: null
+dropped: []

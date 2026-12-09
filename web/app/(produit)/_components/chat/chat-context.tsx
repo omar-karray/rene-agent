@@ -15,6 +15,7 @@ import {
   type SetStateAction,
 } from "react";
 import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useAssistant,
   type Assistant,
@@ -24,6 +25,7 @@ import {
   type Selection,
 } from "@/lib/assistant";
 import type { RunNotice } from "@/lib/activity";
+import { GUIDED_KEY, GUIDED_READING_KEY, GUIDED_TOOL } from "@/lib/guided";
 import { useHistorySync } from "./chat-history";
 import { useRunNotices } from "./run-notices";
 import {
@@ -226,14 +228,26 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }
 
   const syncHistory = useHistorySync();
+  const queryClient = useQueryClient();
   const onEvent = useCallback(
     (event: AssistantEvent) => {
       syncHistory(event); // the title and the list follow the thread
+      // A guided step reads a feedback: its panel waits on it (`GUIDED_READING_KEY`), then shows what René read and
+      // where its needs went once the step answers.
+      if (event.type === "status" && event.tool === GUIDED_TOOL && event.feedback_id) {
+        queryClient.setQueryData(GUIDED_READING_KEY, event.feedback_id);
+      }
+      if (event.type === "answer" && event.guided) {
+        queryClient.setQueryData(GUIDED_READING_KEY, null);
+        for (const queryKey of [["feedback"], ["feed"], ["request"], GUIDED_KEY]) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      }
       if (event.type !== "answer") return;
       setAnnouncement(spoken(event.text));
       if (readPrefs().mode !== "open") setUnread(true);
     },
-    [syncHistory],
+    [syncHistory, queryClient],
   );
   const assistant = useAssistant(THREAD_KEY, onEvent, "product");
   // A run's end, pushed while a conversation is open: the pill shows the unread dot when the window is reduced.

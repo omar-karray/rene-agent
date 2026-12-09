@@ -1,0 +1,83 @@
+batch: gen-20261209-162411-4118
+tag: '4118'
+created_at: '2026-12-09T16:24:11.239183Z'
+settings:
+  count: 1
+  channels:
+    email: 1
+  kinds:
+    question: 1
+  new_company_share: 0.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 521223601
+  instruction: null
+provider: mistral
+model: mistral-medium-2604
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 1
+  input_tokens: 4496
+  output_tokens: 296
+seconds: 2.7
+accounts: []
+items:
+- id: GEN-4118-01
+  channel: email
+  account_id: ACC-13
+  account_name: Atelier Sarrasin
+  new_account: false
+  author:
+    name: Élodie Charpentier
+    email: elodie.charpentier@atelier-sarrasin.test
+    role: Cheffe de projet
+    persona: null
+    new: true
+  subject: Question sur le suivi des sprints
+  body: |-
+    Bonjour l'équipe Cadenza,
+
+    Nous utilisons depuis quelques semaines le module Sprints et backlog pour organiser notre travail en mode agile. Tout fonctionne plutôt bien, mais nous aurions une question concernant le suivi de l'avancement d'un sprint. Actuellement, nous nous basons sur la vélocité et le tableau Kanban pour évaluer où nous en sommes, mais cela ne nous donne pas une vision précise du reste à faire au fil des jours.
+
+    Est-ce qu’il existe une fonctionnalité dans Cadenza qui permettrait de visualiser une courbe de burndown pour un sprint ? Cela nous aiderait énormément à anticiper les éventuels retards et à ajuster notre charge de travail en conséquence. Si ce n’est pas encore disponible, est-ce que c’est quelque chose qui est envisagé pour une prochaine mise à jour ?
+
+    Merci d’avance pour votre retour, et bonne journée.
+
+    Cordialement,
+    Élodie Charpentier
+    Cheffe de projet, Atelier Sarrasin
+  comment_on: null
+  comment_on_title: null
+  days_ago: 0
+  time: '17:24:14'
+  words:
+  - 140
+  - 260
+  labels:
+    id: GEN-4118-01
+    channel: email
+    account_id: ACC-13
+    segment: smb
+    author_email: elodie.charpentier@atelier-sarrasin.test
+    internal_author: false
+    days_ago: 0
+    theme: null
+    signal: null
+    kind: question
+    expected_outcome: noise
+    backlog_match: BL-17
+    flags: []
+    sentiment: 0.2
+    urgency: 1
+    module: sprints
+    need: Visualiser une courbe de burndown pour suivre l'avancement d'un sprint
+  warnings: []
+  redrafted: false
+  review:
+    status: rejected
+    edited: false
+    at: '2026-12-09T16:24:14.387516Z'
+  loaded_at: null
+dropped: []

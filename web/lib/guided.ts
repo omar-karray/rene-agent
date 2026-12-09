@@ -12,11 +12,11 @@ export type GuidedStatus = "idle" | "waiting" | "paused" | "done";
 /** `po`: « Arrêter »; `provider`: the model server stopped answering; `quiet`: a breath between feedback. */
 export type PauseReason = "po" | "provider" | "quiet";
 /** What became of one proposal (`queue.Outcome`). */
-export type GuidedOutcome = "applied" | "edited" | "rejected" | "stale" | "skipped";
+export type GuidedOutcome = "applied" | "edited" | "rejected" | "stale" | "skipped" | "reread";
 /** What the PO is told of a feedback besides its proposals (`queue.Note`). */
-export type GuidedNote = "read_failed" | "nothing_to_place" | "flagged" | "flagged_only" | "recovered";
-/** The PO's answers: on the card (apply, edit, reject), or beside it (skip, stop). */
-export type GuidedAction = "apply" | "edit" | "reject" | "skip" | "stop";
+export type GuidedNote = "read_failed" | "kept" | "nothing_to_place" | "flagged" | "flagged_only" | "recovered";
+/** The PO's answers: on the card (apply, edit, reject, reread), or beside it (skip, stop). */
+export type GuidedAction = "apply" | "edit" | "reject" | "skip" | "reread" | "stop";
 
 export type GuidedProgress = { total: number; taken: number; left: number };
 /** A feedback the session took: how many proposals it made, and what else the PO was told. */
@@ -42,7 +42,7 @@ export type GuidedView = {
   run_id: number | null;
 };
 
-export const OUTCOMES: readonly GuidedOutcome[] = ["applied", "edited", "rejected", "skipped", "stale"];
+export const OUTCOMES: readonly GuidedOutcome[] = ["applied", "edited", "rejected", "skipped", "stale", "reread"];
 
 /** The tally as the panel lists it: the outcomes that happened, in a fixed order. */
 export function tallyItems(tally: GuidedView["tally"]): { outcome: GuidedOutcome; n: number }[] {
@@ -83,14 +83,42 @@ export type GuidedRefusal = "not_on_screen" | "nothing_waiting" | "not_paused" |
 /** A button of a guided entry, sent with the PO's message (`Message.guided`): code runs that step, not the model. */
 export type GuidedButton = { action: GuidedAction | "resume"; proposal_id?: number; title?: string };
 
-/** A guided entry's data (`answer.guided`): the move, a refusal and its detail, and the session after the step. */
+/** What the session found, counted by code: feedback taken, their open needs, those joining a request, new requests. */
+export type GuidedFound = { feedback: number; needs: number; joins: number; creates: number };
+/** A feedback the step read, and what René found in it (`again`: read again after « Réanalyser »). */
+export type GuidedTook = { feedback_id: number; needs: number; proposals: number; joins: number; creates: number; again: boolean };
+/** What the PO's answer did, with the proposal's own words (the need and the request it joined, or the new title). */
+export type GuidedAnswered = {
+  outcome: GuidedOutcome;
+  operation: string | null;
+  need: string | null;
+  request: string | null;
+  title: string | null;
+};
+/** The step as René tells it (`guided.lines.story`): code's counts, the chat's words. */
+export type GuidedStory = {
+  answered: GuidedAnswered | null;
+  /** A feedback the PO named while a card waited: analysed right after it. */
+  queued: number | null;
+  took: GuidedTook[];
+  /** The card on screen is a further proposal of a feedback already told about. */
+  another: boolean;
+  found: GuidedFound | null;
+};
+
+/** A guided entry's data (`answer.guided`): the move, a refusal and its detail, the story, the session after it. */
 export type GuidedStep = {
   move: GuidedMove;
   refused: GuidedRefusal | null;
   /** `title`: the title's problem (`empty`, `too_long`, `unchanged`, `not_editable`); `busy`: the API's reason. */
   detail: string | null;
+  /** Absent from entries written before René told his steps. */
+  story?: GuidedStory;
   view: Omit<GuidedView, "seen"> | null;
 };
+
+/** The feedback René reads right now in a guided step (the chat's live status), for the feedback panel to wait on it. */
+export const GUIDED_READING_KEY = ["analysis-guided", "reading"] as const;
 
 /** The answers an entry offers: on its card, and beside it. */
 export type StepButtons = { decide: boolean; aside: ("skip" | "stop" | "resume")[] };

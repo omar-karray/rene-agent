@@ -1131,9 +1131,10 @@ export const en = {
     },
     guided: {
       said: {
-        apply: "Apply",
+        apply: "Validate",
         edit: (title: string) => `Edit: « ${title} »`,
         reject: "Ignore",
+        reread: "Reanalyse",
         skip: "Skip",
         stop: "Stop",
         resume: "Resume",
@@ -1536,6 +1537,9 @@ export const en = {
       after: "After",
       waiting: "Nothing changes without your decision.",
       apply: "Apply",
+      validate: "Validate",
+      reread: "Reanalyse",
+      rereading: "Reading again…",
       applying: "Applying…",
       edit: "Edit",
       editLabel: "Title to apply",
@@ -1759,6 +1763,30 @@ export const en = {
     },
     guided: {
       working: `${BRAND.name} is reading the feedback and preparing its proposal…`,
+      reading: (key: string) => `${BRAND.name} is reading ${key}…`,
+      readingHint: `${BRAND.name} is reading this feedback in the chat: the reading shows here as soon as it is ready.`,
+      story: {
+        placed: (need: string, request: string) => `Done: the need « ${need} » joins ${request}.`,
+        created: (title: string, edited: boolean) =>
+          `Done: the request « ${title} » is created${edited ? " with your title" : ""}.`,
+        reread: "Proposal set aside: I am reading this feedback again.",
+        queued: (waiting: string, named: string) =>
+          `A proposal on ${waiting} still waits for your decision: ${named} comes right after.`,
+        following: "Next feedback.",
+        took: (key: string, again: boolean) => `${again ? "I read again" : "I analysed"} ${key}`,
+        nothing: "nothing to propose.",
+        found: (needs: number) => `I find ${needs} ${needs === 1 ? "need" : "needs"} in it.`,
+        first: "Let's start with the first.",
+        another: "This feedback has another proposal:",
+        total: (f: { feedback: number; needs: number; joins: number; creates: number }) => {
+          const parts = [
+            f.joins ? `${f.joins} ${f.joins > 1 ? "join" : "joins"} existing requests` : "",
+            f.creates ? `${f.creates} new ${f.creates > 1 ? "requests" : "request"}` : "",
+          ].filter(Boolean);
+          const detail = parts.length ? ` (${parts.join(", ")})` : "";
+          return `I analysed ${f.feedback} feedback and found ${f.needs} ${f.needs === 1 ? "need" : "needs"}${detail}.`;
+        },
+      },
       progress: (taken: number, total: number) => `Feedback ${taken} of ${total}`,
       step: (step: number, steps: number) => `Proposal ${step} of ${steps}`,
       paused: {
@@ -1773,10 +1801,12 @@ export const en = {
         rejected: (n: number) => `${n} ignored`,
         skipped: (n: number) => `${n} skipped`,
         stale: (n: number) => `${n} stale`,
+        reread: (n: number) => `${n} reanalysed`,
       },
       tallyLabel: "Your decisions",
       notes: {
         read_failed: "Reading invalid twice: this feedback stays unread.",
+        kept: "This feedback holds a need you already validated: its reading is yours, it is not read again. Its open needs are proposed again.",
         nothing_to_place: "Nothing to place: this feedback asks for nothing.",
         flagged: `Flagged feedback (suspicious instruction): ${BRAND.name} writes nothing from its words.`,
         flagged_only: "Its needs join no existing request: they stay open.",

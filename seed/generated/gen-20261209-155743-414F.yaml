@@ -1,0 +1,33 @@
+batch: gen-20261209-155743-414F
+tag: 414F
+created_at: '2026-12-09T15:57:43.349191Z'
+settings:
+  count: 1
+  channels:
+    email: 1
+  kinds:
+    feature_request: 1
+  new_company_share: 1.0
+  modules: []
+  injections: 0
+  window_days: 1
+  seed: 832426452
+  instruction: null
+provider: mistral
+model: mistral-small-2603
+prompts:
+  seedgen_draft: '5'
+usage:
+  calls: 0
+  input_tokens: 0
+  output_tokens: 0
+seconds: 18.2
+accounts: []
+items: []
+dropped:
+- id: GEN-414F-01
+  channel: email
+  kind: feature_request
+  reasons:
+  - 'invent_companies: mistral: invalid structured output after one retry: références attendues [''NEW-1''], reçues [''NEW-1'',
+    ''NEW-2'', ''NEW-3'', ''NEW-4'', ''NEW-5'', ''NEW-6'']'
