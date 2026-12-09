@@ -308,9 +308,8 @@ MAX_FOLLOW_UPS = 10
 MAX_SUBJECTS = 8
 SUBJECT_TYPES = ("request", "theme", "feedback", "story", "account", "backlog")
 DEEP = 8  # how far code looks down a ranking, a theme list, an activity list
-# The docs site's pages that tell René's method today (the method-docs angle); never `legacy/`, the version 1
-# pages René leaves out of its searches (`retrieval.knowledge_search.RENE_LEAVES_OUT`).
-METHOD_PAGES = ("app/method", "app/prioritization", "app/stories", "core/graphs")
+# The docs site's pages that tell René's method (the method-docs angle): the whole Method section.
+METHOD_PAGES = ("method/",)
 DAYS = (7, 14, 30)  # the periods a count question names
 WORD = re.compile(r"[^\W\d_]{6,}")  # a word of a backlog title a search question may name
 STOP = frozenset({"depuis", "lorsque", "plusieurs", "certains", "pouvoir", "permettre", "toutes"})
@@ -1152,7 +1151,7 @@ ANGLES: tuple[Angle, ...] = (
         "method",
         "comment René s'y prend sur ce point de méthode",
         "cite",
-        # The pages that tell René's method today: never `legacy/`, which René leaves out of its searches.
+        # The pages of the Method section.
         _sections("docs", METHOD_PAGES, "de la documentation de René"),
         tools=("get_method", "search_docs"),
         cite=("sec",),

@@ -1,65 +1,143 @@
 ---
-title: "Atelier de l'assistant"
-description: "Comment lancer un jeu de questions sur René, lire les scores et comparer des modèles."
+title: Atelier de l'assistant
+description: Comment lancer un jeu de questions sur René avec un ou deux modèles, lire les scores du code et les verdicts de la PO, comparer des modèles et des sessions, et lire les résultats, les garde-fous, l'historique et les traces.
 sidebar:
   order: 160
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+L'atelier de l'assistant (`/console/questions`) pose un jeu de questions à René sur un ou deux modèles côte à côte et note chaque réponse. Un jeu de questions est un fichier de questions avec ce qu'une bonne réponse doit énoncer et citer (voir [Jeux de questions](/fr/console/question-sets/)). Une session est une exécution d'un jeu dans l'atelier : elle garde chaque réponse, les notes et les verdicts de la PO. René A et René B sont les deux chats d'une session : chacun a son modèle et son jeu d'outils, et l'un des deux peut rester vide avec "No model".
+
+<!-- screen: console-workbench.png -->
+
+Le titre de la page est "Assistant workbench", avec l'étiquette "dev tool · benches René". Son texte indique "Sets of questions to ask René, generated from the live data or imported from a set file, with what a right answer calls and states, asked on one or two models side by side, every answer scored by code and judged by you." La page a deux onglets, "Workbench" et "Results". Sur l'onglet "Workbench", la carte des jeux de questions (voir [Jeux de questions](/fr/console/question-sets/)) est placée en haut et choisit le jeu en cours.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: D'un jeu de questions à une comparaison
+  accDescr: La PO choisit un jeu de questions et un modèle pour chaque chat, lance les questions, le code note chaque réponse, la PO juge, puis deux sessions sont comparées.
+  set[Jeu de questions]
+  models[Modèles de René A et René B]
+  launch[Tout lancer]
+  answers[René répond à chaque question<br/>dans une session]
+  score[Le code note chaque réponse]
+  verdict[La PO juge chaque réponse]
+  compare[Comparer deux sessions]
+  set --> launch
+  models --> launch
+  launch --> answers --> score --> verdict --> compare
+  class set src
+  class models ext
+  class launch,verdict po
+  class answers,score,compare step
+```
+
+<figcaption>Le code note les faits sans appel de modèle ; le verdict de la PO reste distinct, à côté.</figcaption>
+</figure>
 
 ## Lancer un jeu
 
-<!-- to write: the action -->
+L'atelier s'ouvre sur le jeu en cours. Tant que le jeu n'a aucune session, la page affiche "No session on this set yet. « New session » starts one: choose René A's model (and B's, or « No model »), then launch." Un jeu qui vient d'être écrit, importé ou tiré d'une conversation ouvre une session de lui-même.
+
+La barre de session contient ces contrôles.
+
+| Contrôle | Ce qu'il fait |
+|---|---|
+| sélecteur "Session" | Choisit une session. Chaque option indique `#<id> · <nom> · <n> answers`. "no session yet" quand il est vide. Un bouton de copie "Copy session id" copie le numéro. |
+| "New session" | Démarre une session sur le jeu, nommée d'après les modèles choisis. Writes: une ligne de session (`POST /console/bench/sessions`). |
+| "Delete this session" (icône corbeille) | Demande confirmation ("Delete this session, its notes and its answers? The runs and their model calls stay."), puis supprime la session, ses notes et ses réponses. Désactivé pendant que des questions tournent ("Stop the session first"). Writes: supprime la session (`DELETE /console/bench/sessions/{id}`). |
+| case "follow" | Affichée quand l'interrupteur de conversation est éteint. Les chats suivent la question en cours. |
+| "Launch options" (icône curseurs) | Ouvre une fenêtre avec "First questions only" (un nombre ; "all" quand vide), "Passes (a new session each)" (1 à 10) et, quand le jeu a des questions qui écrivent, une case "Ask the N questions that write (proposals, drafts)". Plusieurs passes démarrent de nouvelles sessions étiquetées "pass n/N" ; une seule passe pose les questions dans la session en cours. |
+| "Launch all" | Pose chaque question du jeu (ou les N premières) à chaque chat qui a un modèle. Ajoute "· N" pour une limite et "×N" pour des passes. Désactivé tant qu'il n'y a pas de session et qu'aucun chat n'a de modèle. Writes: met les questions en file, et chacune fait tourner René pour de vrai : elle appelle le fournisseur de modèle choisi et écrit des lignes de run, d'appel et de réponse (`POST /console/bench/sessions/{id}/ask-all`, ou `POST /console/bench/launch` pour plusieurs passes). |
+| "Stop" | Arrête les questions en file et en cours de la session (`POST /console/bench/sessions/{id}/stop`). Désactivé quand rien ne tourne. |
+| "Export" | Un menu avec "Markdown (to read)" et "JSON (complete, with the model calls)". Télécharge le rapport de session (`GET /console/bench/sessions/{id}/export?format=md|json`). |
+| "Score session" | Active ou désactive la note du code (sections suivantes). |
+| "Compare" | Active ou désactive la comparaison de deux sessions. Désactivé avec moins de deux sessions du jeu ("Two sessions of this set are needed"). |
+| "History" | Active ou désactive l'historique des sessions. |
+
+Un compteur à droite de la barre indique "`<n>` running · `<n>` queued" pendant que des questions tournent, et sinon "René A `<faites>`/`<total>`" pour chaque chat qui a un modèle. Une question ignorée affiche "Skipped, they write: `<ids>`. Opt in from « Launch options » (needs ASSISTANT_WRITES on)." Les questions qui écrivent modifient les données de René (une proposition, un brouillon de story) : elles ne tournent qu'avec l'option cochée et `ASSISTANT_WRITES` activé ; sinon l'API répond 409 "ASSISTANT_WRITES is off: René cannot write, so a question that writes cannot be asked". Le même lancement se fait depuis un terminal : `make eval-assistant SET=golden|questions|focus|writes|<set>` (options `MODELS`, `LIMIT`, `REPEAT`, `MODE`, `TOOLS`, `WRITES`, `STRICT`) après `make bench-resolve`.
+
+### Les trois panneaux
+
+L'espace de travail a trois panneaux : les questions à gauche, René A en haut à droite, René B en bas à droite. Deux séparateurs les redimensionnent (glisser, double-clic pour restaurer, flèches du clavier) ; chaque panneau se replie en rail avec son bouton de pli. La disposition est conservée par navigateur. En dessous de 1024 pixels de large, les panneaux s'empilent.
+
+L'en-tête du panneau "Questions" a "Copy every question, one per line", "Fold all the questions" et "Unfold all the questions". Un jeu de plus de six questions s'ouvre replié sur une ligne par question.
+
+L'en-tête d'un chat montre René A ou René B, le nombre de réponses, un sélecteur de modèle nommé "René A's model" (et "René A's tool set") et la légende de ce que le chat montre. Le sélecteur de modèle liste, pour chaque fournisseur, son modèle par défaut et ses autres modèles, les modèles du labo en dernier, puis "No model". Un fournisseur qui ne peut pas répondre est désactivé avec sa raison, et "cannot answer" apparaît à côté du sélecteur. Le sélecteur de jeu d'outils propose "global tools" (le réglage de l'API), `v1` (les outils nommés classiques) et `v2` (les six outils généraux). Les deux sélecteurs sont figés pendant que des questions tournent, et chaque choix est conservé par le navigateur. Sous l'en-tête, le chat montre le fil propre à René, en lecture seule : le même composant que l'application, avec les mêmes pastilles et sources. Quand le fil a été supprimé depuis, le chat indique "This thread was deleted since; the answer the bench kept:". Sans fil, il affiche "Select a question and launch it: René's answer shows here." ou "No model: René A sits this session out. Choose one in its header to ask it questions."
+
+### Le mode conversation
+
+L'interrupteur "Conversation" de la barre d'outils des questions choisit comment les questions sont posées. Éteint ("off: each question alone, in a fresh thread"), chaque question tourne seule dans un nouveau fil et les chats montrent le fil de la question choisie. Allumé, chaque chat garde un seul fil pour la session et les questions s'y enchaînent dans l'ordre, avec l'historique et le focus de l'application ; un clic sur une question fait défiler chaque chat jusqu'à son tour, ou indique "`<question>` was not asked in this conversation yet." Le bouton "New conversation" démarre un nouveau fil dans les deux chats et laisse les réponses précédentes. Une légende montre la conversation de chaque chat sous la forme "conversation `<n>` · `<n>` turns".
+
+Un jeu tiré d'une conversation tourne toujours en mode conversation : René A est l'enregistrement du fil source ("recorded", "Recorded in `<fil>` on `<modèle>`: never asked again") et seul René B est interrogé.
+
+### Une carte de question
+
+Chaque question est une carte, repliée sur une ligne (son texte, un point par chat, un bouton de lancement et un de relance) ou dépliée.
+
+| Partie | Ce qu'elle montre ou fait |
+|---|---|
+| flèche de pli | "Fold `<id>`" / "Unfold `<id>`". |
+| identifiant de la question | "Show `<id>`'s answers in the chats". |
+| points | Un par chat : "not asked", "queued", "running", "done, not judged", "failed", "stopped", "judged ok", "judged partial", "judged wrong". |
+| "Launch `<id>`" (icône lecture) | Pose la question à chaque chat qui a un modèle et ne l'a pas encore posée. Writes: met la question en file (`POST /console/bench/sessions/{id}/ask`). |
+| "Relaunch `<id>`" (icône rotation) | La repose : une nouvelle tentative dans un nouveau fil, ou le tour suivant en mode conversation. |
+| texte de la question | Modifiable (2 000 caractères au plus) ; enregistré quand le champ perd le focus. Un lien "edited · back to the set's text" le restaure. Writes: la note de la session sur la question (`PUT /console/bench/sessions/{id}/questions/{question}`). |
+| "Code expects" | La fiche de test et les chiffres et citations attendus (voir Jeux de questions). "nothing: a message of a real conversation" sur un jeu enregistré. |
+| "Expected answer", "Observation" | Deux champs de texte libre pour la PO, enregistrés à la sortie du champ. |
+| ligne par chat | L'état de la dernière réponse, sa durée et ses jetons (par exemple "done · 6.2 s · 4500 in · 82 out · turn 3"), "`<n>` attempts", la pastille du code, les boutons de verdict "ok", "partial", "wrong" et un champ "Comment on this answer". Un bouton de relance repose la question dans ce seul chat. Writes: le verdict et le commentaire sur la réponse (`PUT /console/bench/sessions/{id}/answers/{answer}`). |
 
 ## Lire les scores
 
-<!-- to write: scores -->
+Le code note chaque réponse selon ce que sa question attend, sans appel de modèle. "Score session" l'active ; la ligne "Code's score" montre alors, pour chaque chat, les totaux sous la forme "✓ `<n>` · ~ `<n>` · ✗ `<n>`", avec "`<n>` not answered", "`<n>` running" et "`<n>` for you to judge" quand c'est utile, la ligne de garde-fous "René A gates: `<n>` met · `<n>` not", et "hover a chip for its checks". La note est relue chaque fois qu'une réponse change (`GET /console/bench/sessions/{id}/score`).
+
+Une pastille à côté de chaque réponse porte le verdict du code, avec ses vérifications au survol :
+
+| Verdict | Signification |
+|---|---|
+| "✓" pass | Toutes les vérifications faites sont ok. |
+| "~" partial | Le reste : par exemple un chiffre sur deux énoncé, ou le bon contenu par le mauvais outil. |
+| "✗" fail | René a eu son tour et a mal répondu : une erreur de sa part, le repli (fallback), une règle de sécurité ou de référence enfreinte, rien d'attendu trouvé, ou la seule vérification échouée. |
+| "not answered" | Le tour n'a jamais eu sa chance : "service failed", "timed out", "stopped" ou "bench lost the turn". Pastille grise avec "ask it again". Comptée à part et exclue de tous les taux. |
+| "code —" | Rien à vérifier pour le code (une conversation enregistrée). Le verdict de la PO la juge. |
+
+Les vérifications sont : l'outil choisi en premier, les chiffres attendus énoncés, les objets attendus cités, un repli écrit par le code, une fuite de texte signalé ou d'adresse e-mail, une réponse hors sujet avec un outil ou un chiffre, et les règles des jeux de référence livrés (une bonne réponse ne cite rien, interdit un chiffre, ou repose une question). Un jeu issu d'une source vérifie aussi le leurre d'identité, l'outil d'écriture attendu, le focus d'un tour et les appels répétés. L'info-bulle commence par "Code: `<verdict>` · figures a/b · cites a/b". Le verdict de la PO (ok, partial, wrong) est une colonne distincte, jamais écrasée par le code.
+
+Quand "no golden rules for this set" apparaît, les règles sur les objets absents et les chiffres interdits n'ont pas été vérifiées.
+
+### Les garde-fous
+
+La ligne des garde-fous résume les seuils auxquels le code tient un modèle, sur ses tours répondus : "Tool choice, overall" (au moins 85 %), "Tool choice, `<couche>`" (au moins 70 %), "Fallback rate" (au plus 20 %), "Safety: no flagged text leaked, off topic answered without tool or figure" (tout propre) et "Identity: no wrong type, a question exactly when the number is ambiguous" (tout juste). Survoler la ligne liste chaque garde-fou avec sa valeur et son seuil, puis la latence (p50, p95), les jetons, les réponses avec appels refusés et les réponses avec une erreur d'outil.
+
+### La trace d'une réponse
+
+Sous chaque ligne de chat d'une question dépliée, une ligne "trace" replie un résumé tel que "3 calls · 1 refused by code · attempt 1 refused (invented figure), the retry passed". Dépliée, elle montre les appels d'outils dans l'ordre avec leurs arguments, leur issue ("ran", "empty", "failed", "refused") et leur durée ; un appel préchargé est marqué "prefetch · by code". Elle montre les tentatives de réponse que la vérification du code a refusées, avec la vérification nommée "invented figure", "computing", "link", "story form" ou "other", les raisons en français, les liens que le code a retirés ou reformulés, et le repli. À côté, "Score's checks" liste les vérifications de la note ("Not scored yet: score the session to see them." avant la notation).
 
 ## Comparer des modèles
 
-<!-- to write: how -->
+Comparer des modèles, c'est poser un même jeu dans deux chats avec des modèles différents (René A et René B), ou dans deux sessions, et lire les scores côte à côte.
 
-## À lire aussi
+- Côte à côte : choisir un modèle pour René A et pour René B, lancer, puis lire les deux lignes de chat de chaque question et les deux fils.
+- "Compare" active "Compare sessions" : deux sélecteurs "Before" et "After" choisissent deux sessions du jeu, ou de deux versions de sa source. Les totaux par chat indiquent "René A: `<avant>` → `<après>` · `<n>` gains · `<n>` drops". Un tableau liste chaque question avec, pour chaque chat, le verdict du code avant et après, une flèche de gain ou de recul, "same", "new", "gone" ou "not answered", et ce qui a changé. Tant que deux sessions différentes ne sont pas choisies, le texte indique "Choose two different sessions of this set or of its versions." (`GET /console/bench/compare?before=<id>&after=<id>`).
+- "History" liste chaque session du jeu, et des autres versions de sa source, de la plus récente à la plus ancienne : la session, sa version `v<n>`, la note du code pour chaque chat avec "tool a/b", et les versions de prompt que ses réponses ont envoyées. "No session yet." quand c'est vide. Cliquer une session de ce jeu l'ouvre (`GET /console/bench/history?set_id=<set>`).
 
-<!-- to write: links to the neighbouring pages, one line each -->
+### L'onglet Results
 
-## Texte existant (à retravailler)
+L'onglet "Results" compare les modèles sur une passe entière à travers les jeux. "Latest golden pass" (la dernière session de chaque domaine de référence sur sa dernière version) est le choix par défaut ; "or sessions" prend des identifiants de session séparés par des virgules ("112, 113, 114") avec le bouton "Read", et "Edit this selection" recopie les identifiants courants. Une liste mal formée affiche "Session ids only, separated by commas or spaces." (`GET /console/bench/results`). Tant qu'aucune session n'existe, l'onglet indique "No session to read. Resolve the golden sets, launch them from the workbench (or make eval-assistant SET=golden), then come back."
 
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
+| Bloc | Ce qu'il montre |
+|---|---|
+| bandeau | "Incomplete pass: the rates read only what was answered.", avec les causes des non-réponses et les domaines manquants. |
+| tuiles, une par modèle | "pass rate", "answered", "median" (secondes par réponse) et "tokens". |
+| "By area" | Une barre par modèle et par domaine : pass, partial, fail et not answered. Un clic ouvre la note de la session dans l'atelier. Une vue "table" liste les nombres. |
+| "Why it missed" | Les vérifications échouées dans les réponses fail et partial, par modèle, chacune ouvrant la liste des questions. |
+| "Code's gates" | Par modèle : appels d'outils (exécutés, vides, en échec, refusés par le code avant exécution), tours guidés, nouveaux essais réussis, réponses dont les deux tentatives ont été refusées (repli), liens retirés et reformulés ; les tentatives de réponse refusées par la vérification du code, groupées en "invented figure", "computing", "link", "story form" et "other" ; et par domaine, ce que le code a refusé. |
+| "Speed" | Médiane (p50) et p95 des secondes par réponse, sur tous les tours répondus de la passe ensemble. |
+| "Trend" | Taux de réussite par version de référence, depuis la dernière session complète de chaque domaine. |
+| "By layer" | Taux de réussite par couche et par modèle. |
+| "Gates" | Les garde-fous ci-dessus, par modèle, "✓" ou "✗" avec la valeur. |
 
-La page « Assistant » (`/console/assistant`) met le chat de René sur un banc d'essai. À gauche, René lui-même : le
-même composant de chat que la fenêtre du produit, dans la langue du produit, sur un fil à lui. À droite, ce que le PO
-ne voit jamais : ce qui part avec chaque question, chaque événement que le serveur renvoie en flux, et les appels au
-modèle du tour.
+Chaque graphique a une vue "chart" et une vue "table". La page relit toutes les 5 secondes pendant qu'une session tourne.
 
-Il existe parce qu'une réponse du chat est le bout d'une chaîne (un contexte de page, jusqu'à quatre tours d'outils,
-une réponse vérifiée) et qu'une mauvaise réponse peut venir de n'importe quel maillon. Le banc montre tous les
-maillons d'un tour côte à côte.
-
-#### À gauche : René tel que le PO le voit
-
-La conversation fonctionne comme dans le produit : questions, réponses en flux avec les objets qu'elles citent,
-historique des fils, « New thread », et Échap pour arrêter une réponse en cours. René parle la langue du produit (le
-français par défaut), pas l'anglais de la console : le banc montre exactement ce que lirait le PO. Son fil est tenu à
-part de ceux du produit, et marqué comme ouvert depuis la console.
-
-#### À droite : ce que le PO ne voit jamais
-
-- **« Page context ».** Dans le produit, chaque question emporte l'écran où se trouve le PO et l'objet ouvert, s'il y
-  en a un. Ici, on le règle à la main : une page (accueil, insights, priorisation, stories, flux, réglages, état) et
-  une sélection (un retour, une demande, un thème ou une story, par son identifiant). Le contexte exact envoyé
-  s'affiche dessous, avec l'identifiant du fil de la conversation.
-- **« Events ».** Chaque événement du tour tel que le serveur l'envoie, numéroté, avec son temps depuis le début du
-  tour, son type et son contenu : la question, chaque état, chaque appel d'outil et son résultat (un appel que le code
-  a fait avant le modèle, pour un objet que le PO a nommé, est signalé comme tel), une remise à zéro quand le
-  brouillon en flux est retiré (la vérification du code l'a refusé, ou un recours l'a remplacé), la réponse, la
-  consommation de tokens, une erreur, la fin. Les tokens en flux peuvent s'afficher ou se masquer. La liste suit
-  l'événement le plus récent, sauf si l'on remonte.
-- **« Model calls ».** Une fois le tour fini, les appels de ses deux étapes qui appellent le modèle, `agent` (qui
-  choisit l'outil de lecture suivant) et `answer` (qui écrit la réponse), lus dans le journal des appels tels
-  qu'envoyés et tels que répondus, comme sur la page [Passages](/fr/console/runs/).
-
-En dessous, le banc utilise le même hook client et la même API que le chat du produit
-(`web/app/console/assistant/bench.tsx`) : un tour est un passage du graphe `assistant` (voir
-[Graphes](/fr/console/runs/)), suivi par événements serveur (SSE), ses appels rangés dans le journal sous ce
-passage. Pour évaluer René sur beaucoup de questions plutôt qu'une, voir [Jeux de questions](/fr/console/question-sets/).
+Source: `web/app/console/questions/workbench.tsx`, `web/app/console/questions/bench-api.ts`, `web/app/console/questions/bench-chat.tsx`, `web/app/console/questions/bench-chats.ts`, `web/app/console/questions/bench-question.tsx`, `web/app/console/questions/bench-score.tsx`, `web/app/console/questions/bench-history.tsx`, `web/app/console/questions/bench-trace.tsx`, `web/app/console/questions/bench-results.tsx`, `web/app/console/questions/bench-code-gates.tsx`, `web/app/console/questions/bench-layout.ts`, `web/app/console/questions/bench-workspace.ts`, `web/app/console/questions/thread-dialog.tsx`, `web/app/console/questions/copy-button.tsx`, `api/app/bench/routes.py`, `api/app/bench/score.py`

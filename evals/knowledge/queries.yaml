@@ -92,64 +92,66 @@
   source: docs
   lang: en
   expect:
-    - legacy/product/prioritize#the-formulas
+    - method/rice#the-rice-score
 
 - id: docs-rice-fr
   query: Comment René calcule-t-il le score RICE d'une demande ?
   source: docs
   lang: fr
   expect:
-    - legacy/product/prioritize#les-formules
+    - method/rice#le-score-rice
 
 - id: bug-s1-en
   query: What makes a bug S1?
   source: docs
   lang: en
   expect:
-    - legacy/product/understand#bug-triage-built
-    - core/decisions#adr-042
+    - method/bug-triage#s1-means-now
+    - method/bug-triage#how-a-bug-is-triaged
 
 - id: bug-s1-fr
   query: Qu'est-ce qui rend un bug S1 ?
   source: docs
   lang: fr
   expect:
-    - legacy/product/understand#le-tri-des-bugs-construit
-    - core/decisions#adr-042
+    - method/bug-triage#s1-veut-dire-maintenant
+    - method/bug-triage#comment-un-bug-est-trié
 
-- id: adr-backlog-matching
-  query: Which decision says how requests are matched to backlog items?
+- id: backlog-matching-en
+  query: How are requests matched to backlog items?
   source: docs
   lang: en
   expect:
-    - core/decisions#adr-037
+    - core/analysis#requests
 
 - id: rising-theme-fr
   query: À partir de quand un thème est-il considéré en hausse ?
   source: docs
   lang: fr
   expect:
-    - legacy/product/understand#les-thèmes-en-hausse-construit
+    - method/understanding-feedback#tendances
+    - app/analysis#les-thèmes-en-hausse
+    - app/dashboard#thèmes-en-hausse
 
 - id: llm-computes-fr
   query: Pourquoi le modèle ne calcule-t-il jamais les scores lui-même ?
   source: docs
   lang: fr
   expect:
-    - core/decisions#adr-003
-    - legacy/product/prioritize#le-principe--le-modèle-lit-le-code-calcule
+    - method#qui-juge-qui-calcule
+    - core/trust#déterminisme
 
 - id: approval-en
   query: What happens in Plane when the PO approves a story?
   source: docs
   lang: en
   expect:
-    - legacy/product/formalize#approval-and-sending-to-plane-built
+    - method/stories#approval-before-plane
+    - app/stories#the-decision
 
 - id: demo-reset-en
   query: How do we get the golden demo back before a presentation?
   source: docs
   lang: en
   expect:
-    - legacy/foundations/demo-state#how-a-reset-works
-    - legacy/foundations/demo-state#_top
+    - core/demo-world#bake-and-reset

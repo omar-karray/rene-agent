@@ -41,7 +41,7 @@ flowchart LR
 
 ## Evidence on every object
 
-Every theme, request, score and story keeps the ids of the feedback that justify it, through foreign keys (see [Data and runs](/core/data/#the-evidence-chain)).
+Every theme, request, score and story keeps the ids of the feedback that justify it, through foreign keys (see [Data and runs](/core/data/#main-tables)).
 
 - A quote shown as evidence is the customer's verbatim text. Code checks every quote the model gives against the message and drops one that is not a copy.
 - The model cites evidence by id. Code chooses what it may cite and ignores a citation outside that set.

@@ -229,7 +229,7 @@
   layer: method
   question: Comment est calculé le score RICE d'une demande ?
   bind:
-    sec: {section: {source: docs, any: [legacy/product/prioritize#les-formules]}}
+    sec: {section: {source: docs, any: [method/rice#le-score-rice]}}
   tools: [get_method, search_docs]
   cite: [sec]
 
@@ -238,7 +238,7 @@
   question: Qu'est-ce qui fait qu'un bug est classé S1 ?
   bind:
     rule: {rule: {topic: triage}}
-    sec: {section: {source: docs, any: [legacy/product/understand#le-tri-des-bugs-construit, core/decisions#adr-042]}}
+    sec: {section: {source: docs, any: [method/bug-triage#s1-veut-dire-maintenant, method/bug-triage#comment-un-bug-est-trié]}}
   tools: [get_method, search_docs]
   figures: [rule.*]
   cite: [sec]
@@ -250,7 +250,7 @@
     sec:
       section:
         source: docs
-        any: [legacy/product/prioritize#les-formules, legacy/product/prioritize#ce-que-fait-le-modèle-construit]
+        any: [method/bug-triage#la-réserve, method/plan#la-réserve-bugs]
   tools: [get_method, search_docs]
   cite: [sec]
 
@@ -259,7 +259,7 @@
   question: Comment René décide-t-il qu'un thème est en pic ?
   bind:
     rule: {rule: {topic: trends}}
-    sec: {section: {source: docs, any: [legacy/product/understand#les-thèmes-en-hausse-construit]}}
+    sec: {section: {source: docs, any: [method/understanding-feedback#tendances]}}
   tools: [get_method, search_docs]
   figures: [rule.*]
   cite: [sec]
@@ -268,7 +268,7 @@
   layer: method
   question: Que fait René d'un retour signalé ?
   bind:
-    sec: {section: {source: docs, any: [legacy/product/trust#déjà-en-place]}}
+    sec: {section: {source: docs, any: [core/trust#le-texte-client-est-une-donnée-jamais-une-instruction]}}
   tools: [get_method, search_docs]
   cite: [sec]
 

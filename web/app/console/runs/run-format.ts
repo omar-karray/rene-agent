@@ -42,7 +42,10 @@ export function highlights(run: RunView): string {
     return parts.join(", ");
   }
   if (run.graph === "prioritize") {
-    const parts = [`${num(s, "saved") ?? 0}/${num(s, "candidates") ?? 0} scored`, `${num(s, "explained") ?? 0} explained`];
+    // The keys of the run's summary (`prioritization/views.py` RunSummary): judged now, judgment reused, failed.
+    const parts = [`${num(s, "judged") ?? 0} judged`, `${num(s, "reused") ?? 0} reused`];
+    if (num(s, "failed")) parts.push(`${num(s, "failed")} failed`);
+    if (num(s, "unscored")) parts.push(`${num(s, "unscored")} not ranked`);
     if (s.stopped) parts.push("stopped: model unreachable");
     return parts.join(", ");
   }

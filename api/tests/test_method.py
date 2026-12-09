@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from app.analysis.grounding import retrieve
 from app.analysis.requests import group as need_groups
 from app.analysis.requests.model import MAX_REQUESTS_PER_GROUP
 from app.analysis.themes import group as theme_groups
@@ -86,7 +87,10 @@ def test_the_known_numbers_are_the_codes() -> None:
     assert param(t["tendances"], "window") == trends.WINDOW.days
     assert param(t["tendances"], "min_recent") == trends.MIN_RECENT
     assert param(t["moscow"], "capacity") == STRATEGY.delivery.sprint_capacity_points
-    assert param(t["confiance"], "min_items") == STRATEGY.scoring.confidence.min_items
+    assert param(t["confiance"], "min_accounts") == STRATEGY.scoring.confidence.min_accounts
+    assert param(t["horizon"], "horizon_sprints") == STRATEGY.delivery.horizon_sprints
+    assert param(t["reserve_bugs"], "bug_reserve") == STRATEGY.delivery.bug_reserve
+    assert param(t["ancrage"], "ground_floor") == retrieve.GROUND_FLOOR
 
 
 def test_themes_are_analysis_v2s_requests_grouped_not_v1s_feedback() -> None:
@@ -102,7 +106,7 @@ def test_themes_are_analysis_v2s_requests_grouped_not_v1s_feedback() -> None:
     assert num(clustering.DISTANCE_THRESHOLD, "en") not in themes.rule.en
     assert num(theme_groups.THEME_DISTANCE, "fr") in themes.rule.fr
     assert "api/app/analysis/themes/group.py" in themes.code
-    assert themes.doc.page == "core/graphs"  # the current page, not a legacy one
+    assert themes.doc.page == "method/understanding-feedback"
 
 
 def test_requests_are_needs_grouped_per_kind() -> None:
@@ -113,7 +117,7 @@ def test_requests_are_needs_grouped_per_kind() -> None:
     assert param(requests, "requests_per_group") == MAX_REQUESTS_PER_GROUP
     assert num(need_groups.NEED_DISTANCE, "fr") in requests.rule.fr
     assert "api/app/analysis/requests/group.py" in requests.code
-    assert requests.doc.page == "core/graphs"
+    assert requests.doc.page == "method/understanding-feedback"
 
 
 def test_a_changed_theme_distance_changes_the_rule(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -164,14 +168,17 @@ def test_a_changed_confidence_rule_changes_the_prose_and_the_example() -> None:
     confidence = RULES.scoring.confidence.model_copy(update={"min_channels": 1})
     t = topics(with_scoring(confidence=confidence))["confiance"]
     assert "au moins 1 canaux distincts" in t.rule.fr
-    assert t.example is not None and "confiance forte" in t.example.result.fr  # all three criteria met now
+    assert t.example is not None
+    assert (
+        "Deuxième cas : 3 critères : forte (1)" in t.example.result.fr
+    )  # diversity is met now, no grounding
 
 
 def test_a_changed_capacity_changes_the_budgets_and_the_placement() -> None:
-    t = topics(replace(RULES, capacity=20))["moscow"]
-    assert "(12 points)" in t.rule.fr and "(16 points)" in t.rule.fr  # 60 % and 80 % of 20
+    t = topics(replace(RULES, capacity=20))["moscow"]  # 3 sprints of 20, 20 % for bugs: 48 points of features
+    assert "(28,8 points)" in t.rule.fr and "(38,4 points)" in t.rule.fr  # 60 % and 80 % of 48
     assert t.example is not None
-    assert t.example.result.fr == "3 pts → Must ; 5 pts → Must ; 8 pts → Should ; 13 pts → Won't."
+    assert t.example.result.fr.startswith("2 Must ; 1 Could ; 5 Won't.")
 
 
 def test_a_changed_code_constant_changes_the_topic(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -203,7 +210,9 @@ def test_the_examples_today() -> None:
     assert results["tendances"].startswith(
         "12 contre 7 : en pic ; 12 contre 8 : pas en pic (pas plus de +50 %)"
     )
-    assert results["moscow"] == "3 pts → Must ; 5 pts → Must ; 8 pts → Must ; 13 pts → Should."
+    assert results["moscow"] == (
+        "4 Must ; 1 Should ; 2 Could ; 1 Won't. Avec le signal faible, le plafond passe de Must à Could."
+    )
     assert results["themes"] == (
         "2 thèmes (2 demandes, 1 demande) ; 1 demande reste sans thème, regroupée à nouveau à l'analyse "
         "suivante."
@@ -214,6 +223,82 @@ def test_the_examples_today() -> None:
     )
     assert "#4 signalé" in results["retours_signales"]
     assert set(t) - set(results) == {"validation", "preuves"}  # rules with nothing to compute
+    assert results["horizon"].startswith("120 points dont 24 pour les bugs et 96 pour les fonctionnalités")
+    assert results["confiance"] == (
+        "Premier cas : 3 critères : forte (1). Deuxième cas : 2 critères : moyenne (0,8). "
+        "Troisième cas : plafonnée par la pression d'un compte unique : faible (0,5)."
+    )
+    assert results["effort"] == (
+        "Effort = 8 points (la taille), puis 5 points (la somme des stories), puis 13 points "
+        "(la correction du PO)."
+    )
+    assert results["prochain_sprint"].startswith("2 au-dessus de la ligne (26 points)")
+    assert results["epingles"].endswith("soit 34 points épinglés pour 32 de capacité, tous gardés.")
+    assert results["reserve_bugs"].startswith("d (S1, 5 comptes) > b (S2, 6 comptes) > a (S2, 2 comptes)")
+    assert results["ancrage"].startswith("Sous le seuil, le code tranche : défaut pour le bug, nouveau")
+
+
+# ── The plan: horizon, reserve, next sprint, pins; grounding ────────────────────────────────────────
+
+
+def test_the_horizon_and_the_reserve_follow_the_strategy() -> None:
+    horizon = topics()["horizon"]
+    assert "3 sprints de 40 points" in horizon.rule.fr and "120 points" in horizon.rule.fr
+    assert "96 points" in horizon.rule.fr  # the feature capacity MoSCoW fills
+    assert param(horizon, "max_sprints") == 12
+    changed = topics(replace(RULES, horizon_sprints=4, bug_reserve=0.25))
+    assert (
+        "4 sprints de 40 points" in changed["horizon"].rule.fr and "160 points" in changed["horizon"].rule.fr
+    )
+    assert (
+        "25 %" in changed["reserve_bugs"].rule.fr and "40 points sur 160" in changed["reserve_bugs"].rule.fr
+    )
+    assert "(120 points" in changed["moscow"].rule.fr  # 160 less 25 %: MoSCoW fills the rest
+
+
+def test_moscow_fills_the_horizons_feature_capacity_and_states_the_weak_signal_ceiling() -> None:
+    t = topics()["moscow"]
+    assert "(96 points" in t.rule.fr and "(57,6 points)" in t.rule.fr  # 60 % of 96
+    assert "plafond" in t.rule.fr.lower() and "Could" in t.rule.fr
+    assert "never lowered" in t.rule.en
+
+
+def test_the_next_sprint_line_is_a_prefix_of_the_plan() -> None:
+    t = topics()["prochain_sprint"]
+    assert "32 points de fonctionnalités par sprint" in t.rule.fr  # 40 less the 20 % reserve
+    assert t.example is not None and "celles de 5 et 3 points tiendraient encore" in t.example.result.fr
+    assert topics(replace(RULES, bug_reserve=0.5))["prochain_sprint"].rule.fr.count("20 points") >= 1
+
+
+def test_pins_act_on_the_next_sprint_line_only() -> None:
+    t = topics()["epingles"]
+    assert "MoSCoW sur l'horizon est calculé comme sans épingle" in t.rule.fr
+    assert t.example is not None and "tous gardés" in t.example.result.fr
+
+
+def test_grounding_states_its_constants_and_which_resolutions_become_requests() -> None:
+    from app.domain.vocabulary import REQUESTABLE
+
+    t = topics()["ancrage"]
+    assert param(t, "ground_k") == retrieve.GROUND_K and param(t, "section_chars") == retrieve.SECTION_CHARS
+    assert set(REQUESTABLE) == {"known_limit", "defect", "new"}  # the topic's rule says exactly these
+    assert "Seuls « limite connue », « défaut » et « nouveau » deviennent des demandes" in t.rule.fr
+    assert "api/app/analysis/grounding/retrieve.py" in t.code
+
+
+def test_confidence_counts_four_criteria_on_accounts() -> None:
+    t = topics()["confiance"]
+    assert "Quatre critères" in t.rule.fr and "ancrage" in t.rule.fr
+    assert "comptes distincts" in t.rule.fr
+    assert param(t, "high_criteria") == STRATEGY.scoring.confidence.high_criteria
+    assert param(t, "medium_criteria") == STRATEGY.scoring.confidence.medium_criteria
+
+
+def test_effort_has_three_sources_in_order() -> None:
+    t = topics()["effort"]
+    assert (
+        t.rule.fr.index("correction du PO") < t.rule.fr.index("somme") < t.rule.fr.index("taille de t-shirt")
+    )
 
 
 # ── Words ───────────────────────────────────────────────────────────────────────────────────────────
@@ -278,6 +363,11 @@ def test_aliases_are_folded_words_unique_to_one_topic() -> None:
         ("tendances", ["tendances"]),
         ("gravité", ["triage"]),
         ("gravité des bugs", ["triage"]),
+        ("épingle", ["epingles"]),
+        ("ligne du prochain sprint", ["prochain_sprint"]),
+        ("réserve bugs", ["reserve_bugs"]),
+        ("horizon", ["horizon"]),
+        ("ancrage", ["ancrage"]),
         ("météo", []),
     ],
 )
@@ -291,9 +381,8 @@ def test_find(asked: str, keys: list[str]) -> None:
 def _anchors(page: str, lang: str) -> set[str]:
     base = DOCS / ("fr" if lang == "fr" else "") / page
     path = next(p for p in (base.with_suffix(".md"), base.with_suffix(".mdx")) if p.exists())
-    meta, body = front_matter(path.read_text(encoding="utf-8"))
-    slugger = Slugger()
-    slugger(str(meta["title"]))
+    _meta, body = front_matter(path.read_text(encoding="utf-8"))
+    slugger = Slugger()  # the front matter title is no heading: the site gives it no anchor
     found = set()
     fenced = False
     for line in body.splitlines():

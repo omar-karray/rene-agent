@@ -1,99 +1,79 @@
 ---
-title: "Architecture"
-description: "La page « Architecture » de la console : les services, leur état et les graphes sur la carte."
+title: Architecture
+description: Ce que montre la page Architecture de la console, comment lire l'état de chaque service et où les graphes sont dessinés.
 sidebar:
   order: 20
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+"Architecture" est la page d'accueil de la console, à l'adresse `/console`. Elle liste chaque service de la stack sous forme de carte avec un statut en direct : l'opérateur voit d'un coup d'œil si la stack est en bonne santé et quel modèle est le défaut de l'environnement. Elle ne fait que lire : aucun bouton n'y écrit de donnée.
 
-## Ce que montre la page
+<!-- screen: console-architecture.png -->
 
-<!-- to write: overview -->
+## Ce que montre la page Architecture
 
-## Les services et leur état
+La page appelle `GET /system/overview` au chargement, puis toutes les 10 secondes. L'API sonde tous les composants en même temps, chacun avec une limite de 4 secondes, si bien qu'un service lent ne bloque jamais la page.
 
-<!-- to write: states -->
+| Élément | Ce qu'il montre |
+|---|---|
+| Titre "Architecture" | La page, avec la ligne "Browser → Traefik → copilot-web / copilot-api → Postgres · silo · Mailpit · Plane · LLM. Live, every 10 s." |
+| Compteurs de statut | Un compteur par statut : ok, degraded, down, planned (un point coloré, le nombre, le mot). |
+| Horloge de rafraîchissement | Une icône qui tourne pendant la relecture, puis l'heure du dernier rafraîchissement. |
+| Lien "Environment default: `<fournisseur>` · models in Settings" | Nomme le fournisseur utilisé par les graphes qui n'ont pas de choix propre ; ouvre "Models" ([Modèles](/fr/console/models/)). |
+| Boutons "Fold all" et "Open all" | Replient ou ouvrent tous les blocs en dessous. |
+| Blocs | Six blocs repliables de cartes de services (section suivante). |
 
-## Les graphes sur la carte
+Pendant l'attente de la première réponse, huit emplacements gris tiennent la place des cartes. Quand l'API ne répond pas, la page affiche la ligne rouge "Could not load: `<message d'erreur>`".
 
-<!-- to write: the graphs -->
+Chaque bloc retient s'il est replié dans le navigateur (stockage local, clé `po-copilot.console.arch.v1`), navigateur par navigateur. Un bloc replié montre son titre et une ligne de comptes, par exemple "4 components · 3 ok · 1 down" ; un bloc ouvert montre son titre et une courte description. Un bloc sans composant n'est pas dessiné.
 
-## À lire aussi
+## Services et leur état
 
-<!-- to write: links to the neighbouring pages, one line each -->
+Les six blocs et les cartes qu'ils contiennent :
 
-## Texte existant (à retravailler)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-Trois endroits disent si la stack est prête pour un passage : la page **Architecture** pour chaque service, la carte
-**Knowledge index** du lanceur pour la seconde entrée de René, et les **vérifications** sous le lanceur pour un vrai
-aller-retour à travers chaque partie.
-
-#### La page Architecture
-
-La page Architecture (`/console`) dessine la stack en cartes, une par composant, groupées par couche et rafraîchies
-toutes les dix secondes : Edge (Traefik, seul point d'entrée HTTP), Published sites (ce site et le wiki de Cadenza),
-Applications (l'application web et l'API), Data (Postgres avec pgvector, le stockage objet S3, notre client de
-stockage), Integrations (Mailpit, Plane) et AI (les fournisseurs de modèles de chat et les vecteurs). Chaque carte
-porte un état (ok, degraded, down, planned), sa latence et sa version quand elles s'appliquent, et quelques détails
-lus par la sonde (des comptes, jamais de secret ni de texte client). Les composants pas encore construits sont listés
-comme « planned » : la page est aussi une carte de ce qui reste à faire. Chaque groupe se replie, et la page s'en
-souvient.
-
-En dessous, `GET /system/overview` (`api/app/platform/system.py`) lance une sonde par composant, en parallèle, chacune avec son
-propre délai court : un service lent passe sa propre carte à « down » et ne bloque jamais la page.
-
-##### Le choix du modèle
-
-En haut à droite, un sélecteur fixe le **modèle de chat actif** pour tout le produit, à chaud, sans redémarrage : le
-modèle auto-hébergé, le modèle cloud, ou Replay (des réponses enregistrées, un recours hors ligne). Le fournisseur est
-un réglage, pas un élément de la conception de René. Le modèle cloud s'affiche sur sa carte « behind PII
-redaction » : l'agent de René le refuse tant que les données personnelles ne sont pas masquées, et le lanceur y
-refuse l'analyse et la priorisation (voir [Passages](/fr/console/runs/)).
-
-##### La carte « Embeddings »
-
-Les vecteurs (embeddings) transforment un retour, un besoin ou une section de documentation en un vecteur, pour la
-recherche par le sens. Ils sont calculés par EmbeddingGemma (768 dimensions) sur le serveur de modèles auto-hébergé
-par défaut, ou dans l'API en recours ; jamais par une API cloud ([ADR-055](/fr/core/)). La carte dit quel
-moteur est configuré et le sonde : sur le serveur de modèles, elle demande au serveur si le modèle répond (ok,
-degraded, ou down si le serveur est injoignable) ; dans le processus, elle vérifie que les fichiers du modèle sont
-dans le volume et si ce processus les a chargés. Le serveur éteint, une analyse enregistre ses lectures sans vecteur
-et s'arrête avant de regrouper ; le passage suivant calcule d'abord leurs vecteurs.
-
-#### La carte de l'index de connaissances
-
-L'index de connaissances est la seconde entrée de René : le wiki de Cadenza et ce site de documentation, découpés en
-sections et vectorisés, pour que René puisse citer ce qui est écrit ([ADR-052](/fr/core/)). Sa carte, dans
-le lanceur, affiche une ligne d'état que l'API lit à partir des empreintes des pages, sans charger de modèle ni lire
-de vecteur (`GET /console/knowledge/status`) :
-
-- « up to date · 829 sections from 80 pages » (les chiffres sont un exemple), ou
-- ce que ferait une reconstruction : « 2 stale, 1 missing · rebuild », avec le nombre de sections à vectoriser.
-
-« Rebuild » lance un passage en trois étapes, `read_sections`, `embed_sections` (seulement les sections nouvelles et
-modifiées) et `save_sections` (une transaction), suivi en direct comme les autres passages. Si le calcul des vecteurs
-échoue, le passage échoue et l'index reste tel qu'il était. L'index se rafraîchit aussi au démarrage de l'API,
-seulement si une section a changé ; il n'y a pas de surveillance des fichiers. Code : `api/app/console/knowledge.py`,
-l'indexation dans `api/app/retrieval/knowledge.py`.
-
-#### Vérifications
-
-Sous le lanceur, cinq autovérifications font tourner le même Python que leur cible `make`, dans l'API, et répondent en
-quelques secondes par une liste réussi/échoué :
-
-| Vérification | Cible `make` | Ce qu'elle fait |
+| Bloc | Ligne de description | Cartes |
 |---|---|---|
-| « Model » | `llm-check` | La santé de chaque fournisseur, puis un vrai appel structuré sur le fournisseur actif, sur un texte fictif |
-| « Connectors » | `connectors-check` | Un tour en lecture seule des clients Plane et Mailpit : projets, work items, intake, courrier du support |
-| « Storage » | `storage-check` | La santé des deux moteurs de stockage, puis un aller-retour écrire, lire, lister, supprimer sur le moteur actif |
-| « Database » | `db-check` | Le schéma à la dernière migration, le modèle de vecteurs, des vecteurs insérés puis annulés, l'index vectoriel, un checkpoint mis en pause puis repris |
-| « Knowledge index » | `knowledge-check` | Les pages du wiki et du site lues maintenant face à l'index (sections périmées, manquantes, orphelines), et une sonde plein texte |
+| "Edge" | Comment les requêtes entrent | Traefik, le seul point d'entrée HTTP. |
+| "Published sites" | Ce qui est publié à l'extérieur, sur Cloudflare : le site de documentation et le wiki Cadenza | Le site de documentation, le wiki Cadenza. |
+| "Applications" | Nos deux services | copilot-web (l'interface Next.js, écrans du produit et cette console), copilot-api (FastAPI et LangGraph), et Prefect (flux planifiés), listé avec le statut `planned`. |
+| "Data" | Stockage relationnel et vectoriel, stockage d'objets | Postgres + pgvector, silo (stockage S3 partagé avec Plane), le client de stockage (les backends `s3` et `local`). |
+| "Integrations" | Les vrais outils de la PO : boîte de réception et backlog | Mailpit, Plane, et BookStack (wiki produit), listé avec le statut `planned`. |
+| "AI" | Modèles de chat (un par graphe, choisi dans Settings, Models), embeddings | Embeddings, le modèle auto-hébergé, l'API Mistral. |
 
-Chaque ligne dit ce qui a été vérifié, en combien de temps, et si un échec est bloquant. Le dernier rapport de chaque
-vérification depuis le démarrage de l'API est gardé en mémoire ; une vérification n'est pas un passage et n'a pas de
-ligne dans l'historique. La vérification « Model » attend tant qu'un passage utilise le modèle. Les commandes qui
-pilotent Docker (`make up`, `demo-bake`, `demo-reset`, les déploiements) restent dans `make` : l'API tourne dans un
-conteneur et ne pilote jamais Docker. Code : `api/app/console/checks.py`.
+Une carte montre un point de statut et le nom du composant, un badge de version facultatif, le rôle en une ligne, puis ses faits et un lien vers le service quand il a une adresse.
+
+Les valeurs de statut :
+
+| Statut | Signification |
+|---|---|
+| `ok` | La sonde a réussi. |
+| `degraded` | Le service répond mais quelque chose cloche : Traefik signale des erreurs ou des avertissements de routeurs, pgvector manque dans Postgres, la clé Plane est refusée ou l'installation est inachevée, un site publié répond avec un code HTTP inattendu, un fournisseur de modèle est mal configuré ou son modèle manque. |
+| `down` | La sonde a échoué ou dépassé sa limite. La carte montre une ligne `error` en rouge avec l'exception. |
+| `planned` | Le composant figure sur la carte mais n'est pas déployé dans la stack. Sa carte est atténuée et ne montre aucun résultat de sonde. |
+
+Les faits d'une carte dépendent du service :
+
+| Carte | Faits affichés |
+|---|---|
+| Traefik | Version, nombre de routeurs HTTP, compte d'erreurs et d'avertissements. |
+| Postgres + pgvector | Latence, version, état de pgvector. |
+| silo (S3) | Version, les deux buckets : uploads (Plane) et le nôtre. |
+| Mailpit | Version, messages, non lus, messages étiquetés pour Plane. |
+| Plane | Version, workspace, validité de la clé d'API, nombre de projets, dernier webhook reçu depuis le démarrage de l'API. |
+| Client de stockage | Le backend actif et la santé de chaque backend. |
+| Embeddings | Backend (serveur de modèles ou dans le processus), modèle, dimension des vecteurs ; pour le backend dans le processus, les fichiers du modèle dans le volume et l'état chargé ou non. |
+| Modèle auto-hébergé | Un nom formé de l'endroit où il tourne suivi de "self-hosted", le modèle, sa santé, et "active: yes" quand c'est le défaut de l'environnement. |
+| API Mistral | Le modèle, sa santé, "active: yes" quand c'est le défaut, et la ligne "in the app" quand le fournisseur est verrouillé jusqu'à la rédaction des données personnelles. |
+| Sites publiés | Lien vers le site et son accès : "public", "Cloudflare Access (login)" ou "HTTP `<code>`". |
+
+Le modèle auto-hébergé est un serveur de modèles auto-hébergé compatible OpenAI (LM Studio sur un Mac mini dans la démo).
+
+## Où les graphes sont dessinés
+
+La page Architecture ne dessine aucun graphe. Un graphe (un programme LangGraph de René) est dessiné sur deux autres pages, toutes deux à partir du graphe compilé lui-même, si bien que le dessin ne peut pas différer du code :
+
+- l'onglet Graph de chaque page d'étape du pipeline ([Les étapes du pipeline](/fr/console/pipeline/)), pour le graphe que cette étape lance ;
+- l'onglet Graphs de "Runs" ([Exécutions](/fr/console/runs/)), pour tous les graphes, y compris stories, assistant, changes et les deux outils de la console.
+
+Le bloc "AI" relie la carte aux graphes : la ligne "Environment default" nomme le fournisseur qu'un graphe utilise quand aucun modèle n'est choisi pour lui, et le choix propre à chaque graphe se fait dans "Models".
+
+Source : `web/app/console/page.tsx`, `web/app/console/_components/system-overview.tsx`, `web/app/console/_components/published-sites.tsx`, `web/app/console/_components/status.tsx`, `web/app/console/_components/fold.tsx`, `api/app/platform/system.py` (endpoint `GET /system/overview`)

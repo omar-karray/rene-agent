@@ -16,12 +16,12 @@ for how René's app and console work (screens, buttons, actions, settings), whic
 customer text.
 
 **Its source, citable** (ADR-075): a topic's rule is also written on the docs site, in the generated method
-page (`app/method`, French twin), one section per topic headed by the topic's title. Code finds that section
-in the knowledge index by its exact heading on that page (`AssistantData.knowledge_headed`; never a
+page (`method/reference`, French twin), one section per topic headed by the topic's title. Code finds that
+section in the knowledge index by its exact heading on that page (`AssistantData.knowledge_headed`; never a
 `legacy/` page) and returns it as `section` (`doc:<n>`, its heading, its page), in the result's refs: the
-answer may cite it in this turn (ADR-072's `citable`). Without it, models write the topic's title as a ref
-(« [Le score RICE](wiki:1) »), which the check refuses. A topic whose section the index does not hold says
-so (`NO_SECTION`), so no section is invented. The list of topics cites nothing.
+answer may cite it in this turn (ADR-072's `citable`). Without it, models write the topic's title as a ref («
+[Le score RICE](wiki:1) »), which the check refuses. A topic whose section the index does not hold says so
+(`NO_SECTION`), so no section is invented. The list of topics cites nothing.
 """
 
 from collections.abc import Sequence

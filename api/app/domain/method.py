@@ -1,5 +1,5 @@
 """René's method, as the code applies it (TU.4 lane C1): one catalogue of topics, read by the chat's
-`get_method` tool (French) and rendered into the public reference page (`app/method`, EN and FR).
+`get_method` tool (French) and rendered into the public reference page (`method/reference`, EN and FR).
 
 Pure code: no I/O, no model, no clock. Drift-proof by construction:
 - every number is read from where the rule lives, never typed here: the PO's policy
@@ -26,6 +26,8 @@ from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from typing import TYPE_CHECKING, Literal
 
+from app.analysis.grounding import decide, retrieve
+from app.analysis.grounding.model import NeedToGround, Section
 from app.analysis.requests import group as need_groups
 from app.analysis.requests import model as need_model
 from app.analysis.requests.model import MAX_REQUESTS_PER_GROUP, OpenNeed
@@ -34,9 +36,11 @@ from app.analysis.themes import model as theme_model
 from app.analysis.themes.model import MAX_USER_PROBLEMS, UnthemedRequest
 from app.domain import clustering, requests, trends
 from app.domain.requests import Relation
-from app.domain.vocabulary import Channel, FeedbackKind, NeedKind, Segment
-from app.prioritization.rules import scoring
+from app.domain.vocabulary import REQUESTABLE, Channel, FeedbackKind, NeedKind, Resolution, Segment
+from app.prioritization.rules import capacity, factors, scoring
+from app.prioritization.rules import plan as planning
 from app.prioritization.rules import triage as bugs
+from app.prioritization.rules.factors import NeedEvidence, PriorityRules
 from app.prioritization.rules.scoring import (
     Candidate,
     EffortEstimate,
@@ -45,7 +49,6 @@ from app.prioritization.rules.scoring import (
     ImpactAssessment,
     MoSCoW,
     Quadrant,
-    ScoringRules,
 )
 from app.prioritization.rules.triage import Report, TriageRules
 from app.stories.estimation import scale as estimation
@@ -59,7 +62,7 @@ if (
 
 Lang = Literal["fr", "en"]
 LANGS: tuple[Lang, ...] = ("fr", "en")
-REFERENCE_PAGE = "app/method"  # the generated page, on the docs site (`app/screens/method.py`)
+REFERENCE_PAGE = "method/reference"  # the generated page, on the docs site (`app/screens/method.py`)
 STRATEGY = "seed/world/strategy.yaml"
 
 
@@ -105,7 +108,9 @@ class DocLink:
     anchor: Text
 
     def path(self, lang: Lang) -> str:
-        return f"{'/fr' if lang == 'fr' else ''}/{self.page}/#{self.anchor(lang)}"
+        """The page's URL with its anchor; a section's `index` page is served at the section's root."""
+        url = self.page.removesuffix("index").rstrip("/")
+        return f"{'/fr' if lang == 'fr' else ''}/{url}/#{self.anchor(lang)}"
 
 
 @dataclass(frozen=True)
@@ -132,10 +137,12 @@ class Lens:
 class MethodRules:
     """The PO's policy the method reads (`strategy.yaml`): scoring and triage rules, lenses, capacity."""
 
-    scoring: ScoringRules
+    scoring: PriorityRules
     triage: TriageRules
     lenses: tuple[Lens, ...]
     capacity: float  # story points per sprint (`delivery.sprint_capacity_points`)
+    horizon_sprints: int  # the sprints the plan fills (`delivery.horizon_sprints`)
+    bug_reserve: float  # the share of the horizon kept for bugs (`delivery.bug_reserve`)
 
     @classmethod
     def of(cls, strategy: Strategy) -> MethodRules:
@@ -144,6 +151,8 @@ class MethodRules:
             triage=strategy.triage,
             lenses=tuple(Lens(x.id, x.name, dict(x.segment_weights)) for x in strategy.lenses),
             capacity=float(strategy.delivery.sprint_capacity_points),
+            horizon_sprints=strategy.delivery.horizon_sprints,
+            bug_reserve=strategy.delivery.bug_reserve,
         )
 
 
@@ -227,12 +236,15 @@ def _module(module: object) -> str:
 
 
 EXAMPLE_NOW = datetime(2026, 1, 31, 12, tzinfo=UTC)  # a fixed date: an example never reads the clock
-# Every « why » is a section of a current page (lane E3a): the `legacy/` pages describe version 1 and René's
-# search leaves them out (ADR-073). `tests/test_method_docs.py` checks each anchor against its page.
-ANALYSIS_PAGE = DocLink("core/graphs", Text("analyse", "analysis"))  # analysis v2: needs → requests → themes
-PRIORITIZATION = "app/prioritization"
-RICE_VIEW = DocLink(PRIORITIZATION, Text("rice", "rice"))
-STORY_CHECKS = DocLink("app/stories", Text("les-contrôles", "the-checks"))
+# Every « why » is a heading of a method page on the docs site (the anchor contract of the docs plan).
+# `tests/test_method_docs.py` checks each anchor against its page, in both languages.
+ANALYSIS_PAGE = DocLink(
+    "method/understanding-feedback", Text("du-retour-au-thème", "from-feedback-to-themes")
+)  # analysis: needs → requests → themes
+GROUNDING_PAGE = DocLink("method/understanding-feedback", Text("ancrer-un-besoin", "grounding-a-need"))
+RICE_VIEW = DocLink("method/rice", Text("le-score-rice", "the-rice-score"))
+PLAN_PAGE = "method/plan"
+STORY_CHECKS = DocLink("method/stories", Text("les-contrôles-invest", "the-invest-checks"))
 
 
 def _evidence(
@@ -476,7 +488,7 @@ def _trends(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(trends),),
-        doc=DocLink("app/home-and-flux", Text("les-blocs", "the-blocks")),
+        doc=DocLink("app/dashboard", Text("les-blocs", "the-blocks")),
         aliases=(
             "tendance",
             "pic",
@@ -906,61 +918,91 @@ def _impact(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(scoring), "api/app/prioritization/judging/assess.py"),
-        doc=DocLink(PRIORITIZATION, Text("qui-juge-qui-calcule", "who-judges-who-computes")),
+        doc=DocLink("method/index", Text("qui-juge-qui-calcule", "who-judges-who-computes")),
         aliases=("grille", "niveau"),
+    )
+
+
+def _need_evidence(
+    accounts: Sequence[str], channels: Sequence[Channel] = ("email",), *, grounded: bool = False
+) -> tuple[NeedEvidence, ...]:
+    """One need per entry of `accounts`, spread over `channels` in turn, all on the same side; the first is a
+    known limit the documentation confirms when `grounded`, the others are new."""
+    return tuple(
+        NeedEvidence(
+            feedback_id=str(i + 1),
+            account_id=account,
+            segment="smb",
+            channel=channels[i % len(channels)],
+            kind="feature_request",
+            sentiment=-0.6,
+            need_id=i + 1,
+            resolution="known_limit" if grounded and i == 0 else "new",
+        )
+        for i, account in enumerate(accounts)
     )
 
 
 def _confidence(r: MethodRules) -> Topic:
     c = r.scoring.confidence
     values = c.values
-    sample = _evidence(c.min_items + 1, accounts=("A1", "A2", "A3"), channels=("email",))
-    one_channel = scoring.confidence(sample, r.scoring, pressure=False)
-    accounts = len({e.account_id for e in sample})
-    one_account = _evidence(c.min_items + 1, accounts=("A1",), channels=("email", "intake"))
-    capped = scoring.confidence(one_account, r.scoring, pressure=scoring.single_account_pressure(one_account))
+    accounts = tuple(f"A{i + 1}" for i in range(c.min_accounts))
+    one_voice = ("A1", "A1")
+    cases = [
+        _need_evidence(accounts, grounded=True),
+        _need_evidence(accounts),
+        _need_evidence(one_voice, ("email", "intake"), grounded=True),
+    ]
+    found = [
+        factors.confidence(items, r.scoring, pressure=scoring.single_account_pressure(items))
+        for items in cases
+    ]
 
-    def said(f: scoring.ConfidenceFactor, lang: Lang) -> str:
-        level = CONFIDENCE_TEXT[f.level](lang)
-        return f"{level} ({num(f.value, lang)})"
+    def met(f: factors.RequestConfidence) -> int:
+        return sum((f.volume_ok, f.channels_ok, f.agreement_ok, f.grounding_ok))
+
+    def said(f: factors.RequestConfidence, lang: Lang) -> str:
+        level = f"{CONFIDENCE_TEXT[f.level](lang)} ({num(f.value, lang)})"
+        if f.pressure_cap:
+            return level
+        return f"{met(f)} {'critères' if lang == 'fr' else 'criteria'} : {level}"
 
     return Topic(
         key="confiance",
         title=Text("Confidence (confiance)", "Confidence"),
         rule=Text(
-            f"Trois critères, chacun vrai ou faux : volume (au moins {c.min_items} retours retenus), "
-            "diversité (au "
-            f"moins {c.min_channels} canaux distincts) et accord (au moins {pct(c.min_agreement, 'fr')} des "
-            "retours "
-            f"du même côté ; un retour neutre, sentiment entre -{num(c.neutral_band, 'fr')} et "
-            f"+{num(c.neutral_band, 'fr')}, va avec les deux côtés). Trois critères remplis : confiance "
-            "forte "
-            f"({num(values['high'], 'fr')}) ; deux : moyenne ({num(values['medium'], 'fr')}) ; zéro ou un : "
-            "faible "
+            f"Quatre critères, chacun vrai ou faux : volume (au moins {c.min_accounts} comptes distincts : "
+            "un compte qui écrit six fois est une seule voix), diversité (au moins "
+            f"{c.min_channels} canaux distincts), accord (au moins {pct(c.min_agreement, 'fr')} des "
+            f"messages du même côté ; un message neutre, sentiment entre -{num(c.neutral_band, 'fr')} et "
+            f"+{num(c.neutral_band, 'fr')}, va avec les deux côtés ; un message compte une fois même quand "
+            "il porte deux besoins de la demande) et ancrage (au moins un besoin retenu que la "
+            "documentation confirme : une limite connue ou un défaut, jamais un besoin nouveau). "
+            f"{c.high_criteria} critères remplis ou plus : confiance forte ({num(values['high'], 'fr')}) ; "
+            f"{c.medium_criteria} : moyenne ({num(values['medium'], 'fr')}) ; moins : faible "
             f"({num(values['low'], 'fr')}), avec le signal « signal faible ». Pression d'un compte unique : "
-            "si toute "
-            "la demande vient d'un seul compte, ou seulement de collaborateurs internes (un commercial), la "
-            "confiance est plafonnée à faible et la demande est signalée ; Reach reste le vrai nombre de "
-            "comptes.",
-            f"Three criteria, each true or false: volume (at least {c.min_items} scored items), diversity "
-            "(at least "
-            f"{c.min_channels} distinct channels) and agreement (at least {pct(c.min_agreement, 'en')} of "
-            "the items "
-            f"on the same side; a neutral item, sentiment between -{num(c.neutral_band, 'en')} and "
-            f"+{num(c.neutral_band, 'en')}, sides with both). Three criteria met: high confidence "
-            f"({num(values['high'], 'en')}); two: medium ({num(values['medium'], 'en')}); zero or one: low "
-            f"({num(values['low'], 'en')}), with the « weak signal » flag. Single-account pressure: when the "
-            "whole "
-            "request comes from one account, or only from internal staff (a sales rep), confidence is capped "
-            "at "
-            "low and the request is flagged; Reach stays the true number of accounts.",
+            "si toute la demande vient d'un seul compte, ou seulement de collaborateurs internes (un "
+            "commercial), la confiance est plafonnée à faible et la demande est signalée ; Reach reste le "
+            "vrai nombre de comptes.",
+            f"Four criteria, each true or false: volume (at least {c.min_accounts} distinct accounts: an "
+            f"account writing six times is one voice), diversity (at least {c.min_channels} distinct "
+            f"channels), agreement (at least {pct(c.min_agreement, 'en')} of the messages on the same side; "
+            f"a neutral message, sentiment between -{num(c.neutral_band, 'en')} and "
+            f"+{num(c.neutral_band, 'en')}, sides with both; a message counts once even when it carries two "
+            "needs of the request) and grounding (at least one scored need the documentation confirms: a "
+            f"known limit or a defect, never a new need). {c.high_criteria} criteria met or more: high "
+            f"confidence ({num(values['high'], 'en')}); {c.medium_criteria}: medium "
+            f"({num(values['medium'], 'en')}); fewer: low ({num(values['low'], 'en')}), with the « weak "
+            "signal » flag. Single-account pressure: when the whole request comes from one account, or only "
+            "from internal staff (a sales rep), confidence is capped at low and the request is flagged; "
+            "Reach stays the true number of accounts.",
         ),
         parameters=(
             Parameter(
-                "min_items",
-                Text("volume : retours retenus au moins", "volume: scored items at least"),
-                c.min_items,
-                f"{STRATEGY} · scoring.confidence.min_items",
+                "min_accounts",
+                Text("volume : comptes distincts au moins", "volume: distinct accounts at least"),
+                c.min_accounts,
+                f"{STRATEGY} · scoring.confidence.min_accounts",
             ),
             Parameter(
                 "min_channels",
@@ -970,7 +1012,7 @@ def _confidence(r: MethodRules) -> Topic:
             ),
             Parameter(
                 "min_agreement",
-                Text("accord : part des retours du même côté", "agreement: share on the same side"),
+                Text("accord : part des messages du même côté", "agreement: share on the same side"),
                 c.min_agreement,
                 f"{STRATEGY} · scoring.confidence.min_agreement",
                 percent=True,
@@ -980,6 +1022,18 @@ def _confidence(r: MethodRules) -> Topic:
                 Text("neutre : |sentiment| au plus", "neutral: |sentiment| at most"),
                 c.neutral_band,
                 f"{STRATEGY} · scoring.confidence.neutral_band",
+            ),
+            Parameter(
+                "high_criteria",
+                Text("critères remplis pour une confiance forte", "criteria met for high confidence"),
+                c.high_criteria,
+                f"{STRATEGY} · scoring.confidence.high_criteria",
+            ),
+            Parameter(
+                "medium_criteria",
+                Text("critères remplis pour une confiance moyenne", "criteria met for medium confidence"),
+                c.medium_criteria,
+                f"{STRATEGY} · scoring.confidence.medium_criteria",
             ),
             *(
                 Parameter(
@@ -993,22 +1047,22 @@ def _confidence(r: MethodRules) -> Topic:
         ),
         example=Example(
             Text(
-                f"{one_channel.items} retours de {accounts} comptes, tous par e-mail, tous du même côté ; "
-                "puis "
-                f"{capped.items} retours d'un seul compte sur {len(capped.channels)} canaux.",
-                f"{one_channel.items} items from {accounts} accounts, all by e-mail, all on the same side; "
-                "then "
-                f"{capped.items} items from a single account over {len(capped.channels)} channels.",
+                f"{len(accounts)} besoins de {len(accounts)} comptes, tous par e-mail, tous du même côté, "
+                "dont un que la documentation donne comme limite connue ; puis les mêmes sans cette "
+                "limite ; puis "
+                f"{len(one_voice)} besoins d'un seul compte sur 2 canaux, dont une limite connue.",
+                f"{len(accounts)} needs from {len(accounts)} accounts, all by e-mail, all on the same side, "
+                "one of them a known limit in the documentation; then the same with no known limit; then "
+                f"{len(one_voice)} needs from a single account over 2 channels, one a known limit.",
             ),
             Text(
-                "Premier cas : volume et accord remplis, diversité non : confiance "
-                f"{said(one_channel, 'fr')}. "
-                f"Second cas : plafonnée par la pression d'un compte unique : {said(capped, 'fr')}.",
-                f"First case: volume and agreement met, diversity not: {said(one_channel, 'en')} confidence. "
-                f"Second case: capped by single-account pressure: {said(capped, 'en')}.",
+                f"Premier cas : {said(found[0], 'fr')}. Deuxième cas : {said(found[1], 'fr')}. "
+                f"Troisième cas : plafonnée par la pression d'un compte unique : {said(found[2], 'fr')}.",
+                f"First case: {said(found[0], 'en')}. Second case: {said(found[1], 'en')}. "
+                f"Third case: capped by single-account pressure: {said(found[2], 'en')}.",
             ),
         ),
-        code=(_module(scoring),),
+        code=(_module(factors), _module(scoring)),
         doc=RICE_VIEW,
         aliases=("confidence", "accord", "pression", "diversite", "volume"),
     )
@@ -1017,26 +1071,29 @@ def _confidence(r: MethodRules) -> Topic:
 def _effort(r: MethodRules) -> Topic:
     sizes = r.scoring.effort_tshirt_points
     table = {lang: ", ".join(f"{t} {num(sizes[t], lang)}" for t in scoring.TSHIRTS) for lang in LANGS}
-    by_size = scoring.effort(EffortEstimate(tshirt="L"), r.scoring)
-    estimated = 5
-    by_points = scoring.effort(EffortEstimate(points=estimated, tshirt="L"), r.scoring)
+    stories = {1: 3, 2: 2}  # two approved stories of the request, in points
+    override = 13.0
+    cases = [
+        factors.request_effort(po_points=None, story_points={}, tshirt="L", rules=r.scoring),
+        factors.request_effort(po_points=None, story_points=stories, tshirt="L", rules=r.scoring),
+        factors.request_effort(po_points=override, story_points=stories, tshirt="L", rules=r.scoring),
+    ]
+    points = [x.points for x in cases]
     return Topic(
         key="effort",
         title=Text("Effort", "Effort"),
         rule=Text(
-            "L'effort est toujours en points de story, comme la capacité de l'équipe. Les points de la story "
-            "quand "
-            "elle est estimée (sujet estimation), sinon la taille de t-shirt donnée par le modèle, traduite "
-            "en "
-            f"points : {table['fr']}. Un effort nul est refusé. Le PO peut corriger l'effort ; le classement "
-            "se "
-            "recalcule sans appel au modèle.",
-            "Effort is always in story points, like the team's capacity. The story's points when it is "
-            "estimated "
-            "(topic estimation), else the model's T-shirt size, mapped to points: "
-            f"{table['en']}. A zero effort is refused. The PO can correct the effort; the ranking is "
-            "recomputed "
-            "with no model call.",
+            "L'effort est toujours en points de story, comme la capacité de l'équipe. Il vient de la "
+            "première de trois sources qui répond, dans cet ordre : la correction du PO ; sinon la somme "
+            "des points des stories approuvées ou envoyées de la demande (sujet estimation) ; sinon la "
+            "taille de t-shirt donnée par le modèle, traduite en "
+            f"points : {table['fr']}. Un effort nul est refusé. Quand le PO corrige l'effort, le classement "
+            "se recalcule sans appel au modèle.",
+            "Effort is always in story points, like the team's capacity. It comes from the first of three "
+            "sources that answers, in this order: the PO's correction; else the sum of the points of the "
+            "request's approved or pushed stories (topic estimation); else the model's T-shirt size, mapped "
+            f"to points: {table['en']}. A zero effort is refused. When the PO corrects the effort, the "
+            "ranking is recomputed with no model call.",
         ),
         parameters=tuple(
             Parameter(
@@ -1049,22 +1106,21 @@ def _effort(r: MethodRules) -> Topic:
         ),
         example=Example(
             Text(
-                f"Une demande de taille L sans story estimée ; puis la même, sa story estimée à {estimated} "
-                "points.",
-                "A request of size L with no estimated story; then the same, its story estimated at "
-                f"{estimated} "
-                "points.",
+                "Une demande de taille L sans story approuvée ; puis la même avec deux stories approuvées de "
+                f"{_join([str(x) for x in stories.values()], 'fr')} points ; puis la même avec une "
+                f"correction du PO à {num(override, 'fr')} points.",
+                "A request of size L with no approved story; then the same with two approved stories of "
+                f"{_join([str(x) for x in stories.values()], 'en')} points; then the same with a PO "
+                f"correction of {num(override, 'en')} points.",
             ),
             Text(
-                f"Effort = {num(by_size.points, 'fr')} points, puis {num(by_points.points, 'fr')} points "
-                "(les points "
-                "de la story l'emportent).",
-                f"Effort = {num(by_size.points, 'en')} points, then {num(by_points.points, 'en')} points "
-                "(the "
-                "story's points win).",
+                f"Effort = {num(points[0], 'fr')} points (la taille), puis {num(points[1], 'fr')} points "
+                f"(la somme des stories), puis {num(points[2], 'fr')} points (la correction du PO).",
+                f"Effort = {num(points[0], 'en')} points (the size), then {num(points[1], 'en')} points "
+                f"(the stories' sum), then {num(points[2], 'en')} points (the PO's correction).",
             ),
         ),
-        code=(_module(scoring),),
+        code=(_module(factors), _module(scoring)),
         doc=RICE_VIEW,
         aliases=("tshirt", "taille", "cout"),
     )
@@ -1122,61 +1178,513 @@ def _quadrants(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(scoring),),
-        doc=DocLink(PRIORITIZATION, Text("valeur--effort", "valeur--effort")),
+        doc=DocLink("method/rice", Text("valeur--effort", "value--effort")),
         aliases=("quadrant", "quadrants", "valeur", "value", "mediane", "medianes"),
     )
 
 
-def _moscow(r: MethodRules) -> Topic:
-    shares, capacity = r.scoring.moscow, r.capacity
-    budgets = {k: capacity * getattr(shares, k) for k in scoring.COMMITTED}
-    ranked = scoring.rank(scoring.score_feature(_feature(f"P{p}", p), r.scoring) for p in (13, 8, 5, 3))
-    decisions = scoring.moscow(ranked, capacity, shares)
-    points = [num(d.effort, "fr") for d in decisions]
+def _horizon_of(r: MethodRules, sprints: int | None = None) -> capacity.Horizon:
+    """The horizon the plan fills, as `strategy.yaml` gives it (or a trial span)."""
+    return capacity.horizon(r.capacity, r.horizon_sprints, r.bug_reserve, sprints=sprints)
 
-    def placed(lang: Lang) -> str:
-        unit = "pts"
-        return ("; " if lang == "en" else " ; ").join(
-            f"{num(d.effort, lang)} {unit} → {MOSCOW_TEXT[d.category]}" for d in decisions
+
+def _horizon(r: MethodRules) -> Topic:
+    h = _horizon_of(r)
+    trial = _horizon_of(r, h.sprints + 1)
+    longest = capacity.MAX_SPRINTS
+    return Topic(
+        key="horizon",
+        title=Text("L'horizon du plan", "The plan's horizon"),
+        rule=Text(
+            f"Le plan couvre {h.sprints} sprints de {num(h.sprint_points, 'fr')} points, soit "
+            f"{num(h.total_points, 'fr')} points. Le code en met une part de côté pour les bugs "
+            f"(sujet reserve_bugs) : la capacité des fonctionnalités, que MoSCoW remplit (sujet moscow), "
+            f"est le reste, {num(h.feature_points, 'fr')} points. Le PO peut essayer un autre nombre de "
+            f"sprints, de 1 à {longest}, sur l'écran ou en le demandant à René : l'essai n'est jamais "
+            "enregistré et le plan réel ne change pas. Le nombre de sprints et la capacité d'un sprint sont "
+            "ceux de la stratégie.",
+            f"The plan covers {h.sprints} sprints of {num(h.sprint_points, 'en')} points, "
+            f"{num(h.total_points, 'en')} points in all. Code sets a share of it aside for bugs (topic "
+            "reserve_bugs): the feature capacity MoSCoW fills (topic moscow) is the rest, "
+            f"{num(h.feature_points, 'en')} points. The PO can try another number of sprints, 1 to "
+            f"{longest}, on the screen or by asking René: a trial is never saved and the real plan does not "
+            "change. The number of sprints and a sprint's capacity are the strategy's.",
+        ),
+        formula=Text(
+            "points du plan = sprints \u00d7 points par sprint",
+            "plan points = sprints \u00d7 points per sprint",
+        ),
+        parameters=(
+            Parameter(
+                "horizon_sprints",
+                Text("sprints du plan", "sprints in the plan"),
+                h.sprints,
+                f"{STRATEGY} · delivery.horizon_sprints",
+            ),
+            Parameter(
+                "sprint_points",
+                Text("points par sprint", "points per sprint"),
+                h.sprint_points,
+                f"{STRATEGY} · delivery.sprint_capacity_points",
+            ),
+            Parameter(
+                "max_sprints",
+                Text("sprints d'essai au plus", "trial sprints at most"),
+                longest,
+                _code(capacity, "MAX_SPRINTS"),
+            ),
+        ),
+        example=Example(
+            Text(
+                f"Le plan sur {h.sprints} sprints, puis un essai sur {trial.sprints} sprints.",
+                f"The plan over {h.sprints} sprints, then a trial over {trial.sprints} sprints.",
+            ),
+            Text(
+                f"{num(h.total_points, 'fr')} points dont {num(h.reserve_points, 'fr')} pour les bugs et "
+                f"{num(h.feature_points, 'fr')} pour les fonctionnalités ; en essai, "
+                f"{num(trial.total_points, 'fr')} points dont {num(trial.reserve_points, 'fr')} pour les "
+                f"bugs et {num(trial.feature_points, 'fr')} pour les fonctionnalités.",
+                f"{num(h.total_points, 'en')} points, {num(h.reserve_points, 'en')} for bugs and "
+                f"{num(h.feature_points, 'en')} for features; in the trial, {num(trial.total_points, 'en')} "
+                f"points, {num(trial.reserve_points, 'en')} for bugs and {num(trial.feature_points, 'en')} "
+                "for features.",
+            ),
+        ),
+        code=(_module(capacity), "api/app/prioritization/ranking.py"),
+        doc=DocLink(PLAN_PAGE, Text("horizon-du-plan", "the-horizon")),
+        aliases=("horizons", "sprints", "horizon_du_plan", "nombre_de_sprints"),
+    )
+
+
+def _reserve(r: MethodRules) -> Topic:
+    h = _horizon_of(r)
+    t = r.triage
+    day = timedelta(days=1)
+    urgent = bugs.URGENT
+
+    def request(fid: int, accounts: int, urgency: int, segment: Segment = "smb") -> bugs.Triage:
+        reports = [
+            Report(fid * 100 + k, "bug", f"A{fid}{k}", segment, urgency, EXAMPLE_NOW - day, False)
+            for k in range(accounts)
+        ]
+        return bugs.triage(reports, t, EXAMPLE_NOW)
+
+    wide = max(t.large_accounts, t.blocking_accounts)
+    lane = {
+        "a": request(1, t.blocking_accounts, urgent),  # blocking, not wide
+        "b": request(2, wide + 1, 1),  # wide, not blocking
+        "c": request(3, 1, 1),  # neither
+        "d": request(4, wide, urgent),  # both
+    }
+    ordered = sorted(lane.items(), key=lambda bug: bugs.sort_key(ord(bug[0]), bug[1]))
+
+    def row(name: str, x: bugs.Triage, lang: Lang) -> str:
+        accounts = _plural(
+            x.account_count,
+            "compte" if lang == "fr" else "account",
+            "comptes" if lang == "fr" else "accounts",
         )
+        return f"{name} ({x.severity}, {x.account_count} {accounts})"
+
+    def said(lang: Lang) -> str:
+        sep = " ; " if lang == "fr" else "; "
+        order = " > ".join(row(n, x, lang) for n, x in ordered)
+        now = [n for n, x in ordered if x.severity == "S1"]
+        first = "« à traiter maintenant »" if lang == "fr" else "« à traiter maintenant » (now)"
+        return f"{order}{sep}{', '.join(now)} : {first}."
+
+    reserve = pct(h.bug_reserve, "fr"), pct(h.bug_reserve, "en")
+    return Topic(
+        key="reserve_bugs",
+        title=Text("La réserve bugs", "The bug reserve"),
+        rule=Text(
+            f"Une part de l'horizon, {reserve[0]} soit {num(h.reserve_points, 'fr')} points sur "
+            f"{num(h.total_points, 'fr')}, est réservée aux bugs : le code la retire avant de remplir les "
+            f"fonctionnalités, qui disposent des {num(h.feature_points, 'fr')} points restants. Les bugs ne "
+            "passent jamais par RICE : ils forment leur propre liste, rangée par gravité (S1, puis S2, puis "
+            "S3), à gravité égale par le plus grand nombre de comptes, puis par la demande la plus "
+            "ancienne. La réserve dimensionne les fonctionnalités, elle ne raccourcit pas la liste des "
+            "bugs. Un bug S1 est à traiter maintenant, hors de tout budget, quelle que soit la réserve. "
+            "Une demande n'est jamais dans les deux listes.",
+            f"A share of the horizon, {reserve[1]}, that is {num(h.reserve_points, 'en')} points out of "
+            f"{num(h.total_points, 'en')}, is kept for bugs: code takes it out before filling the "
+            f"features, which have the remaining {num(h.feature_points, 'en')} points. Bugs never go "
+            "through RICE: they form their own list, ordered by severity (S1, then S2, then S3), at equal "
+            "severity by the most accounts, then by the oldest request. The reserve sizes the features; it "
+            "does not shorten the bug list. An S1 bug is for now, outside any budget, whatever the reserve "
+            "holds. A request is never in both lists.",
+        ),
+        parameters=(
+            Parameter(
+                "bug_reserve",
+                Text("part de l'horizon réservée aux bugs", "share of the horizon kept for bugs"),
+                h.bug_reserve,
+                f"{STRATEGY} · delivery.bug_reserve",
+                percent=True,
+            ),
+        ),
+        example=Example(
+            Text(
+                "Quatre bugs : a, bloquant mais pas large ; b, large mais pas bloquant ; c, ni l'un ni "
+                "l'autre ; d, les deux.",
+                "Four bugs: a, blocking but not wide; b, wide but not blocking; c, neither; d, both.",
+            ),
+            Text(said("fr"), said("en")),
+        ),
+        code=(_module(capacity), _module(planning), _module(bugs)),
+        doc=DocLink(PLAN_PAGE, Text("la-réserve-bugs", "the-bug-reserve")),
+        aliases=("reserve", "reserves", "reserve_de_bugs", "reserve_bug"),
+    )
+
+
+def _next_sprint(r: MethodRules) -> Topic:
+    h = _horizon_of(r)
+    budget = h.next_sprint_points
+    typed: list[tuple[float, MoSCoW]] = [
+        (13.0, "must"),
+        (13.0, "must"),
+        (8.0, "should"),
+        (5.0, "could"),
+        (3.0, "could"),
+    ]
+    above = capacity.cut_line(typed, budget)
+    below = [p for p, _ in typed[above:]]
+    return Topic(
+        key="prochain_sprint",
+        title=Text("La ligne du prochain sprint", "The next-sprint line"),
+        rule=Text(
+            "Le prochain sprint est la tête du plan que la capacité d'un sprint permet. Le code compte "
+            f"{num(budget, 'fr')} points de fonctionnalités par sprint (la capacité d'un sprint, "
+            f"{num(h.sprint_points, 'fr')} points, moins la réserve bugs de {pct(h.bug_reserve, 'fr')}) et "
+            "parcourt le plan dans l'ordre : il prend chaque fonctionnalité tant que le total reste dans ce "
+            "budget. La ligne est un préfixe : la première fonctionnalité qui ne tient pas la termine, même "
+            "si une plus petite plus bas tiendrait encore ; la première fonctionnalité Won't la termine "
+            "aussi, et le code ne met jamais un Won't au-dessus. Les épingles du PO passent avant (sujet "
+            "epingles) : le code remplit la place qu'elles laissent.",
+            "The next sprint is the head of the plan that one sprint's capacity allows. Code counts "
+            f"{num(budget, 'en')} points of features per sprint (a sprint's capacity, "
+            f"{num(h.sprint_points, 'en')} points, less the bug reserve of {pct(h.bug_reserve, 'en')}) and "
+            "walks the plan in order: it takes each feature while the total stays within that budget. The "
+            "line is a prefix: the first feature that does not fit ends it, even if a smaller one further "
+            "down would still fit; the first Won't ends it too, and code never puts a Won't above it. The "
+            "PO's pins come first (topic epingles): code fills the room they leave.",
+        ),
+        formula=Text(
+            "budget du prochain sprint = points par sprint \u00d7 (1 \u2212 part des bugs)",
+            "next-sprint budget = points per sprint \u00d7 (1 \u2212 bug share)",
+        ),
+        parameters=(
+            Parameter(
+                "sprint_points",
+                Text("points par sprint", "points per sprint"),
+                h.sprint_points,
+                f"{STRATEGY} · delivery.sprint_capacity_points",
+            ),
+            Parameter(
+                "bug_reserve",
+                Text("part des bugs", "bug share"),
+                h.bug_reserve,
+                f"{STRATEGY} · delivery.bug_reserve",
+                percent=True,
+            ),
+        ),
+        example=Example(
+            Text(
+                "Cinq fonctionnalités dans l'ordre du plan, de "
+                f"{_join([num(p, 'fr') for p, _ in typed], 'fr')} points, pour un budget de "
+                f"{num(budget, 'fr')} points.",
+                f"Five features in plan order, of {_join([num(p, 'en') for p, _ in typed], 'en')} points, "
+                f"for a budget of {num(budget, 'en')} points.",
+            ),
+            Text(
+                f"{above} au-dessus de la ligne ({num(sum(p for p, _ in typed[:above]), 'fr')} points) ; "
+                f"la suivante ({num(below[0], 'fr')} points) ne tient pas et termine la ligne, bien que "
+                f"celles de {_join([num(p, 'fr') for p in below[1:]], 'fr')} points tiendraient encore.",
+                f"{above} above the line ({num(sum(p for p, _ in typed[:above]), 'en')} points); the next "
+                f"({num(below[0], 'en')} points) does not fit and ends the line, though those of "
+                f"{_join([num(p, 'en') for p in below[1:]], 'en')} points would still fit.",
+            ),
+        ),
+        code=(_module(capacity), _module(planning)),
+        doc=DocLink(PLAN_PAGE, Text("la-ligne-du-prochain-sprint", "the-next-sprint-line")),
+        aliases=("ligne_du_prochain_sprint", "ligne_de_coupure", "coupure", "cut_line"),
+    )
+
+
+def _pins(r: MethodRules) -> Topic:
+    budget = _horizon_of(r).next_sprint_points
+    names = ["A", "B", "C", "D"]
+    rows: list[tuple[float, MoSCoW, planning.SprintPin | None]] = [
+        (13.0, "must", None),
+        (13.0, "must", None),
+        (8.0, "should", None),
+        (5.0, "could", None),
+    ]
+
+    def pinned(index: int, pin: planning.SprintPin) -> list[tuple[float, MoSCoW, planning.SprintPin | None]]:
+        return [(p, c, pin if i == index else None) for i, (p, c, _) in enumerate(rows)]
+
+    def above(sprint_rows: list[tuple[float, MoSCoW, planning.SprintPin | None]]) -> tuple[str, ...]:
+        line = planning.sprint_line(sprint_rows, budget)
+        return tuple(names[i] for i in line.order[: line.cut])
+
+    plain = above(rows)
+    in_c = above(pinned(2, "in"))
+    out_a = above(pinned(0, "out"))
+    heavy: list[tuple[float, MoSCoW, planning.SprintPin | None]] = [
+        (p, c, "in" if i < 3 else None) for i, (p, c, _) in enumerate(rows)
+    ]
+    over = planning.sprint_line(heavy, budget).pinned_points
+
+    def listed(x: tuple[str, ...], lang: Lang) -> str:
+        return _join(list(x), lang)
+
+    return Topic(
+        key="epingles",
+        title=Text("Les épingles du prochain sprint", "Next-sprint pins"),
+        rule=Text(
+            "Le PO peut forcer une fonctionnalité dans le prochain sprint (« Mettre dans le prochain "
+            "sprint ») ou l'en écarter (« Pas ce sprint »). Une épingle agit sur la ligne du prochain "
+            "sprint seulement (sujet prochain_sprint) : MoSCoW sur l'horizon est calculé comme sans "
+            "épingle, et la catégorie d'une fonctionnalité ne change pas. Les fonctionnalités épinglées "
+            "dedans passent au-dessus de la ligne en premier, dans l'ordre du plan, quelle que soit leur "
+            "catégorie et quels que soient leurs points ; le code remplit ensuite la place qu'elles "
+            f"laissent (les {num(budget, 'fr')} points du sprint moins les leurs) avec les fonctionnalités "
+            "non épinglées, dans l'ordre du plan, en sautant celles épinglées dehors. Si les épingles "
+            "dépassent à elles seules la capacité du sprint, elles restent toutes au-dessus de la ligne et "
+            "le plan le dit : rien n'est retiré en silence. Une épingle se défait comme tout changement du "
+            "PO.",
+            "The PO can force a feature into the next sprint (« Mettre dans le prochain sprint ») or keep "
+            "it out (« Pas ce sprint »). A pin acts on the next-sprint line only (topic prochain_sprint): "
+            "MoSCoW over the horizon is computed as without pins, and a feature's category does not "
+            "change. The features pinned in go above the line first, in plan order, whatever their "
+            "category and their points; code then fills the room they leave (the sprint's "
+            f"{num(budget, 'en')} points less theirs) with the unpinned features, in plan order, skipping "
+            "the ones pinned out. If the pins alone exceed the sprint's capacity, they all stay above the "
+            "line and the plan says so: nothing is dropped silently. A pin is undone like any change of "
+            "the PO's.",
+        ),
+        parameters=(),
+        example=Example(
+            Text(
+                f"Quatre fonctionnalités dans l'ordre du plan, A, B, C et D, de "
+                f"{_join([num(p, 'fr') for p, _, _ in rows], 'fr')} points, pour un budget de "
+                f"{num(budget, 'fr')} points. Sans épingle ; C épinglée dedans ; A épinglée dehors ; A, B "
+                "et C épinglées dedans.",
+                f"Four features in plan order, A, B, C and D, of "
+                f"{_join([num(p, 'en') for p, _, _ in rows], 'en')} points, for a budget of "
+                f"{num(budget, 'en')} points. With no pin; C pinned in; A pinned out; A, B and C pinned in.",
+            ),
+            Text(
+                f"Au-dessus de la ligne : {listed(plain, 'fr')} ; puis {listed(in_c, 'fr')} ; puis "
+                f"{listed(out_a, 'fr')} ; enfin A, B et C, soit {num(over, 'fr')} points épinglés pour "
+                f"{num(budget, 'fr')} de capacité, tous gardés.",
+                f"Above the line: {listed(plain, 'en')}; then {listed(in_c, 'en')}; then "
+                f"{listed(out_a, 'en')}; finally A, B and C, {num(over, 'en')} points pinned for "
+                f"{num(budget, 'en')} of capacity, all kept.",
+            ),
+        ),
+        code=(_module(planning), "api/app/prioritization/overrides/model.py"),
+        doc=DocLink(PLAN_PAGE, Text("épingles", "pins")),
+        aliases=("epingle", "epingler", "epingles_du_prochain_sprint", "pin", "pins"),
+    )
+
+
+def _grounding(r: MethodRules) -> Topic:
+    k, floor, chars = retrieve.GROUND_K, retrieve.GROUND_FLOOR, retrieve.SECTION_CHARS
+    resolutions: dict[Resolution, Text] = {
+        "exists": Text("existe", "exists"),
+        "shipped": Text("livré", "shipped"),
+        "known_limit": Text("limite connue", "known limit"),
+        "defect": Text("défaut", "defect"),
+        "new": Text("nouveau", "new"),
+    }
+    asked = [x for x in resolutions if x in REQUESTABLE]  # the ones that become requests
+    answered = [x for x in resolutions if x not in REQUESTABLE]
+    close = [Section(1, "p", "a", "Page", "Titre", "texte", floor + 0.1, False)]
+    far = [Section(2, "p", "b", "Page", "Titre", "texte", floor - 0.1, False)]
+    need_bug = NeedToGround(1, 1, "bug", "énoncé", ("citation",), None)
+    need_feature = NeedToGround(2, 2, "feature", "énoncé", ("citation",), None)
+    skipped = [
+        (decide.below_floor(far, floor), decide.decided_by_code(1, need, far, floor).resolution)
+        for need in (need_bug, need_feature)
+    ]
+    kinds = [decide.kind_after(x, "feature") for x in ("defect", "known_limit", "new")]
+    assert not decide.below_floor(close, floor) and skipped[0][0]
+    names = {lang: [resolutions[x](lang) for x in resolutions] for lang in LANGS}
+
+    def kind(x: NeedKind, lang: Lang) -> str:
+        return {"feature": Text("fonctionnalité", "feature"), "bug": Text("bug", "bug")}[x](lang)
+
+    return Topic(
+        key="ancrage",
+        title=Text(
+            "L'ancrage : vérifier un besoin dans la documentation", "Grounding a need in the documentation"
+        ),
+        rule=Text(
+            "Chaque besoin lu dans un retour est vérifié dans la documentation de Cadenza (son wiki, en "
+            f"français) avant de devenir une demande. Le code cherche les {k} sections les plus proches du "
+            "besoin (similarité cosinus, vecteurs calculés sur notre machine) et en montre au plus "
+            f"{chars} caractères chacune. Si la meilleure similarité est sous {num(floor, 'fr')}, ou s'il "
+            "n'y a aucune section, le code tranche seul, sans appel au modèle : « défaut » quand la "
+            "lecture y a vu un bug, sinon « nouveau ». Sinon le modèle rend un verdict par besoin, avec "
+            f"les sections citées et une raison : {_join([f'« {x} »' for x in names['fr']], 'fr')}. Le code "
+            "vérifie la réponse (chaque besoin jugé une fois, chaque citation parmi les sections montrées, "
+            "un verdict autre que « nouveau » appuyé sur au moins une section, « livré » sur une note de "
+            "version) et la renvoie au modèle une fois s'il y a une erreur. Seuls "
+            f"{_join([f'« {resolutions[x].fr} »' for x in asked], 'fr')} deviennent des demandes ; un besoin "
+            f"{_join([f'« {resolutions[x].fr} »' for x in answered], 'fr').replace(' et ', ' ou ')} reçoit "
+            "une réponse de la documentation et n'est jamais classé. Le type du besoin suit le verdict, "
+            "par code : « défaut » est un bug, « limite connue » une fonctionnalité ; dans les autres cas "
+            "la description du client fait foi. Un retour dont tous les besoins sont répondus devient une "
+            "question. Un besoin « limite connue » ou « défaut » compte comme ancrage dans la confiance "
+            "(sujet confiance). Un retour signalé comme consigne à une IA est jugé sur les énoncés, jamais "
+            "sur le texte du client.",
+            "Each need read in a feedback item is checked against Cadenza's documentation (its wiki, in "
+            f"French) before it becomes a request. Code looks for the {k} sections closest to the need "
+            f"(cosine similarity, vectors computed on our own machine) and shows at most {chars} "
+            f"characters of each. If the best similarity is below {num(floor, 'en')}, or there is no "
+            "section, code decides alone, with no model call: « defect » when the reading saw a bug, "
+            "else « new ». Otherwise the model returns one verdict per need, with the sections it cites and "
+            f"a reason: {_join([f'« {x} »' for x in names['en']], 'en')}. Code checks the answer (each need "
+            "judged once, each citation among the sections shown, a verdict other than « new » resting on "
+            "at least one section, « shipped » on a release note) and sends it back to the model once when "
+            "there is an error. Only "
+            f"{_join([f'« {resolutions[x].en} »' for x in asked], 'en')} become requests; a need that is "
+            f"{_join([f'« {resolutions[x].en} »' for x in answered], 'en').replace(' and ', ' or ')} is "
+            "answered by the documentation and never ranked. The need's "
+            "kind follows the verdict, by code: « defect » is a bug, « known limit » a feature; in the "
+            "other cases the customer's description stands. A feedback item whose needs are all answered "
+            "becomes a question. A « known limit » or « defect » need counts as grounding in confidence "
+            "(topic confiance). A feedback flagged as instructions to an AI is judged on the statements, "
+            "never on the customer's text.",
+        ),
+        parameters=(
+            Parameter(
+                "ground_k",
+                Text("sections montrées par besoin", "sections shown per need"),
+                k,
+                _code(retrieve, "GROUND_K"),
+            ),
+            Parameter(
+                "ground_floor",
+                Text("similarité sous laquelle le code tranche seul", "similarity below which code decides"),
+                floor,
+                _code(retrieve, "GROUND_FLOOR"),
+            ),
+            Parameter(
+                "section_chars",
+                Text("caractères montrés par section", "characters shown per section"),
+                chars,
+                _code(retrieve, "SECTION_CHARS"),
+            ),
+        ),
+        example=Example(
+            Text(
+                f"Deux besoins dont aucune section n'approche la similarité {num(floor, 'fr')} : l'un lu "
+                "comme un bug, l'autre comme une fonctionnalité ; puis un besoin de fonctionnalité jugé "
+                "« défaut », « limite connue » ou « nouveau ».",
+                f"Two needs for which no section reaches similarity {num(floor, 'en')}: one read as a bug, "
+                "the other as a feature; then a feature need judged « defect », « known limit » or « new ».",
+            ),
+            Text(
+                f"Sous le seuil, le code tranche : {resolutions[skipped[0][1]]('fr')} pour le bug, "
+                f"{resolutions[skipped[1][1]]('fr')} pour la fonctionnalité. Après le verdict, le type "
+                f"devient : {', '.join(kind(x, 'fr') for x in kinds)}.",
+                f"Below the floor, code decides: {resolutions[skipped[0][1]]('en')} for the bug, "
+                f"{resolutions[skipped[1][1]]('en')} for the feature. After the verdict the kind "
+                f"becomes: {', '.join(kind(x, 'en') for x in kinds)}.",
+            ),
+        ),
+        code=(_module(retrieve), _module(decide), "api/app/analysis/grounding/judge.py"),
+        doc=GROUNDING_PAGE,
+        aliases=("grounding", "ancrer", "ancre", "resolution", "resolutions", "limite_connue", "known_limit"),
+    )
+
+
+def _moscow(r: MethodRules) -> Topic:
+    shares = r.scoring.moscow
+    horizon = _horizon_of(r)
+    feature_capacity = horizon.feature_points
+    budgets = {k: feature_capacity * getattr(shares, k) for k in scoring.COMMITTED}
+    cap = r.scoring.ceiling_cap
+    ranked = scoring.rank(scoring.score_feature(_feature(f"P{p}", 13), r.scoring) for p in range(8))
+    decisions = scoring.moscow(ranked, feature_capacity, shares)
+    by_category = {c: sum(1 for d in decisions if d.category == c) for c in MOSCOW_TEXT}
+    capped, was_capped = capacity.cap_ceiling("must", cap.flags, cap)
+    flag_text = {
+        "single_account_pressure": Text("la pression d'un compte unique", "single-account pressure"),
+        "weak_signal": Text("un signal faible", "a weak signal"),
+        "suspicious_evidence_excluded": Text("un retour signalé", "a flagged item"),
+        "no_evidence": Text("aucune preuve", "no evidence"),
+    }
+
+    def counted(lang: Lang) -> str:
+        return ("; " if lang == "en" else " ; ").join(
+            f"{n} {MOSCOW_TEXT[c]}" for c, n in by_category.items() if n
+        )
+
+    def flags(lang: Lang) -> str:
+        return (" ou " if lang == "fr" else " or ").join(flag_text[f](lang) for f in cap.flags)
 
     return Topic(
         key="moscow",
         title=Text("MoSCoW et la capacité", "MoSCoW and capacity"),
         rule=Text(
             "Le modèle propose une catégorie pour chaque demande ; le code applique la règle de capacité "
-            "(règle "
-            "DSDM), en parts cumulées de la capacité d'un sprint "
-            f"({num(capacity, 'fr')} points) : Must au plus {pct(shares.must, 'fr')} "
-            f"({num(budgets['must'], 'fr')} points), Must + Should au plus {pct(shares.should, 'fr')} "
-            f"({num(budgets['should'], 'fr')} points), Must + Should + Could au plus "
-            f"{pct(shares.could, 'fr')} "
-            f"({num(budgets['could'], 'fr')} points) ; ce qui ne tient pas est Won't. Les Must passent en "
-            "premier : "
-            "le code place d'abord les demandes proposées Must, puis Should, puis Could, chacune dans "
-            "l'ordre du "
-            "classement. La proposition est un plafond : le code peut rétrograder, jamais promouvoir ; sans "
-            "proposition, une demande peut aller jusqu'à Must. Chaque décision garde sa raison.",
+            "(règle DSDM), en parts cumulées de la capacité des fonctionnalités de l'horizon "
+            f"({horizon.sprints} sprints de {num(r.capacity, 'fr')} points, moins "
+            f"{pct(horizon.bug_reserve, 'fr')} réservés aux bugs, soit "
+            f"{num(feature_capacity, 'fr')} points ; "
+            "sujet horizon) : Must "
+            f"au plus {pct(shares.must, 'fr')} ({num(budgets['must'], 'fr')} points), Must + Should au plus "
+            f"{pct(shares.should, 'fr')} ({num(budgets['should'], 'fr')} points), Must + Should + Could au "
+            f"plus {pct(shares.could, 'fr')} ({num(budgets['could'], 'fr')} points) ; ce qui ne tient pas "
+            "est Won't (« Pas cet horizon »). Les Must passent en premier : le code place d'abord les "
+            "demandes proposées Must, puis Should, puis Could, chacune dans l'ordre du classement RICE, "
+            "et donne à chacune la plus haute catégorie, à partir de sa proposition, qui respecte tous les "
+            "budgets cumulés. La proposition est un plafond : le code peut rétrograder, jamais promouvoir ; "
+            "sans proposition, une demande peut aller jusqu'à Must. Plafond des signaux faibles : une "
+            f"demande qui porte {flags('fr')} ne peut pas être proposée au-dessus de {MOSCOW_TEXT[cap.cap]}, "
+            "ce que le code applique à la proposition du modèle ; le plafond que le PO fixe lui-même n'est "
+            "jamais réduit. Le plan range ensuite les fonctionnalités par catégorie (Must, Should, Could, "
+            "Won't), puis par rang RICE dans chaque catégorie. Chaque décision garde sa raison.",
             "The model proposes a category for each request; code applies the capacity rule (the DSDM rule), "
-            "as "
-            f"cumulative shares of a sprint's capacity ({num(capacity, 'en')} points): Must at most "
-            f"{pct(shares.must, 'en')} ({num(budgets['must'], 'en')} points), Must + Should at most "
+            "as cumulative shares of the horizon's feature capacity "
+            f"({horizon.sprints} sprints of {num(r.capacity, 'en')} points, less "
+            f"{pct(horizon.bug_reserve, 'en')} kept for bugs, {num(feature_capacity, 'en')} points; "
+            "topic horizon): Must "
+            f"at most {pct(shares.must, 'en')} ({num(budgets['must'], 'en')} points), Must + Should at most "
             f"{pct(shares.should, 'en')} ({num(budgets['should'], 'en')} points), Must + Should + Could at "
-            "most "
-            f"{pct(shares.could, 'en')} ({num(budgets['could'], 'en')} points); what does not fit is Won't. "
-            "Musts "
-            "go first: code places the requests proposed Must, then Should, then Could, each in ranking "
-            "order. The "
-            "proposal is a ceiling: code may demote, never promote; with no proposal a request may reach "
-            "Must. "
-            "Every decision keeps its reason.",
+            f"most {pct(shares.could, 'en')} ({num(budgets['could'], 'en')} points); what does not fit is "
+            "Won't (« Pas cet horizon »). Musts go first: code places the requests proposed Must first, "
+            "then Should, then Could, each in RICE ranking order, and gives each the highest category, "
+            "from its proposal down, that keeps every cumulative budget. The proposal is a ceiling: code "
+            "may demote, never promote; with no proposal a request may reach Must. Weak-signal ceiling: a "
+            f"request that carries {flags('en')} cannot be proposed above {MOSCOW_TEXT[cap.cap]}; code "
+            "applies this to the model's proposal, and the ceiling the PO sets herself is never lowered. "
+            "The plan then orders the features by category (Must, Should, Could, Won't), then by RICE rank "
+            "within each category. Every decision keeps its reason.",
         ),
         parameters=(
             Parameter(
                 "capacity",
                 Text("capacité d'un sprint, en points", "sprint capacity, in points"),
-                capacity,
+                r.capacity,
                 f"{STRATEGY} · delivery.sprint_capacity_points",
+            ),
+            Parameter(
+                "horizon_sprints",
+                Text("sprints de l'horizon", "sprints in the horizon"),
+                horizon.sprints,
+                f"{STRATEGY} · delivery.horizon_sprints",
+            ),
+            Parameter(
+                "bug_reserve",
+                Text("part de l'horizon réservée aux bugs", "share of the horizon kept for bugs"),
+                horizon.bug_reserve,
+                f"{STRATEGY} · delivery.bug_reserve",
+                percent=True,
             ),
             *(
                 Parameter(
@@ -1194,18 +1702,34 @@ def _moscow(r: MethodRules) -> Topic:
         ),
         example=Example(
             Text(
-                f"Quatre demandes proposées Must, de {_join(points, 'fr')} points, classées (la moins "
-                "coûteuse "
-                "d'abord, à valeur égale).",
-                f"Four requests proposed Must, of {_join([num(d.effort, 'en') for d in decisions], 'en')} "
-                "points, "
-                "ranked (the cheapest first, at equal value).",
+                "Huit demandes de 13 points, toutes proposées Must, classées ; puis une demande proposée "
+                "Must qui porte un signal faible.",
+                "Eight requests of 13 points, all proposed Must, ranked; then a request proposed Must that "
+                "carries a weak signal.",
             ),
-            Text(placed("fr") + ".", placed("en") + "."),
+            Text(
+                f"{counted('fr')}. Avec le signal faible, le plafond passe de Must à "
+                f"{MOSCOW_TEXT[capped]}{'' if was_capped else ' (inchangé)'}.",
+                f"{counted('en')}. With the weak signal, the ceiling goes from Must to "
+                f"{MOSCOW_TEXT[capped]}{'' if was_capped else ' (unchanged)'}.",
+            ),
         ),
-        code=(_module(scoring),),
-        doc=DocLink(PRIORITIZATION, Text("moscow", "moscow")),
-        aliases=("capacite", "capacity", "must", "should", "could", "wont", "budget", "sprint"),
+        code=(_module(scoring), _module(capacity)),
+        doc=DocLink(PLAN_PAGE, Text("moscow", "moscow")),
+        aliases=(
+            "capacite",
+            "capacity",
+            "must",
+            "should",
+            "could",
+            "wont",
+            "budget",
+            "sprint",
+            "plafond",
+            "plafond_signal_faible",
+            "signal_faible",
+            "weak_signal",
+        ),
     )
 
 
@@ -1257,7 +1781,7 @@ def _lenses(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(scoring), "api/app/prioritization/strategy.py"),
-        doc=DocLink(PRIORITIZATION, Text("les-commandes", "the-controls")),  # the lens is a control
+        doc=DocLink("method/strategy-lenses", Text("choisir-une-lentille", "choosing-a-lens")),
         aliases=("lentille", "lens", "lenses", "strategie", "segment", "segments", "poids"),
     )
 
@@ -1360,7 +1884,7 @@ def _triage(r: MethodRules) -> Topic:
             ),
         ),
         code=(_module(bugs),),
-        doc=DocLink(PRIORITIZATION, Text("bugs--triage", "bugs--triage")),
+        doc=DocLink("method/bug-triage", Text("comment-un-bug-est-trié", "how-a-bug-is-triaged")),
         aliases=(
             "bug",
             "bugs",
@@ -1544,7 +2068,7 @@ def _approval(r: MethodRules) -> Topic:
         parameters=(),
         example=None,
         code=("api/app/stories/graphs/story.py", "api/app/assistant/tools/writes/story.py"),
-        doc=DocLink("app/stories", Text("la-décision", "the-decision")),
+        doc=DocLink("method/stories", Text("approuver-avant-plane", "approval-before-plane")),
         aliases=("approbation", "approval", "plane", "interrupt", "envoi", "valider", "pousser", "push"),
     )
 
@@ -1666,7 +2190,7 @@ def _evidence_rule(r: MethodRules) -> Topic:
         example=None,
         code=(_module(scoring), "api/app/assistant/answers/check.py"),
         doc=DocLink(
-            "app/assistant",
+            "assistant/asking",
             Text("comment-une-réponse-se-construit-et-se-vérifie", "how-an-answer-is-built-and-checked"),
         ),
         aliases=("preuve", "evidence", "ids", "citation", "citations", "chiffres", "verification"),
@@ -1677,6 +2201,7 @@ def _evidence_rule(r: MethodRules) -> Topic:
 BUILDERS: tuple[Callable[[MethodRules], Topic], ...] = (
     _themes,
     _trends,
+    _grounding,
     _requests,
     _backlog,
     _rice,
@@ -1685,7 +2210,11 @@ BUILDERS: tuple[Callable[[MethodRules], Topic], ...] = (
     _confidence,
     _effort,
     _quadrants,
+    _horizon,
+    _reserve,
     _moscow,
+    _next_sprint,
+    _pins,
     _lenses,
     _triage,
     _estimation,
@@ -1697,6 +2226,7 @@ BUILDERS: tuple[Callable[[MethodRules], Topic], ...] = (
 KEYS: tuple[str, ...] = (
     "themes",
     "tendances",
+    "ancrage",
     "demandes",
     "rapprochement_backlog",
     "rice",
@@ -1705,7 +2235,11 @@ KEYS: tuple[str, ...] = (
     "confiance",
     "effort",
     "valeur_effort",
+    "horizon",
+    "reserve_bugs",
     "moscow",
+    "prochain_sprint",
+    "epingles",
     "lentilles",
     "triage",
     "estimation",

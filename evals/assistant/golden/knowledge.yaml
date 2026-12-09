@@ -59,7 +59,7 @@
   why: "s28/q17 right on both; René's own docs (`doc:`), the assistant's window."
   question: "D'après ta doc, comment fonctionne la fenêtre de René ?"
   bind:
-    s: {section: {source: docs, any: ["app/assistant#la-fenêtre"]}}
+    s: {section: {source: docs, any: ["assistant/window#_top", "assistant/window#ouvrir-rené", "assistant/window#tailles-de-la-fenêtre"]}}
   tools: [search_docs]
   cite: [s]
 
@@ -69,17 +69,17 @@
   why: "s31/q05 right on both; what « Reset analysis » erases and keeps."
   question: "D'après ta doc, qu'est-ce que « Reset analysis » efface, et qu'est-ce qu'il garde ?"
   bind:
-    s: {section: {source: docs, any: ["console/reset-and-compare#reset-analysis"]}}
+    s: {section: {source: docs, any: ["console/reset-analysis#ce-quune-réinitialisation-efface", "console/reset-analysis#ce-quune-réinitialisation-garde"]}}
   tools: [search_docs]
   cite: [s]
 
-- id: g-kno-doc-trust
+- id: g-kno-doc-trust-plane
   layer: wiki
   skill: cite
-  why: "s28/q20 right on both; what is still to come on trust and safety."
-  question: "Qu'est-ce qui reste à venir côté confiance et sécurité, d'après ta doc ?"
+  why: "Replaces s28/q20 (what is still to come on trust): the docs list no future work. René's own docs on one trust guarantee: nothing reaches Plane without the PO's approval."
+  question: "D'après ta doc, qu'est-ce qui garantit que rien n'arrive dans Plane sans l'accord de la PO ?"
   bind:
-    s: {section: {source: docs, any: ["core/trust#ce-qui-reste-à-venir"]}}
+    s: {section: {source: docs, any: ["core/trust#la-po-décide-avant-plane", "method/stories#approuver-avant-plane"]}}
   tools: [search_docs]
   cite: [s]
 

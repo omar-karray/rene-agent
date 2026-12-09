@@ -1,112 +1,150 @@
 ---
-title: "Réinitialiser l'analyse"
-description: "Ce que la réinitialisation de l'analyse efface et conserve, et ce qu'il faut lancer ensuite."
+title: Réinitialiser l'analyse
+description: Ce que l'action "Reset analysis" de la console efface, ce qu'elle garde, et ce qu'il faut lancer ensuite.
 sidebar:
   order: 70
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (console user) -->
+L'action "Reset analysis" remet le pipeline avant l'Analyse. Elle efface ce que René a dérivé des retours (lectures, demandes, thèmes, scores, stories et ses propres tickets dans Plane) pour que l'Analyse et la Priorisation (« Prioritize » dans la console) puissent le reconstruire. Les retours eux-mêmes sont l'entrée fixe et ne sont jamais touchés. Cette page s'adresse à la personne qui pilote la console et veut relancer le pipeline, par exemple après un changement de modèle ou de prompt.
+
+Une **réinitialisation** est une exécution du graphe nommé `reset`, enregistrée dans l'historique des exécutions comme les autres. Une **portée** est la profondeur de la réinitialisation : "From grouping" (depuis le regroupement) ou "From reading" (depuis la lecture). Les **décisions de la PO** sont les thèmes, les demandes et les besoins que la PO a façonnés à la main dans l'application (renommés, fusionnés, déplacés, rangés, ou marqués « Pas une demande »).
+
+## Lancer une réinitialisation depuis la page Analysis
+
+L'action "Reset analysis" se trouve sur la page Analysis (`/console/pipeline/analysis`), dans le bloc Runner, à côté de l'action "Analysis". Son bouton affiche "Run". Il ouvre une boîte de confirmation ; rien n'est effacé tant que le bouton destructif de la boîte n'est pas pressé.
+
+| Contrôle | Ce qu'il fait |
+|---|---|
+| Bouton "Run" de la cellule "Reset analysis" | Ouvre la boîte "Reset René's analysis?". Il est désactivé tant qu'une autre exécution est en cours, car le pipeline fait une action à la fois. |
+| Portée "From grouping" | Garde les lectures de René sur chaque retour et leurs vecteurs : la prochaine Analyse les regroupe sans relire. |
+| Portée "From reading" | Efface aussi les lectures : la prochaine Analyse relit chaque retour, un appel au modèle chacun. |
+| Case "Also forget the PO's decisions" | Décochée par défaut. Cochée, les décisions de la PO sont effacées comme le reste. |
+| Listes "Clears" et "Keeps" | L'aperçu : chaque ligne est un type de donnée avec le nombre de lignes compté à l'ouverture de la boîte. Un "?" signifie que le compte est inconnu. |
+| Bouton "Cancel" | Ferme la boîte sans rien changer. |
+| Bouton "Reset from grouping" ou "Reset from reading" | Lance la réinitialisation avec la portée et la case choisies. Il reste désactivé tant que l'aperçu n'est pas chargé. |
+
+Écrit : supprime les tickets propres à René dans Plane, puis efface les tables dérivées de la base en une seule transaction, et enregistre une exécution `reset` et un événement `analysis.reset`.
+
+Le texte de la boîte énonce la règle pour Plane : seuls les tickets de René partent (ceux dont `external_source = po-copilot`), jamais le backlog, l'intake ni les commentaires. La boîte nomme aussi son équivalent make : `make reanalyze`.
+
+### L'aperçu de la boîte et ses messages
+
+| État | Ce que la boîte affiche |
+|---|---|
+| Chargement | "Counting…" |
+| Aperçu lu | Deux listes, "Clears" et "Keeps", puis une phrase sur le coût de la prochaine Analyse. |
+| Aperçu en échec | "The preview could not be read: ..." avec la raison. |
+| Plane illisible | "Plane cannot be read (...). The reset would stop there, before the database is touched." La ligne "plane work items" affiche "?". |
+
+La phrase de coût dépend de la portée. Depuis le regroupement : "The next Analysis groups the kept readings again: no reading call, only naming and writing." Depuis la lecture : "The next Analysis reads N feedback again: one model call each, then groups them." Quand les décisions sont gardées, la phrase ajoute : "What the PO shaped stays as she left it; new needs may join her requests."
+
+Le point d'accès de l'aperçu est `GET /console/reset?scope=grouping|reading&forget_po=false`. Il lit Plane et la base et ne change rien.
 
 ## Ce qu'une réinitialisation efface
 
-<!-- to write: list -->
+Toute réinitialisation efface les mêmes données dérivées. Les noms ci-dessous sont ceux des lignes de la liste "Clears".
 
-## Ce qu'elle conserve
+| Ligne de "Clears" | Ce que c'est | Portée |
+|---|---|---|
+| "plane work items" | Les tickets propres à René dans Plane (les stories approuvées par la PO et poussées). Supprimés en premier. | les deux |
+| "scores" | Les scores de René et les surcharges de la PO. | les deux |
+| "stories" | Les brouillons et les stories approuvées ; le fil en pause de chaque story part avec elle. | les deux |
+| "evidence" | Les identifiants de retours gardés comme preuves des demandes et des thèmes. | les deux |
+| "need links" | Le lien de chaque besoin vers sa demande est remis à vide : chaque besoin est de nouveau ouvert. Les besoins restent. | les deux |
+| "requests" | Les demandes. | les deux |
+| "theme links" | Les liens entre retours et thèmes. | les deux |
+| "themes" | Les thèmes. | les deux |
+| "needs" | Les besoins lus dans chaque retour, avec leurs vecteurs et leur ancrage. | "From reading" seulement |
+| "readings" | Les colonnes écrites par la lecture sur chaque retour (nature, sentiment, urgence, citation clé, langue, drapeau d'instruction suspecte, demandes de fonctionnalité, date de traitement). | "From reading" seulement |
+| "embeddings" | Le vecteur de chaque retour et le nom du modèle d'embedding. | "From reading" seulement |
 
-<!-- to write: the PO's decisions -->
+Avec "From grouping", les lignes "needs", "readings" et "embeddings" figurent plutôt sous "Keeps", et chaque besoin garde son ancrage (le verdict face à la documentation de Cadenza).
 
-## Oublier aussi les décisions du PO
+## Ce qu'une réinitialisation garde
 
-<!-- to write: the option -->
+Toute réinitialisation garde les mêmes données de base. Les noms ci-dessous sont ceux des lignes de la liste "Keeps".
 
-## Ensuite : l'analyse, puis la priorisation
+| Ligne de "Keeps" | Ce que c'est |
+|---|---|
+| "feedback" | Toutes les lignes de retours : l'entrée fixe. |
+| "accounts" | Les comptes clients. |
+| "runs" | L'historique des exécutions. |
+| "model calls" | Le journal des appels de chaque exécution. |
+| "chat threads" | Les conversations avec René. |
 
-<!-- to write: order -->
+Par défaut, une réinitialisation garde aussi les décisions de la PO, qui apparaissent comme quatre lignes de plus sous "Keeps" :
 
-## À lire aussi
-
-<!-- to write: links to the neighbouring pages, one line each -->
-
-## Texte existant (à retravailler)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-Les retours sont l'entrée fixe de René. Tout ce que René en dérive (lectures, demandes, thèmes, scores, stories) est
-jetable, et reconstruit chaque fois qu'on essaie un modèle ou un prompt. Deux parties de la page Runs servent cette
-boucle : **« Reset analysis »** dans le lanceur, et **« Compared with the previous run »** juste en dessous.
+| Ligne de "Keeps" | Ce qu'elle contient |
+|---|---|
+| "PO-kept themes" | Les thèmes façonnés par la PO. Un thème gardé garde ses demandes. |
+| "PO-kept requests" | Les demandes que la PO a renommées, dans lesquelles elle a fusionné, qu'elle a déplacées ou où elle a rangé des besoins. Une demande gardée garde ses besoins et son lien de thème ; une demande gardée dans un thème non gardé reste, sans thème. |
+| "not-a-request needs" | Les besoins que la PO a marqués « Pas une demande ». Ils restent à l'écart. |
+| "frozen readings" | Les retours qui portent un besoin gardé. Leur lecture est figée, donc une réinitialisation depuis la lecture ne vide pas une demande gardée. |
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
-  accTitle: La boucle pour essayer un modèle ou un prompt
-  accDescr: Les retours ne bougent pas. Reset analysis efface ce que René a dérivé, depuis le regroupement ou depuis la lecture. L'analyse puis la priorisation le reconstruisent. La page Runs compare chacune avec son passage précédent, par le code. L'opérateur change le modèle ou un prompt, puis efface de nouveau.
-  feedback[Retours<br/>l'entrée fixe]
-  reset[Reset analysis<br/>depuis le regroupement ou la lecture]
-  analysis[Analyse]
-  prioritize[Priorisation]
-  compare[Comparaison avec<br/>le passage précédent]
-  tune[Changer le modèle<br/>ou un prompt]
-  feedback --> reset --> analysis --> prioritize --> compare --> tune --> reset
-  class feedback src
-  class reset,analysis,prioritize,compare step
-  class tune po
+  accTitle: Ce qu'une réinitialisation efface et garde
+  accDescr: Une réinitialisation supprime d'abord les tickets de René dans Plane, puis efface scores, stories, preuves, demandes et thèmes dans la base. Depuis la lecture, elle efface aussi les lectures et les vecteurs. Les retours, comptes, exécutions, appels au modèle et conversations sont gardés, ainsi que les décisions de la PO sauf si l'option est cochée.
+  reset[Reset analysis]
+  plane[Tickets de René dans Plane<br/>supprimés en premier]
+  derived[Scores, stories, preuves,<br/>demandes, thèmes<br/>effacés]
+  readings[Besoins, lectures, vecteurs<br/>effacés depuis la lecture seulement]
+  base[Retours, comptes, exécutions,<br/>appels au modèle, conversations<br/>gardés]
+  decisions[Les décisions de la PO<br/>gardées sauf case cochée]
+  reset --> plane --> derived
+  reset --> readings
+  reset --> base
+  reset --> decisions
+  class reset po
+  class plane ext
+  class derived,readings step
+  class base src
+  class decisions po
 ```
 
-<figcaption>Le jeu de données ne bouge jamais ; seul ce que René en dérive est reconstruit et comparé.</figcaption>
+<figcaption>Plane passe en premier : s'il est injoignable, la réinitialisation s'arrête avant de toucher la base.</figcaption>
 </figure>
 
-#### « Reset analysis »
+## L'option "Also forget the PO's decisions"
 
-Un clic sur l'action ouvre une fenêtre de confirmation. Elle propose deux portées :
+La case "Also forget the PO's decisions" est décochée par défaut. Sa description dans la boîte dit : "Off: the themes and requests she renamed, merged, moved or placed needs into stay as she left them, and the needs she marked « Pas une demande » stay aside. On: they are cleared too, like everything else."
 
-| | « From grouping » (par défaut) | « From reading » |
-|---|---|---|
-| Efface | Les work items de René dans Plane, les scores (corrections du PO comprises, sauf sur une demande gardée par le PO), les stories, les preuves, les liens des besoins vers les demandes, les demandes, les liens entre retours et thèmes, les thèmes (sauf ce que le PO a façonné) | La même chose, plus les lectures : les besoins trouvés dans chaque retour, les colonnes que la lecture a écrites, et les vecteurs |
-| La prochaine analyse | Regroupe de nouveau les lectures gardées : aucun appel de lecture | Relit chaque retour : un appel au modèle par retour |
+Quand la case est cochée :
 
-Les vecteurs partent avec les lectures parce qu'un vecteur est calculé à partir de ce que la lecture a trouvé : un
-vecteur sans sa lecture serait périmé. **Toujours gardés :** les retours, les comptes clients, l'historique des
-passages et leurs appels au modèle, et les fils de discussion du chat.
+- les quatre lignes "PO-kept themes", "PO-kept requests", "not-a-request needs" et "frozen readings" passent de "Keeps" à "Clears" ;
+- les quatre marques sont effacées en premier, puis les mêmes instructions effacent toutes les lignes : rien de ce que la PO a façonné ne survit ;
+- avec "From reading", chaque retour est relu, et la phrase de la boîte compte donc tous les retours et non plus tous sauf les lectures figées.
 
-- **Les décisions du PO sont gardées.** Ce que le PO a façonné sur les pages des demandes et des thèmes (renommé,
-  fusionné, déplacé, placé, « Pas une demande ») reste, avec les lectures derrière et sa priorité sur ces demandes,
-  sauf si la case « Also forget the PO's decisions » est cochée. Voir [Modifier l'analyse](/fr/app/changing-the-analysis/).
-- **Un aperçu chiffré.** La fenêtre compte ce que la portée choisie effacerait et garderait, maintenant, sans rien
-  changer (`GET /console/reset`), et dit ce que coûtera la prochaine analyse. L'effacement ne part que du bouton de la
-  fenêtre.
-- **Plane d'abord, et seulement les éléments de René.** Il supprime les work items marqués de la source externe de
-  René (les stories que le PO a approuvées et que René a poussées), jamais le backlog, les tickets d'intake ni les
-  commentaires. Si Plane est illisible, la fenêtre le dit et l'effacement s'arrête là, avant la base de données : un
-  passage qui laisserait les stories de René dans le backlog y rattacherait les nouvelles demandes. La partie base de
-  données tient en une transaction.
-- **Jamais pendant un passage.** L'API refuse un effacement tant qu'un passage tourne (`409`), et refuse l'analyse et
-  la priorisation pendant un effacement. L'effacement est lui-même un passage, dans l'historique avec ses comptes.
-- **Le même code en ligne de commande** : `make reanalyze` affiche le même aperçu et demande une confirmation tapée.
-  Il refuse tant qu'un passage tient son verrou, quel que soit le processus qui le fait tourner (voir
-  [Passages](/fr/console/runs/#passages-vivants-passages-interrompus)).
+Écrit : case cochée, efface aussi les marques de la PO sur les thèmes, demandes, besoins et lectures.
 
-**Pourquoi un opérateur peut écrire dans Plane ici.** René n'écrit jamais dans Plane sans l'accord du PO. Cet
-effacement n'est pas René qui écrit dans le backlog : il n'est accessible que depuis la console et `make`, jamais
-depuis les graphes de René, son chat ou les écrans du produit, et il est confirmé chaque fois face à un aperçu
-([ADR-049](/fr/core/)). Code : `api/app/console/reset.py`, les portées dans `api/app/domain/reset.py`.
+## Comment une réinitialisation s'exécute
 
-#### « Compared with the previous run »
+Une réinitialisation tourne en arrière-plan et répond aussitôt avec son identifiant d'exécution. Elle a deux nœuds, `plane` puis `database`, suivis dans la vue en direct de la page Analysis et dans la page Runs.
 
-À la fin de chaque passage d'analyse et de priorisation, le code range un court **bilan** dans les statistiques du
-passage. La console montre le dernier passage de chacun face au précédent (`GET /console/runs/comparison`), chaque
-nombre et chaque écart calculés par le code (`api/app/domain/run_outcome.py`) :
+| Règle | Comportement |
+|---|---|
+| Une exécution à la fois | Une réinitialisation est refusée tant qu'une autre exécution est en cours (seed, ingest, analysis, prioritize, un lot de stories, une autre réinitialisation) : le bouton affiche "Reset analysis refused. HTTP 409: ..." avec le nom du graphe en cours. Analysis et Prioritize sont refusés pendant une réinitialisation. |
+| Plane d'abord | Si Plane est illisible ou si une suppression échoue, l'exécution échoue là et la base n'est pas touchée. |
+| Une transaction | La partie base de données est une seule transaction. |
+| Trace | L'exécution est stockée comme graphe `reset` avec les comptes de ce qu'elle a effacé ; le flux Activity reçoit un événement `analysis.reset` avec la portée et les comptes. |
 
-- **Analyse** : les thèmes, les demandes par type, les demandes de bug par gravité, les retours lus, les retours lus
-  mais dans aucun thème.
-- **Priorisation** : les candidates, classées, non notées, mises de côté (les demandes de bug, que le RICE ne classe
-  pas) ; puis le top dix du passage (le classement de René, avant toute correction du PO), chacune avec son rang, son
-  mouvement (« ↑2 », « entered », « left ») et son score RICE avant et après ; un avertissement si les deux passages
-  ont utilisé des lentilles stratégiques différentes.
-- **Les deux** : ce que le passage a coûté : appels au modèle, relances, éléments encore en échec après leur
-  relance, secondes.
+Quand l'exécution se termine, le bloc Runner affiche "Reset from grouping" ou "Reset from reading", puis ", the PO's decisions kept," ou ", the PO's decisions forgotten,", la durée et "Next: Analysis, then Prioritize.", suivis d'un compte par ligne effacée (par exemple "plane work items −2"). Dans l'historique, la colonne "what it did" affiche "from grouping, N themes, N requests, N Plane items cleared" (plus "N readings" depuis la lecture).
 
-Le classement est apparié par **le texte du titre**, parce que les identifiants changent d'un effacement à l'autre :
-une demande reconstruite est une nouvelle ligne. Un titre que René écrit autrement se lit donc comme une demande qui
-sort et une autre qui entre ; la console le dit à côté de la liste. Un passage sans bilan (plus ancien que la
-comparaison, en échec, ou arrêté avant le classement) est signalé comme tel, et rien n'est comparé.
+Points d'accès : `GET /console/reset` (aperçu), `POST /console/reset` avec `{scope, forget_po}` (202 et l'identifiant d'exécution), `GET /console/reset/run` (la dernière réinitialisation de ce processus de l'API et si elle tourne), `GET /runs/{id}/trace` (la trace en direct).
+
+## Ensuite : l'Analyse, puis la Priorisation
+
+Une réinitialisation laisse le pipeline avant l'Analyse. Pour reconstruire, dans l'ordre :
+
+1. Lancer "Analysis" sur la page Analysis. Elle lit les retours pas encore lus, regroupe les besoins en demandes et les demandes en thèmes. Voir [Analysis](/fr/console/analysis/).
+2. Lancer "Prioritize" sur la page Prioritize. Elle juge l'Impact, calcule le RICE par le code, propose le MoSCoW et écrit le rang. Voir [Prioritize](/fr/console/prioritize/). Une analyse qui crée ou modifie des demandes lance aussi toute seule une exécution de priorisation.
+
+Les stories ne sont pas reconstruites par une réinitialisation : elles sont rédigées de nouveau depuis l'application une fois le plan en place.
+
+## Équivalent make
+
+`make reanalyze [SCOPE=grouping|reading] [FORCE=1]` exécute le même code depuis l'hôte. Il affiche le même aperçu, demande de taper "reanalyze" pour confirmer (`FORCE=1` saute la question), puis efface. Il est refusé tant qu'une exécution est en cours. L'option d'oubli des décisions de la PO n'a pas de variable make ; le module accepte `--forget-po` quand on l'appelle directement avec `python -m app.console.reset`.
+
+Source : `web/app/console/runs/reset-dialog.tsx`, `web/app/console/runs/runner.tsx`, `api/app/console/reset.py`, `api/app/domain/reset.py`, `api/app/changes/keep.py`

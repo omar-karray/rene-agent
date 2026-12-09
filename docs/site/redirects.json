@@ -110,5 +110,7 @@
   "/decisions/": "/core/",
   "/fr/decisions/": "/fr/core/",
   "/reference/method/": "/method/reference/",
-  "/fr/reference/method/": "/fr/method/reference/"
+  "/fr/reference/method/": "/fr/method/reference/",
+  "/app/method/": "/method/reference/",
+  "/fr/app/method/": "/fr/method/reference/"
 }

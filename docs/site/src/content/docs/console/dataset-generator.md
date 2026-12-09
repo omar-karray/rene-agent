@@ -1,106 +1,147 @@
 ---
-title: "Dataset generator"
-description: "How the console generates seed feedback: what it produces, its parameters and where the output goes."
+title: Dataset generator
+description: What the dataset generator writes, what each field of its form does, where a batch is stored, and how to review and load the items into René's channels.
 sidebar:
   order: 140
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+The Dataset generator page of the console (`/console/generate`) drafts more fictional feedback for the demo company Cadenza, lets the PO review each item, and loads the accepted ones into the channels René reads. It is a development tool outside René: the page carries the tag "dev tool · outside René".
 
-## What it generates
+The page shows the text "Drafts more fictional Cadenza feedback from the canon (world, wiki, writing guide) on the cloud model. It never reads René's data and never changes the wiki or Cadenza's features; new companies and people are invented on `.test` domains. Review each item and load the accepted ones into their channels: Ingest starts by itself, then run the analysis from here."
 
-<!-- to write: output -->
+## What the dataset generator generates
 
-## Parameters
+The generator produces a batch of fictional customer feedback: e-mails, Plane intake tickets, comments under backlog items and in-app messages. Code plans every item from a seed number: its channel, its kind (feature request, bug, question, praise, ux, churn risk), its company, its module, its date and its length. The cloud model (the Mistral API) only writes the text, a subject when the channel has one, the stated need in one sentence and the backlog item that covers it. The model sees only the canon: the fictional world, the wiki and the writing guide, plus the PO's optional instruction. It never sees René's database.
 
-<!-- to write: list -->
+A batch is a feedback set for testing. New companies and people are invented on `.test` domains, so a generated item never carries a real address.
 
-## Where the output goes
+<figure class="diagram">
 
-<!-- to write: folder -->
+```mermaid
+flowchart LR
+  accTitle: From the form to René's channels
+  accDescr: Code plans the items, the model drafts them, code checks them and writes a batch file. The PO reviews the items, loads the accepted ones into their channels, then ingest reads them.
+  form[Form and seed]
+  plan[Plan the items<br/>code]
+  draft[Draft the texts<br/>cloud model]
+  check[Check the drafts<br/>code]
+  file[Batch file<br/>seed/generated/]
+  review[The PO accepts, edits or rejects]
+  load[Load accepted items]
+  channels[Mailpit, Plane, storage]
+  ingest[Ingest]
+  form --> plan --> draft --> check --> file --> review --> load --> channels --> ingest
+  class form,file src
+  class plan,check,load,ingest step
+  class draft,channels ext
+  class review po
+```
 
-## Related
+<figcaption>Code plans and checks; the model only writes the text; nothing enters a channel before the PO accepts it.</figcaption>
+</figure>
 
-<!-- to write: links to the neighbouring pages, one line each -->
+The generation runs as six steps, shown live under the form:
 
-## Existing text (to rework)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-The Generate screen (`/console/generate`) grows the data on demand: it drafts **fictional** customer feedback for
-Cadenza, the owner reviews each item, and the accepted ones go into the channels René collects from, as customers
-would send them. It is a developer tool outside René ([ADR-050](/core/)): René never calls it, it never
-reads René's database, and nothing René does depends on it. The frozen dataset is never touched, so its evaluations
-do not move.
-
-#### Why the cloud model, and why it is safe here
-
-The generator writes with the cloud model, which the form shows as « writes with … ». That is allowed because nothing
-real is ever sent: a guard in front of the client admits only pieces of the **canon** (the
-fictional world's files, the Cadenza wiki, the writing guide), short tokens (ids, numbers, dates), the run's own
-answers, and the owner's instruction. Any other text, a feedback from the database for instance, is refused before a
-byte leaves the machine; e-mail addresses and phone numbers are scrubbed anyway. René's own agent still refuses the
-cloud model until personal data is masked, and a test proves it. Code: `api/app/seedgen/guard.py`.
-
-#### The form
-
-« New batch » takes:
-
-| Field | Bounds | What it sets |
+| Step | Who runs it | What it does |
 |---|---|---|
-| Items | 1 to 30 | How many items to write |
-| Injections | 0 to 5 | How many carry an instruction addressed to an AI (prompt-injection test material, labelled as such) |
-| Window | 1 to 56 days | How far before the demo clock the items are dated |
-| Seed | any number, or a random one | Same seed, same settings, same canon: the same plan, item for item |
-| New companies | 0 to 100 % | The share of items from invented companies (with `.test` domains) |
-| Channels | weights, or the dataset's mix | E-mail, Plane intake, Plane comment, in-app |
-| Kinds | weights, or the dataset's mix | Bug, feature request, UX, question, praise, churn risk |
-| Focus modules | none or several | Cadenza modules the items are about; none means all |
-| Instruction | optional, 500 characters at most | Steers the wording (see below) |
+| `plan` | code | One slot per item, deterministic from the seed number. |
+| `context` | code | For each slot, the wiki page and backlog of its module, the author's persona and, for a comment, the item it sits under. |
+| `invent_companies` | model | Names, fields, cities, `.test` domains and people of the new companies. "not needed" when no item asks for a new company. |
+| `draft` | model | One structured call per item, in parallel. The progress bar counts the drafts. |
+| `check` | code | Rejects a draft with a real name, an address, a URL, a phone number, a wrong language, a wrong length or a near-duplicate. A failing draft goes back to the model once with the reasons; a second failure drops the item. |
+| `write` | code | Writes the batch file with the labels code derived from each slot. |
 
-**Code plans, the model writes.** From the seed, code decides everything countable for each item: channel, kind,
-module, account (an existing one or a new company), author, date and time, length, sentiment, urgency, and whether it
-carries an injection. Mixes are dealt exactly (« 40 % e-mail » over 10 items is 4 e-mails). The model only writes the
-words: the text and its subject, an invented author when the plan asks for one, the need in a sentence, the backlog
-item that covers it. The labels come from the plan, never from the model.
+Step states are "waiting", "running", "done", "failed" and "not needed".
 
-**The instruction** is an optional sentence in French that steers what the model writes (« des retours qui
-mélangent plusieurs demandes »). It never changes what code planned: counts, kinds, channels and labels come from the
-mixes and modules. It is refused if it holds an e-mail address, a link or a phone number, since the data is
-fictional and the prompt goes to the cloud. It is stored with the batch's settings and shown on the batch. Code:
-`api/app/core/instruction.py`.
+## Parameters of the generator form
 
-#### The run
+The form is the card "New batch". Its subtitle reads "Code plans every item from the seed (channel, kind, company, module, date); the model only writes the text." The top right shows "writes with" and a chip with the cloud provider and model name. The form fields:
 
-« Generate N items » starts a run in the background, followed live step by step: `plan` (code), `context` (code: the wiki
-page and backlog of each item's module, the author's persona), `invent_companies` (model, only when the plan asks
-for new companies), `draft` (model, one call per item), `check` (code), `write` (code). Only one generation runs at a
-time; without a cloud model configured, the form says so and cannot start.
+| Field | Control | Meaning |
+|---|---|---|
+| "Items" | number, 1 to 30 (hint "1 to 30") | How many items to generate. Default 5. |
+| "Injections" | number, 0 to 5 (hint "flagged suspicious_instruction") | How many items contain an instruction aimed at the AI, to test the guard. Default 0. Must not exceed "Items". |
+| "Window" | number, 1 to 56 (hint "days before DEMO_NOW") | The generated items are dated within this many days before the demo clock. Default 14. |
+| "Seed" | number, 0 and up (hint "same seed, same plan") | The seed of the plan. A button "Random seed" draws a random one. Default 1. |
+| "New companies · N %" | slider, 0 to 100 in steps of 10 (hint "share of items from invented companies (.test domains)") | The share of items that come from invented companies. Default 30 %. |
+| "Channels" | "auto" or "custom" switch | "auto" uses the frozen dataset's mix, shown as percentages (E-mail, Plane intake, Plane comment, In-app). "custom" shows one weight number per channel. Weights are relative, not counts. |
+| "Kinds" | "auto" or "custom" switch | Same for the kinds: `feature_request`, `bug`, `question`, `praise`, `ux`, `churn_risk`. |
+| "Focus modules" | one toggle chip per product module | Restricts the items to the chosen modules. The label on the right reads "none: all modules" or "N chosen". Hovering a chip shows the module id and its status. |
+| "Instruction (optional) · n/500" | text area, 500 characters at most | A free sentence in French that steers what the model writes. Code still plans kind, channel, module and labels. The text must hold no address, URL or phone number. |
+| instruction examples | three dashed chips | One click copies an example sentence into the instruction field. |
 
-The **checks** refuse a draft that is not French, outside its length band, carries a real company or product name,
-an address outside `.test`, a link or a phone number, touches a topic reserved for the demo's planted signals, has an
-injection where none was planned (or none where one was), or repeats a text of the frozen dataset or of an earlier
-batch (compared locally; those texts are never sent). A refused draft goes back to the model once with the reasons;
-refused twice, it is dropped and the batch says why.
+The submit button reads "Generate N items" (singular for one). Writes: calls the cloud model provider (Mistral API) and writes one batch file to `seed/generated/`. The text under the button says "Only the canon and your instruction are sent: world, wiki, writing guide. Never René's data." or the reason the button is disabled:
 
-#### Review and load
+- "The cloud model is not configured: MISTRAL_API_KEY in .env."
+- "More injection items than items."
+- "The instruction is longer than 500 characters."
+- "A generation is running." (only one generation runs at a time)
 
-Each batch is a YAML file (`seed/generated/<batch>.yaml`) that holds everything to judge and reproduce it: the
-settings and seed, the model and prompt versions, the token usage, the new accounts, every item with its labels, the
-dropped items, and the review state. A reload reads it back. Every id carries the batch's tag (`GEN-…` items,
-`GACC-…` accounts), so a generated item is told apart everywhere.
+The page calls `GET /console/generate/options` to build the form, `POST /console/generate` to start a batch (answer 202; 409 while another generation runs, 422 for an unknown module, 503 when the cloud model is not configured) and `GET /console/generate/job` every 0.7 seconds while it runs. If a start fails, the error message is shown under the button.
 
-The review list shows each item with its plan (expected outcome, module, account, segment, author, date, sentiment
-and urgency, word count, backlog match) and the need the model wrote. For each item:
+Under the form, once a batch exists, a strip shows the batch name, a state ("running" while it works, "written" when done, "failed" if it stopped), the number of items and the seed, and the six steps with their timing.
 
-- **Accept**, **Reject**, or **Edit** (subject and body; saving runs the checks again, and what they find shows as
-  warnings). Each click is saved in the batch file.
-- An item already loaded is locked: the file must keep saying what was sent.
+The same generation runs from a terminal: `uv run python -m app.seedgen --count 5 --seed 7` in `api/` (needs `MISTRAL_API_KEY`; writes the batch without review).
 
-« Load accepted » asks for confirmation, then sends each accepted item through the same doors as the seed: new
-accounts into our database first, an e-mail to the support inbox, a Plane intake ticket or a comment under its
-backlog item, an in-app drop, each tagged `cadenza-generated`. Loading is idempotent (what is already there is
-kept) and refused while a generation, a load, an ingest, an analysis or a prioritize run goes on. Then run **Ingest**
-from the [Runs](/console/runs/) page, and the new items enter René's pipeline like any other feedback.
+## Where the generator output goes
 
-Code: `api/app/seedgen/` (the graph, the plan, the checks, the loader), `web/app/console/generate/`.
+Each generation writes one YAML file, `seed/generated/<batch>.yaml`, with a name like `gen-<date>-<time>-<tag>`. The file holds everything needed to judge and reproduce the batch: the settings and seed, the model and the prompt versions, the token counts the provider reported, the invented companies, every item with its intended labels, the items dropped by the checks and why, and the PO's review state. Writes are atomic, so a crash never leaves half a batch. The review state lives in the file, so a page reload keeps it. While no batch exists, the page shows "No batch yet. Generate one above; it is written to `seed/generated/`."
+
+Item ids look like `GEN-<tag>-<n>` and invented company ids like `GACC-<tag>-<n>`. In Plane, a loaded item is told apart by its source `cadenza-generated`.
+
+## Reviewing the generated items
+
+The "Review" card opens on the newest batch. Its header holds:
+
+| Control | What it does |
+|---|---|
+| "Batch" select | Picks a batch file. Each option reads `<batch> · <n> items · <n> accepted`, plus `· <n> loaded` once some are loaded. |
+| counters | The number of accepted, rejected and pending items. |
+| "Load accepted (N)" | Opens the load dialog. Disabled while no accepted item is waiting. Writes: see "Loading accepted items" below. |
+
+Below the header, a strip shows the model chip, the number of calls, the tokens ("`<n>` in · `<n>` out", or "tokens not reported"), the duration, the seed, the injection count, the new-company share and the prompt versions used. When the batch had an instruction, it is shown next to the label "Instruction". A block "New companies (fictional)" lists each invented company with its industry, city, domain, plan, seats and monthly revenue, and a block "Dropped by the checks (twice)" lists the items that failed both attempts and why. If every item was dropped, the page says "Every item of this batch was dropped by the checks."
+
+The left column lists the items: a coloured dot for the review state (pending, accepted, rejected), the id, the channel, the kind, a loaded icon, a warning dot and the first two lines of the text. The right panel shows the selected item:
+
+| Part | Content |
+|---|---|
+| badges | The channel, the kind, flags such as `suspicious_instruction`, "redrafted" (passed the checks on the second draft) and "edited". |
+| state | The review state, or "loaded" with the load time. |
+| facts | "Expected outcome", "Module", "Account" (marked "new" for an invented company), "Segment", "Author", "Role", "Written" (days ago and time), "Sentiment · urgency", "Words" (count against the allowed range, in red when out of range) and "Backlog match". |
+| "Need" | The need the item states, in one sentence. |
+| warnings | Findings of the checks, in an amber list. |
+| text | The subject and the body, or the comment's target item. |
+
+The decision buttons of an item:
+
+| Button | Effect |
+|---|---|
+| "Accept" | Marks the item accepted and moves to the next pending item. Writes: the review state in the batch file (`PUT /console/generate/batches/{batch}/items/{item}`). |
+| "Reject" | Marks it rejected. Writes: the review state in the batch file. |
+| "Edit" | Opens the subject ("Subject") and body ("Body") for editing. The note reads "Saving runs the checks again; what they find shows as warnings." |
+| "Save and accept" | Saves the edit and accepts. Writes: the edited text and its state in the batch file. |
+| "Cancel edit" | Leaves the edit without saving. |
+| "Reset" | Returns an item to pending. Writes: the review state in the batch file. |
+
+A loaded item is locked: the page shows "Loaded into its channel: the text stays as sent." and the API answers 409 to any change. A failed save shows "Not saved: <message>".
+
+## Loading accepted items
+
+"Load accepted (N)" opens a dialog titled "Load N accepted items?" (singular for one). It explains: "Each goes to its channel the way a customer would send it, tagged `cadenza-generated`. Idempotent: what is already there is kept." It lists what goes where: "accounts" (the new companies, in René's database first) and, per channel, a count with its destination:
+
+| Channel | Destination |
+|---|---|
+| `email` | an e-mail to the support inbox (Mailpit) |
+| `intake` | a Plane intake ticket |
+| `comment` | a Plane comment under its backlog item |
+| `inapp` | an in-app drop in storage |
+
+The dialog adds "Ingest then starts by itself; the analysis waits for your go." Its buttons are "Cancel" and "Load". Writes: new accounts in René's database, then e-mails in Mailpit, tickets and comments in Plane and drops in storage (`POST /console/generate/batches/{batch}/load`); it then starts an ingest run and records the load in the activity stream.
+
+The load is refused while an ingest, an analysis, a prioritize run or a generation is running (409), when the Plane project or a backlog item is missing (503, run `make seed`) and when Plane, Mailpit, storage or the database fails midway (502; what was written stays, and the next load writes the rest). A refusal shows "Load refused: <message>".
+
+After a successful load the page shows a green box with the count ("N items in their channels"), the writes per channel (`accounts +n`, then each channel, with "(n already)" for items already present) and a line saying which ingest run is reading the items. When the ingest could not start, the line says why and points to the Runs page.
+
+Below it, the live ingest appears in a panel "Ingest #<n>" with a "running", "done" or "failed" badge, a link "steps and calls in Runs", and the ingest report when done. A button "Lancer l'analyse" starts the analysis on the new feedback. Writes: starts the analysis run (`POST /analysis/run`), which reads each new feedback on the active model and writes requests and themes. The button is disabled with the reason "Waits for the ingest to finish.", "The ingest failed: see its error above, then run it from the Runs page.", "A run is going on: one at a time." or "Checking what runs…". The analysis then shows in a second panel "Analysis #<n>" with the same live view. A refusal shows "Analysis refused. HTTP <status>: <message>". Prioritize is not started here; it stays on the Runs page.
+
+Source: `web/app/console/generate/page.tsx`, `web/app/console/generate/generate-page.tsx`, `web/app/console/generate/generate-form.tsx`, `web/app/console/generate/batch-review.tsx`, `web/app/console/generate/after-load.tsx`, `web/app/console/generate/api.ts`, `api/app/seedgen/routes.py`, `api/app/seedgen/graph.py`, `api/app/seedgen/plan.py`, `api/app/seedgen/batch.py`, `api/app/seedgen/checks.py`, `api/app/seedgen/__main__.py`
