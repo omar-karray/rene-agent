@@ -29,7 +29,7 @@ import { changeLine } from "../analysis-edit";
 import { ErrorNote } from "../error-note";
 import { PANEL_TRIGGER } from "../feedback-sheet";
 import { MovesList } from "./moves-list";
-import { useOpenRef } from "./refs";
+import { KeyedText, useOpenRef } from "./refs";
 
 /**
  * A change René proposed (ADR-063, René v2.3, P7): one card for every operation (rename, merge, move, « Pas une
@@ -213,7 +213,7 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-sm" lang="fr">
-        {line ?? `${view.detail.before} → ${view.detail.after}`}
+        {line ? <KeyedText text={line} bare /> : `${view.detail.before} → ${view.detail.after}`}
       </p>
       {/* The need's own words: two needs of one feedback joining one request are two different cards. */}
       {need && (
