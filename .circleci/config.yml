@@ -1,0 +1,231 @@
+# CI/CD on CircleCI (ADR-105; it replaces the two GitHub Actions workflows, see docs/DEPLOY.md).
+#
+# CI, on every push of every branch: the same `make` targets a developer runs locally, one job per part of the repo,
+# in parallel. Offline by design: no secrets, no `.env`, no LLM, no database (the tests use fakes and an in-memory
+# checkpointer). `make e2e` and `make eval` need the running stack and a model, so they stay local.
+#
+# CD, on `main` only, once every CI job has passed: an ARM machine (the server is a Hetzner CAX, ARM64) builds René's
+# two images natively and runs infra/prod/release.sh `offline`, the very script a person runs by hand: images loaded
+# on the server over SSH (no registry), the repo at this commit sent, then deploy.sh activate (dump both databases,
+# migrate, switch, health check, automatic rollback to the previous release on failure). The machine reaches the
+# server through the tailnet as an ephemeral `tag:ci` node; SSH is closed to the internet.
+#
+# Rollback by hand: Trigger Pipeline on `main` with the parameter action=rollback.
+#
+# Secrets, in the CircleCI context `production` (names only, values never in the repo), given only to the deploy and
+# rollback jobs; builds of forked pull requests never receive them (CircleCI's default, kept):
+#   TS_OAUTH_SECRET      Tailscale OAuth client secret allowed to create `tag:ci` auth keys
+#   DEPLOY_HOST          the server's tailnet name
+#   DEPLOY_SSH_KEY       CircleCI's own deploy key for `deployer` (ed25519), base64 on one line; the public half in
+#                        deployer's authorized_keys
+#   DEPLOY_KNOWN_HOSTS   the server's host key line, keyed by DEPLOY_HOST (checked against `tailscale status`)
+version: 2.1
+
+parameters:
+  action:
+    type: enum
+    enum: [deploy, rollback]
+    default: deploy
+
+executors:
+  python:
+    docker:
+      - image: python:3.12-trixie
+    resource_class: medium
+  node:
+    # Node 24 as in web/Dockerfile and docs/site/.node-version; trixie brings the python3 (3.13) the docs lint runs on
+    docker:
+      - image: node:24-trixie
+    resource_class: medium
+  vm:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: medium
+  vm-arm:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: arm.medium
+
+commands:
+  pnpm:
+    description: pnpm at the version the repo pins (`packageManager` in web/package.json)
+    steps:
+      - run:
+          name: install pnpm
+          command: npm install --global --silent "pnpm@$(node -p "require('./web/package.json').packageManager.split('@')[1]")"
+
+  production-access:
+    description: Join the tailnet as an ephemeral tag:ci node, then the `rene` SSH alias for deployer
+    steps:
+      - run:
+          name: join the tailnet (ephemeral tag:ci node)
+          command: |
+            curl -fsSL https://tailscale.com/install.sh | sh
+            sudo tailscale up --auth-key="${TS_OAUTH_SECRET}?ephemeral=true&preauthorized=true" \
+              --advertise-tags=tag:ci --hostname="circleci-${CIRCLE_BUILD_NUM}"
+      - run:
+          name: deployer's SSH key and the server's host key
+          command: |
+            install -d -m 700 ~/.ssh
+            # one line in the context (CircleCI mangles multi-line values): base64 of the private key file
+            (umask 077 && printf '%s' "$DEPLOY_SSH_KEY" | base64 --decode > ~/.ssh/deploy)
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts_rene
+            # the server's tailnet address, from Tailscale itself (no reliance on MagicDNS in the VM); the host key
+            # is still checked under the server's name
+            address=$(tailscale ip -4 "$DEPLOY_HOST")
+            printf 'Host rene\n  HostName %s\n  HostKeyAlias %s\n  User deployer\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  UserKnownHostsFile ~/.ssh/known_hosts_rene\n  StrictHostKeyChecking yes\n' \
+              "$address" "$DEPLOY_HOST" > ~/.ssh/config
+            ssh rene true
+
+  leave-tailnet:
+    steps:
+      - run:
+          name: leave the tailnet
+          when: always
+          command: sudo tailscale logout || true
+
+jobs:
+  api:
+    executor: python
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - uv-v1-{{ checksum "api/uv.lock" }}
+      - run:
+          name: install uv (the version in api/Dockerfile)
+          command: pip install --quiet --root-user-action=ignore uv==0.13.12
+      - run:
+          name: install dependencies (fails if uv.lock is out of date)
+          command: cd api && uv sync --locked
+      - save_cache:
+          key: uv-v1-{{ checksum "api/uv.lock" }}
+          paths:
+            - ~/.cache/uv
+      - run:
+          name: make lint-api
+          command: make lint-api
+      - run:
+          name: make test
+          command: make test
+
+  web:
+    executor: node
+    steps:
+      - checkout
+      - pnpm
+      - restore_cache:
+          keys:
+            - pnpm-web-v1-{{ checksum "web/pnpm-lock.yaml" }}
+      - run:
+          name: install dependencies
+          command: cd web && pnpm install --frozen-lockfile
+      - save_cache:
+          key: pnpm-web-v1-{{ checksum "web/pnpm-lock.yaml" }}
+          paths:
+            - ~/.local/share/pnpm/store
+      - run:
+          name: make lint-web
+          command: make lint-web
+      - run:
+          # the production build (standalone server), as the image builds it; the proxy URL only declares a rewrite
+          name: pnpm build
+          command: cd web && API_PROXY_URL=http://copilot.localhost pnpm build
+
+  docs:
+    executor: node
+    steps:
+      - checkout
+      - pnpm
+      - restore_cache:
+          keys:
+            - pnpm-docs-v1-{{ checksum "docs/site/pnpm-lock.yaml" }}-{{ checksum "seed/site/pnpm-lock.yaml" }}
+      # Each target installs with --frozen-lockfile, builds, then runs scripts/docs_lint.py on sources and dist
+      # (no `.env` here: the secret patterns, IP, host, e-mail and brief rules still apply).
+      - run:
+          name: make docs-lint (public docs site)
+          command: make docs-lint
+      - run:
+          name: make cadenza-build (Cadenza wiki)
+          command: make cadenza-build
+      - save_cache:
+          key: pnpm-docs-v1-{{ checksum "docs/site/pnpm-lock.yaml" }}-{{ checksum "seed/site/pnpm-lock.yaml" }}
+          paths:
+            - ~/.local/share/pnpm/store
+
+  prod:
+    executor: vm
+    steps:
+      - checkout
+      - run:
+          # a throwaway `.env` from the two examples (placeholders only): the production keys win over the local ones
+          name: docker compose config (local stack, production overlay)
+          command: |
+            awk -F= 'NR == FNR { if ($0 ~ /^[A-Z0-9_]+=/) prod[$1] = 1; next } !($1 in prod)' \
+              infra/prod/env.prod.example .env.example > .env
+            cat infra/prod/env.prod.example >> .env
+            COMPOSE_FILE=docker-compose.yml docker compose config --quiet
+            docker compose config --quiet
+            rm .env
+      - run:
+          name: shellcheck (infra/prod)
+          command: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.11.0 --external-sources infra/prod/*.sh
+
+  deploy:
+    executor: vm-arm
+    steps:
+      - checkout
+      - production-access
+      - run:
+          name: build the images here, load them on the server, deploy this commit
+          no_output_timeout: 30m
+          command: |
+            DEPLOY_ACTOR="ci:${CIRCLE_USERNAME:-circleci}" RENE_REGISTRY=ghcr.io/omar-karray \
+              bash infra/prod/release.sh offline rene
+      - run:
+          name: status
+          when: always
+          command: ssh rene "bash /srv/rene/current/infra/prod/deploy.sh status" || true
+      - leave-tailnet
+
+  rollback:
+    executor: vm
+    steps:
+      - checkout
+      - production-access
+      - run:
+          name: deploy.sh rollback
+          command: ssh rene "DEPLOY_ACTOR=ci:${CIRCLE_USERNAME:-circleci} bash /srv/rene/current/infra/prod/deploy.sh rollback"
+      - run:
+          name: status
+          when: always
+          command: ssh rene "bash /srv/rene/current/infra/prod/deploy.sh status" || true
+      - leave-tailnet
+
+workflows:
+  checks-and-deploy:
+    when:
+      equal: [deploy, << pipeline.parameters.action >>]
+    jobs:
+      - api
+      - web
+      - docs
+      - prod
+      - deploy:
+          requires: [api, web, docs, prod]
+          context: production
+          # one deployment at a time, in order, never two at once
+          serial-group: << pipeline.project.slug >>/production
+          filters:
+            branches:
+              only: main
+
+  rollback:
+    when:
+      and:
+        - equal: [rollback, << pipeline.parameters.action >>]
+        - equal: [main, << pipeline.git.branch >>]
+    jobs:
+      - rollback:
+          context: production
+          serial-group: << pipeline.project.slug >>/production

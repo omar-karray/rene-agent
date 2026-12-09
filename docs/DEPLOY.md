@@ -17,8 +17,7 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
 | `infra/prod/deploy.sh`, `lib.sh` | activate a release, roll back, status (as `deployer`) |
 | `infra/prod/backup.sh`, `restore.sh` | backups, restore, restore test, the golden demo state |
 | `infra/prod/is-a-dev/` | the register files (set-up A) and the NS justification (set-up B) |
-| `.github/workflows/ci.yml` | CI on every push and pull request (offline): **switched off on GitHub** for the beta |
-| `.github/workflows/cd.yml` | CD: images to GHCR, deploy over SSH after CI: **off** while CI is off |
+| `.circleci/config.yml` | CircleCI: the checks on every push (offline), then on `main` the deploy (`release.sh offline` from an ARM machine on the tailnet) and a rollback by hand (ADR-105) |
 | `api/tests/test_prod_gate.py` | the gate's trust boundary, tested on these files (`make test`) |
 
 ---
@@ -40,8 +39,9 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
   loopback entry point, `ops` (`127.0.0.1:8081` on the server), used by the scripts and through an SSH tunnel.
 - **One login:** Authelia, forward-auth on **every** public router (applied at the entry point, so no router can
   forget it), session cookie on the parent name.
-- **Images:** built for `linux/arm64` (the server is a Hetzner CAX, ARM64) and pushed to GHCR, tagged with the
-  commit sha, by CD on GitHub's ARM runner or from a machine (`make release`, §12); the server only pulls.
+- **Images:** built for `linux/arm64` (the server is a Hetzner CAX, ARM64), named with the commit sha, by
+  CircleCI's ARM machine or from a Mac (`make release`, §12), and loaded on the server over SSH (no registry
+  needed; a push to GHCR stays possible with `STEP=all`). Never built on the server.
 - **Storage:** silo, as locally, for our files and Plane's uploads (owner, 2026-12-07); private, no published
   port. Backups go off the server, encrypted, to an R2 bucket used only as a backup target (§10).
 - **Databases stay on the server** (§3). The model server is the only service outside the stack.
@@ -157,8 +157,8 @@ Order matters: the server first, then names, then the stack. Each step says how 
 3. **Hetzner cloud firewall** (if one is attached): the same rules (80/443 in, nothing else), or none (ufw does it).
    **« needs the owner's go »**
 4. **Tailscale ACL for CI:** an OAuth client that may create `tag:ci` keys (ephemeral), and a rule letting
-   `tag:ci` reach the server on port 22 only. Plain SSH as `deployer` goes through sshd, so Tailscale SSH's
-   browser check (kept for root) does not apply. **« needs the owner's go »**
+   `tag:ci` reach the server on port 22 only, as `deployer` (Tailscale SSH answers the tailnet's port 22: the
+   policy's `accept` rule is the access; the deploy key is kept for an sshd path). **« needs the owner's go »**
 5. **The off-server backup target:** one Cloudflare R2 bucket used only for backups (private, no public access, no
    `r2.dev` URL, location EU if wanted), one API token with Object Read & Write on that bucket only, its lifecycle
    and lock rules (§10). The live files stay on silo on the server: nothing to set up for them. **« needs the
@@ -185,11 +185,12 @@ Order matters: the server first, then names, then the stack. Each step says how 
    (they hold no secret: the code is the repo's), or as `deployer`:
    `docker login ghcr.io -u <owner> --password-stdin` with a token limited to `read:packages`.
    **« needs the owner's go »**
-10. **GitHub:** environment `production` (optionally « required reviewers »: the owner), its secrets
-    `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (from
-    `ssh-keyscan` over the tailnet, compared with the server's own `/etc/ssh/ssh_host_ed25519_key.pub`).
+10. **CircleCI:** the project on the repo (GitHub app, trigger « all pushes », config `.circleci/config.yml`) and a
+    context `production` holding `TS_OAUTH_SECRET`, `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (CircleCI's own key, its
+    public half in deployer's `authorized_keys`), `DEPLOY_KNOWN_HOSTS` (the host key Tailscale publishes for the
+    server, keyed by `DEPLOY_HOST`, checked against `tailscale status`).
     **« needs the owner's go »**
-11. **First run of CD:** Actions → CD → Run workflow on main, `deploy`. It pushes the two images, sends the release
+11. **First run of CD:** a push to `main` (CircleCI). It builds and loads the two images, sends the release
     and runs `deploy.sh activate <sha>`: pull, migrate (first time: no backup, nothing to roll back to), start,
     health (Let's Encrypt **staging** certificates: the public check runs with `--insecure`). **« needs the
     owner's go »** Check: `deploy.sh status`, every service healthy.
@@ -311,7 +312,7 @@ volumes (silo's objects with them), flushes Plane's cache and purges its queue, 
 healthy, then prints the row counts. **From the off-server copy** (a new server, a lost disk): after the bootstrap
 and a first deploy, `restore.sh fetch daily/<time>` downloads and decrypts it into `backups/daily/<time>/` and runs
 `verify`; then `full` on it. If the backup was taken on another release, deploy that release first
-(`deploy.sh rollback`, or CD on that commit), or migrate after the restore.
+(`deploy.sh rollback`, or a CircleCI rollback), or migrate after the restore.
 
 **Test the restore** (monthly, and after any change to these scripts): `restore.sh verify` on the latest daily
 restores both dumps into throwaway Postgres containers (the stack's own images, no network, removed after), checks
@@ -333,17 +334,15 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 
 ## 12. Routine
 
-- **Deploy (beta):** GitHub Actions are switched off (2026-12-09): run the gates locally (`make lint test`, the web
-  and docs builds), merge to main, then from a clean checkout of main
-  `make release STEP=offline RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias>` (below). With Actions back on, CD
-  deploys main after CI passes. Watch: `deploy.sh status` at the end of the run.
+- **Deploy:** merge a pull request into `main`: CircleCI runs the checks, then the `deploy` job (one at a time:
+  a serial group). Watch: the job's `status` step, or `deploy.sh status` on the server.
 - **Releasing from a machine** (CI down, or its build too slow): from a clean checkout of main on a Mac with
-  Apple silicon (native `linux/arm64`), log in to GHCR once (`docker login ghcr.io -u <owner> --password-stdin`,
-  a token allowed to write packages), then `make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias>`:
-  `infra/prod/release.sh` builds and pushes both images tagged with HEAD's sha, sends the repo at HEAD
-  (`git archive`) and runs `deploy.sh activate` as CD does. `STEP=images` only builds and pushes; `STEP=ship` only
-  deploys images already pushed. `<ssh-alias>` is the person's SSH alias for `deployer` over the tailnet.
-- **Rollback:** Actions → CD → `rollback`, or on the server `bash /srv/rene/current/infra/prod/deploy.sh rollback`.
+  Apple silicon (native `linux/arm64`), `make release STEP=offline RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias>`:
+  `infra/prod/release.sh` builds both images tagged with HEAD's sha, loads them on the server over SSH, sends the
+  repo at HEAD (`git archive`) and runs `deploy.sh activate`: what CircleCI's deploy job runs. With a GHCR login
+  allowed to write packages, `STEP=all` pushes instead of loading; `STEP=images` only builds and pushes; `STEP=ship`
+  only deploys images already on the server or pushed. `<ssh-alias>` is the person's SSH alias for `deployer` over the tailnet.
+- **Rollback:** CircleCI → Trigger Pipeline on `main` with `action=rollback`, or on the server `bash /srv/rene/current/infra/prod/deploy.sh rollback`.
   It switches to the previous release (its images are still on the server). A failed health check after a deploy
   rolls back by itself. **Migrations are not reverted:** if the previous release cannot read the new schema (it
   fails its health check or errors on pages), restore `backups/pre-deploy/<sha>` with `restore.sh full`; data
@@ -375,8 +374,8 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
   log beside `actor`): the console's Activity page lists it, filtered by person. On the server:
   `docker compose exec postgres psql -U copilot -c "select at, username, type, actor from activity_event order by at desc limit 50"`.
 - **Sign-ins:** Authelia's log (successes, failures, bans).
-- **Deploys and rollbacks:** `/srv/rene/shared/deploys.log` (when, who: `ci:<github login>` or the person,
-  from → to, result), and the CD run in GitHub.
+- **Deploys and rollbacks:** `/srv/rene/shared/deploys.log` (when, who: `ci:<CircleCI user>` or the person,
+  from → to, result), and the deploy job in CircleCI.
 - **Server access:** Tailscale's admin log (who connected), `journalctl -u ssh` for `deployer`.
 
 ## 15. Rotating secrets
@@ -394,8 +393,8 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 | `BACKUP_CRYPT_PASSWORD` | `.env` + the owner's password manager | new value: later copies use it; keep the old one while copies made with it are kept (30 days) | none |
 | `MISTRAL_API_KEY` | `.env` | new key, `docker compose up -d copilot-api`, revoke the old | none |
 | `LOCAL_LLM_API_KEY`, `EMBEDDINGS_API_KEY` (a model server that checks a token: vLLM `--api-key`) | `.env` (an older `.env`: `LMSTUDIO_API_KEY`, still read, ADR-078) | new token on the model server and in `.env`, `docker compose up -d copilot-api`; console Settings → Providers « Test connection » | René's model calls fail between the two |
-| deployer's SSH key | `~deployer/.ssh/authorized_keys`, GitHub secret `DEPLOY_SSH_KEY` | add the new key, update the secret, run CD, remove the old key | none |
-| Tailscale OAuth client | GitHub secrets | new client, secrets, revoke the old | none |
+| deployer's SSH key | `~deployer/.ssh/authorized_keys`, CircleCI context `production` | add the new key, update the context, run a deploy, remove the old key | none |
+| Tailscale OAuth client | CircleCI context `production` | new client, secrets, revoke the old | none |
 | GHCR read token (if used) | `~deployer/.docker/config.json` | new token, `docker login` again | none |
 
 Never: a secret in the repo, the docs, a commit message, a CI log, or a command line (use files and prompts).
@@ -420,13 +419,13 @@ Left, each « needs the owner's go »:
 
 - [x] Server: 8 GB, on the tailnet (created by the owner, 2026-12-07); root only until the bootstrap.
 - [ ] Bootstrap run on the server; Hetzner firewall checked.
-- [ ] Tailscale `tag:ci` + OAuth client; GitHub environment and secrets.
+- [x] Tailscale `tag:ci` + OAuth client; CircleCI context (2026-12-09: CI/CD moved off GitHub Actions, ADR-105).
 - [ ] Off-server target: the R2 backup bucket, its token, lifecycle and lock rules, the passphrase kept off the server.
 - [ ] The server's `.env`, Authelia's secrets and users file (names and passwords chosen by the owner).
 - [ ] is-a.dev pull request (A) and the NS request (B).
 - [ ] GHCR: public packages or a read token on the server.
 - [ ] First CD run, Plane bootstrap, seed, pipeline, production certificates, golden bake.
 - [ ] Plane accounts for the reviewers (option A, B or C of §8).
-- [ ] CD on push to main, once the manual runs are trusted.
+- [x] CD on push to main (CircleCI, after every check passes).
 - [ ] Shellcheck and actionlint: not available on the preparing machine; CI's `prod` job runs both on the first
       push (fix what they report before the first deploy).

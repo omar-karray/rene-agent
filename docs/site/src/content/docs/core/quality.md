@@ -24,7 +24,7 @@ This page explains how René is checked and what the checks have measured. It is
 - eslint and TypeScript on the web app;
 - the docs lint, which builds this site and the Cadenza wiki and fails on a secret, a private address or host, a real e-mail address, or a diagram that breaks the shared diagram style.
 
-The repository's CI workflow calls the same `make` targets, so a local run and CI cannot disagree.
+The repository's CI (CircleCI) calls the same `make` targets, so a local run and CI cannot disagree.
 
 ## Evals
 

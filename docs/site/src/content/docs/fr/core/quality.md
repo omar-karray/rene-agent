@@ -24,7 +24,7 @@ Cette page explique comment René est vérifié et ce que les vérifications ont
 - eslint et TypeScript sur l'application web ;
 - le lint de la documentation, qui construit ce site et le wiki de Cadenza et échoue sur un secret, une adresse ou un hôte privé, une vraie adresse e-mail, ou un diagramme qui rompt le style de diagramme partagé.
 
-Le workflow CI du dépôt appelle les mêmes cibles `make`, si bien qu'une exécution locale et la CI ne peuvent pas diverger.
+La CI du dépôt (CircleCI) appelle les mêmes cibles `make`, si bien qu'une exécution locale et la CI ne peuvent pas diverger.
 
 ## Évaluations
 

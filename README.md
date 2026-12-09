@@ -1,7 +1,6 @@
 # René, the Product Owners' copilot
 
-[![Docs](https://img.shields.io/badge/docs-rene--docs-0b7285)](https://rene-docs.ok-demo.workers.dev)
-![Status](https://img.shields.io/badge/status-public%20beta-7048e8)
+[![CircleCI: checks and deploy of main](https://dl.circleci.com/status-badge/img/circleci/9NjN9zgnwa88SMJi3PGMXk/BYTKpgwday3SUnnUnsbF5J/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/circleci/9NjN9zgnwa88SMJi3PGMXk/BYTKpgwday3SUnnUnsbF5J/tree/main) [![Release](https://img.shields.io/github/v/release/omar-karray/rene-agent?include_prereleases&label=release&style=flat&color=7048e8)](https://github.com/omar-karray/rene-agent/releases) [![docs rene-docs](https://img.shields.io/badge/docs-rene--docs-0b7285?style=flat)](https://rene-docs.ok-demo.workers.dev) ![status public beta](https://img.shields.io/badge/status-public%20beta-7048e8?style=flat) ![deployed on Hetzner ARM64](https://img.shields.io/badge/deployed%20on-Hetzner%20ARM64-D50C2D?style=flat&logo=hetzner&logoColor=white)
 
 René is an AI agent for the Product Owner of a SaaS. It reads customer feedback from every channel, groups it into
 requests and themes, ranks them with RICE and MoSCoW into a plan, and drafts user stories that reach the backlog
@@ -29,25 +28,31 @@ decides on, and runs guided skills (`/analyser`, `/organiser`, `/point`).
 
 ```mermaid
 flowchart LR
-  subgraph sources [Feedback]
-    mail[E-mail · Mailpit]
-    plane_in[Intake and comments · Plane]
-  end
-  subgraph rene [René]
-    graphs[LangGraph graphs<br/>analysis · prioritization · stories · chat]
-    rules[Rules in code<br/>RICE · MoSCoW · capacity · triage]
-    db[(Postgres + pgvector)]
-  end
+  accTitle: How René works
+  accDescr: Customer feedback is read and grouped by René, ranked by rules in code, written as stories, and sent to the Plane backlog only after the Product Owner approves. The model server is self-hosted or the Mistral API.
+  feedback[Customer feedback<br/>e-mail · Plane intake]
+  analyse[Read and group<br/>needs · requests · themes]
+  rank[Rank<br/>RICE · MoSCoW · plan, in code]
+  write[Write stories<br/>criteria · estimate]
+  review[The PO reviews]
+  plane[Plane backlog]
   llm[Model server<br/>self-hosted or Mistral API]
-  po((Product Owner))
-  backlog[Plane backlog]
-  sources --> graphs
-  graphs <--> llm
-  graphs --> rules --> db
-  graphs --> db
-  db --> po
-  po -- approves --> backlog
+  feedback --> analyse --> rank --> write --> review -- approves --> plane
+  llm -.-> analyse
+  llm -.-> write
+  classDef src fill:#f1f5f9,stroke:#94a3b8,color:#0f172a
+  classDef step fill:#eef2ff,stroke:#6366f1,color:#1e1b4b
+  classDef po fill:#fffbeb,stroke:#d97706,color:#451a03
+  classDef ext fill:#ecfdf5,stroke:#059669,color:#022c22
+  class feedback src
+  class analyse,rank,write step
+  class review po
+  class plane,llm ext
+  linkStyle default stroke:#94a3b8
 ```
+
+<sub>Grey: input · indigo: René's steps · amber: the PO's decision · green: outside systems. The same colours as the
+[documentation's diagrams](https://rene-docs.ok-demo.workers.dev).</sub>
 
 Five rules hold everywhere:
 
@@ -57,8 +62,17 @@ Five rules hold everywhere:
 - **Evidence everywhere.** Every theme, score and story keeps the ids of the feedback that justify it.
 - **Nothing reaches Plane without the PO.** Writes go through a LangGraph `interrupt()` that only the PO resumes.
 
-**Stack:** Python 3.12, FastAPI, LangGraph, SQLAlchemy and Alembic, Postgres with pgvector · Next.js 16, React 19,
-Tailwind, shadcn/ui · Plane (self-hosted), Mailpit, silo (S3) · Traefik, Docker Compose · Astro Starlight for the docs.
+**Stack**
+
+| | |
+|---|---|
+| Agent and API | ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white) ![FastAPI 0.165](https://img.shields.io/badge/FastAPI-0.165-009688?style=flat&logo=fastapi&logoColor=white) ![LangGraph 1.2](https://img.shields.io/badge/LangGraph-1.2-1C3C3C?style=flat&logo=langgraph&logoColor=white) ![LangChain 1.8](https://img.shields.io/badge/LangChain-1.8-1C3C3C?style=flat&logo=langchain&logoColor=white) ![Pydantic 2.14](https://img.shields.io/badge/Pydantic-2.14-E92063?style=flat&logo=pydantic&logoColor=white) ![SQLAlchemy 2.1](https://img.shields.io/badge/SQLAlchemy-2.1-D71F00?style=flat&logo=sqlalchemy&logoColor=white) ![Alembic 1.20](https://img.shields.io/badge/Alembic-1.20-6BA81E?style=flat) ![fastembed 0.9](https://img.shields.io/badge/fastembed-0.9-475569?style=flat) ![uv 0.13](https://img.shields.io/badge/uv-0.13-DE5FE9?style=flat&logo=uv&logoColor=white) |
+| Data and models | ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat&logo=postgresql&logoColor=white) ![pgvector 0.8](https://img.shields.io/badge/pgvector-0.8-4169E1?style=flat) ![silo S3](https://img.shields.io/badge/silo-S3-475569?style=flat) ![self-hosted model OpenAI-compatible](https://img.shields.io/badge/self--hosted%20model-OpenAI--compatible-475569?style=flat) ![Mistral API](https://img.shields.io/badge/Mistral-API-FA520F?style=flat&logo=mistralai&logoColor=white) |
+| Web | ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat&logo=nextdotjs&logoColor=white) ![React 19](https://img.shields.io/badge/React-19-087EA4?style=flat&logo=react&logoColor=white) ![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat&logo=typescript&logoColor=white) ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?style=flat&logo=tailwindcss&logoColor=white) ![shadcn ui](https://img.shields.io/badge/shadcn-ui-000000?style=flat&logo=shadcnui&logoColor=white) ![TanStack Query 5](https://img.shields.io/badge/TanStack%20Query-5-FF4154?style=flat&logo=tanstack&logoColor=white) |
+| Delivery | ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat&logo=docker&logoColor=white) ![Traefik 3.8](https://img.shields.io/badge/Traefik-3.8-24A1C1?style=flat&logo=traefikproxy&logoColor=white) ![Authelia SSO](https://img.shields.io/badge/Authelia-SSO-113155?style=flat) ![Tailscale tailnet](https://img.shields.io/badge/Tailscale-tailnet-242424?style=flat&logo=tailscale&logoColor=white) ![CircleCI CI/CD](https://img.shields.io/badge/CircleCI-CI%2FCD-343434?style=flat&logo=circleci&logoColor=white) ![Astro Starlight 7](https://img.shields.io/badge/Astro%20Starlight-7-BC52EE?style=flat&logo=astro&logoColor=white) ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat&logo=cloudflareworkers&logoColor=white) |
+
+Plane (self-hosted) is the backlog and Mailpit the inbox of the demo; either can be swapped for any backlog tool with an
+intake or any e-mail provider.
 The reasons behind each choice are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Run it
@@ -81,8 +95,8 @@ http://plane.localhost, Mailpit at http://mail.localhost. `make help` lists ever
 - `make test`: about 5,000 offline tests (domain rules, graphs on fake models, API, connectors on recorded fixtures).
 - `make eval PROVIDER=local|mistral`: each model step measured on a gold set; René's chat benched question by question in the console.
 - `make lint`: ruff, mypy, eslint, tsc, and a docs lint that blocks secrets, private addresses and real e-mails from the public sites.
-- Releases ship from a machine (`make release`): images built for ARM, a database dump, migrations, a health check and an
-  automatic rollback. The CI and CD workflows are written (`.github/workflows/`) but switched off on GitHub for the beta.
+- CircleCI runs lint, tests and both doc sites on every push, then deploys `main` once they pass: images built on ARM,
+  a database dump, migrations, a health check and an automatic rollback. `make release` does the same from a Mac.
 
 ## Repository
 
