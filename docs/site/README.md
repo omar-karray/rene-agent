@@ -1,7 +1,7 @@
 # René docs site (`docs/site`)
 
 The public documentation site, bilingual (English the reference at the root, French translation under `src/content/docs/fr/`, same paths; ADR-036): Astro Starlight, built to static files in `dist/` and served by a
-**Cloudflare Worker with static assets** (`thiga-po-copilot`), deployed by **Workers Builds** on every push.
+**Cloudflare Pages** (project `rene-docs`, https://rene-docs.pages.dev), deployed from `main` by Pages' Git integration: root `docs/site`, build `pnpm install --frozen-lockfile && pnpm run build` (the lint included), output `dist`, `NODE_VERSION=24`. `make docs-deploy` publishes the same build from a machine.
 This README is not published (only `src/` and `public/` end up in `dist/`).
 
 ## Local commands (from the repo root)

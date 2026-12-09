@@ -14,7 +14,7 @@ The site is an Astro Starlight project in `docs/site/`, managed with pnpm.
 - **Content** is Markdown and MDX under `src/content/docs/`. The sidebar has six groups: the start page, the product's app, the assistant, the method, the developer console and this Core reference.
 - **Diagrams** are Mermaid, drawn in the browser by the `astro-mermaid` integration, in one shared style. The colours come from custom properties in the site's stylesheet, so a diagram follows the light and dark switch without being drawn again. A diagram uses four node classes: grey for an input, indigo for an agent step, amber for a decision of the PO and green for a system outside René.
 - **Search** is Pagefind, built with the site.
-- **Hosting** is static: the build produces plain files, served by a Cloudflare Worker as static assets. There is no server code.
+- **Hosting** is static: the build produces plain files, served by Cloudflare Pages. There is no server code.
 
 ## Two languages
 
@@ -36,7 +36,7 @@ There is no comment that switches a rule off. A page that must describe a rule d
 
 ## Deploy
 
-The site is deployed by Cloudflare Workers Builds from the repository: a push to the production branch runs the build command, which includes the lint, and then deploys the output directory. The Worker's configuration is in `wrangler.jsonc`. `make docs-deploy` publishes from a developer's machine when needed. Locally, `make docs` runs the development server.
+The site is deployed by Cloudflare Pages from the repository: a merge into the production branch runs the build command, which includes the lint, and then publishes the output directory, `dist`. `make docs-deploy` publishes the same build from a developer's machine when needed. Locally, `make docs` runs the development server.
 
 ## René reads this site
 

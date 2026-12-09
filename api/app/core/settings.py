@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     embeddings_cache_dir: Path = Path("var/models")
     traefik_url: str = "http://traefik"
     # the two published sites (Cloudflare Workers, ADR-021), shown and checked in the console
-    docs_site_url: str = "https://thiga-po-copilot.ok-demo.workers.dev"
+    docs_site_url: str = "https://rene-docs.pages.dev"
     cadenza_wiki_url: str = "https://cadenza-wiki.ok-demo.workers.dev"
     web_url: str = "http://copilot-web:3000"
     # what a browser opens (app/core/links.py): the URLs above are docker-internal

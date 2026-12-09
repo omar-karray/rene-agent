@@ -161,7 +161,7 @@ lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app +
 lint-web: ## eslint + tsc (web)
 	cd web && pnpm lint && pnpm typecheck
 
-##@ Docs site (public, French: docs/site, Astro Starlight; deployed by Workers Builds, see docs/site/README.md)
+##@ Docs site (public, French: docs/site, Astro Starlight; deployed by Cloudflare Pages, see docs/site/README.md)
 
 docs: ## Docs site dev server (http://localhost:4321)
 	cd docs/site && pnpm install --frozen-lockfile && pnpm dev
@@ -183,12 +183,14 @@ release: ## Build René's images here (linux/arm64), push them, deploy HEAD: mak
 	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]"; exit 2; }
 	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
 
-# Quick fix without a PR: the same build and lint as Workers Builds, then an upload to the same Worker from this machine.
+# Quick fix without a PR: the same build and lint as Cloudflare Pages, then an upload to the same Pages project from this machine.
 # The next push to main redeploys from Git, so commit the fix as well or it disappears.
-docs-deploy: docs-build ## Deploy the docs site now from this Mac (build, lint, wrangler deploy); commit the fix too
+DOCS_PAGES_PROJECT ?= rene-docs
+docs-deploy: docs-build ## Deploy the docs site now from this Mac (build, lint, upload to Cloudflare Pages); commit the fix too
 	@test -n "$(call env_value,CLOUDFLARE_ACCOUNT_ID)" \
 	  || { echo "CLOUDFLARE_ACCOUNT_ID is not set in .env (see: wrangler whoami)"; exit 1; }
-	cd docs/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) pnpm exec wrangler deploy
+	cd docs/site && CLOUDFLARE_ACCOUNT_ID=$(call env_value,CLOUDFLARE_ACCOUNT_ID) \
+	  pnpm exec wrangler pages deploy dist --project-name $(DOCS_PAGES_PROJECT) --branch main
 	@git status --short docs/site | grep -q . && echo "Reminder: docs/site has uncommitted changes; commit them before the next push to main." || true
 
 ##@ Cadenza wiki (the fictional company's wiki: seed/site, Astro Starlight on seed/docs; a Cloudflare Worker, see seed/site/README.md)

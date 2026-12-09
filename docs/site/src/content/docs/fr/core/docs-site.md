@@ -14,7 +14,7 @@ Le site est un projet Astro Starlight dans `docs/site/`, géré avec pnpm.
 - **Le contenu** est en Markdown et MDX sous `src/content/docs/`. La barre latérale compte six groupes : la page de départ, l'application du produit, l'assistant, la méthode, la console développeur et cette référence Core.
 - **Les diagrammes** sont en Mermaid, dessinés dans le navigateur par l'intégration `astro-mermaid`, dans un style commun. Les couleurs viennent de propriétés personnalisées de la feuille de style du site : un diagramme suit donc le commutateur clair et sombre sans être redessiné. Un diagramme utilise quatre classes de nœuds : gris pour une entrée, indigo pour une étape d'agent, ambre pour une décision de la PO et vert pour un système extérieur à René.
 - **La recherche** est Pagefind, construit avec le site.
-- **L'hébergement** est statique : la construction produit des fichiers simples, servis par un Worker Cloudflare comme ressources statiques. Il n'y a aucun code serveur.
+- **L'hébergement** est statique : la construction produit des fichiers simples, servis par Cloudflare Pages. Il n'y a aucun code serveur.
 
 ## Deux langues
 
@@ -36,7 +36,7 @@ Aucun commentaire ne désactive une règle. Une page qui doit décrire une règl
 
 ## Déploiement
 
-Le site est déployé par Cloudflare Workers Builds depuis le dépôt : un push sur la branche de production lance la commande de construction, qui inclut le lint, puis déploie le répertoire de sortie. La configuration du Worker est dans `wrangler.jsonc`. `make docs-deploy` publie depuis la machine d'un développeur en cas de besoin. En local, `make docs` lance le serveur de développement.
+Le site est déployé par Cloudflare Pages depuis le dépôt : une fusion dans la branche de production lance la commande de construction, qui inclut le lint, puis publie le répertoire de sortie, `dist`. `make docs-deploy` publie la même construction depuis la machine d'un développeur en cas de besoin. En local, `make docs` lance le serveur de développement.
 
 ## René lit ce site
 
