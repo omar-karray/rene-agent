@@ -89,7 +89,7 @@ export function AssistantBench() {
           className="flex h-[80dvh] min-h-0 flex-col overflow-hidden rounded-xl border bg-background lg:h-full"
         >
           <header className="flex items-center gap-2 border-b py-2 pr-2 pl-4">
-            <ChatTitle threadId={assistant.threadId} t={DICTIONARIES[locale]} />
+            <ChatTitle threadId={assistant.threadId} show="id" t={DICTIONARIES[locale]} />
             <span
               className="shrink-0 rounded border border-dashed px-1.5 py-0.5 font-mono text-[10px] leading-none whitespace-nowrap text-muted-foreground"
               title={`${BRAND.name} speaks the product language (the header switch on the product screens), as the PO sees it. ADR-025.`}

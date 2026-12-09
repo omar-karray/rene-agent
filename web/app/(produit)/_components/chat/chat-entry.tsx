@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   ArrowUpDown,
   Ban,
@@ -36,7 +37,7 @@ import {
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { refLabel, type ChatEntry, type Ref, type RefType, type ToolSummary } from "@/lib/assistant";
-import type { OtherEntry, ToolEntry } from "@/lib/chat-view";
+import { toolLabel, type OtherEntry, type ToolEntry } from "@/lib/chat-view";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,11 @@ import { ProposalCard } from "./proposal-card";
 import { StoryCard } from "./story-card";
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
+  get_items: FileSearch, // tool set v2 (ADR-068)
+  list_items: ListOrdered,
+  count_items: Hash,
+  search: Search,
+  get_activity: Activity,
   search_feedback: Search,
   count_feedback: Hash,
   get_themes: Layers,
@@ -255,7 +261,7 @@ export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; wor
           <ul aria-label={t.chat.toolFilters.label} className="space-y-0.5 border-t px-2.5 py-1.5 text-[11px] text-muted-foreground">
             {filtered.map((entry) => (
               <li key={entry.id}>
-                <span className="text-foreground/80">{t.chat.tools[entry.name] ?? entry.name}</span>
+                <span className="text-foreground/80">{toolLabel(entry.name, entry.args, t.chat.tools)}</span>
                 {" · "}
                 {filterWords(entry.summary?.filters ?? {}, t).join(" · ") || t.chat.toolFilters.none}
               </li>
@@ -293,7 +299,7 @@ function ToolCall({ entry, locale }: { entry: ToolEntry; locale: Locale }) {
     <li className="space-y-1.5 px-2.5 py-2">
       <p className="flex items-center gap-2">
         {running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
-        <span className="font-medium">{t.chat.tools[entry.name] ?? entry.name}</span>
+        <span className="font-medium">{toolLabel(entry.name, entry.args, t.chat.tools)}</span>
         {entry.auto && (
           <span title={t.chat.foundByReneHint} className="rounded border px-1 text-[10px] text-muted-foreground">
             {t.chat.foundByRene}

@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint && node scripts/i18n-unused.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --no-warnings --test lib/*.test.ts"
   },
