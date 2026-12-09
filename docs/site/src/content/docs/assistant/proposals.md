@@ -7,6 +7,9 @@ sidebar:
 
 When René thinks a change would help (a clearer title, two requests merged, a request moved to another theme, a priority raised), he does not make it: he proposes it on a card in the thread, and the PO decides. This page is for the PO. It shows what a **proposal** is, what its card contains, the two ways to answer (the buttons and a typed « oui » or « non »), the proposals René can make, and what happens after the decision.
 
+<img src="/screens/en/light/proposal-card.png" alt="A placement proposal card in the chat, applied, with its undo button." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/proposal-card.png" alt="A placement proposal card in the chat, applied, with its undo button." class="light:sl-hidden" loading="lazy" />
+
 ## What a proposal is
 
 A proposal is a change to the analysis or the plan that René suggests in the chat. It is saved as « en attente » (waiting) and nothing changes until the PO decides. The card says so: « Rien ne change sans votre décision. » (Nothing changes without your decision.)

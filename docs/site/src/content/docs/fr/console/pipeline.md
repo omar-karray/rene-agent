@@ -7,7 +7,8 @@ sidebar:
 
 Le menu "Pipeline" de la console contient une page par étape du pipeline de René : "Ingest", "Knowledge index", "Analysis" et "Prioritize". Les quatre pages partagent une même mise en page, décrite ici. Une étape est un pas du pipeline que l'opérateur lance depuis un bouton ; ses actions sont des exécutions en arrière-plan, et une exécution (un « run ») est un passage enregistré d'un graphe (un programme LangGraph de René).
 
-<!-- screen: console-pipeline-analysis.png -->
+<img src="/screens/console/light/pipeline.png" alt="La page d'étape Analysis de la console : le lanceur, puis la comparaison avec l'exécution précédente." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/console/dark/pipeline.png" alt="La page d'étape Analysis de la console : le lanceur, puis la comparaison avec l'exécution précédente." class="light:sl-hidden" loading="lazy" />
 
 <figure class="diagram">
 

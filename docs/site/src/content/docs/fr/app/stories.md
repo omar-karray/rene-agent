@@ -9,7 +9,8 @@ L'écran « Stories » transforme une demande en user story que l'équipe peut c
 
 Une **story** est une user story rédigée à partir d'une demande (une fonctionnalité que des clients réclament, voir [Demandes](/fr/app/requests/)) : René l'écrit, la contrôle et l'estime, puis elle attend la PO. Les mots d'un brouillon sont ceux de René, en violet avec une puce qui nomme le modèle et le run ([Lire un écran](/fr/app/reading-a-screen/)) ; les points, le verdict et les comptes sont ceux du code.
 
-<!-- screen: app-story.png -->
+<img src="/screens/fr/light/stories.png" alt="Le brouillon d'une story : le titre, les champs En tant que / je veux / afin que, les critères d'acceptation et les contrôles INVEST." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/stories.png" alt="Le brouillon d'une story : le titre, les champs En tant que / je veux / afin que, les critères d'acceptation et les contrôles INVEST." class="light:sl-hidden" loading="lazy" />
 
 ## Les onglets
 

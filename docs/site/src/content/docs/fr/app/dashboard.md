@@ -7,7 +7,8 @@ sidebar:
 
 Le « Tableau de bord », à l'adresse racine de l'application, répond à une seule question : qu'est-ce qui a changé depuis ma dernière visite, et qu'est-ce qui m'attend ? C'est le premier écran de la semaine de la PO. Chaque nombre y est compté par le code à partir de l'analyse de René ; aucun modèle n'est appelé pour dessiner la page. Cette page liste chaque bloc, ce qu'il compte, comment ses lignes sont choisies et ordonnées, et ce qu'ouvre un clic.
 
-<!-- screen: app-dashboard.png -->
+<img src="/screens/fr/light/dashboard.png" alt="Le tableau de bord : les quatre compteurs, les bugs à traiter, les thèmes en hausse et les stories à relire." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/dashboard.png" alt="Le tableau de bord : les quatre compteurs, les bugs à traiter, les thèmes en hausse et les stories à relire." class="light:sl-hidden" loading="lazy" />
 
 ## Ce que montre le tableau de bord
 

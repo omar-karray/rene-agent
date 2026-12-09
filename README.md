@@ -10,7 +10,16 @@ requests and themes, ranks them with RICE and MoSCoW into a plan, and drafts use
 **[Cadenza wiki](https://cadenza-wiki.ok-demo.workers.dev)** (the fictional company René works for) ·
 the hosted beta is open to reviewers on invitation.
 
-<!-- Screenshots of René go here (dashboard, prioritization, a story, the chat). -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/screens/en/dark/dashboard.png">
+    <img src="docs/site/public/screens/en/light/dashboard.png" alt="René's dashboard: what changed since the last visit, the bugs to handle, the rising themes and the stories to review." width="49%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/screens/en/dark/prioritization.png">
+    <img src="docs/site/public/screens/en/light/prioritization.png" alt="René's prioritization screen: the horizon with the next-sprint line, then the ranked plan and the bug lane." width="49%">
+  </picture>
+</p>
 
 ## What René does
 
@@ -58,7 +67,7 @@ Five rules hold everywhere:
 
 - **The model reads and writes; code computes.** No arithmetic, counting or sorting in a prompt: RICE, MoSCoW and the plan are pure, tested functions.
 - **Every model call has a schema.** Structured output, validated, with one retry that feeds the error back.
-- **Any OpenAI-compatible model server.** A self-hosted model by default (Gemma 4 on a Mac mini today), Mistral as the cloud option; anything sent to the cloud is pseudonymised first, and embeddings never leave the stack.
+- **Any OpenAI-compatible model server.** A self-hosted model by default (Gemma 4 on a Mac mini today), Mistral as the cloud option; anything sent to the cloud is pseudonymised first, and embeddings are computed on the self-hosted server, never by a cloud API.
 - **Evidence everywhere.** Every theme, score and story keeps the ids of the feedback that justify it.
 - **Nothing reaches Plane without the PO.** Writes go through a LangGraph `interrupt()` that only the PO resumes.
 

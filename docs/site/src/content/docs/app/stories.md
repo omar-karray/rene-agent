@@ -9,7 +9,8 @@ The « Stories » screen turns a request into a user story the team can build, a
 
 A **story** is a user story drafted from a request (a feature that customers ask for, see [Requests](/app/requests/)): René writes it, checks it and estimates it, then it waits for the PO. The words of a draft are René's, set in violet with a chip that names the model and the run ([Reading a screen](/app/reading-a-screen/)); the points, the verdict and the counts are code's.
 
-<!-- screen: app-story.png -->
+<img src="/screens/en/light/stories.png" alt="A story draft: the title, the As a / I want / so that fields, the acceptance criteria and the INVEST checks." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/stories.png" alt="A story draft: the title, the As a / I want / so that fields, the acceptance criteria and the INVEST checks." class="light:sl-hidden" loading="lazy" />
 
 ## The tabs
 

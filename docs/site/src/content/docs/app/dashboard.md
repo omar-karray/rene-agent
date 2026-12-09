@@ -7,7 +7,8 @@ sidebar:
 
 The dashboard, « Tableau de bord » in the menu and at the root address of the app, answers one question: what changed since my last visit, and what needs me? It is the first screen of the PO's week. Every number on it is counted by code from René's analysis; no model is called to draw the page. This page lists each block, what it counts, how its lines are chosen and ordered, and what a click opens.
 
-<!-- screen: app-dashboard.png -->
+<img src="/screens/en/light/dashboard.png" alt="The dashboard: the four counts, the bugs to handle, the rising themes and the stories to review." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/dashboard.png" alt="The dashboard: the four counts, the bugs to handle, the rising themes and the stories to review." class="light:sl-hidden" loading="lazy" />
 
 ## What the dashboard shows
 

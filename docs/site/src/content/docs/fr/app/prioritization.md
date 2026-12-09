@@ -9,7 +9,8 @@ sidebar:
 
 Une **demande** est une fonctionnalité ou un bug que réclament un ou plusieurs besoins. Le **plan** est la liste ordonnée des fonctionnalités de l'**horizon**, plus les bugs dans leur réserve. L'**horizon** est le nombre de sprints que le plan remplit.
 
-<!-- screen: app-prioritization.png -->
+<img src="/screens/fr/light/prioritization.png" alt="L'écran Priorisation : la carte de l'horizon avec la ligne du prochain sprint, puis le plan et la voie des bugs." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/prioritization.png" alt="L'écran Priorisation : la carte de l'horizon avec la ligne du prochain sprint, puis le plan et la voie des bugs." class="light:sl-hidden" loading="lazy" />
 
 ## Ce qu'est le plan
 

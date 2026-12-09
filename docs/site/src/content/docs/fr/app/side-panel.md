@@ -7,7 +7,8 @@ sidebar:
 
 Le panneau latéral est le panneau unique qui ouvre chaque objet de la chaîne de René (un retour, un thème, une demande, une story, les preuves d'une demande) au bord droit de la page, pour qu'une liste n'éloigne jamais la PO. Cette page explique comment l'ouvrir, ce que chaque objet y montre, comment revenir en arrière, et où se trouvent l'historique des modifications et l'annulation. Elle s'adresse à la PO. Un **retour** est un message d'un client (e-mail, ticket Intake, commentaire Plane ou message in-app) ; un **besoin** est une chose qu'un retour demande, lue par René ; une **demande** est une fonctionnalité ou un bug que un ou plusieurs besoins réclament ; un **thème** est un groupe de demandes voisines ; une **story** est une user story rédigée à partir d'une demande. [La méthode de René](/fr/method/understanding-feedback/) définit la chaîne.
 
-<!-- screen: app-side-panel-request.png -->
+<img src="/screens/fr/light/side-panel.png" alt="Le panneau latéral ouvert sur un retour : son message complet, la lecture de René et où il a mené." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/side-panel.png" alt="Le panneau latéral ouvert sur un retour : son message complet, la lecture de René et où il a mené." class="light:sl-hidden" loading="lazy" />
 
 ## Ouvrir le panneau latéral
 

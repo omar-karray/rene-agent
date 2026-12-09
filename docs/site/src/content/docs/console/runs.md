@@ -7,6 +7,9 @@ sidebar:
 
 The Runs page (`/console/runs`) lists every run of every graph, from every source, and draws each graph as the agent framework describes it. A **run** is one recorded execution of a graph (an ingest, an analysis, a prioritization, a chat turn). A **graph** is the fixed sequence of **nodes** (steps) a run goes through. A **model call** is one request to the model made by a node. The page is read-only: the actions that start runs are on the stage pages under Pipeline.
 
+<img src="/screens/console/light/runs.png" alt="The Runs page of the console: the run history, with the node trace of one run expanded." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/console/dark/runs.png" alt="The Runs page of the console: the run history, with the node trace of one run expanded." class="light:sl-hidden" loading="lazy" />
+
 The page has a title and a one-line blurb ("Every run of every graph, from every source: the one going on followed live, then what each did node by node, and the graphs as LangGraph describes them. The actions are on the Pipeline pages."), a block "Live run", then two tabs: "Runs" and "Graphs". The open tab is in the address (`?tab=graphs`), so a view can be linked. The page refreshes the run list every 10 seconds; the time of the last refresh shows at the right of the tabs.
 
 Two older addresses redirect: `/console/graphs` opens the "Graphs" tab, and `/console/runs?tab=data` opens the Data tab of the Analysis page.
