@@ -19,6 +19,7 @@ from fastapi.responses import StreamingResponse
 
 from app import __version__
 from app.activity.me import router as me_router
+from app.activity.roles import require_admin_to_write
 from app.activity.routes import router as activity_router
 from app.activity.scope import current_user
 from app.analysis.guided.routes import router as guided_router
@@ -132,20 +133,25 @@ app.include_router(storage_router)
 app.include_router(system_router)
 app.include_router(analysis_router)
 app.include_router(guided_router)  # « Analyser avec René »: the guided analysis, the Flux panel's (P7)
-app.include_router(console_graphs_router)
-app.include_router(console_models_router)  # one model per graph (ADR-062)
+# The console's own routers: every signed-in person reads them, only an admin acts (ADR-107,
+# `app/activity/roles.py`). The checks and the providers' test are guarded per route (some only read); the
+# console's actions living in a product router (`/ingest/run`, `/analysis/run`, `/storage/active`,
+# `/simulate/inject`) too. `tests/test_console_read_only.py` fails on any unguarded write.
+CONSOLE = [Depends(require_admin_to_write)]
+app.include_router(console_graphs_router, dependencies=CONSOLE)
+app.include_router(console_models_router, dependencies=CONSOLE)  # one model per graph (ADR-062)
 app.include_router(console_providers_router)  # each provider's .env keys, read-only, and a test (ADR-078)
-app.include_router(console_prompts_router)
-app.include_router(console_seed_router)
-app.include_router(console_reset_router)
+app.include_router(console_prompts_router, dependencies=CONSOLE)
+app.include_router(console_seed_router, dependencies=CONSOLE)
+app.include_router(console_reset_router, dependencies=CONSOLE)
 app.include_router(console_checks_router)
-app.include_router(console_knowledge_router)
-app.include_router(console_outcomes_router)
-app.include_router(seedgen_router)  # the feedback generator: a dev tool, outside René (TC.7)
-app.include_router(questiongen_router)  # René's question sets: questions to evaluate the chat
-app.include_router(bench_router)  # the question workbench: a set asked to René on two models, judged (TC.15)
-app.include_router(evalruns_router)  # the step evals: launched, recorded, compared (TC.32, ADR-095)
-app.include_router(bench_sets_router)  # the bench's sets: lead sources resolved on the state, copies (TC.32)
+app.include_router(console_knowledge_router, dependencies=CONSOLE)
+app.include_router(console_outcomes_router, dependencies=CONSOLE)
+app.include_router(seedgen_router, dependencies=CONSOLE)  # the feedback generator: a dev tool (TC.7)
+app.include_router(questiongen_router, dependencies=CONSOLE)  # René's question sets, to evaluate the chat
+app.include_router(bench_router, dependencies=CONSOLE)  # the question workbench: a set asked, judged (TC.15)
+app.include_router(evalruns_router, dependencies=CONSOLE)  # the step evals (TC.32, ADR-095)
+app.include_router(bench_sets_router, dependencies=CONSOLE)  # the bench's sets: resolved, copied (TC.32)
 app.include_router(ingest_router)
 app.include_router(simulate_router)
 app.include_router(prioritize_router)  # v2 (TV.1 V3): the plan, the what-if, runs, « Expliquer »

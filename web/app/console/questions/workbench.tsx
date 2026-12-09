@@ -30,8 +30,10 @@ import { Pane } from "@/components/workspace/pane";
 import { SplitDivider } from "@/components/workspace/split-divider";
 import { FeedbackSheetProvider } from "@/app/(produit)/_components/feedback-sheet";
 import { useLlmHealth } from "@/app/(produit)/_components/chat/composer-controls";
+import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
+import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { GEN_ACTION } from "../_components/generated";
 import { QueryError } from "../_components/status";
 import {
@@ -320,6 +322,7 @@ export function Workbench({
   const mode: AskMode = recorded !== null ? "conversation" : storedMode;
   const asking = askable(chats, recorded);
   const active = activeSlots(asking);
+  const canAct = useCanAct();
   const create = useMutation({
     mutationFn: () => benchApi.create(setId, sessionLabel(asking, providers)),
     onSuccess: (session) => {
@@ -329,7 +332,7 @@ export function Workbench({
   });
   const { mutate: openSession } = create;
   // Once the models are named (its label says what it compares), a set just written opens its session.
-  useFirstSession(setId, fresh && providers.length > 0, sessions.data?.length === 0, useCallback(() => openSession(), [openSession]));
+  useFirstSession(setId, canAct && fresh && providers.length > 0, sessions.data?.length === 0, useCallback(() => openSession(), [openSession]));
   const remove = useMutation({
     mutationFn: (id: number) => benchApi.remove(id),
     onSuccess: () => {
@@ -457,15 +460,23 @@ export function Workbench({
             ))}
           </select>
           {sessionId !== null && <CopyButton text={String(sessionId)} label="Copy session id" />}
-          <Button size="sm" variant="outline" onClick={() => create.mutate()} disabled={create.isPending}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => create.mutate()}
+            disabled={create.isPending || !canAct}
+            title={actionTitle(canAct)}
+            className={cn(!canAct && READ_ONLY_HOVER)}
+          >
             <Plus aria-hidden /> New session
           </Button>
           {sessionId !== null && (
             <Button
               size="icon-sm"
               variant="ghost"
-              disabled={busy || remove.isPending}
-              title={busy ? "Stop the session first" : "Delete this session, its notes and its answers (the runs stay)"}
+              disabled={busy || remove.isPending || !canAct}
+              title={actionTitle(canAct, busy ? "Stop the session first" : "Delete this session, its notes and its answers (the runs stay)")}
+              className={cn(!canAct && READ_ONLY_HOVER)}
               aria-label="Delete this session"
               onClick={() => {
                 if (window.confirm("Delete this session, its notes and its answers? The runs and their model calls stay.")) {
@@ -494,10 +505,12 @@ export function Workbench({
           <LaunchOptionsButton value={launchOptions} onChange={setLaunchOptions} questions={questions.length} writes={writes} />
           <Button
             size="sm"
-            className={GEN_ACTION}
-            disabled={sessionId === null || active.length === 0 || askAll.isPending}
+            className={cn(GEN_ACTION, !canAct && READ_ONLY_HOVER)}
+            disabled={sessionId === null || active.length === 0 || askAll.isPending || !canAct}
             title={
-              active.length === 0
+              !canAct
+                ? READ_ONLY_TITLE
+                : active.length === 0
                 ? recorded !== null
                   ? "Choose René B's model first: René A is the recorded conversation"
                   : "Choose a model for René A or René B first"
@@ -511,7 +524,14 @@ export function Workbench({
             {launchOptions.limit !== null && ` · ${launchOptions.limit}`}
             {launchOptions.repeat > 1 && ` ×${launchOptions.repeat}`}
           </Button>
-          <Button size="sm" variant="outline" disabled={!busy || stop.isPending} onClick={() => stop.mutate()}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!busy || stop.isPending || !canAct}
+            title={actionTitle(canAct)}
+            className={cn(!canAct && READ_ONLY_HOVER)}
+            onClick={() => stop.mutate()}
+          >
             <Square className="fill-current" aria-hidden /> Stop
           </Button>
           <DropdownMenu>
@@ -797,6 +817,7 @@ function ConversationBar({
   onNew: () => void;
 }) {
   const on = mode === "conversation";
+  const canAct = useCanAct();
   const shown = active.length ? active : SLOTS.filter((s) => s !== recorded);
   const caption = (s: Slot) => `René ${s.toUpperCase()}: ${conversations ? conversationCaption(conversations[s]) : "a new conversation"}`;
   return (
@@ -821,10 +842,12 @@ function ConversationBar({
         <Button
           size="xs"
           variant="outline"
-          className="ml-auto"
-          disabled={!canStart}
+          className={cn("ml-auto", !canAct && READ_ONLY_HOVER)}
+          disabled={!canStart || !canAct}
           title={
-            !canStart
+            !canAct
+              ? READ_ONLY_TITLE
+              : !canStart
               ? "Stop or wait for the running questions first"
               : recorded !== null
                 ? "A fresh thread in the replaying chat; the recording and the earlier replays keep their answers"

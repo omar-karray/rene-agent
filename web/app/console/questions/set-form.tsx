@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { READ_ONLY_TITLE } from "@/lib/account";
 import type { RunSummary, StepState } from "@/lib/run-trace";
+import { useCanAct } from "../_components/can-act";
 import { GEN_ACTION, GenLabel, GenModelChip } from "../_components/generated";
 import { clamp, Field } from "../generate/generate-form";
 import type { Category, Job, Layer, Options, SetSettings } from "./api";
@@ -79,6 +81,7 @@ export function SetForm({
   const size = Object.values(counts).reduce((a, b) => a + b, 0);
   const total = size + s.follow_ups;
   const running = starting || job?.running === true || options.running;
+  const canAct = useCanAct();
   const length = s.instruction?.length ?? 0;
   const served = servedLayers(options.categories, s.categories);
   const conversation = needsFollowUps(options.categories, s.categories);
@@ -89,7 +92,9 @@ export function SetForm({
     const raise = needsFollowUps(options.categories, categories) && s.follow_ups === 0;
     set({ categories, ...(raise ? { follow_ups: 1 } : {}) });
   };
-  const blocked = size < options.min_size
+  const blocked = !canAct
+    ? READ_ONLY_TITLE
+    : size < options.min_size
     ? "Move at least one layer above 0."
     : conversation && s.follow_ups === 0
       ? "Conversation asks follow-ups: move the follow-ups slider above 0."

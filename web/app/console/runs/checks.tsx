@@ -3,8 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { actionTitle } from "@/lib/account";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { api, type CheckLineView, type CheckName, type CheckReport } from "../_lib/api";
 import { CHECKS, MAKE_ONLY, type CheckAction } from "./actions";
 import { ago } from "./run-format";
@@ -65,6 +67,7 @@ function CheckCell({
   modelBusy: boolean;
 }) {
   const queryClient = useQueryClient();
+  const canAct = useCanAct() || check.readOnly;
   const run = useMutation({
     mutationFn: () => api.runCheck(check.id),
     onSuccess: (report) =>
@@ -86,9 +89,9 @@ function CheckCell({
         <Button
           size="sm"
           variant="outline"
-          className="ml-auto"
-          disabled={run.isPending || blocked !== null}
-          title={blocked ?? undefined}
+          className={cn("ml-auto", !canAct && READ_ONLY_HOVER)}
+          disabled={run.isPending || blocked !== null || !canAct}
+          title={actionTitle(canAct, blocked ?? undefined)}
           onClick={() => run.mutate()}
         >
           {run.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Icon aria-hidden />}

@@ -21,6 +21,10 @@ model call). Refused (409) while the same check runs, and for `model` while an a
 uses the model. `GET /console/checks` gives each check's last report since this API process started (kept in
 memory: a check is not a graph run and has no `run` row).
 
+Who may run one (ADR-107, `app/activity/roles.py`): the checks that only read (`connectors`, `knowledge`,
+`privacy`) are anyone's; the others write (a probe object, rows rolled back, a checkpoint) or spend a model
+call, and are an admin's: a reviewer gets 403.
+
 Docker-level commands (`make up`, `demo-bake`, `demo-reset`, deploys, `nuke`) stay make-only: the API runs in
 a container and never drives Docker.
 """
@@ -32,9 +36,10 @@ from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated, Literal, get_args
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from app.activity.roles import require_admin
 from app.connectors.check import connectors_check
 from app.console.privacy import pii_check
 from app.core.checks import CheckLine, passed
@@ -62,6 +67,7 @@ MAKE_TARGETS: dict[CheckName, str] = {
     "knowledge": "knowledge-check",
     "privacy": "pii-check",
 }
+READ_ONLY_CHECKS: frozenset[CheckName] = frozenset({"connectors", "knowledge", "privacy"})  # write nothing
 
 
 class LineView(BaseModel):
@@ -122,7 +128,13 @@ async def last_checks(board: Board) -> dict[CheckName, CheckReport | None]:
     return {name: board.last.get(name) for name in CHECKS}
 
 
-@router.post("/checks/{name}")
+async def require_admin_to_write_check(name: CheckName, request: Request) -> None:
+    """A check that only reads is anyone's; one that writes or calls a model is an admin's (ADR-107)."""
+    if name not in READ_ONLY_CHECKS:
+        await require_admin(request)
+
+
+@router.post("/checks/{name}", dependencies=[Depends(require_admin_to_write_check)])
 async def run_check(
     name: CheckName,
     board: Board,

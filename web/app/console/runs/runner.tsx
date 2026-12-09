@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { api as productApi, ApiError } from "@/lib/api";
+import { actionTitle } from "@/lib/account";
 import type { LlmHealth } from "@/lib/health";
 import { summarize, useRunTrace, type TraceEvent } from "@/lib/run-trace";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,7 @@ import {
   type SeedReport,
 } from "../_lib/api";
 import { ModelChip } from "../_components/ai";
+import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { ModelPicker, useModels } from "../_components/model-picker";
 import { isPipelineAction, PIPELINE, PIPELINE_BY_ID, stageOf, type ActionId, type PipelineAction, type Stage } from "./actions";
 import { LiveRun } from "./live-run-view";
@@ -283,6 +285,7 @@ function ActionCell({
   picker?: ReactNode;
 }) {
   const blocked = action.usesModel ? (model?.blocked ?? null) : null;
+  const canAct = useCanAct();
   const Icon = action.icon;
   const state = last ? runState(last) : null;
   return (
@@ -294,10 +297,10 @@ function ActionCell({
         <Button
           size="sm"
           variant={running ? "secondary" : "outline"}
-          className="ml-auto"
-          disabled={disabled || blocked !== null}
+          className={cn("ml-auto", !canAct && READ_ONLY_HOVER)}
+          disabled={disabled || blocked !== null || !canAct}
           onClick={onRun}
-          title={blocked ?? undefined}
+          title={actionTitle(canAct, blocked ?? undefined)}
         >
           {running || starting ? <LoaderCircle className="animate-spin" aria-hidden /> : <Icon aria-hidden />}
           {running ? "Running" : starting ? "Starting" : (action.verb ?? "Run")}

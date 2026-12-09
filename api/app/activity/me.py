@@ -8,6 +8,10 @@ first (`infra/prod/traefik/dynamic.yml`, `tests/test_prod_gate.py`). They are re
 Without `Remote-User` there is no gate: the person is `local`, the other headers are ignored, and there is no
 sign-out.
 
+`can_act` says whether the person may launch and change things from the developer console (`roles.is_admin`,
+ADR-107): the web greys the console's actions from it rather than reimplementing the rule; the API refuses
+them anyway.
+
 The sign-out link is Authelia's portal page `/logout` (`AUTH_PUBLIC_URL`), with `rd` = René's public address
 (`WEB_PUBLIC_URL`): Authelia ends the session, then sends the browser back to René only when that address is
 inside the session cookie's domain (its « safe redirection » check), else to its own portal. Back on René, the
@@ -20,15 +24,8 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from app.activity.scope import (
-    LOCAL,
-    REMOTE_EMAIL,
-    REMOTE_GROUPS,
-    REMOTE_NAME,
-    REMOTE_USER,
-    clean_username,
-    gate_header,
-)
+from app.activity.roles import gate_groups, is_admin
+from app.activity.scope import LOCAL, REMOTE_EMAIL, REMOTE_NAME, REMOTE_USER, clean_username, gate_header
 from app.core.settings import Settings, get_settings
 
 router = APIRouter(tags=["activity"])
@@ -43,6 +40,7 @@ class Me(BaseModel):
     groups: list[str]  # the users file's groups (`admins`, `reviewers`), in the gate's order
     gated: bool  # signed in through the gate
     logout_url: str | None  # Authelia's sign-out, back to René; None without a gate or a configured portal
+    can_act: bool  # may launch and change things from the console: an admin, or `local` (ADR-107)
 
 
 def clean_text(raw: str | None) -> str | None:
@@ -62,17 +60,19 @@ def me_of(request: Request, settings: Settings) -> Me:
     headers = request.headers
     username = gate_header(headers.getlist(REMOTE_USER), REMOTE_USER)
     if username is None:
-        return Me(username=LOCAL, name=None, email=None, groups=[], gated=False, logout_url=None)
+        return Me(
+            username=LOCAL, name=None, email=None, groups=[], gated=False, logout_url=None, can_act=True
+        )
     name = gate_header(headers.getlist(REMOTE_NAME), REMOTE_NAME, comma=True)  # « Doe, Jane » is a name
     email = gate_header(headers.getlist(REMOTE_EMAIL), REMOTE_EMAIL)
-    groups = gate_header(headers.getlist(REMOTE_GROUPS), REMOTE_GROUPS, comma=True) or ""
     return Me(
         username=clean_username(username),
         name=clean_text(name),
         email=clean_text(email),
-        groups=list(dict.fromkeys(g for g in (clean_text(part) for part in groups.split(",")) if g)),
+        groups=[group[:TEXT_CHARS] for group in gate_groups(request)],
         gated=True,
         logout_url=logout_url(settings),
+        can_act=is_admin(request),
     )
 
 

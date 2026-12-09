@@ -3,9 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { actionTitle } from "@/lib/account";
 import { api } from "@/lib/api";
 import type { StorageBackend } from "@/lib/health";
 import { cn } from "@/lib/utils";
+import { READ_ONLY_HOVER, useCanAct } from "./can-act";
 
 const BACKENDS: readonly { id: StorageBackend; label: string }[] = [
   { id: "s3", label: "S3" },
@@ -19,6 +21,7 @@ const BACKENDS: readonly { id: StorageBackend; label: string }[] = [
  */
 export function StorageSwitch() {
   const queryClient = useQueryClient();
+  const canAct = useCanAct();
   const storage = useQuery({ queryKey: ["health", "storage"], queryFn: api.storageHealth, refetchInterval: 30_000 });
   const mutation = useMutation({
     mutationFn: api.setStorage,
@@ -54,7 +57,9 @@ export function StorageSwitch() {
                 key={b.id}
                 size="sm"
                 variant={storage.data.active === b.id ? "default" : "ghost"}
-                disabled={mutation.isPending}
+                className={cn(!canAct && READ_ONLY_HOVER)}
+                disabled={mutation.isPending || !canAct}
+                title={actionTitle(canAct)}
                 onClick={() => mutation.mutate(b.id)}
               >
                 {b.label}

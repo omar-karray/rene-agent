@@ -7,8 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { READ_ONLY_TITLE } from "@/lib/account";
 import type { RunSummary, StepState } from "@/lib/run-trace";
 import { cn } from "@/lib/utils";
+import { useCanAct } from "../_components/can-act";
 import { GEN_ACTION, GenLabel, GenModelChip } from "../_components/generated";
 import { CHANNELS, KINDS, type Channel, type GenerateSettings, type Job, type Kind, type Options } from "./api";
 
@@ -168,7 +170,10 @@ export function GenerateForm({
   const [s, setS] = useState<GenerateSettings>(options.defaults);
   const set = (patch: Partial<GenerateSettings>) => setS((old) => ({ ...old, ...patch }));
   const running = starting || job?.running === true || options.running;
-  const blocked = !options.cloud_configured
+  const canAct = useCanAct();
+  const blocked = !canAct
+    ? READ_ONLY_TITLE
+    : !options.cloud_configured
     ? "The cloud model is not configured: MISTRAL_API_KEY in .env."
     : s.injections > s.count
       ? "More injection items than items."

@@ -12,8 +12,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { actionTitle } from "@/lib/account";
 import { shortModel } from "@/lib/health";
 import { cn } from "@/lib/utils";
+import { useCanAct } from "./can-act";
 import {
   api,
   type EvalScore,
@@ -138,6 +140,7 @@ function ProviderItems({ provider }: { provider: ProviderChoice }) {
 
 export function ModelPicker({ graph, view, className }: { graph: GraphModel; view: ModelsView; className?: string }) {
   const queryClient = useQueryClient();
+  const canAct = useCanAct();
   const change = useMutation({
     mutationFn: (choice: ModelChoice | null) => api.setModel(graph.graph, choice),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["console", "models"] }),
@@ -155,8 +158,8 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
             <button
               type="button"
               aria-label={`Model of ${graph.graph}: ${label}. Change it`}
-              title={model}
-              disabled={change.isPending}
+              title={actionTitle(canAct, model)}
+              disabled={change.isPending || !canAct}
               className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-none font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
             >
               <Sparkles className="size-3 shrink-0" aria-hidden />

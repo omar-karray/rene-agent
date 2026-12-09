@@ -25,6 +25,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.activity.roles import AdminOnly
 from app.core.settings import Settings, get_settings
 from app.ingest.graph import IngestContext, ingest_context, run_ingest
 from app.platform.storage import StorageDep
@@ -84,7 +85,7 @@ def get_ingest_starter(
     return start
 
 
-@router.post("/ingest/run", status_code=202)
+@router.post("/ingest/run", status_code=202, dependencies=[AdminOnly])  # a console action (ADR-107)
 async def ingest_run(start: Annotated[IngestStarter, Depends(get_ingest_starter)]) -> Started:
     """Starts `ingest`; follow it at `GET /runs/{run_id}/trace`, whose `done` event holds the report per
     channel. Idempotent: a re-run adds 0."""

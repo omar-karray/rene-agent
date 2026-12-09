@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.activity.roles import AdminOnly
 from app.connectors.plane import PlaneClient, PlaneError
 from app.core.clock import now
 from app.core.settings import Settings, get_settings
@@ -117,7 +118,7 @@ async def simulate_status(settings: SettingsDep, world: WorldDep, signals: Signa
     )
 
 
-@router.post("/simulate/inject")
+@router.post("/simulate/inject", dependencies=[AdminOnly])  # writes the simulated world (ADR-107)
 async def simulate_inject(
     body: InjectRequest,
     settings: SettingsDep,

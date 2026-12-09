@@ -1,16 +1,18 @@
 // The account menu's person (lib/account.ts): the gate's answer read defensively, the role, the avatar's letters.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { initials, parseAccount, roleOf } from "./account.ts";
+import { actionTitle, initials, parseAccount, READ_ONLY_TITLE, roleOf } from "./account.ts";
 
 test("without a gate the person is the local session, with no sign-out", () => {
-  assert.deepEqual(parseAccount({ username: "local", name: null, email: null, groups: [], gated: false, logout_url: null }), {
+  const local = { username: "local", name: null, email: null, groups: [], gated: false, logout_url: null, can_act: true };
+  assert.deepEqual(parseAccount(local), {
     username: "local",
     name: null,
     email: null,
     groups: [],
     gated: false,
     logoutUrl: null,
+    canAct: true,
   });
   assert.equal(parseAccount(undefined).username, "local");
 });
@@ -27,6 +29,22 @@ test("a gated person keeps their sign-out link, only when it is a web address", 
   assert.equal(parseAccount(body).logoutUrl, body.logout_url);
   assert.equal(parseAccount({ ...body, logout_url: "javascript:alert(1)" }).logoutUrl, null);
   assert.equal(parseAccount({ ...body, gated: false }).logoutUrl, null);
+});
+
+test("the console's actions follow the API's can_act; without it a gated person only reads", () => {
+  const reviewer = { username: "rev", groups: ["reviewers"], gated: true };
+  assert.equal(parseAccount({ ...reviewer, can_act: false }).canAct, false);
+  assert.equal(parseAccount({ ...reviewer, groups: ["admins"], can_act: true }).canAct, true);
+  assert.equal(parseAccount(reviewer).canAct, false);
+  assert.equal(parseAccount({ username: "local", gated: false }).canAct, true);
+  assert.equal(parseAccount(undefined).canAct, true);
+});
+
+test("a greyed action says why on hover; an allowed one keeps its own title", () => {
+  assert.equal(actionTitle(false, "Run the analysis"), READ_ONLY_TITLE);
+  assert.equal(actionTitle(false), "Admins only: this account is read-only");
+  assert.equal(actionTitle(true, "Run the analysis"), "Run the analysis");
+  assert.equal(actionTitle(true), undefined);
 });
 
 test("the widest group names the role; any other is a plain member", () => {
