@@ -6,7 +6,9 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
+import { useCanAct } from "../_components/can-act";
 import { GenBlock } from "../_components/generated";
 import { LAYER_LABEL } from "./api";
 import {
@@ -99,6 +101,7 @@ function costOf(a: BenchAnswer): string {
 
 /** An icon button with its words in a tooltip and its aria-label. */
 function IconAction({ icon: Icon, label, hint, disabled, onClick }: { icon: LucideIcon; label: string; hint: string; disabled: boolean; onClick: () => void }) {
+  const canAct = useCanAct();
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -109,7 +112,7 @@ function IconAction({ icon: Icon, label, hint, disabled, onClick }: { icon: Luci
             size="icon-xs"
             variant="ghost"
             aria-label={label}
-            disabled={disabled}
+            disabled={disabled || !canAct}
             onClick={(e) => {
               e.stopPropagation();
               onClick();
@@ -120,7 +123,7 @@ function IconAction({ icon: Icon, label, hint, disabled, onClick }: { icon: Luci
         </span>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="max-w-72">
-        {hint}
+        {canAct ? hint : READ_ONLY_TITLE}
       </TooltipContent>
     </Tooltip>
   );
@@ -150,6 +153,7 @@ function StatusDots({ question, slots, scores }: { question: BenchQuestion; slot
 /** The PO's verdict on the latest answer of one chat, and their comment (saved on blur). */
 function Judging({ sessionId, answer }: { sessionId: number; answer: BenchAnswer }) {
   const refresh = useRefresh(sessionId);
+  const canAct = useCanAct();
   const [comment, setComment] = useState(answer.comment ?? "");
   const judge = useMutation({
     mutationFn: ({ verdict, note }: { verdict: Verdict | null; note: string }) =>
@@ -158,12 +162,13 @@ function Judging({ sessionId, answer }: { sessionId: number; answer: BenchAnswer
   });
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1.5">
-      <div className="flex shrink-0 gap-0.5" role="group" aria-label="Verdict">
+      <div className="flex shrink-0 gap-0.5" role="group" aria-label="Verdict" title={actionTitle(canAct)}>
         {VERDICTS.map((v) => (
           <button
             key={v.value}
             type="button"
             aria-pressed={answer.verdict === v.value}
+            disabled={!canAct}
             onClick={() => judge.mutate({ verdict: answer.verdict === v.value ? null : v.value, note: comment })}
             className={cn(
               "rounded px-1.5 py-0.5 text-[11px] text-muted-foreground ring-1 ring-border ring-inset transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -176,6 +181,8 @@ function Judging({ sessionId, answer }: { sessionId: number; answer: BenchAnswer
       </div>
       <input
         value={comment}
+        readOnly={!canAct}
+        title={actionTitle(canAct)}
         onChange={(e) => setComment(e.target.value)}
         onBlur={() => comment.trim() !== (answer.comment ?? "") && judge.mutate({ verdict: answer.verdict, note: comment })}
         placeholder="comment"
@@ -288,9 +295,11 @@ export function BenchQuestionCard({
   onAsk: (slots: Slot[]) => void;
 }) {
   const refresh = useRefresh(sessionId);
+  const canAct = useCanAct();
   const [notes, setNotes] = useState<Notes>({ text: question.text, expected: question.po_expected, observation: question.observation });
   const save = useMutation({ mutationFn: (next: Notes) => benchApi.notes(sessionId, question.id, next), onSuccess: refresh });
   const commit = (next: Notes) => {
+    if (!canAct) return;
     setNotes(next);
     const saved = { text: question.text, expected: question.po_expected ?? "", observation: question.observation ?? "" };
     if (next.text?.trim() !== saved.text || (next.expected ?? "").trim() !== saved.expected || (next.observation ?? "").trim() !== saved.observation) {
@@ -402,6 +411,7 @@ export function BenchQuestionCard({
               maxLength={2000}
               onChange={(e) => setNotes({ ...notes, text: e.target.value })}
               onBlur={() => commit(notes)}
+              readOnly={!canAct}
               aria-label={`Question ${question.id}`}
               className={cn(FIELD, "border-transparent px-0 text-sm hover:border-border focus-visible:border-border focus-visible:px-2")}
             />
@@ -441,6 +451,7 @@ export function BenchQuestionCard({
                 value={notes.expected ?? ""}
                 onChange={(e) => setNotes({ ...notes, expected: e.target.value })}
                 onBlur={() => commit(notes)}
+                readOnly={!canAct}
                 placeholder="Expected answer"
                 aria-label={`Expected answer for ${question.id}`}
                 className={FIELD}
@@ -451,6 +462,7 @@ export function BenchQuestionCard({
                 value={notes.observation ?? ""}
                 onChange={(e) => setNotes({ ...notes, observation: e.target.value })}
                 onBlur={() => commit(notes)}
+                readOnly={!canAct}
                 placeholder="Observation"
                 aria-label={`Observation on ${question.id}`}
                 className={FIELD}

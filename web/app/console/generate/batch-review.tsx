@@ -15,7 +15,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { actionTitle } from "@/lib/account";
 import { cn } from "@/lib/utils";
+import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { GEN_ACTION, GenBlock, GenModelChip, GenText } from "../_components/generated";
 import { AfterLoad } from "./after-load";
 import {
@@ -64,6 +66,7 @@ function ItemDetail({
   pending: boolean;
   onReview: (update: ReviewUpdate) => void;
 }) {
+  const canAct = useCanAct();
   const [editing, setEditing] = useState(false);
   const [subject, setSubject] = useState(item.subject ?? "");
   const [body, setBody] = useState(item.body);
@@ -179,7 +182,7 @@ function ItemDetail({
       {locked ? (
         <p className="text-xs text-muted-foreground">Loaded into its channel: the text stays as sent.</p>
       ) : (
-        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3" title={actionTitle(canAct)}>
           <Button
             className={cn("bg-emerald-600 text-white hover:bg-emerald-700", item.review.status === "accepted" && "ring-2 ring-foreground/40 ring-offset-2")}
             disabled={pending}
@@ -241,6 +244,7 @@ export function BatchReview({ batch, summaries, onPick }: { batch: Batch; summar
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const canAct = useCanAct();
   const selected = batch.items.find((i) => i.id === selectedId) ?? batch.items[0] ?? null;
 
   const review = useMutation({
@@ -292,7 +296,12 @@ export function BatchReview({ batch, summaries, onPick }: { batch: Batch; summar
             </span>
           ))}
         </span>
-        <Button className={cn("ml-auto", GEN_ACTION)} disabled={toLoad.length === 0 || load.isPending} onClick={() => setConfirm(true)}>
+        <Button
+          className={cn("ml-auto", GEN_ACTION, !canAct && READ_ONLY_HOVER)}
+          disabled={toLoad.length === 0 || load.isPending || !canAct}
+          title={actionTitle(canAct)}
+          onClick={() => setConfirm(true)}
+        >
           <Upload aria-hidden /> Load accepted ({toLoad.length})
         </Button>
       </header>
@@ -387,7 +396,7 @@ export function BatchReview({ batch, summaries, onPick }: { batch: Batch; summar
               <ItemDetail
                 key={`${selected.id}-${selected.review.at ?? ""}`}
                 item={selected}
-                pending={review.isPending}
+                pending={review.isPending || !canAct}
                 onReview={(update) => review.mutate({ id: selected.id, update })}
               />
             )}

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, History, LoaderCircle, Play, Square, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { actionTitle } from "@/lib/account";
 import { ApiError } from "@/lib/api";
 import {
   canStop,
@@ -29,6 +30,7 @@ import {
   type RunSummary,
 } from "@/lib/eval-runs";
 import { cn } from "@/lib/utils";
+import { READ_ONLY_HOVER, useCanAct } from "../../_components/can-act";
 import { ago } from "../../runs/run-format";
 import { evalsApi } from "./evals-api";
 
@@ -206,6 +208,7 @@ function KindCard({
 }) {
   const [running, setRunning] = useState(false);
   const [showCases, setShowCases] = useState(false);
+  const canAct = useCanAct();
   const latest = kind.latest;
   return (
     <div className={cn("flex min-w-0 flex-col gap-2 bg-background p-4", selected && "ring-2 ring-inset ring-ring/40")}>
@@ -219,7 +222,15 @@ function KindCard({
             <History aria-hidden />
             History
           </Button>
-          <Button size="sm" variant="outline" aria-expanded={running} onClick={() => setRunning(!running)}>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-expanded={running}
+            disabled={!canAct}
+            title={actionTitle(canAct)}
+            className={cn(!canAct && READ_ONLY_HOVER)}
+            onClick={() => setRunning(!running)}
+          >
             <Play aria-hidden />
             Run
           </Button>
@@ -395,6 +406,7 @@ function KindHistory({ kind, now, onClose }: { kind: EvalKind; now: number; onCl
   const queryClient = useQueryClient();
   const [picked, setPicked] = useState<number[]>([]);
   const [open, setOpen] = useState<number | null>(null);
+  const canAct = useCanAct();
   const runs = useQuery({
     queryKey: ["evals", "runs", kind.id],
     queryFn: () => evalsApi.runs(kind.id),
@@ -472,7 +484,14 @@ function KindHistory({ kind, now, onClose }: { kind: EvalKind; now: number; onCl
                   <td className="py-1 whitespace-nowrap text-muted-foreground">{usageLine(run)}</td>
                   <td className="py-1" onClick={(e) => e.stopPropagation()}>
                     {canStop(run) && (
-                      <Button size="xs" variant="outline" disabled={stop.isPending} onClick={() => stop.mutate(run.id)}>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={stop.isPending || !canAct}
+                        title={actionTitle(canAct)}
+                        className={cn(!canAct && READ_ONLY_HOVER)}
+                        onClick={() => stop.mutate(run.id)}
+                      >
                         <Square aria-hidden />
                         Stop
                       </Button>

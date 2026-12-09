@@ -17,7 +17,12 @@ export type Account = {
   gated: boolean;
   /** Authelia's sign-out, back to René after; null without a gate or a configured portal. */
   logoutUrl: string | null;
+  /** May launch and change things from the console (an admin, or the local session); the API enforces it (ADR-107). */
+  canAct: boolean;
 };
+
+/** The console's word on an action a read-only account cannot take (English: the console is, ADR-025). */
+export const READ_ONLY_TITLE = "Admins only: this account is read-only";
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -36,6 +41,8 @@ export function parseAccount(raw: unknown): Account {
     gated,
     // only a web address is a sign-out link (never `javascript:`)
     logoutUrl: gated && logoutUrl && /^https?:\/\//i.test(logoutUrl) ? logoutUrl : null,
+    // the API's own rule; an answer without it: the local session acts, a gated person reads
+    canAct: typeof body.can_act === "boolean" ? body.can_act : !gated,
   };
 }
 
@@ -44,6 +51,11 @@ export function roleOf(groups: readonly string[]): Role {
   if (groups.includes("admins")) return "admin";
   if (groups.includes("reviewers")) return "reviewer";
   return "member";
+}
+
+/** A console action's hover text: its own title when the account may act, else why it is greyed. */
+export function actionTitle(canAct: boolean, title?: string): string | undefined {
+  return canAct ? title : READ_ONLY_TITLE;
 }
 
 /** Up to two letters for the avatar: the name's first two words, else the username's. */

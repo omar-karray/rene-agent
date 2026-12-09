@@ -3,6 +3,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy, LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { actionTitle } from "@/lib/account";
+import { cn } from "@/lib/utils";
+import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { LAYER_LABEL, questionSetsApi, type ResolvedSet, type SetSummary } from "./api";
 
 /*
@@ -14,6 +17,7 @@ import { LAYER_LABEL, questionSetsApi, type ResolvedSet, type SetSummary } from 
 
 export function ResolveButton({ onResolved }: { onResolved: (resolved: ResolvedSet[]) => void }) {
   const queryClient = useQueryClient();
+  const canAct = useCanAct();
   const resolve = useMutation({
     mutationFn: () => questionSetsApi.resolve(null),
     onSuccess: async (resolved) => {
@@ -26,8 +30,12 @@ export function ResolveButton({ onResolved }: { onResolved: (resolved: ResolvedS
       <Button
         size="sm"
         variant="outline"
-        disabled={resolve.isPending}
-        title="Bind every lead source (golden files, questions, focus, writes) on today's data, by code: each becomes a new version, the older ones stay"
+        disabled={resolve.isPending || !canAct}
+        className={cn(!canAct && READ_ONLY_HOVER)}
+        title={actionTitle(
+          canAct,
+          "Bind every lead source (golden files, questions, focus, writes) on today's data, by code: each becomes a new version, the older ones stay",
+        )}
         onClick={() => resolve.mutate()}
       >
         {resolve.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />} Resolve on today&apos;s
@@ -40,6 +48,7 @@ export function ResolveButton({ onResolved }: { onResolved: (resolved: ResolvedS
 
 export function DuplicateButton({ setId, onDuplicated }: { setId: string; onDuplicated: (copy: SetSummary) => void }) {
   const queryClient = useQueryClient();
+  const canAct = useCanAct();
   const duplicate = useMutation({
     mutationFn: () => questionSetsApi.duplicate(setId),
     onSuccess: async (copy) => {
@@ -51,8 +60,12 @@ export function DuplicateButton({ setId, onDuplicated }: { setId: string; onDupl
     <Button
       size="sm"
       variant="outline"
-      disabled={duplicate.isPending}
-      title={duplicate.error?.message ?? "A copy of this set, yours to edit: reword a question, correct what it expects, add or remove questions"}
+      disabled={duplicate.isPending || !canAct}
+      className={cn(!canAct && READ_ONLY_HOVER)}
+      title={actionTitle(
+        canAct,
+        duplicate.error?.message ?? "A copy of this set, yours to edit: reword a question, correct what it expects, add or remove questions",
+      )}
       onClick={() => duplicate.mutate()}
     >
       <Copy aria-hidden /> Duplicate

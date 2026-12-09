@@ -239,6 +239,31 @@ then groups (`admins` everywhere; `reviewers` on app, plane, mail; the Traefik d
 4. Optional, per person: TOTP. They register it from the portal; the one-time code to confirm is written to
    `docker compose exec authelia cat /data/notification.txt` (no mail flow). Then raise the rule to `two_factor`.
 
+### What a reviewer can and cannot do (ADR-107)
+
+The console is read-only for `reviewers`; `admins` act everywhere. **Enforced by the API**, not only by the web:
+the console's buttons are greyed from `GET /api/me`'s `can_act`, and a request sent by hand gets the same
+`403 read-only account: console actions are for admins`. The rule (`api/app/activity/roles.py`): no
+`Remote-User` (the local stack, the tests, the stack's own network) → every right; behind the gate, only the
+group `admins` acts; a person in no group, or in another group, reads (it fails closed).
+
+| A reviewer can | A reviewer cannot (403) |
+|---|---|
+| read every console page: runs, traces, prompts, evals, bench sessions and scores, checks' last reports, models, providers, knowledge status, activity | launch an ingest, analysis, knowledge rebuild, seed or reset/restore (`/ingest/run`, `/analysis/run`, `/console/knowledge/run`, `/console/seed/run`, `/console/reset`) |
+| ask René in the chat (the app's and the console's assistant page), with the model of their choice for their turns | generate a dataset or a question set, import, edit, resolve or duplicate a set (`/console/generate…`, `/console/question-sets…`) |
+| run the checks that only read: connectors, knowledge, privacy | create, launch, stop, judge or annotate a bench session (`/console/bench/…`); launch or stop a step eval (`/console/evals/runs…`) |
+| test a provider's connection (`/console/providers/{p}/check`: a health request, nothing written) | change a graph's model, the storage backend, or run the model, storage and database checks (they write or call a model) |
+| use the product's screens as a PO (see below) | inject a simulated signal (`/simulate/inject`) |
+
+**Not restricted (the owner decides later):** the product's own writes stay open to reviewers: the stories'
+approval and push to Plane, drafts, renames, René's proposals and their decisions, undo, the guided analysis,
+the Priorisation re-run (`/prioritize/run`, also greyed on the console), the what-if, « Expliquer », the weekly
+digest. The full list, each with its reason, is `OPEN` in `api/tests/test_console_read_only.py`: that test
+walks every route of the API and fails on any write that is neither guarded nor listed there.
+
+To make someone an admin: add `admins` to their `groups` in the users file (Authelia watches it: no restart;
+their next request carries the group).
+
 ### Plane's own accounts (Plane is not changed)
 
 Plane v1.5.1 Community keeps its own users. Its sign-in options are set in god-mode (`plane.<domain>/god-mode`,

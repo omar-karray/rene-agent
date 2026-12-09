@@ -16,7 +16,7 @@ The top bar carries, from left to right:
 - the mark "René / console" with a dashed tag "dev · local";
 - the sections of the console (next section);
 - a link "Open René" that opens the product in a new tab;
-- the theme menu and the account's avatar: signed in, the person's initials; its menu shows the name, e-mail and role ("Administrator", "Reviewer"), "Settings" (the console's settings: models and providers) and "Sign out". Without a sign-in it reads "Local session", with no sign-out.
+- the theme menu and the account's avatar: signed in, the person's initials; its menu shows the name, e-mail and role ("Administrator", "Reviewer"), "Settings" (the console's settings: models and providers) and "Sign out". Without a sign-in it reads "Local session", with no sign-out. A reviewer also sees a "Read-only" chip just before the avatar.
 
 Below 1024 px the sections collapse into one menu (button label "Console sections") with the same groups.
 
@@ -71,6 +71,22 @@ Reading a page never changes data. A button that writes says what it writes on i
 | Model choice | "Models" and the graph cards | The model a graph calls on its next run. |
 
 Everything else (the Runs tab, the Graph tabs, the Data tab, "Architecture", "Activity", "Prompts", "Providers") reads. Only one pipeline action runs at a time: while one runs, every "Run" button waits, and the API answers HTTP 409 to a second start.
+
+## Read-only accounts
+
+On a deployment behind the sign-in gate, each person belongs to a group: administrators (`admins`) and reviewers (`reviewers`). A reviewer reads the whole console and can test René in the chat, but cannot launch or change anything from the console. Without a sign-in gate (a local stack) the person is the local session and has every right.
+
+A reviewer sees every page and every figure; the console hides nothing. What they cannot use is greyed out, and hovering it reads "Admins only: this account is read-only". The top bar shows a "Read-only" chip before the avatar.
+
+| A reviewer can | A reviewer cannot |
+|---|---|
+| Read every page: Architecture, the pipeline stages and their Data and Graph tabs, Runs and their model calls, Activity, Prompts, Models, Providers, the knowledge index's status, the dataset generator's batches, the workbench's sessions, scores, comparisons and history, the step evals and their reports. | Press "Run" on any pipeline stage (seed, ingest, knowledge index, reset, analysis, prioritize), or confirm a reset. |
+| Ask René questions in the chat, on the "Assistant" page and in the product, with the model of their choice for their own turns. | Change a graph's model on "Models" or on a stage's card, or switch the storage backend. |
+| Run the checks that only read: "Connectors", "Knowledge index" and "Privacy". | Run the "Model", "Storage" and "Database" checks: they call a model or write a probe. |
+| Test a provider's connection on "Providers" (a health request; nothing is written). | Generate a dataset, review or load a batch; generate, import, edit, resolve or duplicate a question set. |
+| Export a workbench session (Markdown or JSON). | Create, delete, launch, stop or judge a workbench session, or edit its notes; launch or stop a step eval. |
+
+The rule is enforced by the API, not only by the greyed buttons: a console action sent by a reviewer is refused with HTTP 403 and the message `read-only account: console actions are for admins`. The product's own screens are not restricted by this rule.
 
 ## What only make does
 

@@ -5,7 +5,9 @@ import { ChevronDown, ChevronRight, FileUp, Lock, MessagesSquare, Pencil, Plus, 
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
+import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { GeneratorMark, GenModelChip } from "../_components/generated";
 import {
   LAYER_LABEL,
@@ -42,8 +44,10 @@ const TITLE_CHARS = 80; // api/app/questiongen/store.py
 
 /** The set's title: the generator's words (amber spark) until the owner rewrites them; saved on Enter or blur. The
  * lead's sets (golden, shipped with each release, ADR-074; a lead source resolved, TC.32) are read-only, with a lock. */
-function SetTitle({ qs, readOnly }: { qs: QuestionSet; readOnly: boolean }) {
+function SetTitle({ qs, readOnly: lead }: { qs: QuestionSet; readOnly: boolean }) {
   const queryClient = useQueryClient();
+  const canAct = useCanAct();
+  const readOnly = lead || !canAct;
   const [value, setValue] = useState(qs.title ?? "");
   const rename = useMutation({
     mutationFn: (title: string | null) => questionSetsApi.rename(qs.set, title),
@@ -57,7 +61,7 @@ function SetTitle({ qs, readOnly }: { qs: QuestionSet; readOnly: boolean }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1">
       {generated && <Sparkles className="size-3 shrink-0 text-gen" aria-label="written by the generator" role="img" />}
-      {readOnly && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="the lead's set: read-only" role="img" />}
+      {lead && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="the lead's set: read-only" role="img" />}
       <input
         lang="fr"
         value={value}
@@ -71,7 +75,9 @@ function SetTitle({ qs, readOnly }: { qs: QuestionSet; readOnly: boolean }) {
         placeholder="No title: its id names it"
         aria-label="Question set title"
         title={
-          readOnly
+          !canAct
+            ? READ_ONLY_TITLE
+            : lead
             ? "The lead's set: read-only here so its sessions stay comparable; « Duplicate » makes a copy you can edit"
             : (rename.error?.message ?? "Edit the title; Enter or leaving the field saves it")
         }
@@ -237,6 +243,7 @@ export function GeneratorCard({
   /** The generator's form and its progress. */
   children: ReactNode;
 }) {
+  const canAct = useCanAct();
   const [importing, setImporting] = useState(false);
   const [fromThread, setFromThread] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -309,7 +316,14 @@ export function GeneratorCard({
             <CopyButton text={setId} label="Copy question set id" />
             <DuplicateButton setId={setId} onDuplicated={(copy) => onResolved(null, copy.set)} />
             {current && !inUse?.read_only && !current.from_thread && (
-              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!canAct}
+                title={actionTitle(canAct)}
+                className={cn(!canAct && READ_ONLY_HOVER)}
+                onClick={() => setEditing(true)}
+              >
                 <Pencil aria-hidden /> Edit questions
               </Button>
             )}
@@ -330,10 +344,10 @@ export function GeneratorCard({
             <DropdownMenuItem onSelect={() => !open && onToggle()} aria-controls="question-generator">
               <Sparkles className="text-gen" aria-hidden /> Generate set
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setImporting(true)}>
+            <DropdownMenuItem disabled={!canAct} title={actionTitle(canAct)} onSelect={() => setImporting(true)}>
               <FileUp aria-hidden /> Import set
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setFromThread(true)}>
+            <DropdownMenuItem disabled={!canAct} title={actionTitle(canAct)} onSelect={() => setFromThread(true)}>
               <MessagesSquare aria-hidden /> From a conversation
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -30,6 +30,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
+from app.activity.roles import AdminOnly
 from app.analysis.context import AnalysisContext, live_context
 from app.analysis.graphs import pipeline
 from app.analysis.graphs.runner import AnalysisReport, run_analysis
@@ -70,7 +71,7 @@ def get_context_factory(
 Hub = Annotated[TraceHub, Depends(get_trace_hub)]
 
 
-@router.post("/analysis/run", status_code=202)
+@router.post("/analysis/run", status_code=202, dependencies=[AdminOnly])  # a console action (ADR-107)
 async def analysis_run(
     llm: Router,
     hub: Hub,

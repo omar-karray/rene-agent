@@ -43,6 +43,8 @@ Un fournisseur qui ne peut pas tourner maintenant (par exemple Mistral sans sa c
 
 Writes: le choix est enregistré comme affectation de modèle du graphe (`PUT /console/models/{graph}`) et consigné comme événement « settings changed » dans le flux d'activité. L'API répond 409 avec la raison pour un graphe dont le modèle n'est pas choisi ici, un fournisseur qui ne peut pas tourner maintenant, un modèle qui n'est pas l'un des modèles autorisés du fournisseur, ou un modèle donné sans son fournisseur. La raison s'affiche sous la pastille.
 
+Sur un déploiement avec connexion, seul un administrateur peut changer le modèle d'un graphe ; un relecteur voit les choix grisés ("Admins only: this account is read-only"). Voir [Comptes en lecture seule](/fr/console/#comptes-en-lecture-seule).
+
 Le bloc des fournisseurs en haut de la page indique la valeur par défaut de l'environnement ("Environment default: `<fournisseur>` · `<modèle>` (LLM_PROVIDER)") et, pour chaque fournisseur, un point d'état, son libellé, ses modèles autorisés ("no model" quand il n'y en a pas), sa santé ("ok", "unreachable", "misconfigured" ou "model missing", avec la latence en millisecondes) et la raison quand il ne peut pas être choisi.
 
 ## Le modèle du labo

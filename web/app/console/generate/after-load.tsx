@@ -6,8 +6,11 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { actionTitle } from "@/lib/account";
 import { ApiError } from "@/lib/api";
 import { summarize, useRunTrace, type RunSummary, type RunTrace } from "@/lib/run-trace";
+import { cn } from "@/lib/utils";
+import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { api, runHref, type IngestReport } from "../_lib/api";
 import { LiveRun } from "../runs/live-run-view";
 import { IngestResult, statuses } from "../runs/runner";
@@ -88,6 +91,7 @@ export function AfterLoad({ ingest }: { ingest: IngestStart }) {
   const ingestRun = useFollowedRun(ingest.run_id, "ingest");
   const [analysisId, setAnalysisId] = useState<number | null>(null);
   const analysisRun = useFollowedRun(analysisId, "analyze");
+  const canAct = useCanAct();
   const start = useMutation({
     mutationFn: api.startAnalysis,
     onSuccess: (r) => {
@@ -110,7 +114,12 @@ export function AfterLoad({ ingest }: { ingest: IngestStart }) {
       </RunPanel>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={blocked !== null} onClick={() => start.mutate()} title={blocked ?? undefined}>
+        <Button
+          className={cn(!canAct && READ_ONLY_HOVER)}
+          disabled={blocked !== null || !canAct}
+          onClick={() => start.mutate()}
+          title={actionTitle(canAct, blocked ?? undefined)}
+        >
           {start.isPending || isFollowing(analysisRun) ? <LoaderCircle className="animate-spin" aria-hidden /> : <Play aria-hidden />}
           Lancer l&apos;analyse
         </Button>

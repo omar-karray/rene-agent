@@ -180,6 +180,8 @@ export type CheckAction = {
   blurb: string;
   target: string; // the make target running the same code from the host
   usesModel: boolean;
+  /** Writes nothing and calls no model: a read-only account may run it too (the API's `READ_ONLY_CHECKS`, ADR-107). */
+  readOnly: boolean;
   icon: LucideIcon;
 };
 
@@ -190,6 +192,7 @@ export const CHECKS: readonly CheckAction[] = [
     blurb: "Every provider's health, then one real structured call on the active one (fictional text).",
     target: "llm-check",
     usesModel: true,
+    readOnly: false,
     icon: Sparkles,
   },
   {
@@ -198,6 +201,7 @@ export const CHECKS: readonly CheckAction[] = [
     blurb: "A read-only round of the Plane and Mailpit clients: projects, work items, intake, support mail.",
     target: "connectors-check",
     usesModel: false,
+    readOnly: true,
     icon: Network,
   },
   {
@@ -206,6 +210,7 @@ export const CHECKS: readonly CheckAction[] = [
     blurb: "Both backends' health, then a put, get, list, delete round trip on the active one.",
     target: "storage-check",
     usesModel: false,
+    readOnly: false,
     icon: HardDrive,
   },
   {
@@ -214,6 +219,7 @@ export const CHECKS: readonly CheckAction[] = [
     blurb: "Schema at head, the embedding model, vectors and the HNSW index, a checkpoint paused and resumed.",
     target: "db-check",
     usesModel: false,
+    readOnly: false,
     icon: Activity,
   },
   {
@@ -222,6 +228,7 @@ export const CHECKS: readonly CheckAction[] = [
     blurb: "The wiki and docs site pages read now against the index: stale, missing and orphan sections, one full-text probe.",
     target: "knowledge-check",
     usesModel: false,
+    readOnly: true,
     icon: BookCheck,
   },
   {
@@ -230,6 +237,7 @@ export const CHECKS: readonly CheckAction[] = [
     blurb: "Every call logged on Mistral scanned for our people's and customers' names, e-mails, phones and URLs: 0 expected.",
     target: "pii-check",
     usesModel: false,
+    readOnly: true,
     icon: ShieldCheck,
   },
 ];

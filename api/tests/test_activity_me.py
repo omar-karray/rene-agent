@@ -40,6 +40,7 @@ def test_without_a_gate_the_person_is_local_with_no_sign_out() -> None:
         "groups": [],
         "gated": False,
         "logout_url": None,
+        "can_act": True,  # the local person keeps every right (ADR-107)
     }
 
 
@@ -53,6 +54,7 @@ def test_the_gates_headers_name_the_person_and_the_sign_out_comes_back_to_rene()
         "gated": True,
         # Authelia's portal page `/logout`, `rd` back to René (inside the session cookie's domain)
         "logout_url": "https://auth.rene.example.invalid/logout?rd=https%3A%2F%2Fapp.rene.example.invalid%2F",
+        "can_act": True,  # in `admins`
     }
 
 
@@ -61,6 +63,16 @@ def test_groups_are_trimmed_deduplicated_and_may_be_absent() -> None:
     assert with_spaces.json()["groups"] == ["admins"]
     bare = client(GATED).get("/me", headers={"Remote-User": "r"}).json()
     assert (bare["groups"], bare["name"], bare["email"]) == ([], None, None)
+
+
+def test_only_an_admin_may_act_from_the_console() -> None:
+    # ADR-107: a reviewer reads; a person in no group, or another one, is not an admin either (fails closed)
+    gated = client(GATED)
+    cases = [("reviewers", False), ("guests", False), ("", False), ("admins", True), ("guests, admins", True)]
+    for groups, can_act in cases:
+        body = gated.get("/me", headers={"Remote-User": "r", "Remote-Groups": groups}).json()
+        assert body["can_act"] is can_act, groups
+    assert gated.get("/me", headers={"Remote-User": "r"}).json()["can_act"] is False
 
 
 def test_a_name_may_hold_a_comma() -> None:

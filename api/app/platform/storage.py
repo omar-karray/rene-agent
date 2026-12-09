@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from app.activity.roles import AdminOnly
 from app.core.settings import get_settings
 from app.core.storage import BackendName, Storage
 
@@ -31,7 +32,7 @@ async def storage_health(storage: StorageDep) -> dict[str, Any]:
     return await storage.health()
 
 
-@router.put("/storage/active")
+@router.put("/storage/active", dependencies=[AdminOnly])  # the console's switch (ADR-107)
 async def set_active_backend(body: ActiveBackend, storage: StorageDep) -> dict[str, str]:
     storage.set_active(body.backend)
     return {"active": storage.active}
