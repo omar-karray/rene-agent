@@ -12,7 +12,7 @@ René's chat is one window that follows the PO across every screen of the app. T
 
 ## Opening René
 
-The chat starts as a pill at the bottom left of the screen. At rest it reads « Demander à René » (Ask René) with its shortcut, « ⌘K » on a Mac and « Ctrl K » elsewhere; the tooltip says « Ouvrir ou réduire : ⌘K » (Open or reduce). Once a conversation is going, the pill reads « René · » followed by the thread's title (cut to the pill's width; the whole title shows on hover), so the PO sees which thread it reopens.
+On a first visit, René opens docked on the left, beside the page (see « Docked » below). Reduced, the chat is a pill at the bottom left of the screen. At rest it reads « Demander à René » (Ask René) with its shortcut, « ⌘K » on a Mac and « Ctrl K » elsewhere; the tooltip says « Ouvrir ou réduire : ⌘K » (Open or reduce). Once a conversation is going, the pill reads « René · » followed by the thread's title (cut to the pill's width; the whole title shows on hover), so the PO sees which thread it reopens.
 
 The pill has two other states: « Réponse en cours… » with a pulsing violet dot while René writes, and « Nouvelle réponse » with a dot when an answer arrived while the window was reduced.
 
@@ -20,7 +20,7 @@ The pill has two other states: « Réponse en cours… » with a pulsing violet 
 - With the window open and the cursor inside it, the same shortcut reduces it to the pill. With the window open and the cursor elsewhere, it moves the cursor into the composer.
 - The pill can be dragged anywhere on screen: press on it and move more than a few pixels (a shorter move is a click that opens the window), or focus it and use the arrow keys (« Flèches du clavier pour déplacer la pastille »). It stays inside the screen and, while the side panel is open, to the left of it.
 
-The window's state (open or reduced, floating or docked, size, position, pill position) is remembered per browser. The open thread is remembered too: a reload brings the same conversation back, and a reply that is still being written keeps writing while the PO moves between screens.
+The window's state (open or reduced, floating or docked, size, position, pill position) is remembered per browser: after the first visit, René opens the way the PO left him. The open thread is remembered too: a reload brings the same conversation back, and a reply that is still being written keeps writing while the PO moves between screens.
 
 ## Window sizes
 
@@ -78,7 +78,7 @@ A chip is followed by « voir » (see). Clicking it sends a ready-made question 
 
 ## The composer and the line under it
 
-The text field says « Posez une question… @ pour citer un objet, / pour une compétence » (Ask a question… @ to mention an object, / for a skill). A new, empty thread shows « Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic. » and the starters of the screen ([Asking René](/assistant/asking/#starters)). A message is at most 2,000 characters.
+The text field says « Posez une question à René… » (Ask René a question…); the line under it starts with the two shortcuts it opens: « @ un objet · / une compétence ». A new, empty thread shows « Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic. » and the starters of the screen ([Asking René](/assistant/asking/#starters)). A message is at most 2,000 characters.
 
 - « Envoyer » sends the message; « Envoi… » shows while it goes. While René writes, the button becomes « Arrêter la réponse ».
 - While a reply is under way the window shows its phase: « En attente du modèle : il termine une autre demande… », « Réflexion… », « Consultation des données… », « Rédaction de la réponse… », then « Vérification des chiffres… ». A story being drafted shows « Rédaction de la story… » with its steps (« lecture de la demande », « premier jet », « relecture INVEST », « correction », « estimation »).
@@ -131,7 +131,7 @@ The shortcuts of the whole app are listed on [Reading a screen](/app/reading-a-s
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd> | History | Walk the rows (« Flèches pour parcourir, Entrée pour ouvrir, Échap pour fermer »), open a thread, close the history. |
 | <kbd>Enter</kbd> <kbd>Esc</kbd> | Renaming a thread | Save, cancel. |
 
-The hint under the composer says the same in French: « Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire ».
+The hint under the composer says the same in French, after the two shortcuts: « @ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire ». In a narrow window it is cut at the end; the whole line shows on hover.
 
 ## Related
 

@@ -1078,11 +1078,11 @@ export const en = {
     intro:
       "Ask about customer feedback, the ranking, bugs or a story. Every figure comes from the data, every source opens in one click. Answers are in French, like the data.",
     log: `Conversation with ${BRAND.name}`,
-    placeholder: "Ask a question… @ to mention an object, / for a skill",
+    placeholder: "Ask René a question…",
     send: "Send",
     stop: "Stop the answer",
-    hint: "Enter to send · Shift+Enter for a new line · Esc to stop or minimize",
-    hintFixed: "Enter to send · Shift+Enter for a new line · Esc to stop",
+    hint: "@ an object · / a skill · Enter to send · Shift+Enter for a new line · Esc to stop or minimize",
+    hintFixed: "@ an object · / a skill · Enter to send · Shift+Enter for a new line · Esc to stop",
     subject: {
       label: "Topic",
       hint: `The item you are talking about with ${BRAND.name}. It changes when you write a key (or mention it with @), pick the item on screen, or remove it: ${BRAND.name} never changes it on its own.`,
