@@ -348,6 +348,9 @@ services:
     depends_on: [plane-api]
     networks:
       plane: { aliases: [web] }
+    volumes:
+      # the image's Caddyfile with a per-visitor limit Plane's own cold start fits in (the file says why)
+      - ./infra/plane/plane-web.Caddyfile:/etc/caddy/Caddyfile:ro
     restart: unless-stopped
 
   plane-space:
@@ -399,4 +402,8 @@ services:
       - traefik.http.routers.plane-assets.rule=Host(`plane.localhost`) && PathPrefix(`/assets/`)
       - traefik.http.routers.plane-assets.entrypoints=web
       - traefik.http.routers.plane-assets.service=plane
+      # Plane's script files carry a hash in their name: a browser keeps them a day without asking again, so a
+      # second visit costs a few requests, not the ~340 of a cold start (Plane's own rate limit counts them)
+      - traefik.http.middlewares.plane-assets-cache.headers.customresponseheaders.Cache-Control=public, max-age=86400
+      - traefik.http.routers.plane-assets.middlewares=plane-assets-cache
     restart: unless-stopped

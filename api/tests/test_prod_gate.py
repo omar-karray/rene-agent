@@ -237,6 +237,22 @@ def test_the_links_rene_gives_open_on_the_public_names(services: Services) -> No
     assert api["WEB_PUBLIC_URL"] == "https://app.${PUBLIC_DOMAIN}"
 
 
+def test_a_first_visit_to_plane_fits_its_own_rate_limit(services: Services) -> None:
+    # Plane's frontend loads ~340 script files on a cold start; its image's 300 a minute per visitor sent the
+    # page itself a 429 on a reviewer's first visit (2026-12-09): our copy of its Caddyfile raises the limit
+    mounts = services["plane-web"]["volumes"]
+    assert "./infra/plane/plane-web.Caddyfile:/etc/caddy/Caddyfile:ro" in mounts
+    caddyfile = (ROOT / "infra" / "plane" / "plane-web.Caddyfile").read_text()
+    assert int(re.search(r"events (\d+)", caddyfile)[1]) >= 1000  # type: ignore[index]
+    # and the browser keeps those files (hashed names), on both the local and the public asset routes
+    assets = routers(services)
+    assert assets["plane-assets"]["middlewares"] == "plane-assets-cache"
+    assert assets["plane-assets-pub"]["middlewares"] == "plane-assets-cache"
+    labels = as_map(services["plane-proxy"]["labels"])
+    cache = "traefik.http.middlewares.plane-assets-cache.headers.customresponseheaders.Cache-Control"
+    assert labels[cache] == "public, max-age=86400"
+
+
 def test_authelia_denies_by_default_and_opens_only_the_listed_routes() -> None:
     config = load(PROD / "authelia" / "configuration.yml")
     rules = config["access_control"]["rules"]
