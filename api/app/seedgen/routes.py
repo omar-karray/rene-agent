@@ -36,7 +36,7 @@ import logging
 import smtplib
 import time
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -51,6 +51,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.activity.log import ActivityLog, get_activity_log, record_quietly
 from app.connectors.mailpit import MailpitClient, MailpitError
 from app.connectors.plane import PlaneClient, PlaneError
+from app.console.models import AssignmentStore, get_assignment_store
 from app.core.clock import now
 from app.core.llm import LLMClient, LLMError, ProviderConfig
 from app.core.settings import Settings, get_settings
@@ -222,9 +223,26 @@ def cloud_config() -> ProviderConfig:
     return ProviderConfig.from_env("mistral")
 
 
-def get_llm_factory() -> LlmFactory:
+async def get_generator_model(
+    store: Annotated[AssignmentStore, Depends(get_assignment_store)],
+) -> str | None:
+    """The Mistral model the console chose for the generator (Settings → Models, `seedgen`), or None."""
+    chosen = (await store.all()).get("seedgen")
+    return None if chosen is None else chosen.model
+
+
+def generator_config(config: ProviderConfig, model: str | None) -> ProviderConfig:
+    """Mistral, on the console's model when it is still one the lab may run (else the default: an .env
+    change must not leave the generator on a model nobody allows)."""
+    if model is None or model not in config.allowed_in("lab"):
+        return config
+    return replace(config, model=model)
+
+
+def get_llm_factory(model: Annotated[str | None, Depends(get_generator_model)]) -> LlmFactory:
     """The cloud client with the run's canon guard as its redactor (rule 12's gate): this client only."""
-    return lambda guard: LLMClient(cloud_config(), redactor=guard)
+    config = generator_config(cloud_config(), model)
+    return lambda guard: LLMClient(config, redactor=guard)
 
 
 def get_cloud_configured() -> bool:

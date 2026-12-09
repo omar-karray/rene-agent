@@ -12,9 +12,14 @@ runs use.
   not in the console's registry, one whose model is not chosen here, a provider that cannot run now, a model
   that is not one of the provider's allowed models, or a model without its provider.
 
-Fixed, never chosen here: embeddings (on the self-hosted server or in process, rule 12), the dev tools'
-Mistral-first rule (`seedgen`, `questiongen`), and the PO's own choice for the chat, which the app sends with
-each message and which overrides the `assistant` default for that PO.
+The feedback generator (`seedgen`) is chosen here too, on Mistral only (ADR-050: its calls go through the
+canon guard, a cloud gate): its row carries that one provider (`GraphModel.only`) with the lab's models
+(`MISTRAL_LAB_MODELS`) beside the product's, so the owner picks the cost of what writes the console's batches
+and Flux's « Recevoir un retour client » (`seedgen.routes.get_llm_factory`).
+
+Fixed, never chosen here: embeddings (on the self-hosted server or in process, rule 12), the question writer's
+Mistral-first rule (`questiongen`), and the PO's own choice for the chat, which the app sends with each
+message and which overrides the `assistant` default for that PO.
 """
 
 from functools import lru_cache
@@ -35,11 +40,12 @@ router = APIRouter(prefix="/console", tags=["console"])
 
 # The graphs whose model the console chooses, in pipeline order: those that call a chat model for René.
 MODEL_GRAPHS: tuple[str, ...] = ("analyze", "prioritize", "stories", "assistant")
+# The generators chosen here on one provider only (their model, not their provider): after René's graphs.
+MISTRAL_ONLY: tuple[str, ...] = ("seedgen",)
 PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 # Why a graph of the registry has no model choice here (any other: « not chosen in the console »).
 FIXED: dict[str, str] = {
     "ingest": "ingest makes no model call",
-    "seedgen": "the feedback generator stays on Mistral, outside René (ADR-050)",
     "questiongen": "the question-set writer stays on Mistral first when its key is set (ADR-058)",
 }
 
@@ -79,6 +85,7 @@ class GraphModel(BaseModel):
     source: Literal["console", "default"]  # set here, or the environment default
     metrics: list[str]  # what its evals measure; empty: no eval covers this graph (show nothing)
     scores: list[EvalScore]  # the latest kept run per metric, provider and model; absent: not measured
+    only: ProviderChoice | None = None  # runs on this provider alone, with these models (`MISTRAL_ONLY`)
 
 
 class ModelsView(BaseModel):
@@ -87,15 +94,27 @@ class ModelsView(BaseModel):
     graphs: list[GraphModel]
 
 
+def _choice(llm: LLMRouter, p: ModelProvider) -> ProviderChoice:
+    return ProviderChoice(
+        provider=p,
+        label=llm.configs[p].label,
+        model=llm.configs[p].model,
+        models=list(llm.allowed(p)),
+        refusal=llm.refusal(p),
+    )
+
+
 def _graph_model(graph: str, assigned: dict[str, ModelChoice], llm: LLMRouter, evals: Path) -> GraphModel:
     chosen = assigned.get(graph)
+    only = _choice(llm.for_scope("lab"), "mistral") if graph in MISTRAL_ONLY else None
     return GraphModel(
         graph=graph,
-        provider=llm.default if chosen is None else chosen.provider,
+        provider=(llm.default if only is None else only.provider) if chosen is None else chosen.provider,
         model=None if chosen is None else chosen.model,
         source="default" if chosen is None else "console",
         metrics=[m.label for m in METRICS.get(graph, ())],
         scores=latest_scores(evals, graph),
+        only=only,
     )
 
 
@@ -104,17 +123,8 @@ async def models(llm: Router, store: Store, evals: EvalsDir) -> ModelsView:
     assigned = await store.all()
     return ModelsView(
         default=llm.default,
-        providers=[
-            ProviderChoice(
-                provider=p,
-                label=llm.configs[p].label,
-                model=llm.configs[p].model,
-                models=list(llm.allowed(p)),
-                refusal=llm.refusal(p),
-            )
-            for p in PROVIDERS
-        ],
-        graphs=[_graph_model(g, assigned, llm, evals) for g in MODEL_GRAPHS],
+        providers=[_choice(llm, p) for p in PROVIDERS],
+        graphs=[_graph_model(g, assigned, llm, evals) for g in (*MODEL_GRAPHS, *MISTRAL_ONLY)],
     )
 
 
@@ -128,9 +138,17 @@ class Assignment(BaseModel):
 
 def refusal(graph: str, body: Assignment, llm: LLMRouter) -> str | None:
     """Why `graph` cannot be set to `body`'s provider and model, or None."""
-    choosable = ", ".join(MODEL_GRAPHS)
+    choosable = ", ".join((*MODEL_GRAPHS, *MISTRAL_ONLY))
     if graph not in GRAPHS:
         return f"unknown graph {graph!r}: the console chooses the model of {choosable}"
+    if graph in MISTRAL_ONLY:
+        if body.provider not in (None, "mistral"):
+            return f"{graph} runs on Mistral only (ADR-050: its calls go through the canon guard); choose its model"
+        if body.provider is None:
+            return None if body.model is None else f"{graph}: a model needs its provider ({body.model})"
+        if (why := llm.for_scope("lab").refusal("mistral", body.model)) is not None:
+            return f"mistral cannot run {graph}: {why}"
+        return None
     if graph not in MODEL_GRAPHS:
         fixed = FIXED.get(graph, "its model is not chosen in the console")
         return f"{graph}: {fixed}; the console chooses the model of {choosable}"

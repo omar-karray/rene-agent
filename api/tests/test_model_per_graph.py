@@ -21,7 +21,7 @@ from app.analysis.graphs.runner import run_analysis
 from app.assistant.turn import run_turn
 from app.console.eval_scores import latest_scores
 from app.console.graphs import GRAPHS
-from app.console.models import MODEL_GRAPHS, get_assignment_store, get_evals_dir
+from app.console.models import MISTRAL_ONLY, MODEL_GRAPHS, get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, ModelChoice, ModelProvider
 from app.core.redaction import NO_MASKING, Masking
 from app.main import app
@@ -286,7 +286,8 @@ def test_the_console_lists_each_graphs_model_its_source_and_its_scores(
         "mistral": "no Mistral API key is set (MISTRAL_API_KEY)",
     }
     graphs = {g["graph"]: g for g in view["graphs"]}
-    assert list(graphs) == list(MODEL_GRAPHS)
+    assert list(graphs) == [*MODEL_GRAPHS, *MISTRAL_ONLY]
+    assert graphs["seedgen"]["provider"] == "mistral" and graphs["analyze"]["only"] is None
     assert (graphs["analyze"]["provider"], graphs["analyze"]["source"]) == ("local", "console")
     assert (graphs["prioritize"]["provider"], graphs["prioritize"]["source"]) == ("local", "default")
     assert graphs["analyze"]["metrics"] == ["reading: kind accuracy"]
@@ -299,13 +300,13 @@ def test_the_console_refuses_an_unknown_graph_a_fixed_one_and_mistral_without_it
 ) -> None:
     client, store = console
     unknown = client.put("/console/models/billing", json={"provider": "local"})
-    fixed = client.put("/console/models/seedgen", json={"provider": "local"})
+    fixed = client.put("/console/models/questiongen", json={"provider": "local"})
     keyless = client.put("/console/models/analyze", json={"provider": "mistral"})
     bad = client.put("/console/models/analyze", json={"provider": "claude"})
 
     assert [r.status_code for r in (unknown, fixed, keyless, bad)] == [409, 409, 409, 422]
     assert "unknown graph 'billing'" in unknown.json()["detail"]
-    assert "stays on Mistral" in fixed.json()["detail"]
+    assert "stays on Mistral first" in fixed.json()["detail"]
     assert (
         keyless.json()["detail"] == "mistral cannot run analyze: no Mistral API key is set (MISTRAL_API_KEY)"
     )
@@ -325,7 +326,7 @@ def test_the_console_sets_a_graph_and_puts_it_back_on_the_default(
 
 
 def test_the_console_chooses_only_graphs_of_its_registry() -> None:
-    assert set(MODEL_GRAPHS) <= set(GRAPHS)
+    assert set(MODEL_GRAPHS) | set(MISTRAL_ONLY) <= set(GRAPHS)
 
 
 def test_the_chat_refuses_a_chosen_model_that_cannot_answer() -> None:

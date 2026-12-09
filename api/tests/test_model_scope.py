@@ -21,6 +21,7 @@ from app.console.models import get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig
 from app.main import app
 from app.platform.llm import get_lab_router, get_llm_router
+from app.seedgen.routes import generator_config
 from tests.test_assistant_graph import Chat
 from tests.test_assistant_routes import connect
 from tests.test_model_per_graph import KEYED_ENV, MemoryAssignments, NoMasking
@@ -136,6 +137,32 @@ def test_the_console_offers_the_product_models_only(api: TestClient) -> None:
     models = {p["provider"]: p["models"] for p in api.get("/console/models").json()["providers"]}
     assert models["mistral"] == [MEDIUM]
     assert (put.status_code, put.json()["detail"]) == (409, f"mistral cannot run analyze: {LAB_REFUSAL}")
+
+
+# ── the feedback generator: Mistral only, its model chosen in the console among the lab's ─────────────
+
+
+def test_the_console_chooses_the_generators_mistral_model_among_the_labs(api: TestClient) -> None:
+    (row,) = [g for g in api.get("/console/models").json()["graphs"] if g["graph"] == "seedgen"]
+    assert (row["provider"], row["model"], row["source"]) == ("mistral", None, "default")
+    assert (row["only"]["provider"], row["only"]["models"]) == ("mistral", [MEDIUM, SMALL])
+
+    small = api.put("/console/models/seedgen", json={"provider": "mistral", "model": SMALL})
+    local = api.put("/console/models/seedgen", json={"provider": "local"})
+    large = api.put("/console/models/seedgen", json={"provider": "mistral", "model": LARGE})
+    back = api.put("/console/models/seedgen", json={"provider": None})
+
+    assert (small.status_code, small.json()["model"], small.json()["source"]) == (200, SMALL, "console")
+    assert local.status_code == 409 and "Mistral only" in local.json()["detail"]
+    assert large.status_code == 409 and large.json()["detail"].startswith("mistral cannot run seedgen:")
+    assert back.status_code == 200 and back.json()["source"] == "default"
+
+
+def test_the_generator_writes_on_the_chosen_model_while_the_lab_still_allows_it() -> None:
+    config = ProviderConfig.from_env("mistral", LAB_ENV)
+    assert generator_config(config, SMALL).model == SMALL
+    assert generator_config(config, None).model == MEDIUM  # nothing chosen: the default
+    assert generator_config(config, LARGE).model == MEDIUM  # no longer listed: the default, not a refusal
 
 
 def test_the_health_lists_the_product_models_and_the_lab_extras_apart(api: TestClient) -> None:
