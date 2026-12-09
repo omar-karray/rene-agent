@@ -5,20 +5,86 @@ sidebar:
   order: 70
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+The `/analyser` skill (« Analyser les retours », Analyse the feedback) runs the guided analysis from the chat: René reads the feedback not yet read, one item at a time, and proposes where each need goes. This page is for the Product Owner (PO) who prefers to do it in the conversation rather than in the Flux panel.
 
 ## What /analyser does
 
-<!-- to write: drives the guided analysis in chat; same session as Flux -->
+Typing `/analyser` opens the guided analysis. The session is the same one as the « Analyser avec René » (Analyse with René) panel in « Flux »: a decision made in the chat is shown in the panel and the other way round, and there is one session at a time. See [Guided analysis](/app/guided-analysis/) for what the analysis reads and what a decision changes.
+
+- If no session is running, the command starts one.
+- If the session is stopped, the command resumes it.
+- If a proposal already waits, the command shows it again.
+
+Code leads the analysis, not the model. Code reads the next feedback item, proposes where each of its needs goes (into an existing request, or into a new request written from the feedback) and waits for the PO. A step run from the chat makes no call to René's model for the decision itself. René answers only the questions the PO asks between two decisions.
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: A step of /analyser
+  accDescr: Code reads the next unread feedback and proposes a placement for each need. The PO decides on the card. René answers questions between two decisions without moving the session.
+  next[Next unread feedback]
+  propose[Propose where each need goes]
+  decide[The PO decides]
+  apply[Apply or ignore]
+  ask[René answers a question]
+  next --> propose --> decide --> apply --> next
+  decide -.-> ask -.-> decide
+  class next src
+  class propose,apply,ask step
+  class decide po
+```
+
+<figcaption>Code advances the session; the PO decides each proposal; questions never move it.</figcaption>
+</figure>
 
 ## A step in chat
 
-<!-- to write: what a step shows -->
+A step appears in the thread as a block drawn by code, in neutral ink (not violet): it carries no model chip because code wrote it. The card inside it keeps René's words violet, as everywhere.
+
+A step shows, in order:
+
+1. What the PO's last answer did, or why it was refused (see below).
+2. Where the session stands: « Retour 2 sur 5 » (Feedback 2 of 5) with the feedback's chip, and « Proposition 1 sur 2 » (Proposal 1 of 2) when one feedback item makes several proposals.
+3. The notes of the step, such as « Rien à ranger : ce retour n'exprime aucune demande. » (Nothing to place: this feedback expresses no request.) or « Retour signalé (consigne suspecte) : René ne rédige rien à partir de ses mots. » (Flagged feedback: René writes nothing from its words.)
+4. The proposal card, with its buttons « Appliquer » (Apply), « Modifier » (Edit, to change the title of a new request before applying) and « Ignorer » (Ignore), and the buttons « Passer » (Skip) and « Arrêter » (Stop).
+
+The PO answers in one of three ways, all read by code and never by the model:
+
+- **A button** on the card. The button names the proposal it answers; a click on a card that is not the one on screen now is refused.
+- **A typed answer.** Inside the skill, a message that is exactly « oui » applies the proposal and « non » ignores it. The words « passer », « arrêter » and « reprendre » do what the buttons do.
+- **A question.** Any other message is a question for René, who answers with his reading tools (reading an object, listing, searching) and ends by saying that the proposal still waits for a decision. A question never moves the session.
+
+When the queue ends, the step says « La file est terminée : chaque retour a été lu. » (The queue is finished: every feedback item has been read) with the tally, « Vos décisions » (Your decisions): applied, edited, ignored, skipped, stale. When nothing is unread it says « Aucun retour à analyser : tous sont déjà lus. » (No feedback to analyse: all are already read.)
+
+### When a step is refused
+
+Code says why a step did nothing instead of ignoring it.
+
+| Message | Cause |
+|---|---|
+| « Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est. » | The card clicked is not the proposal the session holds now; the chat shows the current one. |
+| « Aucune proposition n'attend votre décision. » | A decision with nothing waiting. |
+| « La session n'est pas en pause : rien à reprendre. » | « Reprendre » while the session is not stopped. |
+| « Une analyse est déjà en cours : réessayez quand elle sera terminée. » | A step runs in the panel, or another run rewrites the analysis. |
+| « Titre refusé, rien n'a changé : » followed by the reason | The new title is empty, too long, or the one proposed. |
+| « L'analyse guidée n'est pas disponible ici. » | No guided session is available. |
 
 ## Stopping and resuming
 
-<!-- to write: how -->
+« Arrêter » stops the session at the current proposal, which stays waiting; « Reprendre » (Resume) continues from there. A session also pauses by itself, and the step says why:
+
+- « Session arrêtée. « Reprendre » revient où vous en étiez. » when the PO stopped it.
+- « Le serveur du modèle ne répond plus. « Reprendre » relit le même retour quand il répond. » when the model provider failed.
+- A few feedback items passed with nothing to propose: « Reprendre » continues the queue. In the chat, code resumes this kind of pause by itself, up to five times in one message, so one message never waits on a long queue.
+
+« Passer » (Skip this feedback) ignores the current proposal and the following ones of the same feedback; its needs stay open. « Quitter » on the skill bar leaves the skill and keeps the session where it stands.
+
+A feedback item that tries to give instructions to an AI is flagged: René writes nothing from its words and the item is never obeyed.
 
 ## Related
 
-<!-- to write: links to the neighbouring pages, one line each -->
+- [Guided analysis](/app/guided-analysis/): the same session in the Flux panel, and what a decision changes.
+- [Skills](/assistant/skills/): starting and leaving a skill.
+- [Proposals](/assistant/proposals/): the card, « oui » and « non ».
+- [From feedback to themes](/method/understanding-feedback/): how needs, requests and themes are formed.

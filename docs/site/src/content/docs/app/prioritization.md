@@ -5,227 +5,152 @@ sidebar:
   order: 100
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+« Priorisation » (Prioritization) answers one question: in what order do we build? This page is for the PO. It explains how to read the plan on `/priorisation`: the horizon card, the lanes, every column, the flags, the reason behind each rank and the quadrant chart. Changing something (a lens, a what-if, a pin, a correction) is on [Adjusting the plan](/app/adjusting-the-plan/); the formulas are in [The RICE score](/method/rice/) and [The plan: horizon, MoSCoW, reserve](/method/plan/).
+
+A **request** (« demande ») is a feature or a bug that one or more needs ask for. The **plan** is the ordered list of features for the **horizon**, plus the bugs in their reserve. The **horizon** is the number of sprints the plan fills.
+
+<!-- screen: app-prioritization.png -->
 
 ## What the plan is
 
-<!-- to write: features in plan order plus the bug reserve; René ranks, code computes -->
+The plan puts every feature request in an order and says which ones fit the horizon. Two lanes sit side by side: the features, in plan order, and the bugs, triaged by severity in their own reserve. A bug never enters the feature ranking.
 
-## The horizon card
-
-<!-- to write: sprints x points, feature capacity, reserve, next-sprint line -->
-
-## The lanes
-
-<!-- to write: Must / Should / Could / « Pas cet horizon », bugs -->
-
-## The columns
-
-<!-- to write: one row per column -->
-
-## Flags
-
-<!-- to write: single-account pressure, weak signal, suspicious evidence excluded -->
-
-## Stale judgments
-
-<!-- to write: when a judgment is older than the latest feedback -->
-
-## Why this rank
-
-<!-- to write: the « Pourquoi ce rang ? » panel -->
-
-## The quadrant chart
-
-<!-- to write: value vs effort -->
-
-## Running the prioritization
-
-<!-- to write: progress -->
-
-## Related
-
-<!-- to write: links to the neighbouring pages, one line each -->
-
-## Existing text (to rework)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-« Priorisation » (*Prioritization*) answers one question: in what order do we build? Its subtitle says who does what:
-« Le code classe les fonctionnalités (RICE, MoSCoW, valeur/effort) ; René juge l'Impact, et la taille quand le
-backlog n'en donne pas. Les bugs ne sont jamais classés : le code les trie par gravité. » (*Code ranks the features
-(RICE, MoSCoW, value/effort); René judges Impact, and size when the backlog gives none. Bugs are never ranked: code
-triages them by severity.*)
-
-Two tabs split the page: « Classement » (*Ranking*), the feature requests in order, and « Bugs · triage », the bugs
-by severity. Each tab shows its count.
-
-#### Who judges, who computes
-
-René makes the judgments a PO would argue about, once per run; code turns them into a ranking, and redoes it
-instantly whenever the PO changes an input.
+René and code share the work. René judges what a PO would argue about, once per run: an **Impact** level for each feature, a T-shirt size when no story estimates it, and a MoSCoW proposal. Code computes everything else from the feedback itself: **Reach** (distinct accounts, never messages), **Confidence**, **Effort** in points, **RICE** (Reach × Impact × Confidence ÷ Effort), the order, and what fits the capacity. A model never counts, sorts or does arithmetic, so the same inputs always give the same plan. When the PO changes an input, code recomputes the plan with no model call.
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
-  accTitle: How a ranking is made
-  accDescr: Each feature request comes with its feedback. René judges each request once per run: an Impact level citing the feedback, a T-shirt size when no story is estimated, and a MoSCoW proposal. Code counts Reach and Confidence from the feedback and computes RICE, the rank and what fits in the sprint's capacity. The PO's choices, a strategy lens, a trial capacity and corrections of Impact, Effort or the MoSCoW ceiling, go straight to code, which re-ranks with no model call.
-  requests[Feature requests<br/>and their feedback]
-  judge[René judges once<br/>Impact, size, MoSCoW proposal]
-  compute[Code computes<br/>Reach, Confidence, RICE, rank, MoSCoW]
-  ranking[The ranking<br/>every score taken apart]
-  choices[The PO chooses<br/>lens, capacity, corrections]
-  requests --> judge --> compute --> ranking
-  requests --> compute
-  choices --> compute
-  class requests,ranking src
-  class judge,compute step
-  class choices po
+  accTitle: How the plan is made
+  accDescr: René's judgments of Impact, size and MoSCoW ceiling feed the computation. Code computes the RICE score of each feature, places it in a MoSCoW category within the capacity, orders the plan with MoSCoW first and RICE inside each category, fills the horizon, and draws the next-sprint line.
+  judge[René's judgments<br/>Impact, size, MoSCoW ceiling]
+  rice[Compute RICE]
+  moscow[Place in a MoSCoW category]
+  order[Order the plan]
+  fill[Fill the horizon]
+  line[Draw the next-sprint line]
+  judge --> rice --> moscow --> order --> fill --> line
+  class judge src
+  class rice,moscow,order,fill,line step
 ```
 
-<figcaption>The model judges once; every change the PO makes is re-ranked by code, in an instant, with no model call.</figcaption>
+<figcaption>René's judgments are inputs; every step after them is computed by code.</figcaption>
 </figure>
 
-- **René judges**: for each request, an Impact level on a five-step grid, citing the feedback that justifies it; a
-  T-shirt size when no story of the request is estimated yet; a MoSCoW proposal; and a short explanation of the rank.
-- **Code computes** everything else from the feedback itself: Reach (distinct accounts, never messages), Confidence
-  (three countable checks), Effort in story points, RICE, the order, and which requests fit in the sprint's capacity.
-  A model never counts, sorts or does arithmetic.
+The page header reads « Priorisation ». Under it a line says who judged the plan: René's provenance chip and « Évaluations : run #n, date ». Before any run it says « Aucune priorisation encore : lancez-en une pour obtenir un plan. » Two buttons sit in the header: « Recharger le plan » (read the plan again) and « Relancer la priorisation » ([Running the prioritization](#running-the-prioritization)). Two tabs, « Plan » and « Valeur / effort » (the label of the group is « Vue du plan »), switch between the plan and the [quadrant chart](#the-quadrant-chart). The legend of the whole product applies: what René judged or wrote is violet, what code computed is neutral ([Reading a screen](/app/reading-a-screen/)).
 
-#### The controls
+## The horizon card
 
-Above the ranking:
+Under the plan's settings, one card states the horizon in one computed sentence: « Horizon : 3 sprints · 120 points · 24 réservés aux bugs · 96 pour les fonctionnalités ». In the demo data the horizon is 3 sprints of 40 points: 120 points in all, of which 20 % (24 points) are kept for bugs and 96 points are the **feature capacity**. On the right the card says how much is committed: « 96 points engagés sur 96 pour les fonctionnalités ».
 
-- **« Lentille stratégique »** (*Strategy lens*): « Aucune (un compte = 1) » (*None: one account = 1*), or one of
-  the strategy's lenses. A box then says what the lens changes: « Une lentille ne change qu'une chose : dans Reach,
-  chaque compte qui exprime le besoin compte pour le poids de son segment. » (*A lens changes one thing only: in
-  Reach, each account that expresses the need counts for its segment's weight.*) Impact, Confidence and Effort do not
-  move. The weights and the objectives each lens serves are listed in the box
-  ([the lenses' rule](/app/method/#strategy-lenses)).
-- **« Capacité du sprint »** (*Sprint capacity*): a trial capacity, 0 to 500 points, never saved. « Elle ne change
-  que MoSCoW, jamais RICE ni le rang. » (*It changes MoSCoW only, never RICE or the rank.*)
-- **« Recharger le classement »** (*Reload the ranking*) reads it again.
-- **« Relancer l'analyse des priorités »** (*Re-run the priority analysis*): René re-reads every request, which takes
-  a few minutes. A progress panel follows the run step by step: « Chargement des demandes », « Évaluation de
-  l'impact », « Proposition MoSCoW », « Calcul du classement », « Explication des rangs », « Enregistrement des
-  scores » (*Loading the requests, Assessing the impact, Proposing MoSCoW, Computing the ranking, Explaining the
-  ranks, Saving the scores*), with the number of model calls and the time elapsed. The PO can leave the page; the run
-  goes on and the page finds it again. A run that fails or stops saves nothing: the ranking shown stays the previous
-  one. A run cannot start while another one, or a feedback analysis, is going on.
+Under the sentence, a bar (« Capacité de l'horizon ») shows the capacity in segments, each with its points in the hover text and the legend: « Must : 53 points », « Should : 20 points », « Could : 23 points », « Libre » (free, hollow) and « Réserve bugs » (hatched). A vertical line marks the **next-sprint line** with its label, « Prochain sprint : 32 points ». The next sprint holds 32 points because a sprint of 40 points keeps 20 % for bugs.
 
-Under the controls, one line dates the judgments (« Jugements du modèle : run #n, … ») and states the capacity in
-use, then the violet legend: « En violet, ce que le modèle a jugé ou écrit. Le reste est calculé par le code. »
+When the PO tries another number of sprints, the card shows its own sentence with the badge « Horizon d'essai, rien n'est enregistré : l'horizon se règle dans la stratégie. » ([Trying another number of sprints](/app/adjusting-the-plan/#trying-another-number-of-sprints)).
 
-#### Three views of one ranking
+## The lanes
 
-The « Classement » tab shows the same ranking in three frameworks, one tab each. The order is always code's.
+The left pane, « Fonctionnalités » (Features), lists the feature requests in plan order. Its hint says: « Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête. » Each category opens with a header row naming it and its points:
 
-##### RICE
-
-One row per request: « Rang », « Demande », « Reach », « Impact », « Confiance », « Effort », « RICE », « MoSCoW »,
-« Signaux » (*Flags*), and « Pourquoi ? » (*Why?*).
-
-- **Reach and Confidence are read-only.** Their headers say why: « Compté à partir des retours : non modifiable. Pour
-  le changer, ce sont les preuves qui changent. » (*Counted from the feedback: not editable. To change it, the
-  evidence changes.*)
-- **Impact is a menu**, violet while it is René's level (Minimal, Faible, Moyen, Fort, Massif), neutral with a « PO »
-  mark once the PO sets it.
-- **Effort is a field in points.** Enter applies, Escape cancels, so a typo never re-ranks; empty then Enter clears
-  the PO's value.
-- **MoSCoW** shows the category code settled on; when code demoted René's proposal to fit the capacity, the proposal
-  shows first, « Must → Should ».
-- **Signaux** flag what deserves a second look: « Pression d'un seul compte » (*Single-account pressure*), « Retour
-  suspect écarté » (*Suspicious feedback excluded*), « Signal faible » (*Weak signal*), « Sans preuve » (*No
-  evidence*).
-- A request matched to an existing backlog item says so under its title (« au backlog : CAD-… »), and one no theme
-  carries is tagged « signal isolé » (*single signal*).
-
-The formulas and their numbers: [RICE](/app/method/#the-rice-score), [Reach](/app/method/#reach),
-[Impact](/app/method/#impact), [Confidence](/app/method/#confidence), [Effort](/app/method/#effort).
-
-##### MoSCoW
-
-The requests grouped by category, Must, Should, Could, Won't, each group with its cumulative budget
-(« 24 / 24 points cumulés »). The rule is printed on the page: « Must ≤ 60 % de la capacité, Must + Should ≤ 80 %,
-l'ensemble ≤ 100 % : les plafonds sont cumulés. » René proposes a category; code places the Musts first, then the
-Shoulds, then the Coulds, each in ranking order, and demotes what does not fit. A proposal is a ceiling: code may
-demote a request, never promote it. Every placement keeps its reason (« dans la capacité du sprint », « rétrogradée :
-la capacité est dépassée »…). [The capacity rule](/app/method/#moscow-and-capacity).
-
-##### Valeur / effort
-
-A chart of value (Reach × Impact × Confidence) against effort in points, one dot per request labelled with its rank,
-and the two medians as dashed lines. The four quadrants are listed under the chart for keyboards and screen readers:
-« Gain rapide » (*Quick win*), « Gros pari » (*Big bet*), « Bouche-trou » (*Fill-in*), « Gouffre » (*Time sink*).
-[How a request is placed](/app/method/#the-value--effort-view).
-
-##### Requests not ranked yet
-
-Under the ranking, « Demandes non classées » (*Unranked requests*), each with its reason: not assessed by René yet
-(or its assessment failed in the last run), or no feedback from an identified customer account, so Reach has
-nothing to count.
-
-#### Correcting the ranking
-
-The PO corrects judgments, not counts: « Vous corrigez les jugements, pas les comptages : Reach et Confiance viennent
-des retours. » (*You override judgments, not counts: Reach and Confidence come from the feedback.*)
-
-| The PO changes | Where | What happens |
+| Category | Header | Meaning |
 |---|---|---|
-| Impact level | The RICE table's menu | Code re-ranks at once |
-| Effort, in points | The RICE table's field | Code re-ranks at once |
-| MoSCoW ceiling | « Pourquoi ? » panel, « Plafond MoSCoW » | Code re-places MoSCoW within capacity |
-| A note on why | « Pourquoi ? » panel, « Note (pourquoi cette correction) » | Kept with the correction, 500 characters at most |
+| « Must » | « Must » and its points | Required in the horizon |
+| « Should » | « Should » and its points | Important, after the Musts |
+| « Could » | « Could » and its points | Desirable, after the Shoulds |
+| « Pas cet horizon » | « Au-delà de la capacité de l'horizon, ou proposées en Won't : à revoir au prochain horizon. » | Does not fit the horizon, or René proposed Won't |
 
-Each change is saved as the PO's own value beside René's and answered with the whole new ranking: no model is
-called, the table updates in place, and the rows whose rank moved are highlighted (« Rang modifié par votre dernière
-action », *Rank changed by your last action*). René's explanation may then describe an older order; it says so:
-« Explication écrite pour un classement précédent : le rang ou les facteurs ont changé depuis (correction ou
-lentille). » « Revenir aux valeurs du modèle » (*Back to the model's values*) clears every correction of a request.
+The category rule is cumulative: Musts take at most 60 % of the feature capacity, Musts and Shoulds together at most 80 %, all three at most 100 %; what does not fit goes to « Pas cet horizon ». A Must that does not fit is demoted, and the reason is kept ([The columns](#the-columns), [Why this rank](#why-this-rank)). In the demo data, 6 features are Must (53 points of 57.6 allowed), 3 are Should and 3 are Could, and the 43 others are « Pas cet horizon ».
 
-#### « Pourquoi ? »: every score taken apart
+A dashed line, « Ligne du prochain sprint · 32 points au-dessus », cuts the list after the last request that fits the next sprint; the requests above it carry the badge « Prochain sprint ». Code never puts a « Pas cet horizon » request above it. When requests are pinned above the line with more points than the sprint holds, the pane says « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (the numbers vary). Under the table, « Non classées » (Not ranked) lists the requests the plan cannot place yet (« Les demandes que le plan ne peut pas encore placer, et pourquoi. »), each with its reason: « Aucun retour d'un compte client identifié : Reach ne peut rien compter », « Pas encore évaluée par René : relancez la priorisation » or « L'évaluation de René a échoué deux fois au dernier passage ». When the plan is empty it says « Aucune fonctionnalité dans le plan pour l'instant. »
 
-« Pourquoi ? » opens the request in the [side panel](/app/reading-a-screen/#the-side-panel), at « Pourquoi ce rang ? »
-(*Why this rank?*). From top to bottom:
+The right pane, « Bugs », lists the bugs by severity, in the reserve: « Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités. » When S1 bugs wait, a banner says « 11 bugs S1 à traiter maintenant » (the number varies) and the pane's rail keeps the count, « 11 S1 », when the pane is folded. Each bug shows its badge (« Bug · S1 »), its title and its facts: « bloquant », « large », the number of accounts, the accounts by segment (« TPE / PME », « ETI », « Grand compte ») and « dernier signalement le … ». With no bug, the pane says « Aucun bug en triage. » [Requests](/app/requests/#bugs-and-severity) explains the severities.
 
-1. **The formula with the request's own values**: « RICE = Reach × Impact × Confiance ÷ Effort », each factor under
-   its value, Impact in violet while it is René's, the result marked « calculé ».
-2. **« Les facteurs »** (*The factors*):
-   - Reach: how many distinct accounts, by segment, « pondéré par la lentille » (*weighted by the lens*) when a lens
-     is on, and the feedback written by the sales team for an account, listed.
-   - Confidence: how many feedback items over how many channels, the level, and the three checks ticked or not:
-     « Volume suffisant », « Plusieurs canaux », « Retours concordants » (*Enough volume, Several channels, Consistent
-     feedback*). « Plafonnée : la pression vient d'un seul compte » when one account carries the whole request.
-   - Impact: the level, René's chip (or « fixé par la PO »), and René's justification in violet.
-   - Effort: the points, and whether they come from an estimated story or from René's T-shirt size.
-   - A feedback item set aside because it addressed instructions to an AI is named, with « le score est le même sans
-     lui » (*the score is the same without it*).
-3. **« Pourquoi ce rang »**: René's explanation of the rank, in violet with its run.
-4. **« Les preuves »** (*The evidence*): the ids René cited for Impact and in the explanation, the feedback relayed
-   by the sales team, and the feedback set aside, as « #id » chips that open each message in the same panel.
-5. **« Votre correction »** (*Your override*): the MoSCoW ceiling, the note, and the reset.
+The two lanes are a two-pane workspace: the divider between them (« Largeur des colonnes ») drags, double-click returns to the default split, and the arrow keys move it. <kbd>[</kbd> folds the features pane and <kbd>]</kbd> the bugs pane. On a narrow window the lanes become two tabs named « Voies du plan ». The browser remembers the layout.
 
-On « Priorisation », the panel follows the lens and the trial capacity shown on the page, and a correction made in
-the panel lights the rows it moved.
+## The columns
 
-#### Bugs · triage
+The features table has one row per request and these columns, left to right:
 
-A bug is never ranked: RICE weighs the value of something new, a bug is something already sold that does not work.
-The tab says it plainly: « Un bug n'entre jamais dans le classement : le code le trie par gravité, du plus grave au
-moins grave. » (*A bug never enters the ranking: code triages it by severity, most severe first.*)
+| Column | What it shows | Who computes it |
+|---|---|---|
+| « N° » | The place in the plan | Code |
+| « Demande » | The title (opens the request in the [side panel](/app/side-panel/)), then badges: « Prochain sprint », « au backlog : CAD-<n> » when matched to a work item, « signal isolé » when no theme holds it, « Évaluée avant les derniers retours » for a stale judgment, and the flags | René writes the title; code the rest |
+| « Rang RICE » | The rank by RICE score alone, without MoSCoW | Code |
+| « RICE » | The score, to two decimals | Code |
+| « Reach » | Distinct accounts that express the need (« 7 comptes »); a second line, « thème : n comptes », when the theme has more accounts than the request | Code |
+| « Impact » | René's level: « Minimal », « Faible », « Moyen », « Fort » or « Massif » (violet); a small « PO » mark when the PO set it | René judges; code turns it into a number |
+| « Confiance » | « faible », « moyenne » or « forte » | Code |
+| « Effort » | Points, with the source tag | Code |
+| « Depuis » | Movement since the previous run | Code |
+| (button) « Pourquoi ? » | Opens [the explanation](#why-this-rank) | |
 
-Each bug shows its severity and the facts behind it, counted in accounts, never in messages:
+**The effort tag** says where the points come from: « PO » (hover: « Valeur fixée par vous »), « stories » (« Somme des points de ses stories validées ») or « René » (« Taille estimée par René », in violet). **The movement** compares the place with the previous run: « nouvelle » (new in the plan), « = » (same place), « ↑3 » (up three places) or « ↓2 » (down two places). A violet dot before a title means René proposes a change to this request and waits for the PO in the chat (« René propose un changement : voyez la conversation »). A small pin before a title is the PO's pin on the next sprint ([Pins](/app/adjusting-the-plan/#pins)). A request whose staff-written feedback was counted says « Relayé par l'équipe ».
 
-| Severity | Label |
+In the demo data the first request, « Journaliser et exporter les actions des administrateurs », is n° 1 with RICE rank 8: it is a Must, Reach 7 accounts, Impact « Massif » (3), Confiance « forte » (1.0) and effort 8 points from René's size L, so its RICE is 7 × 3 × 1.0 ÷ 8, about 2.6. The second, « Mettre en œuvre l'authentification unique via SAML », has Reach 6, the same Impact and Confiance, and an effort of 8 points taken from its story. The third, « Garantir l'hébergement des données dans l'Union européenne », has an effort of 13 points from René's size XL.
+
+## Flags
+
+A flag marks a request that deserves a second look. Code sets it from the evidence; it never changes the order by itself.
+
+| Flag | Meaning |
 |---|---|
-| S1 | « Bloquant et large » (*Blocking and wide*) |
-| S2 | « Bloquant ou large » (*Blocking or wide*) |
-| S3 | « Ni bloquant ni large » (*Neither blocking nor wide*) |
+| « Pression d'un seul compte » (single-account pressure) | One account carries the whole request; the Confidence is capped and René's MoSCoW proposal cannot be above Could |
+| « Signal faible » (weak signal) | Little evidence; the same cap applies |
+| « Retour suspect écarté » (suspicious feedback excluded) | A feedback addressed instructions to an AI and was set aside; the score is the same without it |
+| « Sans preuve » (no evidence) | No analysed feedback supports the request |
+| « Relayé par l'équipe » (relayed by the team) | Some feedback was written by Cadenza staff on behalf of the account |
 
-Then how many accounts are blocked, how many are affected (enterprise accounts among them), the dates of the first
-and last report, the reports of the last 14 days, and « Voir les n signalements lus » (*Show the n reports read*). Age
-is shown but never changes the severity. No model is involved: [the triage rule](/app/method/#bug-triage-s1-to-s3).
+The capped confidence reads « Plafonnée : la pression vient d'un seul compte ». A MoSCoW ceiling lowered by a weak signal reads « abaissé : signal faible (un seul compte ou peu de preuves) ». In the demo data, the first request carries « Retour suspect écarté »: one feedback that contained instructions to an AI was set aside, and the explanation names it.
 
-A theme's bug reports become a bug request of their own only when they come from enough accounts, or when the theme
-holds nothing else; otherwise they stay in the feature request, out of its RICE score, and its panel says so.
+## Stale judgments
+
+René judges a request once per run. When feedback arrives after the judgment, the request shows the badge « Évaluée avant les derniers retours », and the header counts how many: « 1 évaluation antérieure aux derniers retours ». New requests René has not judged yet are counted as « n nouvelles demandes non évaluées ». Counts, scores and ranks always follow the latest feedback; only René's judgments (Impact, size, MoSCoW proposal) wait for the next run. The explanation panel says it too: « Évaluée avant les derniers retours de cette demande : relancez la priorisation pour la réévaluer. » The explanation René wrote can also be stale: « Écrite pour un plan précédent ; depuis, ont changé : … » followed by the facts that changed (« les besoins », « les comptes », « le Reach », « la confiance », « le RICE », « le rang RICE », « la place dans le plan », « la catégorie », « la lentille », « l'horizon »).
+
+## Why this rank
+
+The button « Pourquoi ? » on a row (named « Pourquoi cette place : … » for assistive technology) opens the request in the side panel, at « Pourquoi ce rang ? » (Why this rank?). The panel is the same from the plan, the request page and the catalogue. From top to bottom:
+
+1. **The place**: « n° 2 sur 55 », « rang RICE 11 », the category badge, « Prochain sprint » if it fits, the movement, then the formula with the request's own values, « RICE = Reach × Impact × Confiance ÷ Effort », each factor under its value, Impact in violet while it is René's, the result marked « calculé ». The flags and the stale warning follow, then the pin control ([Pins](/app/adjusting-the-plan/#pins)).
+2. **« Pourquoi ce rang ? »**: **« L'explication de René »**, in violet with its provenance chip and the cited feedback; or, when none is written, « René n'a pas encore expliqué cette place : les explications sont écrites pour les demandes de l'horizon, et à la demande pour les autres. » with the button « Expliquer » ([Asking for an explanation](/app/adjusting-the-plan/#asking-for-an-explanation)). Under it, the detail code wrote, titled « Le détail, calculé par le code », in blocks (an empty block is left out): « Ce qui fixe sa place », « Ce qui la porte », « Ce qui la freine » and « Ce qui la ferait monter » (marked « hypothèses, pas des faits »).
+3. **« Les facteurs »**:
+   - Reach: « 7 comptes distincts », « pondéré par la lentille » when a lens is on, the accounts by segment, the theme (« Thème « … » : n comptes en tout »), the request's siblings (« Ses autres demandes : »), and the feedback written by staff.
+   - Confiance: « n comptes sur n canaux », its level and value, and four checks, ticked or not: « Assez de comptes », « Plusieurs canaux », « Retours concordants » and « Besoin confirmé par la documentation ».
+   - Impact: the level, René's chip (or « PO »), the objective it serves (« sert O1 ») and René's justification in violet, with the feedback cited.
+   - Effort: the points and their source: « fixé par vous », « somme de ses stories validées » (with the stories listed) or « taille estimée par René · taille L ».
+   - A feedback set aside is named: « … écarté : instructions adressées à l'IA ; le score est le même sans lui. »
+4. **« Plafond MoSCoW »**: « Placée en Must · dans la capacité », with René's proposal (« proposé par René : Must »), the cap if one applied, and the PO's own ceiling (« votre plafond : … »). The reasons for a placement are « dans la capacité », « rétrogradée : sa catégorie est pleine », « au-delà de la capacité de l'horizon » and « proposée en Won't ». When René could not propose a category: « René n'a pas pu proposer de catégorie : le plafond est Must. »
+5. **« Simuler »** and **« Votre correction »**: the what-if fields and the PO's current correction ([Adjusting the plan](/app/adjusting-the-plan/)).
+
+For a bug, the panel says « Bug S1, dans la réserve : trié par gravité, jamais classé avec les fonctionnalités. » and a request outside the plan says « Pas dans le plan. »
+
+<!-- screen: app-why-panel.png -->
+
+## The quadrant chart
+
+The tab « Valeur / effort » plots every feature of the plan as a dot: value on the vertical axis (« Valeur (R × I × C) », Reach × Impact × Confidence) and effort on the horizontal axis (« Effort (points) »). Each dot is labelled with its plan position; a hover shows its title, value and effort. Two dashed lines mark the medians of value and effort over the plan, and the caption states them: « Lignes : médianes de la valeur (5) et de l'effort (5). » The lines cut the chart in four zones: high value and low effort at the top left (the cheap wins), high value and high effort at the top right (the big bets), low value and low effort at the bottom left (small fill-ins), low value and high effort at the bottom right (the costly ones). The chart is read by eye; the position is code's. A text alternative says « Graphique valeur / effort de 55 demandes, détaillé dans les listes ci-dessous. » When nothing is ranked: « Rien à placer : aucune fonctionnalité classée. » [The RICE score](/method/rice/#value--effort) explains the value and effort axes.
+
+## Running the prioritization
+
+The button « Relancer la priorisation » asks René to judge again. Its hover text says: « René réévalue les demandes nouvelles ou modifiées ; les autres gardent leur évaluation. Quelques minutes. » A run reads the feedback and judges only new or changed requests. A progress panel titled « Priorisation · run #n » follows six steps, each with a state (« en attente », « en cours », « terminé », « en échec », « non exécuté »):
+
+1. « Chargement des demandes » (loading the requests)
+2. « Évaluation de l'impact » (judging the Impact)
+3. « Proposition MoSCoW » (proposing the MoSCoW ceiling)
+4. « Calcul du plan » (computing the plan)
+5. « Explication des places » (explaining the places)
+6. « Enregistrement des évaluations » (saving the judgments)
+
+The panel shows the number of model calls (with those that failed), « Temps écoulé : … » and, for a failed step, « Erreur : » with the technical detail. It says « René évalue les demandes nouvelles ou modifiées, une à la fois. Vous pouvez quitter la page : la priorisation continue, et la page la retrouve à votre retour. » The PO can leave the page; the run goes on and the page finds it again. When it ends, the plan reloads and the panel says one of:
+
+- « Terminé : le plan ci-dessous est celui de ce run. » followed by « n demandes évaluées, n évaluations reprises » (and the number that failed);
+- « La priorisation a échoué : le plan ci-dessous est toujours celui d'avant. »;
+- « Le modèle ne répond plus : la priorisation s'est arrêtée avant la fin. Ce qui a été évalué est enregistré. »;
+- « Le suivi en direct de ce run n'est plus disponible. Rechargez le plan dans quelques minutes. ».
+
+A run cannot start while another prioritization or an analysis is going on: the screen says « Une priorisation ou une analyse est déjà en cours : attendez qu'elle se termine. », « Une priorisation était déjà en cours : voici où elle en est. » or « L'analyse des retours est en cours : relancez la priorisation quand elle sera terminée. » Errors the API returns appear as an inline note; the common wording is in [Reading a screen](/app/reading-a-screen/#errors-and-empty-states).
+
+## Related
+
+- [Adjusting the plan](/app/adjusting-the-plan/): lens, sprints, what-if, pins, corrections.
+- [The RICE score](/method/rice/): Reach, Impact, Confidence, Effort and value / effort.
+- [The plan: horizon, MoSCoW, reserve](/method/plan/): the rules that fill the horizon.
+- [Requests](/app/requests/): the catalogue the plan draws from.
