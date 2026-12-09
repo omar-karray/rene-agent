@@ -5,7 +5,11 @@ sidebar:
   order: 60
 ---
 
+import SystemFilm from '../../../components/SystemFilm.astro';
+
 This page describes how René turns stored feedback into needs, requests and themes: the `analyze` graph with its four stages, and the guided analysis graph that does the same one feedback at a time with the PO deciding. It is written for developers and technical reviewers. The model reads and writes; code checks every quote, groups by vectors and counts.
+
+<SystemFilm chapter="analyze" />
 
 The unit of analysis is the **need**: one thing the product should do or stop doing, read in one feedback, with its own verbatim quotes and its own vector. A feedback may hold several needs, so a message asking for two things feeds two requests. A **request** is a feature or a bug that one or more needs ask for; a **theme** is a group of related requests. A feedback reaches a request or a theme only through its needs.
 

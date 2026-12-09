@@ -163,16 +163,16 @@ flowchart LR
 ### Animation: the one exception
 
 The site has **one animated synthesis of the whole system**, `src/components/SystemFilm.astro`: six chapters (the
-stack, the inputs, Understand, Prioritize, Formalize, the assistant), each with a play/pause button, a subtitle
+stack, Analyze, Prioritize, a story, René the assistant, changes and undo), each with a play/pause button, a subtitle
 that explains each step as it fires, a caption that sums the chapter up, and a transcript. It is the only diagram on the site that is not Mermaid, by the owner's decision, and it stays the only
 one (the landing's product film is the same component, `film="product"`): every other diagram is a Mermaid block.
 
 - **Where it is.** The whole film, with clickable chapters, opens the solution section of « Start here » (English
   and French); the landing plays René's shorter product film instead (« The landing », above).
   Each chapter also stands alone on its own page, after the page's opening paragraph or note and before the
-  detail, in both languages: `<SystemFilm chapter="stack" />` on `foundations/stack`, `inputs` on
-  `product/pipeline`, `understand`, `prioritize`, `formalize` on their `product/` pages, `assistant` on
-  `product/assistant`. A single chapter puts only its own drawing in the page, loops (it plays, holds its last
+  detail, in both languages: `<SystemFilm chapter="stack" />` on `core/stack`, `analyze` on
+  `core/analysis`, `prioritize` on `core/prioritization`, `story` on `core/stories`, `assistant` on
+  `core/assistant`, `changes` on `core/changes`. A single chapter puts only its own drawing in the page, loops (it plays, holds its last
   frame for a moment, fades out, plays again), and its caption links back to the whole film on « Start here »
   instead of to the page it is on.
   These pages are `.mdx` so they can hold the component; their Mermaid diagrams stay and carry the detail.
@@ -199,16 +199,20 @@ one (the landing's product film is the same component, `film="product"`): every 
   `PACES.overview`: an eased 0.3 s travel, 1 s per step, effects capped at 1.2 × their length, 0.5 s at the end;
   the six chapters in about 74 s), where the subtitles act as labels; the landing used it until it got its own
   product film.
-  In the Stack chapter each brick rises and
-  lights at its own step, in the subtitles' order, and Traefik's route to a service is drawn when it rises.
+  In the Stack chapter every brick stands before the first step; a request then travels in through Traefik,
+  Authelia and copilot-web to copilot-api, which reaches each service in turn, then the models. A token's
+  path through several nodes is built by `tour()` (in the helpers block at the end of `scenes.ts`): it stops at
+  the timed points and passes the others during the move, timed by distance.
 - **Code, not an image.** Inline SVG drawn at build time, plus a small player on the Web Animations API: no video,
   GIF or image file, nothing in `public/`, no animation or 3D library. So it is text a reviewer can diff, it
   follows the light/dark switch live (the same `--dg-*` colours and `src`/`step`/`po`/`ext` meanings as the
   Mermaid diagrams), it is translated like a page, and it can be checked against the code. Each instance gets its
   own ids, so two films on a page never collide.
-- **Two zones in the Stack chapter.** The Docker stack (the compose services) and the AI stack (the self-hosted
-  server, LM Studio on the Mac mini today, with its swappable open-weight model, Gemma today or Mistral; apart,
-  the Mistral cloud API, padlocked until pseudonymization). The graph chapters label the model brick « LLM ·
+- **Two zones in the Stack chapter.** The Docker stack (the compose services, and Authelia, which the production
+  overlay adds in front of every public route) and the AI stack: the self-hosted, OpenAI-compatible model server
+  (LM Studio on the Mac mini today, Gemma by default) for chat and, by default, embeddings (EmbeddingGemma, 768
+  numbers; in-process fastembed is the fallback, never a cloud API); apart, the Mistral cloud API, which only ever
+  reads text pseudonymised by copilot-api (`[PERSONNE_1]`). The graph chapters label the model brick « LLM ·
   active model »: the provider is a setting, not part of the drawing. The Docker logo on the Docker zone comes
   from Simple Icons (CC0); the trademark belongs to its owner and is used only to identify the product. The AI
   zone carries a neutral chip glyph drawn in the film's style; products and models are named in text, never by
@@ -218,7 +222,9 @@ one (the landing's product film is the same component, `film="product"`): every 
   drawing shows.
 - **Keep it true.** The bricks and nodes are the real names. When the stack or a graph changes, edit
   `src/components/system-film/scenes.ts` (what is drawn and when: services from `docker-compose.yml`, nodes from
-  the `add_node` calls of the graph modules in `api/app/`, the assistant's tools from `assistant_tools.py`) and
+  the `add_node` calls of the graph modules in `api/app/`, the assistant's tools from
+`api/app/assistant/tools/sets/v2.py`, numbers from `api/app/domain/method.py` and `api/app/prioritization/rules/`,
+feedback ids as FB-xxx and Plane items as CAD-xx as `web/lib/keys.ts` shows them) and
   `src/components/system-film/text.ts` (labels, step subtitles of about ten words, captions and transcript,
   English and French; labels three words at most). A new step needs its anchor and kind in `STEPS` (`scenes.ts`) and its words in
   `text.ts`, in the same order; the build fails if the counts differ. The player, `src/components/system-film/player.ts`, rarely needs a change. Then build and look at

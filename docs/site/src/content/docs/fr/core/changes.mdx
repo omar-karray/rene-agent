@@ -5,7 +5,11 @@ sidebar:
   order: 100
 ---
 
+import SystemFilm from '../../../../components/SystemFilm.astro';
+
 Cette page décrit comment la PO modifie l'analyse que René a dérivée : les opérations, leur aperçu, la façon dont une modification est appliquée, enregistrée et annulée, et les modifications qui survivent à une réinitialisation de l'analyse. Elle s'adresse aux développeurs. Toute modification passe par un seul service, `api/app/changes/service.py`, avec un seul jeu de règles et un seul registre, que la PO la fasse sur une page, l'accepte sur une carte que René a écrite dans la discussion, ou la décide dans l'analyse guidée. Aucun modèle n'applique une modification.
+
+<SystemFilm chapter="changes" />
 
 Une **modification** est une opération appliquée à l'analyse : elle a un acteur (`po`, `rene` ou `pipeline`), une voie d'entrée (`screen`, `chat` ou `run`), les lignes touchées avant et après, et l'inverse qui l'annule. Une **proposition** est une modification que René suggère dans la discussion ; elle attend la PO.
 

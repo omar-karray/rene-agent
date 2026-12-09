@@ -1,12 +1,16 @@
 // The system film's six scenes, drawn at build time as one inline SVG string (no client code for drawing).
 //
 // Keep it TRUE to the code. Every name below is a real one; when the stack or a graph changes, edit this file:
-// - scene 0, the stack: services of docker-compose.yml (Traefik, postgres, silo, mailpit, plane-* , copilot-*);
-// - scene 1, the inputs: `add_node` names in api/app/ingest/graph.py (FETCHES and the chain after them), and
-//   beside it the knowledge index's run, René's second input (NODES in api/app/console/knowledge.py);
-// - scene 2, analyze: api/app/analysis/graphs/; scene 3, prioritize: api/app/prioritization/graphs/prioritize.py;
-// - scene 4, stories: api/app/stories/graphs/story.py (`review` holds the `interrupt()`);
-// - scene 5, assistant: api/app/assistant/graph/build.py and the v1 tools of api/app/assistant/tools/sets/v1.py.
+// - scene 0, the stack: services of docker-compose.yml and infra/prod/compose.prod.yml (Authelia, online only);
+// - scene 1, analyze: the `analyze` run's four stages and the `add_node` names inside each
+//   (api/app/analysis/graphs/{pipeline,read_feedback,ground_needs,plan_requests,group_themes}.py);
+// - scene 2, prioritize: api/app/prioritization/graphs/prioritize.py, and the plan's numbers from the method
+//   reference's worked examples (api/app/domain/method.py, computed by api/app/prioritization/rules/);
+// - scene 3, story: api/app/stories/graphs/story.py (`review` holds the `interrupt()`);
+// - scene 4, assistant: api/app/assistant/graph/build.py, the v2 tools (api/app/assistant/tools/sets/v2.py) and
+//   the answer check (api/app/assistant/answers/check.py `check_answer`);
+// - scene 5, changes: api/app/changes/graph.py (`await_decision` holds the `interrupt()`), the merge operation
+//   (api/app/changes/ops/merge.py) and the reset that keeps what the PO shaped (api/app/console/reset.py).
 // Words (labels, captions, transcript) are in ./text.ts, English and French.
 //
 // Drawing: isometric bricks (the stack, storage, the model) and spheres (graph nodes: `sphere`) in thin outline,
@@ -395,329 +399,281 @@ function chain<T extends Node>(nodes: T[]): T[] {
 }
 
 // ─── Scene 1: the stack ───────────────────────────────────────────────────────────────────────────────
+/** The Stack chapter's steps, in authored seconds: a request comes in (Traefik, Authelia, copilot-web,
+ * copilot-api), copilot-api reaches each service it uses, then the models. */
+const STACK_AT = { traefik: 1.2, authelia: 1.8, web: 2.4, api: 3.0, pg: 3.6, silo: 4.2, mail: 4.8, plane: 5.4, server: 6.0, embed: 6.6, cloud: 7.2 };
+
 function stack(t: Words): string {
-	// Two framed zones: the Docker stack (the compose services) and the AI stack (where the model runs).
+	// Two framed zones: the Docker stack (the compose services, and Authelia online) and the AI stack (the models).
 	// The Docker stack is an isometric grid on the compose "plate": world steps of 100 along each axis.
 	const cx = 262;
-	const cy = 218;
+	const cy = 214;
 	const G = (u: number, v: number): Pt => [cx + (u - v) * 100 * C, cy + (u + v) * 100 * S];
 	const plate = footprint(cx, cy, 270, 270, 0);
-	const [silo, pg, mail] = [G(-1, -1), G(-1, 0), G(0, -1)];
-	const [plane, api, web, traefik] = [G(-1, 1), G(0, 0), G(0, 1), G(1, 1)];
-	let s = '';
-	// The Docker stack. Each brick rises and lights at its own step (STEPS, in the subtitles' order); Traefik's
-	// route to a service is drawn when that service rises.
-	const at = { traefik: 0.3, pg: 1.0, silo: 1.6, mail: 2.2, plane: 2.8, api: 3.4, web: 4.0, fe: 4.6, lm: 5.4, swap: 7.5, cloud: 8.0 };
-	s += g(`<rect class="zone" x="8" y="10" width="510" height="374" rx="12"/><polygon class="plate" points="${pts(plate)}"/>`, '', {
+	const [traefik, authelia, web, api] = [G(1, 1), G(1, 0), G(0, 1), G(0, 0)];
+	const [pg, silo, plane, mail] = [G(-1, 1), G(-1, 0), G(-1, -1), G(0, -1)];
+	const at = STACK_AT;
+	const top = (p: Pt, h: number): Pt => [p[0], p[1] - h - 6]; // just over a brick's top face
+	const rise = (k: number): Cue => ({ fx: 'rise', at: 0.15 + k * 0.07 });
+	let s = g(`<rect class="zone" x="8" y="10" width="510" height="374" rx="12"/><polygon class="plate" points="${pts(plate)}"/>`, '', {
 		fx: 'fade',
 		at: 0,
-		dur: 0.6,
+		dur: 0.5,
 	});
-	s += onTop(dockerMark(22, 19, 17) + text(46, 33, t.dockerStack, { cls: 'hdr strong', anchor: 'start' }), { fx: 'fade', at: 0, dur: 0.6 });
-	// Traefik: the only HTTP entry; routes to the services that have a UI or an API (drawn on the ground).
-	s += line([traefik[0], 398], [traefik[0], traefik[1] + 20], 'edge', { fx: 'draw', at: 0.6, dur: 0.5 });
-	s += onTop(text(traefik[0] - 8, 396, 'HTTP', { cls: 'sub', anchor: 'end' }), { fx: 'fade', at: 0.6 });
-	for (const [to, when] of [[mail, at.mail], [plane, at.plane], [api, at.api], [web, at.web]] as [Pt, number][])
-		s += line(traefik, to, 'edge route', { fx: 'draw', at: when + 0.2, dur: 0.6 });
-	s += brick(pg[0], pg[1], 'src', { w: 36, h: 32, label: 'Postgres', sub: '+ pgvector', c: { fx: 'rise', at: at.pg } });
-	s += litTop(pg[0], pg[1], 'src', 36, 32, at.pg + 0.1, at.silo);
-	s += brick(silo[0], silo[1], 'src', { w: 36, h: 24, label: 'silo', sub: t.s3, c: { fx: 'rise', at: at.silo } });
-	s += litTop(silo[0], silo[1], 'src', 36, 24, at.silo + 0.1, at.mail);
-	s += brick(mail[0], mail[1], 'ext', { w: 36, h: 20, label: 'Mailpit', sub: t.mail, c: { fx: 'rise', at: at.mail } });
-	s += litTop(mail[0], mail[1], 'ext', 36, 20, at.mail + 0.1, at.plane);
-	s += brick(plane[0], plane[1], 'ext', { w: 42, h: 36, layers: 3, label: 'Plane', sub: t.planeServices, c: { fx: 'rise', at: at.plane } });
-	s += litTop(plane[0], plane[1], 'ext', 42, 36, at.plane + 0.1, at.api);
-	s += brick(api[0], api[1], 'step', { w: 40, h: 36, label: 'copilot-api', sub: t.apiSub, mono: true, c: { fx: 'rise', at: at.api } });
-	s += litTop(api[0], api[1], 'step', 40, 36, at.api + 0.1, at.web);
-	// fastembed: the embeddings are computed inside copilot-api, never by a cloud API.
-	s += g(box(api[0], api[1], 15, 15, 10, 36), 'sf-brick k-step', { fx: 'pop', at: at.fe });
-	s += litTop(api[0], api[1], 'step', 15, 10, at.fe + 0.1, at.lm, 36);
-	s += brick(web[0], web[1], 'step', { w: 36, h: 24, label: 'copilot-web', sub: 'Next.js', mono: true, c: { fx: 'rise', at: at.web } });
-	s += litTop(web[0], web[1], 'step', 36, 24, at.web + 0.1, at.fe);
-	s += brick(traefik[0], traefik[1], 'src', { w: 44, h: 12, label: 'Traefik', sub: t.singleEntry, at: 'right', c: { fx: 'rise', at: at.traefik } });
-	s += litTop(traefik[0], traefik[1], 'src', 44, 12, at.traefik + 0.1, at.pg);
+	s += onTop(dockerMark(22, 19, 17) + text(46, 33, t.dockerStack, { cls: 'hdr strong', anchor: 'start' }), { fx: 'fade', at: 0, dur: 0.5 });
+	// Traefik routes, drawn on the ground: the PO's screens and Authelia's portal (the API's, Mailpit's and Plane's own
+	// routes are left out so their lines do not cross the labels).
+	for (const to of [web, authelia]) s += line(traefik, to, 'edge route', { fx: 'fade', at: 0.5 });
+	s += line([traefik[0], 398], [traefik[0], traefik[1] + 22], 'edge', { fx: 'draw', at: 0.5, dur: 0.4 });
+	s += onTop(text(traefik[0] - 8, 394, 'HTTP', { cls: 'sub', anchor: 'end' }), { fx: 'fade', at: 0.5 });
+	// The bricks, back to front, all standing before the request comes in.
+	s += brick(plane[0], plane[1], 'ext', { w: 42, h: 36, layers: 3, c: rise(0) });
+	onTop(
+		text(plane[0], plane[1] - 92, 'Plane', { cls: 'lbl' }) + t.planeAny.map((l, i) => text(plane[0], plane[1] - 79 + i * 13, l, { cls: 'sub' })).join(''),
+		rise(0),
+	);
+	s += brick(silo[0], silo[1], 'src', { w: 36, h: 24, label: 'silo', sub: t.s3, c: rise(1) });
+	s += brick(mail[0], mail[1], 'ext', { w: 36, h: 20, label: 'Mailpit', sub: t.mailAny, at: 'right', c: rise(2) });
+	s += brick(pg[0], pg[1], 'src', { w: 36, h: 32, label: 'Postgres', sub: '+ pgvector', c: rise(3) });
+	s += brick(api[0], api[1], 'step', { w: 40, h: 36, label: 'copilot-api', sub: t.apiSub, mono: true, c: rise(4) });
+	s += brick(authelia[0], authelia[1], 'src', { w: 30, h: 20, label: 'Authelia', sub: t.signIn, at: 'right', c: rise(5) });
+	s += brick(web[0], web[1], 'step', { w: 32, h: 24, label: 'copilot-web', sub: 'Next.js', mono: true, c: rise(6) });
+	s += brick(traefik[0], traefik[1], 'src', { w: 44, h: 12, label: 'Traefik', sub: t.singleEntry, at: 'right', c: rise(7) });
+	// The request: in through Traefik, checked by Authelia, to the PO's screens, then to René's API, where it stays.
+	const entry: { p: Pt; t?: number }[] = [
+		{ p: [traefik[0], 392], t: at.traefik - 0.3 },
+		{ p: top(traefik, 12), t: at.traefik },
+		{ p: top(authelia, 20), t: at.authelia },
+		{ p: top(web, 24), t: at.web },
+		{ p: top(api, 36), t: at.api },
+	];
+	s += `<circle class="sf-token k-src sf-moving" r="5" cx="0" cy="0"${cue({ fx: 'move', path: tour(entry) })} data-stay="1"/>`;
+	s += litTop(traefik[0], traefik[1], 'src', 44, 12, at.traefik + 0.05, at.authelia);
+	s += litTop(authelia[0], authelia[1], 'src', 30, 20, at.authelia + 0.05, at.web);
+	s += litTop(web[0], web[1], 'step', 32, 24, at.web + 0.05, at.api);
+	s += litTop(api[0], api[1], 'step', 40, 36, at.api + 0.05, at.pg);
+	// copilot-api reaches each service it uses: a call out and back, the service lit while it is read.
+	const apiTop = top(api, 36);
+	const services: [Pt, number, number, Kind, number, number][] = [
+		[pg, 36, 32, 'src', at.pg, at.silo],
+		[silo, 36, 24, 'src', at.silo, at.mail],
+		[mail, 36, 20, 'ext', at.mail, at.plane],
+		[plane, 42, 36, 'ext', at.plane, at.server],
+	];
+	for (const [p, w, h, kind, a, next] of services) {
+		s += dot([apiTop, top(p, h), apiTop], a + 0.03, 0.24, kind, 3);
+		s += litTop(p[0], p[1], kind, w, h, a + 0.05, next);
+	}
 
-	// The AI stack: a server we run (LM Studio on the Mac mini today) holding a swappable open-weight model,
-	// and, apart, the cloud API, locked until pseudonymization.
+	// The AI stack: the self-hosted model server (chat and, by default, embeddings) and, apart, the Mistral cloud API,
+	// behind the pseudonymisation of copilot-api.
 	const ax = 621;
-	const server: Pt = [ax, 122];
-	const cloud: Pt = [ax - 26, 296];
-	s += g(`<rect class="zone" x="530" y="10" width="182" height="374" rx="12"/>`, '', { fx: 'fade', at: at.lm - 0.25 });
-	s += onTop(g(chipGlyph(546, 21), 'k-ext') + text(570, 33, t.aiStack, { cls: 'hdr strong', anchor: 'start' }), { fx: 'fade', at: at.lm - 0.25 });
-	s += brick(server[0], server[1], 'ext', { w: 50, h: 40, c: { fx: 'rise', at: at.lm } });
-	s += litTop(server[0], server[1], 'ext', 50, 40, at.lm + 0.1, at.swap);
+	const server: Pt = [ax, 118];
+	const cloud: Pt = [ax, 318];
+	s += g(`<rect class="zone" x="530" y="10" width="182" height="374" rx="12"/>`, '', { fx: 'fade', at: 0.3, dur: 0.5 });
+	s += onTop(g(chipGlyph(546, 21), 'k-ext') + text(570, 33, t.aiStack, { cls: 'hdr strong', anchor: 'start' }), { fx: 'fade', at: 0.3, dur: 0.5 });
+	s += brick(server[0], server[1], 'ext', { w: 50, h: 40, c: { fx: 'rise', at: 0.55 } });
+	s += modelChip([ax, server[1] - 14], 'Gemma', { fx: 'pop', at: 0.8 });
 	s += onTop(
-		text(ax, 166, 'LM Studio · Mac mini', { cls: 'lbl' }) +
-			text(ax, 181, t.today, { cls: 'sub' }),
-		{ fx: 'fade', at: at.lm + 0.1 },
+		text(ax, 166, t.modelServer, { cls: 'lbl' }) + t.serverSub.map((l, i) => text(ax, 181 + i * 13, l, { cls: 'sub' })).join(''),
+		{ fx: 'fade', at: 0.6 },
 	);
-	s += onTop(t.anyServer.map((l, i) => text(ax, 198 + i * 13, l, { cls: 'sub note' })).join(''), { fx: 'fade', at: 6.2 });
-	// The model is a cartridge in the server: Gemma today, an open-weight Mistral just as well. Gemma until the
-	// swap; Mistral while the swap is read; back to Gemma (today's model) as the run moves on.
-	const slot: Pt = [ax, server[1] - 14];
-	s += modelChip(slot, 'Gemma', { fx: 'pop', at: 5.7, out: 7.3 });
-	s += modelChip(slot, 'Mistral', { fx: 'pop', at: at.swap, out: 7.8 });
-	s += modelChip(slot, 'Gemma', { fx: 'pop', at: at.cloud });
-	// The network, from copilot-api to the server; a dashed stub to the locked cloud API.
-	const link: Pt[] = [
-		[api[0] + 34, api[1] + 4],
-		[524, api[1] + 4],
-		[524, server[1] + 6],
-		[server[0] - 44, server[1] + 6],
-	];
-	s += poly(link, 'net', { fx: 'fade', at: 5.6 });
-	s += onTop(text(440, api[1] - 2, t.network, { cls: 'sub' }), { fx: 'fade', at: 5.6 });
-	s += dot(link, 5.8, 0.6, 'ext', 3) + dot([...link].reverse(), 6.5, 0.6, 'ext', 3);
-	s += g(`<line class="divider" x1="544" y1="243" x2="698" y2="243"/>`, '', { fx: 'fade', at: 7.9 });
-	s += poly([[524, api[1] + 4], [524, cloud[1] - 6], [cloud[0] - 22, cloud[1] - 6]], 'net faint', { fx: 'fade', at: at.cloud });
-	s += brick(cloud[0], cloud[1], 'ext', { w: 26, h: 16, cls: 'dim', c: { fx: 'rise', at: at.cloud } });
-	s += litTop(cloud[0], cloud[1], 'ext', 26, 16, at.cloud + 0.1);
-	s += padlock(cloud[0] + 46, cloud[1] - 14, { fx: 'pop', at: 8.5 });
-	s += onTop(
-		text(ax, 334, t.cloudApi, { cls: 'lbl small' }) +
-			t.cloudLocked.map((l, i) => text(ax, 349 + i * 13, l, { cls: 'sub' })).join(''),
-		{ fx: 'fade', at: 8.3 },
-	);
+	const apiSide: Pt = [api[0] + 34, api[1] + 4];
+	const link: Pt[] = [apiSide, [524, apiSide[1]], [524, server[1] + 6], [server[0] - 44, server[1] + 6]];
+	s += poly(link, 'net', { fx: 'fade', at: 0.6 });
+	s += onTop(text(440, api[1] - 2, t.network, { cls: 'sub' }), { fx: 'fade', at: 0.6 });
+	s += dot(link, at.server + 0.03, 0.12, 'ext', 3) + dot([...link].reverse(), at.server + 0.16, 0.12, 'ext', 3);
+	s += litTop(server[0], server[1], 'ext', 50, 40, at.server + 0.05, at.embed);
+	// Embeddings: the same server by default (in process is the fallback), never a cloud API.
+	s += dot(link, at.embed + 0.03, 0.12, 'ext', 3);
+	s += litTop(server[0], server[1], 'ext', 50, 40, at.embed + 0.05, at.cloud);
+	s += g(matrix(568, 246, 6, 2, 5), 'k-ext', { fx: 'pop', at: at.embed + 0.14 });
+	s += onTop(text(594, 250, t.vectors, { cls: 'sub', anchor: 'start' }), { fx: 'fade', at: at.embed + 0.16 });
+	// The cloud API: what goes there is masked on the way out, restored on the way back.
+	s += g(`<line class="divider" x1="544" y1="276" x2="698" y2="276"/>`, '', { fx: 'fade', at: 0.6 });
+	const cloudLink: Pt[] = [[524, apiSide[1]], [524, cloud[1]], [cloud[0] - 30, cloud[1]]];
+	s += poly(cloudLink, 'net faint', { fx: 'fade', at: 0.6 });
+	s += brick(cloud[0], cloud[1], 'ext', { w: 30, h: 18, c: { fx: 'rise', at: 0.7 } });
+	s += onTop(text(ax, 352, 'Mistral API', { cls: 'lbl small' }) + text(ax, 366, t.cloudMasked, { cls: 'sub' }), { fx: 'fade', at: 0.75 });
+	s += chip(524, 292, '[PERSONNE_1]', 'step', { fx: 'pop', at: at.cloud + 0.05 }, true);
+	s += dot([apiSide, ...cloudLink], at.cloud + 0.08, 0.18, 'ext', 3);
+	s += litTop(cloud[0], cloud[1], 'ext', 30, 18, at.cloud + 0.05);
 	return s;
 }
 
-// ─── Scene 2: the inputs (ingest graph, then the knowledge index) ─────────────────────────────────────
-const KNOWLEDGE_AT = 6.0; // the authored moment the inputs chapter reaches the knowledge index (`read_sections`)
-/** The ingest row's columns after normalize_messages (drop_duplicates, save_feedback, attribute_relayed,
- * archive_payloads): the knowledge row above stands on the same four. */
-const COLUMNS = [420, 495, 575, 660] as const;
+// ─── Scene 2: analyze (the four stages of the analyze run) ────────────────────────────────────────────
+/** The analyze run's four stages (api/app/analysis/graphs/pipeline.py) and the `add_node` names inside each. */
+const STAGES: [string, string[]][] = [
+	['read_new_feedback', ['load_unread_feedback', 'read_feedback', 'check_readings', 'embed_needs', 'save_readings']],
+	['ground_needs', ['load_ungrounded_needs', 'retrieve_sections', 'judge_needs', 'save_groundings']],
+	['plan_requests', ['load_open_needs', 'attach_to_requests', 'group_new_needs', 'write_requests', 'match_to_backlog', 'save_requests']],
+	['group_themes', ['load_unthemed_requests', 'assign_to_themes', 'group_new_themes', 'name_themes', 'save_themes']],
+];
+/** The steps of the analyze chapter: the nodes where the run stops for one e-mail; it passes the others. */
+const ANALYZE_AT: Record<string, number> = {
+	load_unread_feedback: 1.2,
+	read_feedback: 1.8,
+	check_readings: 2.6,
+	embed_needs: 3.2,
+	retrieve_sections: 4.0,
+	judge_needs: 4.6,
+	group_new_needs: 5.4,
+	write_requests: 6.0,
+	match_to_backlog: 6.8,
+	assign_to_themes: 7.6,
+	save_themes: 8.2,
+};
+const LANES = [100, 186, 272, 358] as const; // one row per stage
+const LANE_X = [300, 620] as const; // a stage's first and last node
 
-function inputs(t: Words): string {
-	const ys = [74, 150, 226, 302];
-	const channels = [
-		[t.emails, 'Mailpit'],
-		[t.intake, 'Plane Intake'],
-		[t.comments, 'Plane'],
-		[t.inapp, t.inappSub],
-	];
-	const fetches = ['fetch_mailpit', 'fetch_plane_intake', 'fetch_plane_comments', 'fetch_storage_drops'];
-	const fx = 205;
-	const nodes = chain<Node>([
-		{ id: 'normalize_messages', x: 345, y: 190, t: 2.8 },
-		{ id: 'drop_duplicates', x: COLUMNS[0], y: 190, above: true, t: 3.4 },
-		{ id: 'save_feedback', x: COLUMNS[1], y: 190, t: 4.0 },
-		{ id: 'attribute_relayed', x: COLUMNS[2], y: 190, above: true, t: 4.6 },
-		{ id: 'archive_payloads', x: COLUMNS[3], y: 190, t: 5.2, next: KNOWLEDGE_AT }, // the run moves on to the second input
-	]);
-	const pg: Pt = [495, 318];
-	const silo: Pt = [660, 318];
-	// The ingest graph's title sits under the start of its chain: the top row belongs to the knowledge index.
-	let s = header(345, 272, 'ingest', t, 'middle') + text(345, 290, t.noModel, { cls: 'sub', anchor: 'middle' });
-	channels.forEach(([label, sub], i) => {
-		s += brick(58, ys[i], 'src', { w: 30, h: 18, label, sub, c: { fx: 'rise', at: 0.2 + i * 0.15 } });
-		s += line([84, ys[i] - 4], [fx - 14, ys[i]], 'edge', { fx: 'draw', at: 0.8, dur: 0.4 });
-		s += poly([[fx + 12, ys[i]], [300, 190], [nodes[0].x - 12, 190]], 'edge', { fx: 'draw', at: 1.0, dur: 0.5 });
-		s += tile({ id: fetches[i], x: fx, y: ys[i], t: 1.9, next: 2.8 }, 0.5 + i * 0.1);
-	});
-	s += rail(nodes, 1.0, 0.1);
-	s += line([pg[0], 190 + ORB.step], [pg[0], pg[1] - 50], 'edge arrow', { fx: 'draw', at: 1.2, dur: 0.4 });
-	s += line([silo[0], 190 + ORB.step], [silo[0], silo[1] - 46], 'edge arrow', { fx: 'draw', at: 1.2, dur: 0.4 });
-	s += brick(pg[0], pg[1], 'src', { h: 34, label: 'Postgres', sub: t.feedbackTable, c: { fx: 'rise', at: 1.3 } });
-	s += brick(silo[0], silo[1], 'src', { w: 40, h: 24, label: 'silo', sub: t.rawArchive, c: { fx: 'rise', at: 1.4 } });
-	// One message per channel, moved stage by stage: fetched in parallel, then one chain, side by side on each
-	// node. The third repeats words already stored: drop_duplicates drops it. The others go into Postgres at
-	// save_feedback; at archive_payloads a raw copy goes to storage.
-	const row = (n: Node, i: number): Pt => [n.x + (i - 1.5) * 9, n.y - ORB.step - 6]; // riding over the sphere
-	const [normalizeMessages, dropDuplicates, saveFeedback] = nodes;
-	ys.forEach((y, i) => {
-		const pts: string[] = [
-			`70,${y - 8}@1.6`,
-			`${fx},${y - 8}@1.9`,
-			`${fx},${y - 8}@2.5`,
-			`300,182@2.65`,
-			`${r(row(normalizeMessages, i)[0])},${r(row(normalizeMessages, i)[1])}@2.8`,
-			`${r(row(normalizeMessages, i)[0])},${r(row(normalizeMessages, i)[1])}@3.1`,
-			`${r(row(dropDuplicates, i)[0])},${r(row(dropDuplicates, i)[1])}@3.4`,
-		];
-		if (i !== 2) pts.push(`${r(row(dropDuplicates, i)[0])},${r(row(dropDuplicates, i)[1])}@3.7`, `${r(row(saveFeedback, i)[0])},${r(row(saveFeedback, i)[1])}@4.0`, `${pg[0]},${pg[1] - 36}@4.25`);
-		else pts.push(`${r(row(dropDuplicates, i)[0])},${r(row(dropDuplicates, i)[1])}@3.5`);
-		s += `<circle class="sf-dot k-src sf-moving" r="3.5" cx="0" cy="0"${cue({ fx: 'move', path: pts.join(' ') })}/>`;
-	});
-	const [dx, dy] = row(dropDuplicates, 2);
-	s += `<circle class="sf-drop" cx="${r(dx)}" cy="${r(dy)}" r="7"${cue({ fx: 'fade', at: 3.45, dur: 0.2, out: 3.5 })}/>`;
-	s += dot([[660, 182], [silo[0], silo[1] - 30]], 5.25, 0.35, 'src');
-	return s + knowledge(t);
-}
-
-/** René's second input, along the top of the inputs chapter: the knowledge index's run (api/app/console/knowledge.py:
- * read_sections, embed_sections, save_sections). The two public sites are cut into sections; only the new or changed
- * ones become vectors, in process, and land in their table (save_sections is drawn as that landing). Drawn with the
- * rest, lit after the ingest graph's last step. Its four marks stand on the ingest row's last four columns (`COLUMNS`,
- * drop_duplicates to archive_payloads), so the two inputs read as one grid. */
-function knowledge(t: Words): string {
-	const y = 96;
-	const [pagesX, readX, embedX, tableX] = COLUMNS;
-	const pages: Pt = [pagesX, y];
-	const table: Pt = [tableX, y];
-	const nodes = chain<Node>([
-		{ id: 'read_sections', x: readX, y, above: true, t: KNOWLEDGE_AT }, // above: the wiki pile's label is beside
-		{ id: 'embed_sections', x: embedX, y, low: true, t: KNOWLEDGE_AT + 0.6 },
-	]);
-	const [readSections, embedSections] = nodes;
-	const left = pagesX - 26; // the title starts at the wiki pile's left edge
-	let s = text(left, 34, t.knowledgeIndex, { cls: 'hdr', anchor: 'start' }) + text(left, 52, t.secondInput, { cls: 'sub', anchor: 'start' });
-	s += line([pages[0] + 22, y], [readSections.x - 12, y], 'edge', { fx: 'draw', at: 1.6, dur: 0.4 });
-	s += line([embedSections.x + 12, y], [table[0] - 26, y], 'edge arrow', { fx: 'draw', at: 1.7, dur: 0.4 });
-	s += brick(pages[0], pages[1], 'src', { w: 26, h: 16, layers: 2, label: t.wikiDocs, sub: t.publicSites, c: { fx: 'rise', at: 1.5 } });
-	s += rail(nodes, 1.6, 0.1);
-	s += brick(table[0], table[1], 'src', { w: 30, h: 22, label: 'knowledge_chunk', sub: 'Postgres', mono: true, c: { fx: 'rise', at: 1.7 } });
-	// read_sections: a page arrives and is cut into sections (three chips); embed_sections: they leave as
-	// vectors for the table (save_sections, drawn as the table they land in).
-	s += dot([[pages[0], y - 18], [readSections.x, y - 10]], 5.7, 0.3, 'src');
-	const chipY = y - ORB.step - 5; // the sections ride just over the spheres, under read_sections' name
-	[-9, 0, 9].forEach((dx, i) => {
-		s += `<circle class="sf-dot k-src" r="2.5" cx="${readSections.x + dx}" cy="${chipY}"${cue({ fx: 'pop', at: 6.05 + i * 0.08, out: 6.6 })}/>`;
-		s += dot([[readSections.x + dx, chipY], [embedSections.x + dx, chipY]], 6.3 + i * 0.03, 0.27, 'src', 2.5);
-		const leave = 6.7 + i * 0.12; // each section leaves as its vector, a small flat column, for the table
-		const path = `${r(embedSections.x + dx)},${chipY}@${r(leave)} ${r(table[0] + dx / 2)},${y - 26}@${r(leave + 0.3)}`;
-		s += `<g class="k-step sf-moving"${cue({ fx: 'move', path })}>${matrix(0, 0, 1, 3, 3)}</g>`;
-	});
-	return s;
-}
-
-// ─── Scene 3: Understand (analyze graph) ──────────────────────────────────────────────────────────────
-function understand(t: Words): string {
-	const y1 = 172;
-	const y2 = 316;
-	const nodes = chain<Node>([
-		{ id: 'load_unread_feedback', x: 70, y: y1, t: 1.5 }, // in from the edge: the longest label
-		{ id: 'read_feedback', x: 152, y: y1, low: true, t: 2.1 },
-		{ id: 'embed_feedback', x: 246, y: y1, t: 3.4 },
-		{ id: 'assign_to_themes', x: 340, y: y1, low: true, t: 4.3 },
-		{ id: 'group_new_themes', x: 434, y: y1, t: 4.9 },
-		{ id: 'name_themes', x: 528, y: y1, low: true, t: 6.0 },
-		{ id: 'save_themes', x: 622, y: y1, t: 7.2 }, // `next` set below: the trend is its own step
-		{ id: 'plan_requests', x: 340, y: y2, t: 7.9 },
-		{ id: 'match_to_backlog', x: 455, y: y2, low: true, t: 8.5 },
-		{ id: 'write_requests', x: 565, y: y2, t: 9.4 },
-		{ id: 'save_requests', x: 664, y: y2, low: true, t: 10.3 },
-	]);
-	const m: Pt = [340, 74]; // over the middle of the graph: its calls go out to both sides
+function analyze(t: Words): string {
+	const at = ANALYZE_AT;
+	const lanes: Node[][] = STAGES.map(([, ids], li) =>
+		ids.map((id, k) => ({
+			id,
+			x: LANE_X[0] + (k * (LANE_X[1] - LANE_X[0])) / (ids.length - 1),
+			y: LANES[li],
+			rad: 12,
+			above: k % 2 === 1,
+			t: at[id],
+			next: at[id] === undefined ? undefined : nextStep(at, id),
+		})),
+	);
+	const node = (id: string) => lanes.flat().find((n) => n.id === id) as Node;
+	const m: Pt = [676, 62];
 	const mOut: Pt = [m[0], m[1] - 6];
-	const at = (id: string) => nodes.find((n) => n.id === id) as Node;
-	at('save_themes').next = 7.4;
 	let s = header(24, 34, 'analyze', t);
 	s += model(m[0], m[1], t, 0.3);
-	s += poly([[622, y1], [690, y1 + 40], [690, 252], [340, 252], [340, y2]], 'edge', { fx: 'fade', at: 0.9 }); // under the spheres
-	s += rail(nodes.slice(0, 7), 0.2, 0.08);
-	s += rail(nodes.slice(7), 0.8, 0.08);
-	// embed_feedback: in-process, never a cloud API (hard rule 12).
-	const fe: Pt = [246, 262];
-	s += line([fe[0], y1 + ORB.step], [fe[0], fe[1] - 30], 'edge local', { fx: 'fade', at: 1.0 });
-	s += brick(fe[0], fe[1], 'step', { w: 22, h: 16, label: 'fastembed', sub: t.inProcess, mono: true, c: { fx: 'rise', at: 1.0 } });
-	s += `<g class="sf-brick k-step"${cue({ fx: 'fade', at: 3.4, dur: 0.3, out: 3.5, breathe: true })}>${box(fe[0], fe[1], 22, 22, 16, 0, ' hl')}</g>`;
-	// A feedback goes in as a dot; it comes out as its vector, a flat matrix beside fastembed.
-	s += dot([[fe[0], y1 + ORB.step], [fe[0], fe[1] - 30]], 3.3, 0.25, 'src');
-	const vec: Pt = [176, 236]; // left of fastembed, its words a line above fastembed's
-	s += g(matrix(vec[0], vec[1], 6, 2, 6), 'k-step', { fx: 'pop', at: 3.6 });
-	onTop(text(vec[0], vec[1] + 21, t.vectorSize, { cls: 'sub' }), { fx: 'fade', at: 3.7 });
-	// Model calls: read_feedback, name_themes, match_to_backlog, write_requests.
-	for (const id of ['read_feedback', 'name_themes', 'match_to_backlog', 'write_requests']) {
-		const n = at(id);
-		s += call(mOut, crown(n), n.t as number);
-	}
-	s += token(nodes as { x: number; y: number; t: number }[]);
-	// Themes: vectors scatter at embed_feedback, code groups them at group_new_themes, the model names them, code
-	// finds the trend.
-	const groups: { c: Pt; label: string; rising?: boolean }[] = [
-		{ c: [428, 70], label: t.themeWebhooks },
-		{ c: [536, 80], label: t.themeGantt, rising: true },
-		{ c: [664, 70], label: t.themeFields },
-	];
-	const offs: Pt[] = [
-		[-13, -5],
-		[9, -8],
-		[-4, 9],
-		[13, 6],
-		[0, -1],
-	];
-	let seed = 7;
-	const rand = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280) * 2 - 1;
-	groups.forEach((gr, gi) => {
-		const ring = `<ellipse class="theme-ring${gr.rising ? ' rising' : ''}" cx="${gr.c[0]}" cy="${gr.c[1]}" rx="27" ry="19"${cue({ fx: 'fade', at: 5.5 })}/>`;
-		s += ring;
-		offs.forEach(([ox, oy], k) => {
-			const end: Pt = [gr.c[0] + ox, gr.c[1] + oy];
-			const start: Pt = [545 + rand() * 130, 78 + rand() * 32];
-			const path = `${r(start[0])},${r(start[1])}@${Math.round((3.5 + (gi * 5 + k) * 0.03) * 100) / 100} ${r(start[0])},${r(start[1])}@4.9 ${r(end[0])},${r(end[1])}@5.6`;
-			s += `<circle class="vec k-${gr.rising ? 'step' : 'src'} sf-moving" r="3" cx="0" cy="0"${cue({ fx: 'move', path })} data-stay="1"/>`;
-			// the final frame (reduced motion, no script): the dot sits in its theme
-			s += `<circle class="vec k-${gr.rising ? 'step' : 'src'} sf-still-only" r="3" cx="${r(end[0])}" cy="${r(end[1])}"/>`;
-		});
-		onTop(text(gr.c[0], gr.c[1] + 34, gr.label, { cls: `sub theme-lbl${gr.rising ? ' rising' : ''}` }), { fx: 'fade', at: 6.7 });
+	// Each stage on its row, its name on the left; a faint path takes the run from one stage to the next.
+	lanes.forEach((lane, li) => {
+		const appear = 0.15 + li * 0.12;
+		s += onTop(text(24, LANES[li] - 22, STAGES[li][0], { cls: 'hdr mono', anchor: 'start' }), { fx: 'fade', at: appear });
+		if (li < lanes.length - 1) {
+			const y = LANES[li];
+			const mid = y + 43;
+			s += poly([[LANE_X[1] + 12, y], [LANE_X[1] + 30, y], [LANE_X[1] + 30, mid], [LANE_X[0], mid], [LANE_X[0], LANES[li + 1] - 12]], 'edge faint', {
+				fx: 'fade',
+				at: appear + 0.3,
+			});
+		}
+		s += rail(lane, appear, 0.04);
 	});
-	const rg = groups[1].c;
-	s += g(
-		`<path class="rise-arrow" d="M${rg[0] + 36},${rg[1] + 10} l0,-20 m-6,6 l6,-6 l6,6"/>` + text(rg[0] + 46, rg[1] + 4, t.rising, { cls: 'lbl rising-t', anchor: 'start' }),
-		'',
-		{ fx: 'pop', at: 7.4 },
-	);
-	s += `<ellipse class="theme-ring rising glow" cx="${rg[0]}" cy="${rg[1]}" rx="27" ry="19"${cue({ fx: 'fade', at: 7.4, dur: 0.3, out: 7.5, breathe: true })}/>`;
+	for (const id of ['read_feedback', 'judge_needs', 'write_requests', 'match_to_backlog']) s += call(mOut, crown(node(id)), at[id]);
+	const way: { p: Pt; t?: number }[] = [];
+	lanes.forEach((lane, li) => {
+		lane.forEach((n) => way.push({ p: [n.x, n.y], t: n.t }));
+		if (li < lanes.length - 1) {
+			const mid = LANES[li] + 43;
+			way.push({ p: [LANE_X[1] + 30, LANES[li]] }, { p: [LANE_X[1] + 30, mid] }, { p: [LANE_X[0], mid] });
+		}
+	});
+	s += `<circle class="sf-token k-step sf-moving" r="5" cx="0" cy="0"${cue({ fx: 'move', path: tour(way) })}/>`;
+
+	// One e-mail, FB-612, followed down the left column: what each stage makes of it.
+	const left = (label: string, mono: boolean) => 24 + chipWidth(label, mono) / 2; // a chip set against the column's edge
+	const [y1, y2, y3, y4] = LANES;
+	s += chip(left('FB-612', true), y1 + 4, 'FB-612', 'src', { fx: 'pop', at: at.load_unread_feedback + 0.05 }, true);
+	s += onTop(text(88, y1 + 8, t.email, { cls: 'sub', anchor: 'start' }), { fx: 'fade', at: at.load_unread_feedback + 0.08 });
+	s += chip(left(t.quote, false), y1 + 30, t.quote, 'src', { fx: 'pop', at: at.read_feedback + 0.1 });
+	s += g(`<path class="tick code" d="M${r(24 + chipWidth(t.quote, false) + 6)},${y1 + 30} l3,3 l6,-7"/>`, '', { fx: 'pop', at: at.check_readings + 0.08 });
+	s += g(matrix(168, y1 + 4, 6, 2, 5), 'k-ext', { fx: 'pop', at: at.embed_needs + 0.1 });
+	s += onTop(text(196, y1 + 8, t.vectorSize, { cls: 'sub', anchor: 'start' }), { fx: 'fade', at: at.embed_needs + 0.12 });
+	s += chip(left(t.sections, false), y2 + 4, t.sections, 'src', { fx: 'pop', at: at.retrieve_sections + 0.08 });
+	s += chip(left('known_limit', true), y2 + 30, 'known_limit', 'ext', { fx: 'pop', at: at.judge_needs + 0.14 }, true);
+	const needs: Pt[] = [
+		[36, y3 + 6],
+		[50, y3 - 2],
+		[54, y3 + 12],
+	];
+	needs.forEach(([x, y], i) => (s += `<circle class="vec k-src" r="3.5" cx="${x}" cy="${y}"${cue({ fx: 'pop', at: at.group_new_needs + 0.04 + i * 0.04 })}/>`));
+	s += `<ellipse class="theme-ring" cx="46" cy="${y3 + 5}" rx="21" ry="14"${cue({ fx: 'fade', at: at.group_new_needs + 0.16 })}/>`;
+	s += onTop(text(74, y3 + 9, t.threeNeeds, { cls: 'sub', anchor: 'start' }), { fx: 'fade', at: at.group_new_needs + 0.18 });
+	s += chip(left(t.requestTitle, false), y3 + 30, t.requestTitle, 'ext', { fx: 'pop', at: at.write_requests + 0.14 });
+	const match = `CAD-57 · ${t.sameNeed}`;
+	s += chip(128 + chipWidth(match, false) / 2, y3 + 4, match, 'ext', { fx: 'pop', at: at.match_to_backlog + 0.14 });
+	s += chip(left(t.themeGantt, false), y4 + 4, t.themeGantt, 'step', { fx: 'pop', at: at.assign_to_themes + 0.08 });
+	s += chip(24 + chipWidth(t.themeGantt, false) + 8 + chipWidth('FB-612', true) / 2, y4 + 4, 'FB-612', 'src', { fx: 'pop', at: at.save_themes + 0.08 }, true);
 	return s;
 }
 
-// ─── Scene 4: Prioritize (prioritize graph) ───────────────────────────────────────────────────────────
+// ─── Scene 3: prioritize (prioritize graph, and the plan code builds) ─────────────────────────────────
+/** The steps: the eight nodes, and inside `rank_requests` the two rules that place the plan's lines
+ * (api/app/prioritization/rules/capacity.py `cut_line`, rules/triage.py `triage`). */
+const PRIORITIZE_AT: Record<string, number> = {
+	load_requests: 1.2,
+	select_evidence: 1.8,
+	assess_impact: 2.4,
+	score_rice: 3.2,
+	propose_moscow: 3.8,
+	rank_requests: 4.6,
+	cut_line: 5.2,
+	triage: 5.8,
+	explain_ranks: 6.4,
+	save_judgments: 7.2,
+};
+
 function prioritize(t: Words): string {
-	const y = 166;
-	const nodes = chain<Node>([
-		{ id: 'load_requests', x: 62, y, t: 1.3 },
-		{ id: 'select_evidence', x: 149, y, low: true, t: 1.9 },
-		{ id: 'assess_impact', x: 236, y, t: 2.5 },
-		{ id: 'score_rice', x: 323, y, low: true, t: 3.7, kind: 'src' },
-		{ id: 'propose_moscow', x: 410, y, t: 4.6 },
-		{ id: 'rank_requests', x: 497, y, low: true, t: 5.6, kind: 'src' },
-		{ id: 'explain_ranks', x: 584, y, t: 6.5 },
-		{ id: 'save_scores', x: 671, y, low: true, t: 7.9 },
-	]);
-	const m: Pt = [410, 74];
+	const y = 140;
+	const at = PRIORITIZE_AT;
+	const ids = ['load_requests', 'select_evidence', 'assess_impact', 'score_rice', 'propose_moscow', 'rank_requests', 'explain_ranks', 'save_judgments'];
+	const nodes: Node[] = ids.map((id, i) => ({ id, x: 62 + i * 87, y, low: i % 2 === 1, t: at[id], next: nextStep(at, id) }));
+	const node = (id: string) => nodes.find((n) => n.id === id) as Node;
+	const m: Pt = [410, 62];
 	const mOut: Pt = [m[0], m[1] - 6];
-	const at = (id: string) => nodes.find((n) => n.id === id) as Node;
 	let s = header(24, 34, 'prioritize', t);
 	s += model(m[0], m[1], t, 0.3);
 	s += rail(nodes, 0.2, 0.08);
-	for (const id of ['assess_impact', 'propose_moscow', 'explain_ranks']) {
-		const n = at(id);
-		s += call(mOut, crown(n), n.t as number);
-	}
-	s += token(nodes as { x: number; y: number; t: number }[]);
-	// What the model returns (green): judgments and words, never a number it computed.
-	s += chip(236, 236, t.impactLevel, 'ext', { fx: 'pop', at: 3.2 });
-	s += chip(236, 262, t.tshirt, 'ext', { fx: 'pop', at: 3.35 });
-	s += chip(410, 236, t.ceiling, 'ext', { fx: 'pop', at: 5.2 });
-	// The calculator: code computes RICE and applies the MoSCoW capacity rule (hard rule 1).
-	const calc: Pt = [323, 330];
-	s += poly([[323, y + 48], [calc[0], calc[1] - 50]], 'edge', { fx: 'fade', at: 0.6 });
-	s += poly([[497, y + 48], [497, 296], [calc[0] + 38, 316]], 'edge', { fx: 'fade', at: 0.6 });
-	s += brick(calc[0], calc[1], 'src', { w: 40, h: 26, label: 'scoring.py', sub: t.codeComputes, mono: true, at: 'left', c: { fx: 'rise', at: 0.5 } });
-	s += `<g class="sf-brick k-src"${cue({ fx: 'fade', at: 3.7, dur: 0.3, out: 3.8, breathe: true })}>${box(calc[0], calc[1], 40, 40, 26, 0, ' hl')}</g>`;
-	s += `<g class="sf-brick k-src"${cue({ fx: 'fade', at: 5.6, dur: 0.3, out: 5.7, breathe: true })}>${box(calc[0], calc[1], 40, 40, 26, 0, ' hl')}</g>`;
-	s += text(calc[0], calc[1] + 42, 'R × I × C ÷ E', { cls: 'sub mono' });
-	// The ranking: numbers by code (neutral), MoSCoW by code from the model's ceilings, rationale by the model.
-	const rows = [
-		{ score: '42.0', tag: 'M', w: 96 },
-		{ score: '18.5', tag: 'S', w: 50 },
-		{ score: '6.2', tag: 'C', w: 20 },
-	];
-	s += g(text(528, 238, t.ranking, { cls: 'hdr', anchor: 'start' }), '', { fx: 'fade', at: 3.75 });
-	rows.forEach((row, i) => {
-		const ry = 260 + i * 42;
-		s += text(528, ry + 4, String(i + 1), { cls: 'sub mono', anchor: 'start' });
-		s += `<rect class="bar" x="542" y="${ry - 6}" width="${row.w}" height="12" rx="3"${cue({ fx: 'grow', at: 3.8 + i * 0.1, dur: 0.4 })}/>`;
-		s += g(text(542 + row.w + 6, ry + 4, row.score, { cls: 'sub mono', anchor: 'start' }), '', { fx: 'fade', at: 3.95 + i * 0.1 });
-		s += chip(686, ry, row.tag, 'src', { fx: 'pop', at: 5.7 + i * 0.1 }, true, 24);
-		s += `<path class="scribble" d="M542,${ry + 16} q12,-5 24,0 t24,0 t24,0 t24,0"${cue({ fx: 'draw', at: 7.0 + i * 0.2, dur: 0.5 })} pathLength="1"/>`;
+	for (const id of ['assess_impact', 'propose_moscow', 'explain_ranks']) s += call(mOut, crown(node(id)), at[id]);
+	s += `<circle class="sf-token k-step sf-moving" r="5" cx="0" cy="0"${cue({ fx: 'move', path: tour(nodes.map((n) => ({ p: [n.x, n.y] as Pt, t: n.t }))) })}/>`;
+	// One request's RICE (the method reference's worked example, computed by scoring.py): the model's judgment in
+	// green, code's numbers neutral.
+	s += g(text(24, 222, t.riceOne, { cls: 'hdr', anchor: 'start' }), '', { fx: 'fade', at: 0.5 });
+	s += chip(24 + 52, 248, t.impactHigh, 'ext', { fx: 'pop', at: at.assess_impact + 0.14 }, false, 104);
+	s += chip(24 + 104 + 10 + 42, 248, t.sizeM, 'ext', { fx: 'pop', at: at.assess_impact + 0.2 }, false, 84);
+	s += g(text(24, 282, t.riceFormula, { cls: 'sub', anchor: 'start' }), '', { fx: 'fade', at: at.score_rice + 0.05 });
+	s += g(text(24, 308, t.riceSum, { cls: 'lbl mono', anchor: 'start' }), '', { fx: 'fade', at: at.score_rice + 0.1 });
+	s += g(text(24, 328, t.riceFacts, { cls: 'sub', anchor: 'start' }), '', { fx: 'fade', at: at.score_rice + 0.15 });
+	s += chip(node('propose_moscow').x, 196, t.ceilingMust, 'ext', { fx: 'pop', at: at.propose_moscow + 0.14 });
+	// The plan (the reference's examples): 3 sprints of 40 points; 20 % kept for bugs; MoSCoW fills the 96 points
+	// left, eight requests of 13 points proposed Must: 4 Must, 1 Should, 2 Could, 1 Won't; the next sprint holds
+	// the head of the plan that fits 32 points.
+	const x0 = 290;
+	const k = 3.4; // px per point
+	const by = 262;
+	s += g(text(x0, 222, t.plan, { cls: 'hdr', anchor: 'start' }), '', { fx: 'fade', at: 0.5 });
+	s += g(text(x0, 244, t.features, { cls: 'sub', anchor: 'start' }), '', { fx: 'fade', at: at.rank_requests + 0.05 });
+	'MMMMSCC'.split('').forEach((cat, i) => {
+		const bx = x0 + i * 13 * k;
+		s += `<rect class="bar" x="${r(bx)}" y="${by - 7}" width="${r(13 * k - 3)}" height="14" rx="3"${cue({ fx: 'grow', at: at.rank_requests + 0.06 + i * 0.03, dur: 0.25 })}/>`;
+		s += g(text(bx + (13 * k - 3) / 2, by + 28, cat, { cls: 'sub mono', anchor: 'middle' }), '', { fx: 'fade', at: at.rank_requests + 0.1 + i * 0.03 });
 	});
-	s += g(text(700, 392, t.rationale, { cls: 'sub model-t', anchor: 'end' }), '', { fx: 'fade', at: 7.0 });
+	const wx = x0 + 96 * k + 12; // Won't: outside the capacity
+	s += `<rect class="bar" x="${r(wx)}" y="${by - 7}" width="${r(13 * k - 3)}" height="14" rx="3" opacity="0.3"${cue({ fx: 'grow', at: at.rank_requests + 0.3, dur: 0.25, to: 0.3 })}/>`;
+	s += g(text(wx + (13 * k - 3) / 2, by + 28, 'W', { cls: 'sub mono', anchor: 'middle' }), '', { fx: 'fade', at: at.rank_requests + 0.32 });
+	for (const [pts60, label] of [[57.6, '60 %'], [76.8, '80 %'], [96, '96']] as [number, string][]) {
+		const mx = x0 + pts60 * k;
+		s += g(`<line class="divider" x1="${r(mx)}" y1="${by - 12}" x2="${r(mx)}" y2="${by + 14}"/>` + text(mx, by + 42, label, { cls: 'sub mono', anchor: 'middle' }), '', {
+			fx: 'fade',
+			at: at.rank_requests + 0.2,
+		});
+	}
+	const cx = x0 + 26 * k - 1.5; // after the two requests that fit: 26 of the 32 points, drawn in the gap between bars
+	s += line([cx, by - 14], [cx, by + 46], 'edge local', { fx: 'draw', at: at.cut_line + 0.05, dur: 0.2 });
+	s += g(text(cx, by + 58, t.nextSprint, { cls: 'sub', anchor: 'middle' }), '', { fx: 'fade', at: at.cut_line + 0.1 });
+	s += `<rect class="hl k-step" x="${x0 - 2}" y="${by - 9}" width="${r(2 * 13 * k + 1)}" height="18" rx="4"${cue({ fx: 'fade', at: at.cut_line + 0.08, dur: 0.2, out: at.triage, breathe: true })}/>`;
+	// Bugs: never in RICE; their own lane in the 24-point reserve, by severity.
+	s += g(text(x0, 344, t.bugs, { cls: 'sub', anchor: 'start' }), '', { fx: 'fade', at: at.triage + 0.05 });
+	['S1', 'S2', 'S2', 'S3'].forEach((sev, i) => (s += chip(x0 + 14 + i * 34, 366, sev, 'src', { fx: 'pop', at: at.triage + 0.08 + i * 0.04 }, true, 28)));
+	// The rationale: the model's words, written from code's facts.
+	[0, 1].forEach((i) => {
+		s += `<path class="scribble" d="M470,${352 + i * 14} q12,-5 24,0 t24,0 t24,0 t24,0 t24,0 t24,0"${cue({ fx: 'draw', at: at.explain_ranks + 0.08 + i * 0.08, dur: 0.25 })} pathLength="1"/>`;
+	});
+	s += g(text(700, 392, t.rationale, { cls: 'sub model-t', anchor: 'end' }), '', { fx: 'fade', at: at.explain_ranks + 0.1 });
 	return s;
 }
 
-// ─── Scene 5: Formalize (stories graph) ───────────────────────────────────────────────────────────────
-function formalize(t: Words): string {
+// ─── Scene 4: a story (stories graph) ─────────────────────────────────────────────────────────────────
+function story(t: Words): string {
 	const y = 172;
 	const nodes = chain<Node>([
 		{ id: 'load_request', x: 52, y, t: 1.2 },
@@ -743,7 +699,7 @@ function formalize(t: Words): string {
 	s += rail(nodes, 0.2, 0.08);
 	// reject: nothing leaves René.
 	s += line([420, y + ORB.po], [420, 254], 'edge faint', { fx: 'fade', at: 0.9 });
-	s += tile({ id: 'reject', x: 420, y: 262, kind: 'src' }, 0.9);
+	s += tile({ id: 'reject', x: 420, y: 262 }, 0.9);
 	for (const id of ['draft', 'invest_critic', 'estimate']) {
 		const n = at(id);
 		s += call(mOut, crown(n), n.t as number);
@@ -756,11 +712,11 @@ function formalize(t: Words): string {
 	path[3] = { ...path[3], leave: 4.62 };
 	path[4] = { ...path[4], t: 4.76, leave: 4.77 };
 	s += token(path);
-	// The story card: drafted, critiqued against INVEST, estimated.
+	// The story card: drafted from the request's evidence, critiqued against INVEST, estimated.
 	const cx0 = 26;
-	const cy0 = 234;
+	const cy0 = 226;
 	s += g(
-		`<rect class="card" x="${cx0}" y="${cy0}" width="230" height="138" rx="10"/>` +
+		`<rect class="card" x="${cx0}" y="${cy0}" width="230" height="166" rx="10"/>` +
 			text(cx0 + 14, cy0 + 24, t.userStory, { cls: 'lbl', anchor: 'start' }) +
 			[0, 1, 2].map((i) => `<line class="txt" x1="${cx0 + 14}" y1="${cy0 + 44 + i * 16}" x2="${cx0 + (i === 2 ? 150 : 206)}" y2="${cy0 + 44 + i * 16}"/>`).join('') +
 			text(cx0 + 14, cy0 + 94, 'Given · When · Then', { cls: 'sub mono', anchor: 'start' }),
@@ -771,39 +727,47 @@ function formalize(t: Words): string {
 		const lx = cx0 + 22 + i * 22;
 		s += g(text(lx, cy0 + 130, ch, { cls: 'sub mono invest' }) + `<path class="tick model" d="M${lx - 4},${cy0 + 113} l3,3 l6,-7"/>`, '', { fx: 'pop', at: 2.85 + i * 0.06 });
 	});
+	// The evidence: the feedback the request rests on, ids set by code and never changed by the PO's edits.
+	['FB-612', 'FB-640', 'FB-655'].forEach((id, i) => (s += chip(cx0 + 44 + i * 62, cy0 + 150, id, 'src', { fx: 'pop', at: 1.3 + i * 0.05 }, true, 56)));
 	s += chip(cx0 + 196, cy0 + 24, t.points, 'ext', { fx: 'pop', at: 5.3 }, true, 48);
 	// review: the graph stops on interrupt() and waits for the PO.
 	s += g(text(420, 108, 'interrupt()', { cls: 'lbl mono po-t' }) + text(420, 124, t.waitsForPo, { cls: 'sub po-t' }), '', { fx: 'fade', at: 5.9 });
-	// The gate is marked by its own lit ring (`lit`): no second ring, so the waiting moment reads at once.
+	// Her approval, then approve (code) keeps her words: the gate is marked by its own lit ring (`lit`).
 	s += g(`<circle class="po-badge" cx="515" cy="124" r="11"/><path class="tick po" d="M509,124 l4,4 l8,-9"/>` + text(532, 128, t.approved, { cls: 'sub po-t', anchor: 'start' }), '', { fx: 'pop', at: 7.7 });
 	// Only after approval: the work item in Plane, the Markdown export in storage.
 	const plane: Pt = [566, 326];
 	const silo: Pt = [680, 326];
 	s += brick(plane[0], plane[1], 'ext', { w: 46, h: 30, label: 'Plane', sub: t.workItem, c: { fx: 'rise', at: 0.4 } });
 	s += brick(silo[0], silo[1], 'src', { w: 34, h: 22, label: 'silo', sub: 'story.md', c: { fx: 'rise', at: 0.5 } });
-	s += line([604, y + ORB.step], [plane[0] + 10, plane[1] - 46], 'edge arrow', { fx: 'fade', at: 0.7 });
-	s += line([688, y + ORB.step], [silo[0] + 2, silo[1] - 40], 'edge arrow', { fx: 'fade', at: 0.7 });
+	// The links start under the nodes' labels, so they never cross them.
+	s += line([600, y + 36], [plane[0] + 10, plane[1] - 46], 'edge arrow', { fx: 'fade', at: 0.7 });
+	s += line([687, y + 50], [silo[0] + 2, silo[1] - 40], 'edge arrow', { fx: 'fade', at: 0.7 });
 	s += `<rect class="mini-card k-step sf-moving" x="-9" y="-6" width="18" height="12" rx="2"${cue({ fx: 'move', path: `604,160@8.6 ${plane[0] + 4},${plane[1] - 40}@9.0` })}/>`;
 	s += `<g class="sf-brick k-ext"${cue({ fx: 'fade', at: 8.95, dur: 0.25, out: 9.0, breathe: true })}>${box(plane[0], plane[1], 46, 46, 30, 0, ' hl')}</g>`;
 	s += dot([[688, 166], [silo[0], silo[1] - 30]], 9.6, 0.6, 'src');
 	return s;
 }
 
-// ─── Scene 6: René (assistant graph) ──────────────────────────────────────────────────────────────────
+// ─── Scene 5: René (assistant graph) ──────────────────────────────────────────────────────────────────
+/** The steps: prepare, agent, tools, agent, answer, check, answer again, check again. */
+const ASSISTANT_AT = { prepare: 1.2, agent: 1.8, tools: 2.6, agent2: 3.2, answer: 4.0, check: 4.8, answer2: 5.4, check2: 6.2 };
+/** René's default read tools and draft_story (api/app/assistant/tools/sets/v2.py). */
+const TOOLS_V2 = ['get_items', 'list_items', 'count_items', 'search', 'get_method', 'get_activity', 'simulate_ranking', 'draft_story'];
+
 function assistant(t: Words): string {
 	const y = 128;
+	const at = ASSISTANT_AT;
 	const nodes = chain<Node>([
-		{ id: 'prepare', x: 352, y, t: 1.6 },
-		{ id: 'agent', x: 452, y, t: 2.2 },
-		{ id: 'tools', x: 552, y, t: 3.1, next: 4.7 },
+		{ id: 'prepare', x: 352, y, t: at.prepare },
+		{ id: 'agent', x: 452, y, t: at.agent },
+		{ id: 'tools', x: 552, y, t: at.tools, next: at.agent2 },
 	]);
-	const answer: Node = { id: 'answer', x: 452, y: 230, t: 5.6 };
-	const m: Pt = [452, 66];
+	const answer: Node = { id: 'answer', x: 452, y: 236, t: at.answer, next: at.check };
+	const m: Pt = [452, 62];
 	const mOut: Pt = [m[0], m[1] - 6];
-	const tools = ['search_feedback', 'get_themes', 'get_ranking', 'get_object', 'get_bug_triage', 'draft_story'];
-	const pg: Pt = [652, 344];
-	let s = header(696, 386, 'assistant', t, 'end');
-	// The chat window.
+	const pg: Pt = [664, 340];
+	let s = header(696, 392, 'assistant', t, 'end');
+	// The chat window and the PO's question.
 	s += g(
 		`<rect class="chat" x="22" y="30" width="262" height="342" rx="12"/>` +
 			`<line class="hair" x1="22" y1="62" x2="284" y2="62"/>` +
@@ -816,62 +780,156 @@ function assistant(t: Words): string {
 		`<rect class="bubble q" x="${270 - t.question.length * 6.7 - 24}" y="84" width="${t.question.length * 6.7 + 24}" height="30" rx="15"/>` +
 			text(258, 104, t.question, { cls: 'bubble-t', anchor: 'end' }),
 		'',
-		{ fx: 'pop', at: 0.8 },
+		{ fx: 'pop', at: 0.6 },
 	);
+	s += dot([[262, 100], [340, y - 8]], 0.85, 0.3, 'step', 3);
 	s += model(m[0], m[1], t, 0.3);
-	s += rail(nodes, 0.3, 0.1) + lit(nodes[1], 4.7, 5.6); // the run comes back to agent
-	s += line([452, y + ORB.step], [452, answer.y - ORB.step], 'edge', { fx: 'fade', at: 0.6 });
+	s += rail(nodes, 0.3, 0.1) + lit(nodes[1], at.agent2, at.answer); // the run comes back to agent
+	s += line([452, y + ORB.step + 22], [452, answer.y - ORB.step], 'edge', { fx: 'fade', at: 0.6 }); // under agent's label
 	s += `<path class="edge loop" d="M548,${y - 12} q-48,-34 -92,0"${cue({ fx: 'fade', at: 0.6 })}/>`;
-	s += tile(answer, 0.6);
-	// The six tools; get_themes is the one called here. It reads the database, René's own data.
-	tools.forEach((name, i) => {
-		const ty = 80 + i * 26;
-		s += chip(640, ty, name, 'step', { fx: 'fade', at: 0.5 + i * 0.06 }, true, 116);
-		if (name === 'get_themes')
-			s += `<rect class="chip-hl" x="582" y="${ty - 10}" width="116" height="20" rx="10"${cue({ fx: 'fade', at: 3.3, dur: 0.2, out: 4.6, rest: 0.4 })}/>`;
+	s += tile(answer, 0.6) + lit(answer, at.answer2, at.check2);
+	// The tools; list_items is the one called here: the themes by trend, from René's database.
+	TOOLS_V2.forEach((name, i) => {
+		const ty = 70 + i * 24;
+		s += chip(640, ty, name, 'step', { fx: 'fade', at: 0.5 + i * 0.05 }, true, 120);
+		if (name === 'list_items')
+			s += `<rect class="chip-hl" x="580" y="${ty - 10}" width="120" height="20" rx="10"${cue({ fx: 'fade', at: at.tools + 0.08, dur: 0.2, out: at.agent2, rest: 0.4 })}/>`;
 	});
-	s += line([566, y - 4], [582, 106], 'edge', { fx: 'fade', at: 0.6 });
+	s += line([566, y - 4], [580, 94], 'edge', { fx: 'fade', at: 0.6 });
 	s += brick(pg[0], pg[1], 'src', { w: 40, h: 28, label: 'Postgres', at: 'left', c: { fx: 'rise', at: 0.6 } });
-	s += line([640, 116], [pg[0], pg[1] - 46], 'beam db', { fx: 'fade', at: 3.5, dur: 0.2, out: 4.7 });
-	s += dot([[640, 116], [pg[0], pg[1] - 40], [640, 116]], 3.5, 0.5, 'src', 3);
-	s += dot([[pg[0] - 6, pg[1] - 40], [604, 112]], 3.9, 0.4, 'src', 3) + dot([[pg[0] + 6, pg[1] - 40], [676, 112]], 3.95, 0.4, 'src', 3);
-	// The model chooses the tool (agent), then writes the answer; code checks every id and figure.
-	s += call(mOut, crown(nodes[1]), 2.2);
-	s += call(mOut, crown(nodes[1]), 4.7);
-	s += `<line class="beam" x1="${mOut[0]}" y1="${mOut[1]}" x2="452" y2="${crown(answer)[1]}"${cue({ fx: 'fade', at: 5.6, dur: 0.2, out: 6.4 })}/>`;
-	s += token([
-		{ x: 352, y, t: 1.6 },
-		{ x: 452, y, t: 2.2 },
-		{ x: 552, y, t: 3.1 },
-		{ x: 452, y, t: 4.7 },
-		{ x: 452, y: answer.y, t: 5.6 },
-	]);
-	s += dot([[262, 100], [340, y - 8]], 1.2, 0.4, 'step', 3);
-	s += g(
-		`<path class="tick" d="M492,${answer.y - 4} l4,4 l8,-9"/>` + text(510, answer.y + 2, t.idsChecked, { cls: 'sub', anchor: 'start' }),
-		'',
-		{ fx: 'pop', at: 6.4 },
-	);
-	// The answer, with the feedback ids it rests on.
-	s += dot([[452, answer.y - 8], [270, 196]], 6.5, 0.3, 'step', 3);
-	s += g(
-		`<rect class="bubble a" x="36" y="148" width="234" height="96" rx="14"/>` +
-			text(50, 174, t.answer, { cls: 'bubble-t', anchor: 'start' }) +
-			`<line class="txt" x1="50" y1="190" x2="240" y2="190"/><line class="txt" x1="50" y1="204" x2="196" y2="204"/>`,
-		'sf-answer',
-		{ fx: 'pop', at: 6.7 },
-	);
-	['#128', '#305', '#411'].forEach((id, i) => {
-		s += chip(78 + i * 58, 226, id, 'src', { fx: 'pop', at: 6.9 + i * 0.1 }, true, 50);
+	const toDb: Pt[] = [[700, 94], [708, 100], [708, 290], [pg[0] + 10, pg[1] - 40]];
+	s += dot(toDb, at.tools + 0.06, 0.12, 'src', 3) + dot([...toDb].reverse(), at.tools + 0.2, 0.12, 'src', 3);
+	// The model picks the tool (agent), reads its result, then writes the answer; code checks it (check_answer).
+	s += call(mOut, crown(nodes[1]), at.agent);
+	s += call(mOut, crown(nodes[1]), at.agent2);
+	for (const a of [at.answer, at.answer2])
+		s += `<line class="beam" x1="${mOut[0]}" y1="${mOut[1]}" x2="452" y2="${crown(answer)[1]}"${cue({ fx: 'fade', at: a, dur: 0.2, out: a + 0.1 })}/>`;
+	s += `<circle class="sf-token k-step sf-moving" r="5" cx="0" cy="0"${cue({
+		fx: 'move',
+		path: tour([
+			{ p: [352, y], t: at.prepare },
+			{ p: [452, y], t: at.agent },
+			{ p: [552, y], t: at.tools },
+			{ p: [452, y], t: at.agent2 },
+			{ p: [452, answer.y], t: at.answer },
+		]),
+	})} data-stay="1"/>`;
+	const check: Pt = [452, 300];
+	const checkW = chipWidth('check_answer', true);
+	s += line([452, answer.y + ORB.step + 22], [452, check[1] - 10], 'edge', { fx: 'fade', at: 0.6 }); // under answer's label
+	s += chip(check[0], check[1], 'check_answer', 'step', { fx: 'fade', at: 0.6 }, true);
+	for (const [a, next] of [[at.check, at.answer2], [at.check2, undefined]] as [number, number | undefined][])
+		s += `<rect class="hl k-step" x="${r(check[0] - checkW / 2)}" y="${check[1] - 10}" width="${r(checkW)}" height="20" rx="10"${cue({ fx: 'fade', at: a + 0.05, dur: 0.2, out: next, breathe: true })}/>`;
+	s += g(`<path class="tick code" d="M${r(check[0] + checkW / 2 + 8)},${check[1]} l4,4 l8,-9"/>` + text(check[0] + checkW / 2 + 24, check[1] + 4, t.idsChecked, { cls: 'sub', anchor: 'start' }), '', {
+		fx: 'pop',
+		at: at.check2 + 0.1,
 	});
-	s += g(text(36, 270, t.evidence, { cls: 'sub', anchor: 'start' }), '', { fx: 'fade', at: 7.1 });
+	s += g(text(check[0], check[1] + 30, t.fallbackNote, { cls: 'sub' }), '', { fx: 'fade', at: at.check2 + 0.15 });
+	// The first answer cites a figure no tool returned: code refuses it, the PO's view resets, one retry.
+	const bubble = (inner: string) =>
+		`<rect class="bubble a" x="36" y="148" width="234" height="96" rx="14"/>` +
+		text(50, 174, t.answer, { cls: 'bubble-t', anchor: 'start' }) +
+		`<line class="txt" x1="50" y1="190" x2="240" y2="190"/><line class="txt" x1="50" y1="204" x2="196" y2="204"/>` +
+		inner;
+	s += dot([[452, answer.y - 8], [270, 196]], at.answer + 0.04, 0.12, 'step', 3);
+	s += g(bubble(chip(78, 226, t.wrongFigure, 'ext', undefined, true, 50)), 'sf-answer', { fx: 'pop', at: at.answer + 0.15, out: at.answer2 });
+	s += g(`<line class="strike" x1="50" y1="226" x2="106" y2="226"/>`, '', { fx: 'fade', at: at.check + 0.1, out: at.answer2 });
+	s += dot([[452, answer.y - 8], [270, 196]], at.answer2 + 0.04, 0.12, 'step', 3);
+	s += g(
+		bubble(['FB-612', 'FB-640', 'FB-655'].map((id, i) => chip(80 + i * 62, 226, id, 'src', undefined, true, 56)).join('')),
+		'sf-answer',
+		{ fx: 'pop', at: at.answer2 + 0.15 },
+	);
+	return s;
+}
+
+// ─── Scene 6: a change (changes graph) ────────────────────────────────────────────────────────────────
+/** The steps: René's proposal (a write tool of the organising skill), the changes graph's three nodes, then the
+ * analysis reset and the PO's undo. */
+const CHANGES_AT = { propose_merge: 1.2, load_proposal: 1.8, await_decision: 2.4, apply_decision: 3.2, reset: 4.0, undo: 4.8 };
+
+function changes(t: Words): string {
+	const y = 100;
+	const at = CHANGES_AT;
+	const nodes = chain<Node>([
+		{ id: 'load_proposal', x: 360, y, t: at.load_proposal },
+		{ id: 'await_decision', x: 470, y, kind: 'po', t: at.await_decision },
+		{ id: 'apply_decision', x: 580, y, t: at.apply_decision, next: at.reset },
+	]);
+	let s = header(696, 34, 'changes', t, 'end');
+	// The chat: the PO started the organising skill; René proposes one change, on a card.
+	s += g(
+		`<rect class="chat" x="22" y="30" width="262" height="342" rx="12"/>` +
+			`<line class="hair" x1="22" y1="62" x2="284" y2="62"/>` +
+			`<circle class="ai-dot" cx="42" cy="46" r="5"/>` +
+			text(54, 51, 'René', { cls: 'lbl', anchor: 'start' }),
+		'',
+		{ fx: 'fade', at: 0.1 },
+	);
+	s += g(`<rect class="bubble q" x="168" y="80" width="102" height="30" rx="15"/>` + text(258, 100, '/organiser', { cls: 'bubble-t mono', anchor: 'end' }), '', { fx: 'pop', at: 0.5 });
+	const card = `x="36" y="128" width="234" height="104" rx="12"`;
+	s += g(
+		`<rect class="chip" ${card}/>` +
+			text(50, 154, t.mergeTitle, { cls: 'bubble-t', anchor: 'start' }) +
+			text(50, 172, 'propose_merge', { cls: 'sub mono', anchor: 'start' }),
+		'sf-chip k-ext',
+		{ fx: 'pop', at: at.propose_merge + 0.05 },
+	);
+	s += `<rect class="hl k-ext" ${card}${cue({ fx: 'fade', at: at.propose_merge + 0.1, dur: 0.2, out: at.load_proposal, breathe: true })}/>`;
+	s += chip(88, 208, t.apply, 'src', { fx: 'fade', at: at.load_proposal + 0.1 }, false, 80);
+	s += chip(176, 208, t.ignore, 'src', { fx: 'fade', at: at.load_proposal + 0.12 }, false, 80);
+	s += `<rect class="hl k-po" x="48" y="198" width="80" height="20" rx="10"${cue({ fx: 'pop', at: at.await_decision + 0.35 })}/>`; // she applies
+	s += dot([[270, 180], [nodes[0].x - 14, y + 4]], at.propose_merge + 0.12, 0.15, 'ext', 3);
+	// The graph: interrupt() at await_decision; only her decision resumes it.
+	s += rail(nodes, 0.2, 0.08);
+	s += g(text(470, 62, 'interrupt()', { cls: 'lbl mono po-t' }), '', { fx: 'fade', at: at.await_decision + 0.05 });
+	s += `<circle class="sf-token k-step sf-moving" r="5" cx="0" cy="0"${cue({ fx: 'move', path: tour(nodes.map((n) => ({ p: [n.x, n.y] as Pt, t: n.t }))) })} data-stay="1"/>`;
+	// The requests: REQ-57 is merged into REQ-41; REQ-63 is René's alone, so a reset clears it.
+	const cy0 = 214;
+	s += g(text(310, 200, t.requests, { cls: 'hdr', anchor: 'start' }), '', { fx: 'fade', at: 0.5 });
+	const req = (x: number, key: string) => `<rect class="card" x="${x}" y="${cy0}" width="110" height="54" rx="8"/>` + text(x + 12, cy0 + 20, key, { cls: 'lbl mono', anchor: 'start' });
+	const slot = (x: number, j: number): Pt => [x + 18 + j * 14, cy0 + 38];
+	const needDots = (x: number, n: number) =>
+		Array.from({ length: n }, (_, j) => `<circle class="vec k-src" r="3.5" cx="${r(slot(x, j)[0])}" cy="${slot(x, j)[1]}"/>`).join('');
+	const [a41, a57, a63] = [310, 440, 570];
+	const stays = (until: number) => cue({ fx: 'move', path: `0,0@0.5 0,0@${until}` }); // shown, then gone at `until`
+	s += g(req(a41, 'REQ-41') + needDots(a41, 3), '', { fx: 'fade', at: 0.5 });
+	s += `<g class="sf-moving"${stays(at.apply_decision + 0.35)}>${req(a57, 'REQ-57')}</g>`;
+	s += `<g class="sf-moving"${stays(at.reset + 0.15)}>${req(a63, 'REQ-63')}${needDots(a63, 2)}</g>`;
+	// The undo brings REQ-57 back with its id: its card, drawn under the needs that come back into it.
+	s += g(req(a57, 'REQ-57'), '', { fx: 'pop', at: at.undo + 0.06 });
+	// REQ-57's two needs: into REQ-41 on apply, back on undo (the inverse, no model).
+	[0, 1].forEach((j) => {
+		const [hx, hy] = slot(a57, j);
+		const [kx, ky] = slot(a41, 3 + j);
+		const path = `${r(hx)},${hy}@0.5 ${r(hx)},${hy}@${at.apply_decision + 0.08} ${r(kx)},${ky}@${at.apply_decision + 0.28} ${r(kx)},${ky}@${at.undo + 0.12} ${r(hx)},${hy}@${at.undo + 0.32}`;
+		s += `<circle class="vec k-src sf-moving" r="3.5" cx="0" cy="0"${cue({ fx: 'move', path })} data-stay="1"/>`;
+		s += `<circle class="vec k-src sf-still-only" r="3.5" cx="${r(hx)}" cy="${hy}"/>`;
+	});
+	s += g(text(a41 + 55, cy0 + 74, t.kept, { cls: 'sub po-t' }), '', { fx: 'pop', at: at.apply_decision + 0.4 });
+	s += g(text(310, 322, t.logged, { cls: 'sub', anchor: 'start' }), '', { fx: 'fade', at: at.apply_decision + 0.42 });
+	// The reset clears what René derived and keeps what the PO shaped.
+	const resetW = chipWidth(t.resetLabel, false);
+	const resetX = Math.min(a63 + 55, 700 - resetW / 2); // the longer French label stays inside the frame
+	s += chip(resetX, 300, t.resetLabel, 'src', { fx: 'pop', at: at.reset + 0.05 });
+	s += `<rect class="hl k-step" x="${r(resetX - resetW / 2)}" y="290" width="${r(resetW)}" height="20" rx="10"${cue({ fx: 'fade', at: at.reset + 0.08, dur: 0.2, out: at.undo, breathe: true })}/>`;
+	// The undo: an entry of its own in the log.
+	const undoW = chipWidth(t.undoLabel, false);
+	s += chip(310 + undoW / 2, 352, t.undoLabel, 'src', { fx: 'pop', at: at.undo + 0.04 });
+	s += `<rect class="hl k-step" x="310" y="342" width="${r(undoW)}" height="20" rx="10"${cue({ fx: 'fade', at: at.undo + 0.08, dur: 0.2, breathe: true })}/>`;
 	return s;
 }
 
 /** The chapters, in order; a page shows one with `<SystemFilm chapter="…" />`. */
-export const CHAPTERS = ['stack', 'inputs', 'understand', 'prioritize', 'formalize', 'assistant'] as const;
+export const CHAPTERS = ['stack', 'analyze', 'prioritize', 'story', 'assistant', 'changes'] as const;
 export type ChapterKey = (typeof CHAPTERS)[number];
-const DRAW = [stack, inputs, understand, prioritize, formalize, assistant];
+const DRAW = [stack, analyze, prioritize, story, assistant, changes];
+
+/** Steps of a chapter in authored order, from its table of moments and the kind of each. */
+const steps = (at: Record<string, number>, kinds: Record<string, Kind>): [number, Kind][] =>
+	Object.entries(at)
+		.sort((a, b) => a[1] - b[1])
+		.map(([id, a]) => [a, kinds[id] ?? 'step']);
 
 /**
  * When each step fires on the authored clock, and what fires (the colour of its name in the subtitle: indigo
@@ -879,27 +937,18 @@ const DRAW = [stack, inputs, understand, prioritize, formalize, assistant];
  * infrastructure). In order, one entry per step of the chapter's `steps` in ./text.ts.
  */
 const STEPS: [number, Kind][][] = [
-	// stack, one brick per step: Traefik, Postgres, silo, Mailpit, Plane, copilot-api, copilot-web, fastembed,
-	// LM Studio, the model swap, the cloud API (the `at` table in stack())
-	[
-		[0.3, 'src'], [1.0, 'src'], [1.6, 'src'], [2.2, 'ext'], [2.8, 'ext'], [3.4, 'step'], [4.0, 'step'], [4.6, 'step'],
-		[5.4, 'ext'], [7.5, 'ext'], [8.0, 'ext'],
-	],
-	// inputs: the four fetches, normalize_messages, drop_duplicates, save_feedback, attribute_relayed,
-	// archive_payloads; then the knowledge index, René's second input: read_sections, embed_sections (in process,
-	// so ours: indigo)
-	[[1.9, 'step'], [2.8, 'step'], [3.4, 'step'], [4.0, 'step'], [4.6, 'step'], [5.2, 'step'], [6.0, 'step'], [6.6, 'step']],
-	// understand: the nodes of analyze, and the trend (computed by code when themes are read)
-	[
-		[1.5, 'step'], [2.1, 'ext'], [3.4, 'step'], [4.3, 'step'], [4.9, 'step'], [6.0, 'ext'],
-		[7.2, 'step'], [7.4, 'src'], [7.9, 'step'], [8.5, 'ext'], [9.4, 'ext'], [10.3, 'step'],
-	],
+	// stack: the request's way in, then each service copilot-api uses, then the models
+	steps(STACK_AT, { traefik: 'src', authelia: 'src', pg: 'src', silo: 'src', mail: 'ext', plane: 'ext', server: 'ext', embed: 'ext', cloud: 'ext' }),
+	// analyze: the model reads, judges, writes and matches; the embedding model runs on the model server
+	steps(ANALYZE_AT, { read_feedback: 'ext', embed_needs: 'ext', judge_needs: 'ext', write_requests: 'ext', match_to_backlog: 'ext' }),
 	// prioritize
-	[[1.3, 'step'], [1.9, 'step'], [2.5, 'ext'], [3.7, 'src'], [4.6, 'ext'], [5.6, 'src'], [6.5, 'ext'], [7.9, 'step']],
-	// formalize: … review and approve belong to the PO
-	[[1.2, 'step'], [1.8, 'ext'], [2.8, 'ext'], [3.6, 'ext'], [4.9, 'ext'], [5.9, 'po'], [7.7, 'po'], [8.6, 'step'], [9.5, 'step']],
-	// assistant: prepare, agent, tools, agent again, answer, check_answer
-	[[1.6, 'step'], [2.2, 'ext'], [3.1, 'step'], [4.7, 'ext'], [5.6, 'ext'], [6.4, 'step']],
+	steps(PRIORITIZE_AT, { assess_impact: 'ext', propose_moscow: 'ext', explain_ranks: 'ext' }),
+	// story: review belongs to the PO; approve is code, after her decision
+	[[1.2, 'step'], [1.8, 'ext'], [2.8, 'ext'], [3.6, 'ext'], [4.9, 'ext'], [5.9, 'po'], [7.7, 'step'], [8.6, 'step'], [9.5, 'step']],
+	// assistant: prepare, agent, tools, agent again, answer, check_answer, answer again, check_answer again
+	steps(ASSISTANT_AT, { agent: 'ext', agent2: 'ext', answer: 'ext', answer2: 'ext' }),
+	// changes: René proposes (the model's tool call); the PO decides at await_decision
+	steps(CHANGES_AT, { propose_merge: 'ext', await_decision: 'po' }),
 ];
 
 /** A step of a chapter on the real clock: its name, its words, what fires, and when its node is reached (its
@@ -964,3 +1013,46 @@ export function drawScene(draw: () => string): { shapes: string; built: number }
 
 export { r, cue, g, onTop, text, brick, tile, litTop, token, dot, line, call, chip, padlock, header, model, retime, box, footprint };
 export type { Kind, Pt, Node, Cue };
+
+// ─── Helpers of the chapter scenes (v2) ───────────────────────────────────────────────────────────────
+// Added for the six chapters above; the shared primitives before them keep their behaviour.
+
+/** A chip's width, as `chip` sizes it when no width is given. */
+function chipWidth(label: string, mono = false): number {
+	return Math.max(30, label.length * (mono ? 6.4 : 6.6) + 16);
+}
+
+/** The authored moment of the step after `id` in a chapter's table of moments, if any. */
+function nextStep(at: Record<string, number>, id: string): number | undefined {
+	const a = at[id];
+	if (a === undefined) return undefined;
+	const later = Object.values(at).filter((v) => v > a);
+	return later.length ? Math.min(...later) : undefined;
+}
+
+/** A run token's path through `points` (nodes and corners, in order), for a `move` cue: it stops at the points
+ * that carry a time `t` (a step's anchor) and passes the others during the move into the next stop, timed by
+ * distance along the way, so it never reaches a node before the dwell it leaves is over. */
+function tour(points: { p: Pt; t?: number }[], hop = 0.3): string {
+	const stops = points.map((q, i) => (q.t === undefined ? -1 : i)).filter((i) => i >= 0);
+	const out: string[] = [];
+	const at = (p: Pt, t: number) => out.push(`${r(p[0])},${r(p[1])}@${Math.round(t * 100) / 100}`);
+	stops.forEach((i, k) => {
+		const here = points[i].t as number;
+		at(points[i].p, here);
+		const j = stops[k + 1];
+		if (j === undefined) return;
+		const arrive = points[j].t as number;
+		const leave = Math.max(here, arrive - hop);
+		at(points[i].p, leave);
+		const way = points.slice(i, j + 1).map((q) => q.p);
+		const lens = way.slice(1).map((p, n) => Math.hypot(p[0] - way[n][0], p[1] - way[n][1]));
+		const total = lens.reduce((a, b) => a + b, 0) || 1;
+		let run = 0;
+		for (let n = 1; n < way.length - 1; n++) {
+			run += lens[n - 1];
+			at(way[n], leave + (run / total) * (arrive - leave));
+		}
+	});
+	return out.join(' ');
+}

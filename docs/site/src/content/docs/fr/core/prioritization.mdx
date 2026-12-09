@@ -5,7 +5,11 @@ sidebar:
   order: 70
 ---
 
+import SystemFilm from '../../../../components/SystemFilm.astro';
+
 Cette page décrit comment René classe les demandes : le graphe `prioritize`, les modules de règles pures qui calculent chaque nombre, les endpoints qui reconstruisent et prévisualisent le plan, et la façon dont un jugement périmé est détecté. Elle s'adresse aux développeurs et aux relecteurs techniques. Le modèle juge et écrit ; le code calcule : le modèle choisit un niveau d'Impact et un plafond MoSCoW et écrit une courte justification, et tout le reste, score RICE compris, est une fonction pure dans `api/app/prioritization/rules/`.
+
+<SystemFilm chapter="prioritize" />
 
 Le **plan** est la liste ordonnée des fonctionnalités pour un **horizon** de 3 sprints de 40 points, dont 20 % de cette capacité sont gardés comme réserve pour les bugs. Les fonctionnalités sont classées par RICE et placées dans les catégories MoSCoW par une règle de capacité ; les bugs ne sont pas notés mais triés par sévérité.
 

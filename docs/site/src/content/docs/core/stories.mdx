@@ -5,7 +5,11 @@ sidebar:
   order: 80
 ---
 
+import SystemFilm from '../../../components/SystemFilm.astro';
+
 This page describes the `stories` graph: how one request becomes a user story, how the graph stops for the PO, and how an approved story becomes one work item in Plane. It also covers the batch graph that drafts the top of the plan. It is written for developers and technical reviewers. The model drafts, critiques and estimates; code selects the evidence, decides the loops, builds the Plane payload and is the only way to Plane.
+
+<SystemFilm chapter="story" />
 
 A **story** is a user story drafted from a request: a three-part sentence, a problem, and 2 to 5 acceptance criteria in Gherkin, checked against the INVEST criteria and estimated in points.
 

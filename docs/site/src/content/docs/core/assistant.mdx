@@ -5,7 +5,11 @@ sidebar:
   order: 90
 ---
 
+import SystemFilm from '../../../components/SystemFilm.astro';
+
 This page describes the `assistant` graph that runs René's chat: what one turn does, which tools the model can call, how skills and proposals work, how the answer is checked, and where a conversation is stored. It is written for developers and technical reviewers. The model reads through tools and writes the answer; code computes every figure, checks every citation and holds every write behind the PO's decision. For what the assistant answers and how the PO uses it, see [René, the assistant](/assistant/).
+
+<SystemFilm chapter="assistant" />
 
 A **turn** is one PO message and René's answer. A **thread** is a conversation, checkpointed in Postgres under `chat-<uuid>`.
 

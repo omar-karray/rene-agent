@@ -5,7 +5,11 @@ sidebar:
   order: 90
 ---
 
+import SystemFilm from '../../../../components/SystemFilm.astro';
+
 Cette page décrit le graphe `assistant` qui fait tourner le chat de René : ce que fait un tour, quels outils le modèle peut appeler, comment fonctionnent les compétences et les propositions, comment la réponse est vérifiée et où une conversation est stockée. Elle s'adresse aux développeurs et aux relecteurs techniques. Le modèle lit au travers d'outils et écrit la réponse ; le code calcule chaque chiffre, vérifie chaque citation et retient chaque écriture derrière la décision de la PO. Pour ce que l'assistant répond et la façon dont la PO l'utilise, voir [René, l'assistant](/fr/assistant/).
+
+<SystemFilm chapter="assistant" />
 
 Un **tour** est un message de la PO et la réponse de René. Un **fil** est une conversation, sauvegardée par points de reprise dans Postgres sous `chat-<uuid>`.
 
