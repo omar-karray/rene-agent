@@ -28,7 +28,7 @@ from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
 from app.assistant.turn import TurnOutcome, run_turn
 from tests.fakes import answer_json
-from tests.test_analysis_guided import PRAISE, SMS, TWO, World
+from tests.test_analysis_guided import FLAGGED, PRAISE, SMS, TWO, World
 from tests.test_assistant_graph import STOP, THREAD, Chat
 from tests.test_assistant_routes import connect, follow, thread_of
 from tests.test_assistant_v2 import V2Chat
@@ -366,7 +366,15 @@ def test_rene_says_what_he_found_then_another_need_then_what_the_session_found()
     assert chat.text().startswith("J'ai analysé FB-1 : j'y trouve 2 besoins. Je commence par le premier.\n")
     story = chat.step()["story"]
     assert story["took"] == [
-        {"feedback_id": 1, "needs": 2, "proposals": 2, "joins": 0, "creates": 2, "again": False}
+        {
+            "feedback_id": 1,
+            "needs": 2,
+            "proposals": 2,
+            "joins": 0,
+            "creates": 2,
+            "flagged": False,
+            "again": False,
+        }
     ]
     assert (story["answered"], story["another"], story["found"]) == (None, False, None)
 
@@ -384,7 +392,18 @@ def test_rene_says_what_he_found_then_another_need_then_what_the_session_found()
         "J'ai analysé 2 retours et trouvé 2 besoins (2 nouvelles demandes).\n"
         "La file est terminée"
     )
-    assert chat.step()["story"]["found"] == {"feedback": 2, "needs": 2, "joins": 0, "creates": 2}
+    found = chat.step()["story"]["found"]
+    assert found == {"feedback": 2, "needs": 2, "joins": 0, "creates": 2, "flagged": []}
+
+
+def test_a_feedback_with_an_instruction_to_the_ai_is_said_when_read_and_at_the_end() -> None:
+    chat = chat_on(FLAGGED)
+    chat.ask("/analyser")
+    assert "Attention : ce retour contient des consignes qui me sont adressées. Je les ignore." in chat.text()
+    assert chat.step()["story"]["took"][0]["flagged"] is True
+    found = chat.step()["story"]["found"]
+    assert found["flagged"] == [1]
+    assert "FB-1 contenait des consignes qui m'étaient adressées : je les ai ignorées" in chat.text()
 
 
 def test_a_session_with_no_need_says_nothing_to_place_not_zero_needs() -> None:

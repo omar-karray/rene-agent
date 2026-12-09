@@ -80,7 +80,7 @@ export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided
                 <KeyedText text={line} />
               </p>
             ) : (
-              <NothingToPlace key={i} head={line.head} feedbackId={line.feedbackId} />
+              <NothingToPlace key={i} head={line.head} feedbackId={line.feedbackId} warned={line.warned} />
             ),
           )}
         </div>
@@ -158,7 +158,7 @@ function Where({ view }: { view: NonNullable<Step["view"]> }) {
  * René's story of a step, in the UI's words from code's data (`guided.lines.story`): what the answer did, a feedback
  * named behind the card, each feedback read and what he found, another proposal of the same feedback, the totals.
  */
-type StoryLine = string | { head: string; feedbackId: number };
+type StoryLine = string | { head: string; feedbackId: number; warned: string };
 
 function storyLines(story: GuidedStory, current: number | null, t: Dictionary): StoryLine[] {
   const s = t.flux.guided.story;
@@ -180,11 +180,14 @@ function storyLines(story: GuidedStory, current: number | null, t: Dictionary): 
   story.took.forEach((took, i) => {
     const following = i > 0 || (a !== null && !took.again);
     const head = `${following ? `${s.following} ` : ""}${s.took(fb(took.feedback_id), took.again)} : `;
-    if (took.needs === 0 || took.proposals === 0) lines.push({ head, feedbackId: took.feedback_id });
-    else lines.push(head + s.found(took.needs) + (took.proposals > 1 ? ` ${s.first}` : ""));
+    const warned = took.flagged ? ` ${s.flaggedNow}` : "";
+    if (took.needs === 0 || took.proposals === 0) lines.push({ head, feedbackId: took.feedback_id, warned });
+    else lines.push(head + s.found(took.needs) + (took.proposals > 1 ? ` ${s.first}` : "") + warned);
   });
   if (story.another) lines.push(s.another);
   if (story.found && story.found.feedback > 0) lines.push(s.total(story.found));
+  const flagged = story.found?.flagged ?? [];
+  if (flagged.length > 0) lines.push(s.flaggedEnd(flagged.map(fb).join(", "), flagged.length));
   return lines;
 }
 
@@ -193,7 +196,7 @@ function storyLines(story: GuidedStory, current: number | null, t: Dictionary): 
  * of René's reading (« Super content du serveur MCP »); anything else, « rien à vous proposer ». The feedback is read
  * from the API (its kind, key quote and account: the reading René just saved), never from the model's words.
  */
-function NothingToPlace({ head, feedbackId }: { head: string; feedbackId: number }) {
+function NothingToPlace({ head, feedbackId, warned }: { head: string; feedbackId: number; warned: string }) {
   const t = useT();
   const s = t.flux.guided.story;
   const feedback = useQuery({ queryKey: ["feedback", feedbackId], queryFn: () => api.feedback(feedbackId) });
@@ -201,7 +204,7 @@ function NothingToPlace({ head, feedbackId }: { head: string; feedbackId: number
   if (f?.kind !== "praise") {
     return (
       <p>
-        <KeyedText text={head + s.nothing} />
+        <KeyedText text={head + s.nothing + warned} />
       </p>
     );
   }
