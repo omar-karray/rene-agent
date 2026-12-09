@@ -16,7 +16,7 @@ La barre du haut porte, de gauche à droite :
 - la marque "René / console" avec une étiquette en pointillés "dev · local" ;
 - les sections de la console (section suivante) ;
 - un lien "Open René" qui ouvre le produit dans un nouvel onglet ;
-- le menu du thème et l'avatar du compte : connecté, les initiales de la personne ; son menu montre le nom, l'e-mail et le rôle ("Administrator", "Reviewer"), "Settings" (les réglages de la console : modèles et fournisseurs) et "Sign out". Sans connexion, il lit "Local session", sans déconnexion.
+- le menu du thème et l'avatar du compte : connecté, les initiales de la personne ; son menu montre le nom, l'e-mail et le rôle ("Administrator", "Reviewer"), "Settings" (les réglages de la console : modèles et fournisseurs) et "Sign out". Sans connexion, il lit "Local session", sans déconnexion. Un relecteur voit aussi une pastille "Read-only" juste avant l'avatar.
 
 Sous 1024 px, les sections se replient dans un seul menu (libellé du bouton "Console sections") qui reprend les mêmes groupes.
 
@@ -71,6 +71,22 @@ Lire une page ne change jamais de donnée. Un bouton qui écrit dit ce qu'il éc
 | Choix du modèle | "Models" et les cartes de graphes | Le modèle qu'un graphe appelle à sa prochaine exécution. |
 
 Tout le reste (l'onglet Runs, les onglets Graph, l'onglet Data, "Architecture", "Activity", "Prompts", "Providers") lit. Une seule action du pipeline tourne à la fois : tant qu'une tourne, chaque bouton "Run" attend, et l'API répond HTTP 409 à un second démarrage.
+
+## Comptes en lecture seule
+
+Sur un déploiement derrière la porte de connexion, chaque personne appartient à un groupe : les administrateurs (`admins`) et les relecteurs (`reviewers`). Un relecteur lit toute la console et peut tester René dans le chat, mais ne peut rien lancer ni rien modifier depuis la console. Sans porte de connexion (une stack locale), la personne est la session locale et a tous les droits.
+
+Un relecteur voit chaque page et chaque chiffre ; la console ne cache rien. Ce qu'il ne peut pas utiliser est grisé, et le survol affiche "Admins only: this account is read-only". La barre du haut montre une pastille "Read-only" avant l'avatar.
+
+| Un relecteur peut | Un relecteur ne peut pas |
+|---|---|
+| Lire chaque page : Architecture, les étapes du pipeline et leurs onglets Data et Graph, Runs et leurs appels de modèle, Activity, Prompts, Models, Providers, l'état de l'index de connaissances, les lots du générateur de données, les sessions, scores, comparaisons et historique du banc d'essai, les évaluations par étape et leurs rapports. | Appuyer sur "Run" à une étape du pipeline (seed, ingest, index de connaissances, réinitialisation, analyse, priorisation), ni confirmer une réinitialisation. |
+| Poser des questions à René dans le chat, sur la page "Assistant" et dans le produit, avec le modèle de son choix pour ses propres tours. | Changer le modèle d'un graphe sur "Models" ou sur la carte d'une étape, ni basculer le stockage. |
+| Lancer les contrôles qui ne font que lire : "Connectors", "Knowledge index" et "Privacy". | Lancer les contrôles "Model", "Storage" et "Database" : ils appellent un modèle ou écrivent une sonde. |
+| Tester la connexion d'un fournisseur sur "Providers" (une requête de santé ; rien n'est écrit). | Générer un jeu de données, relire ou charger un lot ; générer, importer, modifier, résoudre ou dupliquer un jeu de questions. |
+| Exporter une session du banc d'essai (Markdown ou JSON). | Créer, supprimer, lancer, arrêter ou juger une session du banc d'essai, ni modifier ses notes ; lancer ou arrêter une évaluation par étape. |
+
+La règle est appliquée par l'API, pas seulement par les boutons grisés : une action de console envoyée par un relecteur est refusée avec HTTP 403 et le message `read-only account: console actions are for admins`. Les écrans du produit ne sont pas restreints par cette règle.
 
 ## Ce que seul make fait
 

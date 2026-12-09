@@ -40,6 +40,8 @@ The block "Checks" says: "The same Python as the make targets, run inside copilo
 
 Each cell has a button "Run" ("Checking" while it runs). A check answers in a few seconds.
 
+A reviewer can run the checks that only read ("Connectors", "Knowledge index", "Privacy"). "Model", "Storage" and "Database" call a model or write a probe: their "Run" button is greyed for a reviewer, and the API refuses them (HTTP 403).
+
 | State of a cell | What it shows |
 |---|---|
 | Never run | "Not run since the API started." Reports are kept in the API's memory. |

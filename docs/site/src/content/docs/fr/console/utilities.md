@@ -40,6 +40,8 @@ Le bloc "Checks" dit : "The same Python as the make targets, run inside copilot-
 
 Chaque cellule a un bouton "Run" ("Checking" pendant l'exécution). Une vérification répond en quelques secondes.
 
+Un relecteur peut lancer les contrôles qui ne font que lire ("Connectors", "Knowledge index", "Privacy"). "Model", "Storage" et "Database" appellent un modèle ou écrivent une sonde : leur bouton "Run" est grisé pour un relecteur, et l'API les refuse (HTTP 403).
+
 | État d'une cellule | Ce qu'elle affiche |
 |---|---|
 | Jamais lancée | "Not run since the API started." Les rapports sont gardés dans la mémoire de l'API. |

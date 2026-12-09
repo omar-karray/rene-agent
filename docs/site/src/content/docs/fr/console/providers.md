@@ -53,6 +53,8 @@ Un nom absent des données propres de René n'est pas détecté : le masquage re
 
 Chaque carte de fournisseur a un bouton "Test connection" (il indique "Testing…" pendant l'exécution). Writes: rien. Il demande au fournisseur sa liste de modèles (`GET {base}/models`, sans aucun texte client et avec un délai de connexion de 3 secondes) et n'enregistre rien dans l'état de René.
 
+"Test connection" est ouvert à toute personne connectée, relecteurs compris : il demande au serveur quels modèles il sert et n'écrit rien.
+
 Le résultat apparaît sous le bouton avec un point d'état :
 
 | État | Signification |

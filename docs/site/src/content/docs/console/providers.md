@@ -53,6 +53,8 @@ A name that does not appear in René's own data is not detected, since the maski
 
 Each provider card has a button "Test connection" (it reads "Testing…" while running). Writes: nothing. It asks the provider for its list of models (`GET {base}/models`, with no customer text and a 3-second connect timeout) and records nothing in René's state.
 
+"Test connection" is open to every signed-in person, reviewers included: it asks the server which models it serves and writes nothing.
+
 The result appears under the button with a status dot:
 
 | Status | Meaning |

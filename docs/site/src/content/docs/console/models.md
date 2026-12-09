@@ -43,6 +43,8 @@ A provider that cannot run now (for example Mistral without its key) is shown wi
 
 Writes: the choice is saved as the graph's model assignment (`PUT /console/models/{graph}`) and recorded as a "settings changed" event in the activity stream. The API answers 409 with the reason for a graph whose model is not chosen here, a provider that cannot run now, a model that is not one of the provider's allowed models, or a model given without its provider. The reason is shown under the chip.
 
+On a deployment with a sign-in, only an administrator can change a graph's model; a reviewer sees the choices greyed out ("Admins only: this account is read-only"). See [Read-only accounts](/console/#read-only-accounts).
+
 The provider block at the top of the page lists the environment default ("Environment default: `<provider>` · `<model>` (LLM_PROVIDER)") and, for each provider, a status dot, its label, its allowed models ("no model" when none), its health ("ok", "unreachable", "misconfigured" or "model missing", with the latency in milliseconds) and the reason when it cannot be chosen.
 
 ## The lab model
