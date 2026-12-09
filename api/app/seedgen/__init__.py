@@ -18,4 +18,8 @@ René's router has no redactor and still refuses the cloud model (TT.1).
 The flow (`graph.py`): plan (code) → context (code) → invent_companies (model) → draft (model) → check (code,
 one redraft) → write (code, `seed/generated/<batch>.yaml`). The PO reviews the batch in the console
 (`/console/generate`), then loads what they accepted into the channels (`loader.py`).
+
+One product door (ADR-109): Flux's « Recevoir un retour client » (`sample.py`) runs the same start, review and
+load on one random item the PO reviews, then finds the feedback ingest made of it through ingest's own store.
+René's graphs still never call the generator.
 """

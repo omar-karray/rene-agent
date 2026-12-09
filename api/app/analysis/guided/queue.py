@@ -1,8 +1,10 @@
 """The guided analysis's queue and what it keeps of each feedback, pure (no I/O, no model).
 
 - **The queue**: the feedback never read when the session starts, oldest first (by id: the order ingest saved
-  them). It is fixed for the session: a feedback that arrives meanwhile waits for the next session or the
-  automated run. A feedback whose reading the PO froze is not unread (`reading/store.py`), so never queued.
+  them), except the one the session was started on (`first`: Flux's « Recevoir un retour client » starts it on
+  the feedback that just arrived), which comes first when it is unread. It is fixed for the session: a
+  feedback that arrives meanwhile waits for the next session or the automated run. A feedback whose reading
+  the PO froze is not unread (`reading/store.py`), so never queued.
 - **The tally**: what the PO decided over the session, by outcome. Every decision counts once.
 - **The notes**: what a feedback leaves besides proposals, said to the PO rather than hidden: its reading
   failed (it stays unread), nothing in it asks for a request (praise, a question the documentation answers),
@@ -28,9 +30,14 @@ Note = Literal["read_failed", "nothing_to_place", "flagged", "flagged_only", "re
 NOTES: tuple[Note, ...] = get_args(Note)
 
 
-def queue_of(unread: Sequence[UnreadFeedback]) -> list[int]:
-    """The session's queue: the unread feedback's ids, oldest first, each once."""
-    return sorted({item.id for item in unread})
+def queue_of(unread: Sequence[UnreadFeedback], first: int | None = None) -> list[int]:
+    """The session's queue: the unread feedback's ids, oldest first, each once; `first` ahead of them when it
+    is one of them (a feedback already read is not queued again)."""
+    ids = sorted({item.id for item in unread})
+    if first in ids:
+        ids.remove(first)
+        ids.insert(0, first)
+    return ids
 
 
 class Progress(BaseModel):

@@ -21,6 +21,11 @@
   lost; the next load writes the rest). A load that wrote something is recorded as `batch.loaded` (ADR-064),
   after the fact and quietly: the items are in Plane and Mailpit, not in a transaction of ours.
 
+The bodies of « start », « review » and « load » are functions of their own (`start_generation`,
+`review_item`, `load_accepted`): Flux's « Recevoir un retour client » (`sample.py`) runs the same three on one
+item, so the product and the console cannot drift. They raise `Refused` (a status and a detail); the routes
+answer it as is.
+
 Batches and their review state are files (`seed/generated/`, writable in copilot-api), so a reload keeps
 them. Nothing here reads René's database; the load writes accounts into it, like `make seed`.
 """
@@ -30,7 +35,8 @@ import contextlib
 import logging
 import smtplib
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -48,7 +54,7 @@ from app.connectors.plane import PlaneClient, PlaneError
 from app.core.clock import now
 from app.core.llm import LLMClient, LLMError, ProviderConfig
 from app.core.settings import Settings, get_settings
-from app.core.storage import StorageError
+from app.core.storage import Storage, StorageError
 from app.db.models import Account
 from app.db.session import DatabaseNotConfigured, get_sessionmaker
 from app.domain.activity import NewEvent
@@ -96,6 +102,23 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/console/generate", tags=["console"])
 
 GENERATED = Path("seed") / "generated"  # under the repository root
+
+
+class Refused(Exception):
+    """A generator action that cannot run: the HTTP status and the detail the console's routes answer."""
+
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status, self.detail = status, detail
+
+
+@contextlib.contextmanager
+def answered() -> Iterator[None]:
+    """A route's body: `Refused` becomes the HTTP error it names."""
+    try:
+        yield
+    except Refused as e:
+        raise HTTPException(status_code=e.status, detail=e.detail) from e
 
 
 # ── The job: one generation at a time, in this API process ─────────────────────────────────────────
@@ -301,33 +324,51 @@ async def _run(job: GenerateJob, settings: GenerateSettings, prepared: SeedgenCo
         job.end(None)
 
 
-@router.post("", status_code=202)
-async def start(
-    body: GenerateSettings,
+NOT_CONFIGURED = "the cloud model is not configured (MISTRAL_API_KEY in .env)"
+
+
+@dataclass(frozen=True)
+class Generating:
+    """What a generation needs, built the same way for the console's `start` and Flux's sample."""
+
+    settings: Settings
+    canon: Canon
+    directory: Path
+    job: GenerateJob
+    llm_for: LlmFactory
+    configured: bool
+
+
+def get_generating(
     settings: SettingsDep,
     canon: CanonDep,
     directory: DirDep,
     job: JobDep,
     llm_for: Annotated[LlmFactory, Depends(get_llm_factory)],
     configured: Annotated[bool, Depends(get_cloud_configured)],
-) -> Started:
+) -> Generating:
+    return Generating(settings, canon, directory, job, llm_for, configured)
+
+
+def start_generation(gen: Generating, body: GenerateSettings) -> str:
+    """Starts a generation in the background (`gen.job.task`); returns its batch id. Raises `Refused`: 409
+    while one runs, 503 without the cloud model, 422 for an unknown module."""
+    job = gen.job
     if job.busy:
-        raise HTTPException(status_code=409, detail="a generation is already running")
-    if not configured:
-        raise HTTPException(
-            status_code=503, detail="the cloud model is not configured (MISTRAL_API_KEY in .env)"
-        )
-    known = {m.id for m in canon.world.modules}
+        raise Refused(409, "a generation is already running")
+    if not gen.configured:
+        raise Refused(503, NOT_CONFIGURED)
+    known = {m.id for m in gen.canon.world.modules}
     if unknown := sorted(set(body.modules) - known):
-        raise HTTPException(status_code=422, detail=f"unknown module(s) {unknown}")
+        raise Refused(422, f"unknown module(s) {unknown}")
     created_at = datetime.now(UTC)
-    taken = [b.tag for b in list_batches(directory)] if directory.is_dir() else []
+    taken = [b.tag for b in list_batches(gen.directory)] if gen.directory.is_dir() else []
     batch_id, tag = new_batch_id(created_at, body.seed, taken)
     prepared = prepare(
-        llm_for=llm_for,
-        canon=canon,
-        repo_dir=settings.repo_dir,
-        out_dir=directory,
+        llm_for=gen.llm_for,
+        canon=gen.canon,
+        repo_dir=gen.settings.repo_dir,
+        out_dir=gen.directory,
         batch_id=batch_id,
         tag=tag,
         created_at=created_at,
@@ -335,7 +376,13 @@ async def start(
     )
     job.begin(batch_id, body)
     job.task = asyncio.create_task(_run(job, body, prepared))
-    return Started(batch=batch_id)
+    return batch_id
+
+
+@router.post("", status_code=202)
+async def start(body: GenerateSettings, gen: Annotated[Generating, Depends(get_generating)]) -> Started:
+    with answered():
+        return Started(batch=start_generation(gen, body))
 
 
 @router.get("/job")
@@ -350,7 +397,7 @@ def _read(directory: Path, batch_id: str) -> Batch:
     try:
         return read_batch(directory, batch_id)
     except (ValueError, FileNotFoundError) as e:
-        raise HTTPException(status_code=404, detail=f"no batch {batch_id!r}") from e
+        raise Refused(404, f"no batch {batch_id!r}") from e
 
 
 @router.get("/batches")
@@ -360,7 +407,8 @@ async def batches(directory: DirDep) -> list[BatchSummary]:
 
 @router.get("/batches/{batch_id}")
 async def batch(batch_id: str, directory: DirDep) -> Batch:
-    return _read(directory, batch_id)
+    with answered():
+        return _read(directory, batch_id)
 
 
 class ReviewUpdate(BaseModel):
@@ -401,18 +449,17 @@ def _recheck(item: GenItem, canon: Canon, batch: Batch) -> list[str]:
     return verdict.failures + verdict.warnings
 
 
-@router.put("/batches/{batch_id}/items/{item_id}")
-async def review(
-    batch_id: str, item_id: str, body: ReviewUpdate, directory: DirDep, canon: CanonDep
-) -> GenItem:
+def review_item(directory: Path, canon: Canon, batch_id: str, item_id: str, body: ReviewUpdate) -> GenItem:
+    """Accepts, rejects or resets an item, with the PO's edit if any (the checks run again on it, their
+    findings become warnings); written to the batch file. Raises `Refused`: 404, 409 once loaded, 422."""
     current = _read(directory, batch_id)
     item = next((i for i in current.items if i.id == item_id), None)
     if item is None:
-        raise HTTPException(status_code=404, detail=f"no item {item_id!r} in {batch_id}")
+        raise Refused(404, f"no item {item_id!r} in {batch_id}")
     if item.loaded_at is not None:
-        raise HTTPException(status_code=409, detail=f"{item_id} is already loaded: its text stays as sent")
+        raise Refused(409, f"{item_id} is already loaded: its text stays as sent")
     if item.channel in ("comment", "inapp") and body.subject:
-        raise HTTPException(status_code=422, detail=f"a {item.channel} item has no subject")
+        raise Refused(422, f"a {item.channel} item has no subject")
     changed = False
     if (
         body.subject is not None
@@ -428,6 +475,14 @@ async def review(
     item.review.edited = item.review.edited or changed
     write_batch(directory, current)
     return item
+
+
+@router.put("/batches/{batch_id}/items/{item_id}")
+async def review(
+    batch_id: str, item_id: str, body: ReviewUpdate, directory: DirDep, canon: CanonDep
+) -> GenItem:
+    with answered():
+        return review_item(directory, canon, batch_id, item_id, body)
 
 
 class IngestStart(BaseModel):
@@ -483,9 +538,26 @@ def _next_step(ingest: IngestStart) -> str:
     return f"Ingest did not start ({ingest.refused}): run it from the Runs page."
 
 
-@router.post("/batches/{batch_id}/load")
-async def load(
-    batch_id: str,
+@dataclass(frozen=True)
+class Loading:
+    """What a load needs, built the same way for the console's « Load accepted » and Flux's sample."""
+
+    settings: Settings
+    directory: Path
+    storage: Storage
+    job: GenerateJob
+    gate: LoadGate
+    accounts: AccountSink
+    plane: Callable[[], PlaneClient]
+    mailpit: Callable[[], MailpitClient]
+    ingest: GraphRunner
+    analysis: GraphRunner
+    prioritize: GraphRunner
+    start_ingest: IngestStarter
+    activity: ActivityLog
+
+
+def get_loading(
     settings: SettingsDep,
     directory: DirDep,
     storage: StorageDep,
@@ -499,38 +571,65 @@ async def load(
     prioritize: Annotated[GraphRunner, Depends(get_prioritize_runner)],
     start_ingest: Annotated[IngestStarter, Depends(get_ingest_starter)],
     activity: Annotated[ActivityLog, Depends(get_activity_log)],
-) -> LoadOutcome:
+) -> Loading:
+    return Loading(
+        settings=settings,
+        directory=directory,
+        storage=storage,
+        job=job,
+        gate=gate,
+        accounts=accounts,
+        plane=plane,
+        mailpit=mailpit,
+        ingest=ingest,
+        analysis=analysis,
+        prioritize=prioritize,
+        start_ingest=start_ingest,
+        activity=activity,
+    )
+
+
+def load_refusal(loading: Loading) -> str | None:
+    """Why no load can start now (a run, a generation or another load goes on), or None."""
+    running = [r.graph for r in (loading.ingest, loading.analysis, loading.prioritize) if r.busy]
+    if running:
+        return f"a run is going on ({', '.join(running)}): load after it"
+    if loading.job.busy:
+        return "a generation is running: load after it"
+    if loading.gate.busy:
+        return "a load is already writing"
+    return None
+
+
+async def load_accepted(loading: Loading, batch_id: str, *, clock: datetime | None = None) -> LoadOutcome:
+    """The batch's accepted items into their channels, then the ingest started (see the module doc). `clock`:
+    the instant the items are dated from (default the demo clock). Raises `Refused`: 404, 422 with nothing
+    accepted, 409 while busy, 503 without the seed, 502 when a channel fails."""
+    settings, directory = loading.settings, loading.directory
     current = _read(directory, batch_id)
     if not any(i.review.status == "accepted" for i in current.items):
-        raise HTTPException(status_code=422, detail="no accepted item to load")
-    running = [r.graph for r in (ingest, analysis, prioritize) if r.busy]
-    if running:
-        raise HTTPException(
-            status_code=409, detail=f"a run is going on ({', '.join(running)}): load after it"
-        )
-    if job.busy:
-        raise HTTPException(status_code=409, detail="a generation is running: load after it")
-    if gate.busy:
-        raise HTTPException(status_code=409, detail="a load is already writing")
-    gate.busy = True
+        raise Refused(422, "no accepted item to load")
+    if (why := load_refusal(loading)) is not None:
+        raise Refused(409, why)
+    loading.gate.busy = True
     try:
         async with contextlib.AsyncExitStack() as stack:
-            plane_client = await stack.enter_async_context(plane())
-            mailpit_client = await stack.enter_async_context(mailpit())
+            plane_client = await stack.enter_async_context(loading.plane())
+            mailpit_client = await stack.enter_async_context(loading.mailpit())
             report = await load_batch(
                 current,
-                accounts=accounts,
+                accounts=loading.accounts,
                 plane=plane_client,
                 mailpit=mailpit_client,
-                storage=storage,
+                storage=loading.storage,
                 project_identifier=settings.plane_project,
                 inbox=settings.support_inbox,
                 smtp=(settings.smtp_host, settings.smtp_port),
-                clock=now(settings),
+                clock=clock or now(settings),
                 tz=ZoneInfo(settings.demo_timezone),
             )
     except (ProjectMissing, BacklogItemMissing) as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise Refused(503, str(e)) from e
     except (
         PlaneError,
         MailpitError,
@@ -540,9 +639,9 @@ async def load(
         smtplib.SMTPException,
         OSError,
     ) as e:
-        raise HTTPException(status_code=502, detail=f"{type(e).__name__}: {e}"[:500]) from e
+        raise Refused(502, f"{type(e).__name__}: {e}"[:500]) from e
     finally:
-        gate.busy = False
+        loading.gate.busy = False
     current = with_account_ids(current, report.renamed)  # the file names its accounts as René does (ADR-076)
     stamp = datetime.now(UTC)
     for item in current.items:
@@ -550,6 +649,17 @@ async def load(
             item.loaded_at = stamp
     write_batch(directory, current)
     if (event := loaded_event(report)) is not None:
-        await record_quietly(activity, event)
-    ingest_run = await _ingest_after_load(start_ingest)
-    return LoadOutcome(**report.model_dump(exclude={"next"}), next=_next_step(ingest_run), ingest=ingest_run)
+        await record_quietly(loading.activity, event)
+    ingest_run = await _ingest_after_load(loading.start_ingest)
+    return LoadOutcome(
+        **report.model_dump(exclude={"next"}),
+        refs=report.refs,
+        next=_next_step(ingest_run),
+        ingest=ingest_run,
+    )
+
+
+@router.post("/batches/{batch_id}/load")
+async def load(batch_id: str, loading: Annotated[Loading, Depends(get_loading)]) -> LoadOutcome:
+    with answered():
+        return await load_accepted(loading, batch_id)

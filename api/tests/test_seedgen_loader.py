@@ -170,6 +170,22 @@ async def test_each_channel_reads_back_as_ingest_expects(tmp_path: Path) -> None
     }
 
 
+async def test_the_report_names_each_written_item_by_its_channel_s_own_id(tmp_path: Path) -> None:
+    """`refs`: ingest's `source_ref` for each item written now (Flux's sample finds its feedback by it); not
+    in the console's report."""
+    tools, b = Tools(tmp_path), four_channels()
+    first = await tools.load(b)
+    [intake], [note] = tools.plane.intake, tools.plane.comment_list
+    assert first.refs == {
+        "GEN-AB12-01": "gen-ab12-01@brumelis.test",
+        "GEN-AB12-02": intake.id,
+        "GEN-AB12-03": note.id,
+        "GEN-AB12-04": "GEN-AB12-04",
+    }
+    assert "refs" not in first.model_dump()
+    assert (await tools.load(b)).refs == {}  # nothing written the second time
+
+
 async def test_nothing_is_written_without_the_seeded_plane_project(tmp_path: Path) -> None:
     tools = Tools(tmp_path, project=False)
     with pytest.raises(ProjectMissing):

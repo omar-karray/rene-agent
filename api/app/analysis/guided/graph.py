@@ -9,7 +9,8 @@ placement a proposal the PO decides at an `interrupt()`.
     read_feedback, ground_needs, place_needs ── pause_session ⏸ (the model server stopped answering)
     pause_session ─ await_decision | read_feedback | pick_feedback   (« Reprendre »: where it left off)
 
-- `load_queue` (code): the feedback never read, oldest first (`queue.queue_of`); the session's tally at zero.
+- `load_queue` (code): the feedback never read, oldest first, the one the session was started on ahead
+  (`queue.queue_of`, `first`); the session's tally at zero.
 - `pick_feedback` (code): the next of the queue; END when none is left. Feedback with nothing to propose are
   passed over without stopping, `QUIET_LIMIT` at most in one step: then `pause_session`, which the panel
   resumes at once unless the PO pressed « Arrêter » (one step of the PO's never waits on many model calls).
@@ -111,6 +112,7 @@ class Pause(TypedDict):
 
 
 class GuidedState(TypedDict, total=False):
+    first: int | None  # the feedback the session was started on, read first (`session.start`); then cleared
     queue: list[int]  # the unread feedback when the session started, oldest first
     cursor: int  # how many of the queue were taken
     feedback_id: int | None  # the feedback being analysed
@@ -154,8 +156,9 @@ def _requests(ctx: AnalysisContext) -> Any:
 
 async def load_queue(state: GuidedState, runtime: Context) -> GuidedState:
     """A fresh session: every key set, so a session started on the thread of a finished one starts clean."""
-    queue = queue_of(await runtime.context.analysis.readings.unread())
+    queue = queue_of(await runtime.context.analysis.readings.unread(), state.get("first"))
     return {
+        "first": None,  # the thread keeps its keys: a later session must not inherit this one's start
         "queue": queue,
         "cursor": 0,
         "feedback_id": None,

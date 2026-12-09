@@ -36,7 +36,7 @@ from email.utils import format_datetime
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.connectors.mailpit import MailpitClient
 from app.connectors.plane import PlaneClient
@@ -84,6 +84,10 @@ class LoadReport(BaseModel):
     inapp: Count
     loaded: list[str]  # the item ids now in their channel (written now or before)
     renamed: dict[str, str] = {}  # a new account's batch id → its id in René's table (ADR-076)
+    # Each item written now → its channel's own id, ingest's `source_ref` (the Message-ID, Plane's intake or
+    # comment id, the drop's id): how the caller finds the feedback ingest makes of it (Flux's sample,
+    # `sample.py`). For the caller only: not in the console's report.
+    refs: dict[str, str] = Field(default_factory=dict, exclude=True)
     next: str = "Run Ingest from the Runs page: the loaded items are waiting in their channels."
 
 
@@ -264,19 +268,21 @@ async def load_batch(
     if emails:
         messages = [build_email(i, written_at(i, clock, tz), inbox) for i in emails]
         await asyncio.to_thread(send or smtp_send, smtp[0], smtp[1], messages)
+        report.refs.update({i.id: message_id(i) for i in emails})
     report.email = Count(written=len(emails), already=len(by_channel["email"]) - len(emails))
 
     for item in by_channel["intake"]:
         if item.id in in_intake:
             report.intake.already += 1
             continue
-        await plane.create_intake_item(
+        intake = await plane.create_intake_item(
             project.id,
             item.subject or "",
             _relayed(item, written_at(item, clock, tz)),
             external_source=EXTERNAL_SOURCE,
             external_id=item.id,
         )
+        report.refs[item.id] = intake.id
         report.intake.written += 1
 
     for item in by_channel["comment"]:
@@ -284,13 +290,14 @@ async def load_batch(
         if item.id in on_plane[target]:
             report.comment.already += 1
             continue
-        await plane.create_comment(
+        comment = await plane.create_comment(
             project.id,
             backlog[target],
             _relayed(item, written_at(item, clock, tz)),
             external_source=EXTERNAL_SOURCE,
             external_id=item.id,
         )
+        report.refs[item.id] = comment.id
         report.comment.written += 1
 
     for item in by_channel["inapp"]:
@@ -299,6 +306,7 @@ async def load_batch(
             continue
         body = drop(item, written_at(item, clock, tz)).model_dump_json(indent=2)
         await storage.put(drop_key(item), body.encode(), content_type="application/json")
+        report.refs[item.id] = item.id
         report.inapp.written += 1
 
     report.loaded = [i.id for i in items]

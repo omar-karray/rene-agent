@@ -26,6 +26,7 @@ from pydantic import BaseModel
 
 from app.analysis.guided import session
 from app.analysis.guided.graph import GRAPH, Action, GuidedContext, GuidedDecision
+from app.analysis.guided.queue import queue_of
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
 from app.analysis.guided.session import GuidedView
 from app.analysis.reading.select import UnreadFeedback
@@ -365,6 +366,21 @@ def test_a_done_session_starts_again_over_what_is_unread_now() -> None:
     assert view.progress is not None and view.progress.total == 1
 
 
+def test_the_queue_is_oldest_first_with_the_feedback_it_starts_on_ahead() -> None:
+    unread = [UnreadFeedback(i, "email", SMS, f"m-{i}") for i in (7, 3, 5, 3)]
+    assert queue_of(unread) == [3, 5, 7]
+    assert queue_of(unread, first=7) == [7, 3, 5]
+    assert queue_of(unread, first=9) == [3, 5, 7]  # already read (or unknown): not queued again
+
+
+def test_a_session_started_on_a_feedback_reads_it_first_then_the_others_oldest_first() -> None:
+    world = World()
+    view = run(session.start(world.ctx, first=5))
+    assert (view.status, view.feedback_id) == ("waiting", 5)
+    assert view.progress is not None and (view.progress.total, view.progress.taken) == (5, 1)
+    assert world.readings.rows[5].read and not world.readings.rows[1].read
+
+
 # ── The routes ──────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -402,3 +418,11 @@ def test_the_panel_s_endpoints_start_decide_stop_and_resume(api: tuple[TestClien
     applied = client.post("/analysis/guided/decision", json={"proposal_id": first, "action": "apply"}).json()
     assert (applied["feedback_id"], applied["tally"]["applied"]) == (2, 1)
     assert len(world.requests.rows) == 1
+
+
+def test_the_start_route_takes_the_feedback_to_begin_with(api: tuple[TestClient, World]) -> None:
+    client, _ = api
+    assert client.post("/analysis/guided/start", json={"first": 0}).status_code == 422
+    assert client.post("/analysis/guided/start", json={"first": 2, "x": 1}).status_code == 422
+    started = client.post("/analysis/guided/start", json={"first": 2}).json()
+    assert (started["status"], started["feedback_id"]) == ("waiting", 2)

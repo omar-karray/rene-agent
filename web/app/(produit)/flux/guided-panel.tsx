@@ -47,9 +47,16 @@ type Props = {
   collapsed: boolean;
   onToggle: () => void;
   onClose: () => void;
+  /**
+   * A feedback that just arrived (« Recevoir un retour client », ADR-109): the panel starts the session on it at once,
+   * as « Commencer » would, read before the other unread ones; `onStarted` clears it. A session that waits is shown
+   * as it is.
+   */
+  startOn?: number | null;
+  onStarted?: () => void;
 };
 
-export function GuidedPanel({ id, collapsible, collapsed, onToggle, onClose }: Props) {
+export function GuidedPanel({ id, collapsible, collapsed, onToggle, onClose, startOn = null, onStarted }: Props) {
   const t = useT();
   const g = t.flux.guided;
   const queryClient = useQueryClient();
@@ -65,9 +72,9 @@ export function GuidedPanel({ id, collapsible, collapsed, onToggle, onClose }: P
     void queryClient.invalidateQueries({ queryKey: ["feed"] });
   };
   const move = useMutation({
-    mutationFn: (kind: Move): Promise<GuidedView> => {
+    mutationFn: ({ kind, first }: { kind: Move; first?: number }): Promise<GuidedView> => {
       const proposal = session.data?.proposal_id ?? null;
-      if (kind === "start") return api.startGuided();
+      if (kind === "start") return api.startGuided(first);
       if (kind === "resume" || proposal === null) return api.resumeGuided();
       return api.decideGuided(proposal, kind);
     },
@@ -84,14 +91,22 @@ export function GuidedPanel({ id, collapsible, collapsed, onToggle, onClose }: P
   const auto = resumesItself(view, halted);
   useEffect(() => {
     // Once per quiet pause: a failed resume (409, the server down) waits for the PO's « Reprendre ».
-    if (auto && !working && !move.isError) move.mutate("resume");
+    if (auto && !working && !move.isError) move.mutate({ kind: "resume" });
   }, [auto, working, move]);
 
-  const run = (kind: Move) => {
+  const run = (kind: Move, first?: number) => {
     if (kind === "start" || kind === "resume") setHalted(false);
     if (kind === "stop") setHalted(true);
-    move.mutate(kind);
+    move.mutate({ kind, first });
   };
+
+  // The feedback that just arrived: code presses « Commencer » on it, once (never the model).
+  const fresh = startOn !== null && view !== undefined && !working ? startOn : null;
+  useEffect(() => {
+    if (fresh === null || view === undefined) return;
+    onStarted?.();
+    if (view.status === "idle" || view.status === "done") move.mutate({ kind: "start", first: fresh });
+  }, [fresh, view, onStarted, move]);
   const left = view?.status === "waiting" || view?.status === "paused" ? (view.progress?.left ?? 0) : (view?.unread ?? 0);
 
   return (

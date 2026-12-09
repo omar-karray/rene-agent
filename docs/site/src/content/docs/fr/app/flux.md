@@ -20,7 +20,7 @@ Les deux volets sont nommés « Retours clients » et « Backlog Plane » po
 
 Deux boutons se tiennent dans l'en-tête de la page :
 
-- « Analyser avec René » transforme le volet du backlog en panneau d'analyse guidée, et inversement. Voir [Analyse guidée](/fr/app/guided-analysis/).
+- « Recevoir un retour client » demande à René un message client fictif, que la PO relit, envoie puis analyse avec René. Voir [Recevoir un retour client](#recevoir-un-retour-client) plus bas. Tant qu'une session d'analyse guidée attend la PO, le bouton dit « Reprendre l'analyse » et l'ouvre.
 - « Ouvrir Mailpit » et « Ouvrir Plane » ouvrent la boîte support et le backlog de l'équipe, chacun dans un nouvel onglet. Un bouton est masqué quand l'API n'a pas d'adresse pour cet outil. Leurs infobulles disent « La boîte support : les e-mails des clients, tels qu'ils arrivent. S'ouvre dans un nouvel onglet. » et « Le backlog de l'équipe, dans Plane. S'ouvre dans un nouvel onglet. »
 
 ## Le fil
@@ -119,9 +119,46 @@ Un clic sur une ligne ouvre le retour dans [le panneau latéral](/fr/app/side-pa
 
 <kbd>Échap</kbd> efface la sélection ; une seconde fois, il efface le filtre du backlog.
 
+## Recevoir un retour client
+
+Le bouton « Recevoir un retour client » montre René au travail sur un nouveau message, de son arrivée à son analyse. Le message est **fictif** : le générateur de données de Cadenza l'écrit, le même que celui de la console, et rien n'y vient d'un vrai client. Toute personne connectée peut s'en servir, relecteurs compris.
+
+1. **René le prépare.** Une fenêtre s'ouvre, titrée « Un retour client arrive », et dit « René prépare un retour client… » pendant que le générateur écrit un message. Le code tire tout sauf les mots : le canal et le type suivent les proportions des données de démonstration, le client est un compte connu ou, environ une fois sur trois, une nouvelle entreprise, et le module est l'un de ceux de Cadenza. Environ **une fois sur cinq**, le message contient une consigne adressée à une IA : un test de sécurité du chemin « Signalé ».
+2. **La PO le relit.** La fenêtre montre le message dans un champ modifiable, « Message du client » (4 000 caractères au plus), avec son « Objet » au-dessus pour un e-mail ou un ticket Intake. À côté, sous « Choisi par le code », elle montre le « Canal », le « Client » (marqué « nouveau client » s'il est nouveau), l'« Auteur » et son rôle, le « Type », « Sous l'élément » pour un commentaire Plane, et « Reçu le » : le moment où le message a été écrit, maintenant. Une dernière ligne dit soit « Contient une consigne adressée à l'IA (test de sécurité) », soit « Aucune consigne adressée à l'IA ».
+3. **La PO décide.** « Valider et envoyer » envoie le message tel qu'il est, modifié ou non ; « Régénérer » le met de côté et en demande un autre ; « Annuler », la croix ou <kbd>Échap</kbd> n'envoie rien.
+4. **Il arrive.** La fenêtre se ferme et la partie droite, titrée « Retour client », suit le message : « René prépare un retour client », « Le retour arrive par e-mail » (ou « par un ticket Intake », « par un commentaire Plane », « par le widget in-app »), puis « René le lit » pendant la lecture des canaux. Le message arrive dans son canal comme n'importe quel autre : Mailpit, l'Intake de Plane, un commentaire sous un élément du backlog, ou le dépôt in-app.
+5. **René l'analyse.** Une fois lu, la nouvelle ligne est en haut du fil avec son point bleu de non-lu, et la partie droite devient le panneau d'analyse guidée, démarré sur ce retour : René le lit en premier et propose où ranger ses besoins. Voir [Analyse guidée](/fr/app/guided-analysis/).
+
+Le message est daté du moment où il a été écrit : il est donc toujours le plus récent du fil, quelle que soit la date des données de démonstration.
+
+**Un à la fois.** Un seul message est en route à la fois, pour tout le monde. Pendant qu'une autre personne en prépare un, le bouton est grisé et son texte au survol dit « Un autre utilisateur prépare un retour client : réessayez dans un instant. » Un message laissé dans la fenêtre sans réponse pendant 15 minutes est mis de côté, et le bouton redevient libre. Le bouton attend aussi quand René est occupé par une lecture des canaux, une analyse, une priorisation ou le générateur de la console (« René est occupé… : réessayez dans un instant. »).
+
+**Quand une analyse guidée attend.** Tant qu'une session d'analyse guidée attend la décision de la PO, le bouton dit « Reprendre l'analyse » et ouvre cette session : un nouveau message ne serait pas lu en premier pendant qu'elle attend. Une fois la session terminée, le bouton redit « Recevoir un retour client ».
+
+**Quand quelque chose échoue**, la fenêtre ou le volet dit quoi, en mots simples, avec le détail technique dessous et « Réessayer » : « Le générateur n'a pas pu écrire le retour. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » ou « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » Sans le modèle cloud, la fenêtre dit « Le modèle cloud n'est pas configuré : René ne peut pas écrire de retour client. »
+
+<figure class="diagram">
+
+```mermaid
+flowchart LR
+  accTitle: Recevoir un retour client
+  accDescr: René prépare un message fictif, la PO le relit et l'envoie, il arrive dans son canal et il est lu, puis l'analyse guidée démarre sur lui.
+  prepare[René prépare le message]
+  review[La PO le relit]
+  deliver[Il arrive dans son canal]
+  read[René lit les canaux]
+  guided[Analyse guidée sur lui]
+  prepare --> review --> deliver --> read --> guided
+  class prepare,deliver,read,guided step
+  class review po
+```
+
+<figcaption>La relecture de la PO, en ambre, est la seule étape qui attend ; le reste se fait tout seul.</figcaption>
+</figure>
+
 ## L'analyse guidée depuis Flux
 
-Le bouton « Analyser avec René » remplace le backlog par un panneau où René lit les retours non lus un par un et propose où ranger chaque besoin. La PO décide de chaque proposition ; rien ne change sans elle. [Analyse guidée](/fr/app/guided-analysis/) décrit le panneau, et `/analyser` dans la conversation pilote la même session.
+Le panneau d'analyse guidée remplace le backlog quand un retour reçu a été lu, ou quand « Reprendre l'analyse » ouvre une session qui attend. René lit les retours non lus un par un et propose où ranger chaque besoin. La PO décide de chaque proposition ; rien ne change sans elle. [Analyse guidée](/fr/app/guided-analysis/) décrit le panneau, et `/analyser` dans la conversation pilote la même session.
 
 ## À lire aussi
 

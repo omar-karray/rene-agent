@@ -65,6 +65,7 @@ from app.screens.picker import router as picker_router
 from app.screens.requests import router as request_router
 from app.screens.triage import router as triage_router
 from app.seedgen.routes import router as seedgen_router
+from app.seedgen.sample import router as sample_router
 from app.simulator.routes import router as simulate_router
 from app.stories.routes import router as stories_router
 
@@ -132,7 +133,9 @@ app.include_router(llm_router)
 app.include_router(storage_router)
 app.include_router(system_router)
 app.include_router(analysis_router)
-app.include_router(guided_router)  # « Analyser avec René »: the guided analysis, the Flux panel's (P7)
+app.include_router(guided_router)  # the guided analysis, the Flux panel's (P7)
+# « Recevoir un retour client »: one fictional feedback through the generator, open to reviewers (ADR-109)
+app.include_router(sample_router)
 # The console's own routers: every signed-in person reads them, only an admin acts (ADR-107,
 # `app/activity/roles.py`). The checks and the providers' test are guarded per route (some only read); the
 # console's actions living in a product router (`/ingest/run`, `/analysis/run`, `/storage/active`,
