@@ -1,20 +1,20 @@
 ---
 title: "Prioritization"
-description: "How to read the plan: the horizon, the lanes, the score columns, flags and the reason behind each rank."
+description: "How to read the plan: the horizon, the features and bugs blocks, the score columns, flags and the reason behind each rank."
 sidebar:
   order: 100
 ---
 
-« Priorisation » (Prioritization) answers one question: in what order do we build? This page is for the PO. It explains how to read the plan on `/priorisation`: the horizon card, the lanes, every column, the flags, the reason behind each rank and the quadrant chart. Changing something (a lens, a what-if, a pin, a correction) is on [Adjusting the plan](/app/adjusting-the-plan/); the formulas are in [The RICE score](/method/rice/) and [The plan: horizon, MoSCoW, reserve](/method/plan/).
+« Priorisation » (Prioritization) answers one question: in what order do we build? This page is for the PO. It explains how to read the plan on `/priorisation`: the horizon card, the features and bugs blocks, every column, the flags, the reason behind each rank and the quadrant chart. Changing something (a lens, a what-if, a pin, a correction) is on [Adjusting the plan](/app/adjusting-the-plan/); the formulas are in [The RICE score](/method/rice/) and [The plan: horizon, MoSCoW, reserve](/method/plan/).
 
 A **request** (« demande ») is a feature or a bug that one or more needs ask for. The **plan** is the ordered list of features for the **horizon**, plus the bugs in their reserve. The **horizon** is the number of sprints the plan fills.
 
-<img src="/screens/en/light/prioritization.png" alt="The Prioritization screen: the horizon card with the next-sprint line, then the plan and the bug lane." class="dark:sl-hidden" loading="lazy" />
-<img src="/screens/en/dark/prioritization.png" alt="The Prioritization screen: the horizon card with the next-sprint line, then the plan and the bug lane." class="light:sl-hidden" loading="lazy" />
+<img src="/screens/en/light/prioritization.png" alt="The Prioritization screen: the horizon card with the next-sprint line, then the features and, under them, the bugs." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/prioritization.png" alt="The Prioritization screen: the horizon card with the next-sprint line, then the features and, under them, the bugs." class="light:sl-hidden" loading="lazy" />
 
 ## What the plan is
 
-The plan puts every feature request in an order and says which ones fit the horizon. Two lanes sit side by side: the features, in plan order, and the bugs, triaged by severity in their own reserve. A bug never enters the feature ranking.
+The plan puts every feature request in an order and says which ones fit the horizon. The « Plan » tab shows it in two blocks, one under the other: the features, in plan order, then the bugs, triaged by severity in their own reserve. A bug never enters the feature ranking.
 
 René and code share the work. René judges what a PO would argue about, once per run: an **Impact** level for each feature, a T-shirt size when no story estimates it, and a MoSCoW proposal. Code computes everything else from the feedback itself: **Reach** (distinct accounts, never messages), **Confidence**, **Effort** in points, **RICE** (Reach × Impact × Confidence ÷ Effort), the order, and what fits the capacity. A model never counts, sorts or does arithmetic, so the same inputs always give the same plan. When the PO changes an input, code recomputes the plan with no model call.
 
@@ -48,9 +48,11 @@ Under the sentence, a bar (« Capacité de l'horizon ») shows the capacity in
 
 When the PO tries another number of sprints, the card shows its own sentence with the badge « Horizon d'essai, rien n'est enregistré : l'horizon se règle dans la stratégie. » ([Trying another number of sprints](/app/adjusting-the-plan/#trying-another-number-of-sprints)).
 
-## The lanes
+## Features and bugs
 
-The left pane, « Fonctionnalités » (Features), lists the feature requests in plan order. Its hint says: « Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête. » Each category opens with a header row naming it and its points:
+The « Plan » tab holds two blocks at full width, one under the other. Each opens with a header that folds it: its title and a short count, « Fonctionnalités · 55 » and « Bugs · 18 · 11 S1 » in the demo data (the S1 count shows only when S1 bugs wait). Click a header, or press <kbd>Enter</kbd> on it, to fold or unfold its block. Both are open the first time; the browser remembers which are folded. While a [what-if](/app/adjusting-the-plan/) runs, the frame around the two blocks is dashed, like the simulation's banner.
+
+The first block, « Fonctionnalités » (Features), lists the feature requests in plan order. Its hint says: « Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête. » Each category opens with a header row naming it and its points:
 
 | Category | Header | Meaning |
 |---|---|---|
@@ -61,11 +63,9 @@ The left pane, « Fonctionnalités » (Features), lists the feature requests i
 
 The category rule is cumulative: Musts take at most 60 % of the feature capacity, Musts and Shoulds together at most 80 %, all three at most 100 %; what does not fit goes to « Pas cet horizon ». A Must that does not fit is demoted, and the reason is kept ([The columns](#the-columns), [Why this rank](#why-this-rank)). In the demo data, 6 features are Must (53 points of 57.6 allowed), 3 are Should and 3 are Could, and the 43 others are « Pas cet horizon ».
 
-A dashed line, « Ligne du prochain sprint · 32 points au-dessus », cuts the list after the last request that fits the next sprint; the requests above it carry the badge « Prochain sprint ». Code never puts a « Pas cet horizon » request above it. When requests are pinned above the line with more points than the sprint holds, the pane says « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (the numbers vary). Under the table, « Non classées » (Not ranked) lists the requests the plan cannot place yet (« Les demandes que le plan ne peut pas encore placer, et pourquoi. »), each with its reason: « Aucun retour d'un compte client identifié : Reach ne peut rien compter », « Pas encore évaluée par René : relancez la priorisation » or « L'évaluation de René a échoué deux fois au dernier passage ». When the plan is empty it says « Aucune fonctionnalité dans le plan pour l'instant. »
+A dashed line, « Ligne du prochain sprint · 32 points au-dessus », cuts the list after the last request that fits the next sprint; the requests above it carry the badge « Prochain sprint ». Code never puts a « Pas cet horizon » request above it. When requests are pinned above the line with more points than the sprint holds, the block says « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (the numbers vary). Under the table, « Non classées » (Not ranked) lists the requests the plan cannot place yet (« Les demandes que le plan ne peut pas encore placer, et pourquoi. »), each with its reason: « Aucun retour d'un compte client identifié : Reach ne peut rien compter », « Pas encore évaluée par René : relancez la priorisation » or « L'évaluation de René a échoué deux fois au dernier passage ». When the plan is empty it says « Aucune fonctionnalité dans le plan pour l'instant. »
 
-The right pane, « Bugs », lists the bugs by severity, in the reserve: « Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités. » When S1 bugs wait, a banner says « 11 bugs S1 à traiter maintenant » (the number varies) and the pane's rail keeps the count, « 11 S1 », when the pane is folded. Each bug shows its badge (« Bug · S1 »), its title and its facts: « bloquant », « large », the number of accounts, the accounts by segment (« TPE / PME », « ETI », « Grand compte ») and « dernier signalement le … ». With no bug, the pane says « Aucun bug en triage. » [Requests](/app/requests/#bugs-and-severity) explains the severities.
-
-The two lanes are a two-pane workspace: the divider between them (« Largeur des colonnes ») drags, double-click returns to the default split, and the arrow keys move it. <kbd>[</kbd> folds the features pane and <kbd>]</kbd> the bugs pane. On a narrow window the lanes become two tabs named « Voies du plan ». The browser remembers the layout.
+The second block, « Bugs », lists the bugs by severity, in the reserve: « Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités. » A second line says where they go: « Les bugs ne partent pas dans Plane : transmettez-les à l'équipe. » (Bugs are not sent to Plane: hand them to the team.) René triages the bugs; passing them on to the team is the PO's job. When S1 bugs wait, a banner says « 11 bugs S1 à traiter maintenant » (the number varies), and the header keeps the count, « 11 S1 », when the block is folded. Each bug shows its badge (« Bug · S1 »), its title and its facts: « bloquant », « large », the number of accounts, the accounts by segment (« TPE / PME », « ETI », « Grand compte ») and « dernier signalement le … ». With no bug, the block says « Aucun bug en triage. » [Requests](/app/requests/#bugs-and-severity) explains the severities.
 
 ## The columns
 

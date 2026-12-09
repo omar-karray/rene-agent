@@ -1,20 +1,20 @@
 ---
 title: "Priorisation"
-description: "Comment lire le plan : l'horizon, les couloirs, les colonnes de score, les alertes et la raison de chaque rang."
+description: "Comment lire le plan : l'horizon, les blocs des fonctionnalités et des bugs, les colonnes de score, les alertes et la raison de chaque rang."
 sidebar:
   order: 100
 ---
 
-« Priorisation » répond à une question : dans quel ordre construit-on ? Cette page s'adresse à la PO. Elle explique comment lire le plan sur `/priorisation` : la carte de l'horizon, les couloirs, chaque colonne, les alertes, la raison de chaque rang et le graphique en quadrants. Modifier quelque chose (une lentille, un scénario, une épingle, une correction) se passe dans [Ajuster le plan](/fr/app/adjusting-the-plan/) ; les formules sont dans [Le score RICE](/fr/method/rice/) et [Le plan : horizon, MoSCoW, réserve](/fr/method/plan/).
+« Priorisation » répond à une question : dans quel ordre construit-on ? Cette page s'adresse à la PO. Elle explique comment lire le plan sur `/priorisation` : la carte de l'horizon, les blocs des fonctionnalités et des bugs, chaque colonne, les alertes, la raison de chaque rang et le graphique en quadrants. Modifier quelque chose (une lentille, un scénario, une épingle, une correction) se passe dans [Ajuster le plan](/fr/app/adjusting-the-plan/) ; les formules sont dans [Le score RICE](/fr/method/rice/) et [Le plan : horizon, MoSCoW, réserve](/fr/method/plan/).
 
 Une **demande** est une fonctionnalité ou un bug que réclament un ou plusieurs besoins. Le **plan** est la liste ordonnée des fonctionnalités de l'**horizon**, plus les bugs dans leur réserve. L'**horizon** est le nombre de sprints que le plan remplit.
 
-<img src="/screens/fr/light/prioritization.png" alt="L'écran Priorisation : la carte de l'horizon avec la ligne du prochain sprint, puis le plan et la voie des bugs." class="dark:sl-hidden" loading="lazy" />
-<img src="/screens/fr/dark/prioritization.png" alt="L'écran Priorisation : la carte de l'horizon avec la ligne du prochain sprint, puis le plan et la voie des bugs." class="light:sl-hidden" loading="lazy" />
+<img src="/screens/fr/light/prioritization.png" alt="L'écran Priorisation : la carte de l'horizon avec la ligne du prochain sprint, puis les fonctionnalités et, en dessous, les bugs." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/prioritization.png" alt="L'écran Priorisation : la carte de l'horizon avec la ligne du prochain sprint, puis les fonctionnalités et, en dessous, les bugs." class="light:sl-hidden" loading="lazy" />
 
 ## Ce qu'est le plan
 
-Le plan met chaque demande de fonctionnalité dans un ordre et dit lesquelles tiennent dans l'horizon. Deux couloirs se côtoient : les fonctionnalités, dans l'ordre du plan, et les bugs, triés par gravité dans leur propre réserve. Un bug n'entre jamais dans le classement des fonctionnalités.
+Le plan met chaque demande de fonctionnalité dans un ordre et dit lesquelles tiennent dans l'horizon. L'onglet « Plan » le montre en deux blocs, l'un sous l'autre : les fonctionnalités, dans l'ordre du plan, puis les bugs, triés par gravité dans leur propre réserve. Un bug n'entre jamais dans le classement des fonctionnalités.
 
 René et le code se partagent le travail. René juge ce qu'une PO discuterait, une fois par run : un niveau d'**Impact** pour chaque fonctionnalité, une taille en T-shirt quand aucune story ne l'estime, et une proposition MoSCoW. Le code calcule tout le reste à partir des retours eux-mêmes : le **Reach** (comptes distincts, jamais des messages), la **Confiance**, l'**Effort** en points, le **RICE** (Reach × Impact × Confiance ÷ Effort), l'ordre, et ce qui tient dans la capacité. Un modèle ne compte, ne trie ni ne calcule jamais, donc les mêmes entrées donnent toujours le même plan. Quand la PO change une entrée, le code recalcule le plan sans appel au modèle.
 
@@ -48,9 +48,11 @@ Sous la phrase, une barre (« Capacité de l'horizon ») montre la capacité e
 
 Quand la PO essaie un autre nombre de sprints, la carte montre sa propre phrase avec le badge « Horizon d'essai, rien n'est enregistré : l'horizon se règle dans la stratégie. » ([Essayer un autre nombre de sprints](/fr/app/adjusting-the-plan/#essayer-un-autre-nombre-de-sprints)).
 
-## Les couloirs
+## Fonctionnalités et bugs
 
-Le couloir de gauche, « Fonctionnalités », liste les demandes de fonctionnalité dans l'ordre du plan. Son texte d'aide dit : « Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête. » Chaque catégorie s'ouvre par une ligne d'en-tête qui la nomme avec ses points :
+L'onglet « Plan » contient deux blocs pleine largeur, l'un sous l'autre. Chacun s'ouvre par un en-tête qui le replie : son titre et un compte court, « Fonctionnalités · 55 » et « Bugs · 18 · 11 S1 » dans les données de démonstration (le compte des S1 n'apparaît que lorsque des bugs S1 attendent). Un clic sur un en-tête, ou <kbd>Entrée</kbd> dessus, replie ou déplie son bloc. Les deux sont ouverts la première fois ; le navigateur retient ceux qui sont repliés. Pendant un [scénario](/fr/app/adjusting-the-plan/), le cadre autour des deux blocs passe en pointillés, comme le bandeau de la simulation.
+
+Le premier bloc, « Fonctionnalités », liste les demandes de fonctionnalité dans l'ordre du plan. Son texte d'aide dit : « Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête. » Chaque catégorie s'ouvre par une ligne d'en-tête qui la nomme avec ses points :
 
 | Catégorie | En-tête | Sens |
 |---|---|---|
@@ -61,11 +63,9 @@ Le couloir de gauche, « Fonctionnalités », liste les demandes de fonctionna
 
 La règle des catégories est cumulative : les Must prennent au maximum 60 % de la capacité des fonctionnalités, les Must et les Should ensemble 80 %, les trois ensemble 100 % ; ce qui ne tient pas va dans « Pas cet horizon ». Un Must qui ne tient pas est rétrogradé, et la raison est conservée ([Les colonnes](#les-colonnes), [Pourquoi ce rang](#pourquoi-ce-rang)). Dans les données de démonstration, 6 fonctionnalités sont Must (53 points sur 57,6 permis), 3 sont Should et 3 sont Could, et les 43 autres sont « Pas cet horizon ».
 
-Une ligne pointillée, « Ligne du prochain sprint · 32 points au-dessus », coupe la liste après la dernière demande qui tient dans le prochain sprint ; les demandes au-dessus portent le badge « Prochain sprint ». Le code ne place jamais au-dessus une demande « Pas cet horizon ». Quand des demandes épinglées au-dessus de la ligne totalisent davantage de points que le sprint n'en contient, le couloir dit « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (les nombres varient). Sous le tableau, « Non classées » liste les demandes que le plan ne peut pas encore placer (« Les demandes que le plan ne peut pas encore placer, et pourquoi. »), chacune avec sa raison : « Aucun retour d'un compte client identifié : Reach ne peut rien compter », « Pas encore évaluée par René : relancez la priorisation » ou « L'évaluation de René a échoué deux fois au dernier passage ». Quand le plan est vide, il dit « Aucune fonctionnalité dans le plan pour l'instant. »
+Une ligne pointillée, « Ligne du prochain sprint · 32 points au-dessus », coupe la liste après la dernière demande qui tient dans le prochain sprint ; les demandes au-dessus portent le badge « Prochain sprint ». Le code ne place jamais au-dessus une demande « Pas cet horizon ». Quand des demandes épinglées au-dessus de la ligne totalisent davantage de points que le sprint n'en contient, le bloc dit « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (les nombres varient). Sous le tableau, « Non classées » liste les demandes que le plan ne peut pas encore placer (« Les demandes que le plan ne peut pas encore placer, et pourquoi. »), chacune avec sa raison : « Aucun retour d'un compte client identifié : Reach ne peut rien compter », « Pas encore évaluée par René : relancez la priorisation » ou « L'évaluation de René a échoué deux fois au dernier passage ». Quand le plan est vide, il dit « Aucune fonctionnalité dans le plan pour l'instant. »
 
-Le couloir de droite, « Bugs », liste les bugs par gravité, dans la réserve : « Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités. » Quand des bugs S1 attendent, un bandeau dit « 11 bugs S1 à traiter maintenant » (le nombre varie) et le rail du couloir garde le compte, « 11 S1 », quand le couloir est replié. Chaque bug montre son badge (« Bug · S1 »), son titre et ses faits : « bloquant », « large », le nombre de comptes, les comptes par segment (« TPE / PME », « ETI », « Grand compte ») et « dernier signalement le … ». Sans bug, le couloir dit « Aucun bug en triage. » [Demandes](/fr/app/requests/#bugs-et-gravité) explique les gravités.
-
-Les deux couloirs forment un espace à deux volets : le séparateur entre eux (« Largeur des colonnes ») se glisse, le double-clic revient à la répartition par défaut et les flèches du clavier le déplacent. <kbd>[</kbd> replie le couloir des fonctionnalités et <kbd>]</kbd> celui des bugs. Dans une fenêtre étroite, les couloirs deviennent deux onglets nommés « Voies du plan ». Le navigateur retient la disposition.
+Le second bloc, « Bugs », liste les bugs par gravité, dans la réserve : « Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités. » Une seconde ligne dit où ils vont : « Les bugs ne partent pas dans Plane : transmettez-les à l'équipe. » René trie les bugs ; les transmettre à l'équipe revient à la PO. Quand des bugs S1 attendent, un bandeau dit « 11 bugs S1 à traiter maintenant » (le nombre varie), et l'en-tête garde le compte, « 11 S1 », quand le bloc est replié. Chaque bug montre son badge (« Bug · S1 »), son titre et ses faits : « bloquant », « large », le nombre de comptes, les comptes par segment (« TPE / PME », « ETI », « Grand compte ») et « dernier signalement le … ». Sans bug, le bloc dit « Aucun bug en triage. » [Demandes](/fr/app/requests/#bugs-et-gravité) explique les gravités.
 
 ## Les colonnes
 

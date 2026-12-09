@@ -1,6 +1,6 @@
 /**
- * A two-pane workspace's layout, as a browser keeps it (Flux's feed and backlog, Priorisation's plan and bugs): where
- * the divider sits and which pane is folded to a rail. Pure functions only (no React, no runtime import), so
+ * A two-pane workspace's layout, as a browser keeps it (Flux's feed and backlog): where the divider sits and which
+ * pane is folded to a rail. Pure functions only (no React, no runtime import), so
  * `node --test` runs them as they are (workspace-layout.test.ts); `components/workspace/two-panes.tsx` stores the
  * layout and draws the workspace.
  */

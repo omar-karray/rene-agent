@@ -72,7 +72,7 @@ Une demande bug porte un badge de gravité, « Bug · S1 », « Bug · S2 »
 
 **Bloquant** signifie qu'au moins 2 comptes l'ont signalé en urgence 3 (quelque chose est cassé). **Large** signifie au moins 5 comptes, ou un grand compte. L'ancienneté des signalements s'affiche mais ne change pas la gravité. La page énonce la règle avec les seuils en vigueur (« Bloquant : au moins 2 comptes en urgence 3 (quelque chose est cassé). Large : au moins 5 comptes, ou un grand compte. L'ancienneté s'affiche, elle ne change pas la gravité. ») et liste les faits : les comptes bloqués (« aucun compte bloqué », « 1 compte bloqué », « 9 comptes bloqués »), les comptes touchés dont les grands comptes, la date du signalement (« signalé du … au … »), les signalements des 14 derniers jours et « Voir les n signalements lus ». Un retour adressé à une IA est écarté et nommé : « Retour … écarté : il contient des instructions adressées à l'IA. »
 
-Dans les données de démonstration, 18 bugs sont triés : 11 sont S1, un est S2 et 6 sont S3. Le plus grave, « Rétablir la fiabilité des réponses de l'assistant Spart AI », est S1 avec 18 comptes. [Le tri des bugs](/fr/method/bug-triage/) explique la règle ; les bugs sont listés par gravité dans le couloir de droite de « Priorisation » ([Priorisation](/fr/app/prioritization/#les-couloirs)).
+Dans les données de démonstration, 18 bugs sont triés : 11 sont S1, un est S2 et 6 sont S3. Le plus grave, « Rétablir la fiabilité des réponses de l'assistant Spart AI », est S1 avec 18 comptes. [Le tri des bugs](/fr/method/bug-triage/) explique la règle ; les bugs sont listés par gravité dans le bloc « Bugs » de « Priorisation », sous les fonctionnalités ([Priorisation](/fr/app/prioritization/#fonctionnalités-et-bugs)).
 
 ## À lire aussi
 
