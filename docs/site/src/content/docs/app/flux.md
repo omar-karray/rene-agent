@@ -7,7 +7,8 @@ sidebar:
 
 « Flux » shows what customers are saying, as it arrives, next to the work already in Plane's backlog, and the links between the two. The PO uses it to read the feedback itself, to find the feedback behind a backlog item, and to see where a message led. This page lists the screen's panes, tools, filters, states and links. A **feedback item** is one message from a customer: an e-mail, an Intake ticket, a comment under a Plane item, or an in-app message. The **backlog** is the set of work items already in Plane.
 
-<!-- screen: app-flux.png -->
+<img src="/screens/en/light/flux.png" alt="The Flux screen: customer feedback on the left, the Plane backlog on the right." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/flux.png" alt="The Flux screen: customer feedback on the left, the Plane backlog on the right." class="light:sl-hidden" loading="lazy" />
 
 ## The feed and the backlog
 

@@ -7,7 +7,8 @@ sidebar:
 
 La discussion avec René est une fenêtre unique qui suit la PO d'un écran à l'autre. Cette page décrit la fenêtre elle-même : comment elle s'ouvre, ses quatre tailles, comment on la déplace, les boutons de son en-tête, les fils et l'historique, les avis de traitements terminés, la ligne sous la zone de saisie et tous les raccourcis clavier. Comment poser une question est sur [Poser une question à René](/fr/assistant/asking/). Un **fil** est une conversation avec René, conservée avec ses messages ; la fenêtre montre un fil à la fois.
 
-<!-- screen: app-chat-window.png -->
+<img src="/screens/fr/light/chat-window.png" alt="La fenêtre de discussion de René, avec une réponse qui cite des identifiants de retours et un thème." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/chat-window.png" alt="La fenêtre de discussion de René, avec une réponse qui cite des identifiants de retours et un thème." class="light:sl-hidden" loading="lazy" />
 
 ## Ouvrir René
 

@@ -7,7 +7,8 @@ sidebar:
 
 The Assistant workbench (`/console/questions`) asks a question set to René on one or two models side by side and scores every answer. A question set is a file of questions with what a right answer must state and cite (see [Question sets](/console/question-sets/)). A session is one run of a set on the workbench: it keeps every answer, the PO's notes and verdicts. René A and René B are the two chats of a session: each has its own model and tool set, and either may be left empty with "No model".
 
-<!-- screen: console-workbench.png -->
+<img src="/screens/console/light/assistant-workbench.png" alt="The Assistant workbench: the questions of a set, and René A and René B answering side by side." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/console/dark/assistant-workbench.png" alt="The Assistant workbench: the questions of a set, and René A and René B answering side by side." class="light:sl-hidden" loading="lazy" />
 
 The page title is "Assistant workbench", tagged "dev tool · benches René". Its text reads "Sets of questions to ask René, generated from the live data or imported from a set file, with what a right answer calls and states, asked on one or two models side by side, every answer scored by code and judged by you." The page has two tabs, "Workbench" and "Results". On the "Workbench" tab, the card of question sets (see [Question sets](/console/question-sets/)) sits on top and chooses the set in use.
 

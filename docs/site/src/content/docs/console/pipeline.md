@@ -7,7 +7,8 @@ sidebar:
 
 The "Pipeline" menu of the console holds one page per stage of René's pipeline: "Ingest", "Knowledge index", "Analysis" and "Prioritize". The four pages share one layout, described here. A stage is a step of the pipeline that the operator starts from a button; its actions are background runs, and a run is one recorded execution of a graph (a LangGraph program of René).
 
-<!-- screen: console-pipeline-analysis.png -->
+<img src="/screens/console/light/pipeline.png" alt="The Analysis stage page of the console: the runner, then the comparison with the previous run." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/console/dark/pipeline.png" alt="The Analysis stage page of the console: the runner, then the comparison with the previous run." class="light:sl-hidden" loading="lazy" />
 
 <figure class="diagram">
 

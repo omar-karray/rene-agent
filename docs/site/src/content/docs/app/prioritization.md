@@ -9,7 +9,8 @@ sidebar:
 
 A **request** (« demande ») is a feature or a bug that one or more needs ask for. The **plan** is the ordered list of features for the **horizon**, plus the bugs in their reserve. The **horizon** is the number of sprints the plan fills.
 
-<!-- screen: app-prioritization.png -->
+<img src="/screens/en/light/prioritization.png" alt="The Prioritization screen: the horizon card with the next-sprint line, then the plan and the bug lane." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/prioritization.png" alt="The Prioritization screen: the horizon card with the next-sprint line, then the plan and the bug lane." class="light:sl-hidden" loading="lazy" />
 
 ## What the plan is
 

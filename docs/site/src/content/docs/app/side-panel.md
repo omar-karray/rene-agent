@@ -7,7 +7,8 @@ sidebar:
 
 The side panel is the one panel that opens every object of René's chain (a feedback item, a theme, a request, a story, a request's evidence) at the right edge of the page, so that a list never sends the PO away. This page explains how to open it, what each object shows in it, how to walk back, and where its history of changes and its undo are. It is written for the PO. A **feedback item** is one message from a customer (e-mail, Intake ticket, Plane comment or in-app message); a **need** is one thing a feedback item asks for, read out of it by René; a **request** is a feature or a bug that one or more needs ask for; a **theme** is a group of related requests; a **story** is a user story drafted from a request. [René's method](/method/understanding-feedback/) defines the chain.
 
-<!-- screen: app-side-panel-request.png -->
+<img src="/screens/en/light/side-panel.png" alt="The side panel open on a feedback item: its full message, René's reading and where it led." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/side-panel.png" alt="The side panel open on a feedback item: its full message, René's reading and where it led." class="light:sl-hidden" loading="lazy" />
 
 ## Opening the side panel
 

@@ -9,7 +9,8 @@ sidebar:
 
 A **feedback** (« retour ») is one message from a customer. A **theme** (« thème ») is a group of related requests. A **request** (« demande ») is a feature or a bug that one or more needs ask for. [René's method](/method/understanding-feedback/) explains how themes are formed; the neighbouring pages cover [Requests](/app/requests/) and [Changing the analysis](/app/changing-the-analysis/).
 
-<!-- screen: app-analysis-themes.png -->
+<img src="/screens/en/light/analysis.png" alt="The Analyse screen: the Themes tab, a grid of theme cards with their trend and requests." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/analysis.png" alt="The Analyse screen: the Themes tab, a grid of theme cards with their trend and requests." class="light:sl-hidden" loading="lazy" />
 
 ## Themes
 

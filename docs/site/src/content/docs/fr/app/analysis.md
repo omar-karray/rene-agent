@@ -9,7 +9,8 @@ sidebar:
 
 Un **retour** est un message d'un client. Un **thème** est un groupe de demandes voisines. Une **demande** est une fonctionnalité ou un bug que réclament un ou plusieurs besoins. [La méthode de René](/fr/method/understanding-feedback/) explique comment les thèmes se forment ; les pages voisines couvrent [Demandes](/fr/app/requests/) et [Corriger l'analyse](/fr/app/changing-the-analysis/).
 
-<!-- screen: app-analysis-themes.png -->
+<img src="/screens/fr/light/analysis.png" alt="L'écran Analyse : l'onglet Thèmes, une grille de cartes de thème avec leur tendance et leurs demandes." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/analysis.png" alt="L'écran Analyse : l'onglet Thèmes, une grille de cartes de thème avec leur tendance et leurs demandes." class="light:sl-hidden" loading="lazy" />
 
 ## Les thèmes
 

@@ -7,7 +7,8 @@ sidebar:
 
 « Flux » montre ce que disent les clients, à mesure que ça arrive, à côté du travail déjà planifié dans Plane, et les liens entre les deux. La PO s'en sert pour lire les retours eux-mêmes, pour trouver les retours derrière un élément du backlog, et pour voir où un message a mené. Cette page liste les volets, les outils, les filtres, les états et les liens de l'écran. Un **retour** est un message d'un client : un e-mail, un ticket Intake, un commentaire sous un élément Plane ou un message in-app. Le **backlog** est l'ensemble des éléments de travail déjà dans Plane.
 
-<!-- screen: app-flux.png -->
+<img src="/screens/fr/light/flux.png" alt="L'écran Flux : les retours clients à gauche, le backlog Plane à droite." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/flux.png" alt="L'écran Flux : les retours clients à gauche, le backlog Plane à droite." class="light:sl-hidden" loading="lazy" />
 
 ## Le fil et le backlog
 

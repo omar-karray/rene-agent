@@ -7,7 +7,8 @@ sidebar:
 
 René's chat is one window that follows the PO across every screen of the app. This page covers the window itself: how it opens, its four sizes, how it is moved, the buttons of its header, the threads and the history, the notices of finished runs, the line under the composer and every keyboard shortcut. How to ask a question is on [Asking René](/assistant/asking/). A **thread** is one conversation with René, kept with its messages; the window shows one thread at a time.
 
-<!-- screen: app-chat-window.png -->
+<img src="/screens/en/light/chat-window.png" alt="René's chat window with an answer that cites feedback ids and a theme." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/en/dark/chat-window.png" alt="René's chat window with an answer that cites feedback ids and a theme." class="light:sl-hidden" loading="lazy" />
 
 ## Opening René
 

@@ -7,7 +7,8 @@ sidebar:
 
 L'atelier de l'assistant (`/console/questions`) pose un jeu de questions à René sur un ou deux modèles côte à côte et note chaque réponse. Un jeu de questions est un fichier de questions avec ce qu'une bonne réponse doit énoncer et citer (voir [Jeux de questions](/fr/console/question-sets/)). Une session est une exécution d'un jeu dans l'atelier : elle garde chaque réponse, les notes et les verdicts de la PO. René A et René B sont les deux chats d'une session : chacun a son modèle et son jeu d'outils, et l'un des deux peut rester vide avec "No model".
 
-<!-- screen: console-workbench.png -->
+<img src="/screens/console/light/assistant-workbench.png" alt="L'Assistant workbench : les questions d'un jeu, et René A et René B qui répondent côte à côte." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/console/dark/assistant-workbench.png" alt="L'Assistant workbench : les questions d'un jeu, et René A et René B qui répondent côte à côte." class="light:sl-hidden" loading="lazy" />
 
 Le titre de la page est "Assistant workbench", avec l'étiquette "dev tool · benches René". Son texte indique "Sets of questions to ask René, generated from the live data or imported from a set file, with what a right answer calls and states, asked on one or two models side by side, every answer scored by code and judged by you." La page a deux onglets, "Workbench" et "Results". Sur l'onglet "Workbench", la carte des jeux de questions (voir [Jeux de questions](/fr/console/question-sets/)) est placée en haut et choisit le jeu en cours.
 

@@ -7,6 +7,9 @@ sidebar:
 
 La page Runs (`/console/runs`) liste toutes les exécutions de tous les graphes, de toutes les origines, et dessine chaque graphe tel que le framework d'agent le décrit. Une **exécution** (« run ») est une exécution enregistrée d'un graphe (une ingestion, une analyse, une priorisation, un tour de chat). Un **graphe** est la suite fixe de **nœuds** (étapes) que traverse une exécution. Un **appel au modèle** est une requête faite au modèle par un nœud. La page est en lecture seule : les actions qui lancent des exécutions se trouvent sur les pages d'étape sous Pipeline.
 
+<img src="/screens/console/light/runs.png" alt="La page Runs de la console : l'historique des exécutions, avec la trace des nœuds d'une exécution dépliée." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/console/dark/runs.png" alt="La page Runs de la console : l'historique des exécutions, avec la trace des nœuds d'une exécution dépliée." class="light:sl-hidden" loading="lazy" />
+
 La page a un titre et une phrase d'introduction ("Every run of every graph, from every source: the one going on followed live, then what each did node by node, and the graphs as LangGraph describes them. The actions are on the Pipeline pages."), un bloc "Live run", puis deux onglets : "Runs" et "Graphs". L'onglet ouvert est dans l'adresse (`?tab=graphs`), donc une vue peut être partagée par lien. La page rafraîchit la liste des exécutions toutes les 10 secondes ; l'heure du dernier rafraîchissement s'affiche à droite des onglets.
 
 Deux anciennes adresses redirigent : `/console/graphs` ouvre l'onglet "Graphs", et `/console/runs?tab=data` ouvre l'onglet Data de la page Analysis.

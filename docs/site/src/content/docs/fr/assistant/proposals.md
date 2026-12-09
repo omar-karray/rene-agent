@@ -7,6 +7,9 @@ sidebar:
 
 Quand René pense qu'une modification aiderait (un titre plus clair, deux demandes fusionnées, une demande déplacée vers un autre thème, une priorité relevée), il ne la fait pas : il la propose sur une carte dans le fil, et la PO décide. Cette page s'adresse à la PO. Elle montre ce qu'est une **proposition**, ce que contient sa carte, les deux façons de répondre (les boutons, ou un « oui » ou un « non » tapé), les propositions que René peut faire et ce qui se passe après la décision.
 
+<img src="/screens/fr/light/proposal-card.png" alt="Une carte de proposition de rattachement dans la discussion, appliquée, avec son bouton d'annulation." class="dark:sl-hidden" loading="lazy" />
+<img src="/screens/fr/dark/proposal-card.png" alt="Une carte de proposition de rattachement dans la discussion, appliquée, avec son bouton d'annulation." class="light:sl-hidden" loading="lazy" />
+
 ## Ce qu'est une proposition
 
 Une proposition est une modification de l'analyse ou du plan que René suggère dans la discussion. Elle est enregistrée « en attente » et rien ne change tant que la PO n'a pas décidé. La carte le dit : « Rien ne change sans votre décision. »
