@@ -1744,7 +1744,6 @@ export const en = {
       steps: {
         prepare: "The generator agent writes a customer feedback",
         deliver: (by: string) => `The feedback arrives ${by}`,
-        read: `${BRAND.name} reads it`,
       },
       stepStates: { done: "done", current: "in progress", waiting: "to come", failed: "failed" },
       errors: {

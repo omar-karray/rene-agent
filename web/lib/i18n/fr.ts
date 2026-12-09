@@ -1990,7 +1990,6 @@ export const fr = {
       steps: {
         prepare: "L'agent générateur écrit un retour client",
         deliver: (by: string) => `Le retour arrive ${by}`,
-        read: `${BRAND.name} le lit`,
       },
       stepStates: { done: "fait", current: "en cours", waiting: "à venir", failed: "échec" },
       errors: {

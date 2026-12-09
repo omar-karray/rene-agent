@@ -91,21 +91,24 @@ export function canSend(text: string): boolean {
 }
 
 export type StageState = "done" | "current" | "waiting" | "failed";
-export type Stage = { id: "prepare" | "deliver" | "read"; state: StageState };
+export type Stage = { id: "prepare" | "deliver"; state: StageState };
 
-/** The three lines the right pane lists: René prepares it, it arrives by its channel, René reads it. */
+/**
+ * The two lines the modal lists: the generator agent writes it, it arrives by its channel (the delivery and ingest's
+ * collection of it, one line: then the modal closes into René's chat).
+ */
 export function stages(view: SampleView): Stage[] {
   const at: Record<SampleStep, number> = {
     idle: 0,
     generating: 0,
     review: 1,
     delivering: 1,
-    ingesting: 2,
-    done: 3,
-    error: view.error === "ingest" ? 2 : view.error === "delivery" ? 1 : 0,
+    ingesting: 1,
+    done: 2,
+    error: view.error === "ingest" || view.error === "delivery" ? 1 : 0,
   };
   const current = at[view.step];
-  const ids: Stage["id"][] = ["prepare", "deliver", "read"];
+  const ids: Stage["id"][] = ["prepare", "deliver"];
   return ids.map((id, i) => ({
     id,
     state: i < current ? "done" : i > current ? "waiting" : view.step === "error" ? "failed" : "current",

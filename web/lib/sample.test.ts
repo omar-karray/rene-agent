@@ -56,16 +56,16 @@ test("the text is sent when it is not blank and within the bound", () => {
   assert.equal(canSend("x".repeat(MAX_TEXT + 1)), false);
 });
 
-test("the pane's three lines follow the step, a failure on its own line", () => {
+test("the modal's two lines follow the step: written, then on its way until René's chat takes it", () => {
   const states = (v: SampleView) => stages(v).map((s) => s.state);
-  assert.deepEqual(states(view({ step: "delivering" })), ["done", "current", "waiting"]);
-  assert.deepEqual(states(view({ step: "ingesting" })), ["done", "done", "current"]);
-  assert.deepEqual(states(view({ step: "done" })), ["done", "done", "done"]);
-  assert.deepEqual(states(view({ step: "error", error: "delivery" })), ["done", "failed", "waiting"]);
-  assert.deepEqual(states(view({ step: "error", error: "ingest" })), ["done", "done", "failed"]);
+  assert.deepEqual(states(view({ step: "delivering" })), ["done", "current"]);
+  assert.deepEqual(states(view({ step: "ingesting" })), ["done", "current"]);
+  assert.deepEqual(states(view({ step: "done" })), ["done", "done"]);
+  assert.deepEqual(states(view({ step: "error", error: "delivery" })), ["done", "failed"]);
+  assert.deepEqual(states(view({ step: "error", error: "ingest" })), ["done", "failed"]);
   assert.deepEqual(
     stages(view({ step: "ingesting" })).map((s) => s.id),
-    ["prepare", "deliver", "read"],
+    ["prepare", "deliver"],
   );
 });
 

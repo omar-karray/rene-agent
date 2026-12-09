@@ -101,7 +101,7 @@ const ICONS: Record<StageState, typeof Check> = { done: Check, current: Loader2,
 function Progress({ view }: { view: SampleView }) {
   const s = useT().flux.sample;
   const channel = view.item?.channel;
-  const label = (stage: "prepare" | "deliver" | "read") =>
+  const label = (stage: "prepare" | "deliver") =>
     stage === "deliver" ? s.steps.deliver(channel ? s.by[channel] : "") : s.steps[stage];
   return (
     <ol className="flex flex-col gap-2.5 py-2" aria-live="polite">
