@@ -16,6 +16,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from app.assistant.graph.binding import SKILL_SETS, active_skill
 from app.assistant.graph.state import AssistantState
+from app.assistant.intent import PROMPT as INTENT
 from app.assistant.memory.budget import ContextBudget, estimate_tokens, measure
 from app.assistant.memory.focus import EMPTY
 from app.assistant.memory.history import current, earlier, message_tokens
@@ -149,10 +150,13 @@ def answer_view(
 def prompts_sent(state: AssistantState) -> dict[str, str]:
     """The prompt files this turn's model calls sent, each with its version (`stats.prompts`, beside
     `stats.toolset`, ADR-075): a bench answer is « before » or « after » a prompt change by what its run
-    says, not by a set's title. Read off the calls the turn made (its budget log) and the reminder's flag; a
-    question code asked (`clarify`) sent none."""
+    says, not by a set's title. Read off the calls the turn made (its budget log), the reminder's flag and
+    the intent's read (the model read it: `read_intent`, TC.36); a question code asked (`clarify`) sent
+    none."""
     calls = {report["call"] for report in state.get("budget_log", [])}
+    read = (state.get("intent") or {}).get("source") == "model"
     sent = [
+        *([INTENT] if read else []),
         *([SYSTEM] if "agent" in calls else []),
         *([NUDGE] if state.get("nudged") else []),
         *([ANSWER] if "answer" in calls else []),

@@ -161,7 +161,8 @@ def test_a_search_then_a_streamed_answer_with_its_events_in_order() -> None:
         2,
         False,
     )
-    assert [s["node"] for s in stats["steps"]] == ["prepare", "agent", "tools", "answer"]
+    # `read_intent` passes the turn on to the agent loop when the router is off (TC.36: the graph's default)
+    assert [s["node"] for s in stats["steps"]] == ["prepare", "read_intent", "agent", "tools", "answer"]
 
 
 def test_tokens_only_ever_extend_the_text_already_sent() -> None:

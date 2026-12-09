@@ -12,6 +12,9 @@ records, nothing is stored anew (no column, no migration):
   unknown tool or invalid arguments) with the message the model got. The run does not record where a
   refused call fell among those that ran, so they come after, in their own order; a run before ADR-100 only
   counts them (`invalid_calls`, said as `unlisted_refused`);
+- **the intent read first** (TC.36, ADR-106): its kind, whether code or the model read it, the confidence, the
+  path taken (code's own call or the agent loop) and why a code path fell back; none on a run before it, or a
+  turn not read (the router off, a skill);
 - **the steered round** (ADR-099 amended: a what-if offered `simulate_ranking` alone in its first round);
 - **each answer attempt code's check refused** (`refused`, ADR-099), its reasons grouped by code into a few
   named checks (`refusal_checks`); the links code dropped (ADR-091) or reworded (ADR-079); the fallback.
@@ -83,6 +86,36 @@ class RunFacts(BaseModel):
     rounds: Annotated[int | None, BeforeValidator(_count)] = None
     tool_turns: Annotated[int | None, BeforeValidator(_count)] = None
     fallback: Annotated[bool | None, BeforeValidator(_flag)] = None
+    intent: Annotated[dict[str, Any] | None, BeforeValidator(_mapping)] = None  # `read_intent`'s (TC.36)
+
+
+# ── The intent read first (TC.36) ───────────────────────────────────────────────────────────────────
+
+
+class TraceIntent(BaseModel):
+    """The PO's intent as `read_intent` read it, as the trace shows it: each field read leniently."""
+
+    kind: Annotated[str | None, BeforeValidator(_name)] = None  # what_if, docs, change, question
+    source: Annotated[str | None, BeforeValidator(_name)] = None  # code or model
+    confidence: Annotated[str | None, BeforeValidator(_name)] = None  # the model's: high, medium, low
+    route: Annotated[str | None, BeforeValidator(_name)] = None  # simulation, docs (code's call) or agent
+    fallback: Annotated[str | None, BeforeValidator(_name)] = None  # why a code path went to the agent loop
+    seconds: float | None = None  # the model's read
+
+    @classmethod
+    def of(cls, raw: Mapping[str, Any] | None) -> "TraceIntent | None":
+        """The run's record, or None when the turn has none (an older run, the router off, a skill)."""
+        if raw is None:
+            return None
+        seconds = raw.get("seconds")
+        return cls.model_validate(
+            {
+                **raw,
+                "seconds": seconds
+                if isinstance(seconds, int | float) and not isinstance(seconds, bool)
+                else None,
+            }
+        )
 
 
 # ── A refusal, grouped into its check ───────────────────────────────────────────────────────────────
@@ -150,6 +183,7 @@ class RefusedAttempt(BaseModel):
 class Trace(BaseModel):
     calls: list[TraceCall]  # those that ran, in order, then those code refused
     unlisted_refused: int  # refused calls the run counts but does not name (a run before ADR-100)
+    intent: TraceIntent | None  # the intent read first (TC.36); None: not read, or a run before it
     steered: str | None  # the tool offered alone in the first round
     rounds: int | None  # tool rounds that ran (None: the run does not say)
     attempts_recorded: bool  # the run records refused attempts (ADR-099); False: an older run, unknown
@@ -221,6 +255,7 @@ def trace_of(tools: Sequence[Mapping[str, Any]], facts: RunFacts, question: str,
     return Trace(
         calls=[*map(_call_ran, tools), *map(_call_refused, facts.refused_calls)],
         unlisted_refused=max(0, (facts.invalid_calls or 0) - len(facts.refused_calls)),
+        intent=TraceIntent.of(facts.intent),
         steered=facts.steered,
         rounds=facts.rounds,
         attempts_recorded=facts.refused is not None,

@@ -41,6 +41,7 @@ from app.analysis.requests import write as analysis_write
 from app.analysis.requests.model import RequestPlan
 from app.analysis.themes import name as analysis_name
 from app.analysis.themes.model import ThemeName
+from app.assistant import intent as assistant_intent
 from app.assistant import views as assistant_views
 from app.assistant.answers.answer import Answer as AssistantAnswer
 from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
@@ -187,6 +188,14 @@ USAGES: tuple[Usage, ...] = (
         story_estimate.PROMPT,
         story_estimate.EstimateAnswer,
         "Fibonacci points, by comparison with the canon's reference stories.",
+    ),
+    _node(
+        ASSISTANT_GRAPH,
+        "read_intent",
+        assistant_intent.PROMPT,
+        assistant_intent.IntentAnswer,
+        "The PO's intent (what-if, René's docs, a change, a question), its confidence and a what-if's "
+        "simulation arguments, when code's own rules do not read it (TC.36); code takes the path.",
     ),
     _node(
         ASSISTANT_GRAPH,
@@ -386,6 +395,12 @@ USER_SLOTS: Mapping[str, SlotSource] = {
     "autres_stories": SlotSource("the titles of the request's other stories: model text", True),
     "donnees": SlotSource("the tools' results, customer quotes included", True, "donnees_outil"),
     "question": SlotSource("the PO's own message", False),
+    # René's intent read (TC.36): only her words and code's lines, never a tool's data (rule 11)
+    "precedent": SlotSource("the PO's own message before this one in the thread, or « (aucun) »", False),
+    "designes": SlotSource(
+        "the objects code resolved from the PO's words and the conversation's subject: typed keys only",
+        False,
+    ),
     # René's volatile blocks, at the end of the PO's message (ADR-061: the prompt cache)
     "contexte": SlotSource(
         "the PO's page, their selection checked against the database, the stories' status: written by code",

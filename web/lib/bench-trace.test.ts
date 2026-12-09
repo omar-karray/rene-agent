@@ -9,6 +9,7 @@ import {
   attemptsLine,
   codeGateRows,
   codeStepped,
+  intentText,
   outcomeText,
   refusalRows,
   share,
@@ -98,6 +99,14 @@ test("the folded line counts the calls, what code refused, and how the answer pa
   assert.equal(traceSummary(trace()), "no tool · passed code's check on the first attempt");
   assert.ok(codeStepped(t));
   assert.ok(!codeStepped(trace({ calls: [call("get_object", "ran")] })));
+});
+
+test("the intent read first leads the folded line and says who read it and where the turn went", () => {
+  const intent = { kind: "what_if", source: "code", confidence: null, route: "simulation", fallback: null, seconds: null };
+  assert.equal(intentText(intent), "what_if by code → simulation");
+  assert.equal(traceSummary(trace({ intent })), "read as what_if · no tool · passed code's check on the first attempt");
+  const low = { ...intent, kind: "change", source: "model", confidence: "low", route: "agent", fallback: "low confidence" };
+  assert.equal(intentText(low), "change by model (low) → agent: low confidence");
 });
 
 test("a share says its percent over what it counts; nothing to count over is a dash", () => {

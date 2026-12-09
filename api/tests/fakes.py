@@ -12,7 +12,8 @@ from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackMana
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
-from pydantic import Field
+from langchain_core.runnables import Runnable, RunnableLambda
+from pydantic import Field, ValidationError
 
 from app.assistant.refs import ObjectRef
 from app.assistant.threads import (
@@ -200,6 +201,21 @@ class ScriptedToolModel(GenericFakeChatModel):
         self.tools.append([dict(t) for t in tools])
         self.tool_kwargs.append(kwargs)
         return self
+
+    def with_structured_output(self, schema: Any, **kwargs: Any) -> Runnable[Any, Any]:  # type: ignore[override]
+        """A structured call (René's intent read, TC.36): the next item of `script`, its content parsed by
+        `schema` as the provider's json_schema answer is; an invalid one is a parsing error, which the router
+        feeds back for its one retry."""
+
+        async def call(messages: Sequence[BaseMessage]) -> dict[str, Any]:
+            message = self._next(list(messages))
+            try:
+                parsed = schema.model_validate_json(str(message.content))
+            except ValidationError as e:
+                return {"parsed": None, "parsing_error": str(e), "raw": message}
+            return {"parsed": parsed, "parsing_error": None, "raw": message}
+
+        return RunnableLambda(call)
 
     def _next(self, messages: list[BaseMessage]) -> AIMessage:
         self.seen.append(list(messages))

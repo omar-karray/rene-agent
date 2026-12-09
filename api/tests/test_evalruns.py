@@ -885,10 +885,11 @@ def test_the_kinds_the_runners_record_are_the_catalogue_s() -> None:
         "evals/match.py": {"match.{args.variant}"},
         "evals/prioritization/run.py": {"prioritization.{args.kind}"},
         "evals/stories/run.py": {"stories.{args.kind}"},
+        "evals/intent/run.py": {"assistant.intent"},
     }
     for script, kinds in named.items():
         text = (REPO / script).read_text(encoding="utf-8")
         assert "recorded(" in text, script
         for kind in kinds:
             assert kind in text, (script, kind)
-    assert {k.split(".")[0] for k in BY_ID} == {"analysis", "match", "prioritization", "stories"}
+    assert {k.split(".")[0] for k in BY_ID} == {"analysis", "match", "prioritization", "stories", "assistant"}

@@ -99,7 +99,13 @@ def test_graphs_are_described_by_langgraph_itself() -> None:
     batch = {(e["source"], e["target"], e["conditional"]) for e in views["draft_stories"]["edges"]}
     assert {("draft_each", "draft_each", True), ("select_requests", "report", True)} <= batch
     chat = {(e["source"], e["target"], e["conditional"]) for e in views["assistant"]["edges"]}
-    assert {("agent", "tools", True), ("agent", "agent", True), ("tools", "agent", False)} <= chat
+    # TC.36: the intent read first; a call code made goes on to the answer, any other back to the agent
+    assert {("agent", "tools", True), ("agent", "agent", True), ("tools", "agent", True)} <= chat
+    assert {
+        ("prepare", "read_intent", True),
+        ("read_intent", "tools", True),
+        ("tools", "answer", True),
+    } <= chat
     edges = {(e["source"], e["target"], e["conditional"]) for e in views["prioritize"]["edges"]}
     # v2 (TV.1): one line, a lost provider leaves the later model steps nothing to ask, the plan still saved
     assert ("explain_ranks", "save_judgments", False) in edges and not any(c for _, _, c in edges)

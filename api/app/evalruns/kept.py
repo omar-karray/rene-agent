@@ -3,10 +3,10 @@ by the runner when it records its run (`record.py`) and by `make eval-import` on
 table (`importer.py`). So a run recorded live and the same run imported read the same.
 
 The JSON is each runner's own (`evals/run.py`, `evals/match.py`, `evals/analysis/themes.py`,
-`evals/prioritization/run.py`, `evals/stories/run.py`), unchanged by TC.32 but for a few additions read when
-present (`usage`, a reading row's `kind_ok`). Nothing is recomputed: the summary is the runner's, the per-case
-results its rows; usage is summed from what the runner counted. A shape a reader does not know raises
-`Unreadable`, never a guess.
+`evals/prioritization/run.py`, `evals/stories/run.py`; `evals/intent/run.py` since TC.36), unchanged by TC.32
+but for a few additions read when present (`usage`, a reading row's `kind_ok`). Nothing is recomputed: the
+summary is the runner's, the per-case results its rows; usage is summed from what the runner counted. A shape
+a reader does not know raises `Unreadable`, never a guess.
 """
 
 from collections.abc import Callable, Mapping
@@ -271,6 +271,7 @@ def _stories_usage(body: Body) -> dict[str, Any]:
 
 prioritization = _step_run("prioritization", _prioritization_usage)
 stories = _step_run("stories", _stories_usage)
+assistant = _step_run("assistant", _prioritization_usage)  # `evals/intent/run.py`: its cost in the summary
 
 # Each kind's reader, by the kind its runner records.
 READERS: Mapping[str, Callable[[Body], Kept]] = {
@@ -282,6 +283,7 @@ READERS: Mapping[str, Callable[[Body], Kept]] = {
     **{f"match.{v}": matching for v in ("shortlist", "v1", "v2")},
     **{f"prioritization.{k}": prioritization for k in ("assess", "moscow", "explain")},
     **{f"stories.{k}": stories for k in ("draft", "critic", "estimate")},
+    "assistant.intent": assistant,
 }
 
 

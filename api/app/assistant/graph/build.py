@@ -2,14 +2,16 @@
 
   START ─ prepare ─┬─ guide ─ END            (a step of the guided analysis: code runs it, TC.37)
                    ├─ clarify ─ END          (a bare number naming several objects: code asks, ADR-060)
-                   └─ agent ─┬─ tools ─ agent      (one tool per round, at most MAX_ROUNDS rounds)
-                             ├─ agent              (an invalid call: one retry, the error as its answer)
-                             └─ answer ─ END       (no tool call, or the cap reached)
+                   └─ read_intent ─┬─ tools ─ answer ─ END   (a what-if, René's docs: code's call, TC.36)
+                                   └─ agent ─┬─ tools ─ agent      (one tool per round, at most MAX_ROUNDS)
+                                             ├─ agent              (an invalid call: one retry, the error)
+                                             └─ answer ─ END       (no tool call, or the cap reached)
 
-Each node lives in its own module of this package: `prepare.py`, `guide.py`, `clarify.py`, `agent.py`,
-`tool_call.py` (the `tools` node) and `answer.py`. `prepare` routes to `guide` when the message is a step of
-the guided analysis, to `clarify` when it has a question to ask, else to `agent`; `agent` sets `next` to
-`tools`, `agent` or `answer`; `tools` always returns to `agent`.
+Each node lives in its own module of this package: `prepare.py`, `guide.py`, `clarify.py`, `read_intent.py`,
+`agent.py`, `tool_call.py` (the `tools` node) and `answer.py`. `prepare` routes to `guide` when the message is
+a step of the guided analysis, to `clarify` when it has a question to ask, else to `read_intent`, which reads
+the PO's intent (ADR-106) and sets `next` to `tools` (code's own call) or `agent`; `agent` sets `next` to
+`tools`, `agent` or `answer`; `tools` returns to `agent`, or to `answer` after code's call ran.
 
 A custom loop rather than LangGraph's prebuilt agent: every model call goes through `LLMRouter` (the
 concurrency gate, redaction, hard rule 3), the answer is a separate structured call checked by code (rule 2),
@@ -31,16 +33,22 @@ from app.assistant.graph.answer import answer
 from app.assistant.graph.clarify import clarify
 from app.assistant.graph.guide import guide
 from app.assistant.graph.prepare import prepare
+from app.assistant.graph.read_intent import read_intent
 from app.assistant.graph.state import AssistantContext, AssistantState
 from app.assistant.graph.tool_call import tool_call
 
 
 def after_prepare(state: AssistantState) -> str:
     """`guide` for a step of the guided analysis, `clarify` when `prepare` has a question to ask, else
-    `agent`."""
+    `read_intent`."""
     if state.get("guided"):
         return "guide"
-    return "clarify" if state.get("clarify") else "agent"
+    return "clarify" if state.get("clarify") else "read_intent"
+
+
+def after_intent(state: AssistantState) -> str:
+    """Where `read_intent` routed the turn: `tools` for code's own call, else the agent loop."""
+    return "tools" if state.get("next") == "tools" else "agent"
 
 
 def after_agent(state: AssistantState) -> str:
@@ -48,21 +56,28 @@ def after_agent(state: AssistantState) -> str:
     return state.get("next", "answer")
 
 
+def after_tools(state: AssistantState) -> str:
+    """`answer` once code's own call ran (TC.36), else back to the agent loop."""
+    return "answer" if state.get("next") == "answer" else "agent"
+
+
 def build_graph() -> StateGraph[AssistantState, AssistantContext, AssistantState, AssistantState]:
-    """The uncompiled graph: its six nodes and their edges."""
+    """The uncompiled graph: its seven nodes and their edges."""
     graph = StateGraph(AssistantState, context_schema=AssistantContext)
     graph.add_node("prepare", prepare)
     graph.add_node("guide", guide)
     graph.add_node("clarify", clarify)
+    graph.add_node("read_intent", read_intent)
     graph.add_node("agent", agent)
     graph.add_node("tools", tool_call)
     graph.add_node("answer", answer)
     graph.add_edge(START, "prepare")
-    graph.add_conditional_edges("prepare", after_prepare, ["guide", "clarify", "agent"])
+    graph.add_conditional_edges("prepare", after_prepare, ["guide", "clarify", "read_intent"])
     graph.add_edge("guide", END)
     graph.add_edge("clarify", END)
+    graph.add_conditional_edges("read_intent", after_intent, ["tools", "agent"])
     graph.add_conditional_edges("agent", after_agent, ["tools", "agent", "answer"])
-    graph.add_edge("tools", "agent")
+    graph.add_conditional_edges("tools", after_tools, ["agent", "answer"])
     graph.add_edge("answer", END)
     return graph
 

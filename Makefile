@@ -18,7 +18,7 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
         test lint lint-api lint-web docs docs-build docs-lint docs-deploy method-docs \
         cadenza cadenza-build cadenza-deploy \
         seed ingest analysis analysis-read analysis-ground reanalyze studio e2e eval eval-prioritization eval-stories eval-grounding eval-match eval-import eval-baseline \
-        eval-assistant bench-resolve eval-analysis sweep-themes \
+        eval-assistant eval-intent bench-resolve eval-analysis sweep-themes \
         demo-bake demo-reset \
         clean nuke
 
@@ -154,7 +154,7 @@ lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (doc
 lint-api: ## ruff check + format check (api, scripts, infra, evals), mypy (app + the eval runners)
 	cd api && uv run ruff check . ../scripts ../infra ../evals && uv run ruff format --check . ../scripts ../infra ../evals
 	cd api && uv run mypy && uv run mypy ../evals/run.py && uv run mypy ../evals/stories/run.py \
-	  && uv run mypy ../evals/prioritization/run.py \
+	  && uv run mypy ../evals/prioritization/run.py && uv run mypy ../evals/intent/run.py \
 	  && uv run mypy ../evals/match.py && uv run mypy ../evals/baseline/run.py && uv run mypy ../evals/knowledge/run.py \
 	  && uv run mypy ../evals/embeddings/parity.py && uv run mypy ../evals/analysis/themes.py
 
@@ -292,6 +292,13 @@ eval-prioritization: ## Prioritization v2's model steps: make eval-prioritizatio
 eval-stories: ## Stories' model steps: make eval-stories PROVIDER=local|mistral KIND=draft|critic|estimate [REPEAT=3 (estimate)] [LIMIT=n]
 	@test -n "$(PROVIDER)" -a -n "$(KIND)" || { echo "usage: make eval-stories PROVIDER=local|mistral KIND=draft|critic|estimate [REPEAT=n] [LIMIT=n]"; exit 2; }
 	$(call eval_kept,stories.$(KIND),evals/stories/runs,--provider $(PROVIDER) $(if $(REPEAT),--repeat $(REPEAT)) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
+
+# TC.36 (ADR-106): René's intent read (`read_intent`) on labelled French messages (evals/intent/cases.yaml), through
+# the production read (code's rules, else one structured call), scored by code: intent per kind, a what-if's
+# slots, the route, the fallback rate, the seconds per read. REPEAT=3 for the stability; LIMIT=n the first n.
+eval-intent: ## René's intent read (router): make eval-intent PROVIDER=local|mistral [REPEAT=3] [LIMIT=n]
+	@test -n "$(PROVIDER)" || { echo "usage: make eval-intent PROVIDER=local|mistral [REPEAT=n] [LIMIT=n]"; exit 2; }
+	$(call eval_kept,assistant.intent,evals/runs,--provider $(PROVIDER) $(if $(REPEAT),--repeat $(REPEAT)) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
 
 eval-grounding: ## Grounding retrieval on gold pairs (embeddings only, no LLM call): recall@k, MRR, the floor
 	$(call eval_kept,analysis.grounding,evals/runs,,)

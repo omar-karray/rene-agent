@@ -445,6 +445,31 @@ KINDS: tuple[Kind, ...] = (
         repeat=True,
         cases_file="evals/stories/invest_cases.yaml",
     ),
+    Kind(
+        id="assistant.intent",
+        group="Assistant",
+        title="Intent read (router)",
+        measures="René's `read_intent` (TC.36, ADR-106) on labelled French PO messages: code's rules first, "
+        "else the model's read. The intent right per kind (what-if, René's docs, change, question), a "
+        "what-if's `simulate_ranking` arguments exactly, the route code takes, the share of reads that fall "
+        "back to the agent loop, the seconds per model read.",
+        cost="at most 1 model call per case per round (code reads some with none; a retry is a second call)",
+        script="evals/intent/run.py",
+        args=(),
+        exports=RUNS,
+        make="make eval-intent PROVIDER={provider} REPEAT={repeat} LIMIT={limit}",
+        headlines=(
+            Headline("accuracy", "intent right"),
+            Headline("slots_exact", "what-if slots exact"),
+            Headline("fallback_rate", "fell back to the agent", better="lower"),
+            Headline("latency.mean_s", "seconds per model read", "number", "lower"),
+            _STABILITY,
+        ),
+        case_ok=_flag("passed"),
+        repeat=True,
+        limit=True,
+        cases_file="evals/intent/cases.yaml",
+    ),
 )
 BY_ID: Mapping[str, Kind] = {k.id: k for k in KINDS}
 

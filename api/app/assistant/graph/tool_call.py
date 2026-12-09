@@ -1,9 +1,13 @@
-"""The `tools` node: runs the model's validated call and keeps what it showed.
+"""The `tools` node: runs the model's validated call, or code's own (TC.36), and keeps what it showed.
 
 The result reaches the model inside `<donnees_outil>` (rule 11); its ids join `seen`, keyed by type; a chip
 goes to the PO. A `ToolError` becomes the tool's answer. The same read twice in a turn returns a short note
 instead of a second copy (ADR-072). Two guards follow customer words (rule 11): the focus moves only on what a
 call chose before any customer text was read, and a write may name only what was shown before it.
+
+A call `read_intent` chose (`by_code`: a what-if's simulation, René's docs search) is code's, as a prefetch
+is: its chip is marked `auto`, it takes none of the model's rounds, and the turn goes on to `answer`; when it
+fails, back to the agent loop, the read's record saying why (ADR-106).
 """
 
 import time
@@ -38,7 +42,9 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     tool = bound_tools(ctx.toolset, ctx.writes, skill)[call["name"]]
     args = tool.spec.args.model_validate(call["args"])
     shown_args = args.model_dump(mode="json", exclude_none=True)
-    await ctx.emit({"type": "tool_call", "id": call["id"], "name": tool.name, "args": shown_args})
+    by_code = bool(call.get("by_code"))  # `read_intent` chose it, not the model (TC.36)
+    auto = {"auto": True} if by_code else {}
+    await ctx.emit({"type": "tool_call", "id": call["id"], "name": tool.name, "args": shown_args, **auto})
     await ctx.emit({"type": "status", "phase": "tool", "tool": tool.name})
 
     async def on_step(step: str) -> None:
@@ -82,14 +88,15 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     if error is None and repeated is None:
         named = [ref_of(r) for r in state.get("named", [])]
         focus = moved(focus, tool, args, result, trusted=trusted, named=named)
-    chip = tool_chip(call["id"], tool.name, result, ms, error)
+    chip = {**tool_chip(call["id"], tool.name, result, ms, error), **auto}
     await ctx.emit({"type": "tool_result", **chip})
     answer = result_message(call["id"], tool.name, result)
     return {
+        **(_after_code(state, tool.name, error) if by_code else {"next": "agent"}),
         "messages": [answer],
         "entries": [{"kind": "tool", "turn": state["turn"], "args": shown_args, **chip}],
         "seen": cast(dict[str, list[int]], result.refs),
-        "rounds": state.get("rounds", 0) + 1,
+        "rounds": state.get("rounds", 0) + (0 if by_code else 1),  # code's call takes none of the model's
         "drafted": state.get("drafted", False) or result.story_id is not None,
         "proposed": state.get("proposed", False) or result.proposal_id is not None,
         "offered_draft": offered if offered is not None else state.get("offered_draft"),
@@ -98,6 +105,16 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
         "pending": None,
         "focus": focus.to_state(),
     }
+
+
+def _after_code(state: AssistantState, name: str, error: str | None) -> AssistantState:
+    """Where the turn goes after code's own call: the answer, written from its result; when the tool refused
+    (a request not in the plan, a bug, a change that changes nothing), the agent loop, the read's record
+    saying why."""
+    if error is None:
+        return {"next": "answer"}
+    intent = {**(state.get("intent") or {}), "route": "agent", "fallback": f"{name} refused: {error}"[:300]}
+    return {"next": "agent", "intent": intent}
 
 
 ALREADY_READ = (

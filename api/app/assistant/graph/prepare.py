@@ -16,6 +16,9 @@
   (`hints`, ADR-099); asks back, by code, when « l'autre » names no single object;
 - decides what a write may name this turn (`writable`), and what the answer may cite (`seen`);
 - tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064).
+
+What the PO wants is read next, by `read_intent` (TC.36), from what this node settled: her message, her
+screen and the objects she named or pointed at (`named`).
 """
 
 from collections.abc import Collection, Mapping, Sequence
@@ -393,6 +396,7 @@ def _turn_start(
         "customer_read": False,
         "nudged": False,
         "steered": None,
+        "intent": None,  # read by `read_intent` (TC.36), when the turn reaches it
         "refused_calls": [],
         "prefetched": False,
         "spent": [],
