@@ -81,8 +81,8 @@ http://plane.localhost, Mailpit at http://mail.localhost. `make help` lists ever
 - `make test`: about 5,000 offline tests (domain rules, graphs on fake models, API, connectors on recorded fixtures).
 - `make eval PROVIDER=local|mistral`: each model step measured on a gold set; René's chat benched question by question in the console.
 - `make lint`: ruff, mypy, eslint, tsc, and a docs lint that blocks secrets, private addresses and real e-mails from the public sites.
-- Releases ship from a machine (`make release`): images built for ARM, a database dump, migrations, a health check and an
-  automatic rollback. The CI and CD workflows are written (`.github/workflows/`) but switched off on GitHub for the beta.
+- CircleCI runs lint, tests and both doc sites on every push, then deploys `main` once they pass: images built on ARM,
+  a database dump, migrations, a health check and an automatic rollback. `make release` does the same from a Mac.
 
 ## Repository
 

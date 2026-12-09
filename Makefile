@@ -144,7 +144,7 @@ pii-check: ## From inside copilot-api: every Mistral call of the call log scanne
 test: ## Unit + graph tests, offline
 	cd api && uv run pytest
 
-# CI (.github/workflows/ci.yml) calls these same targets, one job per part, so local and CI cannot diverge.
+# CI (.circleci/config.yml) calls these same targets, one job per part, so local and CI cannot diverge.
 lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (docs site + Cadenza wiki)
 	@$(MAKE) --no-print-directory lint-api
 	@$(MAKE) --no-print-directory lint-web
@@ -177,8 +177,8 @@ docs-build: ## Build the static site into docs/site/dist, then run the docs lint
 # as the deploy, so the lint always runs on a fresh dist and a failure stops `make lint` like it stops a deploy.
 docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, private IPs/hosts, real e-mails, the brief
 
-# A release from this machine (infra/prod/release.sh, docs/DEPLOY.md): the same steps as CD, for when CI is down or
-# too slow. HOST is your SSH alias for `deployer` on the server; RENE_REGISTRY e.g. ghcr.io/<github-owner>.
+# A release from this machine (infra/prod/release.sh, docs/DEPLOY.md): the script CircleCI's deploy job runs, for
+# when CI is down or too slow. HOST is your SSH alias for `deployer` on the server; RENE_REGISTRY e.g. ghcr.io/<github-owner>.
 release: ## Build René's images here (linux/arm64), push them, deploy HEAD: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]
 	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]"; exit 2; }
 	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
