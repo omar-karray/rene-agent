@@ -7,8 +7,10 @@ import { Pane } from "@/components/workspace/pane";
 import { AiBlock } from "@/app/(produit)/_components/ai";
 import { ChatThread } from "@/app/(produit)/_components/chat/chat-thread";
 import { useAssistant, type Assistant } from "@/lib/assistant";
+import type { ChatsActivity } from "@/lib/bench-activity";
 import { segments } from "@/lib/chat-view";
 import { cn } from "@/lib/utils";
+import { ActivityDot } from "./bench-activity";
 import type { BenchAnswer, Slot } from "./bench-api";
 import {
   TOOL_SETS,
@@ -230,6 +232,7 @@ export function BenchChat({
   recorded,
   view,
   answers,
+  live,
   busy,
   folding,
 }: {
@@ -243,6 +246,8 @@ export function BenchChat({
   view: ChatView;
   /** The chat's answers in this session, every attempt. */
   answers: number;
+  /** This chat's turns queued and running now (TC.34 part 4): its header's dot. */
+  live: ChatsActivity;
   busy: boolean;
   folding: Folding;
 }) {
@@ -263,14 +268,17 @@ export function BenchChat({
       count={answers}
       countLabel={`${answers} ${answers === 1 ? "answer" : "answers"}`}
       meta={
-        recorded ? (
-          <RecordedLabel recorded={recorded} />
-        ) : (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <ModelSelect slot={slot} choice={choice} providers={providers} disabled={busy} onChange={onChoice} />
-            {choice && <ToolsSelect slot={slot} choice={choice} disabled={busy} onChange={onChoice} />}
-          </span>
-        )
+        <>
+          <ActivityDot chats={live} />
+          {recorded ? (
+            <RecordedLabel recorded={recorded} />
+          ) : (
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ModelSelect slot={slot} choice={choice} providers={providers} disabled={busy} onChange={onChoice} />
+              {choice && <ToolsSelect slot={slot} choice={choice} disabled={busy} onChange={onChoice} />}
+            </span>
+          )}
+        </>
       }
       actions={view.caption && <span className="max-w-40 truncate pr-1 font-mono text-[11px] text-muted-foreground">{view.caption}</span>}
       railNote={recorded ? "recorded" : choice ? (view.caption ?? chatLabel(choice, providers)) : "no model"}

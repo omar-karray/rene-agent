@@ -26,6 +26,10 @@ lane: launch nothing else while it runs.
 lane its turns already wait in, else its provider's), so its thread never has two turns at once. The routes
 refuse a model of another provider while a conversation still has turns waiting (the provider rule above).
 
+**What runs now, across sessions** (`activity`, TC.34 part 4): each session with turns queued or running,
+its set (each job carries it) and per chat how many wait and how many run, read from the lanes: the console
+polls it for its dots and to find a session a terminal launch opened.
+
 The queue and the chats' current conversations live in memory, like the chat's turns: an API restart ends the
 queue, and the rows it left `running` are written `failed`, `interrupted` (not answered, ADR-096), when
 the session is next read (`BenchStore.settle_orphans`); a chat's conversation is then the one its latest
@@ -40,7 +44,17 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.assistant.graph.state import PageContext
-from app.bench.model import SLOTS, AnswerFill, ModelChoice, NewAnswer, Pending, TurnEnd, filled
+from app.bench.model import (
+    SLOTS,
+    AnswerFill,
+    ModelChoice,
+    NewAnswer,
+    Pending,
+    SessionActivity,
+    SlotActivity,
+    TurnEnd,
+    filled,
+)
 from app.bench.store import BenchStore
 from app.db.models import BenchErrorKind, BenchMode, BenchSlot, BenchStatus
 
@@ -112,6 +126,7 @@ class Job:
     choice: ModelChoice
     conversation: Conversation | None = None  # None: asked alone, in a fresh thread
     lane: str | None = None  # a lane of its own (`WRITES_LANE`), else its provider's
+    set_id: str = field(kw_only=True)  # its session's set: what the bench's activity names (`activity`)
 
     @property
     def key(self) -> JobKey:
@@ -226,6 +241,29 @@ class BenchRunner:
             if lane.current is not None and lane.current.job.session_id == session_id:
                 out[(lane.current.job.question_id, lane.current.job.slot)] = "running"
         return out
+
+    def activity(self) -> list[SessionActivity]:
+        """Every session with turns queued or running now, by session id, each with its set and per chat how
+        many turns wait and how many run. Read from the lanes in memory: no database, cheap to poll."""
+        found: dict[int, SessionActivity] = {}
+
+        def chat(job: Job) -> SlotActivity:
+            session = found.setdefault(
+                job.session_id,
+                SessionActivity(
+                    session_id=job.session_id,
+                    set_id=job.set_id,
+                    slots={slot: SlotActivity() for slot in SLOTS},
+                ),
+            )
+            return session.slots[job.slot]
+
+        for lane in self._lanes.values():
+            if lane.current is not None:
+                chat(lane.current.job).running += 1
+            for job, _ in lane.queue:
+                chat(job).queued += 1
+        return [found[session_id] for session_id in sorted(found)]
 
     def enqueue(self, jobs: Sequence[Job], ports: Ports) -> int:
         """Queues each job not already queued or running; returns how many were queued."""

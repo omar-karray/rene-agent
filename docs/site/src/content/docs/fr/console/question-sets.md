@@ -89,7 +89,7 @@ La carte est le premier bloc de la page, étiquetée "Question sets". Son en-tê
 | Contrôle | Ce qu'il fait |
 |---|---|
 | flèche de pli | "Fold the generator" ou "Unfold the generator: write a new set, see how this one was made". Ouvre le formulaire du générateur et le détail du jeu en cours. La carte s'ouvre d'elle-même tant qu'aucun jeu n'existe. |
-| sélecteur "Question set" | Choisit le jeu en cours. Chaque option indique `<titre ou id> · <n> questions`, plus les étiquettes d'origine ci-dessus. Le plus récent en premier. |
+| sélecteur "Question set" | Choisit le jeu en cours. Chaque option indique `<titre ou id> · <n> questions`, plus les étiquettes d'origine ci-dessus. Le plus récent en premier. Un jeu dont des sessions tournent porte un point : vert quand une question tourne, orange quand des questions sont en file (voir [l'atelier](/fr/console/assistant-workbench/#ce-qui-tourne-en-ce-moment)). |
 | case "older versions (n)" | Affichée quand des versions remplacées existent. Les ajoute au sélecteur. |
 | champ de titre ("Question set title") | Le titre du jeu ; le texte d'invite est "No title: its id names it". Entrée ou la sortie du champ l'enregistre (80 caractères au plus). Une étincelle marque un titre écrit par le générateur. Writes: le titre dans le fichier du jeu (`PUT /console/question-sets/sets/{set}/title`). |
 | boutons de copie | "Copy question set title" et "Copy question set id". Une info-bulle indique "Copied" une fois fait. |

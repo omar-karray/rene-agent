@@ -4,9 +4,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy, LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { actionTitle } from "@/lib/account";
+import { ofSet } from "@/lib/bench-activity";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { LAYER_LABEL, questionSetsApi, type ResolvedSet, type SetSummary } from "./api";
+import { ActivityDot, useBenchActivity } from "./bench-activity";
 
 /*
  * The lead's sets in the workbench (TC.32, ADR-094). « Resolve on today's state »: every lead source (each golden file,
@@ -75,6 +77,7 @@ export function DuplicateButton({ setId, onDuplicated }: { setId: string; onDupl
 
 /** What the last « Resolve » wrote: each source's new version (or « unchanged » at its latest), and what today's data could not resolve. */
 export function ResolvedReport({ resolved, onPick }: { resolved: ResolvedSet[]; onPick: (setId: string) => void }) {
+  const activity = useBenchActivity().data ?? [];
   return (
     <div role="status" className="space-y-1 text-xs text-muted-foreground">
       <p>
@@ -84,6 +87,7 @@ export function ResolvedReport({ resolved, onPick }: { resolved: ResolvedSet[]; 
       <ul className="space-y-0.5">
         {resolved.map((r) => (
           <li key={r.source}>
+            <ActivityDot chats={ofSet(activity, r.set.set)} className="mr-1.5 align-middle" />
             <button type="button" className="font-mono text-foreground underline-offset-2 hover:underline" onClick={() => onPick(r.set.set)}>
               {r.unchanged ? `${r.source} unchanged (v${r.version})` : `${r.source} v${r.version}`}
             </button>{" "}
