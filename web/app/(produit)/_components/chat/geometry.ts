@@ -35,16 +35,17 @@ export const DEFAULT_SIZE: Size = { width: 420, height: 620 };
 export const MIN_SIZE: Size = { width: 360, height: 420 };
 export const EXPANDED_WIDTH = 720;
 export const EXPANDED_HEIGHT_RATIO = 0.85;
-export const DOCK_DEFAULT = 400;
+export const DOCK_DEFAULT = 360; // docked opens at its narrowest: the page keeps the room (owner, 2026-12-09)
 export const DOCK_MIN = 360;
 export const DOCK_MAX_RATIO = 0.45;
 export const NARROW_MAX = 640; // below, an open window is a full-width bottom sheet (the `sm` breakpoint)
 export const SHEET_WIDTH = 576; // the feedback sheet's widest: `sm:max-w-xl`, 36rem (feedback-sheet.tsx)
 export const PILL_FALLBACK: Size = { width: 200, height: 40 }; // the pill's size until it is measured
 
+/** A first visit opens René docked on the left (the owner's call, 2026-12-09); from then on the PO's choice is kept. */
 export const DEFAULT_PREFS: WindowPrefs = {
-  mode: "closed",
-  placement: "floating",
+  mode: "open",
+  placement: "docked",
   size: DEFAULT_SIZE,
   pos: null,
   expanded: false,

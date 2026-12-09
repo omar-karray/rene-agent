@@ -1245,12 +1245,12 @@ export const fr = {
     intro:
       "Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic.",
     log: `Conversation avec ${BRAND.name}`,
-    placeholder: "Posez une question… @ pour citer un objet, / pour une compétence",
+    placeholder: "Posez une question à René…",
     send: "Envoyer",
     stop: "Arrêter la réponse",
-    hint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
+    hint: "@ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
     /** The same keys where the conversation cannot be reduced (the console's fixed panel). */
-    hintFixed: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter",
+    hintFixed: "@ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter",
     /**
      * The subject bar above the composer (ADR-061, amended 2026-12-07): the one object the conversation is about,
      * chosen by the PO only, and the object open on screen as a hint they may make the subject or stop sending.
