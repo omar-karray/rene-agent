@@ -20,7 +20,7 @@ from app.assistant.answers.answer import wire
 from app.assistant.graph.binding import SKILL_SETS, active_skill
 from app.assistant.graph.events import say, status
 from app.assistant.graph.state import AssistantState, Context
-from app.assistant.guided.drive import drive
+from app.assistant.guided.drive import DECISIONS, Driven, drive
 from app.assistant.guided.lines import payload, refs_of, session_note, step_text
 from app.assistant.guided.moves import SKILL, GuidedButton, Step, step_of
 from app.assistant.guided.port import GuidedSession
@@ -29,6 +29,7 @@ from app.assistant.refs import ObjectRef, Refs, RefType
 from app.assistant.skills.commands import command_in
 from app.assistant.tools.result import merge_refs
 from app.assistant.tools.sets.toolset import ToolSet
+from app.changes.service import ProposalView
 
 GUIDED_TOOL = "guided_analysis"  # the status the chat shows while a step runs (`status{phase: tool}`)
 
@@ -55,19 +56,26 @@ async def guide(state: AssistantState, runtime: Context) -> AssistantState:
     assert raw is not None  # `prepare` routes here only with a step
     step = Step.model_validate(raw)
     await status(ctx, "tool", tool=GUIDED_TOOL)
-    driven = await drive(ctx.guided, step, state.get("guided_shown"))
+    if ctx.guided is not None:  # each feedback the step reads, said live: « René lit FB-412 »
+
+        async def reading(feedback_id: int) -> None:
+            await status(ctx, "tool", tool=GUIDED_TOOL, feedback_id=feedback_id)
+
+        ctx.guided.listen(reading)
+    driven = await drive(ctx.guided, step, state.get("guided_shown"), state.get("guided_next"))
     view = driven.view
     on_screen = None if view is None else view.proposal_id
     card = None if on_screen is None or ctx.guided is None else await ctx.guided.proposal(on_screen)
+    answered = await _answered(ctx.guided, driven)
     refs = refs_of(view, card)
     shown = {
-        "text": step_text(driven, card),
+        "text": step_text(driven, card, answered),
         "refs": [wire(r).model_dump() for r in refs],
         "provider": None,
         "model": None,
         "seconds": None,
         "fallback": False,
-        "guided": payload(driven),  # written by code: the chat draws it, no violet, no model chip
+        "guided": payload(driven, answered),  # written by code: the chat draws it, no violet, no model chip
     }
     said = await say(ctx, state["turn"], shown, None)
     focus = focus_of(state)
@@ -77,7 +85,26 @@ async def guide(state: AssistantState, runtime: Context) -> AssistantState:
         "focus": (start_turn(focus, named=feedback) if feedback else focus).to_state(),
         "seen": cast(dict[str, list[int]], citable(refs)),
         "guided_shown": on_screen if view is not None else state.get("guided_shown"),
+        "guided_next": _named_next(driven, state.get("guided_next")),
     }
+
+
+async def _answered(port: GuidedSession | None, driven: Driven) -> ProposalView | None:
+    """The proposal the PO's answer decided, as it ended (René says what it did); None for another move."""
+    if port is None or driven.refused is not None or driven.move not in DECISIONS - {"stop"}:
+        return None
+    decided = None if driven.before is None else driven.before.proposal_id
+    return None if decided is None else await port.proposal(decided)
+
+
+def _named_next(driven: Driven, kept: int | None) -> int | None:
+    """The feedback the thread passes with the PO's next answer: the one she just named while a card waited;
+    none once an answer carried it (a decision or « Reprendre » that went through)."""
+    if driven.queued is not None:
+        return driven.queued
+    resumed = driven.move == "open" and driven.before is not None and driven.before.status == "paused"
+    carried = driven.refused is None and (driven.move in DECISIONS or driven.move == "resume" or resumed)
+    return None if carried else kept
 
 
 async def session_notes(port: GuidedSession | None) -> tuple[list[str], Refs]:

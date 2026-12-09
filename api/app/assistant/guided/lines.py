@@ -1,5 +1,11 @@
 """What code says of the guided analysis in René's chat, in French (TC.37). Pure: no I/O, no model.
 
+René tells the step as it went (`story`): what the PO's answer did (« C'est fait : le besoin « … » rejoint
+REQ-256 »), each feedback he read during the step and what he found in it (« J'ai analysé FB-889 : j'y trouve
+2 besoins. Je commence par le premier. »), that the card on screen is another need of the same feedback, a
+feedback the PO named that waits behind the card, and at the end what the session found. Code counts; the
+words are fixed.
+
 Two readers. The thread: a step's answer text (`step_text`) is kept in the history and in the model's
 transcript, so René knows on the next question what the PO decided and what waits. The model: on a free
 question inside the skill, one screen note says where the session stands (`session_note`). The chat draws a
@@ -14,10 +20,11 @@ from typing import Any
 
 from app.analysis.guided.graph import PauseReason
 from app.analysis.guided.queue import OUTCOMES, Note, Outcome
-from app.analysis.guided.session import GuidedView
+from app.analysis.guided.session import SEEN_SHOWN, Found, GuidedView
 from app.assistant.graph.proposals import what_it_does
 from app.assistant.guided.drive import DECISIONS, Driven, Refusal
 from app.assistant.refs import ObjectRef
+from app.assistant.tools.text import capped, defuse
 from app.changes.service import ProposalView
 from app.domain.keys import format_key
 
@@ -41,6 +48,7 @@ DECIDED: dict[Outcome, str] = {
     "rejected": "Proposition ignorée.",
     "skipped": "Retour passé : ses besoins restent ouverts.",
     "stale": "La proposition était périmée (l'analyse a changé entre-temps) : rien n'a été appliqué.",
+    "reread": "Proposition écartée : je relis ce retour.",
 }
 PAUSED: dict[PauseReason, str] = {
     "po": "Session arrêtée : « Reprendre » revient où vous en étiez.",
@@ -49,6 +57,10 @@ PAUSED: dict[PauseReason, str] = {
 }
 NOTES: dict[Note, str] = {
     "read_failed": "Lecture invalide deux fois : ce retour reste non lu.",
+    "kept": (
+        "Ce retour porte un besoin que vous avez déjà validé : sa lecture est la vôtre, je ne le relis "
+        "pas. Je vous repropose ses besoins encore ouverts."
+    ),
     "nothing_to_place": "Rien à ranger : ce retour n'exprime aucune demande.",
     "flagged": "Retour signalé (consigne suspecte) : rien n'est rédigé à partir de ses mots.",
     "flagged_only": "Ses besoins ne rejoignent aucune demande existante : ils restent ouverts.",
@@ -60,9 +72,23 @@ TALLY_WORDS: dict[Outcome, tuple[str, str]] = {
     "rejected": ("ignorée", "ignorées"),
     "skipped": ("passée", "passées"),
     "stale": ("périmée", "périmées"),
+    "reread": ("réanalysée", "réanalysées"),
 }
 DONE = "La file est terminée : chaque retour a été lu."
 NOTHING_UNREAD = "Aucun retour à analyser : tous sont déjà lus."
+
+
+def _cap(text: str) -> str:
+    """René's words in a line: capped and defused (they come from customer text)."""
+    return defuse(capped(text, 120))
+
+
+def _needs(n: int) -> str:
+    return f"{n} besoin{'s' if n > 1 else ''}"
+
+
+def _feedback(n: int) -> str:
+    return f"{n} retour{'s' if n > 1 else ''}"
 
 
 def decided(before: GuidedView, after: GuidedView) -> Outcome | None:
@@ -112,14 +138,14 @@ def _where(view: GuidedView, proposal: ProposalView | None) -> list[str]:
     return lines
 
 
-def step_text(driven: Driven, proposal: ProposalView | None) -> str:
-    """The step's answer, as the thread keeps it: a refusal or what the decision did, then where the session
-    stands."""
+def step_text(driven: Driven, proposal: ProposalView | None, answered: ProposalView | None = None) -> str:
+    """The step's answer, as the thread keeps it: a refusal, or René's story of the step (what the decision
+    did, what he read and found), then where the session stands."""
     lines: list[str] = []
     if driven.refused is not None:
         lines.append(REFUSED[driven.refused])
-    elif (outcome := _decided(driven)) is not None:
-        lines.append(DECIDED[outcome])
+    else:
+        lines += story_lines(story(driven, answered), driven.before)
     if driven.view is not None:
         lines += _where(driven.view, proposal)
     return "\n".join(lines)
@@ -147,8 +173,143 @@ def refs_of(view: GuidedView | None, proposal: ProposalView | None) -> list[Obje
     return refs
 
 
-def payload(driven: Driven) -> dict[str, Any]:
-    """The step as the chat draws it: the move, a refusal and its detail, and the session's view after it
-    (without its list of feedback seen: the panel's, not the thread's)."""
+# ── The story of a step ─────────────────────────────────────────────────────────────────────────────
+
+
+def answered_of(driven: Driven, proposal: ProposalView | None) -> dict[str, Any] | None:
+    """What the PO's answer did, for René to say it: the outcome, and the proposal's own words (the need and
+    the request it joined, or the new request's title); None when the step decided nothing."""
+    outcome = _decided(driven)
+    if outcome is None:
+        return None
+    said: dict[str, Any] = {
+        "outcome": outcome,
+        "operation": None,
+        "need": None,
+        "request": None,
+        "title": None,
+    }
+    if proposal is None:
+        return said
+    detail = proposal.detail
+    said["operation"] = proposal.operation
+    if detail.need is not None:
+        said["need"] = detail.need.statement
+    if detail.destination is not None:
+        said["request"] = detail.destination.key
+        said["title"] = detail.destination.title
+    elif detail.subject is not None:
+        said["title"] = detail.subject.title
+    return said
+
+
+def took_of(driven: Driven) -> list[dict[str, Any]]:
+    """The feedback the step read, in order, with what René found in each (code's counts): those taken since
+    the session before it (a new session: all of its), and the current one again after « Réanalyser »."""
+    view, before = driven.view, driven.before
+    if view is None or driven.refused is not None:
+        return []
+    fresh = before is None or before.status in ("idle", "done") or view.found.feedback < before.found.feedback
+    new = view.found.feedback - (0 if fresh else before.found.feedback if before else 0)
+    if driven.move == "reread":
+        new += 1
+    taken = view.seen[: min(max(new, 0), SEEN_SHOWN)]
+    return [
+        {
+            "feedback_id": seen["feedback_id"],
+            "needs": seen.get("needs", 0),
+            "proposals": seen["proposals"],
+            "joins": seen.get("joins", 0),
+            "creates": seen.get("creates", 0),
+            "again": driven.move == "reread" and i == len(taken) - 1,
+        }
+        for i, seen in enumerate(taken)
+    ][::-1]
+
+
+def story(driven: Driven, answered: ProposalView | None) -> dict[str, Any]:
+    """The step as René tells it, as data (the chat says it through its dictionaries)."""
+    view = driven.view
+    took = took_of(driven)
+    current = None if view is None else view.feedback_id
+    read_now = any(t["feedback_id"] == current and not t["again"] for t in took) or any(
+        t["again"] for t in took
+    )
+    return {
+        "answered": answered_of(driven, answered),
+        "queued": driven.queued,
+        "took": took,
+        # the card on screen is a further proposal of a feedback already told about
+        "another": view is not None and view.status == "waiting" and view.step > 1 and not read_now,
+        "found": None if view is None or view.status != "done" else view.found.model_dump(),
+    }
+
+
+def _answered_line(said: Mapping[str, Any]) -> str:
+    outcome = said["outcome"]
+    if outcome not in ("applied", "edited") or said["operation"] is None:
+        return DECIDED[outcome]
+    if said["operation"] == "place" and said["need"] and said["request"]:
+        return f"C'est fait : le besoin « {_cap(said['need'])} » rejoint {said['request']}."
+    if said["operation"] == "create" and said["title"]:
+        mine = " avec votre titre" if outcome == "edited" else ""
+        return f"C'est fait : la demande « {_cap(said['title'])} » est créée{mine}."
+    return DECIDED[outcome]
+
+
+def _took_line(took: Mapping[str, Any], *, following: bool) -> str:
+    key = format_key("feedback", took["feedback_id"])
+    verb = "J'ai relu" if took["again"] else "J'ai analysé"
+    head = f"{'Retour suivant. ' if following else ''}{verb} {key}"
+    if took["needs"] == 0 or took["proposals"] == 0:
+        return f"{head} : rien à vous proposer."
+    line = f"{head} : j'y trouve {_needs(took['needs'])}."
+    if took["proposals"] > 1:
+        line += " Je commence par le premier."
+    return line
+
+
+def _found_line(found: Found) -> str:
+    if found.feedback == 0:
+        return ""
+    parts = []
+    if found.joins:
+        parts.append(f"{found.joins} rejoigne{'nt' if found.joins > 1 else ''} des demandes existantes")
+    if found.creates:
+        plural = "s" if found.creates > 1 else ""
+        parts.append(f"{found.creates} nouvelle{plural} demande{plural}")
+    detail = f" ({', '.join(parts)})" if parts else ""
+    return f"J'ai analysé {_feedback(found.feedback)} et trouvé {_needs(found.needs)}{detail}."
+
+
+def story_lines(told: Mapping[str, Any], before: GuidedView | None) -> list[str]:
+    """The story in French, as the thread keeps it."""
+    lines: list[str] = []
+    if told["answered"] is not None:
+        lines.append(_answered_line(told["answered"]))
+    if told["queued"] is not None and before is not None and before.feedback_id is not None:
+        waiting, named = format_key("feedback", before.feedback_id), format_key("feedback", told["queued"])
+        lines.append(
+            f"Une proposition sur {waiting} attend encore votre décision : {named} sera analysé juste après."
+        )
+    for i, took in enumerate(told["took"]):
+        following = i > 0 or (told["answered"] is not None and not took["again"])
+        lines.append(_took_line(took, following=following))
+    if told["another"]:
+        lines.append("Ce retour porte une autre proposition :")
+    if told["found"] is not None:
+        lines.append(_found_line(Found.model_validate(told["found"])))
+    return [line for line in lines if line]
+
+
+def payload(driven: Driven, answered: ProposalView | None = None) -> dict[str, Any]:
+    """The step as the chat draws it: the move, a refusal and its detail, the story René tells, and the
+    session's view after it (without its list of feedback seen: the panel's, not the thread's)."""
     view = None if driven.view is None else driven.view.model_dump(mode="json", exclude={"seen"})
-    return {"move": driven.move, "refused": driven.refused, "detail": driven.detail, "view": view}
+    return {
+        "move": driven.move,
+        "refused": driven.refused,
+        "detail": driven.detail,
+        "story": story(driven, answered),
+        "view": view,
+    }

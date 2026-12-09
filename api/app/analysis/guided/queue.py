@@ -24,11 +24,14 @@ from app.analysis.reading.select import UnreadFeedback
 from app.analysis.requests.place import Placement
 
 # What became of one proposal: applied as proposed, applied with the PO's own title, ignored, stale (the
-# analysis changed under it, nothing applied), or passed over with the rest of its feedback.
-Outcome = Literal["applied", "edited", "rejected", "stale", "skipped"]
+# analysis changed under it, nothing applied), passed over with the rest of its feedback, or set aside for
+# René to read its feedback again (« Réanalyser »).
+Outcome = Literal["applied", "edited", "rejected", "stale", "skipped", "reread"]
 OUTCOMES: tuple[Outcome, ...] = get_args(Outcome)
 
-Note = Literal["read_failed", "nothing_to_place", "flagged", "flagged_only", "recovered"]
+# `kept`: « Réanalyser » on a feedback that holds a need the PO kept: it is not read again (its reading is
+# hers, `reading/store.py`), its open needs are proposed again.
+Note = Literal["read_failed", "kept", "nothing_to_place", "flagged", "flagged_only", "recovered"]
 NOTES: tuple[Note, ...] = get_args(Note)
 
 
@@ -55,6 +58,15 @@ def arrivals(unread: Sequence[UnreadFeedback], queue: Sequence[int]) -> list[int
     return [i for i in queue_of(unread) if i not in held]
 
 
+def put_next(queue: Sequence[int], cursor: int, feedback_id: int) -> list[int]:
+    """The queue with `feedback_id` taken next (at `cursor`): moved there when it waits further on, added when
+    the queue does not hold it; a feedback already taken stays where it was (it is not taken twice)."""
+    if feedback_id in queue[:cursor]:
+        return list(queue)
+    rest = [i for i in queue[cursor:] if i != feedback_id]
+    return [*queue[:cursor], feedback_id, *rest]
+
+
 def progress(queue: Sequence[int], cursor: int) -> Progress:
     taken = min(cursor, len(queue))
     return Progress(total=len(queue), taken=taken, left=len(queue) - taken)
@@ -65,11 +77,13 @@ def counted(tally: Mapping[str, int], outcome: Outcome, n: int = 1) -> dict[str,
     return {o: tally.get(o, 0) + (n if o == outcome else 0) for o in OUTCOMES}
 
 
-def notes_of(placement: Placement, *, read_failed: bool, proposals: int) -> list[Note]:
+def notes_of(placement: Placement, *, read_failed: bool, proposals: int, kept: bool = False) -> list[Note]:
     """What the PO is told about a feedback besides its proposals, in a fixed order."""
     notes: list[Note] = []
     if read_failed:
         notes.append("read_failed")
+    if kept:
+        notes.append("kept")
     if any(n.suspicious for n in placement.needs):
         notes.append("flagged")
     if placement.writing.flagged_only:

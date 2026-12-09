@@ -5,8 +5,8 @@ A message is a step of the session, run by code with no model call, when it is:
 - the command `/analyser` (a skill command, `skills/commands.py`): open the session: start it, resume it
   when it is stopped, or show the proposal that waits. A feedback key after it (`/analyser FB-412`, what
   Flux's « Recevoir un retour client » sends) puts that feedback first in a new session;
-- a button of the chat's guided entries, sent with the message (`GuidedButton`): the card's Appliquer,
-  Modifier, Ignorer for the proposal that card shows; « Passer », « Arrêter », « Reprendre »;
+- a button of the chat's guided entries, sent with the message (`GuidedButton`): the card's Valider,
+  Modifier, Ignorer, Réanalyser for the proposal that card shows; « Passer », « Arrêter », « Reprendre »;
 - inside the skill, a whole message that is a typed decision (`domain.changes.typed_decision`: « oui »
   applies, « non » ignores, as for René's own proposals) or one of the session's words (`SESSION_WORDS`).
 
@@ -27,14 +27,15 @@ SKILL = "analyser"  # the skill code drives (`skills/analyser/SKILL.md`)
 MAX_TITLE_CHARS = 500  # a button's title, bounded before the change service checks it against its column
 
 # What code does: `open` the session (the command), answer the proposal on screen (`Action`: apply, edit,
-# reject, skip, stop), or `resume` a stopped one.
-Move = Literal["open", "apply", "edit", "reject", "skip", "stop", "resume"]
-SessionWord = Literal["skip", "stop", "resume"]
+# reject, skip, reread, stop), or `resume` a stopped one.
+Move = Literal["open", "apply", "edit", "reject", "skip", "reread", "stop", "resume"]
+SessionWord = Literal["skip", "reread", "stop", "resume"]
 
 # The whole message, folded as a typed decision is (`typed_words`), must be one of these; English twins for
 # the English UI's buttons typed by hand.
 SESSION_WORDS: dict[str, SessionWord] = {
     **dict.fromkeys(("passer", "passe", "passe ce retour", "retour suivant", "skip"), "skip"),
+    **dict.fromkeys(("reanalyser", "reanalyse", "relire", "relis ce retour", "reanalyze"), "reread"),
     **dict.fromkeys(("arreter", "arrete", "stop", "pause", "on s arrete la"), "stop"),
     **dict.fromkeys(("reprendre", "reprends", "continuer", "continue", "on reprend", "resume"), "resume"),
 }
@@ -73,8 +74,8 @@ class Step(BaseModel):
 
 
 def session_word(message: str) -> SessionWord | None:
-    """« Passer » → skip, « Arrêter » → stop, « Reprendre » → resume, when the whole message is one of a few
-    phrasings; else None."""
+    """« Passer » → skip, « Réanalyser » → reread, « Arrêter » → stop, « Reprendre » → resume, when the
+    whole message is one of a few phrasings; else None."""
     return SESSION_WORDS.get(typed_words(message))
 
 

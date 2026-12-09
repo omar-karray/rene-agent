@@ -14,7 +14,7 @@ The world: five unread feedback.
 import asyncio
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pytest
@@ -26,9 +26,9 @@ from pydantic import BaseModel
 
 from app.analysis.guided import session
 from app.analysis.guided.graph import GRAPH, Action, GuidedContext, GuidedDecision
-from app.analysis.guided.queue import Progress, arrivals, queue_of
+from app.analysis.guided.queue import Progress, arrivals, put_next, queue_of
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
-from app.analysis.guided.session import GuidedView
+from app.analysis.guided.session import Found, GuidedView
 from app.analysis.reading.select import UnreadFeedback
 from app.analysis.requests.model import OpenNeed, RequestPlan
 from app.changes.ops.base import EditRefused
@@ -150,10 +150,12 @@ class World:
     def start(self) -> GuidedView:
         return run(session.start(self.ctx))
 
-    def decide(self, action: Action, proposal_id: int | None = None, title: str | None = None) -> GuidedView:
+    def decide(
+        self, action: Action, proposal_id: int | None = None, title: str | None = None, next: int | None = None
+    ) -> GuidedView:
         current = self.view().proposal_id if proposal_id is None else proposal_id
         assert current is not None
-        decision = GuidedDecision(proposal_id=current, action=action, title=title)
+        decision = GuidedDecision(proposal_id=current, action=action, title=title, next=next)
         return run(session.decide(self.ctx, decision))
 
     def resume(self) -> GuidedView:
@@ -200,6 +202,7 @@ def test_the_graph_reads_grounds_places_and_waits_for_the_po_feedback_after_feed
         ("propose_placement", "pick_feedback"),
         ("await_decision", "apply_decision"),
         ("apply_decision", "propose_placement"),
+        ("apply_decision", "read_feedback"),  # « Réanalyser »
         ("apply_decision", "pause_session"),
         ("pause_session", "await_decision"),
         ("pause_session", "read_feedback"),
@@ -396,6 +399,82 @@ def test_a_session_started_on_a_feedback_reads_it_first_then_the_others_oldest_f
     assert (view.status, view.feedback_id) == ("waiting", 5)
     assert view.progress is not None and (view.progress.total, view.progress.taken) == (5, 1)
     assert world.readings.rows[5].read and not world.readings.rows[1].read
+
+
+def test_what_rene_found_in_each_feedback_is_counted_for_him_to_say_it() -> None:
+    world = World(TWO, PRAISE)
+    view = world.start()
+    assert (view.feedback_id, view.step, view.steps) == (1, 1, 2)
+    assert view.seen[0] == {
+        "feedback_id": 1,
+        "proposals": 2,
+        "notes": [],
+        "needs": 2,
+        "joins": 0,
+        "creates": 2,
+    }
+    world.decide("apply")
+    done = world.decide("apply")
+    assert done.status == "done"
+    assert done.found == Found(feedback=2, needs=2, joins=0, creates=2)  # the praise: taken, nothing found
+
+
+def test_put_next_takes_a_named_feedback_after_the_current_one_never_twice() -> None:
+    assert put_next([1, 2, 3, 4], 1, 4) == [1, 4, 2, 3]  # moved up
+    assert put_next([1, 2, 3], 1, 9) == [1, 9, 2, 3]  # not queued yet: added
+    assert put_next([1, 2, 3], 2, 1) == [1, 2, 3]  # already taken: not taken twice
+    assert put_next([1, 2, 3], 1, 2) == [1, 2, 3]  # already next
+
+
+def test_a_feedback_named_while_a_card_waits_is_taken_right_after_it() -> None:
+    world = World(TWO, SMS, PRAISE, SMS)
+    world.start()  # FB-1, two proposals
+
+    view = world.decide("apply", next=4)
+
+    assert (view.feedback_id, view.step) == (1, 2)  # FB-1's second proposal first: its feedback is not left
+    view = world.decide("reject")
+    assert view.feedback_id == 4  # then the one she named, before FB-2 and FB-3
+
+
+def test_reanalyser_reads_the_feedback_again_and_proposes_again() -> None:
+    world = World(TWO, SMS)
+    first = world.start()
+    saves, calls = len(world.readings.saves), world.model.calls
+
+    view = world.decide("reread")
+
+    assert (view.status, view.feedback_id, view.step, view.steps) == ("waiting", 1, 1, 2)
+    assert view.proposal_id != first.proposal_id
+    assert world.model.calls > calls  # read again: a model call
+    assert len(world.readings.saves) == saves + 1  # a new reading saved: its needs replaced
+    assert view.tally["reread"] == 1 and view.found.feedback == 1  # the same feedback, counted once
+    assert run(world.ctx.changes.proposal(first.proposal_id)).status == "rejected"
+    assert world.requests.rows == []
+
+
+def test_reanalyser_on_a_feedback_whose_reading_is_the_po_s_proposes_its_open_needs_again() -> None:
+    world = World(TWO, SMS)
+    world.start()
+    saves = len(world.readings.saves)
+    world.readings.frozen.add(1)  # she kept one of its needs: its reading is hers
+
+    view = world.decide("reread")
+
+    assert sum(world.readings.saves[saves:]) == 0  # not read again: no reading written
+    assert view.notes == ["kept"] and (view.feedback_id, view.step) == (1, 1)
+
+
+def test_the_reading_is_said_before_it_starts() -> None:
+    told: list[int] = []
+
+    async def listen(feedback_id: int) -> None:
+        told.append(feedback_id)
+
+    world = World(PRAISE, SMS)
+    world.ctx = replace(world.ctx, on_reading=listen)
+    world.start()
+    assert told == [1, 2]  # the praise read, nothing to propose, then FB-2
 
 
 # ── The routes ──────────────────────────────────────────────────────────────────────────────────────
