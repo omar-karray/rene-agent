@@ -69,14 +69,15 @@ def test_every_account_renders_a_unique_key_that_is_its_own_id() -> None:
 
 
 def test_no_loaded_batch_file_keeps_a_batch_id_and_unloaded_ones_keep_theirs() -> None:
-    """The batch files 0021 covers say the new ids; a batch never loaded keeps its `GACC-…` (the loader
-    names it at load)."""
+    """A loaded batch's accounts have their account key: the files 0021 covers say its new ids, a batch
+    loaded since says the key the loader gave it (`ACC-70`); a batch never loaded keeps its `GACC-…` (the
+    loader names it at load)."""
     for b in list_batches(REPO / "seed/generated"):
         loaded = {i.account_id for i in b.items if i.loaded_at is not None}
         for account in b.accounts:
             assert account.id not in MAPPING, b.batch
             if account.id in loaded:
-                assert account.id in MAPPING.values(), (b.batch, account.id)
+                assert account_number(account.id) is not None, (b.batch, account.id)
         for i in b.items:
             assert i.account_id == i.labels.account_id, i.id
 
