@@ -107,6 +107,14 @@ export function calendarDaysBetween(from: Date, to: Date): number {
   return Math.round((day(to) - day(from)) / 86_400_000);
 }
 
+/** ISO 8601 → "9 déc. 2026, 14:03" (fr) or "9 Dec 2026, 14:03" (en), browser time zone; null when unreadable. */
+export function formatDateMinute(iso: string | null, locale: Locale): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "short" });
+}
+
 /** ISO 8601 → "12 nov. 2026" (fr) or "12 Nov 2026" (en), browser time zone; null when unreadable. */
 export function formatDate(iso: string | null, locale: Locale): string | null {
   if (!iso) return null;
