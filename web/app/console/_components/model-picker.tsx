@@ -150,6 +150,12 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
   const defaultModel = view.providers.find((p) => p.provider === graph.provider)?.model;
   // A row naming its provider's default model reads as « default model »: the same choice.
   const chosen = graph.model === defaultModel ? null : graph.model;
+  // A generator on one provider (`only`): its models alone, in the generators' amber; its default is that
+  // provider's default model, so no « environment default » line beside it.
+  const only = graph.only ?? null;
+  const providers = only ? [only] : view.providers;
+  const value =
+    graph.source === "default" ? (only ? valueOf(only.provider, null) : DEFAULT) : valueOf(graph.provider, chosen);
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -160,7 +166,12 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
               aria-label={`Model of ${graph.graph}: ${label}. Change it`}
               title={actionTitle(canAct, model)}
               disabled={change.isPending || !canAct}
-              className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-none font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
+              className={cn(
+                "inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full pr-1 pl-1.5 text-[11px] leading-none font-medium ring-1 transition-colors outline-none ring-inset focus-visible:ring-2",
+                only
+                  ? "bg-gen-muted text-gen ring-gen/20 hover:bg-gen/10 focus-visible:ring-gen/60 data-[state=open]:bg-gen/10"
+                  : "bg-ai-muted text-ai ring-ai/15 hover:bg-ai/10 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10",
+              )}
             >
               <Sparkles className="size-3 shrink-0" aria-hidden />
               <span className="truncate">{label}</span>
@@ -171,27 +182,27 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
             <DropdownMenuLabel>
               Model of <span className="font-mono">{graph.graph}</span>
             </DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={graph.source === "default" ? DEFAULT : valueOf(graph.provider, chosen)}
-              onValueChange={(value) => change.mutate(choiceOf(value))}
-            >
-              <DropdownMenuRadioItem value={DEFAULT}>
-                <span className="flex flex-col gap-0.5">
-                  <span>Environment default ({providerLabel(view, view.default)})</span>
-                  <span className="text-[11px] text-muted-foreground">LLM_PROVIDER in .env</span>
-                </span>
-              </DropdownMenuRadioItem>
-              {view.providers.map((p) => (
+            <DropdownMenuRadioGroup value={value} onValueChange={(next) => change.mutate(choiceOf(next))}>
+              {!only && (
+                <DropdownMenuRadioItem value={DEFAULT}>
+                  <span className="flex flex-col gap-0.5">
+                    <span>Environment default ({providerLabel(view, view.default)})</span>
+                    <span className="text-[11px] text-muted-foreground">LLM_PROVIDER in .env</span>
+                  </span>
+                </DropdownMenuRadioItem>
+              )}
+              {providers.map((p, i) => (
                 <Fragment key={p.provider}>
-                  <DropdownMenuSeparator />
+                  {(i > 0 || !only) && <DropdownMenuSeparator />}
                   <ProviderItems provider={p} />
                 </Fragment>
               ))}
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <p className="px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">
-              Applies to the next run; a run in progress keeps its model. Every Mistral model goes through the PII
-              masking.
+              {only
+                ? "Applies to the next generation. Mistral only, the lab's models (MISTRAL_LAB_MODELS) beside the product's."
+                : "Applies to the next run; a run in progress keeps its model. Every Mistral model goes through the PII masking."}
               {graph.graph === "assistant" && " The PO's own choice in the app overrides this default for them."}
             </p>
           </DropdownMenuContent>

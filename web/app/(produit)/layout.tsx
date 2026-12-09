@@ -7,7 +7,7 @@ import { ChatDockSpace, ChatProvider } from "./_components/chat/chat-context";
 import { ChatWindow } from "./_components/chat/chat-window";
 import { FeedbackSheetProvider } from "./_components/feedback-sheet";
 import { Credit } from "./_components/credit";
-import { ProductNav, ScreensMenu, SettingsLink } from "./_components/nav";
+import { DocsLink, ProductNav, ScreensMenu, SettingsLink } from "./_components/nav";
 import { SYSTEM } from "./_lib/screens";
 import { Wordmark } from "./_components/wordmark";
 
@@ -37,6 +37,7 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
                 <Wordmark />
                 <ProductNav className="hidden min-w-0 lg:flex" />
                 <div className="ml-auto flex shrink-0 items-center gap-0.5">
+                  <DocsLink />
                   <SettingsLink />
                   <span aria-hidden className="mx-1.5 h-4 w-px bg-border" />
                   <LocaleMenu />

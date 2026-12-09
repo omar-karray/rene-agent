@@ -162,3 +162,18 @@ def insert_feedback(values: list[dict[str, Any]]) -> ReturningInsert[Channel, st
         .on_conflict_do_nothing(index_elements=[Feedback.channel, Feedback.source_ref])
         .returning(Feedback.channel, Feedback.source_ref)
     )
+
+
+class SqlFeedbackLookup:
+    """A stored feedback by its natural key: what a caller that delivered a message finds once ingest has read
+    it (Flux's « Recevoir un retour client », `app/seedgen/sample.py`)."""
+
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        self._sessions = sessions
+
+    async def find(self, channel: str, source_ref: str) -> int | None:
+        async with self._sessions() as session:
+            found: int | None = await session.scalar(
+                select(Feedback.id).where(Feedback.channel == channel, Feedback.source_ref == source_ref)
+            )
+            return found

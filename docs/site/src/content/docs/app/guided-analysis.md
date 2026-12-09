@@ -1,43 +1,43 @@
 ---
 title: "Guided analysis"
-description: "How René places new feedback one item at a time while the PO decides, from Flux or from the chat."
+description: "How René places new feedback one item at a time in the chat while the PO decides, and the ways to start it."
 sidebar:
   order: 60
 ---
 
-Guided analysis is the way to place new feedback one at a time while the PO decides each step. It answers: how do I take in the feedback that arrived since the last analysis without running a whole analysis? This page is for the PO. René reads one feedback, extracts its needs, checks them against the documentation and proposes where each need goes; the PO answers each proposal. The same session runs in two places, the « Flux » screen and René's chat.
+Guided analysis is the way to place new feedback one at a time while the PO decides each step. It answers: how do I take in the feedback that arrived since the last analysis without running a whole analysis? This page is for the PO. René reads one feedback, extracts its needs, checks them against the documentation and proposes where each need goes; the PO answers each proposal. The session runs in René's chat.
 
 A **feedback** (« retour ») is one message from a customer. A **need** (« besoin ») is one thing a feedback asks for. A **request** (« demande ») is a feature or a bug that needs ask for. A **theme** (« thème ») is a group of related requests.
 
-<!-- screen: app-guided-panel.png -->
-
 ## What guided analysis is
 
-Guided analysis takes the feedback René has never read, oldest first, and handles them in a queue. For each feedback René reads the needs it expresses, checks each need against the documentation (it may already exist, be shipped, be a known limit, be a defect or be new) and proposes a placement: put the need in an existing request, or in a new request that René writes from the feedback. Every proposal is a card, and nothing changes before the PO decides.
+Guided analysis takes the feedback René has never read, oldest first, and handles them in a queue; a session started on a given feedback (`/analyser FB-412`, or « Recevoir un retour client » on Flux) takes that one first. For each feedback René reads the needs it expresses, checks each need against the documentation (it may already exist, be shipped, be a known limit, be a defect or be new) and proposes a placement: put the need in an existing request, or in a new request that René writes from the feedback. Every proposal is a card, and nothing changes before the PO decides.
 
 Guided analysis **places needs on requests**. It does not make themes: a new request is not given a theme by it; a full analysis run does that. [Analysis](/app/analysis/) explains the themes and how a full run is followed.
 
-Code drives the session, not the model. The queue, the order, the counters and the decisions are code; René reads, grounds and writes. The queue is fixed when the session starts: a feedback that arrives meanwhile waits for the next session. A feedback whose reading the PO froze by an earlier decision is not unread and is not queued.
+Code drives the session, not the model. The queue, the order, the counters and the decisions are code; René reads, grounds and writes. A feedback that arrives during a session joins its queue: René takes it when he reaches the end of the queue, after the feedback already in it. One already in the queue is never taken twice, so a reading that failed does not come back in the same session. A feedback whose reading the PO froze by an earlier decision is not unread and is not queued.
 
 ## Starting and resuming
 
-**From Flux.** The button « Analyser avec René » (hover text: « René lit un à un les retours pas encore lus et vous propose où ranger chaque besoin. ») opens a panel in the right-hand pane of [Flux](/app/flux/), in place of the backlog. The panel's title is « Analyser avec René ». It starts with an introduction (« René lit un à un les retours pas encore lus, puis propose où ranger chacun de leurs besoins : dans une demande existante, ou dans une nouvelle demande qu'il rédige. Chaque proposition attend votre décision ; rien ne change sans vous. »), then the count of unread feedback (« 3 retours pas encore lus. » or « Tous les retours sont lus. ») and the button « Commencer ». When a session has finished and new feedback has arrived, the button reads « Analyser les nouveaux retours ». The cross of the panel, « Fermer le panneau », closes it (hover: « La session reste où elle en est : rouvrez le panneau pour la reprendre. »); the session stays where it is and reopening the panel resumes it. While the session loads, the panel says « Chargement de la session… ».
+The session lives in René's chat; there is one session at a time. Four entry points lead to it:
 
-**From the chat.** The command `/analyser` starts the same session in René's chat ([/analyser: analyse new feedback](/assistant/skill-analyser/)). The session is shared: a step taken in the chat refreshes the panel, and the other way round. There is one session, not two.
+- **`/analyser`** starts the session, resumes it when it is paused, or shows the proposal that waits ([/analyser: analyse new feedback](/assistant/skill-analyser/)).
+- **`/analyser FB-412`** (a feedback key) starts a new session on that feedback first, when it is unread; René then goes on with the other unread feedback, oldest first. When a session already waits, the command shows the waiting session as before: the key does not jump the queue.
+- **« Recevoir un retour client »** on [Flux](/app/flux/) writes one fictional feedback; once the PO has sent it and René has read it, René's chat opens and sends `/analyser FB-<n>` by itself, for the new feedback ([Receiving a customer feedback](/app/flux/#receiving-a-customer-feedback)). If an answer is still streaming in the chat at that moment, the command is put in the composer for the PO to send.
 
-**Pausing.** A session waits on a proposal, or it is paused. The panel and the chat say why, with one of these sentences:
+**Pausing.** A session waits on a proposal, or it is paused. The chat says why, with one of these sentences:
 
-| Reason | What the screen says |
+| Reason | What the chat says |
 |---|---|
-| The PO paused it | « Session arrêtée. « Reprendre » revient où vous en étiez. » |
-| The model server stopped answering | « Le serveur du modèle ne répond plus. « Reprendre » relit le même retour quand il répond. » |
-| Several feedback in a row had nothing to propose | « René a passé quelques retours sans rien à proposer. « Reprendre » continue la file. » (the panel resumes this pause by itself, unless the PO asked to stop) |
+| The PO paused it | « Session arrêtée. « Reprendre » revient où vous en étiez. » |
+| The model server stopped answering | « Le serveur du modèle ne répond plus. « Reprendre » relit le même retour quand il répond. » |
+| Several feedback in a row had nothing to propose | « René a passé quelques retours sans rien à proposer. « Reprendre » continue la file. » (in the chat, code resumes this pause by itself, a few times per message) |
 
-The button « Reprendre » continues from where the session stopped. If another analysis is running, the panel says « Une analyse est déjà en cours : attendez qu'elle se termine. »
+The button « Reprendre » continues from where the session stopped. If another analysis is running, the chat says « Une analyse est déjà en cours : réessayez quand elle sera terminée. »
 
 ## One step
 
-A step runs, then waits for the PO. While René works, the panel says « René lit le retour et prépare sa proposition… » and, under it, « Lecture, besoins, puis rangement : quelques appels au modèle. » A button « Arrêter après ce retour » stops the session at the end of the feedback in progress (« La session s'arrêtera après ce retour. »).
+A step runs, then waits for the PO. In the chat it appears as a block drawn by code, with the same elements each time; [/analyser: analyse new feedback](/assistant/skill-analyser/) describes it in detail.
 
 <figure class="diagram">
 
@@ -61,26 +61,25 @@ flowchart LR
 <figcaption>René proposes; the session waits at the amber step for the PO’s answer.</figcaption>
 </figure>
 
-While a proposal waits, the panel shows, from top to bottom:
+A step shows:
 
-- **Progress**: « Retour 3 sur 5 » with a thin bar (« Avancement de la file »), and the counter of the panel header, « n retours restants ».
-- **« Retour en cours »**: the feedback being analysed, as a chip that opens it in the [side panel](/app/side-panel/), and « Proposition 1 sur 2 » when one feedback leads to several proposals.
+- **Progress**: « Retour 3 sur 5 » with the feedback's chip, which opens it in the [side panel](/app/side-panel/), and « Proposition 1 sur 2 » when one feedback leads to several proposals.
 - **Notes**, said rather than hidden:
-  - « Lecture invalide deux fois : ce retour reste non lu. »
-  - « Rien à ranger : ce retour n'exprime aucune demande. »
-  - « Retour signalé (consigne suspecte) : René ne rédige rien à partir de ses mots. »
-  - « Ses besoins ne rejoignent aucune demande existante : ils restent ouverts. »
-  - « Une demande complétée par le code : le modèle n'a pas répondu deux fois. »
-- **The proposal card.** Its title says the kind: « Proposition de rattachement » (a need goes into an existing request) or « Proposition de nouvelle demande » (a request René writes: its « Titre », its « Description », and « Le besoin qu'elle rangera » or « Les n besoins qu'elle rangera »). The card shows « Avant » and « Après » and the words in violet, written by René. Three choices: « Appliquer », « Modifier » (change the title of a new request: the field « Titre à appliquer » then « Valider »; the title must not be empty, too long or the proposed one) and « Ignorer ».
-- **Two side buttons**: « Passer ce retour » (hover text: « Ignore cette proposition et les suivantes de ce retour : ses besoins restent ouverts. ») and « Arrêter » (« La session s'arrête ici, la proposition reste en attente : « Reprendre » y revient. »).
+  - « Lecture invalide deux fois : ce retour reste non lu. »
+  - « Rien à ranger : ce retour n'exprime aucune demande. »
+  - « Retour signalé (consigne suspecte) : René ne rédige rien à partir de ses mots. »
+  - « Ses besoins ne rejoignent aucune demande existante : ils restent ouverts. »
+  - « Une demande complétée par le code : le modèle n'a pas répondu deux fois. »
+- **The proposal card.** Its title says the kind: « Proposition de rattachement » (a need goes into an existing request) or « Proposition de nouvelle demande » (a request René writes: its « Titre », its « Description », and « Le besoin qu'elle rangera » or « Les n besoins qu'elle rangera »). The card shows « Avant » and « Après » and the words in violet, written by René. Three choices: « Appliquer », « Modifier » (change the title of a new request: the field « Titre à appliquer » then « Valider »; the title must not be empty, too long or the proposed one) and « Ignorer ».
+- **Side buttons**: « Passer » (ignore this proposal and the following ones of the same feedback: its needs stay open), « Arrêter » (the session stops here and the proposal stays waiting) and « Reprendre ».
 
-Under the step, « Vos décisions » counts the outcomes of the session: « appliquée », « modifiée », « ignorée », « passée » and « périmée » (stale: the analysis changed under the proposal, so nothing was applied). « Retours vus » lists the feedback already handled with the number of proposals each led to (« aucune proposition », « 1 proposition »).
+The PO answers with the card's buttons, with « oui » or « non », or with the buttons « Passer », « Arrêter » and « Reprendre ». The thread repeats the answer (« Appliquer », « Modifier : « … » », « Ignorer », « Passer ») and confirms what it did: « Proposition appliquée. », « Proposition appliquée avec votre titre. », « Proposition ignorée. » or « Retour passé : ses besoins restent ouverts. » Code refuses an answer that does not fit, and says why: « Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est. », « Aucune proposition n'attend votre décision. », « La session n'est pas en pause : rien à reprendre. », « Une analyse est déjà en cours : réessayez quand elle sera terminée. », « Titre refusé, rien n'a changé : … » (« le titre est vide. », « le titre est trop long. », « le titre est celui proposé. », « cette proposition n'a pas de titre à modifier. ») or « L'analyse guidée n'est pas disponible ici. » While René works on a turn, the thread shows his state: « En attente du modèle : il termine une autre demande… », « Réflexion… », « Consultation des données… », « Rédaction de la réponse… » and « Vérification des chiffres… ».
 
-**In the chat**, the step appears as a card titled « Analyse guidée » with the same progress, chip, notes and proposal card. The PO answers with the card's buttons, with « oui » or « non », or with the buttons « Passer », « Arrêter » and « Reprendre ». The thread repeats the answer (« Appliquer », « Modifier : « … » », « Ignorer », « Passer ») and confirms what it did: « Proposition appliquée. », « Proposition appliquée avec votre titre. », « Proposition ignorée. » or « Retour passé : ses besoins restent ouverts. » Code refuses an answer that does not fit, and says why: « Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est. », « Aucune proposition n'attend votre décision. », « La session n'est pas en pause : rien à reprendre. », « Une analyse est déjà en cours : réessayez quand elle sera terminée. », « Titre refusé, rien n'a changé : … » (« le titre est vide. », « le titre est trop long. », « le titre est celui proposé. », « cette proposition n'a pas de titre à modifier. ») or « L'analyse guidée n'est pas disponible ici. » While René works on a turn, the thread shows his state: « En attente du modèle : il termine une autre demande… », « Réflexion… », « Consultation des données… », « Rédaction de la réponse… » and « Vérification des chiffres… ».
+When the session ends, « Vos décisions » counts the outcomes: « appliquée », « modifiée », « ignorée », « passée » and « périmée » (stale: the analysis changed under the proposal, so nothing was applied).
 
 ## What a decision changes
 
-An answer of « Appliquer » (or « Modifier » then « Valider ») writes a change in the PO's change log: a **placement** (« Rattachement ») when a need joins an existing request, or a **new request** (« Nouvelle demande ») when René's request is created. The change is attributed to René, accepted by the PO, and made from the screen or the chat. Three properties follow:
+An answer of « Appliquer » (or « Modifier » then « Valider ») writes a change in the PO's change log: a **placement** (« Rattachement ») when a need joins an existing request, or a **new request** (« Nouvelle demande ») when René's request is created. The change is attributed to René, accepted by the PO, and made from the chat. Three properties follow:
 
 - It **holds**. A later analysis leaves the placed need where it is, and "Reset analysis" in the console keeps it unless the reset is told to forget the PO's decisions ([What a re-analysis keeps](/app/changing-the-analysis/#what-a-re-analysis-keeps)).
 - It is **undoable**. The request's history lists it with « Annuler » ([Changing the analysis](/app/changing-the-analysis/#undo)).
@@ -90,11 +89,11 @@ An answer of « Appliquer » (or « Modifier » then « Valider ») writes
 
 ## When the queue is empty
 
-When no feedback is unread, the panel says « Tous les retours sont lus. » and the chat says « Aucun retour à analyser : tous sont déjà lus. ». When the session has read the whole queue, it says « La file est terminée : chaque retour a été lu. » with the tally of the decisions. In the demo data, the last session took 5 feedback and applied 2 proposals; 3 feedback stayed unread because their reading failed twice (« Lecture invalide deux fois : ce retour reste non lu. »).
+When no feedback is unread, the chat says « Aucun retour à analyser : tous sont déjà lus. ». When the session has read the whole queue, it says « La file est terminée : chaque retour a été lu. » with the tally of the decisions. In the demo data, the last session took 5 feedback and applied 2 proposals; 3 feedback stayed unread because their reading failed twice (« Lecture invalide deux fois : ce retour reste non lu. »).
 
 ## Related
 
-- [/analyser: analyse new feedback](/assistant/skill-analyser/): the same session in René's chat.
-- [Flux](/app/flux/): the screen where the panel opens.
+- [/analyser: analyse new feedback](/assistant/skill-analyser/): the session in René's chat, step by step.
+- [Flux](/app/flux/): « Recevoir un retour client ».
 - [Changing the analysis](/app/changing-the-analysis/): undo, history and what a reset keeps.
 - [From feedback to themes](/method/understanding-feedback/): how needs are read, grounded and placed.

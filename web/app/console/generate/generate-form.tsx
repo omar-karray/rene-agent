@@ -11,7 +11,7 @@ import { READ_ONLY_TITLE } from "@/lib/account";
 import type { RunSummary, StepState } from "@/lib/run-trace";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "../_components/can-act";
-import { GEN_ACTION, GenLabel, GenModelChip } from "../_components/generated";
+import { GEN_ACTION, GenLabel, GenModelChip } from "@/components/generated";
 import { CHANNELS, KINDS, type Channel, type GenerateSettings, type Job, type Kind, type Options } from "./api";
 
 /*

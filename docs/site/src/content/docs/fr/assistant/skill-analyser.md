@@ -5,15 +5,18 @@ sidebar:
   order: 70
 ---
 
-La compétence `/analyser` (« Analyser les retours ») mène l'analyse guidée depuis la discussion : René lit les retours pas encore lus, un à un, et propose où ranger chaque besoin. Cette page s'adresse à la Product Owner (la PO) qui préfère le faire dans la conversation plutôt que dans le panneau de Flux.
+La compétence `/analyser` (« Analyser les retours ») mène l'analyse guidée depuis la discussion : René lit les retours pas encore lus, un à un, et propose où ranger chaque besoin. Cette page s'adresse à la Product Owner (la PO) qui préfère le faire dans la conversation plutôt que de la laisser à une analyse complète.
 
 ## Ce que fait /analyser
 
-Taper `/analyser` ouvre l'analyse guidée. La session est la même que celle du panneau « Analyser avec René » dans « Flux » : une décision prise dans la discussion apparaît dans le panneau, et inversement, et il n'y a qu'une session à la fois. Voir [Analyse guidée](/fr/app/guided-analysis/) pour ce que l'analyse lit et ce qu'une décision change.
+Taper `/analyser` ouvre l'analyse guidée ; la session tourne ici, dans la discussion, et il n'y a qu'une session à la fois. Voir [Analyse guidée](/fr/app/guided-analysis/) pour ce que l'analyse lit et ce qu'une décision change.
 
 - Si aucune session ne tourne, la commande en démarre une.
 - Si la session est arrêtée, la commande la reprend.
 - Si une proposition attend déjà, la commande la montre de nouveau.
+- `/analyser FB-412` (une clé de retour) démarre une nouvelle session sur ce retour en premier, quand il est non lu ; René poursuit ensuite avec les autres retours non lus, du plus ancien au plus récent. Si une session attend déjà, la commande montre cette session comme avant : la clé ne passe pas devant la file.
+
+« Flux » envoie la commande à la place de la PO. Après « Recevoir un retour client », une fois le nouveau retour lu, la discussion de René s'ouvre et envoie d'elle-même `/analyser FB-<n>` ; si une réponse est encore en cours d'écriture à ce moment-là, la commande est placée dans la zone de saisie pour que la PO l'envoie. Pendant qu'une session est en cours, `/analyser FB-<n>` n'en démarre pas une autre : le retour rejoint la file de la session en cours, et René le prend au bout de la file. Voir [Flux](/fr/app/flux/#recevoir-un-retour-client).
 
 C'est le code qui mène l'analyse, pas le modèle. Le code lit le retour suivant, propose où ranger chacun de ses besoins (dans une demande existante, ou dans une nouvelle demande rédigée à partir du retour) et attend la PO. Une étape lancée depuis la discussion ne fait aucun appel au modèle de René pour la décision elle-même. René ne répond qu'aux questions que la PO pose entre deux décisions.
 
@@ -66,7 +69,7 @@ Le code dit pourquoi une étape n'a rien fait, au lieu de l'ignorer.
 | « Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est. » | La carte cliquée n'est pas la proposition que la session tient maintenant ; la discussion montre la proposition en cours. |
 | « Aucune proposition n'attend votre décision. » | Une décision alors que rien n'attend. |
 | « La session n'est pas en pause : rien à reprendre. » | « Reprendre » alors que la session n'est pas arrêtée. |
-| « Une analyse est déjà en cours : réessayez quand elle sera terminée. » | Une étape tourne dans le panneau, ou un autre traitement réécrit l'analyse. |
+| « Une analyse est déjà en cours : réessayez quand elle sera terminée. » | Une autre étape tourne, ou un autre traitement réécrit l'analyse. |
 | « Titre refusé, rien n'a changé : » suivi de la raison | Le nouveau titre est vide, trop long, ou identique à celui proposé. |
 | « L'analyse guidée n'est pas disponible ici. » | Aucune session guidée n'est disponible. |
 
@@ -84,7 +87,7 @@ Un retour qui tente de donner des consignes à une IA est signalé : René ne r�
 
 ## À lire aussi
 
-- [Analyse guidée](/fr/app/guided-analysis/) : la même session dans le panneau de Flux, et ce qu'une décision change.
+- [Analyse guidée](/fr/app/guided-analysis/) : le principe, les points d'entrée, et ce qu'une décision change.
 - [Les compétences](/fr/assistant/skills/) : démarrer et quitter une compétence.
 - [Les propositions](/fr/assistant/proposals/) : la carte, « oui » et « non ».
 - [Du retour au thème](/fr/method/understanding-feedback/) : comment se forment besoins, demandes et thèmes.

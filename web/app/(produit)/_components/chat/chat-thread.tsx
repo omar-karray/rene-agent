@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
 import { ArrowUp, Loader2, Square } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,8 @@ export type ChatThreadProps = {
   notices?: readonly RunNotice[];
   /** Hides a notice; without it no notice is shown (the console's panel). */
   onDismissNotice?: (id: number) => void;
+  /** Lends the thread's send to the frame (the product's `ChatApi.ask`); returns the unregister. */
+  registerSend?: (send: (text: string) => boolean) => () => void;
 };
 
 /**
@@ -81,6 +83,7 @@ export function ChatThread({
   readOnly = false,
   notices = NO_NOTICES,
   onDismissNotice,
+  registerSend,
 }: ChatThreadProps) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
@@ -107,12 +110,20 @@ export function ChatThread({
   // The PO's own model for the chat, sent with each message when it can answer; else the console's (ADR-062).
   const choice = useChatModel();
 
-  function send(text: string) {
+  /** Sends `text` as the PO's message; false when nothing was sent (empty, or a turn still running). */
+  function send(text: string): boolean {
     const question = text.trim();
-    if (!question || running) return;
+    if (!question || running) return false;
     stick.current = true;
     void assistant.send(question, context, llm.data ? usableChoice(llm.data, choice) : choice);
+    return true;
   }
+  // The frame's `ask` calls the latest `send` (this render's context, model and running state).
+  const latestSend = useRef(send);
+  useEffect(() => {
+    latestSend.current = send;
+  });
+  useEffect(() => registerSend?.((text) => latestSend.current(text)), [registerSend]);
 
   /** A guided entry's button (TC.37): the PO's answer, as her message, with the step code runs. */
   async function answerGuided(button: GuidedButton, said: string): Promise<void> {

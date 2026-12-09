@@ -1,0 +1,82 @@
+// « Recevoir un retour client »'s pure rules (lib/sample.ts): where each step shows, when the page polls, what the
+// header's button does. `node --test` strips the types; no network, no DOM.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  canSend,
+  analyseCommand,
+  handOff,
+  delivering,
+  inModal,
+  MAX_TEXT,
+  othersBusy,
+  pollInterval,
+  stages,
+  type SampleView,
+} from "./sample.ts";
+
+function view(over: Partial<SampleView>): SampleView {
+  return {
+    step: "idle",
+    yours: true,
+    item: null,
+    feedback_id: null,
+    feedback_key: null,
+    error: null,
+    detail: null,
+    expires_at: null,
+    ...over,
+  };
+}
+
+test("the page polls while the server works, and only then", () => {
+  assert.equal(pollInterval(undefined), false);
+  for (const step of ["generating", "delivering", "ingesting"] as const) assert.equal(pollInterval(view({ step })), 1000);
+  for (const step of ["idle", "review", "done", "error"] as const) assert.equal(pollInterval(view({ step })), false);
+});
+
+test("the modal holds the whole flow, from the writing to the read; the page behind never changes", () => {
+  for (const step of ["generating", "review", "delivering", "ingesting", "error"] as const)
+    assert.equal(inModal(view({ step })), true);
+  assert.equal(inModal(view({ step: "done" })), false); // found: the modal closes into René's chat
+  assert.equal(inModal(view({ step: "idle" })), false);
+  assert.equal(delivering(view({ step: "ingesting" })), true);
+  assert.equal(delivering(view({ step: "review" })), false);
+  // someone else's flow: not shown, and the button waits for it
+  assert.equal(inModal(view({ step: "review", yours: false })), false);
+  assert.equal(othersBusy(view({ step: "review", yours: false })), true);
+  assert.equal(othersBusy(view({ step: "done", yours: false })), false);
+  assert.equal(othersBusy(view({ step: "generating" })), false);
+});
+
+test("the text is sent when it is not blank and within the bound", () => {
+  assert.equal(canSend("Bonjour"), true);
+  assert.equal(canSend("   \n"), false);
+  assert.equal(canSend("x".repeat(MAX_TEXT)), true);
+  assert.equal(canSend("x".repeat(MAX_TEXT + 1)), false);
+});
+
+test("the modal's two lines follow the step: written, then on its way until René's chat takes it", () => {
+  const states = (v: SampleView) => stages(v).map((s) => s.state);
+  assert.deepEqual(states(view({ step: "delivering" })), ["done", "current"]);
+  assert.deepEqual(states(view({ step: "ingesting" })), ["done", "current"]);
+  assert.deepEqual(states(view({ step: "done" })), ["done", "done"]);
+  assert.deepEqual(states(view({ step: "error", error: "delivery" })), ["done", "failed"]);
+  assert.deepEqual(states(view({ step: "error", error: "ingest" })), ["done", "failed"]);
+  assert.deepEqual(
+    stages(view({ step: "ingesting" })).map((s) => s.id),
+    ["prepare", "deliver"],
+  );
+});
+
+test("René's chat is sent the analysis command on the new feedback", () => {
+  assert.equal(analyseCommand("FB-501"), "/analyser FB-501");
+});
+
+test("the guided analysis starts on the new feedback only when this tab followed the flow to its end", () => {
+  const done = view({ step: "done", feedback_id: 501, feedback_key: "FB-501" });
+  assert.equal(handOff(done, true), "FB-501");
+  assert.equal(handOff(done, false), null); // a reload after the end: nothing starts by itself
+  assert.equal(handOff({ ...done, yours: false }, true), null);
+  assert.equal(handOff(view({ step: "ingesting" }), true), null);
+});

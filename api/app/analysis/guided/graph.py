@@ -9,7 +9,8 @@ placement a proposal the PO decides at an `interrupt()`.
     read_feedback, ground_needs, place_needs ── pause_session ⏸ (the model server stopped answering)
     pause_session ─ await_decision | read_feedback | pick_feedback   (« Reprendre »: where it left off)
 
-- `load_queue` (code): the feedback never read, oldest first (`queue.queue_of`); the session's tally at zero.
+- `load_queue` (code): the feedback never read, oldest first, the one the session was started on ahead
+  (`queue.queue_of`, `first`); the session's tally at zero.
 - `pick_feedback` (code): the next of the queue; END when none is left. Feedback with nothing to propose are
   passed over without stopping, `QUIET_LIMIT` at most in one step: then `pause_session`, which the panel
   resumes at once unless the PO pressed « Arrêter » (one step of the PO's never waits on many model calls).
@@ -46,7 +47,7 @@ from app.analysis.context import AnalysisContext
 from app.analysis.graphs import ground_needs as grounding
 from app.analysis.graphs import read_feedback as reading
 from app.analysis.guided.drafts import Draft, drafts_of
-from app.analysis.guided.queue import OUTCOMES, Note, Outcome, counted, notes_of, queue_of
+from app.analysis.guided.queue import OUTCOMES, Note, Outcome, arrivals, counted, notes_of, queue_of
 from app.analysis.reading.select import Selection
 from app.analysis.requests.place import place
 from app.changes.service import Changes, Decision, ProposalView
@@ -111,6 +112,7 @@ class Pause(TypedDict):
 
 
 class GuidedState(TypedDict, total=False):
+    first: int | None  # the feedback the session was started on, read first (`session.start`); then cleared
     queue: list[int]  # the unread feedback when the session started, oldest first
     cursor: int  # how many of the queue were taken
     feedback_id: int | None  # the feedback being analysed
@@ -154,8 +156,9 @@ def _requests(ctx: AnalysisContext) -> Any:
 
 async def load_queue(state: GuidedState, runtime: Context) -> GuidedState:
     """A fresh session: every key set, so a session started on the thread of a finished one starts clean."""
-    queue = queue_of(await runtime.context.analysis.readings.unread())
+    queue = queue_of(await runtime.context.analysis.readings.unread(), state.get("first"))
     return {
+        "first": None,  # the thread keeps its keys: a later session must not inherit this one's start
         "queue": queue,
         "cursor": 0,
         "feedback_id": None,
@@ -171,13 +174,18 @@ async def load_queue(state: GuidedState, runtime: Context) -> GuidedState:
 
 
 async def pick_feedback(state: GuidedState, runtime: Context) -> GuidedState:
-    """The next feedback of the queue; none left, or `QUIET_LIMIT` passed over in this step: no feedback."""
+    """The next feedback of the queue; at its end, the feedback that arrived since join it (`arrivals`); none
+    left, or `QUIET_LIMIT` passed over in this step: no feedback."""
     queue, cursor = state.get("queue", []), state.get("cursor", 0)
+    joined: GuidedState = {}
     if cursor >= len(queue):
-        return {"feedback_id": None}
+        queue = [*queue, *arrivals(await runtime.context.analysis.readings.unread(), queue)]
+        if cursor >= len(queue):
+            return {"feedback_id": None}
+        joined = {"queue": queue}
     if state.get("quiet", 0) >= QUIET_LIMIT:
         return {"feedback_id": None, "quiet": 0} | _pause("quiet", "pick_feedback")
-    return {
+    return joined | {
         "feedback_id": queue[cursor],
         "cursor": cursor + 1,
         "read_failed": False,

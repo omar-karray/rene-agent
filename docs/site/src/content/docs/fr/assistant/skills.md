@@ -26,7 +26,7 @@ Le menu dit « Aucune compétence ne correspond. » quand les lettres tapées ne
 
 Tant qu'une compétence est active, une barre au-dessus de la zone de saisie montre le titre et la commande de la compétence, par exemple « Organiser les demandes · /organiser », avec un bouton « Quitter ». Au survol, la barre indique que René suit la méthode de cette compétence, avec ses seuls outils, jusqu'à ce que la PO la quitte. L'étiquette pour les lecteurs d'écran de la barre est « Compétence en cours ».
 
-« Quitter » termine la compétence et René retrouve ses outils habituels. Le bouton attend pendant que René répond ; si la compétence ne peut pas être quittée, la fenêtre dit « La compétence n'a pas pu être quittée : réessayez une fois la réponse terminée. » Quitter `/analyser` ne supprime pas la session d'analyse guidée : elle reste où elle en est et le panneau de Flux peut la reprendre.
+« Quitter » termine la compétence et René retrouve ses outils habituels. Le bouton attend pendant que René répond ; si la compétence ne peut pas être quittée, la fenêtre dit « La compétence n'a pas pu être quittée : réessayez une fois la réponse terminée. » Quitter `/analyser` ne supprime pas la session d'analyse guidée : elle reste où elle en est et `/analyser` la reprend.
 
 ## Les trois compétences
 

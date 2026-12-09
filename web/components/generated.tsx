@@ -4,9 +4,10 @@ import { shortModel } from "@/lib/health";
 import { cn } from "@/lib/utils";
 
 /*
- * The Playground's amber in the console (TC.13, TC.25). The dataset generator and the assistant workbench are dev
- * tools outside René: what they write (fictional feedback, questions for René's eval) and the model that wrote it
- * carry `--gen`, so it is never read as René's own work, which keeps his violet (`ai.tsx`). The same shapes as
+ * The generators' amber (TC.13, TC.25). The dataset generator and the assistant workbench are dev tools outside René:
+ * what they write (fictional feedback, questions for René's eval) and the model that wrote it carry `--gen`, so it is
+ * never read as René's own work, which keeps his violet (`ai.tsx`). The product shows it once: Flux's « Recevoir un
+ * retour client » modal, whose feedback the generator agent writes (ADR-109). The same shapes as
  * `ai.tsx`, another ink: a few class lists, not logic. Amber is an accent here (a mark, a rule, the primary action),
  * never a fill of the page.
  */

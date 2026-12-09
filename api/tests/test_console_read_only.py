@@ -50,6 +50,13 @@ OPEN: dict[tuple[str, str], str] = {
     ("POST", "/analysis/guided/start"): "product: Flux's guided analysis",
     ("POST", "/analysis/guided/decision"): "product: Flux's guided analysis",
     ("POST", "/analysis/guided/resume"): "product: Flux's guided analysis",
+    # Flux's « Recevoir un retour client » (ADR-109): fictional data only, through the generator's own
+    # functions (whose console routes stay an admin's); one flow at a time for the whole API.
+    ("POST", "/flux/sample"): (
+        "product: one fictional feedback for the PO to analyse with René; one at a time"
+    ),
+    ("POST", "/flux/sample/send"): "product: the PO's reviewed fictional feedback, sent; one at a time",
+    ("DELETE", "/flux/sample"): "product: the PO's fictional feedback discarded, nothing sent",
     ("POST", "/changes"): "product: a PO's change",
     ("POST", "/changes/preview"): "product: a change previewed, nothing written",
     ("POST", "/changes/{entry_id}/undo"): "product: a PO's undo",

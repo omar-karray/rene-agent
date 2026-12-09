@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GeneratorHeader } from "../_components/generated";
+import { GeneratorHeader } from "@/components/generated";
 import { QueryError } from "../_components/status";
 import { generateApi, type GenerateSettings } from "./api";
 import { BatchReview } from "./batch-review";

@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { actionTitle } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
-import { GEN_ACTION, GenBlock, GenModelChip, GenText } from "../_components/generated";
+import { GEN_ACTION, GenBlock, GenModelChip, GenText } from "@/components/generated";
 import { AfterLoad } from "./after-load";
 import {
   CHANNELS,

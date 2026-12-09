@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import type { RunSummary, StepState } from "@/lib/run-trace";
 import { useCanAct } from "../_components/can-act";
-import { GEN_ACTION, GenLabel, GenModelChip } from "../_components/generated";
+import { GEN_ACTION, GenLabel, GenModelChip } from "@/components/generated";
 import { clamp, Field } from "../generate/generate-form";
 import type { Category, Job, Layer, Options, SetSettings } from "./api";
 import { CategoryFilter, dealCounts, LayerSliders, needsFollowUps, servedLayers, SubjectPicker, ToolFilter, withinServed } from "./set-aim";

@@ -23,6 +23,14 @@ export const BRAND: { readonly name: string; readonly tagline: Line; readonly sh
 };
 
 /** A page <title>: "Analyse · René". */
+/** René's public documentation (the docs site, ADR-036): English at the root, French under `/fr/`. */
+export const DOCS_URL = "https://rene-docs.ok-demo.workers.dev";
+
+/** The docs in the reader's language: the French twin under `/fr/`, English at the root. */
+export function docsHref(locale: "fr" | "en"): string {
+  return locale === "fr" ? `${DOCS_URL}/fr/` : `${DOCS_URL}/`;
+}
+
 export function pageTitle(screen: string): string {
   return `${screen} · ${BRAND.name}`;
 }

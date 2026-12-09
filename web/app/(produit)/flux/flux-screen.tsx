@@ -2,16 +2,19 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Inbox, Sparkles, SquareKanban } from "lucide-react";
+import { ExternalLink, Inbox, MailPlus, SquareKanban } from "lucide-react";
 import { useT } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { TwoPanes, useTwoPaneWorkspace } from "@/components/workspace/two-panes";
 import { flux, NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
+import { analyseCommand, isRunning, othersBusy } from "@/lib/sample";
+import { useChat } from "../_components/chat/chat-context";
 import { useFeedbackSheet, usePanelPage, type PanelPage } from "../_components/feedback-sheet";
 import { PageHeader } from "../_components/text";
 import { BacklogColumn } from "./backlog-column";
 import { FeedColumn } from "./feed-column";
-import { GuidedPanel } from "./guided-panel";
+import { SampleDialog } from "./sample-dialog";
+import { useSampleFlow } from "./sample-flow";
 import { FLUX_WORKSPACE, type PaneId } from "./workspace";
 
 /*
@@ -25,9 +28,10 @@ import { FLUX_WORKSPACE, type PaneId } from "./workspace";
  *   folded feed unfolds to show the result).
  * Esc closes the panel, then clears the chosen feedback, then the work-item filter.
  *
- * « Analyser avec René » (P7) opens the guided analysis in the right pane, in place of the backlog (guided-panel.tsx):
- * the feed stays beside it, and a feedback key it shows opens in the side panel like a row of the feed. Closing it
- * brings the backlog back; the session waits on the server.
+ * « Recevoir un retour client » (ADR-109), always in the header: the generator agent writes one fictional customer
+ * feedback, the PO reviews it in a modal (sample-dialog.tsx), which then follows it to its channel and its read: the
+ * page behind never changes. Once it is found, the modal closes, the new row is on top of the feed, and René's chat is
+ * sent `/analyser FB-…` (`ChatApi.ask`): a session starts on it, or, while one runs, it joins that session's queue.
  *
  * The header is every page's (`PageHeader`, TU.10), with the two tools behind the page as quiet links on its right. No
  * count tiles: each pane's header already counts its side, and the workspace keeps the viewport's height.
@@ -76,7 +80,7 @@ export function FluxScreen() {
   const current = selected?.id === selectedId ? selected : null;
   const [tab, setTab] = useState<PaneId>("feed");
   const [scroll, setScroll] = useState<ScrollRequest | null>(null);
-  const [guided, setGuided] = useState(false);
+  const chat = useChat();
   const workspace = useTwoPaneWorkspace(FLUX_WORKSPACE);
   const revealPane = workspace.reveal;
 
@@ -104,15 +108,12 @@ export function FluxScreen() {
     [revealPane],
   );
 
-  const openGuided = useCallback(() => {
-    setGuided(true);
-    setTab("backlog"); // narrow screens: the right column is where it shows
-    revealPane("backlog");
-  }, [revealPane]);
+  const sample = useSampleFlow({
+    onFound: (feedbackKey) => chat?.ask(analyseCommand(feedbackKey)), // the new row is on top; René reads it in the chat
+  });
 
   const showInBacklog = useCallback(
     (id: string) => {
-      setGuided(false); // the backlog comes back to show the item
       setTab("backlog");
       revealPane("backlog");
       scrollTo(id);
@@ -159,12 +160,12 @@ export function FluxScreen() {
             <Button
               variant="outline"
               size="sm"
-              title={t.flux.guided.openHint}
-              aria-pressed={guided}
-              onClick={guided ? () => setGuided(false) : openGuided}
+              title={othersBusy(sample.view) ? t.flux.sample.othersBusy : t.flux.sample.receiveHint}
+              disabled={othersBusy(sample.view) || isRunning(sample.view?.step) || sample.starting}
+              onClick={sample.receive}
             >
-              <Sparkles className="text-ai" aria-hidden />
-              {t.flux.guided.open}
+              <MailPlus className="text-gen" aria-hidden />
+              {t.flux.sample.receive}
             </Button>
             <ToolButtons />
           </div>
@@ -201,8 +202,8 @@ export function FluxScreen() {
             id: BACKLOG_ID,
             tab: (
               <>
-                {guided ? t.flux.guided.title : t.flux.tabs.backlog}
-                {!guided && highlighted.size > 0 && (
+                {t.flux.tabs.backlog}
+                {highlighted.size > 0 && (
                   <span className="rounded-full bg-foreground px-1.5 font-mono text-[11px] leading-4 text-background tabular-nums">
                     {highlighted.size}
                     <span className="sr-only"> {t.flux.workspace.linked(highlighted.size)}</span>
@@ -211,22 +212,20 @@ export function FluxScreen() {
               </>
             ),
             minPx: MIN_BACKLOG_PX,
-            render: (fold) =>
-              guided ? (
-                <GuidedPanel id={BACKLOG_ID} onClose={() => setGuided(false)} {...fold} />
-              ) : (
-                <BacklogColumn
-                  id={BACKLOG_ID}
-                  activeId={filters.backlogItem?.id ?? null}
-                  highlighted={highlighted}
-                  scroll={scroll}
-                  onSelect={selectBacklogItem}
-                  {...fold}
-                />
-              ),
+            render: (fold) => (
+              <BacklogColumn
+                id={BACKLOG_ID}
+                activeId={filters.backlogItem?.id ?? null}
+                highlighted={highlighted}
+                scroll={scroll}
+                onSelect={selectBacklogItem}
+                {...fold}
+              />
+            ),
           },
         ]}
       />
+      <SampleDialog flow={sample} />
     </div>
   );
 }

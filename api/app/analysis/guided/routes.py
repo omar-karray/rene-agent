@@ -2,9 +2,11 @@
 
 - `GET /analysis/guided`: the session as the panel shows it (`GuidedView`): `idle` with the unread count, a
   proposal `waiting`, `paused` (with why), or `done`.
-- `POST /analysis/guided/start`: the PO's button. Starts a session over the unread feedback and runs it to its
-  first proposal (synchronous, like a story draft: a step is one feedback's reading, grounding and writing on
-  the model, a few at most when they leave nothing to propose). A session that waits is answered as it is.
+- `POST /analysis/guided/start` (`{first?}`, optional): starts a session over the unread feedback and runs it
+  to its first proposal (synchronous, like a story draft: a step is one feedback's reading, grounding and
+  writing on the model, a few at most when they leave nothing to propose). `first`, a feedback id, is read
+  before the others when it is unread: Flux's « Recevoir un retour client » starts the session on the feedback
+  that just arrived (`app/seedgen/sample.py`). A session that waits is answered as it is.
 - `POST /analysis/guided/decision {proposal_id, action, title?}`: Appliquer (`apply`), Modifier (`edit`, a
   new request's title), Ignorer (`reject`), Passer (`skip`: the rest of this feedback), Arrêter (`stop`). The
   answer to a proposal that is not the one on screen resumes nothing (a double click applies once). 404 for an
@@ -24,7 +26,8 @@ from collections.abc import Callable, Coroutine
 from dataclasses import replace
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.analysis.context import AnalysisContext, SqlRunStore, live_context
 from app.analysis.guided import session
@@ -119,10 +122,18 @@ async def guided_view(ctx: Guided) -> GuidedView:
     return await session.session_view(ctx)
 
 
+class GuidedStart(BaseModel):
+    """What a session starts on: `first`, a feedback id read before the others (when it is unread)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    first: int | None = Field(default=None, ge=1)
+
+
 @router.post("/analysis/guided/start", dependencies=[Free])
-async def guided_start(ctx: Guided) -> GuidedView:
-    """The PO's « Analyser avec René »: the first proposal, or the session that already waits."""
-    return await _stepped(session.start(ctx))
+async def guided_start(ctx: Guided, body: Annotated[GuidedStart | None, Body()] = None) -> GuidedView:
+    """The first proposal, or the session that already waits."""
+    return await _stepped(session.start(ctx, body.first if body else None))
 
 
 @router.post("/analysis/guided/decision", dependencies=[Free])

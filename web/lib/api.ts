@@ -16,6 +16,7 @@ import { parseAccount, type Account } from "./account";
 import type { GuidedAction, GuidedView } from "./guided";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
+import type { SampleView } from "./sample";
 import type {
   BatchReport,
   BatchRequest,
@@ -193,10 +194,12 @@ export const api = {
   /** « Analyser avec René » (P7): the session as the Flux panel shows it; no model call. */
   guided: () => request<GuidedView>("/analysis/guided"),
   /**
-   * A new session over the unread feedback, run to its first proposal (synchronous: a few model calls); a session that
-   * waits is answered as it is. 409 while another analysis runs or a step is running.
+   * A new session over the unread feedback, run to its first proposal (synchronous: a few model calls); `first`, a
+   * feedback id, is read before the others. A session that waits is answered as it is. 409 while another analysis runs
+   * or a step is running.
    */
-  startGuided: () => request<GuidedView>("/analysis/guided/start", { method: "POST" }),
+  startGuided: (first?: number) =>
+    request<GuidedView>("/analysis/guided/start", first === undefined ? { method: "POST" } : jsonBody("POST", { first })),
   /**
    * The PO's answer to the proposal on screen (`title` with `edit` only), then on to the next. An answer to another
    * proposal moves nothing. 422: the title is refused; 409: a step is running.
@@ -208,4 +211,13 @@ export const api = {
     ),
   /** « Reprendre »: a paused session goes on where it stopped. */
   resumeGuided: () => request<GuidedView>("/analysis/guided/resume", { method: "POST" }),
+
+  /** « Recevoir un retour client » (ADR-109): the flow, one at a time for the whole API; no model call. */
+  sample: () => request<SampleView>("/flux/sample"),
+  /** The generator writes one feedback (another one from the review: « Régénérer »). 409 busy, 503 no cloud model. */
+  startSample: () => request<SampleView>("/flux/sample", { method: "POST" }),
+  /** « Valider et envoyer »: the PO's text, then the delivery and the read, in the background. 409, 422. */
+  sendSample: (text: string) => request<SampleView>("/flux/sample/send", jsonBody("POST", { text })),
+  /** « Annuler »: nothing is sent. */
+  cancelSample: () => request<SampleView>("/flux/sample", { method: "DELETE" }),
 };

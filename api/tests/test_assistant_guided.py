@@ -74,6 +74,7 @@ def chat_on(*texts: str, script: tuple[Any, ...] = ()) -> GuidedChat:
     [
         ("/analyser", False, "open"),
         ("/analyser", True, "open"),
+        ("/analyser FB-3", False, "open"),
         ("oui", True, "apply"),
         ("Oui !", True, "apply"),
         ("non", True, "reject"),
@@ -92,6 +93,13 @@ def test_a_step_is_the_command_or_inside_the_skill_a_whole_typed_word(
     command = message.startswith("/analyser")
     step = step_of(message, None, command=command, in_skill=in_skill)
     assert (None if step is None else step.move) == move
+
+
+def test_a_feedback_key_after_the_command_is_the_feedback_read_first() -> None:
+    assert step_of("/analyser FB-412", None, command=True, in_skill=False) == Step(move="open", first=412)
+    assert step_of("/analyser", None, command=True, in_skill=False) == Step(move="open")
+    not_feedback = step_of("/analyser CAD-12", None, command=True, in_skill=False)
+    assert not_feedback == Step(move="open")  # a backlog key is not a feedback
 
 
 def test_a_button_names_its_card_and_only_edit_carries_a_title() -> None:
@@ -119,6 +127,16 @@ def test_the_skill_ships_with_read_tools_only_and_the_graph_routes_its_steps_to_
 
 
 # ── The command, the typed decisions, a question in between ────────────────────────────────────────
+
+
+def test_the_command_with_a_key_starts_the_session_on_that_feedback() -> None:
+    chat = chat_on()
+    chat.ask("/analyser FB-5")  # the newest: without the key, it would be read last
+
+    view = run(session.session_view(chat.world.ctx))
+    assert (view.status, view.feedback_id) == ("waiting", 5)
+    assert view.progress is not None and view.progress.taken == 1
+    assert chat.model.seen == []
 
 
 def test_the_command_starts_the_session_by_code_with_no_chat_model_call() -> None:

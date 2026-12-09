@@ -28,7 +28,7 @@ import { orderedCells, syntaxOf, toggled } from "@/lib/bench-selection";
 import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
-import { GEN_ACTION } from "../_components/generated";
+import { GEN_ACTION } from "@/components/generated";
 import { QueryError } from "../_components/status";
 import {
   SLOTS,

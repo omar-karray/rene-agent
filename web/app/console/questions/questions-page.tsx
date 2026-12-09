@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { OpenAt } from "@/lib/bench-results";
 import { BRAND } from "@/lib/brand";
-import { GeneratorHeader } from "../_components/generated";
+import { GeneratorHeader } from "@/components/generated";
 import { QueryError } from "../_components/status";
 import { questionSetsApi, type Imported, type ResolvedSet, type SetSettings, type ThreadSetMade } from "./api";
 import { GeneratorCard } from "./generator-card";

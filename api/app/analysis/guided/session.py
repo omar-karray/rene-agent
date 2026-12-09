@@ -176,13 +176,14 @@ async def _exclusive(ctx: GuidedContext, given: GuidedState | Command[Any]) -> G
         return await _step_once(ctx, given)
 
 
-async def start(ctx: GuidedContext) -> GuidedView:
-    """A new session over the unread feedback, run to its first proposal. A session that waits (a proposal on
-    screen, or paused) is answered as it is: « Reprendre » continues it."""
+async def start(ctx: GuidedContext, first: int | None = None) -> GuidedView:
+    """A new session over the unread feedback, run to its first proposal; `first` (a feedback id) is read
+    before the others when it is unread (Flux's « Recevoir un retour client »). A session that waits (a
+    proposal on screen, or paused) is answered as it is: « Reprendre » continues it."""
     snapshot = await _graph(ctx).aget_state(_config())
     if waiting_for(snapshot) is not None:
         return await session_view(ctx)
-    return await _exclusive(ctx, {})
+    return await _exclusive(ctx, {"first": first})
 
 
 async def decide(ctx: GuidedContext, decision: GuidedDecision) -> GuidedView:

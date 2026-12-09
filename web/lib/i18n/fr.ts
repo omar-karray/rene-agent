@@ -25,6 +25,7 @@ import type {
   StoryStatus,
   UnrankedReason,
 } from "../product";
+import type { SampleError } from "../sample";
 import type { StoryState, StoryTab } from "../stories";
 import type { FocusType, Page, Phase, RecordType, RefType, SectionType } from "../assistant";
 import type {
@@ -68,6 +69,8 @@ export const fr = {
   shell: {
     nav: "Écrans",
     settings: "Réglages",
+    docs: "Documentation",
+    docsTitle: `La documentation de ${BRAND.name}, dans un nouvel onglet`,
     /* The footer of every screen: the product's line and its author. */
     credit: `${BRAND.name}, le copilote des PO · conçu et réalisé par Omar Karray`,
     language: "Langue",
@@ -1948,38 +1951,68 @@ export const fr = {
      * The guided analysis (P7), in a panel in place of the backlog column: the assistant reads the
      * unread feedback one by one and proposes where each need goes; nothing changes without the PO's decision.
      */
+    /*
+     * « Recevoir un retour client » (ADR-109): one fictional feedback written by the generator, reviewed in a modal,
+     * delivered to its channel, read, then analysed in the guided panel. The text is customer data: shown as text.
+     */
+    sample: {
+      receive: "Recevoir un retour client",
+      receiveHint: `L'agent générateur écrit un retour client fictif ; vous le relisez, il arrive dans son canal, puis ${BRAND.name} l'analyse avec vous dans le chat.`,
+      othersBusy: "Un autre utilisateur prépare un retour client : réessayez dans un instant.",
+      title: "Un retour client arrive",
+      description:
+        `Un retour fictif, écrit par l'agent générateur, pas par ${BRAND.name}. Relisez-le, modifiez-le si vous le souhaitez, puis envoyez-le : il arrivera dans son canal comme un vrai retour, et ${BRAND.name} l'analysera avec vous dans le chat.`,
+      byline: "Écrit par l'agent générateur",
+      preparing: "L'agent générateur écrit un retour client…",
+      text: "Message du client",
+      length: (n: number, max: number) => `${n} / ${max} caractères`,
+      subject: "Objet",
+      facts: "Choisi par le code",
+      channel: "Canal",
+      customer: "Client",
+      newCustomer: "nouveau client",
+      author: "Auteur",
+      kind: "Type",
+      commentOn: "Sous l'élément",
+      date: "Reçu le",
+      injection: "Contient une consigne adressée à l'IA (test de sécurité)",
+      noInjection: "Aucune consigne adressée à l'IA",
+      send: "Valider et envoyer",
+      regenerate: "Régénérer",
+      cancel: "Annuler",
+      retry: "Réessayer",
+      by: {
+        email: "par e-mail",
+        intake: "par un ticket Intake",
+        comment: "par un commentaire Plane",
+        inapp: "par le widget in-app",
+      } satisfies Record<Channel, string>,
+      steps: {
+        prepare: "L'agent générateur écrit un retour client",
+        deliver: (by: string) => `Le retour arrive ${by}`,
+      },
+      stepStates: { done: "fait", current: "en cours", waiting: "à venir", failed: "échec" },
+      errors: {
+        generation: "Le générateur n'a pas pu écrire le retour. Réessayez dans un instant.",
+        dropped: "Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre.",
+        delivery: "Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez.",
+        ingest: `Le retour est parti, mais ${BRAND.name} ne l'a pas retrouvé en lisant les canaux.`,
+      } satisfies Record<SampleError, string>,
+      busy: `${BRAND.name} est occupé (une lecture des canaux, une analyse, une priorisation ou une génération est en cours) : réessayez dans un instant.`,
+      notConfigured: `Le modèle cloud n'est pas configuré : ${BRAND.name} ne peut pas écrire de retour client.`,
+      sendRefused:
+        "Envoi impossible pour l'instant : une autre action est en cours, ou ce retour n'attend plus (15 minutes passées). Réessayez, ou régénérez-en un.",
+    },
     guided: {
-      open: `Analyser avec ${BRAND.name}`,
-      openHint: `${BRAND.name} lit un à un les retours pas encore lus et vous propose où ranger chaque besoin.`,
-      title: `Analyser avec ${BRAND.name}`,
-      close: "Fermer le panneau",
-      closeHint: "La session reste où elle en est : rouvrez le panneau pour la reprendre.",
-      intro: `${BRAND.name} lit un à un les retours pas encore lus, puis propose où ranger chacun de leurs besoins : dans une demande existante, ou dans une nouvelle demande qu'il rédige. Chaque proposition attend votre décision ; rien ne change sans vous.`,
-      unread: (n: number) =>
-        n === 0 ? "Tous les retours sont lus." : `${plural(n, "retour", "retours")} pas encore ${n > 1 ? "lus" : "lu"}.`,
-      start: "Commencer",
-      restart: "Analyser les nouveaux retours",
-      loading: "Chargement de la session…",
       working: `${BRAND.name} lit le retour et prépare sa proposition…`,
-      workingNote: "Lecture, besoins, puis rangement : quelques appels au modèle.",
       progress: (taken: number, total: number) => `Retour ${taken} sur ${total}`,
-      progressLabel: "Avancement de la file",
-      current: "Retour en cours",
       step: (step: number, steps: number) => `Proposition ${step} sur ${steps}`,
-      skip: "Passer ce retour",
-      skipHint: "Ignore cette proposition et les suivantes de ce retour : ses besoins restent ouverts.",
-      stop: "Arrêter",
-      stopHint: "La session s'arrête ici, la proposition reste en attente : « Reprendre » y revient.",
-      stopAfter: "Arrêter après ce retour",
-      stopping: "La session s'arrêtera après ce retour.",
-      resume: "Reprendre",
       paused: {
         po: "Session arrêtée. « Reprendre » revient où vous en étiez.",
         provider: "Le serveur du modèle ne répond plus. « Reprendre » relit le même retour quand il répond.",
         quiet: `${BRAND.name} a passé quelques retours sans rien à proposer. « Reprendre » continue la file.`,
       } satisfies Record<PauseReason, string>,
       done: "La file est terminée : chaque retour a été lu.",
-      busy: "Une analyse est déjà en cours : attendez qu'elle se termine.",
       tally: {
         applied: (n: number) => plural(n, "appliquée", "appliquées"),
         edited: (n: number) => plural(n, "modifiée", "modifiées"),
@@ -1988,8 +2021,6 @@ export const fr = {
         stale: (n: number) => plural(n, "périmée", "périmées"),
       } satisfies Record<GuidedOutcome, (n: number) => string>,
       tallyLabel: "Vos décisions",
-      seen: "Retours vus",
-      proposals: (n: number) => (n === 0 ? "aucune proposition" : plural(n, "proposition", "propositions")),
       notes: {
         read_failed: "Lecture invalide deux fois : ce retour reste non lu.",
         nothing_to_place: "Rien à ranger : ce retour n'exprime aucune demande.",
@@ -1997,7 +2028,6 @@ export const fr = {
         flagged_only: "Ses besoins ne rejoignent aucune demande existante : ils restent ouverts.",
         recovered: `Une demande complétée par le code : le modèle n'a pas répondu deux fois.`,
       } satisfies Record<GuidedNote, string>,
-      left: (n: number) => plural(n, "retour restant", "retours restants"),
     },
   },
 };

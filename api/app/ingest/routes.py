@@ -27,7 +27,9 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.activity.roles import AdminOnly
 from app.core.settings import Settings, get_settings
+from app.db.session import get_sessionmaker
 from app.ingest.graph import IngestContext, ingest_context, run_ingest
+from app.ingest.store import SqlFeedbackLookup
 from app.platform.storage import StorageDep
 from app.runtime.graph_runs import (
     GraphRunner,
@@ -83,6 +85,11 @@ def get_ingest_starter(
         return await runner.launch(run)
 
     return start
+
+
+def get_feedback_lookup() -> SqlFeedbackLookup:
+    """A stored feedback by its channel's own id (Flux's sample; the tests override this with a fake)."""
+    return SqlFeedbackLookup(get_sessionmaker())
 
 
 @router.post("/ingest/run", status_code=202, dependencies=[AdminOnly])  # a console action (ADR-107)

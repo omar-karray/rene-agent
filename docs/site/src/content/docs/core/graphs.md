@@ -15,7 +15,7 @@ A **graph** is a LangGraph state graph whose nodes are steps run by code or by t
 |---|---|---|---|
 | `ingest` | Four channels become `feedback` rows; no model call | `POST /ingest/run`, `make ingest` | no |
 | `analyze` | Feedback becomes needs, grounded needs, requests and themes | `POST /analysis/run`, `make analysis` | no |
-| `guided_analysis` | New feedback is placed one by one, each placement a proposal | the Flux panel, the `/analyser` skill | yes: at each proposal, and when paused |
+| `guided_analysis` | New feedback is placed one by one, each placement a proposal | René's chat, the `/analyser` skill | yes: at each proposal, and when paused |
 | `prioritize` | Requests become judged, scored, ranked and explained | `POST /prioritize/run`, chained after an analysis | no |
 | `stories` | One request becomes a story, reviewed, then pushed to Plane | `POST /stories/draft`, the assistant's `draft_story` tool | yes: at `review` |
 | `draft_stories` | The top of the plan is drafted, one `stories` thread each | `POST /stories/batch` | no itself; each thread it starts waits |

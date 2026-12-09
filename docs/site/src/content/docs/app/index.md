@@ -65,6 +65,7 @@ The header is the same on every screen, from left to right:
 
 - **The wordmark**, « René » with the line « Le copilote des PO » under it; a click opens « Tableau de bord ».
 - **The navigation**, a region named « Écrans » (Screens): the six screens, the current one in full ink with a rule under it. Below 1024 px wide, the six screens move into a menu button named « Ouvrir le menu des écrans » (Open the screens menu), with the current screen checked.
+- **The documentation link**, « Documentation » (« Docs » when the product is in English) with an outward arrow, opens this documentation in a new tab: the French pages for the French product, the English pages for the English one.
 - **The gear**, named « Réglages » (Settings), opens the settings screen.
 - **The language menu**, « Langue », with « Français » and « English ».
 - **The theme menu**, « Thème », with « Clair » (light), « Sombre » (dark) and « Système » (follow the computer).
