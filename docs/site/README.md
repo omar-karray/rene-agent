@@ -29,11 +29,11 @@ accent: the product's AI colour in its dark variant (`--ai` #a898f5, tint #1e1a3
 `web/app/globals.css`), so the page reads as the product, not as the documentation; IBM Plex Sans and Mono,
 vendored in `src/fonts/` (the same latin files as the app, OFL). **The first screen** (owner, round 2: the film
 visible without scrolling on a laptop) holds a compact hero and the whole film: one row with « René » (the page's
-`h1`) and its « copilote des Product Owners de Cadenza » line on the left and, on the same row, the ways in on the
+`h1`) with its « copilote des Product Owners de Cadenza » line under it on the left and, on the same row, the ways in on the
 right: « Read the documentation → » (`/start/`), GitHub and the EN/FR link; the sentence on what René does under
 it; then René's product film (next paragraph), wider than the text column (up to 86rem), set directly on the black,
 with no card or border around it (its inner frames keep their thin outlines). On a laptop (at least 1024 × 560) the
-film's width is also capped by the height left under the hero (`(100svh − 11.5rem) × 2`, its frame being 2:1), so
+film's width is also capped by the height left under the hero (`(100svh − 14rem) × 2`, its frame being 2:1), so
 title, sentence and film fit the first screen with the browser's own bars too: checked at 1440 × 900, 1280 × 800 and
 1440 × 780. On a phone the hero wraps (the three links stay on one line). Below the film: Cadenza and the author
 line. The landing has no light/dark switch: it is always black. It sets the few Starlight variables the film reads,

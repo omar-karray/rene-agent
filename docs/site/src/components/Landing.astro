@@ -3,7 +3,7 @@
 // (no Starlight layout: no sidebar, no table of contents, no search, no theme switch), always black, with René's
 // violet as its one accent: the product's AI colour, dark variant (web/app/globals.css: --ai, --ai-muted,
 // --ai-foreground). The first screen of a laptop holds a compact hero and the whole film (owner, round 2): one row
-// with the name and its line on the left and the ways in on the right (the documentation, /start/; GitHub; the other
+// with the name and, under it, its line on the left and the ways in on the right (the documentation, /start/; GitHub; the other
 // language), the sentence under it, then René's product film at full width. Below: what René was made for (Cadenza,
 // with a link to its public site) and the author line. The film is the product film (<SystemFilm film="product" />, system-film/product-scenes.ts): one
 // continuous scene of about 35 s that loops seamlessly, the system as a whole following the scenario: René's chip on
@@ -75,7 +75,7 @@ const CADENZA = 'https://cadenza-wiki.ok-demo.workers.dev/'; // the fictional co
 	<body>
 		<main>
 			<!-- A compact hero, so the title, the sentence and the film fit the first screen of a laptop: René's name
-			     and line on the left, the ways in (the docs, GitHub, the other language) on the same row, the
+			     with its line under it on the left, the ways in (the docs, GitHub, the other language) on the same row, the
 			     sentence under them, the film right after. -->
 			<header class="hero">
 				<div class="title-row">
@@ -184,7 +184,7 @@ const CADENZA = 'https://cadenza-wiki.ok-demo.workers.dev/'; // the fictional co
 		outline-offset: 3px;
 		border-radius: 0.25rem;
 	}
-	/* The compact hero: one row (René, its line, the ways in), the sentence under it; then the film. */
+	/* The compact hero: one row (René with its line under it, the ways in), the sentence under it; then the film. */
 	.landing main {
 		max-width: 75rem;
 		margin: 0 auto;
@@ -199,9 +199,8 @@ const CADENZA = 'https://cadenza-wiki.ok-demo.workers.dev/'; // the fictional co
 	}
 	.landing .name {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0.25rem 1rem;
+		flex-direction: column;
+		gap: 0.4rem;
 	}
 	.landing h1 {
 		margin: 0;
@@ -260,12 +259,12 @@ const CADENZA = 'https://cadenza-wiki.ok-demo.workers.dev/'; // the fictional co
 		margin-top: 1.25rem;
 		margin-left: calc((100% - var(--film-w)) / 2);
 	}
-	/* On a laptop the film also fits the height left under the hero (about 11.5rem with its play button), so the
+	/* On a laptop the film also fits the height left under the hero (about 14rem with its play button), so the
 	   title, the sentence and the whole film are on the first screen even with the browser's own bars. Its frame is
 	   2:1. Not on phones held sideways: there the width rules. */
 	@media (min-width: 1024px) and (min-height: 560px) {
 		.landing .film {
-			--film-w: min(100vw - 2 * clamp(1.25rem, 4vw, 3rem), 86rem, (100svh - 11.5rem) * 2);
+			--film-w: min(100vw - 2 * clamp(1.25rem, 4vw, 3rem), 86rem, (100svh - 14rem) * 2);
 		}
 	}
 	.landing .sfilm {
