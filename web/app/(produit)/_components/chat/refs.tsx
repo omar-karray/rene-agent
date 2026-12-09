@@ -141,7 +141,18 @@ const PANEL_REFS: ReadonlySet<RefType> = new Set<RefType>(["feedback", "request"
  * A ref as a chip (object-chip.tsx: its key, René's mark, its title; its card on hover and focus); a click opens it
  * (`useOpenRef`), when it leads somewhere. The card's last line says where a click goes.
  */
-export function RefChip({ value, label = null, className }: { value: Ref; label?: string | null; className?: string }) {
+export function RefChip({
+  value,
+  label = null,
+  bare = false,
+  className,
+}: {
+  value: Ref;
+  label?: string | null;
+  /** The key alone: the sentence around the chip already says its title. */
+  bare?: boolean;
+  className?: string;
+}) {
   const t = useT();
   const openRef = useOpenRef();
   const { title, mark } = useRefFace(value, label);
@@ -149,8 +160,8 @@ export function RefChip({ value, label = null, className }: { value: Ref; label?
   return (
     <ObjectChip
       value={value}
-      title={title}
-      mark={mark}
+      title={bare ? null : title}
+      mark={bare ? false : mark}
       onOpen={leads ? () => openRef(value) : undefined}
       hint={t.chat.refTitles[value.type](value.id)}
       panelTrigger={PANEL_REFS.has(value.type)}
@@ -201,4 +212,24 @@ export function AnswerMarkdown({ text, allowed }: { text: string; allowed: reado
       </ReactMarkdown>
     </div>
   );
+}
+
+const TEXT_KEY = /\b(FB|REQ)-(\d{1,9})\b/g;
+
+/**
+ * A line of code's words with its feedback and request keys as chips, as in René's answers: each opens in the side
+ * panel. `bare`: the chips show their key alone (the line already names the title after it).
+ */
+export function KeyedText({ text, bare = false }: { text: string; bare?: boolean }) {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(TEXT_KEY)) {
+    const at = match.index ?? 0;
+    if (at > last) parts.push(text.slice(last, at));
+    const type = match[1] === "FB" ? "feedback" : "request";
+    parts.push(<RefChip key={at} value={{ type, id: Number(match[2]) }} bare={bare} className="mx-0.5 align-baseline" />);
+    last = at + match[0].length;
+  }
+  parts.push(text.slice(last));
+  return <>{parts}</>;
 }
