@@ -70,14 +70,14 @@ When the status itself cannot be fetched, a red card says « Impossible de join
 Three controls sit in the header, beside the gear.
 
 - **Language**, a menu named « Langue » that shows « Langue : Français » (or « English »). Its two items are « Français » and « English », each named in its own language. The choice switches every label of the product. What René writes (themes, titles, stories, explanations, answers) stays in French; so does the customers' text. The choice is kept in the browser.
-- **Theme**, a menu named « Thème » that shows « Thème : Clair » (or the current choice). Its items are « Clair » (light), « Sombre » (dark) and « Système » (follow the computer). The choice is kept in the browser.
+- **Theme**, a menu named « Thème » that shows « Thème : Sombre » (or the current choice). Its items are « Clair » (light), « Sombre » (dark) and « Système » (follow the computer). René opens in dark until another choice is made; the choice is kept in the browser.
 - **Account**, an avatar that shows the signed-in person's initials. Its menu opens on who is signed in: the display name, the e-mail address and the role, « Administrateur » (Administrator, every part of the stack) or « Relecteur » (Reviewer, René, Plane and the mailbox); a person in no known group reads « Membre » (Member). Two items follow:
   - « Réglages » (Settings) opens this screen, like the gear.
   - « Se déconnecter » (Sign out) ends the session for René, Plane and the mailbox at once (one sign-in covers them all) and comes back to the sign-in page.
 
   On a machine without the sign-in (a developer's stack) the avatar shows a person icon and the menu reads « Session locale » (Local session), « Pas de connexion sur cette machine » (No sign-in on this machine), with no sign-out. If the account cannot be read, the menu says « Compte indisponible » (Account unavailable).
 
-**Signing in.** On the public beta, every address of René opens on a sign-in page first. It carries René's « R » and follows the computer's light or dark setting. The user name and password are handed out by the owner; there is no self-service sign-up or password reset. A session lasts up to twelve hours, and ends after two hours without activity; « Remember me » on the sign-in page keeps it for a month on that browser.
+**Signing in.** On the public beta, every address of René opens on a sign-in page first. It carries René's « R » and is dark, like René itself. The user name and password are handed out by the owner; there is no self-service sign-up or password reset. A session lasts up to twelve hours, and ends after two hours without activity; « Remember me » on the sign-in page keeps it for a month on that browser.
 
 [René App](/app/) describes the rest of the header.
 

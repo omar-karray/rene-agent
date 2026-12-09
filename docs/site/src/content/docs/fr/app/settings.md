@@ -70,14 +70,14 @@ Quand l'état lui-même ne peut pas être récupéré, une carte rouge dit « I
 Trois contrôles se tiennent dans l'en-tête, à côté de l'engrenage.
 
 - **La langue**, un menu nommé « Langue » qui affiche « Langue : Français » (ou « English »). Ses deux éléments sont « Français » et « English », chacun nommé dans sa propre langue. Le choix change tous les libellés du produit. Ce que René écrit (thèmes, titres, stories, explications, réponses) reste en français ; le texte des clients aussi. Le choix est mémorisé dans le navigateur.
-- **Le thème**, un menu nommé « Thème » qui affiche « Thème : Clair » (ou le choix en cours). Ses éléments sont « Clair », « Sombre » et « Système » (suivre l'ordinateur). Le choix est mémorisé dans le navigateur.
+- **Le thème**, un menu nommé « Thème » qui affiche « Thème : Sombre » (ou le choix en cours). Ses éléments sont « Clair », « Sombre » et « Système » (suivre l'ordinateur). René s'ouvre en sombre tant qu'aucun autre choix n'est fait ; le choix est mémorisé dans le navigateur.
 - **Le compte**, un avatar qui affiche les initiales de la personne connectée. Son menu s'ouvre sur qui est connecté : le nom, l'adresse e-mail et le rôle, « Administrateur » (toute la pile) ou « Relecteur » (René, Plane et la boîte de réception) ; une personne d'aucun groupe connu lit « Membre ». Deux éléments suivent :
   - « Réglages » ouvre cet écran, comme l'engrenage.
   - « Se déconnecter » ferme la session de René, de Plane et de la boîte de réception à la fois (une seule connexion les couvre toutes) et revient à la page de connexion.
 
   Sur une machine sans connexion (la pile d'un développeur), l'avatar affiche une icône de personne et le menu lit « Session locale », « Pas de connexion sur cette machine », sans déconnexion. Si le compte ne peut pas être lu, le menu dit « Compte indisponible ».
 
-**Se connecter.** Sur la bêta publique, chaque adresse de René s'ouvre d'abord sur une page de connexion. Elle porte le « R » de René et suit le réglage clair ou sombre de l'ordinateur. Le nom d'utilisateur et le mot de passe sont remis par le propriétaire ; il n'y a ni inscription ni réinitialisation du mot de passe en libre-service. Une session dure au plus douze heures et se ferme après deux heures sans activité ; « Remember me » sur la page de connexion la garde un mois sur ce navigateur.
+**Se connecter.** Sur la bêta publique, chaque adresse de René s'ouvre d'abord sur une page de connexion. Elle porte le « R » de René et elle est sombre, comme René. Le nom d'utilisateur et le mot de passe sont remis par le propriétaire ; il n'y a ni inscription ni réinitialisation du mot de passe en libre-service. Une session dure au plus douze heures et se ferme après deux heures sans activité ; « Remember me » sur la page de connexion la garde un mois sur ce navigateur.
 
 [René App](/fr/app/) décrit le reste de l'en-tête.
 
