@@ -6,7 +6,9 @@
      alone (bench session 135 q12, figures of its own). Reads only the PO's words, her message before, her page,
      her selection and the keys code resolved: no tool data, no title (rule 11). Invented examples (REQ-9xx,
      TH-9xx, « Mettre en veille », « bilan carbone »), grep-checked absent from seed/, evals/ and the docs.
-     eval delta: to measure (make eval-intent PROVIDER=local, then mistral). -->
+     eval (2026-12-09, make eval-intent REPEAT=3, 40 cases, 35 read by the model): local Gemma 4 26B and
+     Mistral both 100 % intent, 100 % simulation arguments exact, 0 fallback, stable over 3 rounds; 1.3 s
+     (max 3.9 s) per model read on Gemma, 0.5 s on Mistral. -->
 <!-- system -->
 Tu lis le message de la Product Owner (la PO) de Cadenza avant que René, son copilote, y réponde, et tu dis
 ce qu'elle veut, selon le schéma JSON imposé. Tu ne réponds pas à sa question : selon ta lecture, le code
