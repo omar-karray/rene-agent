@@ -21,6 +21,7 @@ from app.console.models import get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig
 from app.main import app
 from app.platform.llm import get_lab_router, get_llm_router
+from app.questiongen.routes import writer_of
 from app.seedgen.routes import generator_config
 from tests.test_assistant_graph import Chat
 from tests.test_assistant_routes import connect
@@ -163,6 +164,13 @@ def test_the_generator_writes_on_the_chosen_model_while_the_lab_still_allows_it(
     assert generator_config(config, SMALL).model == SMALL
     assert generator_config(config, None).model == MEDIUM  # nothing chosen: the default
     assert generator_config(config, LARGE).model == MEDIUM  # no longer listed: the default, not a refusal
+
+
+def test_the_question_writer_writes_on_the_chosen_mistral_model() -> None:
+    lab = lab_router().for_scope("lab")
+    assert writer_of(lab, SMALL).model == SMALL
+    assert writer_of(lab, None).model == MEDIUM
+    assert writer_of(lab, LARGE).model == MEDIUM  # not listed: Mistral's default
 
 
 def test_the_health_lists_the_product_models_and_the_lab_extras_apart(api: TestClient) -> None:

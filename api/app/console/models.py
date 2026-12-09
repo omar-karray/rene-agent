@@ -12,14 +12,16 @@ runs use.
   not in the console's registry, one whose model is not chosen here, a provider that cannot run now, a model
   that is not one of the provider's allowed models, or a model without its provider.
 
-The feedback generator (`seedgen`) is chosen here too, on Mistral only (ADR-050: its calls go through the
-canon guard, a cloud gate): its row carries that one provider (`GraphModel.only`) with the lab's models
-(`MISTRAL_LAB_MODELS`) beside the product's, so the owner picks the cost of what writes the console's batches
-and Flux's « Recevoir un retour client » (`seedgen.routes.get_llm_factory`).
+The two generators are chosen here too, their model on Mistral only (`MISTRAL_ONLY`): the dataset generator
+(`seedgen`, ADR-050: its calls go through the canon guard) and the question writer (`questiongen`, ADR-058:
+Mistral first, through the PII masking). Each row carries that one provider (`GraphModel.only`) with the lab's
+models (`MISTRAL_LAB_MODELS`) beside the product's, so the owner picks the cost of what writes the console's
+batches and Flux's « Recevoir un retour client » (`seedgen.routes.get_llm_factory`), and the question sets
+(`questiongen.routes.writer_of`). `chosen_model` reads a row's choice for them.
 
-Fixed, never chosen here: embeddings (on the self-hosted server or in process, rule 12), the question writer's
-Mistral-first rule (`questiongen`), and the PO's own choice for the chat, which the app sends with each
-message and which overrides the `assistant` default for that PO.
+Fixed, never chosen here: embeddings (on the self-hosted server or in process, rule 12), and the PO's own
+choice for the chat, which the app sends with each message and which overrides the `assistant` default for
+that PO.
 """
 
 from functools import lru_cache
@@ -41,12 +43,11 @@ router = APIRouter(prefix="/console", tags=["console"])
 # The graphs whose model the console chooses, in pipeline order: those that call a chat model for René.
 MODEL_GRAPHS: tuple[str, ...] = ("analyze", "prioritize", "stories", "assistant")
 # The generators chosen here on one provider only (their model, not their provider): after René's graphs.
-MISTRAL_ONLY: tuple[str, ...] = ("seedgen",)
+MISTRAL_ONLY: tuple[str, ...] = ("seedgen", "questiongen")
 PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 # Why a graph of the registry has no model choice here (any other: « not chosen in the console »).
 FIXED: dict[str, str] = {
     "ingest": "ingest makes no model call",
-    "questiongen": "the question-set writer stays on Mistral first when its key is set (ADR-058)",
 }
 
 
@@ -59,6 +60,12 @@ class AssignmentStore(Protocol):
 @lru_cache
 def get_assignment_store() -> AssignmentStore:
     return SqlAssignments()
+
+
+async def chosen_model(store: AssignmentStore, graph: str) -> str | None:
+    """The model the console chose for `graph` (a `MISTRAL_ONLY` row: a Mistral model), or None."""
+    chosen = (await store.all()).get(graph)
+    return None if chosen is None else chosen.model
 
 
 def get_evals_dir() -> Path:
@@ -143,7 +150,7 @@ def refusal(graph: str, body: Assignment, llm: LLMRouter) -> str | None:
         return f"unknown graph {graph!r}: the console chooses the model of {choosable}"
     if graph in MISTRAL_ONLY:
         if body.provider not in (None, "mistral"):
-            return f"{graph} runs on Mistral only (ADR-050: its calls go through the canon guard); choose its model"
+            return f"{graph} runs on Mistral only (a lab generator, ADR-050, ADR-058): choose its model"
         if body.provider is None:
             return None if body.model is None else f"{graph}: a model needs its provider ({body.model})"
         if (why := llm.for_scope("lab").refusal("mistral", body.model)) is not None:

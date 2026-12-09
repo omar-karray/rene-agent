@@ -201,7 +201,7 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
             <DropdownMenuSeparator />
             <p className="px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">
               {only
-                ? "Applies to the next generation. Mistral only: its calls go through the canon guard; the lab's models (MISTRAL_LAB_MODELS) are offered beside the product's."
+                ? "Applies to the next generation. Mistral only, the lab's models (MISTRAL_LAB_MODELS) beside the product's."
                 : "Applies to the next run; a run in progress keeps its model. Every Mistral model goes through the PII masking."}
               {graph.graph === "assistant" && " The PO's own choice in the app overrides this default for them."}
             </p>

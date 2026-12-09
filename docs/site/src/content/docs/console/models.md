@@ -53,8 +53,8 @@ The lab is the set of development tools: the dataset generator, the question-set
 
 The lab's model choices are not made on this page:
 
-- The dataset generator writes with the Mistral cloud model and shows its name in the "writes with" chip. Its model is chosen on this page, in the « Feedback generator » row (`seedgen`): Mistral only, with the lab's models beside the product's, so a cheaper model (small) can write the console's batches and Flux's « Recevoir un retour client ». Nothing chosen: the default Mistral model; a chosen model that leaves the lists falls back to it.
-- The question-set generator writes with Mistral when its key is set, and with the active provider otherwise.
+- The dataset generator writes with the Mistral cloud model and shows its name in the "writes with" chip. Its model is chosen on this page, in the « Dataset generator » row (`seedgen`): Mistral only, with the lab's models beside the product's, so a cheaper model (small) can write the console's batches and Flux's « Recevoir un retour client ». Nothing chosen: the default Mistral model; a chosen model that leaves the lists falls back to it.
+- The question-set generator writes with Mistral when its key is set, and with the active provider otherwise. Its Mistral model is chosen on this page too, in the « Question generator » row (`questiongen`), among the same models.
 - The workbench chooses the model of each René chat in the chat's own header. Its menu lists the product models and the lab models of both providers.
 
 The Providers page shows the "Product models" and the "Lab models" of each provider.
@@ -65,6 +65,6 @@ A change applies to the graph's next run. A run in progress keeps the provider a
 
 The order of precedence is: the PO's own model choice in the app chat, then the model assigned here for the graph, then the environment default (`LLM_PROVIDER`). The PO's choice applies to René's chat only and overrides the "Chat" row for that PO.
 
-Three things are fixed and never chosen on this page: embeddings (computed in process or on the self-hosted server, never by a cloud API), the question-set generator, which stays on Mistral first, and the ingest graph, which makes no model call. Every Mistral call goes through PII masking, whichever Mistral model answers.
+Two things are fixed and never chosen on this page: embeddings (computed in process or on the self-hosted server, never by a cloud API) and the ingest graph, which makes no model call. Every Mistral call goes through PII masking, whichever Mistral model answers.
 
 Source: `web/app/console/settings/page.tsx`, `web/app/console/settings/models/models-settings.tsx`, `web/app/console/_components/model-picker.tsx`, `api/app/console/models.py`, `api/app/console/assignments.py`

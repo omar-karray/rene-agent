@@ -300,13 +300,13 @@ def test_the_console_refuses_an_unknown_graph_a_fixed_one_and_mistral_without_it
 ) -> None:
     client, store = console
     unknown = client.put("/console/models/billing", json={"provider": "local"})
-    fixed = client.put("/console/models/questiongen", json={"provider": "local"})
+    fixed = client.put("/console/models/ingest", json={"provider": "local"})
     keyless = client.put("/console/models/analyze", json={"provider": "mistral"})
     bad = client.put("/console/models/analyze", json={"provider": "claude"})
 
     assert [r.status_code for r in (unknown, fixed, keyless, bad)] == [409, 409, 409, 422]
     assert "unknown graph 'billing'" in unknown.json()["detail"]
-    assert "stays on Mistral first" in fixed.json()["detail"]
+    assert "ingest makes no model call" in fixed.json()["detail"]
     assert (
         keyless.json()["detail"] == "mistral cannot run analyze: no Mistral API key is set (MISTRAL_API_KEY)"
     )

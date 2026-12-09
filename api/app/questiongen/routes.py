@@ -49,6 +49,7 @@ from app.assistant.checks.oracles import Facts, load_facts
 from app.assistant.dependencies import live_assistant_data
 from app.bench.editing import refusal
 from app.bench.resolve import lineages
+from app.console.models import AssignmentStore, chosen_model, get_assignment_store
 from app.core.instruction import MAX_INSTRUCTION
 from app.core.llm import LLMError, LLMRouter
 from app.core.settings import Settings, get_settings
@@ -305,16 +306,30 @@ class Writer:
     model: str
 
 
-def writer_of(llm: LLMRouter) -> Writer:
+async def get_question_model(
+    store: Annotated[AssignmentStore, Depends(get_assignment_store)],
+) -> str | None:
+    """The Mistral model the console chose for the question writer (Settings → Models, `questiongen`), or
+    None."""
+    return await chosen_model(store, "questiongen")
+
+
+QuestionModel = Annotated[str | None, Depends(get_question_model)]
+
+
+def writer_of(llm: LLMRouter, model: str | None = None) -> Writer:
+    """Mistral on the console's model when it is one the lab may run (else Mistral's default); without
+    Mistral, the active provider."""
     mistral = llm.configs["mistral"]
     if mistral.configured:
-        return Writer(llm.client("mistral"), "mistral", mistral.model)
+        chosen = model if model in llm.allowed("mistral") else mistral.model
+        return Writer(llm.client("mistral", chosen), "mistral", chosen)
     return Writer(llm, llm.active, llm.configs[llm.active].model)
 
 
 @router.get("/options")
-async def options(llm: RouterDep, job: JobDep) -> Options:
-    writer = writer_of(llm)
+async def options(llm: RouterDep, job: JobDep, model: QuestionModel) -> Options:
+    writer = writer_of(llm, model)
     return Options(
         layers=dict(LAYER_MIX),
         layer_info=[
@@ -361,12 +376,13 @@ async def start(
     llm: RouterDep,
     read_facts: Annotated[FactsReader, Depends(get_facts_reader)],
     runners: Annotated[list[GraphRunner], Depends(get_pipeline_runners)],
+    model: QuestionModel,
 ) -> Started:
     if job.busy:
         raise HTTPException(status_code=409, detail="a question set is already being written")
     if running := busy_graph(runners):
         raise HTTPException(status_code=409, detail=f"a {running} run changes the state: start after it")
-    writer = writer_of(llm)
+    writer = writer_of(llm, model)
     created_at = datetime.now(UTC)
     taken = [p.stem for p in directory.glob("qs-*.yaml")] if directory.is_dir() else []
     set_id = new_set_id(created_at, body.seed, taken)

@@ -53,8 +53,8 @@ Le labo est l'ensemble des outils de développement : le générateur de jeu de 
 
 Les choix de modèle du labo ne se font pas sur cette page :
 
-- Le générateur de jeu de données écrit avec le modèle cloud Mistral et affiche son nom dans la pastille "writes with". Son modèle se choisit sur cette page, dans la ligne « Feedback generator » (`seedgen`) : Mistral uniquement, avec les modèles du labo à côté de ceux du produit, pour qu'un modèle moins coûteux (small) écrive les lots de la console et le « Recevoir un retour client » de Flux. Sans choix : le modèle Mistral par défaut ; un modèle choisi qui sort des listes y revient.
-- Le générateur de jeux de questions écrit avec Mistral quand sa clé est définie, et avec le fournisseur actif sinon.
+- Le générateur de jeu de données écrit avec le modèle cloud Mistral et affiche son nom dans la pastille "writes with". Son modèle se choisit sur cette page, dans la ligne « Dataset generator » (`seedgen`) : Mistral uniquement, avec les modèles du labo à côté de ceux du produit, pour qu'un modèle moins coûteux (small) écrive les lots de la console et le « Recevoir un retour client » de Flux. Sans choix : le modèle Mistral par défaut ; un modèle choisi qui sort des listes y revient.
+- Le générateur de jeux de questions écrit avec Mistral quand sa clé est définie, et avec le fournisseur actif sinon. Son modèle Mistral se choisit aussi sur cette page, dans la ligne « Question generator » (`questiongen`), parmi les mêmes modèles.
 - L'atelier choisit le modèle de chaque chat de René dans l'en-tête du chat. Son menu liste les modèles du produit et les modèles du labo des deux fournisseurs.
 
 La page Providers montre les "Product models" et les "Lab models" de chaque fournisseur.
@@ -65,6 +65,6 @@ Un changement s'applique au prochain run du graphe. Un run en cours garde le fou
 
 L'ordre de priorité est : le choix de modèle de la PO dans le chat de l'application, puis le modèle affecté ici au graphe, puis la valeur par défaut de l'environnement (`LLM_PROVIDER`). Le choix de la PO ne vaut que pour le chat de René et remplace la ligne "Chat" pour cette PO.
 
-Trois éléments sont fixes et jamais choisis sur cette page : les embeddings (calculés en processus ou sur le serveur auto-hébergé, jamais par une API cloud), le générateur de jeux de questions, qui reste d'abord sur Mistral, et le graphe d'ingestion, qui ne fait aucun appel de modèle. Chaque appel Mistral passe par le masquage des données personnelles, quel que soit le modèle Mistral qui répond.
+Deux éléments sont fixes et jamais choisis sur cette page : les embeddings (calculés en processus ou sur le serveur auto-hébergé, jamais par une API cloud) et le graphe d'ingestion, qui ne fait aucun appel de modèle. Chaque appel Mistral passe par le masquage des données personnelles, quel que soit le modèle Mistral qui répond.
 
 Source: `web/app/console/settings/page.tsx`, `web/app/console/settings/models/models-settings.tsx`, `web/app/console/_components/model-picker.tsx`, `api/app/console/models.py`, `api/app/console/assignments.py`

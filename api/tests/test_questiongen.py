@@ -37,6 +37,7 @@ from app.questiongen.routes import (
     SetJob,
     get_facts_reader,
     get_pipeline_runners,
+    get_question_model,
     get_set_job,
     get_sets_dir,
     writer_of,
@@ -639,6 +640,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
 
     overrides: dict[Any, Any] = {
         get_sets_dir: lambda: tmp_path,
+        get_question_model: lambda: None,  # nothing chosen in the console: Mistral's default (no database)
         get_llm_router: lambda: router(QuestionModel()),
         get_facts_reader: lambda: read,
         get_pipeline_runners: lambda: [GraphRunner("ingest"), GraphRunner("analyze")],

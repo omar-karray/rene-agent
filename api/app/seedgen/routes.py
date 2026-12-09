@@ -51,7 +51,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.activity.log import ActivityLog, get_activity_log, record_quietly
 from app.connectors.mailpit import MailpitClient, MailpitError
 from app.connectors.plane import PlaneClient, PlaneError
-from app.console.models import AssignmentStore, get_assignment_store
+from app.console.models import AssignmentStore, chosen_model, get_assignment_store
 from app.core.clock import now
 from app.core.llm import LLMClient, LLMError, ProviderConfig
 from app.core.settings import Settings, get_settings
@@ -227,8 +227,7 @@ async def get_generator_model(
     store: Annotated[AssignmentStore, Depends(get_assignment_store)],
 ) -> str | None:
     """The Mistral model the console chose for the generator (Settings → Models, `seedgen`), or None."""
-    chosen = (await store.all()).get("seedgen")
-    return None if chosen is None else chosen.model
+    return await chosen_model(store, "seedgen")
 
 
 def generator_config(config: ProviderConfig, model: str | None) -> ProviderConfig:

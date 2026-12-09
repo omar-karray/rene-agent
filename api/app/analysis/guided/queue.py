@@ -49,7 +49,8 @@ class Progress(BaseModel):
 
 
 def arrivals(unread: Sequence[UnreadFeedback], queue: Sequence[int]) -> list[int]:
-    """The unread feedback the queue does not hold yet (arrived since it was loaded), oldest first, each once."""
+    """The unread feedback the queue does not hold yet (arrived since it was loaded), oldest first, each
+    once."""
     held = set(queue)
     return [i for i in queue_of(unread) if i not in held]
 

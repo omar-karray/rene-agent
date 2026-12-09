@@ -24,8 +24,12 @@ const STEPS: Record<string, { name: string; does: string }> = {
   stories: { name: "Stories", does: "Drafts a user story with its acceptance criteria, then estimates it." },
   assistant: { name: "Chat", does: "René's answers in the app: the default, which the PO's own choice overrides." },
   seedgen: {
-    name: "Feedback generator",
+    name: "Dataset generator",
     does: "Writes the fictional feedback: the console's batches and Flux's « Recevoir un retour client ». Mistral only.",
+  },
+  questiongen: {
+    name: "Question generator",
+    does: "Words the question sets that bench René's chat (code picks the facts). Mistral only.",
   },
 };
 const RECENT_RUNS = 50; // the last run of a graph is shown when it is among these (no endpoint of its own)
