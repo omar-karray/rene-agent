@@ -17,6 +17,7 @@ import { GEN_ACTION, GeneratorMark, GenModelChip } from "@/components/generated"
 import { formatDateMinute } from "@/lib/i18n/locale";
 import { MAX_TEXT, canSend, delivering, inModal, othersBusy, stages, type SampleItem, type SampleView, type StageState } from "@/lib/sample";
 import { cn } from "@/lib/utils";
+import { useChat } from "../_components/chat/chat-context";
 import { ErrorNote } from "../_components/error-note";
 import { Num } from "../_components/text";
 import type { SampleFlow } from "./sample-flow";
@@ -35,10 +36,17 @@ export function SampleDialog({ flow }: { flow: SampleFlow }) {
   const view = flow.view;
   const item = view?.yours && view.step === "review" ? view.item : null;
   const failed = view?.yours && view.step === "error" && inModal(view) ? view.error : null;
+  // The modal sits above René's window (z-60), never under it; docked, René's panel holds the left edge, so the modal
+  // centres in the room beside it, as the feedback panel keeps beside it (feedback-sheet.tsx).
+  const chat = useChat();
+  const dock = chat?.layout.kind === "docked" ? chat.layout.width : 0;
+  const beside = dock
+    ? { left: `calc(${dock}px + (100vw - ${dock}px) / 2)`, width: `calc(100vw - ${dock}px - 2rem)` }
+    : undefined;
 
   return (
     <Dialog open={flow.open} onOpenChange={(next) => !next && flow.dismiss()}>
-      <DialogContent closeLabel={s.cancel} className="sm:max-w-2xl">
+      <DialogContent closeLabel={s.cancel} style={beside} overlayClassName="z-[70]" className="z-[70] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <GeneratorMark className="size-4" />
