@@ -217,6 +217,13 @@ def test_silo_holds_both_apps_files_and_stays_private(services: Services) -> Non
     assert plane["MINIO_ENDPOINT_SSL"] == "1"  # presigned URLs in https on the public name
 
 
+def test_the_links_rene_gives_open_on_the_public_names(services: Services) -> None:
+    # A work item's link or the inbox's opens in the reader's browser: never the local `*.localhost` default
+    api = as_map(services["copilot-api"]["environment"])
+    assert api["PLANE_PUBLIC_URL"] == "https://plane.${PUBLIC_DOMAIN}"
+    assert api["MAILPIT_PUBLIC_URL"] == "https://mail.${PUBLIC_DOMAIN}"
+
+
 def test_authelia_denies_by_default_and_opens_only_the_listed_routes() -> None:
     config = load(PROD / "authelia" / "configuration.yml")
     rules = config["access_control"]["rules"]

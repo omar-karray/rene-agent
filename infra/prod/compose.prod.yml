@@ -167,6 +167,9 @@ services:
       # silo, as locally; the API reads and serves its files itself, behind the gate: no URL to a file is handed out
       STORAGE_BACKEND: s3
       S3_ENDPOINT_URL: http://silo:9000
+      # the links René gives a browser (a work item, the inbox) open on the public names, never `*.localhost`
+      PLANE_PUBLIC_URL: https://plane.${PUBLIC_DOMAIN}
+      MAILPIT_PUBLIC_URL: https://mail.${PUBLIC_DOMAIN}
     volumes:
       # written from the console (review verdicts, generated batches, question sets): kept across releases
       - ${RENE_SHARED:-/srv/rene/shared}/seed/review:/repo/seed/review
