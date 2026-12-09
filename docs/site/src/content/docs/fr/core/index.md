@@ -1,9 +1,31 @@
 ---
-title: Core
-description: "Comment René est construit : l'architecture, la stack, les modèles, les graphes d'agent, les données et les règles qui tiennent l'ensemble."
+title: "Core"
+description: "La référence technique de René en une page : ce que couvre Core, la carte du système et les règles que respecte le code."
 sidebar:
-  order: 0
+  order: 10
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (developer, reviewer) -->
+
+## Ce que couvre Core
+
+<!-- to write: scope and map of the Core pages -->
+
+## Carte du système
+
+<!-- to write: Mermaid flowchart TB -->
+
+## Les règles que respecte le code
+
+<!-- to write: present-tense rules -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 René est un agent IA pour le Product Owner (PO) de Cadenza, un éditeur SaaS fictif. Il collecte les retours clients
 de quatre canaux, lit chaque message, transforme ce que les clients demandent en demandes regroupées en thèmes, classe
@@ -14,7 +36,7 @@ données.
 Core en est le côté technique : comment tout cela est construit, et pourquoi chaque pièce est comme elle est. Les
 écrans du PO sont décrits dans [René App](/fr/app/), les outils du développeur dans [Console](/fr/console/).
 
-## L'architecture en une image
+#### L'architecture en une image
 
 <figure class="diagram">
 
@@ -49,7 +71,7 @@ Chaque boîte indigo est un graphe LangGraph exécuté par l'API (`copilot-api`,
 enregistré dans Postgres avec ses étapes et ses appels au modèle : c'est ce que montre la console développeur. Les
 écrans du produit (`copilot-web`, Next.js) lisent la même API.
 
-## Les règles que chaque changement respecte
+#### Les règles que chaque changement respecte
 
 Les règles des agents du projet (`AGENTS.md` dans le dépôt) fixent une courte liste de règles strictes. La plupart des
 choix de ces pages découlent de l'une d'elles.
@@ -72,7 +94,7 @@ choix de ces pages découlent de l'une d'elles.
 9. **Une démo déterministe.** La logique liée au temps lit une horloge de démo figée, et l'état de démo peut être
    figé puis restauré.
 
-## Dans cette section
+#### Dans cette section
 
 | Page | Ce qu'elle couvre |
 |---|---|
@@ -83,5 +105,5 @@ choix de ces pages découlent de l'une d'elles.
 | [Connecteurs](/fr/core/connectors/) | Les clients minces pour Plane, Mailpit, SMTP et le stockage objet |
 | [Confiance et sécurité](/fr/core/trust/) | Validation, preuves, texte non fiable, données personnelles, ce que les écrans montrent comme travail du modèle |
 | [Tests et évaluations](/fr/core/quality/) | Ce que mesurent `make test`, `make lint` et chaque évaluation, avec les derniers chiffres |
-| [Comment il a été construit](/fr/core/how-it-was-built/) | Du problème à l'agent : comment l'IA a été utilisée et contrôlée |
-| [Décisions d'architecture](/fr/core/decisions/) | Chaque choix structurant, ses raisons et ce qui a été écarté |
+| [Comment il a été construit](/fr/start/) | Du problème à l'agent : comment l'IA a été utilisée et contrôlée |
+| [Décisions d'architecture](/fr/core/) | Chaque choix structurant, ses raisons et ce qui a été écarté |

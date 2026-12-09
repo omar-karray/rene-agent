@@ -1,15 +1,61 @@
 ---
-title: Reading a screen
-description: "Who wrote what on a screen: René's words in violet with their provenance chip, code's numbers in neutral ink, the PO's own values, and the side panel that opens every object."
+title: "Reading a screen"
+description: "The conventions shared by every screen: violet for AI-written content, provenance chips, neutral numbers, evidence ids, badges and keyboard shortcuts."
 sidebar:
-  order: 5
+  order: 20
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+
+## AI-written content is violet
+
+<!-- to write: the one violet accent; what is AI-written -->
+
+## Provenance chips
+
+<!-- to write: model + run; hover and click; what the host and provider names mean -->
+
+## Numbers computed by code are neutral
+
+<!-- to write: counts, scores, ranks; never violet -->
+
+## Evidence ids
+
+<!-- to write: every theme, score and story keeps its feedback; clicking opens the side panel -->
+
+## Status badges
+
+<!-- to write: every badge and its meaning -->
+
+## Two-pane workspaces
+
+<!-- to write: the divider (drag, double-click, keys), fold a pane -->
+
+## Hover cards
+
+<!-- to write: object hover previews -->
+
+## Errors and empty states
+
+<!-- to write: what an empty list and an error say -->
+
+## Keyboard shortcuts
+
+<!-- to write: one table for the whole app -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 Every screen mixes three authors: René (a language model), the code, and the PO. A PO who is asked « where does
 this number come from? » must be able to answer from the screen alone, so the screens mark each author the same way
 everywhere.
 
-## Violet is René's
+#### Violet is René's
 
 Whatever the model judged or wrote is set in one violet: the reading of a feedback item, a request's title and
 description, an Impact level and its justification, the explanation of a rank, a story's text, an answer in the
@@ -25,21 +71,21 @@ ranks, scores and dates are computed by code.*)
 Where a screen mixes both, a legend says it in one line: « En violet, ce que le modèle a jugé ou écrit. Le reste est
 calculé par le code. » (*In violet, what the model judged or wrote. The rest is computed by code.*)
 
-## Neutral is code's
+#### Neutral is code's
 
 Counts, accounts, Reach, Confidence, RICE, ranks, severities, points of capacity, dates: plain ink, in a monospaced
 figure style. Where the contrast teaches something, a small « calculé » (*computed*) mark sits beside a value, for
 instance next to a RICE score whose Impact factor is violet. Code computes the same input the same way every time;
 the exact rules are in [René's method](/app/method/).
 
-## The PO's values
+#### The PO's values
 
 When the PO overrides a judgment (an Impact level, an Effort, a MoSCoW ceiling), the value leaves the violet and
 takes a small « PO » mark, or « fixé par la PO » (*set by the PO*) in a sentence. A story the PO edited says
 « Modifiée : vos corrections partiront avec la validation. » (*Edited: your changes will be sent with the approval.*)
 The model's value is never lost: « Revenir aux valeurs du modèle » (*Back to the model's values*) restores it.
 
-## Customers' words are data
+#### Customers' words are data
 
 A customer's message is never violet, even when René chose which sentence to quote: it is shown as plain text, the
 customer's own words. It is also never an instruction. A message that tries to give orders to an AI is flagged
@@ -49,7 +95,7 @@ dans le volume du thème. » (*Contains instructions addressed to the AI. Read o
 it; never shown to a model again, never counted in the score. It still counts in the theme's volume.*) The PO can
 still read it in full in the side panel.
 
-## The side panel
+#### The side panel
 
 One panel opens every object of the chain at the right edge of the page, so a list never sends the PO away: a feedback
 item, a theme, a request, a story. A row, a title or an id (« #397 ») opens it there.
@@ -62,14 +108,14 @@ item, a theme, a request, a story. A row, a title or an id (« #397 ») opens it
   `?request=12`): a reload or a shared link reopens the same view.
 - **It is not modal.** The page and René's window stay usable beside it; René's window never covers it.
 
-### The chain
+##### The chain
 
 At the top of every object, a breadcrumb shows where it sits: « Retour #397 › Thème … › Demande #1 › Story #1 ›
 CAD-185 ». Each step that exists is a link: a feedback item, a theme, a request and a story open in the panel, a
 work item opens in Plane. A theme that gave two requests (its feature asks and its bug reports) shows both, and the
 chain goes on from the one the PO opens.
 
-### A feedback item
+##### A feedback item
 
 The same view wherever it opens, in reading order:
 
@@ -87,7 +133,7 @@ The same view wherever it opens, in reading order:
    no Reach; a message written by Cadenza staff for a customer is marked as relayed.
 5. **The source**: « Ouvrir dans l'outil d'origine » (*Open in the source tool*).
 
-### A request's evidence
+##### A request's evidence
 
 A request lists « Preuves » (*Evidence*): every feedback item that justifies it, newest first, each with the quote kept
 for it, its channel, date and account, and its « #id », which opens the item in the panel. The side panel shows the

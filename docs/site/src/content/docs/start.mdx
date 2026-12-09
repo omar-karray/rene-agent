@@ -1,6 +1,6 @@
 ---
-title: René at a glance
-description: The problem, the approach and how René is built, one choice at a time.
+title: "Start here"
+description: "What René is, a 30-second tour of what it does, the whole system in one film and where to go next."
 hero:
   tagline: An AI agent that helps a SaaS Product Owner understand customer feedback, prioritize requests and write user stories, then pushes them to the backlog once the PO has approved them.
   actions:
@@ -14,12 +14,34 @@ hero:
 
 import SystemFilm from '../../components/SystemFilm.astro';
 
+{/* to write: opening paragraph: René is the PO copilot of Cadenza (a fictional project-management SaaS); reads multichannel feedback, groups it, ranks it, drafts stories, pushes to Plane only after the PO approves */}
+
+## What René does
+
+{/* to write: the loop in four verbs (read, group, rank, write), one line per screen */}
+
+## The system film
+
+<SystemFilm />
+
+## Where to go next
+
+{/* to write: table: I want to... -> page, one row per audience (PO, console user, developer, reviewer) */}
+
+## About this project
+
+{/* to write: who built it, for the Thiga AI Product Builder test; Cadenza and its customers are invented, e-mails are .test; no other history */}
+
+## Existing text (to rework)
+
+{/* Existing text kept for the writers to rework under the headings above; delete this section when the page is written. */}
+
 **René** is an AI assistant for Product Owners: here, the Product Owners' copilot at Cadenza, a fictional SaaS
 company. It was designed and built by **Omar Karray** for Thiga's **"AI Product Builder" technical test**. Source code:
 [GitHub](https://github.com/omar-karray/thiga-po-copilot). This site is its documentation: it explains **what is built, why, and how the work is run**. Every block
 has its own page; blocks not built yet say so.
 
-## The problem
+#### The problem
 
 A Product Owner at a SaaS company receives customer feedback through several channels at once: e-mails to support,
 tickets in the project management tool, comments on backlog items or inside the application. Every week, they have
@@ -37,11 +59,10 @@ Our starting assumptions, to be validated with a real PO:
 4. **Customer feedback is sensitive data.** A local option (the model runs on our own machine) matters to a real
    customer.
 
-## The solution
+#### The solution
 
 Three verbs, three blocks, a human at the end of the chain.
 
-<SystemFilm />
 
 <figure class="diagram">
 
@@ -85,9 +106,9 @@ flowchart TD
 
 To make the demo concrete, the customer company is fictional but complete: **Cadenza**, which sells a project
 management SaaS, with 43 customer accounts and 486 feedback items written in French
-([the dataset](/legacy/foundations/dataset/)).
+([the dataset](/core/demo-world/)).
 
-## The principles behind every choice
+#### The principles behind every choice
 
 | Principle | What it means in practice |
 |---|---|
@@ -100,30 +121,30 @@ management SaaS, with 43 customer accounts and 486 feedback items written in Fre
 | **A deterministic demo** | Frozen clock, a restorable reference state, an offline "replay" mode. |
 | **Proportionate** | No swarm of agents and no dedicated vector database: simple workflow graphs, a single Postgres database. Every choice must be defensible in thirty seconds. |
 
-## How the work is run
+#### How the work is run
 
 The project is built by AI coding agents directed by a human owner, from a reviewed plan, with a journal entry and a
-proving command for every task. [How AI was used and checked](/legacy/approach/ai/) says who does what and what each
+proving command for every task. [How AI was used and checked](/start/) says who does what and what each
 control caught.
 
-## What the journal tells
+#### What the journal tells
 
-Every change of course was triggered by a measurement or a checked fact. [From problem to agent](/legacy/approach/path/)
+Every change of course was triggered by a measurement or a checked fact. [From problem to agent](/start/)
 tells the path in phases, the measured iterations, the dead ends and what is still unproven.
 
-## Where the project stands
+#### Where the project stands
 
 | Part | Status |
 |---|---|
-| [Stack and infrastructure](/legacy/foundations/stack/) | Built |
-| [LLM layer](/legacy/foundations/llm/) | Built |
-| [Storage](/legacy/foundations/storage/) | Built |
-| [The Cadenza dataset](/legacy/foundations/dataset/) | Generated; human review of every text in progress |
-| [Spikes and measurements](/legacy/foundations/spikes/) | Done; the free-agent baseline is measured on [Evaluations](/legacy/foundations/evaluations/#a-free-agent-measured-the-baseline) |
-| [Understand](/legacy/product/understand/) | Partly: collection, extraction, themes (stable as new feedback arrives), rising themes, feature requests, backlog matching and bug triage by severity built and measured; tracking how long a bug stays open coming |
-| [Prioritize](/legacy/product/prioritize/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; on screen in Priorisation (*Prioritization*), every request listed in Demandes (*Requests*), with a page per request; a deeper interface pass coming |
-| [Formalize](/legacy/product/formalize/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; reviewed on the Stories page, linked to its request and to Plane; a deeper interface pass coming |
-| [The Flux page](/legacy/product/flux/) | Built: every feedback item beside the Plane backlog, the links between them shown; the Plane link format to confirm by one click |
-| [Assistant](/legacy/product/assistant/) | Built: the chat window on every screen, docked or floating, thirteen tools (counts, backlog reads, wiki and docs search, product modules, customer accounts and the method included), answers checked by code, live-proven on the local model |
-| [Trust and security](/legacy/product/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |
-| [Evaluations](/legacy/foundations/evaluations/) | Partly: extraction, the stories' critique and estimate, backlog matching and a free-agent baseline measured on the local model; cloud model coming |
+| [Stack and infrastructure](/core/stack/) | Built |
+| [LLM layer](/core/models/) | Built |
+| [Storage](/core/data/) | Built |
+| [The Cadenza dataset](/core/demo-world/) | Generated; human review of every text in progress |
+| [Spikes and measurements](/core/quality/) | Done; the free-agent baseline is measured on [Evaluations](/core/quality/#a-free-agent-measured-the-baseline) |
+| [Understand](/app/analysis/) | Partly: collection, extraction, themes (stable as new feedback arrives), rising themes, feature requests, backlog matching and bug triage by severity built and measured; tracking how long a bug stays open coming |
+| [Prioritize](/app/prioritization/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; on screen in Priorisation (*Prioritization*), every request listed in Demandes (*Requests*), with a page per request; a deeper interface pass coming |
+| [Formalize](/app/stories/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; reviewed on the Stories page, linked to its request and to Plane; a deeper interface pass coming |
+| [The Flux page](/app/flux/) | Built: every feedback item beside the Plane backlog, the links between them shown; the Plane link format to confirm by one click |
+| [Assistant](/assistant/) | Built: the chat window on every screen, docked or floating, thirteen tools (counts, backlog reads, wiki and docs search, product modules, customer accounts and the method included), answers checked by code, live-proven on the local model |
+| [Trust and security](/core/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |
+| [Evaluations](/core/quality/) | Partly: extraction, the stories' critique and estimate, backlog matching and a free-agent baseline measured on the local model; cloud model coming |

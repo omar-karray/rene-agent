@@ -1,16 +1,42 @@
 ---
-title: Question sets
-description: "Questions to evaluate René's chat, grounded in the live data: code picks the objects and computes what a right answer holds, the model only words each question."
+title: "Question sets"
+description: "What a question set is, how its handles and the reason behind each question work, and which sets are read-only."
 sidebar:
-  order: 8
+  order: 150
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+
+## What a question set is
+
+<!-- to write: definition -->
+
+## Handles
+
+<!-- to write: how questions point at data -->
+
+## Each question's why
+
+<!-- to write: rationale -->
+
+## Read-only sets
+
+<!-- to write: which -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 The Question sets screen (`/console/questions`) writes sets of questions to ask René in the chat, about the objects
 the data holds right now, each with what a right answer must call, state and cite. The same set can be asked by
 hand in the chat and run by the assistant evaluation. It is a console tool, not one of René's graphs: it reads
 René's state without changing it and writes nothing but its own files.
 
-## Who does what
+#### Who does what
 
 The rule of the whole project applies: the model reads and writes, code computes.
 
@@ -24,10 +50,10 @@ The rule of the whole project applies: the model reads and writes, code computes
   checked by code with one retry; a question refused twice is dropped and the set says why.
 
 The graph is `questiongen`: `read_state` → `pick_subjects` → `write_questions` → `save_set` (see
-[Graphs](/console/graphs/)). It writes with the **active model**, like the chat; with Replay active (recorded answers
+[Graphs](/console/runs/)). It writes with the **active model**, like the chat; with Replay active (recorded answers
 only) it cannot start.
 
-## The form
+#### The form
 
 « New set » takes:
 
@@ -42,7 +68,7 @@ only) it cannot start.
 « Write N questions » starts the set in the background; its steps are followed live. A set is refused while another is being
 written, or while an ingest, an analysis, a prioritize run or a reset changes the data it would read.
 
-## The set view
+#### The set view
 
 A set opens as a table, one row per question:
 
@@ -59,7 +85,7 @@ calls, the tokens and the time, the seed, the analysis and prioritize runs whose
 and ranked requests, the prompt version, the instruction if any, the layers the data could not fill, and the
 questions the checks dropped.
 
-## The file
+#### The file
 
 Each set is one YAML file, `evals/assistant/sets/<set>.yaml`. Every question holds the same keys as the
 evaluation's own questions (`evals/assistant/questions.yaml`): its id, layer, question template with its object

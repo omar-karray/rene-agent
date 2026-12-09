@@ -1,9 +1,31 @@
 ---
-title: Core
-description: "How René is built: the architecture, the stack, the models, the agent graphs, the data and the rules that hold them together."
+title: "Core"
+description: "The technical reference for René in one page: what Core covers, the map of the system and the rules the code keeps."
 sidebar:
-  order: 0
+  order: 10
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (developer, reviewer) -->
+
+## What Core covers
+
+<!-- to write: scope and map of the Core pages -->
+
+## Map of the system
+
+<!-- to write: Mermaid flowchart TB -->
+
+## The rules the code keeps
+
+<!-- to write: present-tense rules -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 René is an AI agent for the Product Owner (PO) of Cadenza, a fictional SaaS company. It collects customer feedback
 from four channels, reads every message, turns what customers ask for into requests grouped in themes, ranks the
@@ -13,7 +35,7 @@ approved it. A chat assistant, also called René, answers the PO's questions on 
 Core is the technical side: how that is built, and why each piece is the way it is. The PO's screens are described
 in [René App](/app/), the developer's tools in [Console](/console/).
 
-## The architecture in one picture
+#### The architecture in one picture
 
 <figure class="diagram">
 
@@ -48,7 +70,7 @@ Each indigo box is a LangGraph graph run by the API (`copilot-api`, Python and F
 Postgres with its steps and model calls, which is what the developer console shows. The product screens
 (`copilot-web`, Next.js) read the same API.
 
-## The rules every change keeps
+#### The rules every change keeps
 
 The project's agent rules (`AGENTS.md` in the repository) fix a short list of hard rules. Most choices on these
 pages follow from one of them.
@@ -66,7 +88,7 @@ pages follow from one of them.
 8. **No raw personal data to a cloud model.** Cloud calls need a redactor; embeddings never go to a cloud API.
 9. **Demo determinism.** Time-relative logic reads a frozen demo clock, and the demo state can be baked and restored.
 
-## In this section
+#### In this section
 
 | Page | What it covers |
 |---|---|
@@ -77,5 +99,5 @@ pages follow from one of them.
 | [Connectors](/core/connectors/) | The thin clients for Plane, Mailpit, SMTP and object storage |
 | [Trust and safety](/core/trust/) | Approval, evidence, untrusted text, personal data, what the screens show as the model's work |
 | [Tests and evaluations](/core/quality/) | What `make test`, `make lint` and each evaluation measure, with the latest numbers |
-| [How it was built](/core/how-it-was-built/) | From the problem to the agent: how AI was used and checked |
-| [Architecture decisions](/core/decisions/) | Every structural choice, its reasons and what was rejected |
+| [How it was built](/start/) | From the problem to the agent: how AI was used and checked |
+| [Architecture decisions](/core/) | Every structural choice, its reasons and what was rejected |

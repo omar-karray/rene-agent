@@ -1,26 +1,52 @@
 ---
-title: Stack and setup
-description: One docker compose stack behind one entry point, the libraries René is built with, and the commands that run it.
+title: "Stack"
+description: "The services René runs on, their images and addresses, and why each one is there."
 sidebar:
-  order: 10
+  order: 20
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (developer) -->
+
+## Services
+
+<!-- to write: table: service, image and version, role, address -->
+
+## Why each
+
+<!-- to write: justification -->
+
+## Our code
+
+<!-- to write: api, web, docs -->
+
+## Outside the stack
+
+<!-- to write: model server, cloud API -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 Everything runs on one machine, in **one docker compose stack with no profiles**: René itself and the simulated
 company it works for (Plane, Mailpit, object storage) start together with one command
-([ADR-010](/core/decisions/#the-simulated-environment)). The language model is the one piece outside the stack: it
+([ADR-010](/core/#the-simulated-environment)). The language model is the one piece outside the stack: it
 runs on a model server we host, or behind a cloud API (see [Models](/core/models/)).
 
-## The services
+#### The services
 
 | Service | Image (pinned) | Role |
 |---|---|---|
-| `traefik` | Traefik v3.8 | The only HTTP entry point: `*.localhost` names, routes declared as labels on each service ([ADR-013](/core/decisions/#the-simulated-environment)) |
-| `postgres` | pgvector 0.8.7 on Postgres 16 | René's data, vectors and paused graph threads, in one database ([ADR-007](/core/decisions/#the-data)) |
+| `traefik` | Traefik v3.8 | The only HTTP entry point: `*.localhost` names, routes declared as labels on each service ([ADR-013](/core/#the-simulated-environment)) |
+| `postgres` | pgvector 0.8.7 on Postgres 16 | René's data, vectors and paused graph threads, in one database ([ADR-007](/core/#the-data)) |
 | `copilot-api` | built from `api/` | FastAPI and LangGraph: the graphs, the connectors, the computations |
 | `copilot-web` | built from `web/` | Next.js: the PO's screens and the developer console |
-| `silo`, `silo-init` | `pgsty/silo` | S3-compatible storage, shared with Plane; the one-shot init creates René's bucket ([ADR-023](/core/decisions/#storage)) |
-| `mailpit` | Mailpit v1.34 | The e-mail channel: an SMTP server with a read API ([ADR-006](/core/decisions/#the-simulated-environment)) |
-| `plane-*` | Plane v1.5.1 | Cadenza's backlog tool: work items, Intake, comments, webhooks; its own Postgres 15, Valkey and RabbitMQ, so its migrations never touch René's database ([ADR-005](/core/decisions/#the-simulated-environment)) |
+| `silo`, `silo-init` | `pgsty/silo` | S3-compatible storage, shared with Plane; the one-shot init creates René's bucket ([ADR-023](/core/#storage)) |
+| `mailpit` | Mailpit v1.34 | The e-mail channel: an SMTP server with a read API ([ADR-006](/core/#the-simulated-environment)) |
+| `plane-*` | Plane v1.5.1 | Cadenza's backlog tool: work items, Intake, comments, webhooks; its own Postgres 15, Valkey and RabbitMQ, so its migrations never touch René's database ([ADR-005](/core/#the-simulated-environment)) |
 
 Every image tag is pinned and every service has a health check. Traefik listens on port 80 of the loopback
 interface only; Postgres (5433) and SMTP (1025) are published on loopback for developer tools.
@@ -29,7 +55,7 @@ The original plan also had Prefect for scheduling and BookStack for the wiki. Ne
 Cadenza's wiki is a static site in the repository, which René searches through its
 [knowledge index](/core/data/#the-knowledge-index).
 
-## Who talks to whom
+#### Who talks to whom
 
 <figure class="diagram">
 
@@ -70,18 +96,18 @@ flowchart LR
 The screens and the API share one origin, so there is no CORS to configure. Between services, calls use Docker's
 internal network, never Traefik. Server-sent events (the live run traces, the chat) pass through Traefik unbuffered.
 
-## What René is built with
+#### What René is built with
 
 | Part | Libraries | Why |
 |---|---|---|
-| API | Python 3.12 with `uv`, FastAPI, LangGraph with its Postgres checkpointer, LangChain core with `langchain-openai` and `langchain-mistralai` | Explicit graphs give inspectable steps, a persisted pause for the PO and streaming ([ADR-001](/core/decisions/#the-agent)) |
+| API | Python 3.12 with `uv`, FastAPI, LangGraph with its Postgres checkpointer, LangChain core with `langchain-openai` and `langchain-mistralai` | Explicit graphs give inspectable steps, a persisted pause for the PO and streaming ([ADR-001](/core/#the-agent)) |
 | Data | SQLAlchemy 2, Alembic, psycopg 3, pgvector | One database for rows, vectors and graph state |
 | Clients | `httpx` (Plane, Mailpit, model server), `boto3` (S3), `fastembed` (in-process embeddings, the fallback) | Thin typed clients, see [Connectors](/core/connectors/) |
-| Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui, TanStack Query 5, Recharts 3; pnpm | The PO's screens in French by default, English with a switch ([ADR-025](/core/decisions/#trust-and-the-demo)) |
+| Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui, TanStack Query 5, Recharts 3; pnpm | The PO's screens in French by default, English with a switch ([ADR-025](/core/#trust-and-the-demo)) |
 | Quality | pytest, respx, ruff, mypy (strict), eslint, tsc | See [Tests and evaluations](/core/quality/) |
-| This site | Astro Starlight, served by Cloudflare | Bilingual, English the reference ([ADR-036](/core/decisions/#trust-and-the-demo)) |
+| This site | Astro Starlight, served by Cloudflare | Bilingual, English the reference ([ADR-036](/core/#trust-and-the-demo)) |
 
-## Running it
+#### Running it
 
 Prerequisites: Docker with at least 12 GB of memory (16 GB recommended: Plane is the heavy part), `uv`, `openssl`,
 and port 80 free. Then, once after cloning:
@@ -106,13 +132,13 @@ status. It is idempotent: it can be run again at any time.
 | `make analysis` | Run the analysis graph (the same run as the console's Analysis action) |
 | `make test` | Unit and graph tests, offline |
 | `make lint` | ruff, mypy, eslint, tsc and the docs lint |
-| `make studio` | LangGraph Studio on the live graphs, locally, with tracing off ([ADR-033](/core/decisions/#the-agent)) |
+| `make studio` | LangGraph Studio on the live graphs, locally, with tracing off ([ADR-033](/core/#the-agent)) |
 | `make demo-bake` / `make demo-reset` | Snapshot the golden demo state / restore it |
 
 `make help` lists every target, grouped by section. The developer console runs most of these from buttons: see
 [Console](/console/).
 
-## Health
+#### Health
 
 The API answers two questions at two addresses. `/api/health/live` says whether the process answers: it checks
 nothing external, so a slow Plane or an unreachable model server never marks the container unhealthy.

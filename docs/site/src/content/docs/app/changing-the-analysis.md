@@ -1,16 +1,50 @@
 ---
-title: Changing the analysis
-description: "The PO reshapes what René grouped: rename, merge two requests, move a request to another theme, mark it « Pas une demande », place a need elsewhere. Each change is previewed, confirmed, logged and undoable, and a reset keeps it."
+title: "Changing the analysis"
+description: "How a PO renames, merges, moves or deletes what René found, previews each change and undoes it."
 sidebar:
-  order: 15
+  order: 90
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+
+## What you can change
+
+<!-- to write: rename, merge, move, « Pas une demande », place a need -->
+
+## Preview before applying
+
+<!-- to write: the preview dialog -->
+
+## Undo
+
+<!-- to write: from the history; what cannot be undone; Mermaid sequenceDiagram -->
+
+## AI-generated versus PO-written
+
+<!-- to write: how the two are told apart -->
+
+## What a re-analysis keeps
+
+<!-- to write: the PO's decisions survive a reset unless told otherwise -->
+
+## Changing through René
+
+<!-- to write: link to proposals -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 René groups the needs he reads into requests, and the requests into themes. The PO knows the product better: two
 requests that are the same ask, a request in the wrong theme, a message that is not a request at all. These changes
 are made on the request's or the theme's page, or in its side panel, and they hold: the next analysis leaves them
 alone, and « Reset analysis » keeps them unless asked to forget them.
 
-## Where the actions are
+#### Where the actions are
 
 - **On a request** (its page, or its side panel): « Renommer » (*Rename*) beside the title, and the « Modifier »
   (*Edit*) menu beside its key, with « Fusionner avec… » (*Merge with…*), « Déplacer vers… » (*Move to…*) and
@@ -29,7 +63,7 @@ alone, and « Reset analysis » keeps them unless asked to forget them.
 | « Pas une demande » | The request is deleted and its needs are set aside: no analysis groups them again. |
 | « Placer dans… » | Pick a request: the need joins it and stays there. |
 
-## Preview, confirm, undo
+#### Preview, confirm, undo
 
 Nothing changes until the PO confirms. Each dialog first shows « Ce qui changera » (*What will change*), computed by
 the API from the rows as they are now; only the confirmation button writes. After a merge or a placement, the
@@ -50,7 +84,7 @@ changes first. A merged or deleted request comes back with its own key. Opening 
 where it went, « REQ-35 a été fusionnée dans » followed by the request that holds its needs now, with « Annuler »
 while it still applies.
 
-## What a reset keeps
+#### What a reset keeps
 
 « Reset analysis », in the developer console, clears what René derived so the pipeline can run again. What the PO
 shaped stays by default:

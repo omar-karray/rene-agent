@@ -4,7 +4,7 @@ import starlight from '@astrojs/starlight';
 import mermaid from 'astro-mermaid';
 import { readFileSync } from 'node:fs';
 
-// Every URL of the docs before the restructure (2026-12-07), sent to its new home: links already shared keep working.
+// Every URL the docs had before the current structure, sent straight to its final page (no chains): links already shared keep working.
 const redirects = JSON.parse(readFileSync(new URL('./redirects.json', import.meta.url), 'utf-8'));
 
 // Diagrams: Mermaid, drawn in the browser (no headless browser at build time), in ONE shared style defined here and
@@ -95,19 +95,18 @@ export default defineConfig({
 			pagination: true,
 			// `slug` entries are localized by Starlight (en at the root, fr under /fr/); `translations` gives the
 			// French label.
-			// Three sections, each listed from its folder (pages order themselves with `sidebar.order`), then the old pages,
-			// folded, until the new sections cover them (owner, 2026-12-07).
+			// Six groups, each listed from its folder (pages order themselves with `sidebar.order`).
 			sidebar: [
 				{ label: 'Start here', translations: { fr: 'Commencer' }, slug: 'start' },
-				{ label: 'Core', translations: { fr: 'Core' }, items: [{ autogenerate: { directory: 'core' } }] },
-				{ label: 'Console', translations: { fr: 'Console' }, items: [{ autogenerate: { directory: 'console' } }] },
 				{ label: 'René App', translations: { fr: 'René App' }, items: [{ autogenerate: { directory: 'app' } }] },
 				{
-					label: 'Legacy',
-					translations: { fr: 'Historique' },
-					collapsed: true,
-					items: [{ autogenerate: { directory: 'legacy', collapsed: true } }],
+					label: 'René, the assistant',
+					translations: { fr: "René, l'assistant" },
+					items: [{ autogenerate: { directory: 'assistant' } }],
 				},
+				{ label: 'Method', translations: { fr: 'Méthode' }, items: [{ autogenerate: { directory: 'method' } }] },
+				{ label: 'Console', translations: { fr: 'Console' }, items: [{ autogenerate: { directory: 'console' } }] },
+				{ label: 'Core', translations: { fr: 'Core' }, items: [{ autogenerate: { directory: 'core' } }] },
 			],
 		}),
 	],

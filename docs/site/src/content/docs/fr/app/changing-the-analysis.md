@@ -1,16 +1,50 @@
 ---
-title: Modifier l'analyse
-description: "Le PO remodèle ce que René a regroupé : renommer, fusionner deux demandes, déplacer une demande vers un autre thème, la marquer « Pas une demande », placer un besoin ailleurs. Chaque modification est prévisualisée, confirmée, consignée et annulable, et une réinitialisation la garde."
+title: "Corriger l'analyse"
+description: "Comment un PO renomme, fusionne, déplace ou supprime ce que René a trouvé, prévisualise chaque modification et l'annule."
 sidebar:
-  order: 15
+  order: 90
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+
+## Ce que vous pouvez modifier
+
+<!-- to write: rename, merge, move, « Pas une demande », place a need -->
+
+## Prévisualiser avant d'appliquer
+
+<!-- to write: the preview dialog -->
+
+## Annuler
+
+<!-- to write: from the history; what cannot be undone; Mermaid sequenceDiagram -->
+
+## Écrit par l'IA ou par le PO
+
+<!-- to write: how the two are told apart -->
+
+## Ce qu'une nouvelle analyse conserve
+
+<!-- to write: the PO's decisions survive a reset unless told otherwise -->
+
+## Modifier par René
+
+<!-- to write: link to proposals -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 René regroupe les besoins qu'il lit en demandes, et les demandes en thèmes. Le PO connaît mieux le produit : deux
 demandes qui sont la même attente, une demande dans le mauvais thème, un message qui n'est pas une demande du tout.
 Ces modifications se font sur la page de la demande ou du thème, ou dans son panneau latéral, et elles tiennent : la
 prochaine analyse n'y touche pas, et « Reset analysis » les garde sauf si on lui demande de les oublier.
 
-## Où sont les actions
+#### Où sont les actions
 
 - **Sur une demande** (sa page, ou son panneau latéral) : « Renommer » à côté du titre, et le menu « Modifier » à
   côté de sa clé, avec « Fusionner avec… », « Déplacer vers… » et « Pas une demande ».
@@ -28,7 +62,7 @@ prochaine analyse n'y touche pas, et « Reset analysis » les garde sauf si on l
 | « Pas une demande » | La demande est supprimée et ses besoins mis de côté : aucune analyse ne les regroupe plus. |
 | « Placer dans… » | Choisir une demande : le besoin la rejoint et y reste. |
 
-## Aperçu, confirmation, annulation
+#### Aperçu, confirmation, annulation
 
 Rien ne change avant la confirmation du PO. Chaque fenêtre montre d'abord « Ce qui changera », calculé par l'API sur
 les lignes telles qu'elles sont maintenant ; seul le bouton de confirmation écrit. Après une fusion ou un placement,
@@ -49,7 +83,7 @@ récentes. Une demande fusionnée ou supprimée revient avec sa propre clé. Ouv
 allée, « REQ-35 a été fusionnée dans » suivi de la demande qui porte ses besoins maintenant, avec « Annuler » tant
 que c'est possible.
 
-## Ce qu'une réinitialisation garde
+#### Ce qu'une réinitialisation garde
 
 « Reset analysis », dans la console de développement, efface ce que René a dérivé pour que le pipeline tourne de
 nouveau. Ce que le PO a façonné reste par défaut :

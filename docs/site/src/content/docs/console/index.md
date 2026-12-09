@@ -1,16 +1,42 @@
 ---
-title: Console
-description: "The developer console: run René's pipeline, watch every run and model call, and test René, beside the product."
+title: "The developer console"
+description: "What the developer console is, how it is organised and which of its actions write."
 sidebar:
-  order: 0
+  order: 10
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+
+## What the console is
+
+<!-- to write: purpose, who it is for -->
+
+## The navigation
+
+<!-- to write: table of every nav item, group by group -->
+
+## Actions that write and actions that read
+
+<!-- to write: safe vs writing actions -->
+
+## What only make does
+
+<!-- to write: up, demo-bake, demo-reset, docs-deploy, nuke -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 The developer console is the operator's tool. It sits beside the product, not inside it: the Product Owner works in
 René's screens (see [René App](/app/)); whoever runs the stack, tunes a prompt or evaluates René works here. It
 answers three questions at any moment: what is René doing, what did it send to the model and get back, and is the
 stack healthy.
 
-## What it is for
+#### What it is for
 
 - **Run the pipeline and watch it.** Load the data, collect the feedback, rebuild the knowledge index, reset what
   René derived, run Analysis and Prioritize, each with a live view of the run as it goes.
@@ -21,36 +47,36 @@ stack healthy.
   generate more fictional feedback.
 - **Check the system.** Every service's status, the active model, the self-checks of the stack.
 
-## Where it lives
+#### Where it lives
 
 At `/console` on the running stack, served by the same web app as the product (`web/app/console/`), backed by the
 API's `/console/*` routes. It is served on the local machine only. It is a tool, not a product screen: it shows the
 raw data, the prompts and the model calls that the product screens hide.
 
-**English only, on purpose** ([ADR-025](/core/decisions/)). The product screens are in French by default with an
+**English only, on purpose** ([ADR-025](/core/)). The product screens are in French by default with an
 English switch, because the users are French Product Owners. The console is the operator's tool, and its readers are
 developers and evaluators: one language, no switch. What René writes (themes, questions, feedback) stays in French
 wherever it shows.
 
-## The menu at a glance
+#### The menu at a glance
 
 The top bar holds the sections used every day; the reference screens sit behind « More ».
 
 | Menu | Screen | Page here |
 |---|---|---|
-| Runs | The runner, the live view, the comparison, the run history, the graphs, the data | [Runs](/console/runs/), [Reset and compare](/console/reset-and-compare/), [Graphs](/console/graphs/) |
+| Runs | The runner, the live view, the comparison, the run history, the graphs, the data | [Runs](/console/runs/), [Reset and compare](/console/reset-analysis/), [Graphs](/console/runs/) |
 | Prompts | Every prompt file and where it is used | [Prompts and playground](/console/prompts/) |
-| Architecture | Every service of the stack, live; the model switch | [System](/console/system/) |
-| Assistant | René's chat on a test bench | [Assistant bench](/console/assistant-bench/) |
+| Architecture | Every service of the stack, live; the model switch | [System](/console/architecture/) |
+| Assistant | René's chat on a test bench | [Assistant bench](/console/assistant-workbench/) |
 | Playground | A raw conversation with the active model | [Prompts and playground](/console/prompts/) |
-| More → Dataset review, Tasks, Journal, Plan & docs | The project's own records | [Project screens](/console/project/) |
-| More → Generate | The fictional feedback generator | [Feedback generator](/console/generator/) |
+| More → Dataset review, Tasks, Journal, Plan & docs | The project's own records | [Project screens](/console/) |
+| More → Generate | The fictional feedback generator | [Feedback generator](/console/dataset-generator/) |
 | More → Question sets | Questions to evaluate René's chat | [Question sets](/console/question-sets/) |
 
 An Analysis screen will follow once the new analysis (reading, then requests and themes) is complete; until then, an
 analysis run is followed on the Runs page like any other.
 
-## How the console drives and observes the pipeline
+#### How the console drives and observes the pipeline
 
 <figure class="diagram">
 

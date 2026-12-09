@@ -1,33 +1,63 @@
 ---
-title: Models
-description: One swappable LLM provider, structured output with one retry, prompts as versioned files, embeddings on our own server, and the cloud locked until personal data is redacted.
+title: "Models and providers"
+description: "The two model providers, the model per graph, embeddings computed in-house and structured output."
 sidebar:
-  order: 20
+  order: 130
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (developer, reviewer) -->
+
+## Two providers
+
+<!-- to write: self-hosted and cloud API -->
+
+## The model per graph
+
+<!-- to write: setting -->
+
+## The chat model per browser
+
+<!-- to write: setting -->
+
+## Embeddings
+
+<!-- to write: in-house, never a cloud API -->
+
+## Structured output
+
+<!-- to write: validation and retry -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 One module of the API talks to language models: `app/core/llm.py`. The rest of the code never knows which model
 answers. A step asks for an object of a given type and gets that object back, validated, with the measures of the
-call ([ADR-024](/core/decisions/#the-language-models)).
+call ([ADR-024](/core/#the-language-models)).
 
-## One provider at a time, swappable
+#### One provider at a time, swappable
 
 | Provider | What it is | Today |
 |---|---|---|
 | `local` (default) | **Any OpenAI-compatible server we host.** Today LM Studio on a dedicated Mac mini; tomorrow Ollama, vLLM or a rented GPU server, by changing one URL and one model id | `google/gemma-4-26b-a4b-qat`, the model the evaluations record |
 | `mistral` | Mistral's cloud API | `mistral-medium-2604`, a pinned dated id; **locked for René** (below) |
-| `replay` | No model: answers recorded from earlier calls, keyed by schema and messages | Parked with the cloud provider for now ([ADR-043](/core/decisions/#trust-and-the-demo)) |
+| `replay` | No model: answers recorded from earlier calls, keyed by schema and messages | Parked with the cloud provider for now ([ADR-043](/core/#trust-and-the-demo)) |
 
 The provider switches at runtime, without a restart. A switch to a provider that cannot work is refused (HTTP 409).
 The line that matters is not "local or remote" but **a server we run versus a cloud API**: the self-hosted server can
 move to any machine; the cloud API is where customer text would leave our control, so that is where the lock sits
-([ADR-004](/core/decisions/#the-language-models), [ADR-019](/core/decisions/#the-language-models)).
+([ADR-004](/core/#the-language-models), [ADR-019](/core/#the-language-models)).
 
 Settings learnt from the model spike are encoded in the layer: "thinking" off for structured calls (with it on, the
 model looped inside the JSON), a cap of 2,000 output tokens, 3 s to connect so an unreachable server fails fast, and
 one request at a time to the self-hosted server. A transport failure raises at once, with no hidden retry: the
 caller, or the PO, decides what happens next.
 
-## Every call is structured
+#### Every call is structured
 
 <figure class="diagram">
 
@@ -61,14 +91,14 @@ flowchart TD
   quote must be a verbatim copy of the customer's text, a figure in a rationale must be one the code computed. A
   refusal is fed back like a schema error.
 - **One exception, on purpose:** the developer console's playground streams free text, read by a person and parsed
-  by no code ([ADR-026](/core/decisions/#the-language-models)).
+  by no code ([ADR-026](/core/#the-language-models)).
 - **The assistant adds two call shapes** behind the same gate: a tool turn, where the model picks one tool with
   native tool calling, and a streamed structured answer, checked by code before it is final
-  ([ADR-045](/core/decisions/#the-agent)).
+  ([ADR-045](/core/#the-agent)).
 - **Every call is logged**: the messages as the provider received them, the answer, tokens and time, per run and per
   step (`llm_call`). The console reads that log; it never leaves the machine.
 
-## Prompts are files
+#### Prompts are files
 
 Each prompt is a Markdown file in `api/app/prompts/`, in French, with a version header and a changelog in HTML
 comments that are stripped before sending. A prompt has a **system part** (instructions and trusted context filled
@@ -80,13 +110,13 @@ repository holds 19 prompt files today; for example `read_feedback` (version 4: 
 `assess_impact`, `propose_moscow`, `explain_ranks`, `draft_story`, `invest_critic`, `estimate_story`, and the
 assistant's `assistant_system` and `assistant_answer`.
 
-## Embeddings
+#### Embeddings
 
 Vectors drive grouping, backlog matching and every search by meaning. One model,
 **EmbeddingGemma** (`google/embeddinggemma-300m`, 768 dimensions, multilingual), chosen in the model spike for the best
-nearest-neighbour theme purity on the French dataset ([ADR-020](/core/decisions/#the-language-models)).
+nearest-neighbour theme purity on the French dataset ([ADR-020](/core/#the-language-models)).
 
-- **Where it runs** ([ADR-055](/core/decisions/#the-language-models)): by default on the same self-hosted model
+- **Where it runs** ([ADR-055](/core/#the-language-models)): by default on the same self-hosted model
   server as the chat model, through its `/embeddings` endpoint, 32 texts per request. The fallback, chosen on purpose
   with a setting, is the same model in the API process (`fastembed`, ONNX on CPU). Never a cloud embedding API,
   whatever the chat provider.
@@ -99,7 +129,7 @@ nearest-neighbour theme purity on the French dataset ([ADR-020](/core/decisions/
   before grouping (the next run embeds them), and René's search tools tell the PO that search by meaning is
   unavailable.
 
-## Personal data and the cloud
+#### Personal data and the cloud
 
 Hard rule 12: no raw personal data goes to a cloud model. It is enforced in code, not left to a guideline.
 
@@ -114,4 +144,4 @@ Hard rule 12: no raw personal data goes to a cloud model. It is enforced in code
   tests, runs on Mistral. Its redactor is a canon-only guard: it refuses any text not built from the fictional
   company's canon or the run's own answers, then still scrubs e-mail addresses and phone numbers. That guard unlocks
   the generator's client only; a test proves René's router still refuses the cloud model
-  ([ADR-050](/core/decisions/#the-simulated-environment)).
+  ([ADR-050](/core/#the-simulated-environment)).

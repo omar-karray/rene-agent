@@ -1,9 +1,55 @@
 ---
-title: Priorisation
-description: "« Priorisation » : l'ordre de construction, calculé par le code à partir des jugements de René ; chaque score décomposé, les corrections du PO reclassent aussitôt, les bugs triés à part."
+title: "Priorisation"
+description: "Comment lire le plan : l'horizon, les couloirs, les colonnes de score, les alertes et la raison de chaque rang."
 sidebar:
-  order: 20
+  order: 100
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+
+## Ce qu'est le plan
+
+<!-- to write: features in plan order plus the bug reserve; René ranks, code computes -->
+
+## La carte de l'horizon
+
+<!-- to write: sprints x points, feature capacity, reserve, next-sprint line -->
+
+## Les couloirs
+
+<!-- to write: Must / Should / Could / « Pas cet horizon », bugs -->
+
+## Les colonnes
+
+<!-- to write: one row per column -->
+
+## Les alertes
+
+<!-- to write: single-account pressure, weak signal, suspicious evidence excluded -->
+
+## Jugements périmés
+
+<!-- to write: when a judgment is older than the latest feedback -->
+
+## Pourquoi ce rang
+
+<!-- to write: the « Pourquoi ce rang ? » panel -->
+
+## Le graphique en quadrants
+
+<!-- to write: value vs effort -->
+
+## Lancer la priorisation
+
+<!-- to write: progress -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 « Priorisation » répond à une seule question : dans quel ordre construire ? Son sous-titre dit qui fait quoi :
 « Le code classe les fonctionnalités (RICE, MoSCoW, valeur/effort) ; René juge l'Impact, et la taille quand le
@@ -12,7 +58,7 @@ backlog n'en donne pas. Les bugs ne sont jamais classés : le code les trie par
 Deux onglets partagent la page : « Classement », les demandes de fonctionnalité dans l'ordre, et « Bugs · triage »,
 les bugs par gravité. Chaque onglet affiche son nombre.
 
-## Qui juge, qui calcule
+#### Qui juge, qui calcule
 
 René porte les jugements dont un PO débattrait, une fois par exécution ; le code en fait un classement, et le refait
 aussitôt dès que le PO change une entrée.
@@ -46,7 +92,7 @@ flowchart LR
   messages), Confiance (trois critères comptables), l'Effort en points de story, RICE, l'ordre, et quelles demandes
   tiennent dans la capacité du sprint. Un modèle ne compte, ne trie et ne calcule jamais.
 
-## Les commandes
+#### Les commandes
 
 Au-dessus du classement :
 
@@ -69,12 +115,12 @@ Sous les commandes, une ligne date les jugements (« Jugements du modèle : ru
 utilisée, puis la légende violette : « En violet, ce que le modèle a jugé ou écrit. Le reste est calculé par le
 code. »
 
-## Trois vues d'un même classement
+#### Trois vues d'un même classement
 
 L'onglet « Classement » montre le même classement selon trois cadres, un onglet chacun. L'ordre est toujours celui du
 code.
 
-### RICE
+##### RICE
 
 Une ligne par demande : « Rang », « Demande », « Reach », « Impact », « Confiance », « Effort », « RICE », « MoSCoW »,
 « Signaux », et « Pourquoi ? ».
@@ -95,7 +141,7 @@ Une ligne par demande : « Rang », « Demande », « Reach », « Impac
 Les formules et leurs chiffres : [RICE](/fr/app/method/#le-score-rice), [Reach](/fr/app/method/#reach-portée),
 [Impact](/fr/app/method/#impact), [Confiance](/fr/app/method/#confidence-confiance), [Effort](/fr/app/method/#effort).
 
-### MoSCoW
+##### MoSCoW
 
 Les demandes regroupées par catégorie, Must, Should, Could, Won't, chaque groupe avec son budget cumulé (« 24 / 24
 points cumulés »). La règle est écrite sur la page : « Must ≤ 60 % de la capacité, Must + Should ≤ 80 %, l'ensemble ≤
@@ -104,20 +150,20 @@ puis les Could, chacun dans l'ordre du classement, et rétrograde ce qui ne tien
 le code peut rétrograder une demande, jamais la promouvoir. Chaque placement garde sa raison (« dans la capacité du
 sprint », « rétrogradée : la capacité est dépassée »…). [La règle de capacité](/fr/app/method/#moscow-et-la-capacité).
 
-### Valeur / effort
+##### Valeur / effort
 
 Un graphique de la valeur (Reach × Impact × Confiance) contre l'effort en points, un point par demande marqué de son
 rang, et les deux médianes en pointillés. Les quatre quadrants sont listés sous le graphique pour le clavier et les
 lecteurs d'écran : « Gain rapide », « Gros pari », « Bouche-trou », « Gouffre ».
 [Comment une demande est placée](/fr/app/method/#la-vue-valeur--effort).
 
-### Les demandes pas encore classées
+##### Les demandes pas encore classées
 
 Sous le classement, « Demandes non classées », chacune avec sa raison : pas encore évaluée par René (ou son évaluation
 a échoué à la dernière exécution), ou aucun retour d'un compte client identifié, si bien que Reach n'a rien à
 compter.
 
-## Corriger le classement
+#### Corriger le classement
 
 Le PO corrige les jugements, pas les comptages : « Vous corrigez les jugements, pas les comptages : Reach et Confiance
 viennent des retours. »
@@ -135,7 +181,7 @@ surlignées (« Rang modifié par votre dernière action »). L'explication de
 ancien ; elle le dit : « Explication écrite pour un classement précédent : le rang ou les facteurs ont changé depuis
 (correction ou lentille). » « Revenir aux valeurs du modèle » efface toutes les corrections d'une demande.
 
-## « Pourquoi ? » : chaque score décomposé
+#### « Pourquoi ? » : chaque score décomposé
 
 « Pourquoi ? » ouvre la demande dans le [panneau latéral](/fr/app/reading-a-screen/#le-panneau-latéral), à
 « Pourquoi ce rang ? ». De haut en bas :
@@ -161,7 +207,7 @@ ancien ; elle le dit : « Explication écrite pour un classement précédent�
 Sur « Priorisation », le panneau suit la lentille et la capacité d'essai affichées sur la page, et une correction
 faite dans le panneau éclaire les lignes qu'elle a déplacées.
 
-## Bugs · triage
+#### Bugs · triage
 
 Un bug n'est jamais classé : RICE pèse la valeur de quelque chose de nouveau, un bug est quelque chose de déjà vendu
 qui ne marche pas. L'onglet le dit simplement : « Un bug n'entre jamais dans le classement : le code le trie par

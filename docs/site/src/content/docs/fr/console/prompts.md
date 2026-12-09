@@ -1,14 +1,40 @@
 ---
-title: Prompts et playground
-description: "Chaque fichier de prompt, où il sert et ce qu'en dit le journal des appels ; et une conversation brute avec le modèle actif."
+title: "Prompts"
+description: "Où lire chaque prompt, ses versions, ses instructions rendues et où il est utilisé."
 sidebar:
-  order: 4
+  order: 130
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+
+## La liste des prompts
+
+<!-- to write: list -->
+
+## Les versions d'un prompt
+
+<!-- to write: versions -->
+
+## Les instructions rendues
+
+<!-- to write: system prompt by hash -->
+
+## L'usage des prompts
+
+<!-- to write: where used -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 Deux écrans sur ce que René dit au modèle : « Prompts » lit les fichiers de prompt que René envoie réellement, et
 « Playground » parle au modèle actif sans aucun fichier de prompt.
 
-## Prompts
+#### Prompts
 
 Chaque appel de René au modèle est construit à partir d'un fichier de prompt dans `api/app/prompts/`. Un fichier est
 du texte simple : un en-tête de version, des notes sur chaque version (ce qui a changé, et l'écart mesuré à
@@ -40,7 +66,7 @@ de trace. La page lit les fichiers et une déclaration unique de l'endroit où c
 les appels sont comptés par Postgres dans le journal des appels (`api/app/console/prompts.py`). Les comptes couvrent
 toutes les versions d'un fichier, puisque le journal garde le texte envoyé, pas le numéro de version.
 
-## Playground
+#### Playground
 
 Le « Playground » (`/console/playground`) est un chat direct avec le **modèle actif** : pas d'outils, pas de données
 du produit, pas de fichier de prompt. C'est un test brut de la façon dont un modèle lit et écrit le français avant
@@ -53,5 +79,5 @@ qu'on lui confie une étape, ou pour essayer une formulation à la main avant qu
 - « New conversation » repart de zéro ; un bouton Stop coupe une réponse.
 
 Une requête à la fois, bornée (40 tours, 8 000 caractères par tour), pour qu'un test ne monopolise jamais le serveur
-de modèles auto-hébergé. Le modèle actif se choisit sur la page Architecture (voir [Système](/fr/console/system/)).
+de modèles auto-hébergé. Le modèle actif se choisit sur la page Architecture (voir [Système](/fr/console/architecture/)).
 Code : `POST /llm/playground` dans `api/app/platform/llm.py`.

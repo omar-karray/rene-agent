@@ -1,17 +1,47 @@
 ---
-title: Runs
-description: "The runner, the live view of a run, the run history and the model-call log: what René does, step by step."
+title: "Runs and graphs"
+description: "How to browse run history, inspect a run's nodes and model calls, and read the graphs."
 sidebar:
-  order: 1
+  order: 90
 ---
 
+<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+
+## Run history
+
+<!-- to write: the Runs tab -->
+
+## A run's nodes
+
+<!-- to write: node view -->
+
+## The call log
+
+<!-- to write: each model call, rendered instructions -->
+
+## Liveness
+
+<!-- to write: how a stuck run is told -->
+
+## The Graphs tab
+
+<!-- to write: the graphs -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
+
 The Runs page (`/console/runs`) is where the pipeline is started and watched. From top to bottom: the **runner**,
-the **live view** of the run in progress, the **checks** (see [System](/console/system/#checks)), the comparison with
-the previous run (see [Reset and compare](/console/reset-and-compare/)), then three tabs: **Runs** (the history),
-**Graphs** (see [Graphs](/console/graphs/)) and **Data**. The open tab is in the address (`?tab=`), so a view can be
+the **live view** of the run in progress, the **checks** (see [System](/console/architecture/#checks)), the comparison with
+the previous run (see [Reset and compare](/console/reset-analysis/)), then three tabs: **Runs** (the history),
+**Graphs** (see [Graphs](/console/runs/)) and **Data**. The open tab is in the address (`?tab=`), so a view can be
 linked.
 
-## The runner
+#### The runner
 
 The runner lays out the pipeline as René's two inputs, then what is built on them:
 
@@ -20,7 +50,7 @@ The runner lays out the pipeline as René's two inputs, then what is built on th
 | Feedback | **Seed** | Writes the fictional Cadenza dataset into the channels (accounts, storage, Mailpit, Plane), like `make seed`. Asks first; a re-run creates nothing. | no |
 | Feedback | **Ingest** | Reads the four channels (Mailpit, Plane intake and comments, in-app drops) into the feedback table. A re-run adds nothing. | no |
 | Knowledge | **Knowledge index** → « Rebuild » | Cuts the Cadenza wiki and this site into sections and embeds only the new or changed ones. | embeddings only |
-| Built on them | **Reset analysis** | Clears what René derived, keeps the feedback. Asks first. See [Reset and compare](/console/reset-and-compare/). | no |
+| Built on them | **Reset analysis** | Clears what René derived, keeps the feedback. Asks first. See [Reset and compare](/console/reset-analysis/). | no |
 | Built on them | **Analysis** | Reads each new feedback with the model, checks and embeds what it found. | yes |
 | Built on them | **Prioritize** | Assesses each request's Impact with the model, scores RICE in code, proposes MoSCoW, explains the rank. | yes |
 
@@ -36,7 +66,7 @@ overlapping run; the runner shows the refusal in plain words.
 active model cannot run: not configured, unreachable, or the cloud provider, which stays locked for René until
 personal data is masked. The refusal says why.
 
-## The live view
+#### The live view
 
 A run started from the runner or from a product screen is followed live under the actions, the way a terminal shows
 a long job. Reloading the page finds the run in progress and follows it again.
@@ -62,7 +92,7 @@ trace is kept in the API's memory and served at `GET /runs/{id}/trace`; a tab op
 the first, so it draws the same picture. A run started from the command line (`make analysis`) runs in another process
 and has no live view: it appears in the history when it ends.
 
-## The run history
+#### The run history
 
 The Runs tab lists every run, newest first, whatever started it (this runner, a product screen, a `make` target,
 LangGraph Studio): its number, graph, model, start time, duration and a one-line result (« 24/24 scored,
@@ -80,11 +110,11 @@ to the [Prompts](/console/prompts/) page.
 machine, not what the code meant to send. It is the one view that holds customer text; it is read from our own
 database and never sent anywhere.
 
-## Run liveness: interrupted runs
+#### Run liveness: interrupted runs
 
 A run's row says nothing about its process: a run killed by a container restart never writes its end, and looks the
 same as a run still going. So each run holds a Postgres advisory lock on its own connection, taken in the same
-transaction that creates its row, for as long as it lives (`api/app/db/runs.py`, [ADR-056](/core/decisions/)).
+transaction that creates its row, for as long as it lives (`api/app/db/runs.py`, [ADR-056](/core/)).
 Whatever stops the process, Postgres drops the lock at once. « Is this run still going? » is « is its lock held? ».
 
 Runs whose lock nobody holds are **closed as interrupted**: when the API starts, and whenever a command checks for
@@ -92,7 +122,7 @@ runs in progress (`make reanalyze`, the re-embedding). The history then shows th
 process or task ended before the run finished », and they block nothing. Before this, a run killed by a restart
 counted as running for up to an hour and blocked the reset in the meantime.
 
-## The Data tab
+#### The Data tab
 
 What the pipeline holds now, counted by Postgres: feedback collected, read by the model, embedded, in a theme, and
 flagged (text addressed to an AI); the feedback by channel and by kind; then the themes, their size counted by code,

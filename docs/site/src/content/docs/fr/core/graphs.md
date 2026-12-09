@@ -1,21 +1,55 @@
 ---
-title: Graphes d'agent
-description: "Les cinq graphes LangGraph de René, étape par étape : collecte, analyse, priorisation, stories et l'assistant."
+title: "Graphes et exécutions"
+description: "Comment René utilise LangGraph : les graphes, les noms d'étapes, l'enregistrement des exécutions, les traces, la vivacité et la sortie structurée avec sa reprise."
 sidebar:
-  order: 30
+  order: 40
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (developer) -->
+
+## Les graphes du produit
+
+<!-- to write: table: graph, entry, interrupt? -->
+
+## Les noms d'étapes
+
+<!-- to write: naming rule -->
+
+## Comment une exécution est enregistrée
+
+<!-- to write: recording -->
+
+## La trace et le journal des appels
+
+<!-- to write: trace, calls -->
+
+## Vivacité
+
+<!-- to write: how -->
+
+## Sortie structurée et reprise
+
+<!-- to write: validation, one retry -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 Le travail de René est fait par cinq graphes LangGraph dans l'API. Quatre sont des **workflows**, aux étapes fixes où
 le code et le modèle se relaient ; seul l'assistant de conversation choisit ses propres outils. Ce partage est voulu :
 des étapes fixes sont prévisibles, testables et tiennent sur un modèle local, et le libre choix des outils est réservé
-à la conversation ([ADR-002](/fr/core/decisions/#lagent)). Une mesure ponctuelle l'appuie : un agent libre à qui l'on
+à la conversation ([ADR-002](/fr/core/#lagent)). Une mesure ponctuelle l'appuie : un agent libre à qui l'on
 confiait le même travail a donné les bons identifiants mais, à chacun de ses 3 passages, 3 de ses 5 scores RICE ne
 correspondaient pas à ses propres facteurs ; le workflow les calcule dans le code.
 
 Commun à tous les graphes :
 
 - **Les étapes sont nommées verbe + objet** dans les mots du produit (`read_feedback`, `score_rice`, `push_to_plane`),
-  le même nom dans le code, les traces, la console et ces pages ([ADR-053](/fr/core/decisions/#la-confiance-et-la-démo)).
+  le même nom dans le code, les traces, la console et ces pages ([ADR-053](/fr/core/#la-confiance-et-la-démo)).
 - **Les dépendances arrivent dans le contexte du passage** (magasins, clients, routeur de modèles) : les tests
   exécutent exactement le même graphe sur des doublures en mémoire et de faux modèles, hors ligne.
 - **Chaque passage est enregistré** : une ligne `run` avec son fournisseur et son modèle, les étapes et leurs durées,
@@ -30,17 +64,17 @@ Commun à tous les graphes :
 | `stories` | une demande → une story dans Plane | rédaction, critique, révision, estimation | le PO, sur une demande ou depuis la conversation |
 | `assistant` | une question → une réponse vérifiée | choix d'outil, réponse | la conversation « Demander à René » |
 
-## Collecte
+#### Collecte
 
 Quatre récupérations tournent en parallèle (Mailpit, l'Intake de Plane, les commentaires Plane, les dépôts in-app dans
 le stockage), puis `normalize_messages` → `drop_duplicates` → `save_feedback` → `attribute_relayed` →
 `archive_payloads`. Aucun modèle n'intervient. Une source en échec note son erreur et ne rend rien ; les autres canaux
 sont tout de même collectés, et le passage suivant récupère ce qui manque. Le passage est idempotent : un retour est
 unique par canal et identifiant de source, et les mêmes mots du même auteur ne sont gardés qu'une fois
-([ADR-028](/fr/core/decisions/#les-données)). Un message écrit par l'équipe de Cadenza qui nomme un seul compte client
-est rattaché à ce compte et marqué comme relayé ([ADR-040](/fr/core/decisions/#la-confiance-et-la-démo)).
+([ADR-028](/fr/core/#les-données)). Un message écrit par l'équipe de Cadenza qui nomme un seul compte client
+est rattaché à ce compte et marqué comme relayé ([ADR-040](/fr/core/#la-confiance-et-la-démo)).
 
-## Analyse
+#### Analyse
 
 L'analyse est en cours de reconstruction (v2). La version 1 lisait **un** type et **un** besoin par retour : un
 message qui demandait deux choses n'alimentait qu'une seule demande. En v2, l'unité est le **besoin** : une chose que
@@ -86,14 +120,14 @@ vecteurs et le passage s'arrête avant le regroupement.
 
 **Demandes et thèmes** (en construction). Le code regroupera les besoins ouverts en demandes d'après leurs vecteurs, et
 le modèle rédigera chaque demande à partir de tous ses énoncés ; chaque demande est ensuite rapprochée du backlog Plane
-par une liste courte calculée par le code et un modèle juge ([ADR-037](/fr/core/decisions/#les-données)). Le code
+par une liste courte calculée par le code et un modèle juge ([ADR-037](/fr/core/#les-données)). Le code
 regroupera les demandes en thèmes et le modèle les nommera. Tant que ces deux étapes ne sont pas livrées, les demandes
 et les thèmes de la base sont ceux de la version 1, qui reste lançable (`make analyze`) jusqu'à la bascule.
 
-## Priorisation
+#### Priorisation
 
-Le code et le modèle se relaient ; chaque nombre vient du code ([ADR-003](/fr/core/decisions/#lagent),
-[ADR-034](/fr/core/decisions/#lagent)).
+Le code et le modèle se relaient ; chaque nombre vient du code ([ADR-003](/fr/core/#lagent),
+[ADR-034](/fr/core/#lagent)).
 
 | Étape | Qui | Ce qu'elle fait |
 |---|---|---|
@@ -102,15 +136,15 @@ Le code et le modèle se relaient ; chaque nombre vient du code ([ADR-003](/fr/
 | `assess_impact` | modèle | Un niveau d'Impact selon la grille de la stratégie, avec preuves citées, et un effort en taille de T-shirt |
 | `score_rice` | code | Reach (comptes distincts), Confidence, Effort, RICE, dans `app/prioritization/rules/scoring.py` |
 | `propose_moscow` | modèle | Un plafond MoSCoW tiré de la stratégie et des faits, sans texte client |
-| `rank_requests` | code | Le rang, le quadrant valeur/effort, la règle de capacité avec les Must d'abord ([ADR-035](/fr/core/decisions/#lagent)) |
+| `rank_requests` | code | Le rang, le quadrant valeur/effort, la règle de capacité avec les Must d'abord ([ADR-035](/fr/core/#lagent)) |
 | `explain_ranks` | modèle | Une justification de 3 à 5 phrases à partir des faits calculés ; chaque chiffre y est vérifié |
 | `save_scores` | code | Les jugements du modèle, une ligne par demande |
 
 Après le passage, l'écran « Priorisation » reclasse par le code à chaque lecture, avec les corrections du PO et
-l'éventuelle lentille stratégique, sans rappeler le modèle ([ADR-039](/fr/core/decisions/#lagent)). Les bugs n'ont pas
-de score RICE : ils vont à un tri par gravité calculé par le code ([ADR-042](/fr/core/decisions/#lagent)).
+l'éventuelle lentille stratégique, sans rappeler le modèle ([ADR-039](/fr/core/#lagent)). Les bugs n'ont pas
+de score RICE : ils vont à un tri par gravité calculé par le code ([ADR-042](/fr/core/#lagent)).
 
-## Stories
+#### Stories
 
 <figure class="diagram">
 
@@ -143,25 +177,25 @@ flowchart LR
 
 - **La pause est réelle.** `review` contient un `interrupt()` et rien d'autre. Pendant l'attente, le fil est enregistré
   dans Postgres : il survit à un redémarrage, et la réponse du PO le reprend plus tard
-  ([ADR-008](/fr/core/decisions/#lagent), [ADR-038](/fr/core/decisions/#lagent)).
+  ([ADR-008](/fr/core/#lagent), [ADR-038](/fr/core/#lagent)).
 - **Le PO modifie les mots, pas les preuves.** À la validation, le texte modifié par le PO est gardé, mais les
   identifiants des preuves restent ceux que le code a posés.
 - **Une story, un work item.** L'envoi porte une source et un identifiant externes (`story-<id>`) ; il cherche d'abord
   le work item, et le 409 de Plane sur un doublon rend l'existant. Un plantage suivi d'une relance ne crée jamais un
   second work item. La story validée est aussi exportée en Markdown dans le stockage.
 - **Les aides ne bloquent jamais.** Une critique, une révision ou une estimation qui échoue est notée sur la story, qui
-  atteint quand même le PO, sans cette aide ([ADR-044](/fr/core/decisions/#lagent)). Une demande faite surtout de bugs
+  atteint quand même le PO, sans cette aide ([ADR-044](/fr/core/#lagent)). Une demande faite surtout de bugs
   est refusée : les bugs vont au tri, pas dans des stories.
 
-## L'assistant
+#### L'assistant
 
 La conversation est une petite boucle écrite à la main plutôt qu'un agent tout fait : chaque appel passe ainsi par la
-même couche LLM, et des vérifications du code se placent dans la boucle ([ADR-045](/fr/core/decisions/#lagent)) :
+même couche LLM, et des vérifications du code se placent dans la boucle ([ADR-045](/fr/core/#lagent)) :
 `prepare` → `agent` ⇄ `tools` (un outil par tour, 4 tours au plus) → `answer`.
 
 - **`prepare`** (code) ajoute le message du PO et des notes de confiance (la page, la sélection, où en est chaque story
   de la conversation), puis va chercher les objets que nomme le message, comme « demande 34 » ou « #397 », avant que le
-  modèle soit sollicité ([ADR-054](/fr/core/decisions/#lagent)).
+  modèle soit sollicité ([ADR-054](/fr/core/#lagent)).
 - **`agent`** (modèle) choisit un outil par l'appel d'outils natif ; ses arguments sont validés par le code, avec une
   nouvelle tentative pour un appel invalide.
 - **`tools`** (code) exécute l'outil et enveloppe son résultat comme une donnée délimitée.
@@ -175,8 +209,8 @@ le tri des bugs, les règles de la méthode) et `draft_story`, qui lance le grap
 s'exécute que si le message du PO lui-même demande une story, une fois par tour au plus. **Il n'y a aucun outil
 Plane** : une story n'atteint Plane que par la pause du graphe des stories.
 
-## Hors de René
+#### Hors de René
 
 Deux autres graphes vivent dans l'API comme outils du développeur, jamais appelés par René : le générateur de retours,
-qui écrit d'autres retours fictifs ([ADR-050](/fr/core/decisions/#lenvironnement-simulé)), et le rédacteur de jeux de
+qui écrit d'autres retours fictifs ([ADR-050](/fr/core/#lenvironnement-simulé)), et le rédacteur de jeux de
 questions, qui prépare des questions pour évaluer l'assistant. Les deux se lancent depuis la [Console](/fr/console/).

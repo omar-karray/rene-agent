@@ -1,9 +1,55 @@
 ---
-title: Stories
-description: "« Stories » : René rédige une user story à partir d'une demande, la vérifie INVEST et l'estime ; le PO corrige les mots et valide, et alors seulement elle part dans Plane."
+title: "Stories"
+description: "Comment René rédige les user stories, comment le PO les relit, les approuve et les envoie dans Plane, et que faire quand l'envoi échoue."
 sidebar:
-  order: 30
+  order: 120
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+
+## Les onglets
+
+<!-- to write: « À valider », « À renvoyer », « Envoyées », « Rejetées », « Toutes » -->
+
+## Rédiger une story
+
+<!-- to write: from a request; progress steps -->
+
+## Rédiger les cinq premières
+
+<!-- to write: which requests are skipped and why -->
+
+## Lire un brouillon
+
+<!-- to write: fields, basis (evidence), checks -->
+
+## Les contrôles
+
+<!-- to write: INVEST verdicts, revisions; link to the method page -->
+
+## La décision
+
+<!-- to write: approve, reject, regenerate; approval is the only door to Plane; Mermaid flowchart LR -->
+
+## L'aperçu Plane
+
+<!-- to write: what is sent -->
+
+## Quand l'envoi échoue
+
+<!-- to write: « À renvoyer », retry -->
+
+## Les statuts
+
+<!-- to write: every status and its meaning -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 « Stories » transforme une demande classée en une user story que l'équipe peut construire. Son sous-titre est tout le
 contrat : « Rédigées par René à partir d'une demande, vérifiées INVEST et estimées. Relisez, corrigez les mots,
@@ -38,14 +84,14 @@ flowchart TD
 <figcaption>René rédige, vérifie et estime ; la story attend ensuite, et seule la validation du PO écrit dans Plane.</figcaption>
 </figure>
 
-## La liste
+#### La liste
 
 Les stories sont rangées en quatre onglets, un par question que se pose le PO : « En attente », « Envoyées »,
 « Rejetées », « Toutes ». Chaque ligne montre la story, sa demande, son statut, ses points et son verdict INVEST :
 « validée », « à revoir », ou « — » s'il n'y en a pas. En ouvrant l'écran, le PO tombe sur ce qui demande une
 décision : la story en attente la plus récente, dans « En attente ».
 
-## Faire rédiger une story
+#### Faire rédiger une story
 
 « Nouvelle story » : choisir une demande dans « Choisir une demande… », puis « Rédiger la story ». Un bug est listé
 mais ne peut pas être choisi (« bug, en triage : pas de story ») : un bug part au tri par gravité, jamais dans une user
@@ -57,16 +103,16 @@ temps, une note nomme les étapes et compte les secondes, et la story s'ouvre d�
 
 Deux raccourcis mènent ici aussi : « Rédiger la story » dans le panneau latéral d'une demande ouvre cet écran avec la
 demande choisie (la rédaction démarre quand le PO la lance), et René peut en rédiger une depuis la conversation quand
-le PO la demande ([René, l'assistant](/fr/app/assistant/#rédiger-une-story-depuis-la-conversation)).
+le PO la demande ([René, l'assistant](/fr/assistant/#rédiger-une-story-depuis-la-conversation)).
 
-## La story ouverte
+#### La story ouverte
 
 Sous la liste, la story ouverte : sa [chaîne](/fr/app/reading-a-screen/#la-chaîne), « Story #n », son statut
 (« Brouillon : attend votre décision ») et un lien vers sa demande. Les mots sont ceux de René tant que le PO ne les
 change pas : une pastille nomme le modèle et l'exécution, avec « Brouillon écrit par le modèle : relisez-le et
 corrigez-le avant de valider. »
 
-### Les mots, modifiables
+##### Les mots, modifiables
 
 - « Titre ».
 - La phrase : « En tant que » … « je veux » … « afin que » ….
@@ -78,7 +124,7 @@ La persona et les preuves sont affichées, jamais modifiées : « La persona e
 corrigez les mots, pas les preuves. » Dès que le PO change quelque chose, l'écran affiche « Modifiée : vos corrections
 partiront avec la validation. »
 
-### Les contrôles
+##### Les contrôles
 
 À côté des mots, « Contrôles » : « Ce que l'agent a vérifié avant de vous soumettre la story. »
 
@@ -98,7 +144,7 @@ Après une retouche du PO, les contrôles disent qu'ils portent sur le texte de 
 modifications », « Estimée avant vos modifications ». Un contrôle qui a échoué ne bloque pas la story : elle arrive au
 PO sans cette aide et le dit (« La critique INVEST a échoué : la story vous arrive sans verdict. »).
 
-## La décision
+#### La décision
 
 Trois boutons, seulement tant que la story attend :
 
@@ -111,7 +157,7 @@ Trois boutons, seulement tant que la story attend :
 Une story se décide une fois. Une seconde décision, depuis un autre onglet ou depuis la conversation, est refusée :
 « Cette story n'attend plus de décision : elle a déjà été validée, rejetée ou envoyée. »
 
-## Dessous
+#### Dessous
 
 - **La pause est réelle.** Après l'estimation, le workflow de story de René s'arrête sur un `interrupt()` de
   LangGraph et attend la réponse du PO. Rien avant n'écrit dans Plane, et c'est le seul chemin vers Plane : aucun autre

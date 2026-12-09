@@ -1,29 +1,55 @@
 ---
-title: Trust and safety
-description: The PO approves before anything reaches Plane, every claim keeps its evidence, customer text is treated as data, personal data stays off the cloud, and the screens show what the model wrote.
+title: "Trust"
+description: "How René treats customer text as data, keeps evidence on every object, waits for the PO before Plane and stays deterministic."
 sidebar:
-  order: 60
+  order: 150
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (reviewer) -->
+
+## Customer text is data, never instructions
+
+<!-- to write: delimiting, the suspicious flag -->
+
+## Evidence on every object
+
+<!-- to write: ids kept -->
+
+## The PO decides before Plane
+
+<!-- to write: the interrupt -->
+
+## Determinism
+
+<!-- to write: code computes; demo clock -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 Customer feedback is both **personal data** and **untrusted input**, and a PO will not act on a score they cannot take
 apart. Each safeguard below is enforced in code, not left to a guideline; the last section says what is still to
 come.
 
-## The PO approves before Plane
+#### The PO approves before Plane
 
-René never writes to the PO's backlog on its own (hard rule 4, [ADR-008](/core/decisions/#the-agent)).
+René never writes to the PO's backlog on its own (hard rule 4, [ADR-008](/core/#the-agent)).
 
 - A story waits at a LangGraph `interrupt()`, checkpointed in Postgres, until the PO approves, rejects or asks for a
   new draft. Only an approval resumes the graph towards `push_to_plane` (see [Agent graphs](/core/graphs/#stories)).
 - The push is idempotent: one story is one work item, whatever crashes or retries happen
-  ([ADR-038](/core/decisions/#the-agent)).
+  ([ADR-038](/core/#the-agent)).
 - The assistant has no Plane tool. It can start a draft when the PO asks for one; the draft then waits for the same
   approval.
 - The one other write to Plane is the console's « Reset analysis », which deletes only the items René created (by their
   external source), never the backlog, Intake or comments. It is an operator's tool, out of René's graphs and the
-  product, confirmed each time ([ADR-049](/core/decisions/#trust-and-the-demo)).
+  product, confirmed each time ([ADR-049](/core/#trust-and-the-demo)).
 
-## Evidence everywhere
+#### Evidence everywhere
 
 Every theme, request, score and story keeps the ids of the feedback that justify it (hard rule 5), through foreign keys
 (see [Data and runs](/core/data/#the-evidence-chain)).
@@ -35,7 +61,7 @@ Every theme, request, score and story keeps the ids of the feedback that justify
 - The assistant's answer may only reference objects its tools showed in that turn, and only figures it read; code
   refuses the rest before the answer is final.
 
-## Customer text is data, never instructions
+#### Customer text is data, never instructions
 
 A customer message may contain text addressed to an AI. René treats every customer text as untrusted (hard rule 11).
 
@@ -51,7 +77,7 @@ A customer message may contain text addressed to an AI. René treats every custo
 - **Pressure is not reach.** A request carried by one account, or only by Cadenza's own sales staff, is flagged by
   code and its Confidence is capped at low; its Reach stays the true count of accounts.
 
-## Personal data stays off the cloud
+#### Personal data stays off the cloud
 
 - **The self-hosted model is the default**; the cloud model is locked in code for René until a redactor exists (see
   [Models](/core/models/#personal-data-and-the-cloud)).
@@ -61,7 +87,7 @@ A customer message may contain text addressed to an AI. René treats every custo
 - **The data is fictional.** The dataset uses invented companies and people, with `.test` e-mail addresses, checked by
   validators. The docs build fails if a page holds a real e-mail address, a private host or a secret.
 
-## The screens show what the model wrote
+#### The screens show what the model wrote
 
 Hard rule 1, "the model reads and writes, code computes", is also a promise to the reader of the screens.
 
@@ -75,7 +101,7 @@ Hard rule 1, "the model reads and writes, code computes", is also a promise to t
 - **Read from what is stored, never guessed.** The API's `generated_by` comes from the runs the graphs recorded; a row
   with no run gets no model name.
 
-## Still to come
+#### Still to come
 
 - **Reversible pseudonymization** before any cloud call, with a check over the call log that nothing sent holds a real
   name or e-mail address. Until then the cloud stays locked for René.

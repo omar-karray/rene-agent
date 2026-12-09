@@ -1,9 +1,55 @@
 ---
-title: Prioritization
-description: "« Priorisation »: the order to build in, computed by code from René's judgments; every score taken apart, the PO's corrections re-rank at once, bugs triaged apart."
+title: "Prioritization"
+description: "How to read the plan: the horizon, the lanes, the score columns, flags and the reason behind each rank."
 sidebar:
-  order: 20
+  order: 100
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+
+## What the plan is
+
+<!-- to write: features in plan order plus the bug reserve; René ranks, code computes -->
+
+## The horizon card
+
+<!-- to write: sprints x points, feature capacity, reserve, next-sprint line -->
+
+## The lanes
+
+<!-- to write: Must / Should / Could / « Pas cet horizon », bugs -->
+
+## The columns
+
+<!-- to write: one row per column -->
+
+## Flags
+
+<!-- to write: single-account pressure, weak signal, suspicious evidence excluded -->
+
+## Stale judgments
+
+<!-- to write: when a judgment is older than the latest feedback -->
+
+## Why this rank
+
+<!-- to write: the « Pourquoi ce rang ? » panel -->
+
+## The quadrant chart
+
+<!-- to write: value vs effort -->
+
+## Running the prioritization
+
+<!-- to write: progress -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 « Priorisation » (*Prioritization*) answers one question: in what order do we build? Its subtitle says who does what:
 « Le code classe les fonctionnalités (RICE, MoSCoW, valeur/effort) ; René juge l'Impact, et la taille quand le
@@ -14,7 +60,7 @@ triages them by severity.*)
 Two tabs split the page: « Classement » (*Ranking*), the feature requests in order, and « Bugs · triage », the bugs
 by severity. Each tab shows its count.
 
-## Who judges, who computes
+#### Who judges, who computes
 
 René makes the judgments a PO would argue about, once per run; code turns them into a ranking, and redoes it
 instantly whenever the PO changes an input.
@@ -47,7 +93,7 @@ flowchart LR
   (three countable checks), Effort in story points, RICE, the order, and which requests fit in the sprint's capacity.
   A model never counts, sorts or does arithmetic.
 
-## The controls
+#### The controls
 
 Above the ranking:
 
@@ -71,11 +117,11 @@ Above the ranking:
 Under the controls, one line dates the judgments (« Jugements du modèle : run #n, … ») and states the capacity in
 use, then the violet legend: « En violet, ce que le modèle a jugé ou écrit. Le reste est calculé par le code. »
 
-## Three views of one ranking
+#### Three views of one ranking
 
 The « Classement » tab shows the same ranking in three frameworks, one tab each. The order is always code's.
 
-### RICE
+##### RICE
 
 One row per request: « Rang », « Demande », « Reach », « Impact », « Confiance », « Effort », « RICE », « MoSCoW »,
 « Signaux » (*Flags*), and « Pourquoi ? » (*Why?*).
@@ -98,7 +144,7 @@ One row per request: « Rang », « Demande », « Reach », « Impact », « Co
 The formulas and their numbers: [RICE](/app/method/#the-rice-score), [Reach](/app/method/#reach),
 [Impact](/app/method/#impact), [Confidence](/app/method/#confidence), [Effort](/app/method/#effort).
 
-### MoSCoW
+##### MoSCoW
 
 The requests grouped by category, Must, Should, Could, Won't, each group with its cumulative budget
 (« 24 / 24 points cumulés »). The rule is printed on the page: « Must ≤ 60 % de la capacité, Must + Should ≤ 80 %,
@@ -107,20 +153,20 @@ Shoulds, then the Coulds, each in ranking order, and demotes what does not fit. 
 demote a request, never promote it. Every placement keeps its reason (« dans la capacité du sprint », « rétrogradée :
 la capacité est dépassée »…). [The capacity rule](/app/method/#moscow-and-capacity).
 
-### Valeur / effort
+##### Valeur / effort
 
 A chart of value (Reach × Impact × Confidence) against effort in points, one dot per request labelled with its rank,
 and the two medians as dashed lines. The four quadrants are listed under the chart for keyboards and screen readers:
 « Gain rapide » (*Quick win*), « Gros pari » (*Big bet*), « Bouche-trou » (*Fill-in*), « Gouffre » (*Time sink*).
 [How a request is placed](/app/method/#the-value--effort-view).
 
-### Requests not ranked yet
+##### Requests not ranked yet
 
 Under the ranking, « Demandes non classées » (*Unranked requests*), each with its reason: not assessed by René yet
 (or its assessment failed in the last run), or no feedback from an identified customer account, so Reach has
 nothing to count.
 
-## Correcting the ranking
+#### Correcting the ranking
 
 The PO corrects judgments, not counts: « Vous corrigez les jugements, pas les comptages : Reach et Confiance viennent
 des retours. » (*You override judgments, not counts: Reach and Confidence come from the feedback.*)
@@ -138,7 +184,7 @@ action », *Rank changed by your last action*). René's explanation may then des
 « Explication écrite pour un classement précédent : le rang ou les facteurs ont changé depuis (correction ou
 lentille). » « Revenir aux valeurs du modèle » (*Back to the model's values*) clears every correction of a request.
 
-## « Pourquoi ? »: every score taken apart
+#### « Pourquoi ? »: every score taken apart
 
 « Pourquoi ? » opens the request in the [side panel](/app/reading-a-screen/#the-side-panel), at « Pourquoi ce rang ? »
 (*Why this rank?*). From top to bottom:
@@ -163,7 +209,7 @@ lentille). » « Revenir aux valeurs du modèle » (*Back to the model's values*
 On « Priorisation », the panel follows the lens and the trial capacity shown on the page, and a correction made in
 the panel lights the rows it moved.
 
-## Bugs · triage
+#### Bugs · triage
 
 A bug is never ranked: RICE weighs the value of something new, a bug is something already sold that does not work.
 The tab says it plainly: « Un bug n'entre jamais dans le classement : le code le trie par gravité, du plus grave au

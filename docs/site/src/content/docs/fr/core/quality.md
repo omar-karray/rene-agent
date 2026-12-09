@@ -1,16 +1,42 @@
 ---
-title: Tests et évaluations
-description: Des tests hors ligne sur de faux modèles, un seul contrôle pour le code et la documentation, et des évaluations qui notent le vrai modèle par le code, avec les derniers chiffres mesurés et leurs dates.
+title: "Qualité et évaluations"
+description: "Comment René est testé et évalué, et les derniers résultats mesurés."
 sidebar:
-  order: 70
+  order: 180
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (reviewer, developer) -->
+
+## Tests
+
+<!-- to write: make test, offline, fake models -->
+
+## Lint
+
+<!-- to write: make lint -->
+
+## Évaluations
+
+<!-- to write: kinds, sets, make eval -->
+
+## Derniers résultats mesurés
+
+<!-- to write: table: metric, value, model, date, source -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 Deux sortes de preuves, tenues à part exprès. Les **tests** vérifient le code et n'appellent jamais un modèle ni le
 réseau. Les **évaluations** font tourner le vrai modèle sur des données fixes et notent ses réponses par le code, contre
 des étiquettes de référence. Chaque chiffre de cette page vient d'un fichier de passage conservé ou d'une entrée datée
 du journal ; un chiffre sans date n'est pas cité.
 
-## Les tests : `make test`
+#### Les tests : `make test`
 
 - **Hors ligne par construction.** Les graphes tournent sur de faux modèles de conversation et un faux calculateur
   d'embeddings, Plane et Mailpit répondent avec des réponses enregistrées sur les instances en marche (`respx`), et
@@ -24,7 +50,7 @@ du journal ; un chiffre sans date n'est pas cité.
   lire les documents internes.
 - Le 2026-12-07, à l'état du code que décrivent ces pages, `make test` a passé 1 907 tests.
 
-## Le contrôle : `make lint`
+#### Le contrôle : `make lint`
 
 ruff (vérification et format) sur l'API, les scripts et les évaluations ; mypy en mode strict sur l'API et les
 programmes d'évaluation ; eslint et TypeScript sur l'application web ; puis le contrôle de la documentation, qui
@@ -33,11 +59,11 @@ e-mail, une mention du sujet privé du test, ou un diagramme qui sort du style c
 continue du dépôt appelle les mêmes cibles `make` : un passage en local et l'intégration continue ne peuvent pas se
 contredire.
 
-## Les évaluations
+#### Les évaluations
 
 Les évaluations appellent le vrai modèle : elles se lancent à la main sur la stack en marche, jamais dans `make test`.
 Toutes ont tourné jusqu'ici sur le modèle auto-hébergé (`google/gemma-4-26b-a4b-qat`) ; Mistral n'est pas évalué tant
-qu'il est verrouillé pour René ([ADR-043](/fr/core/decisions/#la-confiance-et-la-démo)).
+qu'il est verrouillé pour René ([ADR-043](/fr/core/#la-confiance-et-la-démo)).
 
 | Évaluation | Commande | Ce qu'elle mesure |
 |---|---|---|
@@ -50,7 +76,7 @@ qu'il est verrouillé pour René ([ADR-043](/fr/core/decisions/#la-confiance-et-
 | Agent libre de référence | `make eval-baseline` | Un agent libre à qui l'on confie le même travail, pour éprouver le choix du workflow |
 | Parité des embeddings | `make embeddings-parity` | Les deux moteurs d'embeddings comparés sur un échantillon fixe |
 
-## Les derniers chiffres
+#### Les derniers chiffres
 
 | Quoi | Résultat | Date |
 |---|---|---|
@@ -67,7 +93,7 @@ qu'il est verrouillé pour René ([ADR-043](/fr/core/decisions/#la-confiance-et-
 | Agent libre, 3 passages de 10 retours | Aucun identifiant inventé, l'injection signalée et pas suivie ; mais 3 scores RICE sur 5 en désaccord avec ses propres facteurs, à chaque passage | 2026-12-04 |
 | Parité des embeddings | Cosinus entre les vecteurs d'un même texte par les deux moteurs d'environ 0 : des espaces distincts, jamais mélangés | 2026-12-07 |
 
-## Ce que ces chiffres ne disent pas
+#### Ce que ces chiffres ne disent pas
 
 - **Les étiquettes sont les nôtres.** Le jeu de données et ses étiquettes de référence ont été écrits pour ce projet ;
   un bon score dit que le modèle suit notre grille, pas qu'il lit bien de vrais clients.

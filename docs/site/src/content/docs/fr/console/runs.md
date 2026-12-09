@@ -1,17 +1,47 @@
 ---
-title: Passages
-description: "Le lanceur, la vue en direct d'un passage, l'historique des passages et le journal des appels au modèle : ce que fait René, étape par étape."
+title: "Exécutions et graphes"
+description: "Comment parcourir l'historique des exécutions, inspecter les nœuds et les appels au modèle d'une exécution, et lire les graphes."
 sidebar:
-  order: 1
+  order: 90
 ---
 
+<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+
+## Historique des exécutions
+
+<!-- to write: the Runs tab -->
+
+## Les nœuds d'une exécution
+
+<!-- to write: node view -->
+
+## Le journal des appels
+
+<!-- to write: each model call, rendered instructions -->
+
+## Vivacité
+
+<!-- to write: how a stuck run is told -->
+
+## L'onglet Graphs
+
+<!-- to write: the graphs -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
+
 La page Runs (`/console/runs`) est l'endroit où l'on lance et suit le pipeline. De haut en bas : le **lanceur**, la
-**vue en direct** du passage en cours, les **vérifications** (voir [Système](/fr/console/system/#vérifications)), la
-comparaison avec le passage précédent (voir [Effacer et comparer](/fr/console/reset-and-compare/)), puis trois
-onglets : « Runs » (l'historique), « Graphs » (voir [Graphes](/fr/console/graphs/)) et « Data ». L'onglet ouvert est
+**vue en direct** du passage en cours, les **vérifications** (voir [Système](/fr/console/architecture/#vérifications)), la
+comparaison avec le passage précédent (voir [Effacer et comparer](/fr/console/reset-analysis/)), puis trois
+onglets : « Runs » (l'historique), « Graphs » (voir [Graphes](/fr/console/runs/)) et « Data ». L'onglet ouvert est
 dans l'adresse (`?tab=`), si bien qu'une vue peut se partager par un lien.
 
-## Le lanceur
+#### Le lanceur
 
 Le lanceur présente le pipeline comme les deux entrées de René, puis ce qui est construit dessus :
 
@@ -20,7 +50,7 @@ Le lanceur présente le pipeline comme les deux entrées de René, puis ce qui e
 | Feedback | « Seed » | Écrit le jeu de données fictif de Cadenza dans les canaux (comptes, stockage, Mailpit, Plane), comme `make seed`. Demande confirmation ; relancée, elle ne crée rien. | non |
 | Feedback | « Ingest » | Lit les quatre canaux (Mailpit, l'intake et les commentaires de Plane, les dépôts in-app) dans la table des retours. Relancée, elle n'ajoute rien. | non |
 | Knowledge | « Knowledge index » → « Rebuild » | Découpe le wiki de Cadenza et ce site en sections et calcule le vecteur des seules sections nouvelles ou modifiées. | vecteurs seulement |
-| Built on them | « Reset analysis » | Efface ce que René a dérivé, garde les retours. Demande confirmation. Voir [Effacer et comparer](/fr/console/reset-and-compare/). | non |
+| Built on them | « Reset analysis » | Efface ce que René a dérivé, garde les retours. Demande confirmation. Voir [Effacer et comparer](/fr/console/reset-analysis/). | non |
 | Built on them | « Analysis » | Fait lire chaque nouveau retour par le modèle, vérifie et vectorise ce qu'il a trouvé. | oui |
 | Built on them | « Prioritize » | Fait évaluer l'Impact de chaque demande par le modèle, calcule le RICE dans le code, propose un MoSCoW, explique le rang. | oui |
 
@@ -36,7 +66,7 @@ et répond `409` à un passage qui en chevaucherait un autre ; le lanceur affic
 l'API, quand le modèle actif ne peut pas tourner : non configuré, injoignable, ou le fournisseur cloud, qui reste
 verrouillé pour René tant que les données personnelles ne sont pas masquées. Le refus dit pourquoi.
 
-## La vue en direct
+#### La vue en direct
 
 Un passage lancé depuis le lanceur ou depuis un écran du produit est suivi en direct sous les actions, comme un
 terminal montre une longue tâche. Une page rechargée retrouve le passage en cours et le suit de nouveau.
@@ -66,7 +96,7 @@ restent dans le journal des appels, lu à la demande. La trace est gardée dans 
 image. Un passage lancé en ligne de commande (`make analysis`) tourne dans un autre processus et n'a pas de vue en
 direct : il apparaît dans l'historique quand il se termine.
 
-## L'historique des passages
+#### L'historique des passages
 
 L'onglet « Runs » liste chaque passage, du plus récent au plus ancien, quelle que soit son origine (ce lanceur, un
 écran du produit, une cible `make`, LangGraph Studio) : son numéro, son graphe, son modèle, son heure de début, sa
@@ -86,12 +116,12 @@ modèle de chat lui-même (`api/app/runtime/calls.py`), après que le client LLM
 fournisseur cloud. Il montre ce qui a quitté la machine, pas ce que le code voulait envoyer. C'est la seule vue qui
 contient du texte client ; elle est lue depuis notre propre base de données et n'est envoyée nulle part.
 
-## Passages vivants, passages interrompus
+#### Passages vivants, passages interrompus
 
 La ligne d'un passage ne dit rien de son processus : un passage tué par le redémarrage d'un conteneur n'écrit jamais
 sa fin, et ressemble à un passage encore en cours. Chaque passage tient donc un verrou consultatif Postgres sur une
 connexion à lui, pris dans la transaction même qui crée sa ligne, tant qu'il vit (`api/app/db/runs.py`,
-[ADR-056](/fr/core/decisions/)). Quoi qui arrête le processus, Postgres libère le verrou aussitôt. « Ce passage
+[ADR-056](/fr/core/)). Quoi qui arrête le processus, Postgres libère le verrou aussitôt. « Ce passage
 tourne-t-il encore ? » devient « son verrou est-il tenu ? ».
 
 Les passages dont personne ne tient le verrou sont **fermés comme interrompus** : au démarrage de l'API, et chaque
@@ -100,7 +130,7 @@ montre alors en échec, avec « interrupted: its process or task ended before t
 plus rien. Avant cela, un passage tué par un redémarrage comptait comme en cours pendant une heure au plus, et
 bloquait l'effacement pendant ce temps.
 
-## L'onglet « Data »
+#### L'onglet « Data »
 
 Ce que contient le pipeline maintenant, compté par Postgres : les retours collectés, lus par le modèle, vectorisés,
 rangés dans un thème, et signalés (un texte adressé à une IA) ; les retours par canal et par type ; puis les thèmes,

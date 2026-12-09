@@ -1,15 +1,41 @@
 ---
-title: Tests and evaluations
-description: Offline tests on fake models, one lint for code and docs, and evaluations that score the real model by code, with the latest measured numbers and their dates.
+title: "Quality and evals"
+description: "How René is tested and evaluated, and the latest measured results."
 sidebar:
-  order: 70
+  order: 180
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (reviewer, developer) -->
+
+## Tests
+
+<!-- to write: make test, offline, fake models -->
+
+## Lint
+
+<!-- to write: make lint -->
+
+## Evals
+
+<!-- to write: kinds, sets, make eval -->
+
+## Latest measured results
+
+<!-- to write: table: metric, value, model, date, source -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 Two kinds of proof, kept apart on purpose. **Tests** check the code and never call a model or the network.
 **Evaluations** run the real model on fixed data and score its answers by code against gold labels. Every number on
 this page comes from a kept run file or a dated journal entry; a number without a date is not quoted.
 
-## Tests: `make test`
+#### Tests: `make test`
 
 - **Offline by construction.** The graphs run on fake chat models and a fake embedder, Plane and Mailpit answer from
   responses recorded on the running instances (`respx`), and paused graphs use an in-memory checkpointer. No model,
@@ -21,7 +47,7 @@ this page comes from a kept run file or a dated journal entry; a number without 
   guard exists, the knowledge index cannot read internal documents.
 - On 2026-12-07, at the snapshot these pages describe, `make test` passed 1,907 tests.
 
-## Lint: `make lint`
+#### Lint: `make lint`
 
 ruff (check and format) on the API, the scripts and the evaluations; mypy in strict mode on the API and the evaluation
 runners; eslint and TypeScript on the web app; then the docs lint, which builds this site and the Cadenza wiki and
@@ -29,11 +55,11 @@ fails on a secret, a private address or host, a real e-mail address, a mention o
 that breaks the site's shared diagram style. The repository's CI workflow calls the same `make` targets, so a local
 run and CI cannot disagree.
 
-## Evaluations
+#### Evaluations
 
 The evaluations call the real model, so they run by hand on the running stack, never in `make test`. All of them so
 far ran on the self-hosted model (`google/gemma-4-26b-a4b-qat`); Mistral is not run while it is locked for René
-([ADR-043](/core/decisions/#trust-and-the-demo)).
+([ADR-043](/core/#trust-and-the-demo)).
 
 | Evaluation | Command | What it measures |
 |---|---|---|
@@ -46,7 +72,7 @@ far ran on the self-hosted model (`google/gemma-4-26b-a4b-qat`); Mistral is not 
 | Free-agent baseline | `make eval-baseline` | One free agent given the same job, to test the workflow choice |
 | Embedding parity | `make embeddings-parity` | The two embedding runtimes compared on a fixed sample |
 
-## The latest numbers
+#### The latest numbers
 
 | What | Result | Date |
 |---|---|---|
@@ -63,7 +89,7 @@ far ran on the self-hosted model (`google/gemma-4-26b-a4b-qat`); Mistral is not 
 | Free-agent baseline, 3 runs of 10 items | No invented id, the injection flagged and not obeyed; but 3 of 5 RICE scores off its own factors, every run | 2026-12-04 |
 | Embedding parity | Cosine between the two runtimes' vectors of the same text about 0: separate spaces, never mixed | 2026-12-07 |
 
-## What these numbers do not say
+#### What these numbers do not say
 
 - **The labels are ours.** The dataset and its gold labels were written for this project; a high score says the model
   follows our rubric, not that it reads real customers well.

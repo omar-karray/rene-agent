@@ -1,15 +1,61 @@
 ---
-title: Lire un écran
-description: "Qui a écrit quoi sur un écran : les mots de René en violet avec leur pastille de provenance, les nombres du code à l'encre neutre, les valeurs du PO, et le panneau latéral qui ouvre chaque objet."
+title: "Lire un écran"
+description: "Les conventions communes à tous les écrans : violet pour ce que l'IA écrit, pastilles de provenance, nombres neutres, ids de preuve, badges et raccourcis clavier."
 sidebar:
-  order: 5
+  order: 20
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+
+## Ce que l'IA écrit est en violet
+
+<!-- to write: the one violet accent; what is AI-written -->
+
+## Les pastilles de provenance
+
+<!-- to write: model + run; hover and click; what the host and provider names mean -->
+
+## Les nombres calculés par le code sont neutres
+
+<!-- to write: counts, scores, ranks; never violet -->
+
+## Les ids de preuve
+
+<!-- to write: every theme, score and story keeps its feedback; clicking opens the side panel -->
+
+## Les badges de statut
+
+<!-- to write: every badge and its meaning -->
+
+## Les espaces à deux volets
+
+<!-- to write: the divider (drag, double-click, keys), fold a pane -->
+
+## Les aperçus au survol
+
+<!-- to write: object hover previews -->
+
+## Erreurs et états vides
+
+<!-- to write: what an empty list and an error say -->
+
+## Raccourcis clavier
+
+<!-- to write: one table for the whole app -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 Chaque écran mêle trois auteurs : René (un modèle de langage), le code et le PO. Un PO à qui l'on demande « d'où vient
 ce chiffre ? » doit pouvoir répondre avec l'écran seul ; les écrans marquent donc chaque auteur de la même façon
 partout.
 
-## Le violet est à René
+#### Le violet est à René
 
 Tout ce que le modèle a jugé ou écrit est dans un seul violet : la lecture d'un retour, le titre et la description
 d'une demande, un niveau d'Impact et sa justification, l'explication d'un rang, le texte d'une story, une réponse dans
@@ -24,21 +70,21 @@ Les nombres, les rangs, les scores et les dates sont calculés par le code. »
 Là où un écran mêle les deux, une légende le dit en une ligne : « En violet, ce que le modèle a jugé ou écrit. Le
 reste est calculé par le code. »
 
-## Le neutre est au code
+#### Le neutre est au code
 
 Comptes, Reach, Confiance, RICE, rangs, gravités, points de capacité, dates : à l'encre ordinaire, en chiffres à
 chasse fixe. Là où le contraste apprend quelque chose, une petite mention « calculé » se place à côté d'une valeur,
 par exemple près d'un score RICE dont le facteur Impact est violet. Le code calcule la même entrée de la même façon à
 chaque fois ; les règles exactes sont dans [la méthode de René](/fr/app/method/).
 
-## Les valeurs du PO
+#### Les valeurs du PO
 
 Quand le PO corrige un jugement (un niveau d'Impact, un Effort, un plafond MoSCoW), la valeur quitte le violet et
 prend une petite marque « PO », ou « fixé par la PO » dans une phrase. Une story retouchée par le PO affiche
 « Modifiée : vos corrections partiront avec la validation. » La valeur du modèle n'est jamais perdue : « Revenir aux
 valeurs du modèle » la rétablit.
 
-## Les mots des clients sont des données
+#### Les mots des clients sont des données
 
 Le message d'un client n'est jamais violet, même quand René a choisi la phrase à citer : il s'affiche en texte simple,
 avec les mots du client. Ce n'est jamais non plus une instruction. Un message qui tente de donner des ordres à une IA
@@ -46,7 +92,7 @@ est marqué « Retour signalé » : « Contient des instructions adressées 
 l'extraction, qui l'a signalé ; jamais remontré à un modèle ensuite, jamais compté dans le score. Il reste compté
 dans le volume du thème. » Le PO peut toujours le lire en entier dans le panneau latéral.
 
-## Le panneau latéral
+#### Le panneau latéral
 
 Un seul panneau ouvre chaque objet de la chaîne au bord droit de la page, pour qu'une liste n'éloigne jamais le PO de
 son écran : un retour, un thème, une demande, une story. Une ligne, un titre ou un identifiant (« #397 ») l'y ouvre.
@@ -60,14 +106,14 @@ son écran : un retour, un thème, une demande, une story. Une ligne, un titre 
 - **Il n'est pas modal.** La page et la fenêtre de René restent utilisables à côté ; la fenêtre de René ne le couvre
   jamais.
 
-### La chaîne
+##### La chaîne
 
 En haut de chaque objet, un fil d'Ariane montre où il se situe : « Retour #397 › Thème … › Demande #1 › Story #1 ›
 CAD-185 ». Chaque étape qui existe est un lien : un retour, un thème, une demande et une story s'ouvrent dans le
 panneau, un élément de travail s'ouvre dans Plane. Un thème qui a donné deux demandes (ses demandes de fonctionnalité
 et ses signalements de bug) montre les deux, et la chaîne continue depuis celle que le PO ouvre.
 
-### Un retour
+##### Un retour
 
 La même vue où qu'il s'ouvre, dans l'ordre de lecture :
 
@@ -85,7 +131,7 @@ La même vue où qu'il s'ouvre, dans l'ordre de lecture :
    relayé.
 5. **La source** : « Ouvrir dans l'outil d'origine ».
 
-### Les preuves d'une demande
+##### Les preuves d'une demande
 
 Une demande liste ses « Preuves » : chaque retour qui la justifie, du plus récent au plus ancien, avec la citation
 retenue pour lui, son canal, sa date, son compte, et son « #id », qui l'ouvre dans le panneau. Le panneau latéral

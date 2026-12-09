@@ -1,9 +1,55 @@
 ---
-title: Stories
-description: "« Stories »: René drafts a user story from a request, checks it against INVEST and estimates it; the PO edits the words and approves, and only then is it sent to Plane."
+title: "Stories"
+description: "How René drafts user stories, how the PO reviews, approves and sends them to Plane, and what to do when sending fails."
 sidebar:
-  order: 30
+  order: 120
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+
+## The tabs
+
+<!-- to write: « À valider », « À renvoyer », « Envoyées », « Rejetées », « Toutes » -->
+
+## Drafting one story
+
+<!-- to write: from a request; progress steps -->
+
+## Drafting the first five
+
+<!-- to write: which requests are skipped and why -->
+
+## Reading a draft
+
+<!-- to write: fields, basis (evidence), checks -->
+
+## The checks
+
+<!-- to write: INVEST verdicts, revisions; link to the method page -->
+
+## The decision
+
+<!-- to write: approve, reject, regenerate; approval is the only door to Plane; Mermaid flowchart LR -->
+
+## The Plane preview
+
+<!-- to write: what is sent -->
+
+## When sending fails
+
+<!-- to write: « À renvoyer », retry -->
+
+## Statuses
+
+<!-- to write: every status and its meaning -->
+
+## Related
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Existing text (to rework)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 « Stories » turns a ranked request into a user story the team can build. Its subtitle is the whole contract:
 « Rédigées par René à partir d'une demande, vérifiées INVEST et estimées. Relisez, corrigez les mots, validez : rien
@@ -39,14 +85,14 @@ flowchart TD
 <figcaption>René drafts, checks and estimates; the story then waits, and only the PO's approval writes to Plane.</figcaption>
 </figure>
 
-## The list
+#### The list
 
 The stories sit in four tabs, one per question the PO asks: « En attente » (*Waiting*), « Envoyées » (*Sent*),
 « Rejetées » (*Rejected*), « Toutes » (*All*). Each row shows the story, its request, its status, its points and its
 INVEST verdict: « validée » (*passed*), « à revoir » (*to revisit*) or « — » when there is none. Opening the screen
 lands on what needs a decision: the newest story waiting, in « En attente ».
 
-## Having a story drafted
+#### Having a story drafted
 
 « Nouvelle story » (*New story*): pick a request in « Choisir une demande… » (*Pick a request…*), then « Rédiger la
 story » (*Draft the story*). A bug is listed but cannot be picked (« bug, en triage : pas de story », *bug, in triage:
@@ -59,16 +105,16 @@ it runs, a note names the steps and counts the seconds, and the story opens as s
 
 Two shortcuts lead here too: « Rédiger la story » in a request's side panel opens this screen with the request
 picked (drafting starts when the PO launches it), and René can draft one from the chat when the PO asks
-([René, the assistant](/app/assistant/#drafting-a-story-from-the-chat)).
+([René, the assistant](/assistant/#drafting-a-story-from-the-chat)).
 
-## The open story
+#### The open story
 
 Under the list, the open story: its [chain](/app/reading-a-screen/#the-chain), « Story #n », its status (« Brouillon :
 attend votre décision », *Draft: waiting for your decision*), and a link to its request. The words are René's until
 the PO changes them: a chip names the model and the run, with « Brouillon écrit par le modèle : relisez-le et
 corrigez-le avant de valider. » (*Draft written by the model: read it and correct it before approving.*)
 
-### The words, editable
+##### The words, editable
 
 - « Titre » (*Title*).
 - The sentence: « En tant que » … « je veux » … « afin que » … (*As a … I want … so that …*).
@@ -80,7 +126,7 @@ The persona and the evidence are shown, never edited: « La persona et les preuv
 les mots, pas les preuves. » (*The persona and the evidence cannot be edited: you edit the words, not the proof.*) Once
 the PO changes anything, the screen says « Modifiée : vos corrections partiront avec la validation. »
 
-### The checks
+##### The checks
 
 Beside the words, « Contrôles » (*Checks*): « Ce que l'agent a vérifié avant de vous soumettre la story. » (*What the
 agent checked before submitting the story to you.*)
@@ -104,7 +150,7 @@ After the PO edits the words, the checks say they describe René's text: « Crit
 « Estimée avant vos modifications ». A check that failed does not block the story: it reaches the PO without that aid
 and says so (« La critique INVEST a échoué : la story vous arrive sans verdict. »).
 
-## The decision
+#### The decision
 
 Three buttons, only while the story waits:
 
@@ -117,7 +163,7 @@ Three buttons, only while the story waits:
 A story is decided once. A second decision, from another tab or from the chat, is refused: « Cette story n'attend plus
 de décision : elle a déjà été validée, rejetée ou envoyée. »
 
-## Underneath
+#### Underneath
 
 - **The pause is real.** After the estimate, René's story workflow stops on a LangGraph `interrupt()` and waits for
   the PO's answer. Nothing before it writes to Plane, and it is the only path to Plane: no other screen and no tool of

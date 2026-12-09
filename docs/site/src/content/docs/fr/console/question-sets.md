@@ -1,9 +1,35 @@
 ---
-title: Jeux de questions
-description: "Des questions pour évaluer le chat de René, ancrées dans les données vivantes : le code choisit les objets et calcule ce que contient une bonne réponse, le modèle ne fait que formuler chaque question."
+title: "Jeux de questions"
+description: "Ce qu'est un jeu de questions, comment fonctionnent ses poignées et la raison de chaque question, et quels jeux sont en lecture seule."
 sidebar:
-  order: 8
+  order: 150
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (console user, developer) -->
+
+## Ce qu'est un jeu de questions
+
+<!-- to write: definition -->
+
+## Les poignées
+
+<!-- to write: how questions point at data -->
+
+## Le pourquoi de chaque question
+
+<!-- to write: rationale -->
+
+## Jeux en lecture seule
+
+<!-- to write: which -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 L'écran « Question sets » (`/console/questions`) écrit des jeux de questions à poser à René dans le chat, sur les
 objets que contiennent les données en ce moment, chacune avec ce qu'une bonne réponse doit appeler, affirmer et citer.
@@ -11,7 +37,7 @@ Le même jeu peut se poser à la main dans le chat et passer dans l'évaluation 
 console, pas un graphe de René : il lit l'état de René sans le changer et n'écrit rien d'autre que ses propres
 fichiers.
 
-## Qui fait quoi
+#### Qui fait quoi
 
 La règle de tout le projet s'applique : le modèle lit et écrit, le code calcule.
 
@@ -26,10 +52,10 @@ La règle de tout le projet s'applique : le modèle lit et écrit, le code calc
   par le code avec une relance ; une question refusée deux fois est écartée et le jeu dit pourquoi.
 
 Le graphe est `questiongen` : `read_state` → `pick_subjects` → `write_questions` → `save_set` (voir
-[Graphes](/fr/console/graphs/)). Il écrit avec le **modèle actif**, comme le chat ; avec Replay actif (des réponses
+[Graphes](/fr/console/runs/)). Il écrit avec le **modèle actif**, comme le chat ; avec Replay actif (des réponses
 enregistrées seulement), il ne peut pas démarrer.
 
-## Le formulaire
+#### Le formulaire
 
 « New set » demande :
 
@@ -45,7 +71,7 @@ enregistrées seulement), il ne peut pas démarrer.
 qu'un autre s'écrit, ou pendant qu'une ingestion, une analyse, une priorisation ou un effacement change les données
 qu'il lirait.
 
-## La vue d'un jeu
+#### La vue d'un jeu
 
 Un jeu s'ouvre en tableau, une ligne par question :
 
@@ -63,7 +89,7 @@ jeu a été fait : le modèle, les appels, les tokens et le temps, la graine, l
 dont il a lu les données, le nombre de retours et de demandes classées, la version du prompt, la consigne s'il y en a
 une, les couches que les données n'ont pas pu remplir, et les questions écartées par les vérifications.
 
-## Le fichier
+#### Le fichier
 
 Chaque jeu est un fichier YAML, `evals/assistant/sets/<set>.yaml`. Chaque question a les mêmes clés que les questions
 de l'évaluation elle-même (`evals/assistant/questions.yaml`) : son identifiant, sa couche, le modèle de question avec

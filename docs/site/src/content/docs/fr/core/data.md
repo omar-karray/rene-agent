@@ -1,17 +1,47 @@
 ---
-title: Données et passages
-description: Un seul Postgres pour les lignes, les vecteurs et les graphes en pause ; la chaîne de preuves d'un retour à une story ; des passages qui savent s'ils sont vivants ; le stockage objet ; l'index de connaissances.
+title: "Données"
+description: "La base de données, ses tables et clés principales, les backends de stockage et les migrations."
 sidebar:
-  order: 40
+  order: 110
 ---
+
+<!-- to write: opening paragraph: what this page answers and who it is for (developer) -->
+
+## Base de données et extensions
+
+<!-- to write: engine -->
+
+## Tables principales
+
+<!-- to write: table -->
+
+## Clés et poignées
+
+<!-- to write: use placeholders such as FB-<n> -->
+
+## Stockage
+
+<!-- to write: s3 and local -->
+
+## Migrations
+
+<!-- to write: how -->
+
+## À lire aussi
+
+<!-- to write: links to the neighbouring pages, one line each -->
+
+## Texte existant (à retravailler)
+
+<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
 
 René garde tout dans **une seule base Postgres 16 avec pgvector** : les retours et ce que René en tire, les vecteurs,
 l'historique des passages, et l'état des graphes en pause pour le PO. À quelques milliers de lignes, une base
-vectorielle séparée serait disproportionnée ([ADR-007](/fr/core/decisions/#les-données)). Le schéma est géré par
+vectorielle séparée serait disproportionnée ([ADR-007](/fr/core/#les-données)). Le schéma est géré par
 Alembic (14 migrations à ce jour, dans `api/app/db/migrations/`) ; les tables de checkpoint de LangGraph sont
 versionnées par LangGraph lui-même. Les fichiers vivent à part, dans un stockage compatible S3.
 
-## La chaîne de preuves
+#### La chaîne de preuves
 
 <figure class="diagram">
 
@@ -64,22 +94,22 @@ mais une demande compte chaque retour une seule fois, si bien que la Reach ne co
 
 **Les thèmes gardent leur identité.** Un thème, c'est son identifiant de ligne. Un nouveau retour rejoint le thème
 existant où la règle de regroupement l'aurait placé, et seul le reste est regroupé à neuf : identifiants, noms et liens
-survivent aux nouvelles données ([ADR-022](/fr/core/decisions/#les-données),
-[ADR-041](/fr/core/decisions/#les-données)).
+survivent aux nouvelles données ([ADR-022](/fr/core/#les-données),
+[ADR-041](/fr/core/#les-données)).
 
 **Les données dérivées sont jetables.** Les retours sont l'entrée fixe ; tout ce que René en tire peut être effacé et
 reconstruit, à mesure qu'on essaie modèles et prompts. La « Reset analysis » de la console le fait, work items Plane
-de René compris, comme un outil d'opérateur hors du produit ([ADR-049](/fr/core/decisions/#la-confiance-et-la-démo)).
+de René compris, comme un outil d'opérateur hors du produit ([ADR-049](/fr/core/#la-confiance-et-la-démo)).
 
-## Les passages, et s'ils sont vivants
+#### Les passages, et s'ils sont vivants
 
 Chaque passage de graphe ouvre une ligne `run` et la ferme avec ses statistiques. Son début et sa fin viennent de
 l'horloge de Postgres : c'est le journal de ce qui s'est vraiment passé. La logique temporelle du produit (les deux
 dernières semaines, un thème en hausse) lit une autre horloge, l'horloge de démo `DEMO_NOW`, figée pour que la démo
-calcule les mêmes résultats quel que soit le jour ([ADR-022](/fr/core/decisions/#les-données)).
+calcule les mêmes résultats quel que soit le jour ([ADR-022](/fr/core/#les-données)).
 
 **Un passage est vivant tant que son processus tient un verrou consultatif de Postgres**
-([ADR-056](/fr/core/decisions/#la-confiance-et-la-démo)). La ligne du passage et le verrou sont créés dans une même
+([ADR-056](/fr/core/#la-confiance-et-la-démo)). La ligne du passage et le verrou sont créés dans une même
 transaction, sur une connexion propre au passage. Quoi qui arrête le processus (un redémarrage, un plantage, un
 `kill`), Postgres ferme la connexion et libère le verrou aussitôt. Les passages morts sont alors clos comme
 interrompus, en gardant ce qu'ils contenaient ; l'API le fait au démarrage et avant de lister les passages ouverts.
@@ -90,19 +120,19 @@ démo) refusent de tourner à côté d'un passage vivant.
 redémarrage bloquait toutes les commandes protégées jusqu'à une heure, et un vrai passage de plus d'une heure semblait
 planté. Une ligne ne peut pas savoir si son processus vit ; Postgres, si.
 
-## Les fichiers : le stockage objet
+#### Les fichiers : le stockage objet
 
 Un bucket, trois préfixes : `drops/` (les retours in-app, le quatrième canal), `raw/` (une copie de chaque contenu
 collecté, gardée comme preuve, au mieux) et `exports/` (la copie Markdown de chaque story validée). Deux moteurs
 derrière une petite interface asynchrone : `s3` (le silo auto-hébergé aujourd'hui ; Cloudflare R2 n'est qu'un autre
 point d'accès et d'autres clés) et `local` (un dossier, pour les tests hors ligne et comme repli), interchangeables à
 l'exécution. Les fichiers de Plane vivent dans un autre bucket du même silo, auquel René ne touche jamais
-([ADR-023](/fr/core/decisions/#le-stockage)).
+([ADR-023](/fr/core/#le-stockage)).
 
-## L'index de connaissances
+#### L'index de connaissances
 
 René peut chercher dans le wiki de Cadenza et dans ce site de documentation
-([ADR-052](/fr/core/decisions/#les-données)).
+([ADR-052](/fr/core/#les-données)).
 
 - **Seulement des pages publiques.** Exactement deux dossiers sont indexés, tous deux publiés : les pages du wiki et
   celles de ce site, en anglais et en français. Les documents internes du projet, le jeu de données et les prompts ne
@@ -116,9 +146,9 @@ René peut chercher dans le wiki de Cadenza et dans ce site de documentation
   parce qu'il a été mesuré le meilleur sur les requêtes de référence : un rappel@5 de 100 % pour le cosinus contre 95 %
   pour un hybride avec le plein texte (2026-12-07 ; voir [Tests et évaluations](/fr/core/quality/)).
 
-## L'état de démo
+#### L'état de démo
 
 `make demo-bake` fige la stack en marche comme état de démo de référence : les deux bases (celle de René et celle de
 Plane), Mailpit, le stockage et `DEMO_NOW`. `make demo-reset` le restaure, et refuse si un passage est en cours ou si
-les images ou l'horloge diffèrent de celles du figeage ([ADR-017](/fr/core/decisions/#la-confiance-et-la-démo)). Tout
+les images ou l'horloge diffèrent de celles du figeage ([ADR-017](/fr/core/#la-confiance-et-la-démo)). Tout
 ce qu'on ajoute à René et qui garde un état doit être couvert par les deux (règle stricte 13).
