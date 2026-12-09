@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Pause, Play, SkipForward } from "lucide-react";
 import { useT } from "@/components/locale";
@@ -73,7 +74,9 @@ export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided
       {story && story.length > 0 && (
         <div className="flex flex-col gap-1">
           {story.map((line, i) => (
-            <p key={i}>{line}</p>
+            <p key={i}>
+              <Keyed line={line} />
+            </p>
           ))}
         </div>
       )}
@@ -144,6 +147,23 @@ function Where({ view }: { view: NonNullable<Step["view"]> }) {
       {view.pause && <p className="text-xs">{g.paused[view.pause.reason]}</p>}
     </div>
   );
+}
+
+const STORY_KEY = /\b(FB|REQ)-(\d{1,9})\b/g;
+
+/** A story line with its feedback and request keys as chips, as in René's answers: each opens in the side panel. */
+function Keyed({ line }: { line: string }) {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of line.matchAll(STORY_KEY)) {
+    const at = match.index ?? 0;
+    if (at > last) parts.push(line.slice(last, at));
+    const type = match[1] === "FB" ? "feedback" : "request";
+    parts.push(<RefChip key={at} value={{ type, id: Number(match[2]) }} className="mx-0.5 align-baseline" />);
+    last = at + match[0].length;
+  }
+  parts.push(line.slice(last));
+  return <>{parts}</>;
 }
 
 /**
