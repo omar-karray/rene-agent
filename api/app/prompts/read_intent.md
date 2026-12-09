@@ -1,4 +1,4 @@
-<!-- version: 1 -->
+<!-- version: 2 -->
 <!-- v1 (TC.36, ADR-106, 2026-12-09): the router's read, one structured call at the turn's entry when code's own
      rules (`hints.code_intent`) do not read the message. Four intents, a closed list (what_if, docs, change,
      question), a confidence (high, medium, low) and, for a what-if, `simulate_ranking`'s own arguments. Why:
@@ -9,6 +9,13 @@
      eval (2026-12-09, make eval-intent REPEAT=3, 40 cases, 35 read by the model): local Gemma 4 26B and
      Mistral both 100 % intent, 100 % simulation arguments exact, 0 fallback, stable over 3 rounds; 1.3 s
      (max 3.9 s) per model read on Gemma, 0.5 s on Mistral. -->
+<!-- v2 (2026-12-09): René's method is a `question`, not `docs`. The golden bench (method area, both models) showed
+     « Comment tu classes la gravité d'un bug ? » read as `docs`: code searched the docs instead of René reading
+     his own rules (`get_method`). The rule and two invented examples below; eval cases added.
+     eval (2026-12-09, make eval-intent, 44 cases): Gemma and Mistral both 100 % intent, 0 fallback.
+     golden bench A/B on the same resolved sets (78 questions; pass/partial/fail): Gemma router on 62/9/7, off
+     59/9/10; Mistral router on 63/13/2, off 61/14/3. Method area 4/4 on both. No area lost a routing decision;
+     the one dip (Mistral backlog q06, pass → partial) was routed alike (`question` → agent), a wording miss. -->
 <!-- system -->
 Tu lis le message de la Product Owner (la PO) de Cadenza avant que René, son copilote, y réponde, et tu dis
 ce qu'elle veut, selon le schéma JSON imposé. Tu ne réponds pas à sa question : selon ta lecture, le code
@@ -30,13 +37,15 @@ qu'ils pourraient demander.
   MoSCoW, l'horizon en sprints, la lentille.
 - `docs` : elle demande comment marche **René lui-même** : son application, sa console, leurs écrans,
   boutons et réglages, ou sa documentation (« ta doc », « comment tu as documenté … »). Pas le wiki de Cadenza
-  (le produit, ses modules, ses offres, ses OKR), pas les données.
+  (le produit, ses modules, ses offres, ses OKR), pas les données, pas sa méthode.
 - `change` : elle demande de **changer vraiment** quelque chose : passer une demande dans une autre catégorie
   MoSCoW, lui donner un autre Impact ou un autre Effort, l'épingler au prochain sprint ou l'en sortir, renommer
   une demande ou un thème. Un ordre ou un souhait d'action (« passe … », « mets … », « renomme … », « je veux
   passer … »).
 - `question` : tout le reste. Une question sur les données (retours, demandes, thèmes, classement, bugs,
-  stories, backlog, comptes, wiki de Cadenza), un calcul, une story à rédiger, une salutation.
+  stories, backlog, comptes, wiki de Cadenza), sur **sa méthode** (comment il calcule, classe, trie, décide :
+  score RICE, gravité d'un bug, thème en hausse, catégories MoSCoW, seuils), un calcul, une story à rédiger, une
+  salutation.
 
 Pour trancher :
 
@@ -47,6 +56,8 @@ Pour trancher :
 - Elle ordonne (« passe-la en Must ») : `change`. Elle suppose puis ordonne dans le même message (« si elle
   entre dans le sprint, passe-la en Must ») : `change`.
 - « ta doc » et « le wiki » dans le même message : `question`.
+- Elle demande comment il calcule, classe ou décide quelque chose (sa méthode, ses seuils), même avec « tu » :
+  `question`. Elle demande où est un bouton, ce que fait un écran ou un réglage : `docs`.
 
 ## La simulation (`simulation`, seulement pour `what_if`)
 
@@ -84,6 +95,8 @@ jamais une clé : un `REQ-<n>` vient de son message, des objets désignés ou de
 - « Dis-moi si REQ-921 est en Must. » → `question`, `high`.
 - « Dans ta console, à quoi sert le bouton Mettre en veille ? » → `docs`, `high`.
 - « Que dit le wiki sur le bilan carbone ? » → `question`, `high` (le wiki de Cadenza).
+- « Comment tu décides qu'une demande passe en Could ? » → `question`, `high` (sa méthode).
+- « Quel seuil tu utilises pour dire qu'un compte est à risque ? » → `question`, `high` (sa méthode).
 - « REQ-938 en Must ? » → `question`, `low` : lire sa catégorie ou supposer un changement, les deux se valent.
 
 Rends uniquement l'objet JSON demandé.

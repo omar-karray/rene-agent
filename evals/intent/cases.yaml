@@ -202,3 +202,19 @@ cases:
     why: "A trend over time: a question on the data, the clock is code's."
     message: "Quel thème a le plus de retours ce mois-ci ?"
     kind: question
+  - id: q-methode-gravite
+    why: "René's method (how he grades a bug), not his docs: the agent reads his own rules with get_method (golden method q01; read as docs by prompt v1)."
+    message: "Comment tu classes la gravité d'un bug, et avec quels seuils ?"
+    kind: question
+  - id: q-methode-rice
+    why: "René's method (how he computes RICE), not his docs: get_method holds the formula code applies (golden method q03)."
+    message: "Comment tu calcules le score RICE d'une demande ?"
+    kind: question
+  - id: q-methode-hausse
+    why: "René's method (when a theme is rising), not his docs: a threshold of his own rules (golden method q02)."
+    message: "Comment tu décides qu'un thème est en hausse ?"
+    kind: question
+  - id: docs-ou-regler
+    why: "Where a setting lives in René's console: his docs, the counterpart of the method cases above."
+    message: "Où est-ce que je règle la capacité d'un sprint dans ton application ?"
+    kind: docs

@@ -1,0 +1,3119 @@
+{
+ "kind": "intent",
+ "provider": "mistral",
+ "model": "mistral-medium-2604",
+ "prompt": "read_intent v2",
+ "date": "2026-12-09T04:53:31+00:00",
+ "repeat": 3,
+ "limit": null,
+ "cases": 44,
+ "revision": "50b4587+dirty",
+ "wall_s": 62.6,
+ "summary": {
+  "cases": 44,
+  "answered": 132,
+  "failed": 0,
+  "accuracy": 1.0,
+  "per_kind": {
+   "what_if": {
+    "found": 42,
+    "total": 42,
+    "rate": 1.0
+   },
+   "docs": {
+    "found": 21,
+    "total": 21,
+    "rate": 1.0
+   },
+   "change": {
+    "found": 24,
+    "total": 24,
+    "rate": 1.0
+   },
+   "question": {
+    "found": 45,
+    "total": 45,
+    "rate": 1.0
+   }
+  },
+  "confusions": [],
+  "slots_exact": 1.0,
+  "slot_misses": [],
+  "route_ok_rate": 1.0,
+  "fallback_rate": 0.0,
+  "fallbacks": [],
+  "passed_rate": 1.0,
+  "read_by_code": 0.114,
+  "model_accuracy": 1.0,
+  "latency": {
+   "model_reads": 117,
+   "mean_s": 0.52,
+   "median_s": 0.45,
+   "max_s": 1.54
+  },
+  "stability": {
+   "rate": 1.0,
+   "unstable": []
+  },
+  "cost": {
+   "calls": 117,
+   "retries": 0,
+   "refused": 0,
+   "seconds": 61.0,
+   "tokens": {
+    "input_tokens": 199614,
+    "output_tokens": 4002
+   }
+  }
+ },
+ "items": [
+  {
+   "round": 1,
+   "id": "wi-q12-effort",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 2.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 2.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-que-donnerait",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 1.06,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-et-si-must",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-imaginons",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.6,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-supposons-effort",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 3.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 3.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.76,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-admettons-cout",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 8.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 8.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.82,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-horizon",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "horizon_sprints": 4
+   },
+   "expected_simulation": {
+    "changes": [],
+    "horizon_sprints": 4
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.48,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-lens-enterprise",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "lens": "croissance_enterprise"
+   },
+   "expected_simulation": {
+    "changes": [],
+    "lens": "croissance_enterprise"
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.45,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-lens-smb",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "lens": "retention_smb"
+   },
+   "expected_simulation": {
+    "changes": [],
+    "lens": "retention_smb"
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.71,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-impact",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "impact_level": "high"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "impact_level": "high"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.72,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-two-changes",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     },
+     {
+      "request": "REQ-240",
+      "moscow": "could"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     },
+     {
+      "request": "REQ-240",
+      "moscow": "could"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.83,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-follow-up",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.64,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-selection",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-133",
+      "moscow": "wont"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-133",
+      "moscow": "wont"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.74,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "wi-no-si",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.61,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "docs-ta-doc",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "docs-console-relance",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.36,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "docs-reglages-modele",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.43,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "docs-documente",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "docs-insights",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.35,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "docs-bouton",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.45,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "ch-passe-must",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.36,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "ch-sprint",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.51,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "ch-renomme-theme",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.38,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "ch-je-veux-effort",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.45,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "ch-sors-sprint",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.51,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "ch-si-puis-ordre",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.39,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "ch-impact",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.45,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "ch-question-polie",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.39,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-dis-moi-si",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.42,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-pourquoi-should",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.44,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-entre-sprint",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.48,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-calcul",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-retours",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.8,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-story",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.4,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-bonjour",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.39,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-wiki",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.48,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-doc-et-wiki",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-bugs",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.46,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-comptes",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.44,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-tendance",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-methode-gravite",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.44,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-methode-rice",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "q-methode-hausse",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.75,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 1,
+   "id": "docs-ou-regler",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.43,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-q12-effort",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 2.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 2.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-que-donnerait",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.54,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-et-si-must",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-imaginons",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.61,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-supposons-effort",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 3.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 3.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.99,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-admettons-cout",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 8.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 8.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.68,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-horizon",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "horizon_sprints": 4
+   },
+   "expected_simulation": {
+    "changes": [],
+    "horizon_sprints": 4
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.48,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-lens-enterprise",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "lens": "croissance_enterprise"
+   },
+   "expected_simulation": {
+    "changes": [],
+    "lens": "croissance_enterprise"
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.45,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-lens-smb",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "lens": "retention_smb"
+   },
+   "expected_simulation": {
+    "changes": [],
+    "lens": "retention_smb"
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.53,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-impact",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "impact_level": "high"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "impact_level": "high"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.61,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-two-changes",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     },
+     {
+      "request": "REQ-240",
+      "moscow": "could"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     },
+     {
+      "request": "REQ-240",
+      "moscow": "could"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.89,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-follow-up",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.59,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-selection",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-133",
+      "moscow": "wont"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-133",
+      "moscow": "wont"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.62,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "wi-no-si",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.55,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "docs-ta-doc",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "docs-console-relance",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.38,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "docs-reglages-modele",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.35,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "docs-documente",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "docs-insights",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.44,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "docs-bouton",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "ch-passe-must",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.36,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "ch-sprint",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.36,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "ch-renomme-theme",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.43,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "ch-je-veux-effort",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.42,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "ch-sors-sprint",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.45,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "ch-si-puis-ordre",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.38,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "ch-impact",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "ch-question-polie",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.43,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-dis-moi-si",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.52,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-pourquoi-should",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 1.54,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-entre-sprint",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.52,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-calcul",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-retours",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-story",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.41,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-bonjour",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.35,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-wiki",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.43,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-doc-et-wiki",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.79,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-bugs",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.38,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-comptes",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.44,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-tendance",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.45,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-methode-gravite",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.51,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-methode-rice",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.42,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "q-methode-hausse",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.75,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 2,
+   "id": "docs-ou-regler",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.81,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-q12-effort",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 2.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 2.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-que-donnerait",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.62,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-et-si-must",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-imaginons",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.56,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-supposons-effort",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 3.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 3.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.68,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-admettons-cout",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 8.0
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-240",
+      "effort_points": 8.0
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.61,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-horizon",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "horizon_sprints": 4
+   },
+   "expected_simulation": {
+    "changes": [],
+    "horizon_sprints": 4
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.43,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-lens-enterprise",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "lens": "croissance_enterprise"
+   },
+   "expected_simulation": {
+    "changes": [],
+    "lens": "croissance_enterprise"
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.51,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-lens-smb",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [],
+    "lens": "retention_smb"
+   },
+   "expected_simulation": {
+    "changes": [],
+    "lens": "retention_smb"
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.5,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-impact",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "impact_level": "high"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "impact_level": "high"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.59,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-two-changes",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     },
+     {
+      "request": "REQ-240",
+      "moscow": "could"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     },
+     {
+      "request": "REQ-240",
+      "moscow": "could"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.77,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-follow-up",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "should"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.63,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-selection",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-133",
+      "moscow": "wont"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-133",
+      "moscow": "wont"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.71,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "wi-no-si",
+   "expected": "what_if",
+   "kind": "what_if",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "expected_simulation": {
+    "changes": [
+     {
+      "request": "REQ-127",
+      "moscow": "must"
+     }
+    ]
+   },
+   "slots_ok": true,
+   "route": "simulation",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 1.02,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "docs-ta-doc",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "docs-console-relance",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.51,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "docs-reglages-modele",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.35,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "docs-documente",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "docs-insights",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.46,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "docs-bouton",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.47,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "ch-passe-must",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.33,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "ch-sprint",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.41,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "ch-renomme-theme",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.32,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "ch-je-veux-effort",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.36,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "ch-sors-sprint",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.34,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "ch-si-puis-ordre",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "ch-impact",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.44,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "ch-question-polie",
+   "expected": "change",
+   "kind": "change",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.35,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-dis-moi-si",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-pourquoi-should",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.36,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-entre-sprint",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.39,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-calcul",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "code",
+   "confidence": null,
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": null,
+   "attempts": null,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-retours",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.61,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-story",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.52,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-bonjour",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.35,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-wiki",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.36,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-doc-et-wiki",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.88,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-bugs",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.47,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-comptes",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.61,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-tendance",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.43,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-methode-gravite",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.52,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-methode-rice",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.52,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "q-methode-hausse",
+   "expected": "question",
+   "kind": "question",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "agent",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.37,
+   "attempts": 1,
+   "refused": null
+  },
+  {
+   "round": 3,
+   "id": "docs-ou-regler",
+   "expected": "docs",
+   "kind": "docs",
+   "kind_ok": true,
+   "source": "model",
+   "confidence": "high",
+   "simulation": null,
+   "expected_simulation": null,
+   "slots_ok": null,
+   "route": "docs",
+   "route_ok": true,
+   "fallback": null,
+   "passed": true,
+   "seconds": 0.39,
+   "attempts": 1,
+   "refused": null
+  }
+ ]
+}
