@@ -12,24 +12,24 @@ from pydantic import BaseModel, ConfigDict
 from app.analysis.grounding.views import GroundedNeedView
 from app.analysis.views import NeedView
 from app.assistant.refs import Known, ObjectRef, RecordType
-from app.backlog_links import BacklogIndex
-from app.catalog_routes import RequestRow, ThemeView
+from app.backlog.links import BacklogIndex
 from app.changes.ops.base import OperationArgs
 from app.changes.service import Decision, ProposalView
 from app.domain.changes import Target
 from app.domain.method import MethodRules
 from app.domain.vocabulary import Segment
-from app.feed_routes import AccountRow, CountGroup, Cursor, FeedCount, FeedFilters, FeedRow
-from app.feedback_routes import FeedbackRow, RequestLink, ThemeLink
 from app.prioritization.overrides.model import Override
 from app.prioritization.views import PlanView, PreviewRequest, PreviewView
-from app.request_routes import RequestDetail
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import SearchHit
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSection, SectionLink
+from app.screens.catalog import RequestRow, ThemeView
+from app.screens.feed import AccountRow, CountGroup, Cursor, FeedCount, FeedFilters, FeedRow
+from app.screens.feedback import FeedbackRow, RequestLink, ThemeLink
+from app.screens.requests import RequestDetail
+from app.screens.triage import TriageView
 from app.seed.world import Module
 from app.stories.store import Status, StoryRow
-from app.triage_routes import TriageView
 
 
 class AssistantData(Protocol):
@@ -116,7 +116,7 @@ class AssistantData(Protocol):
         ...
 
     async def count_feedback(self, filters: FeedFilters, by: CountGroup | None) -> FeedCount:
-        """Feedback counted by SQL under Flux's own conditions (`feed_routes`), split by `by` when given."""
+        """Feedback counted by SQL under Flux's own conditions (`screens.feed`), split by `by` when given."""
         ...
 
     async def accounts(self) -> list[AccountRow]:
@@ -171,7 +171,7 @@ class AssistantData(Protocol):
     # The v2 tools list what the screens list, through the screens' own readers.
 
     async def requests(self) -> list[RequestRow]:
-        """Every request as the Demandes page lists it (`catalog_routes`): title, kind, status, theme."""
+        """Every request as the Demandes page lists it (`screens.catalog`): title, kind, status, theme."""
         ...
 
     async def need_rows(
@@ -182,7 +182,7 @@ class AssistantData(Protocol):
         ...
 
     async def feed_page(self, filters: FeedFilters, after: Cursor | None, limit: int) -> list[FeedRow]:
-        """One page of Flux (`feed_routes`: newest first, Flux's own conditions and cursor)."""
+        """One page of Flux (`screens.feed`: newest first, Flux's own conditions and cursor)."""
         ...
 
     async def stories(self, status: Status | None) -> list[StoryRow]:
@@ -332,5 +332,5 @@ class Proposals(Protocol):
         ...
 
     async def decide(self, proposal_id: int, decision: Decision) -> ProposalView:
-        """Resumes the proposal's graph with the PO's decision (`graphs/changes.resume_review`)."""
+        """Resumes the proposal's graph with the PO's decision (`changes/graph.resume_review`)."""
         ...

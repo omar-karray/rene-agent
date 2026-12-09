@@ -11,7 +11,7 @@ from app.core.embeddings import cached_model_bytes
 from app.core.llm import LLMRouter
 from app.core.settings import Settings
 from app.core.storage import LocalBackend, Storage
-from app.system import collect
+from app.platform.system import collect
 
 pytestmark = pytest.mark.anyio
 

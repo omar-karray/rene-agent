@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     mailpit_public_url: str = "http://mail.localhost"
     # docs/ and seed/ of the repository: mounted at /repo in the container (console endpoints).
     repo_dir: Path = _REPO_DIR
-    # the knowledge index brought in step with its sources at API start-up (ADR-052, `console_knowledge`):
+    # the knowledge index brought in step with its sources at API start-up (ADR-052, `console.knowledge`):
     # off unless set, so `make test` and a bare `uvicorn` never start one; docker-compose.yml turns it on
     knowledge_refresh_on_start: bool = False
     # the runs a stopped process left open closed as interrupted at API start-up (ADR-056, `app/db/runs.py`):
@@ -72,9 +72,9 @@ class Settings(BaseSettings):
     # named tools; the write tools are the same in both. The older names `six` and `classic` are read as
     # `v2` and `v1` (ADR-084)
     assistant_tools: ToolSetChoice = "v2"
-    # the live-demo simulator (TS.4, app/simulate.py): `POST /simulate/inject` answers 403 when off
+    # the live-demo simulator (TS.4, app/simulator/simulate.py): `POST /simulate/inject` answers 403 when off
     simulate_enabled: bool = True
-    # the weekly digest (T8.3, app/digest.py): a fictional .test address, never the support inbox
+    # the weekly digest (T8.3, app/screens/digest.py): a fictional .test address, never the support inbox
     digest_to: str = "po@cadenza.test"
     digest_from: str = "copilot@cadenza.test"
     web_public_url: str = "http://copilot.localhost"  # the product as a browser opens it: the digest's links

@@ -13,8 +13,8 @@ from datetime import UTC, datetime, timedelta
 
 from app.analysis.requests.evidence import PlacedNeed, derived_evidence
 from app.domain.needs import NeedFacts, evidence_kind, feedback_kinds, is_mixed, is_open, open_kinds
-from app.graphs.outcome import bug_severities
 from app.prioritization.rules.triage import Report, TriageRules, triage
+from app.runtime.outcome import bug_severities
 
 NOW = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
 TRIAGE = TriageRules(blocking_accounts=1, large_accounts=5)

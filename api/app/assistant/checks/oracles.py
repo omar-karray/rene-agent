@@ -1002,9 +1002,9 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
 
     from app.analysis.views import cited_sections
     from app.assistant.refs import ObjectRef
-    from app.backlog_links import BacklogIndex, SqlLinkReader
-    from app.backlog_routes import backlog_view
-    from app.backlog_snapshot import PlaneUnavailable, snapshot_cache
+    from app.backlog.links import BacklogIndex, SqlLinkReader
+    from app.backlog.routes import backlog_view
+    from app.backlog.snapshot import PlaneUnavailable, snapshot_cache
     from app.core.settings import get_settings
     from app.db.models import (
         Account,

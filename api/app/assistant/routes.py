@@ -85,7 +85,7 @@ from app.assistant.threads import (
 from app.assistant.tools.sets.names import ToolSetChoice
 from app.assistant.turn import CHAT_PREFIX, new_thread_id, run_turn
 from app.core.llm import LLMRouter, LLMUnavailable, ModelProvider
-from app.llm_routes import Router
+from app.platform.llm import Router
 
 log = logging.getLogger(__name__)
 

@@ -31,9 +31,9 @@ from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2, V2_TOOLS
 from app.assistant.tools.writes.priority import asks_to_reprioritize
 from app.assistant.tools.writes.story import asks_for_story, confirms
+from app.changes.graph import ChangesContext
 from app.changes.service import Changes, ProposalView, TargetRef
 from app.domain.changes import ChangeDetail, Naming, Target
-from app.graphs.changes import ChangesContext
 from app.prioritization.overrides.model import Override
 from app.stories.basis.select import NoNeedToShow
 from tests.assistant_plans import EMPTY_PLAN, PLAN

@@ -1,5 +1,5 @@
-"""The proof check over the call log (`app/pii_check.py`, TT.1, ADR-058): offline, on payloads recorded the
-way the cloud client sends them (the reading's real prompt, texts of the frozen dataset, every address
+"""The proof check over the call log (`app/console/privacy.py`, TT.1, ADR-058): offline, on payloads recorded
+the way the cloud client sends them (the reading's real prompt, texts of the frozen dataset, every address
 `*.test`)."""
 
 import json
@@ -9,11 +9,11 @@ from langchain_core.messages import BaseMessage
 
 from app.analysis.reading.read import messages_for, system_prompt
 from app.analysis.reading.select import UnreadFeedback
+from app.console.privacy import LoggedCall, report, scan
 from app.core.checks import passed
 from app.core.pii_sources import read_file_names
 from app.core.redaction import Lexicon, Pseudonyms
-from app.graphs.calls import message_text
-from app.pii_check import LoggedCall, report, scan
+from app.runtime.calls import message_text
 from tests.analysis_fakes import MODULES
 
 REPO = Path(__file__).resolve().parents[2]

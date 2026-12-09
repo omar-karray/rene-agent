@@ -1,8 +1,8 @@
 """The Plane backlog as René reads it: `get_object`'s `backlog` fetcher, `search_backlog`, Plane's keys.
 
 Both read what the Flux page reads, so the chat cannot disagree with it: the backlog snapshot (Plane, cached a
-minute, `app/backlog_snapshot.py`) joined with the feedback behind each work item (`BacklogIndex`,
-`app/backlog_links.py`: the backlog check's match, a pushed story, the comments under it, its intake origin).
+minute, `app/backlog/snapshot.py`) joined with the feedback behind each work item (`BacklogIndex`,
+`app/backlog/links.py`: the backlog check's match, a pushed story, the comments under it, its intake origin).
 No model, no Plane write. The seeded project holds a few dozen items, so the search is an accent-folded word
 match in memory, with no retrieval stack.
 
@@ -49,10 +49,10 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.rows import amount, keyed
 from app.assistant.tools.text import customer_text, model_text
-from app.backlog_links import BacklogIndex, Via
-from app.backlog_routes import story_id
-from app.backlog_snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable
-from app.feedback_routes import FeedbackRow
+from app.backlog.links import BacklogIndex, Via
+from app.backlog.routes import story_id
+from app.backlog.snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable
+from app.screens.feedback import FeedbackRow
 from app.stories.store import StoryRow
 
 DESCRIPTION_CHARS = 600
@@ -76,7 +76,7 @@ AWAITING_NOTE = (
     "partent seulement quand elle les valide) ; total : toutes, items : les plus récentes ; une story se lit "
     "avec get_object et sa clé US-<n>"
 )
-# How a feedback leads to a work item (`backlog_links.Via`), in the PO's words.
+# How a feedback leads to a work item (`backlog.links.Via`), in the PO's words.
 VIA_WORDS: dict[Via, str] = {
     "intake": "ce retour est le ticket de l'intake Plane accepté comme cet élément",
     "comment": "ce retour est un commentaire client sous cet élément",

@@ -17,12 +17,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.console_providers import public_url
+from app.console.providers import public_url
 from app.core.embeddings import ServerEmbedder, own_server, server_config
 from app.core.llm import LLMRouter, ProviderConfig, local_env, local_key_source
 from app.core.settings import Settings, get_settings
-from app.llm_routes import get_llm_router
 from app.main import app
+from app.platform.llm import get_llm_router
 
 CHAT, EMBED = "google/gemma-4-26b-a4b-qat", "text-embedding-embeddinggemma-300m"
 NEW = {

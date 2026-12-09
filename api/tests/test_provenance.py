@@ -4,7 +4,7 @@ stored and never guessed. The rules that are not a foreign key, offline."""
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from app.provenance import RunRow, drafting_run, extraction_provenance, generated_by
+from app.screens.provenance import RunRow, drafting_run, extraction_provenance, generated_by
 
 T0 = datetime(2026, 12, 3, 23, 0, tzinfo=UTC)
 DEMO_NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)

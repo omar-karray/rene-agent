@@ -12,9 +12,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import ProgrammingError
 
-from app import console_knowledge
-from app.console_graphs import RunView
-from app.console_knowledge import (
+from app.console import knowledge as console_knowledge
+from app.console.graphs import RunView
+from app.console.knowledge import (
     Indexer,
     get_chunk_store,
     get_knowledge_embedder,
@@ -24,11 +24,13 @@ from app.console_knowledge import (
     run_index,
     start_refresh,
 )
-from app.console_seed import get_run_log
+from app.console.seed import get_run_log
 from app.core.embeddings import EmbeddingUnavailable, FakeEmbedder
 from app.core.settings import Settings, get_settings
 from app.db.models import Run
-from app.graph_runs import (
+from app.main import app
+from app.retrieval.knowledge import Key, Stored, knowledge_check, read_state
+from app.runtime.graph_runs import (
     GraphRunner,
     get_analysis_runner,
     get_ingest_runner,
@@ -38,9 +40,7 @@ from app.graph_runs import (
     get_seed_runner,
     get_trace_hub,
 )
-from app.graphs.trace import TraceHub
-from app.main import app
-from app.retrieval.knowledge import Key, Stored, knowledge_check, read_state
+from app.runtime.trace import TraceHub
 from tests.fakes import DownEmbedder
 from tests.test_console_seed import Busy, FakeRunLog, read_events
 from tests.test_knowledge import GANTT, FakeChunkQueries, FakeChunkStore, make_repo
@@ -351,7 +351,7 @@ async def test_the_start_up_refresh_logs_and_skips_instead_of_raising(
     store = NoTable() if broken == "table" else FakeChunkStore()
     root = repo / "missing" if broken == "sources" else repo
     runner = GraphRunner("knowledge")
-    with caplog.at_level(logging.WARNING, logger="app.console_knowledge"):
+    with caplog.at_level(logging.WARNING, logger="app.console.knowledge"):
         assert await refresh_quietly(Indexer(root, store, no_model, FakeRunLog()), runner, [runner]) is None
     assert "start-up refresh skipped" in caplog.text
     assert ("KnowledgeSourceError" if broken == "sources" else "ProgrammingError") in caplog.text

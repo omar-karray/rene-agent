@@ -18,9 +18,9 @@ from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.toolset import WRITE_TOOLS, ToolSet
 from app.assistant.tools.writes.rename import ProposeRenameArgs, asks_to_rename, target_of
+from app.changes.graph import ChangesContext
 from app.changes.service import Changes, Decision
 from app.domain.changes import Naming, Target
-from app.graphs.changes import ChangesContext
 from tests.changes_fakes import MemoryChangeStore
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_graph import STOP, THREAD, Chat

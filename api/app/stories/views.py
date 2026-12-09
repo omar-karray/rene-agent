@@ -20,7 +20,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.provenance import GeneratedBy
+from app.screens.provenance import GeneratedBy
 from app.stories.estimation.scale import Estimate
 from app.stories.model import NeedRef, UserStory
 from app.stories.review.invest import InvestVerdict

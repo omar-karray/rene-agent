@@ -13,7 +13,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
 
 from app.core.llm import LLMRouter
-from app.graphs.recorder import StepRecorder
+from app.runtime.recorder import StepRecorder
 
 
 class State(TypedDict, total=False):

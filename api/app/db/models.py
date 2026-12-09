@@ -374,7 +374,7 @@ class LlmSystemPrompt(Base):
 
 
 class LlmCall(Base):
-    """One model call made by a graph run, as sent and as answered (TC.4, `app/graphs/calls.py`).
+    """One model call made by a graph run, as sent and as answered (TC.4, `app/runtime/calls.py`).
 
     Local only, for the owner to read in the console: the messages are what the provider received, after
     redaction when the provider is a cloud one (hard rule 12), so the log shows exactly what left the machine.
@@ -479,8 +479,8 @@ class CustomerRequest(Base):
 
     Since 0014 (ADR-057) a request is made from the needs that point at it (`feedback_need.request_id`) and a
     theme may hold many requests; `centroid` is the unit mean of its needs' vectors (NULL before v2).
-    `backlog_match` keeps the backlog check as `graphs/request_match.BacklogMatch` writes it (shortlist with
-    similarities, verdict, reason); NULL until Plane could be read."""
+    `backlog_match` keeps the backlog check as `analysis/requests/match.BacklogMatch` writes it (shortlist
+    with similarities, verdict, reason); NULL until Plane could be read."""
 
     __tablename__ = "request"
 
@@ -744,7 +744,7 @@ class ModelAssignment(Base):
 
     __tablename__ = "model_assignment"
 
-    graph: Mapped[str] = mapped_column(String(32), primary_key=True)  # a graph of `console_graphs.GRAPHS`
+    graph: Mapped[str] = mapped_column(String(32), primary_key=True)  # a graph of `console.graphs.GRAPHS`
     provider: Mapped[AssignedProvider] = mapped_column(choice(AssignedProvider, "provider"))
     # The provider's model (TC.14: `mistral-small-…` beside the default `mistral-medium-…`); NULL: the model
     # the environment configures for that provider. One of the provider's allowed models, checked by the API.

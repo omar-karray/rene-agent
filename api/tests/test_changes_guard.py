@@ -1,8 +1,8 @@
 """The PO's titles hold (ADR-063): no run ever writes `po_title` / `po_label`, and every reader that shows a
 request's title or a theme's label shows hers when she set one.
 
-- Writes: one module writes the PO's columns, `app/changes/store.py`. Every other module of `app/` (the v1
-  analysis, `app/analysis/` as v2 builds it, prioritize, the stories, the seeds, the console) is read as code
+- Writes: one module writes the PO's columns, `app/changes/store.py`. Every other module of `app/` (the
+  analysis, `app/analysis/`, prioritize, the stories, the seeds, the console) is read as code
   (AST) and may name `po_title` / `po_label` only to read them: never as a keyword (`values(po_title=…)`,
   `CustomerRequest(po_title=…)`), an assigned attribute (`row.po_title = …`), a dict key (`{"po_title": …}`).
 - The PO's keep facts (ADR-065: `po_kept_at`, `excluded_at`, `reading_frozen_at`) are written the same way
@@ -24,8 +24,8 @@ from typing import Any
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from app.catalog_routes import SqlCatalogReader
 from app.changes.shown import request_title, theme_label
+from app.screens.catalog import SqlCatalogReader
 
 APP = Path(__file__).resolve().parents[1] / "app"
 PO_COLUMNS = {"po_title", "po_label"}
@@ -36,9 +36,7 @@ KEEP_WRITERS = {WRITER, APP / "changes" / "keep.py"}
 GENERATED_READERS = {
     "changes/shown.py",
     "changes/store.py",
-    "catalog_routes.py",  # selects both, shows `domain.changes.shown`, keeps the generated one for the page
-    "graphs/analyze_store.py",  # v1 analysis: the labels it generated, as its naming step's input
-    "graphs/request_store.py",  # v1 analysis: the themes it matches requests against
+    "screens/catalog.py",  # selects both, shows `domain.changes.shown`, keeps the generated one for the page
     "e2e/stack.py",  # the end-to-end check reads what the run generated
 }
 
@@ -92,9 +90,6 @@ def test_the_keep_guard_sees_each_way_of_writing() -> None:
 def test_the_pipeline_modules_are_among_those_guarded() -> None:
     guarded = {str(p.relative_to(APP)) for p in modules() if p != WRITER}
     pipeline = {
-        "graphs/analyze.py",
-        "graphs/analyze_store.py",
-        "graphs/request_store.py",
         "prioritization/graphs/prioritize.py",
     }
     assert pipeline <= guarded

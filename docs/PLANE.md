@@ -15,7 +15,7 @@ It runs inside the unified compose stack (`plane-*` services) behind Traefik at 
 | Intake | `/projects/{project_id}/intake-issues/` (project flag `intake_view`) | |
 | Webhooks | Only in the app API (session auth), **not** with an API key | Created by `make bootstrap` (Django shell in `plane-api`) |
 | Webhook security | Private targets blocked by an SSRF check unless allow-listed: `WEBHOOK_ALLOWED_HOSTS=copilot-api` | Set in compose |
-| Webhook signature | `X-Plane-Signature` = HMAC-SHA256 hex of the JSON body, secret per webhook | Verified in `app/webhooks.py` |
+| Webhook signature | `X-Plane-Signature` = HMAC-SHA256 hex of the JSON body, secret per webhook | Verified in `app/backlog/webhooks.py` |
 | Instance e-mail | `InstanceConfiguration` rows (`ENABLE_SMTP`, `EMAIL_*`, password encrypted), read at send time | Set to Mailpit by `make bootstrap` |
 | Rate limit | `API_KEY_RATE_LIMIT`, default `60/minute`, configurable | Raised to `300/minute` (`PLANE_API_RATE_LIMIT`) for seeding |
 | Storage | Uploads use presigned **POST** (not supported by R2); `create_bucket` creates `uploads` at boot | Our shared silo, aliased `plane-minio`; uploads work (ADR-023) |

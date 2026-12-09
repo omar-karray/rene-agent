@@ -1,7 +1,7 @@
 /**
  * Types of the product read and write endpoints (T7.0), as copilot-api answers them:
- * `/themes`, `/requests` (app/catalog_routes.py), `/triage` (app/triage_routes.py, TT.4), `/feedback`
- * (app/feedback_routes.py) and `/insights/summary` (app/insights_routes.py, T7.1), `/stories` (app/stories_routes.py,
+ * `/themes`, `/requests` (app/screens/catalog.py), `/triage` (app/screens/triage.py, TT.4), `/feedback`
+ * (app/screens/feedback.py) and `/insights/summary` (app/screens/insights.py, T7.1), `/stories` (app/stories/routes.py,
  * `app/stories/views.py`). The plan (`/prioritize`, TV.1) is lib/plan.ts; a request's priority reads its items.
  * The closed vocabularies are listed once here so the dictionaries (lib/i18n) can be typed against them.
  */
@@ -16,7 +16,7 @@ export type Segment = (typeof SEGMENTS)[number];
 export type RequestKind = "feature" | "bug";
 export type RequestStatus = "new" | "matched" | "in_backlog";
 
-// ── Provenance (app/provenance.py): who wrote a text, for the « René » chip ─────────────────────────────
+// ── Provenance (app/screens/provenance.py): who wrote a text, for the « René » chip ─────────────────────────────
 
 /**
  * The run that wrote a text: its provider and model as the run recorded them, when it ended, and the prompt files
@@ -98,7 +98,7 @@ export type CustomerRequest = {
   generated_title?: string | null;
 };
 
-// ── One feedback and lists of them (T7.1, app/feedback_routes.py): the side sheet ──────────────────
+// ── One feedback and lists of them (T7.1, app/screens/feedback.py): the side sheet ──────────────────
 
 export const FEEDBACK_KINDS = ["bug", "feature_request", "ux", "question", "praise", "churn_risk"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
@@ -197,7 +197,7 @@ export type Moscow = (typeof MOSCOW)[number];
 export type Quadrant = "quick_win" | "big_bet" | "fill_in" | "time_sink";
 export type MoscowReason = "within_budget" | "demoted_over_budget" | "over_capacity" | "proposed_wont";
 
-// ── One request, as its page reads it (TU.3, app/request_routes.py, app/evidence_routes.py) ─────────
+// ── One request, as its page reads it (TU.3, app/screens/requests.py, app/screens/evidence.py) ─────────
 
 /** A Plane work item: Plane's id, the reference the PO reads (CAD-12) and its page; both null until known. */
 export type WorkItemLink = { id: string; ref: string | null; url: string | null };

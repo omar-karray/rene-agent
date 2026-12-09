@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.connectors.plane import Label, NewWorkItem, PlaneConflict, PlaneError, Project, WorkItem
-from app.provenance import RunRow
+from app.screens.provenance import RunRow
 from app.stories.basis.model import RequestForDraft
 from app.stories.estimation.scale import Estimate
 from app.stories.model import StoryBasis, UserStory

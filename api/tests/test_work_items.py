@@ -3,10 +3,10 @@ shape (`core.links.work_item_url`)."""
 
 import pytest
 
-from app.backlog_snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache
+from app.backlog.snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache
+from app.backlog.work_items import matched_work_item, snapshot_refs, work_item_link
 from app.core.links import work_item_url
 from app.core.settings import Settings
-from app.work_items import matched_work_item, snapshot_refs, work_item_link
 from tests.test_backlog_routes import SNAPSHOT
 from tests.test_catalog_routes import CAD_7
 

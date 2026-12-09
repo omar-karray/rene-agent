@@ -11,9 +11,9 @@ chaque étape envoie au modèle (avec un lien vers [Prompts](/fr/console/prompts
 
 **Le diagramme ne peut pas s'écarter du code.** Il n'est pas dessiné à la main : l'API demande à chaque graphe compilé
 sa propre description (`get_graph()`), renvoie ses étapes, ses arêtes et son texte Mermaid (`GET /console/graphs`,
-`api/app/console_graphs.py`), et le navigateur le dessine. Une flèche en pointillés est décidée pendant le passage par
+`api/app/console/graphs.py`), et le navigateur le dessine. Une flèche en pointillés est décidée pendant le passage par
 une fonction de routage. Quand le nœud d'un passage est lui-même un graphe (la nouvelle analyse), le dessin l'ouvre et
-montre ses étapes internes, celles que nomme la trace en direct (`api/app/graphs/drawing.py`).
+montre ses étapes internes, celles que nomme la trace en direct (`api/app/runtime/drawing.py`).
 
 ## Un seul nom par étape
 
@@ -34,7 +34,6 @@ story en pause ou une conversation enregistrée se souvient de ses étapes par l
 | `assistant` | `prepare`, puis `agent` et `tools` à tour de rôle (un outil de lecture par tour, 4 tours au plus), puis `answer` | `agent`, `answer` |
 | `seedgen` | `plan`, `context`, `invent_companies`, `draft`, `check`, `write` | `invent_companies`, `draft` |
 | `questiongen` | `read_state`, `pick_subjects`, `write_questions`, `save_set` | `write_questions` |
-| `analyze_v1` | l'analyse précédente, gardée compilée jusqu'à ce que la nouvelle la remplace | `read_feedback`, `name_themes`, `match_to_backlog`, `write_requests` |
 
 `seedgen` et `questiongen` sont des outils de la console, pas des graphes de René : voir
 [Générateur de retours](/fr/console/generator/) et [Jeux de questions](/fr/console/question-sets/). Trois passages que

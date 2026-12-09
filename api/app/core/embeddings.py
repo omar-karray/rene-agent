@@ -22,7 +22,7 @@ Where it runs (`EMBEDDINGS_BACKEND`, ADR-055):
 Never a cloud embedding API (hard rule 12), whatever the chat provider is: the server is ours. There is no
 silent fallback from one runtime to the other: vectors from two runtimes are close but not interchangeable,
 so each row records the runtime's model id (`embedding_model`) and switching is one deliberate re-embed of
-everything (`make embeddings-reembed`, `app/reembed.py`).
+everything (`make embeddings-reembed`, `app/retrieval/reembed.py`).
 
 The model is asymmetric: it expects a prompt before the text. Stored texts are embedded as *documents*; a
 search phrase typed by the PO or the chat is embedded as a *query* (prompts from the model card). Both

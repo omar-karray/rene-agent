@@ -29,33 +29,48 @@ import json
 import os
 import sys
 import time
+from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.analysis.requests.brief import render_need
+from app.analysis.requests.match import (
+    PROMPT,
+    BacklogItem,
+    PlaneBacklog,
+    match_needs,
+    need_of,
+    render_tickets,
+)
 from app.core.embeddings import get_embedder
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, ModelProvider, check_health
 from app.core.prompts import load_prompt
 from app.core.settings import get_settings
-from app.db.models import Feedback
+from app.db.models import Channel, Evidence, Feedback, Theme, feedback_theme
 from app.db.session import dispose_engine, get_sessionmaker
 from app.domain.requests import (
     PARENT_LIMIT,
+    REQUEST_KINDS,
     SHORTLIST_FLOOR,
     SHORTLIST_SIZE,
     Candidate,
     Draft,
+    ThemeGroup,
     Vector,
+    Voice,
     candidates,
     comments_under,
     gather,
 )
+from app.domain.vocabulary import FeedbackKind
 from app.e2e.checks import (
     Decision,
     decision_scores,
@@ -67,16 +82,6 @@ from app.e2e.checks import (
 from app.e2e.labels import Label, dataset_id, load_labels
 from app.e2e.stack import plane_refs
 from app.evalruns.record import recorded, run_main
-from app.graphs.request_llm import render_need
-from app.graphs.request_match import (
-    PROMPT,
-    BacklogItem,
-    PlaneBacklog,
-    match_needs,
-    need_of,
-    render_tickets,
-)
-from app.graphs.request_store import SqlRequestStore
 from app.stories.delivery.plane import EXTERNAL_SOURCE as STORIES_SOURCE
 
 HERE = Path(__file__).resolve().parent
@@ -138,11 +143,75 @@ class World:
         return out
 
 
+# ── The drafts' sources: a frozen copy of v1's request store ────────────────────────────────────────
+
+
+async def v1_sources(sessions: async_sessionmaker[AsyncSession]) -> tuple[list[ThemeGroup], list[Voice]]:
+    """The themes with their members and the analysed items in no theme that may name a need, each as a
+    `Voice`: the reads of v1's `SqlRequestStore.request_sources` (`graphs/request_store.py`), this eval's
+    frozen copy since the v1 analysis was deleted (TC.39). Only what `gather` reads here: no saved request."""
+    in_theme = exists().where(feedback_theme.c.feedback_id == Feedback.id)
+    is_evidence = exists().where(Evidence.feedback_id == Feedback.id)
+    voices_query = (
+        select(
+            Feedback.id,
+            Feedback.kind,
+            Feedback.feature_requests,
+            Feedback.key_quote,
+            Feedback.raw_text,
+            Feedback.embedding,
+            Feedback.suspicious_instruction,
+            Feedback.channel,
+            Feedback.source_ref,
+            Feedback.account_id,
+        )
+        .where(
+            Feedback.processed_at.is_not(None),
+            Feedback.embedding.is_not(None),
+            Feedback.kind.is_not(None),
+            or_(in_theme, is_evidence, Feedback.kind.in_(sorted(REQUEST_KINDS))),
+        )
+        .order_by(Feedback.id)
+    )
+    async with sessions() as session:
+        voices: dict[str, Voice] = {}
+        for fid, kind, needs, quote, text, vector, suspicious, channel, source_ref, account in (
+            await session.execute(voices_query)
+        ).tuples():
+            assert vector is not None and kind is not None  # the query keeps rows with both only
+            voices[str(fid)] = Voice(
+                feedback_id=str(fid),
+                kind=cast(FeedbackKind, str(kind)),  # the column's CHECK holds the vocabulary
+                needs=tuple(needs or ()),
+                quote=quote or text[:300],
+                vector=tuple(float(x) for x in vector),
+                suspicious=bool(suspicious),
+                comment_ref=source_ref if channel == Channel.COMMENT else None,
+                account_id=account,
+            )
+        members: dict[int, list[Voice]] = defaultdict(list)
+        for fid, theme_id in (await session.execute(select(feedback_theme))).tuples():
+            if str(fid) in voices:
+                members[theme_id].append(voices[str(fid)])
+        themes = [
+            ThemeGroup(i, label, summary, problem, tuple(members[i]))
+            for i, label, summary, problem in (
+                await session.execute(
+                    select(Theme.id, Theme.label, Theme.summary, Theme.user_problem).order_by(Theme.id)
+                )
+            ).tuples()
+            if members[i]
+        ]
+    themed = {v.feedback_id for group in themes for v in group.members}
+    residual = [v for i, v in voices.items() if i not in themed and v.kind in REQUEST_KINDS]
+    return themes, residual
+
+
 async def load_world() -> World:
     settings = get_settings()
     sessions = get_sessionmaker()
-    sources = await SqlRequestStore(sessions).request_sources()
-    drafts = list(gather(sources.themes, (), sources.residual).drafts)
+    themes, residual = await v1_sources(sessions)
+    drafts = list(gather(themes, (), residual).drafts)
     # The labels describe the seeded backlog. A story the PO approved earlier (G1, a demo) is in Plane too,
     # written from one of these very drafts: matching it is right, but the labels, older than it, call it
     # wrong. The measure leaves our own items out (run 1 of v2 scored theme-1 → story-1 as a miss).

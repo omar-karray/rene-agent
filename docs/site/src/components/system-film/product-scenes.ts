@@ -21,7 +21,7 @@
 // The scenario, on the real clock (no subtitles to hold, so the scene is authored directly in seconds; no
 // ./timing.ts clock): René and its stack (0–1.5), collect (1.5: the first message rides in), understand (6.3),
 // prioritize (11.5), write and the PO's approval (16.7), ask René (24.7), the whole system held (30–35). Keep it
-// TRUE to the code: the console's node names are the add_node names of api/app/graphs/ (ingest, analyze, prioritize,
+// TRUE to the code: the console's node names are the add_node names of the graph modules in api/app/ (ingest, analyze, prioritize,
 // stories, assistant; main path), the web app's words those of web/lib/i18n/.
 //
 // Colour (SystemFilm.astro, .sf-product): René and what it writes in René's violet (`ext`); code and its numbers

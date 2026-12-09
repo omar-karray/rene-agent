@@ -5,7 +5,7 @@ ADR-054).
 |-----------------------|----------------------------------------------------------------------------|
 | `search_feedback`     | the feedback search by meaning (`readers/feedback.py`, pgvector cosine)     |
 | `count_feedback`      | Flux's counts (`readers/counts.py`)                                         |
-| `get_themes`          | `catalog_routes.build_themes` (`readers/catalog.py`)                        |
+| `get_themes`          | `screens.catalog.build_themes` (`readers/catalog.py`)                        |
 | `get_ranking`         | the plan, `prioritization.ranking.plan_view` (`readers/catalog.py`)        |
 | `get_object`          | one fetcher per type (`readers/objects.py`): a request with its rank and    |
 |                       | RICE factors, a theme, a feedback, a story, a backlog item, a wiki or docs  |
@@ -15,7 +15,7 @@ ADR-054).
 | `search_docs`         | the knowledge index, René's docs site (`readers/knowledge.py`)              |
 | `get_product_modules` | the canon's modules (`readers/canon.py`)                                    |
 | `list_accounts`       | René's accounts with the canon's health, counted as Flux (`readers/canon.py`) |
-| `get_bug_triage`      | `triage_routes.build_triage` (`readers/catalog.py`)                         |
+| `get_bug_triage`      | `screens.triage.build_triage` (`readers/catalog.py`)                         |
 | `get_method`          | the rules and numbers the code applies (`readers/method.py`)               |
 | `get_activity`        | the activity feed (`readers/activity.py`, ADR-064)                          |
 | `draft_story`         | the stories graph, or its waiting draft (`writes/story.py`): a draft        |

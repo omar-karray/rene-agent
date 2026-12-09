@@ -15,7 +15,8 @@ MoSCoW ceiling and, for the requests in the horizon, a short rationale citing ne
 
 `ranking.py` rebuilds the plan the PO reads from the stored judgments and overrides, with no model call, and
 previews a what-if without saving it (V3). `context.py` holds the dependencies a run receives
-(`PrioritizationContext`), `views.py` the read endpoints' response shapes (the contract of the UI pass).
+(`PrioritizationContext`), `views.py` the read endpoints' response shapes (the contract of the UI pass),
+`routes.py` its endpoints, `strategy.py` `GET /strategy`, the lenses as the canon defines them.
 
 The v1 graph (`graphs/prioritize*.py`) and its routes were deleted at the W3 cutover: v2 is the only
 prioritization, started from the console, from Priorisation, and after each analysis that changes requests.

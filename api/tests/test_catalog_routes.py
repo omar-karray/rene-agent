@@ -8,7 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.analysis.views import NeedView
-from app.catalog_routes import (
+from app.domain.requests import matched_ref
+from app.main import app
+from app.screens.catalog import (
     MemberRow,
     RequestRow,
     ThemeRow,
@@ -17,9 +19,7 @@ from app.catalog_routes import (
     get_now,
     get_scoring_rules,
 )
-from app.domain.requests import matched_ref
-from app.main import app
-from app.provenance import RunRow
+from app.screens.provenance import RunRow
 from tests.test_scoring import RULES
 
 GANTT = ThemeRow(

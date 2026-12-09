@@ -86,7 +86,7 @@ flowchart LR
 <figcaption>Four ways a feedback item leads to a backlog item; the page always says which one.</figcaption>
 </figure>
 
-The join is code, with no model call (`app/backlog_links.py`, tested on fakes). The request and story links live in
+The join is code, with no model call (`app/backlog/links.py`, tested on fakes). The request and story links live in
 our database and hold even when Plane is down; the comment and Intake links need a read of Plane, because a comment
 keeps its own id, not the item it sits under. A backlog item's feedback count is the number of **distinct** feedback
 items behind it, whatever the link.

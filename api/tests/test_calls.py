@@ -12,7 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
 
 from app.core.llm import LLMRouter
-from app.graphs.calls import CallLog, CallRecord, sha, split_messages
+from app.runtime.calls import CallLog, CallRecord, sha, split_messages
 
 ENV = {
     "LMSTUDIO_URL": "http://mac-mini.test:1234/v1",

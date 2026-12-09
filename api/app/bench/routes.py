@@ -115,7 +115,7 @@ from app.core.llm import LLMRouter
 from app.core.settings import Settings, get_settings
 from app.db.models import BenchMode, BenchSlot
 from app.db.session import get_sessionmaker
-from app.llm_routes import get_lab_router
+from app.platform.llm import get_lab_router
 from app.questiongen.graph import state_read
 from app.questiongen.routes import FactsReader, get_facts_reader, get_sets_dir
 from app.questiongen.store import (

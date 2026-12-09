@@ -31,7 +31,7 @@ from app.db.models import Run, Story, StoryStatus
 from app.domain.activity import NewEvent
 from app.domain.keys import format_key
 from app.domain.vocabulary import ActivityActor, ActivityType
-from app.provenance import RunRow, load_runs
+from app.screens.provenance import RunRow, load_runs
 from app.stories.estimation.scale import Estimate
 from app.stories.model import StoryBasis, UserStory
 from app.stories.review.invest import InvestVerdict

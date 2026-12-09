@@ -14,8 +14,8 @@ from app.changes.ops.delete import DeleteArgs
 from app.changes.ops.merge import MergeArgs
 from app.changes.ops.move import MoveArgs
 from app.changes.ops.place import PlaceArgs
+from app.changes.routes import get_changes
 from app.changes.service import Changes, Decision, UndoRefused
-from app.changes_routes import get_changes
 from app.domain.changes import OperationRefused, Target, TargetNotFound
 from app.main import app
 from tests.analysis_fakes import MemoryRequestStore, MemoryThemeStore, StoredRequest, StoredTheme
@@ -232,7 +232,7 @@ def test_the_fate_of_a_removed_request_follows_its_merges() -> None:
     assert run(changes.fate(Target("request", 99))) is None and run(changes.fate(TH12)) is None
 
 
-# ── Through the API (`changes_routes.py`) ───────────────────────────────────────────────────────────
+# ── Through the API (`changes/routes.py`) ───────────────────────────────────────────────────────────
 
 
 @pytest.fixture

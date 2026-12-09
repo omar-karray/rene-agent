@@ -32,7 +32,7 @@ from app.prioritization.rules.scoring import (
     TShirt,
 )
 from app.prioritization.rules.triage import Severity
-from app.provenance import GeneratedBy
+from app.screens.provenance import GeneratedBy
 
 NotRankedReason = Literal["no_scorable_evidence", "not_judged", "judging_failed"]
 SprintChange = SprintPin | Literal["none"]  # a what-if's pin: in, out, or `none` to take it away

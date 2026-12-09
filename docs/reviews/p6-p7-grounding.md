@@ -16,10 +16,10 @@ take explicit lists. Neither phase needs a skill framework.
 
 | # | What | Proof |
 |---|---|---|
-| B1 | Proposal → `interrupt()` → apply, alone in its node; resumed by `POST /proposals/{id}/decision` | `api/app/graphs/changes.py:66-69` (interrupt only), `:122-139` (resume, per-proposal lock); `api/app/changes_routes.py:97` |
+| B1 | Proposal → `interrupt()` → apply, alone in its node; resumed by `POST /proposals/{id}/decision` | `api/app/changes/graph.py:66-69` (interrupt only), `:122-139` (resume, per-proposal lock); `api/app/changes/routes.py:97` |
 | B2 | Apply in one transaction: `FOR UPDATE`, `stale` when the target changed, a decided proposal returns its outcome | `api/app/changes/service.py:255-295` |
 | B3 | Change log with actor, via, thread, before / after / **inverse**; undo by code, once, newest first; an activity event in the same transaction | `service.py:202-206`, `:330-361`; `api/app/db/models.py:667-692` (`proposal_id` unique, `undoes_id` unique) |
-| B4 | Rename from the screen (`rename_now`, actor `po`, via `screen`) and history with « Annuler » | `service.py:308-328`; `changes_routes.py:77-122`; `web/app/(produit)/_components/changes.tsx` |
+| B4 | Rename from the screen (`rename_now`, actor `po`, via `screen`) and history with « Annuler » | `service.py:308-328`; `changes/routes.py:77-122`; `web/app/(produit)/_components/changes.tsx` |
 | B5 | One shown title, `coalesce(po_title, title)`, and an AST guard: no run writes `po_title` / `po_label` | `api/app/changes/shown.py:16-21`; `api/tests/test_changes_guard.py:1-12`; `models.py:424`, `:464` |
 | B6 | The vocabulary already lists every operation: `rename, merge, move, delete, place, reanalyse, reprioritize` (the last one came with TV.1's migration 0022) | `api/app/domain/vocabulary.py:23`; `migrations/versions/20261208_0022_tv1_contract.py` |
 | B7 | René's single write tool `propose_rename`, behind `ASSISTANT_WRITES` (off), with three guards (intent, target, title); the chat card offers Appliquer / Modifier / Ignorer; a typed « oui » / « non » is read by code | `api/app/assistant/tools/writes/rename.py:104-122`; `tools/sets/toolset.py:83-95`; `core/settings.py:67-69`; `domain/changes.py:231`; `web/app/(produit)/_components/chat/proposal-card.tsx:28` |
@@ -27,7 +27,7 @@ take explicit lists. Neither phase needs a skill framework.
 | B9 | §5.8 at the level of the pure functions. Reading and grounding take ids. The requests and themes functions take explicit lists | `analysis/reading/select.py:48-60` (`Selection.ids`, `again`); `graphs/read_feedback.py:87-98`; `graphs/ground_needs.py:79-83`; `requests/group.py:67` (`attach`), `:91` (`new_groups`); `themes/group.py:68`, `:93` |
 | B10 | René is ready for redirects. The `merged_into` port exists and `get_items` already reads it, but the live adapter returns `{}` | `assistant/tools/ports.py:177-179`; `tools/live.py:266-267`; `tools/readers/items.py:443` |
 | B11 | René's focus has a `skill` slot, reserved and always None | `assistant/memory/focus.py:76` |
-| B12 | Two reset scopes, `grouping` and `reading`. The change log survives a reset; `po_title` / `po_label` die with their rows | `domain/reset.py:31-48`; `console_reset.py:89-97`, `:203-231`; `web/app/console/runs/reset-dialog.tsx:25-30` |
+| B12 | Two reset scopes, `grouping` and `reading`. The change log survives a reset; `po_title` / `po_label` die with their rows | `domain/reset.py:31-48`; `console/reset.py:89-97`, `:203-231`; `web/app/console/runs/reset-dialog.tsx:25-30` |
 | B13 | Eleven « Write invariants » scenarios, validated offline. They have no runner | `evals/assistant/writes.yaml:3-7`; `api/tests/test_eval_writes.py` |
 | B14 | The golden bench can hold write questions: `tools` expectations, and `writes: true` as an opt-in | `evals/assistant/golden/README.md:8-27` |
 | B15 | P4's activity feed is live; a change records `change.applied` / `change.undone` | `service.py:190-199`; `api/app/activity/` |
@@ -124,8 +124,8 @@ migration 0022 only. Its packages `app/prioritization/` and `app/stories/` do no
 ## 4. Order and parallelism with TV.1
 
 - **Can start now without touching TV.1's or René's files: P6a** (G1–G6).
-  - Files: `app/changes/`, `domain/changes.py`, `domain/reset.py`, `console_reset.py`, the reading, requests and
-    grounding stores, `changes_routes.py`, the request and theme pages, and the console reset dialog.
+  - Files: `app/changes/`, `domain/changes.py`, `domain/reset.py`, `console/reset.py`, the reading, requests and
+    grounding stores, `changes/routes.py`, the request and theme pages, and the console reset dialog.
   - Two watch points:
     - TV.1 W0 moves `CallReport` / `defuse`, which the analysis graphs import (`plan_requests.py:44`). That move is
       mechanical; whoever merges second rebases.

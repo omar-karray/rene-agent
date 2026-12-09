@@ -2,7 +2,7 @@
 (hard rule 1): every count, sum and difference is computed here, never by a model.
 
 At the end of an Analysis and of a Prioritize run, the graph stores a compact **outcome** in the run's stats
-(`stats["outcome"]`, `graphs/outcome.py` gathers the facts): for Analysis, the state the data is in after the
+(`stats["outcome"]`, `runtime/outcome.py` gathers the facts): for Analysis, the state the data is in after the
 run (themes, requests by kind, bug requests by severity, feedback read, and feedback with an open need in no
 theme: analysis v2, `domain/needs.is_open`); for Prioritize, the run's own ranking (the agent's, before any PO
 override: the top ten as titles and RICE). Both add what the run cost: model calls, retries (a first answer
@@ -69,7 +69,7 @@ _OUTCOME: TypeAdapter[AnalysisOutcome | PrioritizeOutcome] = TypeAdapter(Outcome
 
 
 def run_cost(steps: Iterable[Mapping[str, Any]], *, retries: int, failed: int, seconds: float) -> RunCost:
-    """The model calls of every step (`graphs/recorder.py`), with the run's retries and failures."""
+    """The model calls of every step (`runtime/recorder.py`), with the run's retries and failures."""
     calls = sum(int(step.get("llm_calls", 0)) for step in steps)
     return RunCost(model_calls=calls, retries=retries, failed=failed, seconds=round(seconds, 2))
 

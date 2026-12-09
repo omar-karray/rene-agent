@@ -58,7 +58,7 @@ an LLM, so they stay local.
 | `seed/` | Hand-curated gold dataset and seed scripts |
 | `evals/` | LLM evals, local vs Mistral |
 | `infra/` | Container-side files: Postgres init, Plane bootstrap, compose sketch of the services still to come |
-| `scripts/` | Host-side helpers: `gen-env.sh`, `bootstrap.py`, `doctor.py` (status/wait), spikes |
+| `scripts/` | Host-side helpers: `gen-env.sh`, `bootstrap.py`, `doctor.py` (status/wait) |
 | `docs/` | Brief, architecture, plan, decisions (ADRs), journal, demo playbook |
 
 ## Documentation

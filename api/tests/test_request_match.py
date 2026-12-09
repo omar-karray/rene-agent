@@ -1,12 +1,9 @@
-"""Backlog reading and what the request model steps read (T4.4), offline."""
+"""Backlog reading and what the backlog judge reads (T4.4), offline."""
 
 import pytest
 
-from app.connectors.plane import NewWorkItem, PlaneError, Project, WorkItem, html_text
-from app.core.settings import Settings
-from app.domain.requests import Draft, ThemeGroup, Voice
-from app.graphs.request_llm import needs_of, render_known, render_need
-from app.graphs.request_match import (
+from app.analysis.requests.brief import label_key, needs_of, render_known, render_need
+from app.analysis.requests.match import (
     BacklogItem,
     BacklogMatch,
     BacklogUnavailable,
@@ -17,7 +14,9 @@ from app.graphs.request_match import (
     render_tickets,
     valid_verdict,
 )
-from app.graphs.request_write import RequestText, checked_text
+from app.connectors.plane import NewWorkItem, PlaneError, Project, WorkItem, html_text
+from app.core.settings import Settings
+from app.domain.requests import Draft, ThemeGroup, Voice
 from tests.fakes import FakePlane
 from tests.test_requests import known, voice
 
@@ -160,7 +159,7 @@ def test_a_need_counts_the_comments_it_shows_never_a_flagged_one() -> None:
     assert (need.key, need.comment_refs, need.voices) == ("theme-1", (None, "c-2"), 2)
 
 
-# ── What the judge and the writer read about a need ─────────────────────────────────────────────────
+# ── What the judge reads about a need ─────────────────────────────────────────────────────────
 
 
 def test_needs_are_listed_once_each_most_frequent_first() -> None:
@@ -199,20 +198,14 @@ def test_a_saved_request_is_judged_on_its_own_title_and_description() -> None:
     )
 
 
-# ── What the writer may answer ──────────────────────────────────────────────────────────────────────
-
-
-def test_a_written_request_takes_its_title_and_never_a_figure_of_its_own() -> None:
-    taken = {"integration jira"}  # titles are compared as `label_key` (case and accents ignored)
-    check = checked_text(
-        "<besoin>\nBesoins exprimés :\n- Rétablir les notifications (4.12)\n</besoin>", taken
-    )
-    text = check(
-        RequestText(title=" « Rétablir les notifications ». ", description=" Depuis la 4.12, rien. ")
-    )
-    assert (text.title, text.description) == ("Rétablir les notifications", "Depuis la 4.12, rien.")
-    assert "retablir les notifications" in taken
-    with pytest.raises(ValueError, match="déjà celui d'une autre demande"):
-        check(RequestText(title="Intégration Jira", description="Une intégration demandée."))
-    with pytest.raises(ValueError, match="chiffres absents du besoin : 30"):
-        check(RequestText(title="Notifications web", description="Trente clients, soit 30 comptes."))
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("Export PDF du Gantt", "export pdf du gantt."),
+        ("Notifications Android", "  NOTIFICATIONS   android "),
+        ("Données hébergées en UE", "donnees hebergees en ue"),
+        ("« Doublons Slack »", "doublons slack"),
+    ],
+)
+def test_needs_compare_without_case_accents_punctuation_or_spacing(a: str, b: str) -> None:
+    assert label_key(a) == label_key(b)

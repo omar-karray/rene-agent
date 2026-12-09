@@ -39,9 +39,9 @@ from app.analysis.reading.select import (
     with_parent_titles,
 )
 from app.analysis.reading.store import SavedReading, need_key
+from app.analysis.requests.match import BacklogUnavailable
 from app.core.embeddings import EmbeddingError
 from app.core.model_io import defuse
-from app.graphs.request_match import BacklogUnavailable
 
 
 def add_counts(left: dict[str, int], right: dict[str, int]) -> dict[str, int]:

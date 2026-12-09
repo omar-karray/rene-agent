@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 
-from app.evidence_routes import EvidenceRow, evidence_item, evidence_query, get_evidence_reader
 from app.main import app
+from app.screens.evidence import EvidenceRow, evidence_item, evidence_query, get_evidence_reader
 
 NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
 ACME = {"id": "ACC-01", "name": "Acme BTP", "segment": "enterprise"}

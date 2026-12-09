@@ -11,10 +11,11 @@ from typing import Any
 import pytest
 from langgraph.graph import StateGraph
 
-from app import console_knowledge
-from app.graphs import analyze, ingest
+from app.analysis.graphs import ground_needs, group_themes, plan_requests, read_feedback
+from app.console import knowledge as console_knowledge
+from app.console.prompt_usage import USAGES
+from app.ingest import graph as ingest
 from app.prioritization.graphs import prioritize
-from app.prompt_usage import USAGES
 
 # Names the steps carried before TC.11, or would carry if named by a bare verb: each says what, never on what.
 LONE_VERBS = {
@@ -31,8 +32,12 @@ LONE_VERBS = {
     "dedupe",
 }
 
+# The analysis by its four stages (v2), in the place of v1's one graph (deleted in TC.39).
 PIPELINE: dict[str, StateGraph[Any, Any, Any, Any]] = {
-    "analyze": analyze.build_graph(),
+    "read_feedback": read_feedback.build_graph(),
+    "ground_needs": ground_needs.build_graph(),
+    "plan_requests": plan_requests.build_graph(),
+    "group_themes": group_themes.build_graph(),
     "prioritize": prioritize.build_graph(),
     "ingest": ingest.build_graph(),
 }

@@ -30,9 +30,8 @@ from app.bench.resolve import resolved_question
 from app.bench.sources import SourceQuestion, pick, read_source, sources
 from app.core.llm import LLMRouter
 from app.core.redaction import Names, Pseudonymizer, StaticNames
-from app.graph_runs import GraphRunner
-from app.llm_routes import get_llm_router
 from app.main import app
+from app.platform.llm import get_llm_router
 from app.questiongen.graph import GRAPH, QuestionGenContext, generate_set
 from app.questiongen.routes import (
     SetJob,
@@ -79,6 +78,7 @@ from app.questiongen.writer import (
     title_check,
     title_messages,
 )
+from app.runtime.graph_runs import GraphRunner
 from app.seedgen.plan import deal
 from tests.oracle_facts import ENV, NOW, REPO
 from tests.oracle_facts import EVALS as HERE

@@ -16,7 +16,7 @@ import pytest
 from app.connectors.plane import NewWorkItem, Project
 from app.connectors.relay import parse_relayed
 from app.core.storage import LocalBackend, Storage
-from app.graphs.ingest_normalize import AccountDirectory, InappDrop, from_drop
+from app.ingest.normalize import AccountDirectory, InappDrop, from_drop
 from app.seed import load as seed_load
 from app.seedgen.batch import Batch, GenItem
 from app.seedgen.loader import (

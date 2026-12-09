@@ -3,11 +3,11 @@ readers the screens list with. Every row is an item (`readers/items.py`).
 
 Per type: where the rows come from, the sorts (the first is the default), the filters.
 
-- `feedback`: Flux's page and count (`feed_routes`), newest first; `recent`; status (a need's verdict), kind,
+- `feedback`: Flux's page and count (`screens.feed`), newest first; `recent`; status (a need's verdict), kind,
   theme, account, segment, channel, days.
 - `need`: a request's needs (`need_reader`), by feedback then position; request (required), status (verdict),
   kind.
-- `request`: the Demandes page (`catalog_routes`); `rank` reads the plan (`AssistantData.plan`, TV.1: plan
+- `request`: the Demandes page (`screens.catalog`); `rank` reads the plan (`AssistantData.plan`, TV.1: plan
   order, with the RICE rank, the cut line and the horizon; with its lens), `severity` the bug triage, `size`
   the evidence; status, kind, theme.
 - `theme`: the Analyse page (`build_themes`); `size`, `trend`; no filter.
@@ -70,9 +70,9 @@ from app.assistant.tools.readers.objects import (
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.rows import day, keyed
 from app.assistant.tools.text import customer_text, model_text
-from app.catalog_routes import RequestKind, RequestRow, RequestStatus, ThemeView
 from app.domain.vocabulary import Channel, FeedbackKind, NeedKind, Resolution, Segment
-from app.feed_routes import MAX_DAYS, Cursor, FeedRow
+from app.screens.catalog import RequestKind, RequestRow, RequestStatus, ThemeView
+from app.screens.feed import MAX_DAYS, Cursor, FeedRow
 from app.stories.store import Status
 
 ItemStatus = Literal[

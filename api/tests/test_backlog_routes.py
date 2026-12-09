@@ -6,10 +6,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.backlog_links import BacklogIndex, LinkedRequest, LinkRows, PlaneSourced, assemble_rows
-from app.backlog_links import get_link_reader as links_dependency
-from app.backlog_routes import get_snapshot_cache, story_id
-from app.backlog_snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable, SnapshotCache
+from app.backlog.links import BacklogIndex, LinkedRequest, LinkRows, PlaneSourced, assemble_rows
+from app.backlog.links import get_link_reader as links_dependency
+from app.backlog.routes import get_snapshot_cache, story_id
+from app.backlog.snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable, SnapshotCache
 from app.core.links import work_item_url
 from app.core.settings import Settings
 from app.main import app

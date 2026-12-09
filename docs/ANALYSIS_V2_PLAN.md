@@ -132,7 +132,7 @@ own run row; `run_analysis` chains them: **read → plan requests → group them
   SMS and Asana.
 - **`match_to_backlog`**: shortlist by code = request centroid vs Plane work items embedded on **title +
   description** (cached by content hash), top 3 above the floor; the model says which one, if any, is the same
-  need (prompt `match_to_backlog`, unchanged contract, `request_match.py` logic reused). Then the same fold as
+  need (prompt `match_to_backlog`, unchanged contract, `analysis/requests/match.py` logic reused). Then the same fold as
   today: two new requests matched to one work item merge into one (code).
 - **`save_requests`**: requests (centroid, kind), `feedback_need.request_id`, evidence rows per (request,
   feedback) with the need's quote, backlog checks; one transaction.
@@ -198,7 +198,7 @@ api/app/analysis/
     attach.py         # need → existing request (pure)
     group.py          # needs → groups (pure)
     write.py          # RequestPlan call + partition check (pure check, model call apart)
-    backlog.py        # shortlist (pure) + decide (model), reuses request_match
+    backlog.py        # shortlist (pure) + decide (model), reuses analysis.requests.match
     store.py          # save_requests
   themes/
     group.py          # attach + group requests (pure)
@@ -213,7 +213,7 @@ api/app/analysis/
 Prompts stay files in `api/app/prompts/` (rule 6): `read_feedback` (new major version), `write_requests` (new),
 `name_themes` (new), `match_to_backlog` (unchanged). `make analyze` runs the pipeline; `make reanalyze` resets
 derived data first. The old `app/graphs/analyze*.py`, `request_store/write/llm.py` are removed at cutover (same
-merge), `request_match.py` keeps its matching logic. Console graph layouts (`graph-layouts.json`) get the three
+merge), `analysis/requests/match.py` keeps its matching logic. Console graph layouts (`graph-layouts.json`) get the three
 graphs, and their drift test follows.
 
 ## 8. Console: an Analysis page
@@ -285,7 +285,7 @@ mélange plusieurs demandes, écris celle qui revient le plus ».
 - `feedback_need.request_id` `ON DELETE SET NULL`; `domain/reset.py` scopes gain needs (grouping nulls
   `request_id`, reading deletes rows); `scripts/demo_state.py` `COPILOT_TABLES` lists `feedback_need` (rule 13).
 - Drop by their real names: unique index `ix_evidence_feedback_id` (0008), `uq_request_theme_id_kind` (0011).
-- `feed_routes.requests_of` and `feedback_routes` assume one request per feedback: return lists.
+- `screens.feed.requests_of` and `screens.feedback` assume one request per feedback: return lists.
 - Needs without a vector are re-embedded by `embed_needs` selecting `embedding IS NULL`.
 - No `origin` columns until phase 2; `ux` folds into `feature` at need level (two need kinds: `feature`, `bug`).
 - Schema: `nature` is valid only when `needs` is empty (code check); churn stays a boolean beside the needs.
@@ -308,14 +308,14 @@ mélange plusieurs demandes, écris celle qui revient le plus ».
 
 **Backlog**
 - No fold: several requests may point at one work item (BL-27 must not swallow four requests).
-- Matching unchanged: titles (measured better than descriptions, `request_match.py`), `SHORTLIST_SIZE = 5`, the
+- Matching unchanged: titles (measured better than descriptions, `analysis/requests/match.py`), `SHORTLIST_SIZE = 5`, the
   parent hint; the 0.60 floor re-measured because the query vector changes. `evals/match.py` ported.
 
 **Themes**
 - Minimum support: ≥ 2 requests or ≥ `MIN_SIZE` feedback, else `theme_id` NULL.
-- `Theme.centroid` stays in feedback space for its readers (`catalog_routes`, `stories_draft` order members by
+- `Theme.centroid` stays in feedback space for its readers (`screens.catalog`, `stories_draft` order members by
   `Feedback.embedding`): computed from the member feedback vectors, not the needs'.
-- `assistant_canon`, `outcome` (`unthemed` = feedback with needs but no theme), `console_graphs`, `e2e/checks.py`
+- `assistant_canon`, `outcome` (`unthemed` = feedback with needs but no theme), `console.graphs`, `e2e/checks.py`
   (request level, not `(theme, kind)`) updated by lane D.
 
 **Runs**
@@ -335,8 +335,8 @@ mélange plusieurs demandes, écris celle qui revient le plus ».
 
 **Order (replaces §10)**
 1. Lead: migration 0014 with the fixes above, the reading schema, the stubs (store protocols and fakes, the
-   dataclasses between stages, the `request_match.Need` adapter, reset scopes, the parent graph, read-endpoint
-   response models). Owner of the shared files: `models.py`, `vocabulary.py`, `clustering.py`, `console_reset.py`,
+   dataclasses between stages, the `analysis.requests.match.Need` adapter, reset scopes, the parent graph, read-endpoint
+   response models). Owner of the shared files: `models.py`, `vocabulary.py`, `clustering.py`, `console/reset.py`,
    `main.py`, `Makefile`, graph layouts and their test.
 2. Lane R alone: reading prompt and schema; `evals/run.py` ported; the lead tests it live on a stratified 40 +
    the cases, freezes the prompt, then starts the full read (the long pole: ~30–60 min).

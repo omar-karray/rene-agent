@@ -51,7 +51,7 @@ from app.analysis.reading.select import Selection
 from app.analysis.requests.place import place
 from app.changes.service import Changes, Decision, ProposalView
 from app.domain.changes import OperationRefused, TargetNotFound
-from app.provenance import GeneratedBy
+from app.screens.provenance import GeneratedBy
 
 GRAPH_NAME = "guided_analysis"  # the `run` rows of its steps, and the console's name for it
 QUIET_LIMIT = 3  # feedback with nothing to propose passed over in one step before the session pauses

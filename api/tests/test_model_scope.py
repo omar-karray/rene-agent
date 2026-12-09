@@ -17,10 +17,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.bench.routes import get_bench_turns
-from app.console_models import get_assignment_store, get_evals_dir
+from app.console.models import get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig
-from app.llm_routes import get_lab_router, get_llm_router
 from app.main import app
+from app.platform.llm import get_lab_router, get_llm_router
 from tests.test_assistant_graph import Chat
 from tests.test_assistant_routes import connect
 from tests.test_model_per_graph import KEYED_ENV, MemoryAssignments, NoMasking

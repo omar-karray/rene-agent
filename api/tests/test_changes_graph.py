@@ -10,10 +10,10 @@ import pytest
 from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import InMemorySaver
 
+from app.changes.graph import GRAPH, ChangesContext, NotWaiting, open_review, resume_review, thread_of
+from app.changes.routes import get_changes, get_changes_context
 from app.changes.service import Changes, Decision
-from app.changes_routes import get_changes, get_changes_context
 from app.domain.changes import Naming, Target
-from app.graphs.changes import GRAPH, ChangesContext, NotWaiting, open_review, resume_review, thread_of
 from app.main import app
 from tests.changes_fakes import MemoryChangeStore
 

@@ -8,10 +8,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
-from app.console_prompts import CallMatch, CallRef, PromptCalls, SqlPromptLogReader, get_prompt_log_reader
+from app.console.prompt_usage import USAGES
+from app.console.prompts import CallMatch, CallRef, PromptCalls, SqlPromptLogReader, get_prompt_log_reader
 from app.db.models import LlmCall, Run
 from app.main import app
-from app.prompt_usage import USAGES
 
 AT = datetime(2026, 12, 4, 9, 30, tzinfo=UTC)
 

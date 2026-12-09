@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 
 from app.core.embeddings import EmbeddingUnavailable, FakeEmbedder, Vector
-from app.graphs.analyze_embed import Reading, feedback_vectors
-from app.reembed import Section, run_reembed, theme_centroids
+from app.retrieval.reembed import Section, run_reembed, theme_centroids
+from app.retrieval.vectors import Reading, feedback_vectors, need_text_of
 from tests.fakes import DownEmbedder
 from tests.test_console_seed import FakeRunLog
 
@@ -116,3 +116,21 @@ def test_a_theme_s_centroid_comes_from_its_members_new_vectors() -> None:
     vectors = {"1": [1.0, 0.0], "2": [0.0, 1.0]}
     centroids = theme_centroids({10: ["1", "2"], 11: ["9"]}, vectors)
     assert centroids == {10: pytest.approx([2**-0.5, 2**-0.5])}  # a theme with no member embedded is left
+
+
+# ── A feedback's vector (moved with `retrieval/vectors.py` from the v1 analysis's tests, TC.39) ────────
+
+
+def test_the_need_is_the_requested_capabilities_else_the_quote() -> None:
+    assert need_text_of(["Export PDF", "Impression A3"], "Le Gantt en PDF") == "Export PDF; Impression A3"
+    assert need_text_of([], "Le Gantt en PDF") == "Le Gantt en PDF"
+
+
+def test_a_feedback_vector_is_the_mean_direction_of_its_text_and_its_need() -> None:
+    embedder = FakeEmbedder(dimension=64)
+    gantt = "Export PDF du Gantt complet pour le comité de pilotage"
+    [vector] = feedback_vectors(embedder, [Reading("1", gantt, "Export PDF du Gantt complet")])
+    text, need = embedder.embed([gantt, "Export PDF du Gantt complet"])
+    expected = [a + b for a, b in zip(text, need, strict=True)]
+    norm = sum(x * x for x in expected) ** 0.5
+    assert vector == pytest.approx([x / norm for x in expected])

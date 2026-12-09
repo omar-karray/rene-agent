@@ -55,11 +55,11 @@ a long job. Reloading the page finds the run in progress and follows it again.
 - **The result** when the run ends: what each channel added (ingest), what each target received (seed), what was
   cleared (reset), the sections added, updated and removed (knowledge index).
 
-**Underneath.** The run publishes a trace of events (`api/app/graphs/trace.py`): a step started, a step ended with
+**Underneath.** The run publishes a trace of events (`api/app/runtime/trace.py`): a step started, a step ended with
 its duration and counts, a model call with its number, model, seconds and token usage. **Names and numbers only**:
 no customer text, no prompt and no answer ever go through the trace; those stay in the call log, read on demand. The
 trace is kept in the API's memory and served at `GET /runs/{id}/trace`; a tab opened late receives every event from
-the first, so it draws the same picture. A run started from the command line (`make analyze`) runs in another process
+the first, so it draws the same picture. A run started from the command line (`make analysis`) runs in another process
 and has no live view: it appears in the history when it ends.
 
 ## The run history
@@ -76,7 +76,7 @@ the answer as the model wrote it (in violet) or the error. Each call also names 
 to the [Prompts](/console/prompts/) page.
 
 « As the provider received it » is literal: the log is written by a callback on the chat model itself
-(`api/app/graphs/calls.py`), after the LLM client has applied redaction for a cloud provider. It shows what left the
+(`api/app/runtime/calls.py`), after the LLM client has applied redaction for a cloud provider. It shows what left the
 machine, not what the code meant to send. It is the one view that holds customer text; it is read from our own
 database and never sent anywhere.
 

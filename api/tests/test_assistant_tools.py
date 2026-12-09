@@ -37,18 +37,18 @@ from app.assistant.tools.rows import amount, shown_of
 from app.assistant.tools.sets.v1 import V1_TOOLS
 from app.assistant.tools.tool import render_result
 from app.assistant.tools.writes.story import DraftStoryArgs, asks_for_story
-from app.backlog_links import BacklogIndex
-from app.catalog_routes import ThemeView
+from app.backlog.links import BacklogIndex
 from app.domain.vocabulary import Segment
-from app.feed_routes import FeedFilters
-from app.feedback_routes import FeedbackRow, RequestLink, ThemeLink
 from app.prioritization.views import PlanView, PreviewRequest, PreviewView
-from app.request_routes import RequestDetail, feature_priority
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import SearchHit, SqlFeedbackSearch
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSection, SectionLink
+from app.screens.catalog import ThemeView
+from app.screens.feed import FeedFilters
+from app.screens.feedback import FeedbackRow, RequestLink, ThemeLink
+from app.screens.requests import RequestDetail, feature_priority
+from app.screens.triage import TriageView
 from app.stories.store import Status, StoryRow
-from app.triage_routes import TriageView
 from tests.assistant_plans import PLAN, plan_for, preview_for
 from tests.fakes import DownEmbedder
 from tests.test_stories_graph import World, passing

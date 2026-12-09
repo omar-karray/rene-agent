@@ -3,7 +3,7 @@
 
 The console has no test runner of its own, so the guard sits here, where the graphs are: the JSON the console
 imports is read as is (one source, no generated copy) and compared with each compiled graph as LangGraph
-describes it, its stages open (`graphs/drawing.py`: the `analyze` run's reading stage is drawn as its own
+describes it, its stages open (`runtime/drawing.py`: the `analyze` run's reading stage is drawn as its own
 steps, the names the live trace gives): the same steps, the same edges with the same conditional flag
 (LangGraph's `__start__` edges are not drawn), and the model steps marked as such (the nodes that send a
 prompt, `prompt_usage.USAGES`). The knowledge index is not a LangGraph graph: its steps are
@@ -17,12 +17,12 @@ from typing import Any
 import pytest
 from langgraph.graph.state import CompiledStateGraph
 
-from app import console_knowledge
 from app.analysis.graphs import pipeline
-from app.graphs import ingest
-from app.graphs.drawing import drawn
+from app.console import knowledge as console_knowledge
+from app.console.prompt_usage import USAGES
+from app.ingest import graph as ingest
 from app.prioritization.graphs import prioritize
-from app.prompt_usage import USAGES
+from app.runtime.drawing import drawn
 
 LAYOUTS_FILE = Path(__file__).resolve().parents[2] / "web/app/console/runs/graph-layouts.json"
 LAYOUTS: dict[str, Any] = json.loads(LAYOUTS_FILE.read_text())

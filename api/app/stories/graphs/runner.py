@@ -12,7 +12,7 @@ A push that fails at Plane (D6) is not an error of the invocation: the story is 
 from `push_to_plane`, the node it stopped at: only a thread past `approve` is pending there, so the PO's
 decision stays the only way to Plane (hard rule 4). One decision or retry at a time per story, per process.
 
-`generated_by` (the « IA » chip, `app/provenance.py`) names the run that drafted the current text
+`generated_by` (the « IA » chip, `app/screens/provenance.py`) names the run that drafted the current text
 (`story.drafted_run_id`) and the prompts behind what the PO reads.
 
 `run_batch` (S3) runs the `draft_stories` graph (`batch.py`): one run of its own (graph `draft_stories`,
@@ -36,10 +36,10 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
 from app.connectors.plane import PlaneError
-from app.graphs.calls import CallLog
-from app.graphs.recorder import StepRecorder
-from app.graphs.trace import TraceHandler, TraceHub
-from app.provenance import GeneratedBy, generated_by
+from app.runtime.calls import CallLog
+from app.runtime.recorder import StepRecorder
+from app.runtime.trace import TraceHandler, TraceHub
+from app.screens.provenance import GeneratedBy, generated_by
 from app.stories.basis.model import StoryInput
 from app.stories.batch.report import build_report, lines, report_of_run, run_stats
 from app.stories.context import StoriesContext
@@ -362,7 +362,7 @@ async def plane_preview(
 # ── A batch (`draft_stories`) ───────────────────────────────────────────────────────────────────────
 
 BATCH_GRAPH = "draft_stories"
-# The runs that use the model (`console_models.MODEL_GRAPHS`, and another batch): one local job at a time.
+# The runs that use the model (`console.models.MODEL_GRAPHS`, and another batch): one local job at a time.
 MODEL_RUNS = ("analyze", "prioritize", GRAPH_NAME, BATCH_GRAPH, "assistant")
 
 _live: dict[int, BatchReport] = {}  # the batches running in this process: their report so far

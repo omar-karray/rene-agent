@@ -34,8 +34,8 @@ Clicking a file opens it in a side panel:
 
 **Read-only, on purpose.** A prompt changes in git, then the evaluation runs again and the delta is noted in the
 file's history. Editing a prompt from a web page would change René's behaviour without a trace. The page reads the
-files and one declaration of where each is used (`api/app/prompt_usage.py`); calls are counted by Postgres from the
-call log (`api/app/console_prompts.py`). The counts cover every version of a file, since the call log keeps the text
+files and one declaration of where each is used (`api/app/console/prompt_usage.py`); calls are counted by Postgres from the
+call log (`api/app/console/prompts.py`). The counts cover every version of a file, since the call log keeps the text
 sent, not the version number.
 
 ## Playground
@@ -51,4 +51,4 @@ wording by hand before it goes into a prompt file.
 
 One request at a time, bounded (40 turns, 8,000 characters a turn), so a test never monopolises the self-hosted model
 server. The active model is switched on the Architecture page (see [System](/console/system/)). Code:
-`POST /llm/playground` in `api/app/llm_routes.py`.
+`POST /llm/playground` in `api/app/platform/llm.py`.

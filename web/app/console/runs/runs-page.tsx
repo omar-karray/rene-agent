@@ -11,7 +11,7 @@ import { LivePanel } from "./runner";
 import { RunsTab, type LinkedRun } from "./runs-tab";
 
 export const RECENT_RUNS = 30;
-export const MAX_RUNS = 200; // the API's bound (console_graphs.MAX_RUNS)
+export const MAX_RUNS = 200; // the API's bound (console.graphs.MAX_RUNS)
 
 /** The old Data tab (TC.9) lives on Pipeline → Analysis since TC.23: `?tab=data` links land there. */
 const DATA_HREF = `${STAGE_BY_ID.analysis.href}?tab=data`;

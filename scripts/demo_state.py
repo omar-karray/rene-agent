@@ -267,7 +267,7 @@ def vector_problem(vectors: dict[str, Any]) -> str | None:
     if unembedded := vectors["unembedded"]:
         return (
             f"{unembedded} feedback or needs read without a vector (the model server was off): "
-            "`make embeddings-reembed` (or `make analyze`) embeds them, then bake again"
+            "`make embeddings-reembed` (or `make analysis`) embeds them, then bake again"
         )
     if len(runtimes := vectors["runtimes"]) > 1:
         return (

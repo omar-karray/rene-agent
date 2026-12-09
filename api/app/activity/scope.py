@@ -17,7 +17,7 @@ never guessed.
 run's id its *current run*. asyncio copies the context into every task a request starts, so a run launched in
 the background (`graph_runs.GraphRunner`), a chat turn, a story resumed from its card and the graph nodes
 inside them all record the person who launched them, and the run they belong to, without every store and
-graph passing a name and an id down. Outside a request (`make analyze`, the start-up sweep) the person is
+graph passing a name and an id down. Outside a request (`make analysis`, the start-up sweep) the person is
 `local`; outside a run there is no current run.
 
 - `current_user`: the dependency (the header, cleaned; also sets the acting user).

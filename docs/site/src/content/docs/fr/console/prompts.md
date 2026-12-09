@@ -36,8 +36,8 @@ Un clic sur un fichier l'ouvre dans un panneau latéral :
 
 **En lecture seule, exprès.** Un prompt change dans git, puis l'évaluation tourne de nouveau et l'écart est noté
 dans l'historique du fichier. Modifier un prompt depuis une page web changerait le comportement de René sans laisser
-de trace. La page lit les fichiers et une déclaration unique de l'endroit où chacun sert (`api/app/prompt_usage.py`) ;
-les appels sont comptés par Postgres dans le journal des appels (`api/app/console_prompts.py`). Les comptes couvrent
+de trace. La page lit les fichiers et une déclaration unique de l'endroit où chacun sert (`api/app/console/prompt_usage.py`) ;
+les appels sont comptés par Postgres dans le journal des appels (`api/app/console/prompts.py`). Les comptes couvrent
 toutes les versions d'un fichier, puisque le journal garde le texte envoyé, pas le numéro de version.
 
 ## Playground
@@ -54,4 +54,4 @@ qu'on lui confie une étape, ou pour essayer une formulation à la main avant qu
 
 Une requête à la fois, bornée (40 tours, 8 000 caractères par tour), pour qu'un test ne monopolise jamais le serveur
 de modèles auto-hébergé. Le modèle actif se choisit sur la page Architecture (voir [Système](/fr/console/system/)).
-Code : `POST /llm/playground` dans `api/app/llm_routes.py`.
+Code : `POST /llm/playground` dans `api/app/platform/llm.py`.

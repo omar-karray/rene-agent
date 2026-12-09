@@ -19,7 +19,7 @@ planned), its latency and version where they apply, and a few details read by th
 customer text). Components not built yet are listed as « planned », so the page is also a map of what is left. Each
 group folds, and the page remembers it.
 
-Underneath, `GET /system/overview` (`api/app/system.py`) runs one probe per component concurrently, each with its
+Underneath, `GET /system/overview` (`api/app/platform/system.py`) runs one probe per component concurrently, each with its
 own short timeout: one slow service turns its own card « down » and never blocks the page.
 
 ### The model switch
@@ -52,7 +52,7 @@ line read by the API from the pages' hashes, with no model loaded and no vector 
 « Rebuild » starts a run with three steps, `read_sections`, `embed_sections` (only the new and changed sections) and
 `save_sections` (one transaction), followed live like the other runs. If the embedder fails, the run fails and the
 index is left as it was. The index also refreshes itself when the API starts, only if a section changed; there is no
-file watcher. Code: `api/app/console_knowledge.py`, the indexing in `api/app/retrieval/knowledge.py`.
+file watcher. Code: `api/app/console/knowledge.py`, the indexing in `api/app/retrieval/knowledge.py`.
 
 ## Checks
 
@@ -70,4 +70,4 @@ with a pass/fail list:
 Each line says what was checked, how long it took, and whether a failure is blocking. The last report of each check
 since the API started is kept in memory; a check is not a run and has no row in the history. The Model check waits
 while a run uses the model. Commands that drive Docker (`make up`, `demo-bake`, `demo-reset`, deploys) stay in
-`make` only: the API runs in a container and never drives Docker. Code: `api/app/console_checks.py`.
+`make` only: the API runs in a container and never drives Docker. Code: `api/app/console/checks.py`.

@@ -31,7 +31,6 @@ from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.v1 import V1_TOOLS
 from app.assistant.tools.text import defuse
 from app.assistant.tools.tool import render_result
-from app.knowledge_routes import get_knowledge
 from app.main import app
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.knowledge_search import (
@@ -42,6 +41,7 @@ from app.retrieval.knowledge_search import (
     SectionLink,
     page_query,
 )
+from app.retrieval.routes import get_knowledge
 from tests.fakes import DownEmbedder, answer_json, tool_call
 from tests.test_assistant_graph import STOP, Chat
 from tests.test_assistant_tools import FakeData, FakeDrafts, env

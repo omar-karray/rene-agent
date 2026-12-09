@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.console_outcomes import FinishedRun, comparison_of, get_finished_runs
+from app.console.outcomes import FinishedRun, comparison_of, get_finished_runs
 from app.domain.run_outcome import AnalysisOutcome, PrioritizeOutcome, RankedTitle, RunCost
 from app.main import app
 

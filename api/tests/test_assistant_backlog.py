@@ -39,12 +39,12 @@ from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.v1 import V1_TOOLS
 from app.assistant.tools.sets.v2 import V2_TOOLS
 from app.assistant.tools.tool import render_result
-from app.backlog_links import BacklogIndex, LinkedRequest, LinkRows, PlaneSourced
-from app.backlog_snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache, read_snapshot
+from app.backlog.links import BacklogIndex, LinkedRequest, LinkRows, PlaneSourced
+from app.backlog.snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache, read_snapshot
 from app.connectors.plane import NewWorkItem, State
 from app.connectors.relay import Sender, relayed_html
-from app.feed_routes import AccountRow, SqlFeedReader
-from app.feedback_routes import FeedbackRow
+from app.screens.feed import AccountRow, SqlFeedReader
+from app.screens.feedback import FeedbackRow
 from app.stories.store import Status, StoryRow
 from tests.fakes import FakePlane, answer_json
 from tests.test_assistant_graph import STOP, Chat, everything_seen

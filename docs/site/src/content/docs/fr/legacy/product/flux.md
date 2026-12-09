@@ -85,7 +85,7 @@ flowchart LR
 <figcaption>Quatre chemins d'un retour vers un élément du backlog ; la page dit toujours lequel.</figcaption>
 </figure>
 
-La jointure est faite par le code, sans appel au modèle (`app/backlog_links.py`, testé sur des doublures). Les liens
+La jointure est faite par le code, sans appel au modèle (`app/backlog/links.py`, testé sur des doublures). Les liens
 par demande et par story vivent dans notre base et tiennent même quand Plane est arrêté ; les liens par commentaire
 et par Intake demandent une lecture de Plane, car un commentaire garde son propre identifiant, pas celui de l'élément
 sous lequel il se trouve. Le nombre de retours d'un élément du backlog est le nombre de retours **distincts** derrière lui, quel

@@ -63,7 +63,7 @@ passages et leurs appels au modèle, et les fils de discussion du chat.
 **Pourquoi un opérateur peut écrire dans Plane ici.** René n'écrit jamais dans Plane sans l'accord du PO. Cet
 effacement n'est pas René qui écrit dans le backlog : il n'est accessible que depuis la console et `make`, jamais
 depuis les graphes de René, son chat ou les écrans du produit, et il est confirmé chaque fois face à un aperçu
-([ADR-049](/fr/core/decisions/)). Code : `api/app/console_reset.py`, les portées dans `api/app/domain/reset.py`.
+([ADR-049](/fr/core/decisions/)). Code : `api/app/console/reset.py`, les portées dans `api/app/domain/reset.py`.
 
 ## « Compared with the previous run »
 

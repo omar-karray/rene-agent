@@ -36,9 +36,9 @@ from app.assistant.tools.sets.v1 import V1, V1_TOOLS
 from app.assistant.tools.sets.v2 import ACTIVITY, V2, V2_NAMES, V2_TOOLS, v2_notes, v2_words
 from app.assistant.tools.text import defuse
 from app.assistant.views import system_text
-from app.catalog_routes import RequestRow
 from app.core.settings import Settings
-from app.feed_routes import AccountRow, Cursor, FeedCount, FeedFilters, FeedRow
+from app.screens.catalog import RequestRow
+from app.screens.feed import AccountRow, Cursor, FeedCount, FeedFilters, FeedRow
 from app.stories.store import Status, StoryRow
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_backlog import WORLD as BACKLOG

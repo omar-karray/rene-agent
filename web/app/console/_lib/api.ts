@@ -66,7 +66,7 @@ export type SystemPromptView = { sha: string; text: string };
 
 /** One logged model call, with what the Runs tab needs to open it (TC.8). */
 export type CallRef = { call_id: number; run_id: number; graph: string; node: string; seq: number; at: string };
-/** A prompt file and where it is used (api/app/prompt_usage.py), with its calls from the call log. */
+/** A prompt file and where it is used (api/app/console/prompt_usage.py), with its calls from the call log. */
 export type PromptSummary = {
   name: string;
   version: string | null; // null: the retry, sent as is (no header)
@@ -138,7 +138,7 @@ export type SeedTargetReport = {
   seconds: number;
   error: string | null;
 };
-/** A seed run's report: the `done` event of its trace (`POST /console/seed/run`, api/app/console_seed.py). */
+/** A seed run's report: the `done` event of its trace (`POST /console/seed/run`, api/app/console/seed.py). */
 export type SeedReport = {
   run_id: number;
   targets: SeedTargetReport[];
@@ -152,7 +152,7 @@ export type SeedReport = {
 export type RunStatus = { run_id: number | null; running: boolean };
 type Started = { run_id: number };
 
-// ── Reset analysis (TC.9, api/app/console_reset.py, domain/reset.py) ────────────────────────────────
+// ── Reset analysis (TC.9, api/app/console/reset.py, domain/reset.py) ────────────────────────────────
 
 /** `grouping`: clear what René grouped and built, keep his readings; `reading`: his readings and vectors too. */
 export type ResetScope = "grouping" | "reading";
@@ -181,7 +181,7 @@ export type ResetReport = {
   seconds: number;
 };
 
-// ── Knowledge index (TU.4 lane B1, ADR-052, api/app/console_knowledge.py) ────────────────────────────
+// ── Knowledge index (TU.4 lane B1, ADR-052, api/app/console/knowledge.py) ────────────────────────────
 
 /** The rebuild's steps (`NODES` there): the pages read and cut, the new or changed sections embedded, one transaction. */
 export const KNOWLEDGE_NODES = ["read_sections", "embed_sections", "save_sections"] as const;
@@ -215,7 +215,7 @@ export type KnowledgeIndexStatus = {
   last: RunView | null;
 };
 
-// ── Checks (TC.9, api/app/console_checks.py): the same code as the make targets ─────────────────────
+// ── Checks (TC.9, api/app/console/checks.py): the same code as the make targets ─────────────────────
 
 export type CheckName = "model" | "connectors" | "storage" | "database" | "knowledge" | "privacy";
 /** `required: false`: shown for information (an inactive provider or backend), never fails the check. */
@@ -229,7 +229,7 @@ export type CheckReport = {
   lines: CheckLineView[];
 };
 
-// ── Compared with the previous run (TC.9, api/app/console_outcomes.py, domain/run_outcome.py) ───────
+// ── Compared with the previous run (TC.9, api/app/console/outcomes.py, domain/run_outcome.py) ───────
 
 export type RunCost = { model_calls: number; retries: number; failed: number; seconds: number };
 export type RankedTitle = { rank: number; title: string; rice: number; moscow: string };
@@ -272,12 +272,12 @@ export type GraphComparison = {
   comparison: { changes: Change[]; ranking: Move[]; lens_changed: boolean } | null;
 };
 
-// ── One model per graph (ADR-062, TC.14, `api/app/console_models.py`) ───────────────────────────────────
+// ── One model per graph (ADR-062, TC.14, `api/app/console/models.py`) ───────────────────────────────────
 
 export type ModelProvider = "local" | "mistral";
 /** A graph's choice: a provider and one of its models (null: its default); `null` as a whole: the environment's. */
 export type ModelChoice = { provider: ModelProvider; model: string | null };
-/** A kept eval run's headline rate (0 to 1), as the eval's own code computed it (`api/app/eval_scores.py`). */
+/** A kept eval run's headline rate (0 to 1), as the eval's own code computed it (`api/app/console/eval_scores.py`). */
 export type EvalScore = {
   metric: string;
   provider: string;

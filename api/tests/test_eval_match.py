@@ -16,10 +16,10 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel
 
+from app.analysis.requests.match import BacklogItem, MatchVerdict
 from app.core.llm import LLMRouter
 from app.domain.requests import Draft, ThemeGroup, Voice
 from app.e2e.labels import Label
-from app.graphs.request_match import BacklogItem, MatchVerdict
 
 pytestmark = pytest.mark.anyio
 

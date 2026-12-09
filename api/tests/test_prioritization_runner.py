@@ -8,8 +8,6 @@ from typing import cast
 
 import pytest
 
-from app.graph_runs import GraphRunner
-from app.graphs.trace import TraceHub
 from app.prioritization import ranking
 from app.prioritization.graphs import runner
 from app.prioritization.graphs.prioritize import GRAPH, PrioritizeState
@@ -17,6 +15,8 @@ from app.prioritization.graphs.runner import explain_on_demand, requests_changed
 from app.prioritization.judging.schema import RationaleAnswer
 from app.prioritization.judging.store import RationaleAuthor
 from app.prioritization.rules.plan import Plan
+from app.runtime.graph_runs import GraphRunner
+from app.runtime.trace import TraceHub
 from tests.prioritization_fakes import NOW, MemoryJudgmentStore, MemoryRunStore
 from tests.prioritization_judging_fakes import ScriptedModel, context, need, request
 

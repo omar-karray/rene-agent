@@ -99,7 +99,7 @@ Le code montre, le modèle juge, le code tranche. Le code montre au plus 5 ticke
 
 **Résultat.** Premier cas : rattachée au ticket n° 2 montré (« le couvre »). Second cas : aucun rattachement : nouvelle demande, laissée au PO.
 
-Code : `api/app/domain/requests.py`, `api/app/graphs/request_match.py` · `get_method("rapprochement_backlog")` · [Pourquoi elle est construite ainsi](/fr/core/graphs/#analyse)
+Code : `api/app/domain/requests.py`, `api/app/analysis/requests/match.py` · `get_method("rapprochement_backlog")` · [Pourquoi elle est construite ainsi](/fr/core/graphs/#analyse)
 
 ## Le score RICE
 
@@ -223,7 +223,7 @@ Une lentille repondère les segments dans Reach, et seulement là : Reach devien
 
 **Résultat.** Reach sans lentille = 4 ; avec « Croissance enterprise » = 4,2 ; avec « Rétention SMB » = 4,8.
 
-Code : `api/app/prioritization/rules/scoring.py`, `api/app/strategy_routes.py` · `get_method("lentilles")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#les-commandes)
+Code : `api/app/prioritization/rules/scoring.py`, `api/app/prioritization/strategy.py` · `get_method("lentilles")` · [Pourquoi elle est construite ainsi](/fr/app/prioritization/#les-commandes)
 
 ## Le tri des bugs (S1 à S3)
 

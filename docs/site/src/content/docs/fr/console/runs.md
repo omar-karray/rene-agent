@@ -58,12 +58,12 @@ terminal montre une longue tâche. Une page rechargée retrouve le passage en co
 - **Le résultat** à la fin du passage : ce que chaque canal a ajouté (ingest), ce que chaque cible a reçu (seed), ce
   qui a été effacé (reset), les sections ajoutées, modifiées et supprimées (index de connaissances).
 
-**En dessous.** Le passage publie une trace d'événements (`api/app/graphs/trace.py`) : une étape commencée, une
+**En dessous.** Le passage publie une trace d'événements (`api/app/runtime/trace.py`) : une étape commencée, une
 étape finie avec sa durée et ses comptes, un appel au modèle avec son numéro, son modèle, ses secondes et ses tokens.
 **Des noms et des nombres seulement** : aucun texte client, aucun prompt, aucune réponse ne passe par la trace ; ils
 restent dans le journal des appels, lu à la demande. La trace est gardée dans la mémoire de l'API et servie à
 `GET /runs/{id}/trace` ; un onglet ouvert en retard reçoit chaque événement depuis le premier, et dessine donc la même
-image. Un passage lancé en ligne de commande (`make analyze`) tourne dans un autre processus et n'a pas de vue en
+image. Un passage lancé en ligne de commande (`make analysis`) tourne dans un autre processus et n'a pas de vue en
 direct : il apparaît dans l'historique quand il se termine.
 
 ## L'historique des passages
@@ -82,7 +82,7 @@ l'erreur. Chaque appel nomme aussi les fichiers de prompt qu'il a utilisés, ave
 [Prompts](/fr/console/prompts/).
 
 « Tel que le fournisseur l'a reçu » est à prendre au pied de la lettre : le journal est écrit par un callback du
-modèle de chat lui-même (`api/app/graphs/calls.py`), après que le client LLM a appliqué le masquage pour un
+modèle de chat lui-même (`api/app/runtime/calls.py`), après que le client LLM a appliqué le masquage pour un
 fournisseur cloud. Il montre ce qui a quitté la machine, pas ce que le code voulait envoyer. C'est la seule vue qui
 contient du texte client ; elle est lue depuis notre propre base de données et n'est envoyée nulle part.
 

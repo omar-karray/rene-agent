@@ -1,6 +1,6 @@
 /**
  * The Tableau de bord (TT.7, TU.7: tiles, « À traiter », « Qui parle », René's line), as copilot-api answers them
- * (app/home_routes.py, app/domain/news.py). Every count, window and order is the API's. The weekly digest (T8.3) has
+ * (app/screens/home.py, app/domain/news.py). Every count, window and order is the API's. The weekly digest (T8.3) has
  * no button in the product since TU.10: the API keeps `POST /digest/send`.
  */
 import { request } from "./api";

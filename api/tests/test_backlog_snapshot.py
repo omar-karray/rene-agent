@@ -9,7 +9,7 @@ import httpx
 import pytest
 import respx
 
-from app.backlog_snapshot import (
+from app.backlog.snapshot import (
     BacklogSnapshot,
     PlaneItem,
     PlaneUnavailable,

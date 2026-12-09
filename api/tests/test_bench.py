@@ -71,11 +71,11 @@ from app.bench.runner import (
 )
 from app.bench.store import CallRecord, RunCalls, answers_query
 from app.bench.turns import message_of
-from app.console_reset import DELETED, KEPT_ROWS, READING_ROWS
+from app.console.reset import DELETED, KEPT_ROWS, READING_ROWS
 from app.core.llm import LLMRouter
 from app.db.models import Base, BenchAnswer, BenchErrorKind, BenchMode, BenchSlot, BenchStatus, BenchVerdict
-from app.llm_routes import get_llm_router
 from app.main import app
+from app.platform.llm import get_llm_router
 from app.questiongen.routes import get_sets_dir
 from app.questiongen.store import (
     Expected,

@@ -202,7 +202,7 @@ one (the landing's product film is the same component, `film="product"`): every 
   drawing shows.
 - **Keep it true.** The bricks and nodes are the real names. When the stack or a graph changes, edit
   `src/components/system-film/scenes.ts` (what is drawn and when: services from `docker-compose.yml`, nodes from
-  the `add_node` calls in `api/app/graphs/`, the assistant's tools from `assistant_tools.py`) and
+  the `add_node` calls of the graph modules in `api/app/`, the assistant's tools from `assistant_tools.py`) and
   `src/components/system-film/text.ts` (labels, step subtitles of about ten words, captions and transcript,
   English and French; labels three words at most). A new step needs its anchor and kind in `STEPS` (`scenes.ts`) and its words in
   `text.ts`, in the same order; the build fails if the counts differ. The player, `src/components/system-film/player.ts`, rarely needs a change. Then build and look at

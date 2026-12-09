@@ -2,13 +2,13 @@
 
 Reusing the screens' readers and builders means the chat cannot disagree with them (ADR-054).
 
-- `request` (`fetch_request`): the request's page (`request_routes.build_request_detail`): theme, backlog
+- `request` (`fetch_request`): the request's page (`screens.requests.build_request_detail`): theme, backlog
   match, stories, a bug's triage; a feature's place in the plan (`AssistantData.plan`, TV.1: its position, its
   RICE rank, the cut line, its category, Won't read « Pas cet horizon », code's « why » lines), the cited
   feedback's key quotes; a request removed since says where it went (`AssistantData.fates`); its needs
   (`need_rows`), each with what grounding found against the wiki, so René can say « limite connue » and cite
   the section; its first accounts (`accounts_shown`) and its totals beside the samples it shows (`taille`).
-- `theme` (`fetch_theme`): its Analyse row (`catalog_routes.build_themes`): size, accounts, trend, channels,
+- `theme` (`fetch_theme`): its Analyse row (`screens.catalog.build_themes`): size, accounts, trend, channels,
   sentiment, requests, quote ids, and every customer problem the analysis named (1 to 4, TV.1 decision 18).
 - `feedback` (`fetch_feedback`): the feedback sheet's reader: channel, date, account, kind, themes, requests,
   the key quote (none when flagged); its needs, each with its verdict against the wiki (ADR-059, `need_view`),
@@ -45,12 +45,12 @@ from app.assistant.tools.readers.knowledge import fetch_doc, fetch_wiki, keys_in
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.rows import amount, day, int_ids, keyed, keys_of, shown_of
 from app.assistant.tools.text import QUOTE_CHARS, customer_text, model_text
-from app.catalog_routes import ThemeView
 from app.domain.trends import WINDOW
-from app.feedback_routes import FeedbackRow
 from app.prioritization.views import FeatureItem, PlanView
-from app.request_routes import RequestDetail, TriagedPriority
-from app.triage_routes import TriageView
+from app.screens.catalog import ThemeView
+from app.screens.feedback import FeedbackRow
+from app.screens.requests import RequestDetail, TriagedPriority
+from app.screens.triage import TriageView
 
 MAX_QUOTES = 5
 MAX_REPORTS = 10

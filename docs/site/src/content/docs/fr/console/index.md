@@ -83,6 +83,6 @@ flowchart LR
 </figure>
 
 Un bouton n'attend jamais la fin d'un passage : l'API répond aussitôt avec le numéro du passage (`202`), exécute le
-graphe en arrière-plan (`api/app/graph_runs.py`) et refuse un second passage qui chevaucherait le premier (`409`). La
+graphe en arrière-plan (`api/app/runtime/graph_runs.py`) et refuse un second passage qui chevaucherait le premier (`409`). La
 console suit ensuite ce numéro. Les mêmes passages peuvent être lancés par des cibles `make` ou depuis les écrans du
 produit ; tous arrivent dans le même historique.

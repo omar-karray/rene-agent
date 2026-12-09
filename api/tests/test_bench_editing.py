@@ -30,7 +30,6 @@ from app.bench.editing import (
 )
 from app.bench.resolve import resolve_sources
 from app.bench.set_routes import get_repo_dir
-from app.graph_runs import GraphRunner
 from app.main import app
 from app.questiongen.routes import get_facts_reader, get_pipeline_runners, get_sets_dir
 from app.questiongen.store import (
@@ -43,6 +42,7 @@ from app.questiongen.store import (
     read_set,
     write_set,
 )
+from app.runtime.graph_runs import GraphRunner
 from tests.oracle_facts import REPO, facts
 from tests.test_bench import SET_ID, T0, question, question_set
 

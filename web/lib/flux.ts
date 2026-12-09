@@ -1,6 +1,6 @@
 /**
- * The Flux page's endpoints (T7.6), as copilot-api answers them: `GET /feed` (app/feed_routes.py),
- * `GET /backlog` (app/backlog_routes.py) and `GET /system/links` (app/system.py, TU.10). Kept apart from lib/api.ts
+ * The Flux page's endpoints (T7.6), as copilot-api answers them: `GET /feed` (app/screens/feed.py),
+ * `GET /backlog` (app/backlog/routes.py) and `GET /system/links` (app/platform/system.py, TU.10). Kept apart from lib/api.ts
  * and lib/product.ts so the page stays one self-contained addition; `request` is the shared client.
  */
 import { request } from "./api";
@@ -8,7 +8,7 @@ import type { Channel, FeedbackKind, RequestKind, Segment, SentimentView } from 
 
 // ── GET /feed ───────────────────────────────────────────────────────────────────────────────────────
 
-/** Why a feedback leads to a work item (app/backlog_links.py). */
+/** Why a feedback leads to a work item (app/backlog/links.py). */
 export type Via = "request" | "story" | "comment" | "intake";
 
 export type BacklogRef = {

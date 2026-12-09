@@ -128,7 +128,8 @@ class Page:
 
 def section_text(page_title: str, heading: str, text: str) -> str:
     """What a section's vector is made of: the page title and heading give an out-of-page section its context.
-    Also rebuilt from a stored row (`app/reembed.py`), which checks it against the row's `content_hash`."""
+    Also rebuilt from a stored row (`app/retrieval/reembed.py`), which checks it against the row's
+    `content_hash`."""
     lead = page_title if heading == page_title else f"{page_title} · {heading}"
     return f"{lead}\n\n{text}"
 

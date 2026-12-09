@@ -14,7 +14,7 @@ matched to the backlog.
   `NEED_DISTANCE`; a group may be one need.
 - `write_requests` (model, `requests/write.py`): one call per group; a low-cohesion group is partitioned by
   the model into 1 to 4 requests, the partition checked by code (one retry, then completed by code).
-- `match_to_backlog` (code shortlist + model judge, `graphs/request_match.match_needs` unchanged): the new
+- `match_to_backlog` (code shortlist + model judge, `analysis/requests/match.match_needs` unchanged): the new
   requests, and saved ones never checked, against the live Plane work items. **No fold**: several requests may
   point at one work item (BL-27 and the import gaps). Plane or the model server unreachable: the requests are
   saved unchecked and the next run matches them.
@@ -36,13 +36,13 @@ from langgraph.runtime import Runtime
 from app.analysis.context import AnalysisContext
 from app.analysis.requests.backlog import MATCH_FLOOR, need_for_matching, saved_for_matching
 from app.analysis.requests.group import ATTACH_SIMILARITY, NEED_DISTANCE, attach, new_groups
+from app.analysis.requests.match import BacklogMatch, BacklogUnavailable, match_needs
 from app.analysis.requests.model import NeedGroup, OpenNeed
 from app.analysis.requests.store import RequestStore, SavedRequest
 from app.analysis.requests.write import Writing
 from app.analysis.requests.write import write_requests as write_texts
 from app.core.embeddings import EmbeddingError
 from app.core.model_io import CallReport
-from app.graphs.request_match import BacklogMatch, BacklogUnavailable, match_needs
 
 
 class PlanOutput(TypedDict, total=False):

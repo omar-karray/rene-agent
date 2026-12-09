@@ -16,7 +16,8 @@ from langgraph.store.memory import InMemoryStore
 from langgraph_sdk.runtime import ServerRuntime, _ExecutionRuntime, _ReadRuntime
 
 from app import studio
-from app.graphs import analyze, ingest
+from app.analysis.graphs import pipeline as analysis
+from app.ingest import graph as ingest
 
 
 @dataclass(frozen=True)
@@ -192,7 +193,7 @@ def test_a_failed_run_still_finishes_its_row_and_raises() -> None:
 
 @pytest.mark.parametrize(
     ("factory", "graph"),
-    [(studio.ingest, ingest.GRAPH), (studio.analyze, analyze.GRAPH)],
+    [(studio.ingest, ingest.GRAPH), (studio.analyze, analysis.GRAPH)],
     ids=["ingest", "analyze"],
 )
 def test_the_real_graphs_are_registered_offline(factory: studio.Factory, graph: studio.Graph) -> None:

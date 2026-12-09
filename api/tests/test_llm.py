@@ -36,8 +36,8 @@ from app.core.llm import (
     tokens_of,
     total_tokens,
 )
-from app.llm_routes import get_llm_router
 from app.main import app
+from app.platform.llm import get_llm_router
 from tests.fakes import ScriptedToolModel, tool_call, with_usage
 
 pytestmark = pytest.mark.anyio

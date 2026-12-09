@@ -19,9 +19,10 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import ChatProposals, SqlAssistantData, StoriesDrafts
 from app.assistant.tools.sets.names import ToolSetName
 from app.assistant.tools.sets.registry import TOOLSETS
-from app.backlog_routes import get_snapshot_cache
-from app.catalog_routes import SqlCatalogReader, get_scoring_rules
-from app.changes_routes import get_changes, get_changes_context
+from app.backlog.routes import get_snapshot_cache
+from app.changes.graph import ChangesContext
+from app.changes.routes import get_changes, get_changes_context
+from app.console.assignments import live_router
 from app.core.clock import now
 from app.core.embeddings import get_embedder
 from app.core.llm import LLMRouter
@@ -29,19 +30,18 @@ from app.core.settings import get_settings
 from app.db.checkpointer import shared_checkpointer
 from app.db.runs import finish_run, start_run
 from app.db.session import get_sessionmaker
-from app.feedback_routes import SqlFeedbackReader
-from app.graphs.calls import SqlCallSink
-from app.graphs.changes import ChangesContext
-from app.llm_routes import Router
-from app.model_assignments import live_router
+from app.platform.llm import Router
 from app.prioritization.context import live_context
-from app.request_routes import get_story_rows
+from app.prioritization.strategy import get_world
 from app.retrieval.feedback_search import SqlFeedbackSearch
 from app.retrieval.knowledge_search import RENE_LEAVES_OUT, KnowledgeSearch, SqlChunkQueries
+from app.runtime.calls import SqlCallSink
+from app.screens.catalog import SqlCatalogReader, get_scoring_rules
+from app.screens.feedback import SqlFeedbackReader
+from app.screens.requests import get_story_rows
+from app.screens.triage import SqlTriageReader, get_triage_rules
 from app.stories.context import StoriesContext
-from app.stories_routes import get_stories_context
-from app.strategy_routes import get_world
-from app.triage_routes import SqlTriageReader, get_triage_rules
+from app.stories.routes import get_stories_context
 
 
 class SqlRuns:

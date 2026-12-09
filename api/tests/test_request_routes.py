@@ -10,9 +10,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.backlog_routes import get_snapshot_cache
-from app.backlog_snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache
-from app.catalog_routes import get_catalog_reader, get_now
+from app.backlog.routes import get_snapshot_cache
+from app.backlog.snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache
 from app.core.links import work_item_url
 from app.core.settings import get_settings
 from app.main import app
@@ -22,9 +21,10 @@ from app.prioritization.graphs.runner import run_prioritization
 from app.prioritization.routes import get_prioritization_context
 from app.prioritization.rules.triage import TriageRules
 from app.prioritization.views import NotRanked
-from app.request_routes import RequestSources, build_request_detail, feature_priority, get_story_rows
+from app.screens.catalog import get_catalog_reader, get_now
+from app.screens.requests import RequestSources, build_request_detail, feature_priority, get_story_rows
+from app.screens.triage import get_triage_reader, get_triage_rules
 from app.stories.store import Status, StoryRow
-from app.triage_routes import get_triage_reader, get_triage_rules
 from tests import test_catalog_routes as catalog
 from tests import test_triage_routes as triage
 from tests.prioritization_fakes import MemoryJudgmentStore, MemoryRunStore

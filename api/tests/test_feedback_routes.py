@@ -10,10 +10,11 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 from app.analysis.views import NeedView, cited_sections
-from app.catalog_routes import get_scoring_rules
 from app.core import links
 from app.core.settings import get_settings
-from app.feedback_routes import (
+from app.main import app
+from app.screens.catalog import get_scoring_rules
+from app.screens.feedback import (
     FeedbackDetail,
     FeedbackItem,
     FeedbackRow,
@@ -22,8 +23,7 @@ from app.feedback_routes import (
     _feedback_query,
     get_feedback_reader,
 )
-from app.main import app
-from app.provenance import RunRow
+from app.screens.provenance import RunRow
 from tests.test_scoring import RULES
 
 NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)

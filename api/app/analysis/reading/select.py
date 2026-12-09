@@ -17,8 +17,8 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from typing import Protocol
 
+from app.analysis.requests.match import BacklogItem
 from app.domain.vocabulary import Channel
-from app.graphs.request_match import BacklogItem
 
 SAMPLE_SEED = 20261203  # the scenario seed, as the reading eval's (`evals/run.py`)
 

@@ -24,7 +24,7 @@ theme its requests, a need she set aside (« Pas une demande ») stays aside, an
 keeps its reading. Forgetting clears those four facts first, then the reset clears everything, as before.
 Which rows that is, in SQL: `app/changes/keep.py`.
 
-Names here are what the console's dialog shows; `app/console_reset.py` maps each one to its rows. The order of
+Names here are what the console's dialog shows; `app/console/reset.py` maps each one to its rows. The order of
 `CLEARED_ALWAYS` is the deletion order (rows that point at others first); the PO's facts, when forgotten, are
 cleared before anything else.
 """

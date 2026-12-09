@@ -71,7 +71,7 @@ glance, the PO can tell a judgment from a calculation, and see which model made 
 
 **Read from what is stored, never guessed.** The API returns a `generated_by` object (provider, model, run id, date,
 prompts) on `GET /themes`, `/requests`, `/prioritize`, `/stories/{id}` and `/feedback/{id}`. It is read from the
-runs the graphs recorded (`app/provenance.py`): a row with no run gets none, and the chip then says « René » alone,
+runs the graphs recorded (`app/screens/provenance.py`): a row with no run gets none, and the chip then says « René » alone,
 never a guessed model. A prompt is named with its version only where that version was stored with the result (the
 INVEST verdict, the estimate); elsewhere by its file name alone, since today's file may be newer than the one that
 wrote the text.

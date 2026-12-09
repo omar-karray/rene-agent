@@ -28,8 +28,8 @@ from app.assistant.guided.moves import GuidedButton
 from app.assistant.memory.focus import Focus, focus_of
 from app.assistant.views import prompts_sent, skill_sent
 from app.core.llm import ModelProvider
-from app.graphs.calls import CallLog
-from app.graphs.recorder import StepRecorder
+from app.runtime.calls import CallLog
+from app.runtime.recorder import StepRecorder
 
 log = logging.getLogger(__name__)
 

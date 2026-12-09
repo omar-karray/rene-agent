@@ -45,8 +45,8 @@ from app.bench.runner import BenchRunner
 from app.bench.score import UNCHECKED, Tally, score_answer, score_session
 from app.core.llm import LLMRouter
 from app.db.models import BenchMode, BenchSlot, BenchStatus
-from app.llm_routes import get_llm_router
 from app.main import app
+from app.platform.llm import get_llm_router
 from app.questiongen.routes import get_facts_reader, get_sets_dir
 from app.questiongen.store import (
     THREAD_PROVIDER,

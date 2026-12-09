@@ -19,13 +19,13 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from app.analysis.graphs import pipeline
 from app.analysis.graphs.runner import run_analysis
 from app.assistant.turn import run_turn
-from app.console_graphs import GRAPHS
-from app.console_models import MODEL_GRAPHS, get_assignment_store, get_evals_dir
+from app.console.eval_scores import latest_scores
+from app.console.graphs import GRAPHS
+from app.console.models import MODEL_GRAPHS, get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, ModelChoice, ModelProvider
 from app.core.redaction import NO_MASKING, Masking
-from app.eval_scores import latest_scores
-from app.llm_routes import get_llm_router
 from app.main import app
+from app.platform.llm import get_llm_router
 from tests.analysis_fakes import (
     MemoryReadingStore,
     MemoryRunStore,
@@ -166,7 +166,7 @@ def test_no_graph_reads_the_process_provider() -> None:
     """Graphs ask `for_graph`; none reads `router.active` (they would follow a switch mid-run)."""
     offenders = [
         f"{path.relative_to(APP_DIR)}:{n}"
-        for folder in ("graphs", "analysis")
+        for folder in ("ingest", "runtime", "changes", "analysis")  # where `app/graphs/` went (TC.39)
         for path in sorted((APP_DIR / folder).rglob("*.py"))
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
         if re.search(r"router\.active\b", line)

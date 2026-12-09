@@ -1,8 +1,8 @@
 # TV.1 · Prioritize review (read-only), « the pro way »
 
 Reviewer: Opus agent, 2026-12-08. Scope: `api/app/graphs/prioritize*.py`, `domain/{scoring,triage,estimation,trends}.py`,
-the three prompts, `seed/world/strategy.yaml`, the routes (`prioritize_routes`, `triage_routes`, `strategy_routes`,
-`request_routes`, `catalog_routes`), the Priorisation page, evals, tests, ADR-031/034/035/039/042/051.
+the three prompts, `seed/world/strategy.yaml`, the routes (`prioritize_routes`, `screens.triage`, `prioritization.strategy`,
+`screens.requests`, `screens.catalog`), the Priorisation page, evals, tests, ADR-031/034/035/039/042/051.
 
 **How the claims are backed.**
 - Code read: `file:line` cited.
@@ -45,7 +45,7 @@ the three prompts, `seed/world/strategy.yaml`, the routes (`prioritize_routes`, 
    - Prioritize imports `defuse` and `render_modules` from the **v1** `graphs/analyze_extract.py` (`prioritize_llm.py:32`, `prioritize_assess.py:36`, `prioritize_explain.py:36`).
 
    Also left over from v1:
-   - `bug_request_min_accounts`: `domain/triage.py:36,52`, `request_routes.py:144-150` `bugs_aside`, `strategy.yaml`. ANALYSIS_V2_PLAN §13 said remove.
+   - `bug_request_min_accounts`: `domain/triage.py:36,52`, `screens/requests.py:144-150` `bugs_aside`, `strategy.yaml`. ANALYSIS_V2_PLAN §13 said remove.
    - The `fr-` candidate ids: `prioritize_ranking.py:201-207`.
 8. **No eval of the prioritization itself.** `evals/` covers the analysis, stories and René's chat (`evals/assistant/golden/ranking.yaml` checks René's answers about the ranking). Nothing measures:
    - the Impact judgments;
@@ -125,7 +125,7 @@ What is good, and v2 should keep it:
 | Theme-level context absent | `RankingItem.theme_id` only | Requests are fine-grained in v2; the live ranking shows split asks ranked separately (time tracking ×3: ranks 9, 32, 46; custom fields ×3: 13, 21, 49; SSO SAML rank 11 vs Azure AD rank 51). Reach is divided; the PO is not told the theme holds more. |
 | Judgments keyed by `request_id`, latest run only | `prioritize_scores.py:86-113` | v2 attaches needs incrementally (request ids stable) but prioritize does not know a request changed; new requests show « not_assessed » until a full re-run. |
 | Overrides die with their request | `score.request_id` `ON DELETE CASCADE` (`models.py:522`), reset clears `scores` (`domain/reset.py:38`) | A reset loses the PO's priority decisions; the planned remedy is P6's anchors (`ASSISTANT_V2_PLAN.md` §5.5), not built yet (`po_decision`, `merged_into_id` absent: grep). |
-| v1 bug policy | `strategy.yaml triage.bug_request_min_accounts`, `domain/triage.py:36,52`, `request_routes.py:16,144-150` (`bugs_aside`), `catalog_routes.py:438-451` | v2 groups needs per kind family, so a feature request should hold no bug report by construction (ANALYSIS_V2_PLAN §5.2/§13: « `bug_request_min_accounts` becomes dead: removed »). The field, the badge and the method text survive. **(guess)** `bugs_aside` is always null on v2 data; one SQL count would confirm. |
+| v1 bug policy | `strategy.yaml triage.bug_request_min_accounts`, `domain/triage.py:36,52`, `screens/requests.py:16,144-150` (`bugs_aside`), `screens/catalog.py:438-451` | v2 groups needs per kind family, so a feature request should hold no bug report by construction (ANALYSIS_V2_PLAN §5.2/§13: « `bug_request_min_accounts` becomes dead: removed »). The field, the badge and the method text survive. **(guess)** `bugs_aside` is always null on v2 data; one SQL count would confirm. |
 | Urgency read per feedback | triage reads `feedback.urgency` | A multi-need feedback's urgency 3 may belong to its feature ask, not its bug need; minor, but « bloquant » counts it for the bug. |
 | `fr-` ids | `prioritize_ranking.py:201-207`, `prioritize_store.py:147` | v1 naming (T4.4); harmless but noise in a v2 package. |
 
@@ -246,12 +246,12 @@ At 240 points the live proposals would not bind at all. So the owner must pick a
 
 **Hooks today.**
 - `get_ranking` (alias `list_items(type=request, sort=rank)`, `assistant_six.py:45`), with a lens (`assistant_lists.py:364-371`).
-- `get_object(request)` with its priority block (`request_routes.build_request_detail`, shared with the page).
+- `get_object(request)` with its priority block (`screens.requests.build_request_detail`, shared with the page).
 - `get_method` topics on MoSCoW and capacity (`domain/method.py:1127`).
 - `AssistantData.ranking(lens)` (`assistant_base.py:283`).
 - The `ranking.updated` activity events.
 - A golden set: `evals/assistant/golden/ranking.yaml` (top 3, « why ahead », MoSCoW vs capacity).
-- The P3 machinery: `change_proposal`, `change_log` with inverse and undo, `ChangeService`, `propose_rename`, the interrupt graph `graphs/changes.py`.
+- The P3 machinery: `change_proposal`, `change_log` with inverse and undo, `ChangeService`, `propose_rename`, the interrupt graph `changes/graph.py`.
 
 **Missing.**
 1. **A what-if tool**: `simulate_ranking(lens?, horizon?, changes: [{ref, impact_level?, effort_points?, moscow?}])`, read-only.
@@ -347,7 +347,7 @@ api/app/prioritization/
 api/app/model_io/      # (or app/core/model_io.py) ask_each, CallReport, numbers_in, invented_numbers,
                        # fr_number, defuse, render_modules: shared by analysis and prioritization
 api/app/prioritization_routes.py   # GET /prioritization, POST /prioritization/preview, PATCH override,
-                                   # POST /prioritization/run, GET /triage (or keep triage_routes.py)
+                                   # POST /prioritization/run, GET /triage (or keep screens/triage.py)
 tests/test_prioritization_*.py     # flat, one per file above
 ```
 

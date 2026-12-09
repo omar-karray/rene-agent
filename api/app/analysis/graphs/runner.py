@@ -2,7 +2,7 @@
 
 The `run` row (graph `analyze`, the provider and model that read), the step stats (`StepRecorder`), the call
 log (`CallLog`), the live trace (`TraceHandler`, `POST /analysis/run` then `GET /runs/{id}/trace`), the
-end-of-run outcome (`graphs/outcome.py`). A run that crashes is still closed with its error, and its trace
+end-of-run outcome (`runtime/outcome.py`). A run that crashes is still closed with its error, and its trace
 ends: nothing waits on a dead run. The same for the whole pipeline and for one stage run alone.
 
 The report keeps the keys the web reads from an analysis (`pending`, `extracted`, `themes`, `joined`,
@@ -24,16 +24,16 @@ from pydantic import BaseModel
 
 from app.analysis.context import RUN_GRAPH, AnalysisContext, live_context
 from app.analysis.reading.select import Selection
+from app.console.assignments import live_router
 from app.core.settings import get_settings
 from app.db.session import dispose_engine
-from app.graph_runs import get_prioritize_runner
-from app.graphs.call_numbers import CallNumbers
-from app.graphs.calls import CallLog
-from app.graphs.outcome import analysis_outcome
-from app.graphs.recorder import StepRecorder
-from app.graphs.trace import TraceHandler, TraceHub
-from app.model_assignments import live_router
 from app.prioritization.graphs.runner import start_after_analysis
+from app.runtime.call_numbers import CallNumbers
+from app.runtime.calls import CallLog
+from app.runtime.graph_runs import get_prioritize_runner
+from app.runtime.outcome import analysis_outcome
+from app.runtime.recorder import StepRecorder
+from app.runtime.trace import TraceHandler, TraceHub
 
 # The reading loop takes five graph steps per chunk; LangGraph's default limit (25) would stop a run after
 # five chunks. This one allows ~5 000 items in one run.

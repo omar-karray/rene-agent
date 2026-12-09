@@ -65,7 +65,7 @@ from app.assistant.tools.readers.backlog import seed_key
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs, search_unavailable
 from app.assistant.tools.rows import keyed
 from app.assistant.tools.text import model_text
-from app.backlog_snapshot import PlaneItem, PlaneUnavailable
+from app.backlog.snapshot import PlaneItem, PlaneUnavailable
 from app.core import brand
 from app.core.embeddings import EmbeddingError
 from app.domain.keys import KeyType, find_keys, parse_key, prefix

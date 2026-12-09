@@ -99,7 +99,7 @@ Code shows, the model judges, code decides. Code shows at most 5 backlog tickets
 
 **Result.** First case: matched to ticket no. 2 shown (« covers it »). Second case: no match: a new request, left to the PO.
 
-Code: `api/app/domain/requests.py`, `api/app/graphs/request_match.py` · `get_method("rapprochement_backlog")` · [Why it is built this way](/core/graphs/#analysis)
+Code: `api/app/domain/requests.py`, `api/app/analysis/requests/match.py` · `get_method("rapprochement_backlog")` · [Why it is built this way](/core/graphs/#analysis)
 
 ## The RICE score
 
@@ -223,7 +223,7 @@ A lens reweights the segments in Reach, and only there: Reach becomes the sum, o
 
 **Result.** Reach with no lens = 4; with « Croissance enterprise » = 4.2; with « Rétention SMB » = 4.8.
 
-Code: `api/app/prioritization/rules/scoring.py`, `api/app/strategy_routes.py` · `get_method("lentilles")` · [Why it is built this way](/app/prioritization/#the-controls)
+Code: `api/app/prioritization/rules/scoring.py`, `api/app/prioritization/strategy.py` · `get_method("lentilles")` · [Why it is built this way](/app/prioritization/#the-controls)
 
 ## Bug triage (S1 to S3)
 

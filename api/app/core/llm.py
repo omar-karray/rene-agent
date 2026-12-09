@@ -50,7 +50,7 @@ PII masking (hard rule 12, ADR-058). A cloud client holds a `Masker`; each call 
 and tool-call arguments, and the retry's error text. Back, restored before any code reads them: a structured
 answer (before the caller's `check`, so a restored quote is compared with the customer's own words), the
 tool calls of a tool turn (before the tool runs), each streamed snapshot (`Partial`, a placeholder cut in the
-middle held back) and the playground's free text. The call log (`graphs/calls.py`) records what the chat
+middle held back) and the playground's free text. The call log (`runtime/calls.py`) records what the chat
 model received and answered, i.e. the redacted text, never the mapping. A lexicon that cannot be read fails
 the call before anything is sent (`LLMUnavailable`). The generator's canon guard (ADR-050) is the other kind
 of redactor: a one-way gate (`redactor`), applied to the messages only.
@@ -660,7 +660,7 @@ class Health:
     latency_ms: int | None
     detail: str = ""
     # the model ids the server listed, sorted (empty when it did not answer): the console's connection test
-    # reads them (`console_providers.py`); `LLMRouter.health` leaves them out
+    # reads them (`console/providers.py`); `LLMRouter.health` leaves them out
     served: tuple[str, ...] = ()
 
 

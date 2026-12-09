@@ -21,7 +21,7 @@ import { formatKey } from "@/lib/keys";
  * hand layout keeps one row per step with its progress or its duration), then the live log, one line per step and
  * per model call; a step of the graph filters the log to its lines, a call line opens that call's prompt and answer
  * from the call log. Everything is counted here from the trace's events, which hold names and numbers only
- * (api/app/graphs/trace.py).
+ * (api/app/runtime/trace.py).
  */
 
 const STATE_ICONS: Record<StepState, typeof Check> = {

@@ -25,6 +25,7 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.requests.evidence import PlacedNeed, derived_evidence
+from app.analysis.requests.match import BacklogMatch
 from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
 from app.changes.shown import request_title
 from app.core.embeddings import Vector
@@ -39,7 +40,6 @@ from app.db.models import (
     RequestStatus,
 )
 from app.domain.vocabulary import NEED_KINDS, REQUESTABLE, NeedKind
-from app.graphs.request_match import BacklogMatch
 
 SAVED_PREFIX = "request-"
 

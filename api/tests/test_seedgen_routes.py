@@ -23,7 +23,11 @@ from fastapi.testclient import TestClient
 from app.connectors.mailpit import MailpitClient
 from app.core.settings import Settings, get_settings
 from app.core.storage import LocalBackend, Storage
-from app.graph_runs import (
+from app.ingest.normalize import INAPP_PREFIX
+from app.ingest.routes import get_ingest_context_factory
+from app.main import app
+from app.platform.storage import get_storage
+from app.runtime.graph_runs import (
     GraphRunner,
     get_analysis_runner,
     get_ingest_runner,
@@ -31,10 +35,7 @@ from app.graph_runs import (
     get_seed_runner,
     get_trace_hub,
 )
-from app.graphs.ingest_normalize import INAPP_PREFIX
-from app.graphs.trace import TraceHub
-from app.ingest_routes import get_ingest_context_factory
-from app.main import app
+from app.runtime.trace import TraceHub
 from app.seed import load as seed_load
 from app.seedgen import loader
 from app.seedgen.batch import Batch, read_batch, write_batch
@@ -50,7 +51,6 @@ from app.seedgen.routes import (
     get_mailpit_factory,
     get_plane_factory,
 )
-from app.storage_routes import get_storage
 from tests.seedgen_fakes import FictionModel, batch, fiction_client, item
 from tests.test_ingest_graph import Sources, _sources
 from tests.test_ingest_routes import read_events

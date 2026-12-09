@@ -2,10 +2,10 @@
 //
 // Keep it TRUE to the code. Every name below is a real one; when the stack or a graph changes, edit this file:
 // - scene 0, the stack: services of docker-compose.yml (Traefik, postgres, silo, mailpit, plane-* , copilot-*);
-// - scene 1, the inputs: `add_node` names in api/app/graphs/ingest.py (FETCHES and the chain after them), and
-//   beside it the knowledge index's run, René's second input (NODES in api/app/console_knowledge.py);
-// - scene 2, analyze: api/app/graphs/analyze.py; scene 3, prioritize: api/app/graphs/prioritize.py;
-// - scene 4, stories: api/app/graphs/stories.py (`review` holds the `interrupt()`);
+// - scene 1, the inputs: `add_node` names in api/app/ingest/graph.py (FETCHES and the chain after them), and
+//   beside it the knowledge index's run, René's second input (NODES in api/app/console/knowledge.py);
+// - scene 2, analyze: api/app/analysis/graphs/; scene 3, prioritize: api/app/prioritization/graphs/prioritize.py;
+// - scene 4, stories: api/app/stories/graphs/story.py (`review` holds the `interrupt()`);
 // - scene 5, assistant: api/app/assistant/graph/build.py and the v1 tools of api/app/assistant/tools/sets/v1.py.
 // Words (labels, captions, transcript) are in ./text.ts, English and French.
 //
@@ -542,7 +542,7 @@ function inputs(t: Words): string {
 	return s + knowledge(t);
 }
 
-/** René's second input, along the top of the inputs chapter: the knowledge index's run (api/app/console_knowledge.py:
+/** René's second input, along the top of the inputs chapter: the knowledge index's run (api/app/console/knowledge.py:
  * read_sections, embed_sections, save_sections). The two public sites are cut into sections; only the new or changed
  * ones become vectors, in process, and land in their table (save_sections is drawn as that landing). Drawn with the
  * rest, lit after the ingest graph's last step. Its four marks stand on the ingest row's last four columns (`COLUMNS`,

@@ -1,5 +1,5 @@
-"""Where each prompt is used (TC.8, `app/prompt_usage.py`): the declaration cannot drift from the files, the
-compiled graphs, or the delimiting of customer text (hard rule 11). Offline."""
+"""Where each prompt is used (TC.8, `app/console/prompt_usage.py`): the declaration cannot drift from the
+files, the compiled graphs, or the delimiting of customer text (hard rule 11). Offline."""
 
 import importlib.util
 import sys
@@ -13,11 +13,8 @@ from app.assistant.refs import ObjectRef
 from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.tools.tool import render_result
-from app.console_graphs import GRAPHS, graph_view
-from app.core.llm import RETRY_PROMPT
-from app.core.model_io import defuse
-from app.core.prompts import PROMPTS_DIR
-from app.prompt_usage import (
+from app.console.graphs import GRAPHS, graph_view
+from app.console.prompt_usage import (
     USAGES,
     USER_SLOTS,
     instructions_at,
@@ -26,6 +23,9 @@ from app.prompt_usage import (
     slots_of,
     text_of,
 )
+from app.core.llm import RETRY_PROMPT
+from app.core.model_io import defuse
+from app.core.prompts import PROMPTS_DIR
 
 BASELINE_PY = Path(__file__).resolve().parents[2] / "evals" / "baseline" / "run.py"
 

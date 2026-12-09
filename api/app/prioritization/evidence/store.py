@@ -7,7 +7,7 @@
   title (`changes/shown.request_title`), the theme and its shown label, the backlog match and the approved
   or pushed stories' points.
 - `bug_reports`: per bug request, its reports as triage counts them (`rules.triage.Report`), read as the
-  `/triage` page reads them (`triage_routes`), so the bug lane and the page agree.
+  `/triage` page reads them (`screens.triage`), so the bug lane and the page agree.
 
 A need's kind as evidence is its own, through `domain/needs.evidence_kind`: an open feature need is a
 `feature_request`, an open bug need a `bug`, a need the documentation answers (`exists`, `shipped`) a
@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.analysis.need_reader import facts_of, own_kind, request_needs
 from app.analysis.views import cited_sections
 from app.changes.shown import request_title, theme_label
 from app.db.models import (
@@ -42,7 +43,6 @@ from app.db.models import (
 from app.domain.needs import evidence_kind
 from app.domain.requests import matched_ref
 from app.domain.vocabulary import Channel, NeedKind, Resolution, Segment
-from app.need_reader import facts_of, own_kind, request_needs
 from app.prioritization.evidence.model import RequestNeed, RequestSource
 from app.prioritization.rules.factors import NeedEvidence
 from app.prioritization.rules.triage import Report

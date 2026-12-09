@@ -11,15 +11,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.assistant.tools.live import StoriesDrafts
-from app.backlog_routes import get_snapshot_cache
-from app.backlog_snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable, SnapshotCache
+from app.backlog.routes import get_snapshot_cache
+from app.backlog.snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable, SnapshotCache
 from app.core.links import work_item_url
 from app.core.llm import LLMRouter
 from app.core.settings import get_settings
 from app.main import app
 from app.stories.basis.model import BacklogLink, StoryInput
 from app.stories.drafting.draft import Drafted
-from app.stories_routes import get_stories_context
+from app.stories.routes import get_stories_context
 from tests.test_stories_graph import PROBLEMS, QUOTE_11, StandInDrafter, World, answer, passing, request
 from tests.test_stories_review import critique
 

@@ -7,10 +7,10 @@ and the check is about where the name is written, not about rendering.
 import re
 from pathlib import Path
 
-from app import digest
 from app.core import brand
 from app.core.prompts import load_prompt
 from app.main import app
+from app.screens import digest
 from app.stories.delivery.plane import EXTERNAL_SOURCE
 from app.stories.delivery.render import to_html, to_markdown
 from app.stories.model import Criterion, UserStory

@@ -14,7 +14,7 @@ from app.analysis.reading.select import (
     stratified,
     with_parent_titles,
 )
-from app.graphs.request_match import BacklogItem
+from app.analysis.requests.match import BacklogItem
 
 
 def items() -> list[UnreadFeedback]:

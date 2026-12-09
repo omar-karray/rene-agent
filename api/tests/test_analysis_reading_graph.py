@@ -9,8 +9,8 @@ import pytest
 from app.analysis.graphs import pipeline, read_feedback
 from app.analysis.graphs.runner import run_analysis
 from app.analysis.reading.select import Selection
+from app.analysis.requests.match import BacklogItem
 from app.core.embeddings import FakeEmbedder
-from app.graphs.request_match import BacklogItem
 from tests.analysis_fakes import (
     NOW,
     FakeBacklog,

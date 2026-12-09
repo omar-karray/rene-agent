@@ -4,7 +4,7 @@ A feedback's reading as the API answers it: its needs in reading order, each wit
 (`resolution`, the wiki sections the verdict cites, its one-sentence reason: ADR-059), and `mixed` computed by
 code (`domain.needs.is_mixed`: open needs of both kinds, never a stored kind). The routes that build these
 (feedback detail, a request's page, Flux, the console) are lane D's and lane C's; the rows come from
-`app/need_reader.py`.
+`app/analysis/need_reader.py`.
 """
 
 from typing import Any

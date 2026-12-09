@@ -206,7 +206,7 @@ CLEARED: Counted = (  # what a reset cleared, the PO's objects only
     ("themes", "thème effacé", "thèmes effacés"),
     ("stories", "story effacée", "stories effacées"),
 )
-# A backlog diff's counts (`backlog_snapshot.backlog_diff`): « 2 éléments ajoutés, 1 a changé d'état ».
+# A backlog diff's counts (`backlog.snapshot.backlog_diff`): « 2 éléments ajoutés, 1 a changé d'état ».
 BACKLOG_COUNTS: Counted = (
     ("added", "élément ajouté", "éléments ajoutés"),
     ("removed", "élément retiré", "éléments retirés"),

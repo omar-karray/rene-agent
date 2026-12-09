@@ -62,7 +62,7 @@ chat threads.
 **Why an operator may write to Plane here.** René never writes to Plane without the PO's approval. This reset is not
 René writing to the backlog: it is reachable only from the console and `make`, never from René's graphs, its chat or
 the product screens, and it is confirmed each time against a preview ([ADR-049](/core/decisions/)). Code:
-`api/app/console_reset.py`, the scopes in `api/app/domain/reset.py`.
+`api/app/console/reset.py`, the scopes in `api/app/domain/reset.py`.
 
 ## « Compared with the previous run »
 

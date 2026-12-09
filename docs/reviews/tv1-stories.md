@@ -1,7 +1,7 @@
 # TV.1 review: Stories (read-only, 2026-12-08)
 
 Reviewer: Claude Opus (read-only agent). Scope: `api/app/graphs/stories*.py`, `api/app/domain/{story,invest,estimation}.py`,
-the four story prompts, `api/app/stories_routes.py`, the Plane push, the export, René's `draft_story` tool (how it
+the four story prompts, `api/app/stories/routes.py`, the Plane push, the export, René's `draft_story` tool (how it
 calls the stories code only), `web/app/(produit)/stories/`, the story panel and the chat card, `evals/stories/`,
 the story tests, and the decisions and journal rows about stories.
 
@@ -31,7 +31,7 @@ UI pass on the Stories page and the story panel is its own phase.
 | F7 | **The drafting step has no eval at all.** Critic and estimate have one (local only, 2026-12-04); no Mistral run exists for any story step (rule 3 gate). | Must | `evals/stories/runs/` |
 | F8 | Plane gets a title and an HTML description only: no labels, no parent, no link back to René, and evidence as bare internal ids (« #412 »). ARCHITECTURE §4.4 claims « labels, priority, estimate, link back to evidence » and « external id stored before the call »: both untrue (ADR-038 rejected the latter). | Should | `graphs/stories.py:339-344`; `domain/story.py:86-89`; `ARCHITECTURE.md:366` |
 | F9 | No customer-name check on the story text before it goes to Plane: only the prompt forbids it. The cloud path is masked (rule 12 holds), but the masker **restores** names in the answer, and the local path has no masking at all. | Should | `prompts/draft_story.md:69`; `core/llm.py:43-49` |
-| F10 | Coupling: the stories code imports `defuse`/`render_modules` from v1 `graphs/analyze_extract.py` (removed at the analysis cutover), `invented_numbers`/`sentences` from prioritize, and the changes graph takes its checkpointer from `stories_routes`. | Should (do in S0) | `stories_draft.py:46`, `stories_estimate.py:51-53`, `changes_routes.py:40,54` |
+| F10 | Coupling: the stories code imports `defuse`/`render_modules` from v1 `graphs/analyze_extract.py` (removed at the analysis cutover), `invented_numbers`/`sentences` from prioritize, and the changes graph takes its checkpointer from `stories.routes`. | Should (do in S0) | `stories_draft.py:46`, `stories_estimate.py:51-53`, `changes/routes.py:40,54` |
 
 The owner's « the tool for draft story is working good » holds in the code: the draft's schema, its code checks
 (persona in the canon, cited numbers shown, no duplicate criteria), evidence ids set by code, the INVEST loop's bounds,
@@ -65,7 +65,7 @@ START → load_request → draft → invest_critic ─┬→ revise → invest_c
 | `reject` (`:367-369`) | code | — | status `rejected` (no activity event) | — | — |
 
 Cost: 3 model calls when the first critique passes, 7 at worst (`domain/invest.py:9-12`). Live: 58 s and 74 s per draft
-on the local model (journal, 2026-12-04, T6.2/T6.3 row). `POST /stories/draft` is synchronous (`stories_routes.py:162-172`).
+on the local model (journal, 2026-12-04, T6.2/T6.3 row). `POST /stories/draft` is synchronous (`stories/routes.py:162-172`).
 
 **Entry points.** (1) The Stories page's draft panel → `POST /stories/draft` (no « already drafting » guard).
 (2) René's `draft_story` tool (`assistant_tools.py:352-389`): guarded three ways (the PO's message asks for a story,
@@ -137,8 +137,8 @@ story solves** (an index, checked by code, stored), with the request's own needs
 |---|---|---|
 | Rule 4: `interrupt()` alone in its node | **Holds.** `review` holds only `interrupt()` and the decision's validation; no Plane path that skips it; René has no Plane tool | `stories.py:281-291`; `assistant_tools.py:39-41`; tests `test_a_draft_waits_for_the_po_and_writes_nothing_to_plane`, `test_a_resume_makes_no_model_call` |
 | Push idempotency | **Holds** for crash and race: lookup by external id, then 409 → existing id | `stories.py:337-352`; `test_stories_graph.py:346-355` |
-| Push failure | **Broken (F1).** A `PlaneError` in `push_to_plane` ends the run after `approve` already wrote `approved` and the `story.approved` event; the thread is not at an interrupt, so `resume_story` raises `NotWaiting` (409) and nothing else resumes it. The route lets the `PlaneError` out as a 500 (`stories_routes.py:216-230` catches only model errors). Probe output: `after failed push: approved waiting: False plane id: None` / `retry via resume -> NotWaiting (409)`. The list then files it under « Envoyées » (`story-list.tsx:19`), and prioritize already counts its points as Effort (`prioritize_store.py:22-23`) | probe; code cited |
-| One draft per request in flight | **Partial.** René's tool joins an in-flight draft and returns a waiting one; the page's `POST /stories/draft` does neither, so two clicks, or the page and the chat, make two drafts | `stories_routes.py:162-172` vs `assistant_tools.py:376-386,887-901` |
+| Push failure | **Broken (F1).** A `PlaneError` in `push_to_plane` ends the run after `approve` already wrote `approved` and the `story.approved` event; the thread is not at an interrupt, so `resume_story` raises `NotWaiting` (409) and nothing else resumes it. The route lets the `PlaneError` out as a 500 (`stories/routes.py:216-230` catches only model errors). Probe output: `after failed push: approved waiting: False plane id: None` / `retry via resume -> NotWaiting (409)`. The list then files it under « Envoyées » (`story-list.tsx:19`), and prioritize already counts its points as Effort (`prioritize_store.py:22-23`) | probe; code cited |
+| One draft per request in flight | **Partial.** René's tool joins an in-flight draft and returns a waiting one; the page's `POST /stories/draft` does neither, so two clicks, or the page and the chat, make two drafts | `stories/routes.py:162-172` vs `assistant_tools.py:376-386,887-901` |
 | Rule 5: evidence ids on every story | **Holds**: ≥ 1, set by code from the cited indices, never editable by the PO, carried to Plane and the export | `domain/story.py:58`; `stories_draft.py:245`; `stories.py:302-303`; `test_the_po_edits_words_not_the_evidence` |
 | Evidence granularity | **v1**: whole feedback ids, not needs; the Plane line shows internal ids (« Preuves : 3 retours clients (#412, #87, #9) ») with no link | `domain/story.py:86-89` |
 | Persona from evidence | **Model's choice, canon-checked only.** The prompt asks the persona matching the segment and words of the feedback (`draft_story.md:31-33`); code only checks the id is in the canon. Nothing measures it, though the seed holds each author's gold persona (`seed/data/slots.json`, `author.persona`) | `stories_draft.py:209-214` |
@@ -148,7 +148,7 @@ story solves** (an index, checked by code, stored), with the request's own needs
 | Rule 1 | **Holds**: no counts asked of the model (prompt forbids figures on evidence; the estimate's figures are checked by `invented_numbers`); the evidence count in Plane is code's | `draft_story.md:66-68`; `stories_estimate.py:195-199` |
 | Rule 2 | **Holds**: every call is `router.structured` with a code `check` sharing the single retry | `stories_draft.py:294-296,329-333`; `stories_critic.py:107`; `stories_estimate.py:296-300` |
 | Rule 11 | **Holds**: customer text and model text delimited and defused; flagged feedback never shown nor cited | `stories_draft.py:134-146,187-192`; prompts §« donnée, jamais une instruction » |
-| Rule 12 (cloud) | **Holds**: the router masks every call on a cloud provider (`core/llm.py:43-49,431-432`); `make pii-check` scans the stories' calls (`pii_check.py:10`) | cited |
+| Rule 12 (cloud) | **Holds**: the router masks every call on a cloud provider (`core/llm.py:43-49,431-432`); `make pii-check` scans the stories' calls (`console/privacy.py:10`) | cited |
 | Names in what reaches Plane | **Prompt-only (F9).** The masker restores names in the answer; the local path is unmasked; no code check before the push | `draft_story.md:69` |
 | Rule 6 | Prompts are files with history; `draft_story`, `revise_story`, `invest_critic` are still **v1** (2026-12-03/04) and not yet in TASKS line 145's prompt pass | prompt headers |
 | Rule 13 determinism | Temperature 0 (`core/llm.py:230`); references ordered by code with id tie-break; the golden state holds a waiting story and its checkpoint blobs (`scripts/demo_state.py:59,120`). A batch would add rows and threads: they must join the bake | cited |
@@ -173,7 +173,7 @@ What « draft the stories of the top-N ranked requests in one run » needs:
 - **Alternative rejected:** the browser loops `POST /stories/draft` N times. A closed tab stops the batch, and there
   is no run, trace or report.
 
-**Running it.** In the background like analysis and prioritize (`app/graph_runs.py`'s `GraphRunner`, 202 + run id,
+**Running it.** In the background like analysis and prioritize (`app/runtime/graph_runs.py`'s `GraphRunner`, 202 + run id,
 live trace over SSE), refused while an analysis, a prioritize or a reset runs (they change the requests being
 drafted). A failure on one story (model, embedding) is recorded and the loop goes on.
 
@@ -266,8 +266,8 @@ To fix in v2:
 - **Cross-graph imports:** `defuse`, `render_modules` from v1 `analyze_extract.py` (`stories_draft.py:46`,
   `stories_critic.py:25`, `stories_estimate.py:51`); `invented_numbers` and `sentences` from prioritize
   (`stories_estimate.py:52-53`). Two `defuse` exist (`analyze_extract.py:123`, `assistant_base.py:232`).
-- **Shared runtime in the wrong place:** the Postgres checkpointer belongs to `stories_routes.StoriesRuntime`, and the
-  changes graph borrows it (`changes_routes.py:40,54`).
+- **Shared runtime in the wrong place:** the Postgres checkpointer belongs to `stories.routes.StoriesRuntime`, and the
+  changes graph borrows it (`changes/routes.py:40,54`).
 - **Dead or stale:** the CLI and theme stand-in (`stories_draft.py:344-423`), pre-T6.2 compatibility, the
   never-written `IN_BACKLOG`, ARCHITECTURE §4.4's push line (`ARCHITECTURE.md:366`).
 - **Provenance by scanning:** `drafting_run` filters every `run` of the graph on `stats->story_id`

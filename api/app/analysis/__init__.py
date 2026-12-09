@@ -11,7 +11,8 @@ pure logic apart from I/O, graphs that only wire nodes:
 
 `graphs/pipeline.py` is the one `analyze` run the console launches: its three nodes are the three stages'
 graphs, each also runnable alone. `context.py` holds the dependencies every stage receives
-(`AnalysisContext`), `views.py` the read endpoints' response shapes.
+(`AnalysisContext`), `views.py` the read endpoints' response shapes, `routes.py` the run's endpoints,
+`need_reader.py` the needs as the readers downstream read them.
 
 Ownership while the lanes build in parallel: `reading/` and its graph are lane R's, `requests/` lane Q's,
 `themes/` lane T's; the files at this level, `domain/reset.py`, `db/models.py` and the migration are the

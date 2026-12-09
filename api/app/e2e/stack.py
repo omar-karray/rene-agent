@@ -20,6 +20,7 @@ import httpx
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.analysis.need_reader import facts_of, request_needs
 from app.connectors.plane import PlaneClient, WorkItem
 from app.core.settings import Settings, get_settings
 from app.db.models import (
@@ -49,7 +50,6 @@ from app.e2e.facts import (
     TriageFact,
 )
 from app.e2e.labels import dataset_id
-from app.need_reader import facts_of, request_needs
 from app.seed.load import EXTERNAL_SOURCE as SEED_SOURCE
 from app.seed.world import load_world
 from app.stories.delivery.plane import EXTERNAL_SOURCE as STORY_SOURCE

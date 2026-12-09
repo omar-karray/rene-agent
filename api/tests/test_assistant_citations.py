@@ -34,7 +34,7 @@ from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.tools.tool import render_result
 from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
-from app.request_routes import RequestDetail
+from app.screens.requests import RequestDetail
 from tests.activity_fakes import FakeActivityLog, event
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_graph import STOP, Chat

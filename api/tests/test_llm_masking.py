@@ -29,7 +29,7 @@ from app.core.llm import (
 )
 from app.core.redaction import PLACEHOLDER, Lexicon, Names, Pseudonymizer, StaticNames
 from app.core.settings import get_settings
-from app.graphs.calls import CallLog, CallRecord
+from app.runtime.calls import CallLog, CallRecord
 from tests.analysis_fakes import MODULES, ReadingModel, need, reading
 from tests.fakes import ScriptedToolModel, tool_call
 

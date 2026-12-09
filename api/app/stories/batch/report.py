@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any, Literal, get_args
 
 from app.domain.keys import format_key
-from app.provenance import RunRow
+from app.screens.provenance import RunRow
 from app.stories.batch.select import BatchCandidate
 from app.stories.views import BatchItem, BatchItemOutcome, BatchReport, SkipReason
 

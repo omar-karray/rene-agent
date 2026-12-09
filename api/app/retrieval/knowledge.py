@@ -7,7 +7,7 @@ Nothing else: not `docs/*.md` (the brief, tasks, journal, plans and ADR sources 
 (`seed/data`, `seed/world`), not the prompts. `discover` reads only below those two roots and refuses a file
 that resolves outside them (a symlink); a test proves the internal files cannot be reached.
 
-**Indexing** (`plan_index`, then `ChunkStore.write`, run by `app/console_knowledge.py`: by hand, and at API
+**Indexing** (`plan_index`, then `ChunkStore.write`, run by `app/console/knowledge.py`: by hand, and at API
 start-up when the sources moved): every page is cut by `chunking.py`; each chunk is compared with its row
 by the natural key `(source, lang, page_slug, anchor)`. A chunk whose `content_hash` changed (or a new one) is
 embedded by the configured embedder (the self-hosted model server, or in process; never a cloud API, rule

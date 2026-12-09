@@ -1,4 +1,4 @@
-"""The feed's endpoints (ADR-064, `app/activity_routes.py`): the console's « Activity » page and the chat's
+"""The feed's endpoints (ADR-064, `app/activity/routes.py`): the console's « Activity » page and the chat's
 notices, on the in-memory feed."""
 
 import asyncio
@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.activity.log import get_activity_log
-from app.activity_routes import notice_of, notices, resume_mark, router
+from app.activity.routes import notice_of, notices, resume_mark, router
 from app.core.settings import Settings, get_settings
 from tests.activity_fakes import FakeActivityLog, event
 

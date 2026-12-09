@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Table
 
 from app.connectors.plane import PlaneError, WorkItem
-from app.console_reset import (
+from app.console.reset import (
     CHECKPOINT_TABLES,
     DELETED,
     EMBEDDING_COLUMNS,
@@ -27,11 +27,12 @@ from app.console_reset import (
     get_reset_store,
     renes,
 )
-from app.console_seed import get_run_log
+from app.console.seed import get_run_log
 from app.core.settings import Settings
 from app.db.models import Base, Feedback
 from app.domain.reset import CLEARED_ALWAYS, KEPT_ALWAYS, READING, ResetPlan
-from app.graph_runs import (
+from app.main import app
+from app.runtime.graph_runs import (
     GraphRunner,
     get_analysis_runner,
     get_ingest_runner,
@@ -40,8 +41,7 @@ from app.graph_runs import (
     get_seed_runner,
     get_trace_hub,
 )
-from app.graphs.trace import TraceHub
-from app.main import app
+from app.runtime.trace import TraceHub
 from tests.test_console_seed import FakeRunLog, read_events
 
 FIXTURES = Path(__file__).parent / "fixtures" / "plane"

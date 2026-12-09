@@ -15,7 +15,7 @@ has **one client**, the only place in the code that knows its URLs (hard rule 8)
 | SMTP sender | Sending the weekly digest through Mailpit's SMTP | `api/app/connectors/smtp.py` |
 | `Storage` | Drops, raw archive, story exports: `s3` or `local` backend | `api/app/core/storage.py` |
 
-Plane's webhooks come in at `app/webhooks.py`, which verifies their HMAC signature.
+Plane's webhooks come in at `app/backlog/webhooks.py`, which verifies their HMAC signature.
 
 ## How they are built
 

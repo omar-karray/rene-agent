@@ -8,11 +8,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.catalog_routes import get_catalog_reader, get_now, get_scoring_rules
-from app.feedback_routes import get_feedback_reader
 from app.main import app
 from app.prioritization.rules.triage import TriageRules
-from app.triage_routes import BugRow, get_triage_reader, get_triage_rules
+from app.screens.catalog import get_catalog_reader, get_now, get_scoring_rules
+from app.screens.feedback import get_feedback_reader
+from app.screens.triage import BugRow, get_triage_reader, get_triage_rules
 from tests.test_catalog_routes import NOW, member
 from tests.test_catalog_routes import FakeReader as CatalogFake
 from tests.test_feedback_routes import FakeReader as FeedbackFake

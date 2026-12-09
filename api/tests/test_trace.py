@@ -3,8 +3,6 @@ Since TC.10 a model call's event also carries its call-log number, model, tokens
 
 import asyncio
 import json
-from collections.abc import Sequence
-from datetime import datetime
 from typing import Any, cast
 from uuid import uuid4
 
@@ -14,12 +12,9 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 
 from app.core.llm import ATTEMPT, LLMRouter
-from app.graphs.analyze import run_analyze
-from app.graphs.analyze_store import Processed
-from app.graphs.call_numbers import CallNumbers
-from app.graphs.calls import CallLog, CallRecord
-from app.graphs.trace import TraceHandler, TraceHub, counts, is_retry
-from tests.test_analyze_graph import ANDROID, GANTT, QUESTION, TWO_NAMES, MemoryStore, ScriptedModel, context
+from app.runtime.call_numbers import CallNumbers
+from app.runtime.calls import CallLog, CallRecord
+from app.runtime.trace import TraceHandler, TraceHub, counts, is_retry
 from tests.test_calls import ENV, RULES, Answer, JsonChatModel, MemorySink, State
 
 pytestmark = pytest.mark.anyio
@@ -66,50 +61,6 @@ async def test_unknown_runs_yield_nothing_and_old_runs_are_dropped() -> None:
         hub.open(run_id)
     assert (hub.is_live(1), hub.is_live(3)) == (False, True)
     assert await collect(hub, 99) == []
-
-
-async def test_an_analyze_run_is_traced_from_start_to_done_without_any_text() -> None:
-    hub, store = TraceHub(), MemoryStore.of(*GANTT, *ANDROID, QUESTION)
-    seen: list[int] = []
-    report = await run_analyze(
-        context(store, ScriptedModel(names=TWO_NAMES)), trace=hub, on_started=seen.append
-    )
-
-    events = await collect(hub, report.run_id)
-    assert seen == [report.run_id]  # told before the work, for the API to answer at once
-    assert {k: v for k, v in events[0].items() if k != "at"} == {
-        "type": "run",
-        "run_id": report.run_id,
-        "graph": "analyze",
-        "model": "gemma-test",
-    }
-    ats = [e["at"] for e in events]
-    assert ats == sorted(ats)  # every event stamped by the hub's one clock, runner's events included
-    assert events[-1]["type"] == "done" and events[-1]["report"]["themes"] == report.themes
-    nodes = [(e["type"], e["node"]) for e in events if e["type"].startswith("node_")]
-    assert nodes[:2] == [("node_start", "load_unread_feedback"), ("node_end", "load_unread_feedback")]
-    assert ("node_end", "save_themes") in nodes
-    loaded = next(e for e in events if e["type"] == "node_end" and e["node"] == "load_unread_feedback")
-    assert loaded["counts"]["pending"] == 9  # "read x / 9" in the console
-    dumped = json.dumps(events, ensure_ascii=False)
-    assert not any(text in dumped for text in (*GANTT, *ANDROID, QUESTION))  # names and numbers only
-    assert "Export PDF du Gantt complet" not in dumped  # not even the model's theme names
-
-
-class BrokenStore(MemoryStore):
-    async def save_insights(self, rows: Sequence[Processed], at: datetime) -> None:
-        raise RuntimeError("disk full")
-
-
-async def test_a_crashing_run_is_closed_with_its_error_and_its_trace_ends() -> None:
-    hub, store = TraceHub(), BrokenStore.of(*GANTT)
-    with pytest.raises(RuntimeError, match="disk full"):
-        await run_analyze(context(store, ScriptedModel()), trace=hub)
-    run = store.runs[1]
-    assert run["stats"]["error"] == "RuntimeError: disk full"
-    assert [s["node"] for s in run["stats"]["steps"]][:2] == ["load_unread_feedback", "read_feedback"]
-    events = await collect(hub, 1)
-    assert (events[-1]["type"], events[-1]["detail"]) == ("error", "RuntimeError: disk full")
 
 
 # ── TC.10: a model call in the trace, numbered as in the call log ───────────────────────────────────

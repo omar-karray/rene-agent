@@ -37,14 +37,14 @@ from app.core.settings import Settings, get_settings
 from app.db.checkpointer import shared_checkpointer
 from app.db.session import get_sessionmaker
 from app.domain.changes import TitleRefused
-from app.graph_runs import (
+from app.platform.llm import Router
+from app.runtime.graph_runs import (
     GraphRunner,
     get_analysis_runner,
     get_batch_runner,
     get_prioritize_runner,
     get_reset_runner,
 )
-from app.llm_routes import Router
 
 router = APIRouter(tags=["analysis"])
 

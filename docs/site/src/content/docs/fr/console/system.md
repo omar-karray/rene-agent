@@ -20,7 +20,7 @@ lus par la sonde (des comptes, jamais de secret ni de texte client). Les composa
 comme « planned » : la page est aussi une carte de ce qui reste à faire. Chaque groupe se replie, et la page s'en
 souvient.
 
-En dessous, `GET /system/overview` (`api/app/system.py`) lance une sonde par composant, en parallèle, chacune avec son
+En dessous, `GET /system/overview` (`api/app/platform/system.py`) lance une sonde par composant, en parallèle, chacune avec son
 propre délai court : un service lent passe sa propre carte à « down » et ne bloque jamais la page.
 
 ### Le choix du modèle
@@ -54,7 +54,7 @@ de vecteur (`GET /console/knowledge/status`) :
 « Rebuild » lance un passage en trois étapes, `read_sections`, `embed_sections` (seulement les sections nouvelles et
 modifiées) et `save_sections` (une transaction), suivi en direct comme les autres passages. Si le calcul des vecteurs
 échoue, le passage échoue et l'index reste tel qu'il était. L'index se rafraîchit aussi au démarrage de l'API,
-seulement si une section a changé ; il n'y a pas de surveillance des fichiers. Code : `api/app/console_knowledge.py`,
+seulement si une section a changé ; il n'y a pas de surveillance des fichiers. Code : `api/app/console/knowledge.py`,
 l'indexation dans `api/app/retrieval/knowledge.py`.
 
 ## Vérifications
@@ -74,4 +74,4 @@ Chaque ligne dit ce qui a été vérifié, en combien de temps, et si un échec 
 vérification depuis le démarrage de l'API est gardé en mémoire ; une vérification n'est pas un passage et n'a pas de
 ligne dans l'historique. La vérification « Model » attend tant qu'un passage utilise le modèle. Les commandes qui
 pilotent Docker (`make up`, `demo-bake`, `demo-reset`, les déploiements) restent dans `make` : l'API tourne dans un
-conteneur et ne pilote jamais Docker. Code : `api/app/console_checks.py`.
+conteneur et ne pilote jamais Docker. Code : `api/app/console/checks.py`.

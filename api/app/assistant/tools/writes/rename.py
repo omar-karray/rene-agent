@@ -1,7 +1,7 @@
 """Runs `propose_rename`, the chat's one write tool: René proposes, the PO decides, code applies (ADR-063).
 
 `propose_rename(ref, title)` writes a proposal and nothing else: the proposal row (`Changes.propose_rename`)
-and its graph, paused at its `interrupt()` (`graphs/changes.py`). It returns the card's data; the PO's
+and its graph, paused at its `interrupt()` (`changes/graph.py`). It returns the card's data; the PO's
 buttons (`POST /proposals/{id}/decision`) or her typed « oui » apply it. There is no model-visible tool that
 applies, decides or undoes anything.
 

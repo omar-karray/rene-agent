@@ -41,7 +41,7 @@ function Diagram({ source }: { source: string }) {
   return <div className="flex justify-center overflow-x-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-/** Each node that calls the model, and the prompt(s) it sends (TC.8, `api/app/prompt_usage.py`). */
+/** Each node that calls the model, and the prompt(s) it sends (TC.8, `api/app/console/prompt_usage.py`). */
 function NodePrompts({ graph, prompts }: { graph: GraphView; prompts: PromptSummary[] }) {
   const byNode = graph.nodes
     .map((node) => ({ node, names: prompts.filter((p) => p.nodes.includes(node)).map((p) => p.name) }))

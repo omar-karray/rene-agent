@@ -43,7 +43,14 @@ from app.assistant.tools.readers.canon import (
 from app.assistant.tools.result import ToolError
 from app.assistant.tools.sets.v1 import V1_TOOLS
 from app.assistant.tools.tool import render_result
-from app.feed_routes import AccountRow, CountGroup, FeedCount, FeedFilters, SqlFeedReader, grouped_count_query
+from app.screens.feed import (
+    AccountRow,
+    CountGroup,
+    FeedCount,
+    FeedFilters,
+    SqlFeedReader,
+    grouped_count_query,
+)
 from app.seed.world import load_world, mrr_eur, segment_of
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_counts import Recorder, where

@@ -45,8 +45,8 @@ from app.analysis.guided.graph import (
     build_graph,
 )
 from app.analysis.guided.queue import Note, Progress, progress
-from app.graphs.calls import CallLog
-from app.graphs.recorder import StepRecorder
+from app.runtime.calls import CallLog
+from app.runtime.recorder import StepRecorder
 
 THREAD = "guided-analysis"
 SEEN_SHOWN = 8  # the last feedback taken, listed under the panel's current one

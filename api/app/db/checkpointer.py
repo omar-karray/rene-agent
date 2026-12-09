@@ -13,7 +13,7 @@ LangGraph, which versions them itself: `setup_checkpointer` applies its migratio
 The API keeps one saver for every graph that pauses (`shared_checkpointer`): the stories, the changes graph's
 proposals and René's chat threads share its pool. It is opened on the first request that needs it and closed
 with the API (`close_shared_checkpointer` in the lifespan): the other endpoints and the tests never open it.
-(TV.1 W0: moved here from `stories_routes.StoriesRuntime`, which the changes graph and René borrowed it from.)
+(TV.1 W0: moved here from `stories.routes.StoriesRuntime`, which the changes graph and René borrowed it from.)
 """
 
 import asyncio

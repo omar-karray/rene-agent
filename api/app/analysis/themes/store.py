@@ -11,7 +11,7 @@ changed. A theme's generated label, summary and problems are written once, when 
 (ADR-063) is never written here.
 
 `theme.centroid` is in feedback space (plan §13): the unit mean of its member feedback's own vectors, as
-`reembed.theme_centroids` recomputes it, so `catalog_routes` and `stories_draft` keep ordering members by
+`reembed.theme_centroids` recomputes it, so `screens.catalog` and `stories_draft` keep ordering members by
 `Feedback.embedding`. A theme none of whose feedback has a vector yet (the model server was down when they
 were read) takes its requests' mean instead, from the same embedder; the next re-embed recomputes it.
 

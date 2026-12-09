@@ -21,8 +21,8 @@ from app.assistant.memory.budget import ContextBudget
 from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
 from app.core.llm import LLMRouter
-from app.llm_routes import get_llm_router
 from app.main import app
+from app.platform.llm import get_llm_router
 from tests.fakes import MemoryThreads, answer_json, tool_call, with_usage
 from tests.test_assistant_graph import ENV, STOP, Blocking, Chat
 

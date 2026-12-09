@@ -29,7 +29,7 @@ What the tools say:
   requests counts once in each. `get_object("module:gantt")`: the module's view.
 
 Hard rule 1: every number is code's. An account's `retours` is Flux's own count through the counting port
-(`feed_routes.count_query`, and `grouped_count_query` by account for the list), with the very filter
+(`screens.feed.count_query`, and `grouped_count_query` by account for the list), with the very filter
 `count_feedback(account=…)` builds: the list, the account's view and `count_feedback` give one number
 (tested). Periods are « the last N days » on the demo clock (rule 13). Sorting is code's, ties by name.
 
@@ -69,7 +69,7 @@ from app.assistant.tools.text import model_text
 from app.changes.shown import request_title, theme_label
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, Theme, feedback_theme
 from app.domain.vocabulary import Segment
-from app.feed_routes import MAX_DAYS, AccountRow, FeedFilters, period_start
+from app.screens.feed import MAX_DAYS, AccountRow, FeedFilters, period_start
 from app.seed.world import Account as CanonAccount
 from app.seed.world import Module
 

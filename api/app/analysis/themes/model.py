@@ -2,7 +2,7 @@
 
 A theme groups requests (a request is in at most one theme); bugs and features of one subject may share it
 (owner decision 1). Requests are grouped on their centroids (`request.centroid`, the unit mean of their needs'
-vectors); the theme's own centroid stays in feedback space for its readers (`catalog_routes`, `stories_draft`
+vectors); the theme's own centroid stays in feedback space for its readers (`screens.catalog`, `stories_draft`
 and `reembed` order or recompute members by `Feedback.embedding`), so the store computes it from the member
 feedback's vectors, never from the requests'.
 """

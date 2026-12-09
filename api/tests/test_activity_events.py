@@ -4,12 +4,12 @@ identifiers, never a title or a quote; tied to its run when there is one."""
 import asyncio
 
 from app.activity.scope import SYSTEM, enter_run
-from app.backlog_snapshot import BacklogSnapshot, PlaneItem, SnapshotCache, backlog_diff
-from app.console_reset import reset_event
+from app.backlog.snapshot import BacklogSnapshot, PlaneItem, SnapshotCache, backlog_diff
+from app.console.assignments import model_event
+from app.console.reset import reset_event
 from app.core.llm import ModelChoice
 from app.domain.reset import plan
-from app.graphs.ingest_store import ingested_event
-from app.model_assignments import model_event
+from app.ingest.store import ingested_event
 from app.seedgen.loader import Count, LoadReport
 from app.seedgen.routes import loaded_event
 from app.stories.store import story_event

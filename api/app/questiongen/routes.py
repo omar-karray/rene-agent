@@ -52,15 +52,7 @@ from app.bench.resolve import lineages
 from app.core.instruction import MAX_INSTRUCTION
 from app.core.llm import LLMError, LLMRouter
 from app.core.settings import Settings, get_settings
-from app.graph_runs import (
-    GraphRunner,
-    busy_graph,
-    get_analysis_runner,
-    get_ingest_runner,
-    get_prioritize_runner,
-    get_reset_runner,
-)
-from app.llm_routes import get_lab_router
+from app.platform.llm import get_lab_router
 from app.questiongen.graph import STEPS, QuestionGenContext, QuestionLLM, Step, generate_set
 from app.questiongen.store import (
     IMPORT_BYTES,
@@ -103,6 +95,14 @@ from app.questiongen.subjects import (
     dealable,
     layers_of,
     tool_names,
+)
+from app.runtime.graph_runs import (
+    GraphRunner,
+    busy_graph,
+    get_analysis_runner,
+    get_ingest_runner,
+    get_prioritize_runner,
+    get_reset_runner,
 )
 
 log = logging.getLogger(__name__)

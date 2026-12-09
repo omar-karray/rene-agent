@@ -1,5 +1,5 @@
 /**
- * The strategy lenses as the canon defines them (`GET /strategy`, app/strategy_routes.py, TT.5): their segment
+ * The strategy lenses as the canon defines them (`GET /strategy`, app/prioritization/strategy.py, TT.5): their segment
  * weights, the only thing a lens changes in the ranking, and the key results they serve. Names and KR texts are the
  * canon's own (French).
  */

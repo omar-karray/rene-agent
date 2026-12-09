@@ -11,9 +11,9 @@ to [Prompts](/console/prompts/)), and its last run.
 
 **The diagram cannot drift from the code.** It is not drawn by hand: the API asks each compiled graph for its own
 description (`get_graph()`), returns its steps, edges and Mermaid text (`GET /console/graphs`,
-`api/app/console_graphs.py`), and the browser renders it. A dashed arrow is decided at run time by a routing
+`api/app/console/graphs.py`), and the browser renders it. A dashed arrow is decided at run time by a routing
 function. When a run's node is itself a graph (the new analysis), the drawing opens it and shows its inner steps,
-the ones the live trace names (`api/app/graphs/drawing.py`).
+the ones the live trace names (`api/app/runtime/drawing.py`).
 
 ## One name per step
 
@@ -34,7 +34,6 @@ by name.
 | `assistant` | `prepare`, then `agent` and `tools` in turn (one read tool per round, 4 rounds at most), then `answer` | `agent`, `answer` |
 | `seedgen` | `plan`, `context`, `invent_companies`, `draft`, `check`, `write` | `invent_companies`, `draft` |
 | `questiongen` | `read_state`, `pick_subjects`, `write_questions`, `save_set` | `write_questions` |
-| `analyze_v1` | the previous analysis, kept compiled until the new one replaces it | `read_feedback`, `name_themes`, `match_to_backlog`, `write_requests` |
 
 `seedgen` and `questiongen` are console tools, not René's graphs: see [Feedback generator](/console/generator/) and
 [Question sets](/console/question-sets/). Three runs the runner starts are not LangGraph graphs but are recorded and

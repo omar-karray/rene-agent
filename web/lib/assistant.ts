@@ -35,7 +35,7 @@ export function isSection(ref: Ref | null): ref is Ref & { type: SectionType } {
   return ref?.type === "wiki" || ref?.type === "doc";
 }
 /**
- * One section of the knowledge index (`GET /knowledge/chunks/{id}`, api/app/knowledge_routes.py): what a wiki or docs
+ * One section of the knowledge index (`GET /knowledge/chunks/{id}`, api/app/retrieval/routes.py): what a wiki or docs
  * chip names (its heading, its page) and opens (`url`, the public page at the section, built by the API).
  */
 export type KnowledgeSection = {
@@ -246,7 +246,7 @@ export type PreviewView = {
 };
 export const MAX_WORKING_SET = 20; // api/app/assistant/memory/focus.py
 
-/** What the `@` picker offers (api/app/picker_routes.py), in its tie order. */
+/** What the `@` picker offers (api/app/screens/picker.py), in its tie order. */
 export type PickType = "request" | "theme" | "feedback" | "story" | "account";
 /** A row's second line, read by code: each type fills its own fields, the others are null. */
 export type RefHint = {

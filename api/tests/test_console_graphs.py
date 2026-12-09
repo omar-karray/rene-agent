@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from app.console_graphs import (
+from app.console.graphs import (
     CallsPage,
     CallView,
     DataView,
@@ -93,10 +93,9 @@ def reader() -> Iterator[FakeReader]:
 
 def test_graphs_are_described_by_langgraph_itself() -> None:
     views = {g["name"]: g for g in TestClient(app).get("/console/graphs").json()}
-    # René's graphs in pipeline order, then the owner's tools: the feedback generator (TC.7), question sets,
-    # then v1's analysis until the cutover to v2 (ADR-057)
+    # René's graphs in pipeline order, then the owner's tools: the feedback generator (TC.7), question sets
     rene = ["ingest", "analyze", "prioritize", "stories", "draft_stories", "assistant", "changes"]
-    assert list(views) == [*rene, "seedgen", "questiongen", "analyze_v1"]
+    assert list(views) == [*rene, "seedgen", "questiongen"]
     batch = {(e["source"], e["target"], e["conditional"]) for e in views["draft_stories"]["edges"]}
     assert {("draft_each", "draft_each", True), ("select_requests", "report", True)} <= batch
     chat = {(e["source"], e["target"], e["conditional"]) for e in views["assistant"]["edges"]}
@@ -131,8 +130,6 @@ def test_the_analyze_loop_and_its_exits_are_drawn_with_the_reading_stage_open() 
     } <= edges
     # the requests and themes stages drawn open too
     assert "plan_requests" not in analyze["nodes"] and "group_themes" not in analyze["nodes"]
-    v1 = {(e["source"], e["target"], e["conditional"]) for e in views["analyze_v1"]["edges"]}
-    assert ("embed_feedback", "read_feedback", True) in v1
 
 
 def test_runs_pass_the_limit_and_bound_it(reader: FakeReader) -> None:

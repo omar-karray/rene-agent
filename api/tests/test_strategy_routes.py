@@ -8,9 +8,9 @@ from fastapi.testclient import TestClient
 
 from app.core.settings import Settings, get_settings
 from app.main import app
+from app.prioritization.strategy import LENS_PAGE, get_world
 from app.seed.scenario import default_seed_dir
 from app.seed.world import load_world
-from app.strategy_routes import LENS_PAGE, get_world
 
 WORLD = load_world(default_seed_dir() / "world")
 

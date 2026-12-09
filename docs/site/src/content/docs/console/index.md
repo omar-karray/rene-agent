@@ -80,6 +80,6 @@ flowchart LR
 </figure>
 
 A button never waits for a run to finish: the API answers at once with the run's number (`202`), runs the graph in
-the background (`api/app/graph_runs.py`), and refuses a second run that would overlap (`409`). The console then
+the background (`api/app/runtime/graph_runs.py`), and refuses a second run that would overlap (`409`). The console then
 follows that number. The same runs can be started from `make` targets or from the product screens; they all land in
 the same history.

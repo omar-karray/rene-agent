@@ -18,53 +18,53 @@ from fastapi import Depends, FastAPI, Query
 from fastapi.responses import StreamingResponse
 
 from app import __version__
+from app.activity.routes import router as activity_router
 from app.activity.scope import current_user
-from app.activity_routes import router as activity_router
 from app.analysis.guided.routes import router as guided_router
-from app.analysis_routes import router as analysis_router
+from app.analysis.routes import router as analysis_router
 from app.assistant.routes import router as assistant_router
-from app.backlog_routes import router as backlog_router
+from app.backlog.routes import router as backlog_router
+from app.backlog.webhooks import router as webhooks_router
 from app.bench.routes import router as bench_router
 from app.bench.set_routes import router as bench_sets_router
-from app.catalog_routes import router as catalog_router
-from app.changes_routes import router as changes_router
-from app.console_checks import router as console_checks_router
-from app.console_graphs import router as console_graphs_router
-from app.console_knowledge import router as console_knowledge_router
-from app.console_knowledge import start_refresh
-from app.console_models import router as console_models_router
-from app.console_outcomes import router as console_outcomes_router
-from app.console_prompts import router as console_prompts_router
-from app.console_providers import router as console_providers_router
-from app.console_reset import router as console_reset_router
-from app.console_seed import router as console_seed_router
+from app.changes.routes import router as changes_router
+from app.console.checks import router as console_checks_router
+from app.console.graphs import router as console_graphs_router
+from app.console.knowledge import router as console_knowledge_router
+from app.console.knowledge import start_refresh
+from app.console.models import router as console_models_router
+from app.console.outcomes import router as console_outcomes_router
+from app.console.prompts import router as console_prompts_router
+from app.console.providers import router as console_providers_router
+from app.console.reset import router as console_reset_router
+from app.console.seed import router as console_seed_router
 from app.core import brand
 from app.core.settings import Settings, get_settings
 from app.db import runs
 from app.db.checkpointer import close_shared_checkpointer
 from app.db.session import dispose_engine, get_sessionmaker
 from app.evalruns.routes import router as evalruns_router
-from app.evidence_routes import router as evidence_router
-from app.feed_routes import router as feed_router
-from app.feedback_routes import router as feedback_router
-from app.health import router as health_router
-from app.home_routes import router as home_router
-from app.ingest_routes import router as ingest_router
-from app.insights_routes import router as insights_router
-from app.knowledge_routes import router as knowledge_router
-from app.llm_routes import router as llm_router
-from app.picker_routes import router as picker_router
+from app.ingest.routes import router as ingest_router
+from app.platform.health import router as health_router
+from app.platform.llm import router as llm_router
+from app.platform.storage import router as storage_router
+from app.platform.system import router as system_router
 from app.prioritization.routes import router as prioritize_router
+from app.prioritization.strategy import router as strategy_router
 from app.questiongen.routes import router as questiongen_router
-from app.request_routes import router as request_router
+from app.retrieval.routes import router as knowledge_router
+from app.screens.catalog import router as catalog_router
+from app.screens.evidence import router as evidence_router
+from app.screens.feed import router as feed_router
+from app.screens.feedback import router as feedback_router
+from app.screens.home import router as home_router
+from app.screens.insights import router as insights_router
+from app.screens.picker import router as picker_router
+from app.screens.requests import router as request_router
+from app.screens.triage import router as triage_router
 from app.seedgen.routes import router as seedgen_router
-from app.simulate_routes import router as simulate_router
-from app.storage_routes import router as storage_router
-from app.stories_routes import router as stories_router
-from app.strategy_routes import router as strategy_router
-from app.system import router as system_router
-from app.triage_routes import router as triage_router
-from app.webhooks import router as webhooks_router
+from app.simulator.routes import router as simulate_router
+from app.stories.routes import router as stories_router
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log_app_info()
     sweep = start_closing_dead_runs(get_settings())
     # The knowledge index brought in step with its sources, in the background: start-up does not wait for it,
-    # and with nothing changed it does nothing (ADR-052, `console_knowledge.start_refresh`).
+    # and with nothing changed it does nothing (ADR-052, `console.knowledge.start_refresh`).
     refresh = start_refresh(get_settings())
     yield
     if sweep is not None and not sweep.done():

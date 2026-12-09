@@ -22,7 +22,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Table
 
-from app.console_reset import DELETED, KEPT_ROWS, READING_ROWS
+from app.console.reset import DELETED, KEPT_ROWS, READING_ROWS
 from app.db.models import Base, EvalSource, EvalStatus
 from app.evalruns import __main__ as cli
 from app.evalruns.cases import READERS as CASE_READERS

@@ -19,11 +19,11 @@ from fastapi.testclient import TestClient
 from app.analysis.graphs import pipeline
 from app.analysis.graphs.runner import run_analysis
 from app.assistant.turn import run_turn
-from app.console_models import get_assignment_store, get_evals_dir
+from app.console.eval_scores import latest_scores
+from app.console.models import get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, LLMUnavailable, ModelChoice, ModelProvider, ProviderConfig, listed_models
-from app.eval_scores import latest_scores
-from app.llm_routes import get_llm_router
 from app.main import app
+from app.platform.llm import get_llm_router
 from tests.analysis_fakes import (
     MemoryReadingStore,
     MemoryRunStore,

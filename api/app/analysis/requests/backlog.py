@@ -1,4 +1,4 @@
-"""A written request as backlog matching reads it: the adapter to `graphs/request_match.Need` (contract).
+"""A written request as backlog matching reads it: the adapter to `match.Need` (contract).
 
 Matching is reused unchanged (plan §13, « Backlog »): code shortlists the work items by the request's centroid
 against their titles, the parent hint counts the request's feedback that are comments under a work item, the
@@ -8,11 +8,11 @@ calls `match_needs` with these and re-measures the 0.60 floor on need centroids.
 
 from collections.abc import Sequence
 
+from app.analysis.requests.match import Need
 from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
 from app.analysis.requests.store import SavedRequest, saved_key
 from app.core.model_io import defuse
 from app.domain.requests import SHORTLIST_FLOOR
-from app.graphs.request_match import Need
 
 # The similarity under which a work item is not shown to the judge (request centroid vs work-item title).
 # Measured on feedback centroids (0.60, journal T4.4); a request's centroid is now a mean of need vectors
@@ -37,8 +37,8 @@ def brief_of(request: WrittenRequest) -> str:
 
 
 def need_for_matching(request: WrittenRequest, needs: Sequence[OpenNeed]) -> Need:
-    """`request_match.Need` of a written request: one voice per unflagged feedback behind it, its comment id
-    when it is a Plane comment (the parent hint), in feedback order."""
+    """`analysis.requests.match.Need` of a written request: one voice per unflagged feedback behind it, its
+    comment id when it is a Plane comment (the parent hint), in feedback order."""
     mine = sorted(
         (n for n in needs if n.id in set(request.need_ids)), key=lambda n: (n.feedback_id, n.position)
     )
@@ -52,8 +52,9 @@ def need_for_matching(request: WrittenRequest, needs: Sequence[OpenNeed]) -> Nee
 
 
 def saved_for_matching(request: SavedRequest) -> Need:
-    """`request_match.Need` of a saved request whose backlog check is still to make (Plane was unreachable
-    when it was saved): its key `request-<id>`, its needs' centroid, its own text, its comment ids."""
+    """`analysis.requests.match.Need` of a saved request whose backlog check is still to make (Plane was
+    unreachable when it was saved): its key `request-<id>`, its needs' centroid, its own text, its
+    comment ids."""
     return Need(
         key=saved_key(request.id),
         centroid=unit_mean(request.need_vectors),

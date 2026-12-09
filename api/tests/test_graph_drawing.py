@@ -1,11 +1,11 @@
-"""A graph as the console draws it (`graphs/drawing.py`): stages open, their end markers replaced by the edges
-that leave them, step names unique."""
+"""A graph as the console draws it (`runtime/drawing.py`): stages open, their end markers replaced by the
+edges that leave them, step names unique."""
 
 import pytest
 from langchain_core.runnables.graph import Edge, Graph, Node
 
 from app.analysis.graphs import pipeline
-from app.graphs.drawing import drawn, flat
+from app.runtime.drawing import drawn, flat
 
 
 def drawing(nodes: list[str], edges: list[tuple[str, str, bool]]) -> Graph:

@@ -24,13 +24,15 @@ from app.connectors.plane import PlaneClient
 from app.connectors.relay import parse_relayed
 from app.core.settings import Settings, get_settings
 from app.core.storage import LocalBackend, Storage
-from app.graph_runs import GraphRunner, get_analysis_runner, get_ingest_runner, get_prioritize_runner
-from app.graphs.ingest_normalize import INAPP_PREFIX, AccountDirectory, InappDrop, from_drop
+from app.ingest.normalize import INAPP_PREFIX, AccountDirectory, InappDrop, from_drop
 from app.main import app
+from app.platform.storage import get_storage
+from app.runtime.graph_runs import GraphRunner, get_analysis_runner, get_ingest_runner, get_prioritize_runner
 from app.seed import load
 from app.seed.scenario import default_seed_dir
 from app.seed.world import World, load_world
-from app.simulate import (
+from app.simulator.routes import InjectGate, get_inject_gate, get_plane_factory
+from app.simulator.simulate import (
     EXTERNAL_SOURCE,
     MAX_ITEMS,
     InjectReport,
@@ -43,8 +45,6 @@ from app.simulate import (
     load_signals,
     written_at,
 )
-from app.simulate_routes import InjectGate, get_inject_gate, get_plane_factory
-from app.storage_routes import get_storage
 from tests.fakes import FakePlane
 from tests.test_ingest_graph import NOW, PARIS, Sources, _sources
 

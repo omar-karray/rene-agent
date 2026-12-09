@@ -5,7 +5,7 @@ same rows. Its transaction commits on success and rolls everything back when the
 
 `MemoryChangeStore(namings)` seeds requests and themes from their texts alone, for the tests that only rename.
 `reset(forget_po=…)` is « Reset analysis » at scope `grouping` with `changes/keep.kept`'s cascade, as
-`console_reset.SqlResetStore.clear` runs it in SQL.
+`console.reset.SqlResetStore.clear` runs it in SQL.
 """
 
 import copy
@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
 from app.analysis.requests.evidence import PlacedNeed, derived_evidence
+from app.analysis.requests.match import BacklogMatch
 from app.analysis.requests.model import OpenNeed, unit_mean
 from app.analysis.themes.members import member_changes
 from app.changes.keep import NeedFacts, kept
@@ -22,7 +23,6 @@ from app.changes.store import AlreadyLogged, ChangeTx, EntryRow, NewEntry, NewPr
 from app.domain.activity import NewEvent
 from app.domain.changes import Naming, NeedState, RequestRow, RequestState, Target, ThemeState
 from app.domain.vocabulary import ProposalStatus
-from app.graphs.request_match import BacklogMatch
 from app.prioritization.overrides.model import Override
 from tests.analysis_fakes import MemoryRequestStore, MemoryThemeStore, StoredRequest, StoredTheme
 

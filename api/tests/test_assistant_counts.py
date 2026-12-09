@@ -29,11 +29,12 @@ from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.v1 import V1_TOOLS
 from app.assistant.tools.sets.v2 import V2_TOOLS
 from app.assistant.tools.tool import render_result
-from app.backlog_links import get_link_reader as links_dependency
-from app.backlog_routes import get_snapshot_cache
-from app.backlog_snapshot import SnapshotCache
-from app.catalog_routes import get_now, get_scoring_rules
-from app.feed_routes import (
+from app.backlog.links import get_link_reader as links_dependency
+from app.backlog.routes import get_snapshot_cache
+from app.backlog.snapshot import SnapshotCache
+from app.main import app
+from app.screens.catalog import get_now, get_scoring_rules
+from app.screens.feed import (
     AccountRow,
     CountGroup,
     FeedCount,
@@ -45,7 +46,6 @@ from app.feed_routes import (
     get_feed_reader,
     grouped_count_query,
 )
-from app.main import app
 from tests.fakes import answer_json, tool_call
 from tests.test_assistant_graph import STOP, Chat
 from tests.test_assistant_tools import FakeData, FakeDrafts

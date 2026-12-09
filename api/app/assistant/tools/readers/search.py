@@ -30,8 +30,8 @@ from app.assistant.tools.readers.knowledge import SearchKnowledgeArgs, search_do
 from app.assistant.tools.readers.lists import request_row
 from app.assistant.tools.readers.objects import theme_row
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
-from app.catalog_routes import RequestRow, ThemeView
 from app.domain.vocabulary import Segment
+from app.screens.catalog import RequestRow, ThemeView
 
 Scope = Literal["feedback", "request", "theme", "backlog", "wiki", "docs"]
 

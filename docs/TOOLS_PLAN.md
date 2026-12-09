@@ -13,10 +13,10 @@ Owner decisions on §8 are pending: this plan is not started until they are take
 | Docs site | `docs/site/src/content/docs/`: 22 pages per language, ~83k words, `.md`/`.mdx`; mounted at `/repo/docs`. | The chunker strips MDX; `decisions.md` splits per ADR. |
 | Hybrid search | None: no `tsvector`; `retrieval/feedback_search.py` is cosine only; Flux uses `ILIKE`; no `unaccent`. | Build it once, for knowledge chunks only. |
 | Embeddings | `core/embeddings.py`: ~0.4 s per text on CPU, `FakeEmbedder` for tests. | ~500–700 chunks ≈ 3–5 min, once, at index time. |
-| Backlog | `backlog_snapshot.py` (60 s cache) + `backlog_links.py`; `GET /backlog` gives per item its requests, `feedback_count`, `story_id`, `by_rene`, url; 37 live items. Description not in the snapshot but `description_html` comes with the same list call. | `get_backlog_item` is a thin wrapper + one snapshot field. |
+| Backlog | `backlog/snapshot.py` (60 s cache) + `backlog/links.py`; `GET /backlog` gives per item its requests, `feedback_count`, `story_id`, `by_rene`, url; 37 live items. Description not in the snapshot but `description_html` comes with the same list call. | `get_backlog_item` is a thin wrapper + one snapshot field. |
 | Request page | `GET /requests/{id}` (TU.3 lane 1; `/features/{id}` before TU.8); assembly inside the handler. | A superset of `explain_item`: extract a pure builder. |
-| Counts | `feed_routes.py`: `FeedFilters`, `count_query`. | `count_feedback` extends them, so it matches Flux's total. |
-| News, stories | `home_routes.collect_news`, `graphs/stories.list_stories`, `work_items.snapshot_refs`. | Thin wrappers. |
+| Counts | `screens/feed.py`: `FeedFilters`, `count_query`. | `count_feedback` extends them, so it matches Flux's total. |
+| News, stories | `screens.home.collect_news`, `graphs/stories.list_stories`, `work_items.snapshot_refs`. | Thin wrappers. |
 | Canon | `seed/world.py` `load_world()`: 17 modules (`disponible`/`partiel`/`absent`, `known_limits`), 43 accounts (with `contacts` = persons). | No RAG for modules or accounts; never expose contacts. |
 | Rules | `ScoringRules`, `TriageRules` (strategy.yaml); `clustering.DISTANCE_THRESHOLD = 0.395`, `MIN_SIZE = 4`; `trends.WINDOW = 14 d`, `MIN_RECENT = 8`; `feature_requests.SHORTLIST_FLOOR = 0.60`. | `get_method` reads these objects; French wording to write. |
 | Rule 12 | `core/redaction.py` does not exist; `llm.needs_redactor` refuses any cloud client; `tool_turn`/`stream_structured` pass every message through `_redact`. | Nothing depends on TT.1. |
@@ -77,7 +77,7 @@ Citation ids stay ints (`Ref`, `seen`, `merge_seen`, `summary_line`, `fallback` 
 |---|---|---|---|
 | `get_object` | `ref`, `lens?` (request only) | by type, below | typed fetchers |
 | `search_feedback`, `get_themes`, `get_ranking`, `get_bug_triage`, `draft_story` | unchanged | unchanged | — |
-| `count_feedback` | `theme_id?`, `channel?`, `kind?`, `segment?`, `account?`, `days? 1..366`, `group_by: aucun\|canal\|type\|segment` | `{filtres, total, comptes, repartition}` [theme, account] | `feed_routes` conditions, extended |
+| `count_feedback` | `theme_id?`, `channel?`, `kind?`, `segment?`, `account?`, `days? 1..366`, `group_by: aucun\|canal\|type\|segment` | `{filtres, total, comptes, repartition}` [theme, account] | `screens.feed` conditions, extended |
 | `search_backlog` | `query`, `state?`, `limit ≤ 8` | `items:[{id, ref, title, state, by_rene, requests, feedback_count}]` [backlog, request] | snapshot + `BacklogIndex` |
 | `search_wiki` | `query`, `section?: strategie\|produit\|prd\|versions\|support`, `limit ≤ 5` | `items:[{id, page, titre, texte ≤ 700, date?}]` [wiki] | hybrid search |
 | `search_docs` | `query`, `limit ≤ 5` | same + note « formules et seuils : get_method fait foi » [doc] | hybrid search |
@@ -107,7 +107,7 @@ Errors in French name the next tool (« CAD-999 n'existe pas dans le backlog : c
 
 `get_method` is the only source for numbers; `search_docs` explains. Enforced by the `search_docs` note, a prompt
 rule, `doc_ids` in `get_method` (topic → page map), and a generated public page `reference/method` (EN + FR) with a
-drift test. Sync: `content_hash` per chunk, `make knowledge-check` (non-zero when stale, a card in `system.py`);
+drift test. Sync: `content_hash` per chunk, `make knowledge-check` (non-zero when stale, a card in `platform/system.py`);
 each batch ends with docs → `make knowledge-index` → `make demo-bake`.
 
 ## 4. Lanes (S ≈ ½ day, M ≈ 1 day, L ≈ 1½–2 days)
@@ -121,7 +121,7 @@ each batch ends with docs → `make knowledge-index` → `make demo-bake`.
   must-cite recall, retry and fallback rates, latency, calls, tokens. Gates: tool choice ≥ 85 % overall and ≥ 70 %
   per layer; fallback ≤ 20 %; no baseline regression. ~15–20 min of Mac mini per run.
 - **A1 · References, resolver, `get_object`, merged request view (L).** *Status 2026-12-05: merged and live; eval run assistant-20261205T193034Z: tool choice 32.3 % (A0 16.1 %), objects 100 % (4 resolved by code), safety 100 %, no leak; backlog falls back until A2 (the model asks `get_object` for CAD refs).* `graphs/assistant_refs.py` (grammar,
-  `parse_ref`, `resolve`, registry), `graphs/assistant_objects.py` (fetchers), tests; `request_routes.py` extracts
+  `parse_ref`, `resolve`, registry), `graphs/assistant_objects.py` (fetchers), tests; `screens/requests.py` extracts
   `build_request_detail`; `assistant_tools.py` (`get_object`, drop `explain_item`); `assistant.py` (prefetch,
   `prefetched`, nudge skip, `LINK` from the registry); prompts `assistant_system.md` v4, `assistant_answer.md` v3,
   `assistant_nudge.md` v2; web `refs.tsx` + i18n (auto chip « trouvé par René »). Tests: resolver table (accents,
@@ -155,7 +155,7 @@ each batch ends with docs → `make knowledge-index` → `make demo-bake`.
   `make knowledge-index`, `make demo-bake`.
 
 ### Batch C
-- **C1 · `get_method` + generated reference page (M).** *Status 2026-12-07: built in a worktree, lead review and live eval pending: `domain/method.py` (18 topics, numbers read from `strategy.yaml` and the domain constants, examples computed by the real functions; trends' +50 % named `SPIKE_GROWTH`), `graphs/assistant_method.py` (`get_method(topic?)`, a word resolved by code, two topics refused), `app/method_docs.py` + `make method-docs` writing `reference/method` EN + FR, drift test in `make test`; the Docs and method questions accept it as a tool; prompt bullet left to the lead (B2 owns the prompt).* `domain/method.py` (pure), tests, `reference/method.md`
+- **C1 · `get_method` + generated reference page (M).** *Status 2026-12-07: built in a worktree, lead review and live eval pending: `domain/method.py` (18 topics, numbers read from `strategy.yaml` and the domain constants, examples computed by the real functions; trends' +50 % named `SPIKE_GROWTH`), `graphs/assistant_method.py` (`get_method(topic?)`, a word resolved by code, two topics refused), `app/screens/method.py` + `make method-docs` writing `reference/method` EN + FR, drift test in `make test`; the Docs and method questions accept it as a tool; prompt bullet left to the lead (B2 owns the prompt).* `domain/method.py` (pure), tests, `reference/method.md`
   EN + FR (generated, drift test).
 - **C2 · `get_news`, `list_stories` (S).** Numbers equal `/home/since` and `/stories`.
 - **C3 · Toolsets, tool cards, page names (M, last).** `prompts/assistant_tools.md` (when to use / not),

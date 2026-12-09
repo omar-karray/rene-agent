@@ -66,7 +66,7 @@ from app.prioritization.views import (
     ThemeRollupView,
     ValueEffortView,
 )
-from app.provenance import GeneratedBy
+from app.screens.provenance import GeneratedBy
 from app.seed.world import World
 
 COMMITTED: tuple[MoSCoW, ...] = ("must", "should", "could")  # the categories that take feature capacity

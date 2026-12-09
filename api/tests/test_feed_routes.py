@@ -10,13 +10,14 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 
-from app.backlog_links import LinkRows
-from app.backlog_links import get_link_reader as links_dependency
-from app.backlog_routes import get_snapshot_cache
-from app.backlog_snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache
-from app.catalog_routes import get_now, get_scoring_rules
+from app.backlog.links import LinkRows
+from app.backlog.links import get_link_reader as links_dependency
+from app.backlog.routes import get_snapshot_cache
+from app.backlog.snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache
 from app.domain.needs import NeedFacts, feedback_kinds
-from app.feed_routes import (
+from app.main import app
+from app.screens.catalog import get_now, get_scoring_rules
+from app.screens.feed import (
     Cursor,
     FeedFilters,
     FeedRow,
@@ -26,8 +27,7 @@ from app.feed_routes import (
     grouped_count_query,
     like_pattern,
 )
-from app.feedback_routes import RequestLink, ThemeLink
-from app.main import app
+from app.screens.feedback import RequestLink, ThemeLink
 from tests.test_backlog_routes import ROWS, SNAPSHOT, FakeLinks
 from tests.test_scoring import RULES
 

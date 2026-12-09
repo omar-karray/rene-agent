@@ -74,7 +74,7 @@ coup d'œil, le PO distingue un jugement d'un calcul, et voit quel modèle a por
 
 **Lu dans ce qui est enregistré, jamais deviné.** L'API renvoie un objet `generated_by` (fournisseur, modèle,
 numéro d'exécution, date, prompts) sur `GET /themes`, `/requests`, `/prioritize`, `/stories/{id}` et
-`/feedback/{id}`. Il est lu dans les exécutions que les graphes ont enregistrées (`app/provenance.py`) : une ligne
+`/feedback/{id}`. Il est lu dans les exécutions que les graphes ont enregistrées (`app/screens/provenance.py`) : une ligne
 sans exécution n'en reçoit pas, et la puce dit alors « René » seul, jamais un modèle deviné. Un prompt n'est nommé avec
 sa version que là où cette version a été enregistrée avec le résultat (le verdict INVEST, l'estimation) ; ailleurs,
 par son seul nom de fichier, car le fichier d'aujourd'hui peut être plus récent que celui qui a écrit le texte.

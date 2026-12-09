@@ -23,7 +23,7 @@ from app.analysis.requests.place import Placement
 from app.changes.ops.place import PlaceArgs
 from app.changes.service import NewRequest
 from app.domain.keys import format_key
-from app.provenance import GeneratedBy
+from app.screens.provenance import GeneratedBy
 
 
 class Draft(BaseModel):

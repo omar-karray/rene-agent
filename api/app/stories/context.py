@@ -20,9 +20,9 @@ from typing import Any
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from app.core.llm import LLMRouter
-from app.graphs.calls import CallSink
 from app.prioritization.rules.plan import Plan
 from app.prioritization.rules.scoring import MoSCoW
+from app.runtime.calls import CallSink
 from app.stories.basis.store import BasisStore
 from app.stories.delivery.export import ExportSink
 from app.stories.delivery.plane import PlanePort

@@ -8,8 +8,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.analysis_routes import get_after_analysis, get_context_factory
-from app.graph_runs import (
+from app.analysis.routes import get_after_analysis, get_context_factory
+from app.main import app
+from app.runtime.graph_runs import (
     GraphRunner,
     get_analysis_runner,
     get_batch_runner,
@@ -17,8 +18,7 @@ from app.graph_runs import (
     get_reset_runner,
     get_trace_hub,
 )
-from app.graphs.trace import TraceHub
-from app.main import app
+from app.runtime.trace import TraceHub
 from tests.analysis_fakes import MemoryReadingStore, ReadingModel, analysis_context, need, reading
 
 GANTT = "Il nous faut le Gantt complet en PDF pour le comité."

@@ -59,7 +59,7 @@ if (
 
 Lang = Literal["fr", "en"]
 LANGS: tuple[Lang, ...] = ("fr", "en")
-REFERENCE_PAGE = "app/method"  # the generated page, on the docs site (`app/method_docs.py`)
+REFERENCE_PAGE = "app/method"  # the generated page, on the docs site (`app/screens/method.py`)
 STRATEGY = "seed/world/strategy.yaml"
 
 
@@ -698,7 +698,7 @@ def _backlog(r: MethodRules) -> Topic:
                 f"First case: {verdict(picked, one, 'en')}. Second case: {verdict(tied, tie, 'en')}.",
             ),
         ),
-        code=(_module(requests), "api/app/graphs/request_match.py"),
+        code=(_module(requests), "api/app/analysis/requests/match.py"),
         doc=ANALYSIS_PAGE,  # each request is matched with the backlog at the end of the analysis
         aliases=("backlog", "rapprochement", "match", "matching", "correspondance", "ticket", "tickets"),
     )
@@ -1256,7 +1256,7 @@ def _lenses(r: MethodRules) -> Topic:
                 + ".",
             ),
         ),
-        code=(_module(scoring), "api/app/strategy_routes.py"),
+        code=(_module(scoring), "api/app/prioritization/strategy.py"),
         doc=DocLink(PRIORITIZATION, Text("les-commandes", "the-controls")),  # the lens is a control
         aliases=("lentille", "lens", "lenses", "strategie", "segment", "segments", "poids"),
     )

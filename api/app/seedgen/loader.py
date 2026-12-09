@@ -43,7 +43,7 @@ from app.connectors.plane import PlaneClient
 from app.connectors.relay import Sender, relayed_html
 from app.core.storage import Storage
 from app.domain.keys import FIRST_GENERATED_ACCOUNT, account_number, format_key
-from app.graphs.ingest_normalize import INAPP_PREFIX, DropAccount, DropUser, InappDrop
+from app.ingest.normalize import INAPP_PREFIX, DropAccount, DropUser, InappDrop
 from app.seed.load import EXTERNAL_SOURCE as SEED_SOURCE
 from app.seedgen.batch import Batch, GenAccount, GenItem
 

@@ -1,5 +1,5 @@
-"""The digest mail (T8.3, `app/digest.py`) and its SMTP sender (`connectors/smtp.py`): rendering, headers, the
-recipient guard, and the proof that ingest never reads the digest back as feedback. Offline."""
+"""The digest mail (T8.3, `app/screens/digest.py`) and its SMTP sender (`connectors/smtp.py`): rendering,
+headers, the recipient guard, and the proof that ingest never reads the digest back as feedback. Offline."""
 
 import smtplib
 from datetime import UTC, datetime, timedelta
@@ -13,8 +13,8 @@ import pytest
 from app.connectors.mailpit import support_query
 from app.connectors.smtp import SmtpError, SmtpSender
 from app.core.settings import Settings
-from app.digest import Links, check_recipient, day, message, render
 from app.domain.news import Arrival, BugFacts, LastRuns, ThemeFacts, build_news
+from app.screens.digest import Links, check_recipient, day, message, render
 
 PARIS = ZoneInfo("Europe/Paris")
 AT = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
@@ -158,7 +158,7 @@ def mailpit_matches(query: str, mail: EmailMessage, tags: tuple[str, ...] = ()) 
 
 def test_ingest_never_reads_the_digest_back() -> None:
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
-    query = support_query(settings.support_inbox)  # what `graphs/ingest.py` searches Mailpit with
+    query = support_query(settings.support_inbox)  # what `ingest/graph.py` searches Mailpit with
     digest = message(render(news(), LINKS, PARIS), sender=settings.digest_from, to=settings.digest_to, at=AT)
     customer = EmailMessage()
     customer["To"] = settings.support_inbox  # a seeded customer mail: the positive control

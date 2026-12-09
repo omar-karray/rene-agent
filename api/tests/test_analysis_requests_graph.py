@@ -18,10 +18,10 @@ from pydantic import BaseModel
 from app.analysis.graphs import pipeline, plan_requests
 from app.analysis.graphs.runner import run_analysis
 from app.analysis.requests.evidence import EvidenceRow
+from app.analysis.requests.match import BacklogItem, MatchVerdict
 from app.analysis.requests.model import OpenNeed, RequestPlan
 from app.core.embeddings import Vector
 from app.domain.vocabulary import NeedKind
-from app.graphs.request_match import BacklogItem, MatchVerdict
 from tests.analysis_fakes import (
     FakeBacklog,
     MemoryReadingStore,

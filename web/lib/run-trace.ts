@@ -1,5 +1,5 @@
 /**
- * The live trace of a graph run (`GET /runs/{id}/trace`, api/app/graphs/trace.py), shared by the developer console
+ * The live trace of a graph run (`GET /runs/{id}/trace`, api/app/runtime/trace.py), shared by the developer console
  * and the product screens: one hook follows a run, one pure function turns its events into steps and progress.
  * The trace holds names and numbers only, never customer text: what the screens show is built from those.
  */

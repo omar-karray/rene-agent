@@ -25,7 +25,7 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.sets.toolset import ToolSet
 from app.assistant.tools.sets.v1 import V1
 from app.core.llm import LLMRouter, Tokens
-from app.graphs.calls import CallSink
+from app.runtime.calls import CallSink
 
 MAX_QUESTION_CHARS = 2000
 

@@ -149,7 +149,8 @@ def _imports(path: Path) -> set[str]:
 
 
 def test_no_graph_of_rene_imports_the_generator_and_the_generator_imports_no_model_class() -> None:
-    for path in (APP / "graphs").glob("*.py"):
+    graphs = [*(APP / "ingest").glob("*.py"), *(APP / "runtime").glob("*.py")]  # `app/graphs/` before TC.39
+    for path in [*graphs, APP / "changes" / "graph.py", APP / "analysis" / "requests" / "match.py"]:
         assert not any(m.startswith("app.seedgen") for m in _imports(path)), path.name
     for path in (APP / "seedgen").glob("*.py"):
         imports = _imports(path)

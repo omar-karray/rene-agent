@@ -30,6 +30,7 @@ from app.analysis.reading.store import (
     parse_need_key,
 )
 from app.analysis.requests.evidence import EvidenceRow, PlacedNeed, derived_evidence
+from app.analysis.requests.match import BacklogItem, BacklogMatch, BacklogUnavailable
 from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
 from app.analysis.requests.store import SavedRequest, parse_saved_key, placed_needs
 from app.analysis.themes.members import Member, member_changes
@@ -38,7 +39,6 @@ from app.core.embeddings import Embedder, FakeEmbedder, Vector
 from app.core.llm import LLMRouter
 from app.core.settings import Settings
 from app.domain.vocabulary import Channel
-from app.graphs.request_match import BacklogItem, BacklogMatch, BacklogUnavailable
 from app.retrieval.chunking import Chunk
 from app.retrieval.knowledge_search import KnowledgeSearch
 from app.retrieval.memory_index import MemoryChunkQueries

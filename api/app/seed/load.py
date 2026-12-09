@@ -22,7 +22,7 @@ it on its relay line (`app/connectors/relay.py`), and ingestion stores it in our
 
 Usage: `python -m app.seed.load [accounts] [storage] [mailpit] [plane]` (all when none is named), `make seed`.
 The developer console runs the same targets through `seed_target` (`POST /console/seed/run`,
-`app/console_seed.py`).
+`app/console/seed.py`).
 """
 
 import asyncio
@@ -57,7 +57,7 @@ from app.core.storage import Storage, StorageError
 from app.db.models import Account as AccountRow
 from app.db.session import DatabaseNotConfigured, dispose_engine, get_sessionmaker
 from app.domain.vocabulary import Channel
-from app.graphs.ingest_normalize import INAPP_PREFIX
+from app.ingest.normalize import INAPP_PREFIX
 from app.seed.scenario import FeedbackItem
 from app.seed.world import BacklogItem, World, load_world, mrr_eur, segment_of
 

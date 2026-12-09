@@ -17,7 +17,7 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
         plane-password \
         test lint lint-api lint-web docs docs-build docs-lint docs-deploy method-docs \
         cadenza cadenza-build cadenza-deploy \
-        seed ingest analyze analysis analysis-read analysis-ground reanalyze studio e2e eval eval-prioritization eval-stories eval-grounding eval-match eval-import eval-baseline \
+        seed ingest analysis analysis-read analysis-ground reanalyze studio e2e eval eval-prioritization eval-stories eval-grounding eval-match eval-import eval-baseline \
         eval-assistant bench-resolve eval-analysis sweep-themes \
         demo-bake demo-reset \
         clean nuke
@@ -99,7 +99,7 @@ embeddings-pull: ## Download the in-process fallback's embedding model once into
 
 # After a switch of EMBEDDINGS_BACKEND (or EMBEDDINGS_MODEL): vectors of two runtimes are never mixed.
 embeddings-reembed: ## Re-embed every feedback, theme centroid and knowledge section with the configured embedder (one run)
-	$(COMPOSE) exec copilot-api python -m app.reembed
+	$(COMPOSE) exec copilot-api python -m app.retrieval.reembed
 
 embeddings-parity: ## Server vs in-process vectors on a fixed seed sample: cosine and nearest-neighbour agreement
 	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/embeddings/parity.py
@@ -110,10 +110,10 @@ db-check: ## Schema at head and in sync, vector insert + nearest neighbours, che
 # The knowledge index (ADR-052): the Cadenza wiki (seed/docs) and the docs site pages, never docs/*.md (rule 14).
 # Incremental: only new or changed sections are embedded (configured embedder). Also from the console's Runs page.
 knowledge-index: ## Index the wiki and docs site sections for René's search (incremental, recorded as a run)
-	$(COMPOSE) exec copilot-api python -m app.console_knowledge index
+	$(COMPOSE) exec copilot-api python -m app.console.knowledge index
 
 knowledge-check: ## The knowledge index against the pages now: stale, missing, orphan rows (non-zero when stale)
-	$(COMPOSE) exec copilot-api python -m app.console_knowledge check
+	$(COMPOSE) exec copilot-api python -m app.console.knowledge check
 
 knowledge-eval: ## Recall@5 on the gold queries: cosine only, full text only, hybrid (read-only, no LLM call)
 	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python /repo/evals/knowledge/run.py
@@ -137,7 +137,7 @@ connectors-check: ## From inside copilot-api: read-only round of the Plane and M
 	$(COMPOSE) exec copilot-api python -m app.connectors
 
 pii-check: ## From inside copilot-api: every Mistral call of the call log scanned for names, e-mails, phones, URLs (0 expected)
-	$(COMPOSE) exec copilot-api python -m app.pii_check
+	$(COMPOSE) exec copilot-api python -m app.console.privacy
 
 ##@ Development
 
@@ -168,7 +168,7 @@ docs: ## Docs site dev server (http://localhost:4321)
 
 # Generated from api/app/domain/method.py (the rules' numbers as the code reads them); `make test` fails while stale.
 method-docs: ## Write the reference page « René's method » (EN + FR) from the code's rules (offline, no stack)
-	cd api && uv run python -m app.method_docs
+	cd api && uv run python -m app.screens.method
 
 docs-build: ## Build the static site into docs/site/dist, then run the docs lint (fails closed, as in the deploy)
 	cd docs/site && pnpm install --frozen-lockfile && pnpm run build
@@ -208,12 +208,9 @@ seed: ## Load the Cadenza dataset into accounts, storage, Mailpit and Plane (ide
 	$(COMPOSE) exec copilot-api python -m app.seed.load $(T)
 
 ingest: ## Run the ingest graph: the four channels into the feedback table (idempotent; same as POST /ingest/run)
-	$(COMPOSE) exec copilot-api python -m app.graphs.ingest
+	$(COMPOSE) exec copilot-api python -m app.ingest.graph
 
-analyze: ## Run the analyze graph on the active model: extract, embed, cluster, name themes (idempotent)
-	$(COMPOSE) exec copilot-api python -m app.graphs.analyze
-
-# Analysis v2 (ADR-056), side by side with v1 until the cutover. `analysis-read` runs the reading stage alone:
+# Analysis v2 (ADR-056), the only analysis since TC.39. `analysis-read` runs the reading stage alone:
 # each unread feedback into its needs, checked, embedded, saved. LIMIT=20 reads a stratified sample (channels in
 # proportion, fixed seed), IDS=806,844 only these, AGAIN=1 reads the given ids again (their needs replaced).
 # `analysis` runs the whole `analyze` graph (the console's « Run analysis »), with the same options.
@@ -231,16 +228,16 @@ analysis: ## Analysis v2, the whole run (reading, grounding, then requests and t
 	$(COMPOSE) exec copilot-api python -m app.analysis.graphs.pipeline \
 	  $(if $(LIMIT),--limit $(LIMIT)) $(if $(IDS),--ids $(IDS)) $(if $(AGAIN),--again)
 
-# TC.9, ADR-049: the console's « Reset analysis », same code (app/console_reset.py). Shows what it clears and keeps,
+# TC.9, ADR-049: the console's « Reset analysis », same code (app/console/reset.py). Shows what it clears and keeps,
 # asks to type "reanalyze" (FORCE=1 skips the question), then clears; refused while a run is in progress.
 reanalyze: ## Clear what René derived (themes, requests, scores, stories, his Plane items), keep the feedback [SCOPE=grouping|reading] [FORCE=1]
 	@scope='$(or $(SCOPE),grouping)'; [[ "$$scope" == grouping || "$$scope" == reading ]] \
 	  || { echo "usage: make reanalyze [SCOPE=grouping|reading] [FORCE=1]"; exit 2; }; \
-	$(COMPOSE) exec -T copilot-api python -m app.console_reset --scope "$$scope" --preview || exit 1; \
+	$(COMPOSE) exec -T copilot-api python -m app.console.reset --scope "$$scope" --preview || exit 1; \
 	if [[ -z "$(FORCE)" ]]; then \
 	  read -r -p 'Type "reanalyze" to confirm: ' answer && [[ "$$answer" == reanalyze ]] || { echo "aborted"; exit 1; }; \
 	fi; \
-	$(COMPOSE) exec -T copilot-api python -m app.console_reset --scope "$$scope"
+	$(COMPOSE) exec -T copilot-api python -m app.console.reset --scope "$$scope"
 
 # LangGraph Studio (TC.5): the dev server runs inside copilot-api (same code, network, models volume), reached
 # at http://localhost through Traefik (127.0.0.1 only; the host Studio accepts by default). Its packages

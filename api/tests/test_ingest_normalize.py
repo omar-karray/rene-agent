@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from app.connectors.mailpit import Mail
 from app.connectors.plane import Comment, IntakeItem, WorkItem
 from app.connectors.relay import Sender, relayed_html
-from app.graphs.ingest_normalize import (
+from app.ingest.normalize import (
     AccountDirectory,
     InappDrop,
     content_hash,

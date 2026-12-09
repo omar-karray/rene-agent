@@ -33,10 +33,12 @@ import json
 import sys
 import time
 import warnings
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import Any, cast
 
@@ -44,15 +46,14 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
 from langgraph.errors import GraphRecursionError
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model, field_validator
 
-from app.core.llm import LLMRouter, chat_model, check_health
+from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, chat_model, check_health
+from app.core.model_io import defuse, render_modules
 from app.core.prompts import load_prompt
 from app.core.settings import get_settings
-from app.domain.insight import FeedbackInsight
+from app.domain.insight import FeedbackInsight, ground_quote
 from app.domain.vocabulary import Channel
-from app.graphs.analyze_extract import PROMPT as EXTRACT_PROMPT
-from app.graphs.analyze_extract import FeedbackItem, extract_insights
 from app.prioritization.rules.scoring import ImpactLevel, MoSCoW
 from app.seed.world import Module, load_world
 
@@ -304,6 +305,194 @@ async def agent_run(model: BaseChatModel, sources: Sources) -> dict[str, Any]:
         "wall_s": round(time.monotonic() - t0, 1),
         "final": stats["final"],
     }
+
+
+# ── Our workflow's model step: a frozen copy of v1's extraction ─────────────────────────────────────
+# The comparison column of TB.1 measured v1's `extract` node (`graphs/analyze_extract.py`, deleted with the v1
+# analysis in TC.39). This is that node's code, frozen here so the baseline still runs as it was measured; it
+# sends the production `read_feedback.md` (the prompt file is shared with v2's reading, `analysis/reading`).
+
+EXTRACT_PROMPT = load_prompt("read_feedback")
+
+
+class FeedbackItem(BaseModel):
+    """What extraction needs from a `Feedback` row: its id (as text), channel and `raw_text`."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    channel: Channel
+    text: str
+
+
+class IndexedInsight(BaseModel):
+    index: int = Field(ge=1, description="Le numéro du retour, repris de l'attribut index de sa balise.")
+    insight: FeedbackInsight
+
+
+class InsightBatch(BaseModel):
+    insights: list[IndexedInsight] = Field(
+        min_length=1, description="Exactement une analyse par retour reçu, dans l'ordre des index."
+    )
+
+
+@cache
+def batch_schema(size: int) -> type[InsightBatch]:
+    """The answer schema of a call with `size` blocks: exactly `size` insights. The bound is in the JSON
+    schema, so a grammar-constrained server cannot stop after the first block (measured: with only a lower
+    bound, the local model answered one block of five in most calls)."""
+    return create_model(
+        f"InsightBatch{size}",
+        __base__=InsightBatch,
+        insights=(
+            list[IndexedInsight],
+            Field(
+                min_length=size,
+                max_length=size,
+                description=f"Exactement {size} analyse(s), une par retour reçu, dans l'ordre des index.",
+            ),
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class CallReport:
+    """One model call, for the run log, progress events and the evals."""
+
+    ids: tuple[str, ...]
+    ok: bool
+    attempts: int  # 1 = valid at once, 2 = valid after the retry (or invalid twice when not ok)
+    seconds: float
+    check_failures: int = 0  # answers that passed the schema but failed the code check (quote, indices)
+    error: str = ""
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+@dataclass(frozen=True)
+class Extraction:
+    insights: dict[str, FeedbackInsight] = field(default_factory=dict)
+    failed: dict[str, str] = field(default_factory=dict)  # id → error, after the retry: left unprocessed
+    calls: tuple[CallReport, ...] = ()
+    stopped: str | None = None  # the provider became unreachable: items not attempted are not processed
+
+    def raise_if_stopped(self) -> None:
+        if self.stopped is not None:
+            raise LLMUnavailable(self.stopped)
+
+
+def render_blocks(items: Sequence[FeedbackItem]) -> str:
+    return "\n\n".join(
+        f'<retour_client index="{n}" canal="{item.channel}">\n{defuse(item.text)}\n</retour_client>'
+        for n, item in enumerate(items, start=1)
+    )
+
+
+def system_prompt(modules: Sequence[Module]) -> str:
+    """The instructions sent with every call of a run: trusted context only, never customer text."""
+    return EXTRACT_PROMPT.render_system(modules=render_modules(modules))
+
+
+def messages_for(system: str, items: Sequence[FeedbackItem]) -> list[BaseMessage]:
+    """Instructions in the system message, customer text only in the user message, inside its blocks."""
+    return [SystemMessage(system), HumanMessage(EXTRACT_PROMPT.render_user(retours=render_blocks(items)))]
+
+
+def assemble(answer: InsightBatch, texts: Sequence[str]) -> InsightBatch:
+    """The code check of one answer: one insight per block, each quote grounded in its own block's text
+    (as the model saw it). Returns the insights in block order; `ValueError` lists every problem, in French,
+    for the retry."""
+    by_index: dict[int, IndexedInsight] = {}
+    errors: list[str] = []
+    for entry in answer.insights:
+        if entry.index in by_index:
+            errors.append(f"index {entry.index} en double")
+        by_index[entry.index] = entry
+    expected = range(1, len(texts) + 1)
+    errors += [f"index {i} manquant" for i in expected if i not in by_index]
+    errors += [f"index {i} inconnu" for i in sorted(by_index) if i not in expected]
+    grounded: list[IndexedInsight] = []
+    for i in expected:
+        if i not in by_index:
+            continue
+        try:
+            grounded.append(IndexedInsight(index=i, insight=ground_quote(by_index[i].insight, texts[i - 1])))
+        except ValueError as e:
+            errors.append(f"retour {i} : {e}")
+    if errors:
+        raise ValueError(
+            f"Il faut exactement une analyse par retour, index 1 à {len(texts)}. " + " ; ".join(errors)
+        )
+    return InsightBatch(insights=grounded)
+
+
+async def _call(
+    router: LLMRouter, system: str, chunk: Sequence[FeedbackItem]
+) -> tuple[CallReport, InsightBatch | None]:
+    texts = [defuse(item.text) for item in chunk]
+    ids = tuple(item.id for item in chunk)
+    check_failures = 0
+
+    def check(answer: InsightBatch) -> InsightBatch:
+        nonlocal check_failures
+        try:
+            return assemble(answer, texts)
+        except ValueError:
+            check_failures += 1
+            raise
+
+    t0 = time.monotonic()
+    try:
+        result = await router.structured(batch_schema(len(chunk)), messages_for(system, chunk), check=check)
+    except LLMOutputError as e:
+        report = CallReport(ids, False, 2, time.monotonic() - t0, check_failures, error=str(e))
+        return report, None
+    report = CallReport(
+        ids,
+        True,
+        result.attempts,
+        result.seconds,
+        check_failures,
+        input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens,
+    )
+    return report, result.value
+
+
+async def extract_insights(
+    router: LLMRouter,
+    items: Sequence[FeedbackItem],
+    *,
+    modules: Sequence[Module],
+    batch_size: int = 1,
+    on_call: Callable[[CallReport], None] | None = None,
+) -> Extraction:
+    """Read every item with the active provider, `batch_size` items per call, one call at a time, against the
+    product's `modules` (the canon's catalogue: `load_world(...).modules`)."""
+    if duplicates := sorted(id_ for id_, n in Counter(i.id for i in items).items() if n > 1):
+        raise ValueError(f"duplicate feedback ids: {duplicates}")
+    if batch_size < 1:
+        raise ValueError("batch_size must be at least 1")
+    system = system_prompt(modules)
+    insights: dict[str, FeedbackInsight] = {}
+    failed: dict[str, str] = {}
+    calls: list[CallReport] = []
+    stopped: str | None = None
+    for start in range(0, len(items), batch_size):
+        chunk = items[start : start + batch_size]
+        try:
+            report, answer = await _call(router, system, chunk)
+        except LLMUnavailable as e:
+            stopped = str(e)
+            break
+        calls.append(report)
+        if on_call is not None:
+            on_call(report)
+        if answer is None:
+            failed.update(dict.fromkeys(report.ids, report.error))
+        else:
+            insights.update({chunk[e.index - 1].id: e.insight for e in answer.insights})
+    return Extraction(insights=insights, failed=failed, calls=tuple(calls), stopped=stopped)
 
 
 async def workflow_run(router: LLMRouter, sources: Sources) -> dict[str, Any]:

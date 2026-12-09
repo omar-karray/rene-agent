@@ -15,7 +15,7 @@ extérieur a **un seul client**, le seul endroit du code qui connaît ses URL (r
 | Envoi SMTP | Envoyer le résumé hebdomadaire par le SMTP de Mailpit | `api/app/connectors/smtp.py` |
 | `Storage` | Dépôts, archive brute, exports de stories : moteur `s3` ou `local` | `api/app/core/storage.py` |
 
-Les webhooks de Plane arrivent dans `app/webhooks.py`, qui vérifie leur signature HMAC.
+Les webhooks de Plane arrivent dans `app/backlog/webhooks.py`, qui vérifie leur signature HMAC.
 
 ## Comment ils sont construits
 

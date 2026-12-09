@@ -16,7 +16,8 @@ whether from the page, a batch or René. One folder per job, one job per file, g
     graphs/      `story` (one request, one interrupt), `draft_stories` (a batch), the runner  (S2, S3)
 
 At this level: `model.py` (the story and its basis, the contract), `store.py` (the story rows and runs, S2),
-`inflight.py` (one draft per request, S2), `context.py` (what a run receives) and `views.py` (the API shapes,
+`inflight.py` (one draft per request, S2), `context.py` (what a run receives), `routes.py` (the endpoints) and
+`views.py` (the API shapes,
 the contract of the UI pass). René's draft-story tool reads `graphs/runner.py` and `store.py`;
 `tests/test_tv1_contract.py` pins what it relies on.
 

@@ -29,7 +29,7 @@ makes one (ADR-037, amended by TU.8):
 
 Backlog matching starts and ends here too (TR.2): `candidates` keeps the work items closest to a request's
 evidence, above a floor, plus the ones its comments sit under (the parent hint, counted by `comments_under`);
-the judge (`graphs/request_match.py`) says how each relates to the need; `decide` names the match.
+the judge (`analysis/requests/match.py`) says how each relates to the need; `decide` names the match.
 """
 
 from __future__ import annotations
@@ -392,9 +392,9 @@ def fold_by_backlog(
 
 
 def matched_ref(backlog_match: Mapping[str, object] | None) -> str | None:
-    """The reference ("CAD-7") of the work item a stored backlog check matched (`request_match.BacklogMatch`
-    as JSON, read as a mapping so that any reader can use it); the work item's id when its reference is
-    missing; None for a new need or an unchecked request."""
+    """The reference ("CAD-7") of the work item a stored backlog check matched
+    (`analysis.requests.match.BacklogMatch` as JSON, read as a mapping so that any reader can use it); the
+    work item's id when its reference is missing; None for a new need or an unchecked request."""
     if not backlog_match or not backlog_match.get("work_item_id"):
         return None
     item_id = backlog_match["work_item_id"]

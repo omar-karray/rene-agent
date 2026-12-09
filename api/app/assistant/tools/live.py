@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.grounding.views import GroundedNeedView, grounded_needs
+from app.analysis.need_reader import need_views
 from app.analysis.views import NeedView
 from app.assistant.refs import (
     Known,
@@ -58,9 +59,10 @@ from app.assistant.tools.readers.counts import (
 from app.assistant.tools.result import (
     ToolError,
 )
-from app.backlog_links import BacklogIndex, SqlLinkReader
-from app.backlog_snapshot import PLANE_WAIT_S, SnapshotCache
-from app.catalog_routes import CatalogReader, RequestRow, ThemeView, build_themes
+from app.backlog.links import BacklogIndex, SqlLinkReader
+from app.backlog.snapshot import PLANE_WAIT_S, SnapshotCache
+from app.backlog.work_items import snapshot_refs
+from app.changes.graph import ChangesContext, open_review, resume_review
 from app.changes.ops import operation
 from app.changes.ops.base import OperationArgs
 from app.changes.service import Changes, Decision, ProposalView
@@ -70,28 +72,26 @@ from app.db.models import CustomerRequest, Feedback, FeedbackNeed, Story, Theme
 from app.domain.changes import Target
 from app.domain.method import MethodRules
 from app.domain.vocabulary import Segment
-from app.feed_routes import AccountRow, CountGroup, Cursor, FeedCount, FeedFilters, FeedRow, SqlFeedReader
-from app.feedback_routes import FeedbackReader, FeedbackRow, RequestLink, ThemeLink
-from app.graphs.changes import ChangesContext, open_review, resume_review
-from app.need_reader import need_views
 from app.prioritization import ranking
 from app.prioritization.context import PrioritizationContext
 from app.prioritization.overrides.model import Override
 from app.prioritization.rules.scoring import ScoringRules
 from app.prioritization.rules.triage import TriageRules
+from app.prioritization.strategy import get_world
 from app.prioritization.views import PlanView, PreviewRequest, PreviewView
-from app.request_routes import RequestDetail, RequestSources, StoryRows, build_request_detail
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import FeedbackSearch, SearchHit
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, KnowledgeSection, SectionLink
+from app.screens.catalog import CatalogReader, RequestRow, ThemeView, build_themes
+from app.screens.feed import AccountRow, CountGroup, Cursor, FeedCount, FeedFilters, FeedRow, SqlFeedReader
+from app.screens.feedback import FeedbackReader, FeedbackRow, RequestLink, ThemeLink
+from app.screens.requests import RequestDetail, RequestSources, StoryRows, build_request_detail
+from app.screens.triage import TriageReader, TriageView, build_triage
 from app.seed.world import Module, World
 from app.stories.context import StoriesContext
 from app.stories.graphs.runner import list_stories, start_story, waiting_story
 from app.stories.store import Status, StoryRow
 from app.stories.views import StoryOutcome
-from app.strategy_routes import get_world
-from app.triage_routes import TriageReader, TriageView, build_triage
-from app.work_items import snapshot_refs
 
 
 @dataclass(frozen=True)

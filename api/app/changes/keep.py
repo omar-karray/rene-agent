@@ -10,7 +10,7 @@ One cascade, derived here rather than stored, so it always reads the rows as the
 - a kept need freezes its feedback's reading: otherwise a reset of the readings would empty a kept request.
 
 `kept` is the cascade in Python (the in-memory fakes and the tests read it); `kept_themes`, `kept_requests`,
-`kept_need` and `frozen_feedback` are its SQL twins, read by the reset (`console_reset.py`) and the reading
+`kept_need` and `frozen_feedback` are its SQL twins, read by the reset (`console/reset.py`) and the reading
 (`analysis/reading/store.py`: reading again never replaces a frozen reading). `clears` says, for each name of
 `domain/reset.py`, which rows a reset that keeps the PO's work deletes or unlinks; `forget` clears the four
 facts, for the reset that forgets them (the console's « Also forget the PO's decisions »), after which the
@@ -118,7 +118,7 @@ def clears(name: str, *, keep: bool) -> ColumnElement[bool]:
     conditions: dict[str, ColumnElement[bool]] = {
         # The agent's scores go; the PO's priority stays on a request she kept (TV.1 decision 15).
         "scores": not_(and_(Score.source == ScoreSource.PO, Score.request_id.in_(kept_requests()))),
-        "stories": true(),  # René's drafts and his Plane items always go (`console_reset.py`)
+        "stories": true(),  # René's drafts and his Plane items always go (`console/reset.py`)
         "evidence": Evidence.request_id.not_in(kept_requests()),
         "need links": FeedbackNeed.request_id.not_in(kept_requests()),
         "requests": CustomerRequest.id.not_in(kept_requests()),

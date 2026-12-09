@@ -19,9 +19,9 @@ from app.connectors.plane import PlaneError, Project
 from app.connectors.relay import Sender, relayed_html
 from app.core.settings import Settings
 from app.core.storage import LocalBackend, Storage, StorageError
-from app.graphs.ingest import FETCHES, GRAPH, IngestContext, IngestReport, run_ingest
-from app.graphs.ingest_normalize import NewFeedback
-from app.graphs.ingest_store import FeedbackKey, Relayed, Unattributed, insert_feedback
+from app.ingest.graph import FETCHES, GRAPH, IngestContext, IngestReport, run_ingest
+from app.ingest.normalize import NewFeedback
+from app.ingest.store import FeedbackKey, Relayed, Unattributed, insert_feedback
 from app.seed import load
 from app.seed.scenario import FeedbackItem, default_seed_dir
 from app.seed.world import load_world

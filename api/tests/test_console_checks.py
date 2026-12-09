@@ -12,12 +12,12 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
-from app.console_checks import CheckBoard, get_board, get_checks
+from app.console.checks import CheckBoard, get_board, get_checks
 from app.core.checks import CheckLine, passed, render, timed
 from app.core.llm import LLMRouter, llm_check
 from app.core.storage import LocalBackend, Storage, storage_check
-from app.graph_runs import GraphRunner, get_analysis_runner, get_prioritize_runner
 from app.main import app
+from app.runtime.graph_runs import GraphRunner, get_analysis_runner, get_prioritize_runner
 
 pytestmark = pytest.mark.anyio
 

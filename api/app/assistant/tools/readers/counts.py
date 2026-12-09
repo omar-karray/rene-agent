@@ -12,13 +12,13 @@ Hard rule 1: the model never counts; a number of feedback items in an answer com
   reports in both groups (the note says the groups may sum past the total). `resolution` keeps the feedback
   holding a need grounding resolved so (« combien de retours butent sur une limite connue ? »).
 - **Periods are « the last N days »** (1 to 366) counted back from the demo clock (rule 13), exactly as Flux's
-  `days` (`feed_routes.period_start`); no calendar months. With no period, the result says it counted the
+  `days` (`screens.feed.period_start`); no calendar months. With no period, the result says it counted the
   whole history (`counted_over`).
 - **An account** is named by its key (« ACC-05 ») or its name, accents and case folded. A name that fits
   several accounts is refused with their names and keys (a French `ToolError`): code never picks one, the
   model asks the PO or calls again with the key.
 - **A subject** (`sujet`, ADR-076): the feedback whose text holds every word of it, by Postgres French full
-  text (`feed_routes.mentions`: « exporter », « exports », « export » are one stem), with every other filter
+  text (`screens.feed.mentions`: « exporter », « exports », « export » are one stem), with every other filter
   and split; said « N retours mentionnent « … » ». Exact and repeatable: a search by meaning has no natural
   cutoff (its count would be its limit), so it never counts. The count also gives its leads (`pistes`): the
   themes and requests holding most of the matched feedback, counted by SQL, so no model maps a word to a
@@ -46,7 +46,7 @@ from app.assistant.tools.text import model_text
 from app.changes.shown import request_title, theme_label
 from app.db.models import CustomerRequest, Evidence, Theme, feedback_theme
 from app.domain.vocabulary import Channel, FeedbackKind, Resolution, Segment
-from app.feed_routes import MAX_DAYS, AccountRow, CountGroup, FeedFilters, ids_query, period_start
+from app.screens.feed import MAX_DAYS, AccountRow, CountGroup, FeedFilters, ids_query, period_start
 
 GroupBy = Literal["aucun", "canal", "type", "segment"]
 GROUPS: dict[GroupBy, CountGroup | None] = {

@@ -14,7 +14,8 @@ from pydantic import SecretStr
 from app.core.llm import LLMRouter
 from app.core.settings import Settings
 from app.core.storage import LocalBackend, S3Backend, Storage
-from app.health import (
+from app.main import app
+from app.platform.health import (
     Check,
     CheckStatus,
     collect_checks,
@@ -24,9 +25,8 @@ from app.health import (
     required_checks,
     run_checks,
 )
-from app.llm_routes import get_llm_router
-from app.main import app
-from app.probes import PgProbe
+from app.platform.llm import get_llm_router
+from app.platform.probes import PgProbe
 
 pytestmark = pytest.mark.anyio
 

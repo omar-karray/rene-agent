@@ -62,11 +62,11 @@ from app.assistant.tools.sets.toolset import SKILL_TOOLS, ToolSet
 from app.assistant.tools.tool import render_result
 from app.assistant.turn import run_turn
 from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
+from app.changes.graph import ChangesContext
 from app.changes.service import Changes, ProposalView, TargetRef
 from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig, response_format
 from app.domain.changes import ChangeDetail, Naming, Target
 from app.domain.method import MethodRules
-from app.graphs.changes import ChangesContext
 from app.prioritization.overrides.model import Override
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, KnowledgeSection, SectionLink

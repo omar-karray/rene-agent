@@ -12,15 +12,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.catalog_routes import get_catalog_reader, get_now, get_scoring_rules
 from app.connectors.smtp import SmtpError
 from app.core import clock
 from app.core.settings import Settings, get_settings
 from app.domain.news import Arrival, LastRuns, RunStamp
-from app.home_routes import get_home_reader, get_mail_sender
 from app.main import app
 from app.prioritization.rules.triage import TriageRules
-from app.triage_routes import BugRow, get_triage_reader, get_triage_rules
+from app.screens.catalog import get_catalog_reader, get_now, get_scoring_rules
+from app.screens.home import get_home_reader, get_mail_sender
+from app.screens.triage import BugRow, get_triage_reader, get_triage_rules
 from tests.test_catalog_routes import NOW, member
 from tests.test_catalog_routes import FakeReader as CatalogFake
 from tests.test_scoring import RULES
@@ -107,7 +107,7 @@ class Fakes:
 
 
 def _label_theme_3(fakes: Fakes) -> None:
-    from app.catalog_routes import ThemeRow
+    from app.screens.catalog import ThemeRow
 
     async def themes() -> list[ThemeRow]:
         rows = await CatalogFake.themes(fakes.catalog)

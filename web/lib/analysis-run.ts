@@ -5,7 +5,7 @@
 import { request } from "./api";
 import type { RunStatus } from "./product";
 
-/** The `done` report of an analysis run, the fields Analyse reads (api/app/graphs/analyze.py `AnalyzeReport`). */
+/** The `done` report of an analysis run, the fields Analyse reads (api/app/analysis/graphs/runner.py `AnalysisReport`). */
 export type AnalyzeReport = {
   pending: number;
   extracted: number;

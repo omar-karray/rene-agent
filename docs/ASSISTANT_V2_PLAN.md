@@ -241,7 +241,7 @@ Editing the derived rows is not enough: « Reset analysis » deletes them, and r
 - **In the UI:** the existing SSE hub pushes a chip written by code into the open thread (« Analyse terminée · voir »). Clicking it sends a ready-made question.
 - **D5, where this differs from the notes:** René does not start a turn by himself when a run ends. On the single local server he would wait behind the very batch he is announcing. The notice is instant and exact, and René comments when asked.
 - **Starting work from the chat:** `start_run(kind, refs)` is a proposal with a light confirmation. The run then goes on detached, as `StoriesDrafts` does. The ADR-056 lock makes a second start answer « déjà en cours, RUN-281 ».
-- `home_routes.collect_news` keeps computing « since your last visit ». The events add what it lacks: runs and the PO's actions.
+- `screens.home.collect_news` keeps computing « since your last visit ». The events add what it lacks: runs and the PO's actions.
 - **D8:** this is the draft of « what René knows about runs », and the owner will correct it.
 
 **Who did it (owner, 2026-12-07, for production):** `activity_event` gets a `user` column from the start: the

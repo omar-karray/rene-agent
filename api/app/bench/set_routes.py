@@ -42,7 +42,6 @@ from app.bench.editing import (
 from app.bench.resolve import lineages, resolve_sources
 from app.bench.sources import SourceError, read_source, sources
 from app.core.settings import Settings, get_settings
-from app.graph_runs import GraphRunner, busy_graph
 from app.questiongen.routes import FactsReader, get_facts_reader, get_pipeline_runners, get_sets_dir
 from app.questiongen.store import (
     Dropped,
@@ -56,6 +55,7 @@ from app.questiongen.store import (
     write_set,
 )
 from app.questiongen.subjects import Shortfall
+from app.runtime.graph_runs import GraphRunner, busy_graph
 
 router = APIRouter(prefix="/console/question-sets", tags=["console"])
 

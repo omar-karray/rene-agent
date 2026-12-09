@@ -1,4 +1,4 @@
-"""The method reference page (TU.4 lane C1, `app/method_docs.py`): the checked-in pages are what the code
+"""The method reference page (TU.4 lane C1, `app/screens/method.py`): the checked-in pages are what the code
 renders now, so a changed rule fails here until `make method-docs` is run."""
 
 import re
@@ -6,9 +6,9 @@ from dataclasses import replace
 from pathlib import Path
 
 from app.domain.method import LANGS, catalogue
-from app.method_docs import DOCS, main, page_path, render, rules_from_canon, stale, write
 from app.retrieval.chunking import chunk_page
 from app.retrieval.knowledge import SOURCES, read_page
+from app.screens.method import DOCS, main, page_path, render, rules_from_canon, stale, write
 
 RULES = rules_from_canon()
 
