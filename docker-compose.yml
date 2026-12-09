@@ -391,4 +391,12 @@ services:
       - traefik.http.routers.plane.rule=Host(`plane.localhost`)
       - traefik.http.routers.plane.entrypoints=web
       - traefik.http.services.plane.loadbalancer.server.port=80
+      # Plane sends its pages with an ETag and no Cache-Control: Safari keeps them, then revalidates a link opened
+      # in a new tab, gets « 304 » with no body and saves it as an empty file (« projects », « CAD-7 »). Its
+      # pages are never stored; its hashed static files (/assets/) keep their own caching.
+      - traefik.http.middlewares.plane-no-store.headers.customresponseheaders.Cache-Control=no-store
+      - traefik.http.routers.plane.middlewares=plane-no-store
+      - traefik.http.routers.plane-assets.rule=Host(`plane.localhost`) && PathPrefix(`/assets/`)
+      - traefik.http.routers.plane-assets.entrypoints=web
+      - traefik.http.routers.plane-assets.service=plane
     restart: unless-stopped

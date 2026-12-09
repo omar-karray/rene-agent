@@ -289,7 +289,12 @@ services:
       retries: 3
     labels:
       - traefik.http.routers.plane.entrypoints=ops
+      - traefik.http.routers.plane-assets.entrypoints=ops
       - traefik.http.routers.plane-pub.rule=Host(`plane.${PUBLIC_DOMAIN}`)
       - traefik.http.routers.plane-pub.entrypoints=websecure
       - traefik.http.routers.plane-pub.service=plane
+      - traefik.http.routers.plane-pub.middlewares=plane-no-store   # Safari's empty downloads (docker-compose.yml)
+      - traefik.http.routers.plane-assets-pub.rule=Host(`plane.${PUBLIC_DOMAIN}`) && PathPrefix(`/assets/`)
+      - traefik.http.routers.plane-assets-pub.entrypoints=websecure
+      - traefik.http.routers.plane-assets-pub.service=plane
     mem_limit: 128m
