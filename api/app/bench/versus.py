@@ -9,7 +9,8 @@ session's two decks, compare the same way. What the console draws, every number 
   span more than one, else a layer of the one set (two sessions of one set would otherwise make one row);
 - **the questions**, met across the sides by their source: a lead source's id (`angle`, so two versions of a
   source meet) else the set's question id, each with the two sides' verdicts and reasons and where to open
-  them; those whose verdict changed (« pass → fail ») listed apart, drops first;
+  them; those whose verdict differs between the sides (« A pass / B fail »: two sides, not a before and an
+  after) listed apart, drops first;
 - **the tools** per side, from the answers' traces (`trace.py`): each tool, how many times it ran, by code
   (a prefetch), empty, failed, refused by code; the routes the intent took (code's simulation, code's docs
   search, the agent loop) and its fallbacks; and code's gates (`results.code_gates`): answer attempts refused
@@ -85,7 +86,7 @@ class Question(BaseModel):
     group: str
     a: Cell | None
     b: Cell | None
-    change: str | None  # « pass → fail » when both were judged and the verdict moved
+    change: str | None  # « A pass / B fail » when both were judged and the verdicts differ
 
     @property
     def dropped(self) -> bool:
@@ -241,7 +242,7 @@ def versus(mode: Literal["pass", "sessions"], line: str, a: SideInput, b: SideIn
                 group=group,
                 a=ca,
                 b=cb,
-                change=f"{ca.verdict} → {cb.verdict}" if moved and ca and cb else None,
+                change=f"A {ca.verdict} / B {cb.verdict}" if moved and ca and cb else None,
             )
         )
     rows = [

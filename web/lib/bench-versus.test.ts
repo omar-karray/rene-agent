@@ -7,16 +7,18 @@ import {
   changedIn,
   chartRows,
   diffLine,
-  dropped,
   groupDiff,
   parseSide,
   rate,
   routesLine,
   sessionsOf,
   sideColors,
+  sideVerdicts,
   tallyLine,
   toolCell,
   toolRows,
+  verdictsLine,
+  versusArgs,
   type Cell,
   type Group,
   type SideTally,
@@ -51,7 +53,7 @@ const question = (label: string, a: Cell | null, b: Cell | null, change: string 
 const GATES = {} as CodeGates;
 
 function versus(): Versus {
-  const moved = question("q02", cell(1, "q02", "pass"), cell(2, "q02", "fail"), "pass → fail");
+  const moved = question("q02", cell(1, "q02", "pass"), cell(2, "q02", "fail"), "A pass / B fail");
   const same = question("q01", cell(1, "q01", "pass"), cell(2, "q01", "pass"), null);
   const empty: Group = { name: "wiki", a: tally(0, 0, 0, 1), b: tally(1, 0, 0), questions: [], changed: [] };
   const group: Group = { name: "comptages", a: tally(2, 0, 0), b: tally(1, 0, 1), questions: [same, moved], changed: [moved.key] };
@@ -107,8 +109,10 @@ test("the chart draws a pass rate per side and group, none where a side judged n
   );
   assert.equal(rate(rows[0].group.b), "50%");
   assert.equal(rate(rows[1].group.a), "—");
-  assert.deepEqual(changedIn(rows[0].group), ["q02 pass → fail"]);
-  assert.equal(dropped(versus().changed[0]), true);
+  assert.deepEqual(
+    changedIn(rows[0].group).map((q) => q.label),
+    ["q02"],
+  );
   assert.deepEqual(sessionsOf(rows[0].group), [1, 2]);
 });
 
@@ -133,4 +137,22 @@ test("a side is a session id, with its deck if any", () => {
   assert.equal(parseSide("138"), "138");
   assert.equal(parseSide("138:c"), null);
   assert.equal(parseSide("gemma"), null);
+});
+
+test("model against model follows the top selection; two runs asks nothing until both sides are compared", () => {
+  assert.deepEqual(versusArgs("models", null, { a: "1", b: "2" }), { sessions: null });
+  assert.deepEqual(versusArgs("models", [], null), { sessions: null });
+  assert.deepEqual(versusArgs("models", [12, 14], null), { sessions: [12, 14] });
+  assert.equal(versusArgs("runs", [12, 14], null), null);
+  assert.deepEqual(versusArgs("runs", [12, 14], { a: "138:a", b: "138:b" }), { a: "138:a", b: "138:b" });
+});
+
+test("two sides' verdicts read side by side with their letters, never as a before and an after", () => {
+  const moved = versus().changed[0];
+  assert.deepEqual(sideVerdicts(moved), [
+    { side: "a", verdict: "pass" },
+    { side: "b", verdict: "fail" },
+  ]);
+  assert.equal(verdictsLine(moved), "A pass / B fail");
+  assert.equal(verdictsLine({ ...moved, b: null }), "A pass / B —");
 });

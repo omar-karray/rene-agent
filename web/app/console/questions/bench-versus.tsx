@@ -1,8 +1,8 @@
 "use client";
 
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
 import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import { Button } from "@/components/ui/button";
@@ -16,21 +16,24 @@ import {
   changedIn,
   chartRows,
   diffLine,
-  dropped,
   groupDiff,
   parseSide,
   rate,
   routesLine,
   sessionsOf,
   sideColors,
+  sideVerdicts,
   tallyLine,
   toolCell,
   toolRows,
+  verdictsLine,
+  versusArgs,
   type Cell,
   type ChartRow,
   type Group,
   type SideKey,
   type Versus,
+  type VersusMode,
   type VersusQuestion,
 } from "@/lib/bench-versus";
 import { cn } from "@/lib/utils";
@@ -43,20 +46,23 @@ import { SidePicker } from "./session-picker";
  * « Results », the comparison (TC.34 part 8; owner: « pro, a pleasure to compare the two and see everything… do not
  * overcomplicate »). Three blocks, then the side panel:
  *
- * 1. **What to compare**: by default the golden pass, model against model (what Results reads); else two sides, each a
- *    session of any set or one deck of it (`138:a`), so two sessions, or one session's two decks.
+ * 1. **What to compare**: model against model over the selection at the top of Results (one selection drives the whole
+ *    tab, no picker here); or two runs, two sides, each a session of any set or one deck of it (`138:a`), so two
+ *    sessions (before and after a prompt, the router on or off), or one session's two decks.
  * 2. **One line**: each side's pass, partial, fail, and the difference (« +5 pass, −3 fail »).
  * 3. **One chart**: per area (per layer within one set), two thin bars, each side's pass rate, in the two models'
  *    tokens (`--model-1`, `--model-2`, by provider as everywhere in Results), one axis, a recessive grid, the rate at
  *    each bar's end in text ink; its table view lists the same numbers. Hover: the area, each side's tally, the
- *    difference, the questions whose verdict moved. A click on a bar or a row opens the side panel.
- * 4. **What changed, with the tools**: the questions whose verdict moved (drops first), each opening the side panel on
- *    it; per side, each tool and how it ran, the intent's routes, and what code refused on the way.
+ *    difference, the questions whose verdicts differ. A click on a bar or a row opens the side panel.
+ * 4. **What changed, with the tools**: the questions whose verdicts differ (drops first), each a neutral chip « q02 ·
+ *    A partial / B pass » opening the side panel on it (two sides, not a before and an after: no arrow); per side,
+ *    each tool and how it ran, the intent's routes, and what code refused on the way.
  * 5. **The side panel**, to debug: each question of the area, the two sides side by side: the verdict and its reasons,
  *    the answer (short, unfolds), the trace (the workbench's own, `bench-trace.tsx`, unfolded: each tool call with its
  *    arguments and outcome, code's refusals, the fallback); one click opens the answer in the bench.
  *
- * Text wears text inks, never a series colour; verdicts keep the signal colours, always with their word.
+ * Text wears text inks, never a series colour; verdicts keep the signal colours on their word only, never on the chip
+ * or row that holds them.
  */
 
 const COLOR: Record<ModelColor, string> = { "model-1": "var(--model-1)", "model-2": "var(--model-2)", "model-other": "var(--model-other)" };
@@ -68,15 +74,18 @@ const VERDICT_TONE: Record<string, string> = { pass: "text-ok", partial: "text-w
 
 type Sides = { a: string; b: string } | null;
 
-export function VersusSection({ onOpen }: { onOpen: (at: OpenAt) => void }) {
+/** `given`: the selection at the top of Results (null: the latest golden pass), what model against model reads. */
+export function VersusSection({ given, onOpen }: { given: number[] | null; onOpen: (at: OpenAt) => void }) {
+  const [mode, setMode] = useState<VersusMode>("models");
   const [sides, setSides] = useState<Sides>(null);
+  const args = versusArgs(mode, given, sides);
   const versus = useQuery({
-    queryKey: ["bench", "versus", sides?.a ?? null, sides?.b ?? null],
-    queryFn: () => benchApi.versus(sides?.a ?? null, sides?.b ?? null),
+    queryKey: ["bench", "versus", args],
+    queryFn: args ? () => benchApi.versus(args) : skipToken, // two runs, not compared yet: nothing to ask
     placeholderData: (previous) => previous,
   });
   const [panel, setPanel] = useState<{ group: string; focus: string | null } | null>(null);
-  const v = versus.data;
+  const v = args ? versus.data : undefined; // never the other mode's answer, kept as placeholder
   const open = (group: string, focus: string | null = null) => setPanel({ group, focus });
   const colors = v ? sideColors(v.sides) : null;
   return (
@@ -84,13 +93,15 @@ export function VersusSection({ onOpen }: { onOpen: (at: OpenAt) => void }) {
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-sm font-medium">Comparison</h2>
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          Two sides, question by question: the golden pass model against model, or any two sessions or decks. Click a bar
-          or a row for each answer, its tool calls and what code refused.
+          Two sides, question by question. Model against model reads the selection above; two runs sets one session or
+          deck against another (before and after a prompt, the router on or off). Click a bar or a row for each answer,
+          its tool calls and what code refused.
         </p>
       </header>
-      <Picker sides={sides} onSides={setSides} />
-      {versus.error && <QueryError error={versus.error} />}
-      {!v && versus.isPending && <Skeleton className="h-48" />}
+      <Picker mode={mode} onMode={setMode} sides={sides} onSides={setSides} />
+      {args && versus.error && <QueryError error={versus.error} />}
+      {args && !v && versus.isPending && <Skeleton className="h-48" />}
+      {!args && <p className="text-xs text-muted-foreground">Pick side A and side B, then Compare.</p>}
       {v && colors && (
         <>
           <SummaryLine v={v} colors={colors} />
@@ -99,7 +110,7 @@ export function VersusSection({ onOpen }: { onOpen: (at: OpenAt) => void }) {
           ) : (
             <ChartOrTable v={v} colors={colors} onGroup={(g) => open(g)} />
           )}
-          <Changed v={v} onPick={(q) => open(q.group, q.key)} />
+          <Changed colors={colors} v={v} onPick={(q) => open(q.group, q.key)} />
           <Tools v={v} colors={colors} />
           <DebugPanel v={v} colors={colors} panel={panel} onClose={() => setPanel(null)} onOpen={onOpen} />
         </>
@@ -110,7 +121,17 @@ export function VersusSection({ onOpen }: { onOpen: (at: OpenAt) => void }) {
 
 // ── 1. What to compare ─────────────────────────────────────────────────────────────────────────────────────────
 
-function Picker({ sides, onSides }: { sides: Sides; onSides: (next: Sides) => void }) {
+function Picker({
+  mode,
+  onMode,
+  sides,
+  onSides,
+}: {
+  mode: VersusMode;
+  onMode: (next: VersusMode) => void;
+  sides: Sides;
+  onSides: (next: Sides) => void;
+}) {
   const [a, setA] = useState(sides?.a ?? "");
   const [b, setB] = useState(sides?.b ?? "");
   const pa = parseSide(a);
@@ -126,28 +147,35 @@ function Picker({ sides, onSides }: { sides: Sides; onSides: (next: Sides) => vo
       <SidePicker side={side} onPick={set} />
     </span>
   );
+  const tab = (to: VersusMode, label: string) => (
+    <Button size="sm" variant="outline" aria-pressed={mode === to} className={cn(mode === to && "bg-muted")} onClick={() => onMode(to)}>
+      {label}
+    </Button>
+  );
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
-      <Button size="sm" variant="outline" aria-pressed={sides === null} className={cn(sides === null && "bg-muted")} onClick={() => onSides(null)}>
-        Golden pass, model against model
-      </Button>
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (pa && pb) onSides({ a: pa, b: pb });
-        }}
-      >
-        <span className="text-muted-foreground">or</span>
-        {field("versus-a", a, setA, "A")}
-        {field("versus-b", b, setB, "B")}
-        <Button size="sm" variant="outline" type="submit" disabled={!pa || !pb}>
-          Compare
-        </Button>
-      </form>
-      <span className={cn("text-muted-foreground", refused && "text-bad")}>
-        a session id, any set; « :a » or « :b » for one deck (138:a against 138:b: one session&apos;s two decks)
-      </span>
+      {tab("models", "Model against model")}
+      {tab("runs", "Two runs")}
+      {mode === "runs" && (
+        <>
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pa && pb) onSides({ a: pa, b: pb });
+            }}
+          >
+            {field("versus-a", a, setA, "A")}
+            {field("versus-b", b, setB, "B")}
+            <Button size="sm" variant="outline" type="submit" disabled={!pa || !pb}>
+              Compare
+            </Button>
+          </form>
+          <span className={cn("text-muted-foreground", refused && "text-bad")}>
+            a session id, any set; « :a » or « :b » for one deck (138:a against 138:b: one session&apos;s two decks)
+          </span>
+        </>
+      )}
     </div>
   );
 }
@@ -166,6 +194,25 @@ function SideName({ v, side, colors }: { v: Versus; side: SideKey; colors: Recor
       <span className="truncate font-mono" title={s?.models.join(", ")}>
         {s?.label ?? side.toUpperCase()}
       </span>
+    </span>
+  );
+}
+
+/** A question's two verdicts, « A partial / B pass »: each side's dot and letter, each verdict word in its signal
+ * colour; the container stays neutral. Two models are not a before and an after: never an arrow. */
+function Verdicts({ q, colors }: { q: VersusQuestion; colors: Record<SideKey, ModelColor> }) {
+  return (
+    <span className="inline-flex items-center gap-1 font-mono" title={verdictsLine(q)}>
+      {sideVerdicts(q).map(({ side, verdict }, i) => (
+        <Fragment key={side}>
+          {i > 0 && <span className="text-muted-foreground">/</span>}
+          <span className="inline-flex items-center gap-1">
+            <Swatch color={colors[side]} />
+            {side.toUpperCase()}
+            <span className={verdict ? VERDICT_TONE[verdict] : "text-muted-foreground"}>{verdict ?? "—"}</span>
+          </span>
+        </Fragment>
+      ))}
     </span>
   );
 }
@@ -308,8 +355,13 @@ function VersusTip({
       <p className="font-medium">B against A: {groupDiff(row.group)}</p>
       {changed.length > 0 ? (
         <p className="font-mono">
-          <span className="font-sans text-muted-foreground">verdict changed: </span>
-          {changed.slice(0, 8).join(" · ")}
+          <span className="font-sans text-muted-foreground">verdicts differ: </span>
+          {changed.slice(0, 8).map((q, i) => (
+            <Fragment key={q.key}>
+              {i > 0 && " · "}
+              {q.label} <Verdicts q={q} colors={colors} />
+            </Fragment>
+          ))}
           {changed.length > 8 && ` · and ${changed.length - 8} more`}
         </p>
       ) : (
@@ -357,19 +409,20 @@ function VersusTable({ v, onGroup }: { v: Versus; onGroup: (group: string) => vo
 
 // ── 4. What changed, with the tools ────────────────────────────────────────────────────────────────────────────
 
-function Changed({ v, onPick }: { v: Versus; onPick: (q: VersusQuestion) => void }) {
+function Changed({ v, colors, onPick }: { v: Versus; colors: Record<SideKey, ModelColor>; onPick: (q: VersusQuestion) => void }) {
   return (
     <div className="space-y-1 border-t pt-2 text-xs">
       <h3 className="font-medium">What changed</h3>
       {v.changed.length === 0 ? (
-        <p className="text-muted-foreground">No question changed verdict between the two sides.</p>
+        <p className="text-muted-foreground">No question has a different verdict on the two sides.</p>
       ) : (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Questions whose verdict changed">
+        <ul className="flex flex-wrap gap-1.5" aria-label="Questions whose verdicts differ between the sides">
           {v.changed.map((q) => (
             <li key={q.key}>
               <Button size="xs" variant="outline" className="font-mono" onClick={() => onPick(q)} title={q.text}>
                 {q.label}
-                <span className={cn(dropped(q) ? "text-bad" : "text-ok")}>{q.change}</span>
+                <span className="text-muted-foreground">·</span>
+                <Verdicts q={q} colors={colors} />
                 <span lang="fr" className="font-sans text-muted-foreground">
                   {q.group}
                 </span>
@@ -530,7 +583,7 @@ function PanelBody({
           <li key={q.key} className={cn("space-y-2 rounded-lg border p-2", q.key === focus && "ring-1 ring-ring/40")}>
             <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
               <span className="font-mono font-medium">{q.label}</span>
-              {q.change && <span className={cn("font-mono", dropped(q) ? "text-bad" : "text-ok")}>{q.change}</span>}
+              {q.change && <Verdicts q={q} colors={colors} />}
               <span lang="fr" className="min-w-0 flex-1 text-muted-foreground">
                 {q.text}
               </span>

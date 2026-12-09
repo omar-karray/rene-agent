@@ -52,11 +52,12 @@
   on the whole pass, completeness, and the trend over the golden source's versions. 404 for an unknown
   session, 422 for a list that is not ids. Rows a stopped API left `running` in the sessions read are written
   `failed` (`interrupted`) first.
-- `GET /console/bench/results/compare[?a=<id>[:a|b]&b=<id>[:a|b]]`: two sides compared (TC.34 part 8,
-  `versus.py`): by default the golden pass's first two models; else two sessions of any sets, or one
-  session's two decks. The totals and their difference, per area (per layer within one set) the two sides'
-  tallies, the questions met across the sides with the verdicts that moved, and per side the tools called,
-  the intent's routes and code's gates.
+- `GET /console/bench/results/compare[?sessions=<id,id,…> | ?a=<id>[:a|b]&b=<id>[:a|b]]`: two sides compared
+  (TC.34 part 8, `versus.py`): model against model, the first two models over the selection `results` reads
+  (the same `sessions`, else the golden pass); else two runs, two sessions of any sets or one session's two
+  decks (422 for `sessions` with a side). The totals and their difference, per area (per layer within one
+  set) the two sides' tallies, the questions met across the sides with the verdicts that moved, and per side
+  the tools called, the intent's routes and code's gates.
 - `POST /console/bench/thread-sets {thread_id}` → 201: one of René's threads as a question set (TC.31,
   ADR-093, `recording.py`): the PO's messages in order, René's recorded answers, provider `thread`; no model
   call. 404 for an unknown thread, 409 while a turn of it runs, 422 for a thread with no message of the PO or
@@ -1266,6 +1267,25 @@ async def _trend_inputs(reader: _Reader) -> tuple[list[SessionInput], dict[str, 
     return out, areas
 
 
+async def _selected(
+    reader: _Reader, runner: BenchRunner, ids: list[int] | None
+) -> tuple[list[SessionInput], Selection]:
+    """The selection « Results » reads, its cards and its comparison alike: the sessions given (`ids`), else
+    the golden pass (`_default`); each read once, rows a stopped API left `running` settled first."""
+    if ids is None:
+        chosen, selection = await _default(reader)
+    else:
+        chosen = [await _session(reader.store, i) for i in ids]  # 404 for an unknown one, before any read
+        selection = Selection(mode="given", line="", sessions=[])
+    for session in chosen:
+        await reader.store.settle_orphans(session.id, runner.pending(session.id), INTERRUPTED)
+    items = [await reader.input(session) for session in chosen]
+    selection.sessions = [_ref(i) for i in items]
+    if selection.mode == "given":
+        selection.line = _given_line(items)
+    return items, selection
+
+
 @router.get("/results")
 async def bench_results(
     store: Store,
@@ -1278,18 +1298,7 @@ async def bench_results(
 ) -> Results:
     """One bench pass across sets: the sessions given, else the golden pass (`_default`), scored by code."""
     reader = _Reader(store, directory, golden, flagged, _lineages(settings, directory), read_rules(golden))
-    ids = _session_ids(sessions)
-    if ids is None:
-        chosen, selection = await _default(reader)
-    else:
-        chosen = [await _session(store, i) for i in ids]  # 404 for an unknown one, before anything is read
-        selection = Selection(mode="given", line="", sessions=[])
-    for session in chosen:
-        await store.settle_orphans(session.id, runner.pending(session.id), INTERRUPTED)
-    items = [await reader.input(session) for session in chosen]
-    selection.sessions = [_ref(i) for i in items]
-    if selection.mode == "given":
-        selection.line = _given_line(items)
+    items, selection = await _selected(reader, runner, _session_ids(sessions))
     found = results(items, selection)
     trend_items, areas = await _trend_inputs(reader)
     series = trend(trend_items, areas)
@@ -1324,20 +1333,25 @@ async def results_compare(
     golden: GoldenDep,
     flagged: FlaggedDep,
     settings: SettingsDep,
+    sessions: Annotated[str | None, Query(max_length=2000)] = None,
     a: Annotated[str | None, Query(max_length=20)] = None,
     b: Annotated[str | None, Query(max_length=20)] = None,
 ) -> Versus:
-    """Two sides compared (`versus.py`): by default the golden pass's first two models (what « Results »
-    reads); `a` and `b` each a session, or one session's deck (`138:a`), on any set. 404 for an unknown
-    session, 422 for a side that is not one, or one side given alone."""
+    """Two sides compared (`versus.py`). Model against model: the first two models over the selection
+    « Results » reads (`_selected`: the `sessions` given, else the golden pass), with its line. Two runs:
+    `a` and `b` each a session, or one session's deck (`138:a`), on any set. 404 for an unknown session,
+    422 for a side that is not one, one side given alone, or `sessions` with a side."""
     reader = _Reader(store, directory, golden, flagged, _lineages(settings, directory), read_rules(golden))
     if a is None and b is None:
-        chosen, selection = await _default(reader)
-        for session in chosen:
-            await store.settle_orphans(session.id, runner.pending(session.id), INTERRUPTED)
-        sides = model_sides([await reader.input(s) for s in chosen])
-        first, second = [*sides, EMPTY, EMPTY][:2]
+        items, selection = await _selected(reader, runner, _session_ids(sessions))
+        first, second = [*model_sides(items), EMPTY, EMPTY][:2]
         return versus("pass", f"{selection.line} · model against model", first, second)
+    if sessions is not None and sessions.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="sessions reads a selection model against model; a and b compare two runs: give one or the"
+            " other",
+        )
     if a is None or b is None:
         raise HTTPException(status_code=422, detail="give both sides, a and b, or neither (the golden pass)")
     specs = [_side_spec(a), _side_spec(b)]

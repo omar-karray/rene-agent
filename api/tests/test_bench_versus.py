@@ -1,8 +1,8 @@
 """« Results », the comparison (TC.34 part 8, `app/bench/versus.py`): two sides, by model over a pass or by a
 session's deck; grouped per area, or per layer within one set; questions met by their source id across
 versions; the verdicts that moved, drops first; the totals and their difference; per side the tools called,
-the intent's routes and code's gates. Then the route: the default pass, two decks of one session, sides that
-are not one. Pure first; offline."""
+the intent's routes and code's gates. Then the route: the default pass, the sessions « Results » reads, two
+decks of one session, sides that are not one. Pure first; offline."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -38,7 +38,7 @@ def test_a_pass_compares_its_two_models_per_area_and_lists_what_moved() -> None:
     assert (found.totals["a"].passed, found.totals["a"].failed, found.totals["b"].passed) == (5, 1, 6)
     assert (found.diff.passed, found.diff.failed) == (1, -1)
     (moved,) = found.changed
-    assert (moved.label, moved.change, moved.group) == ("q02", "fail → pass", "comptages")
+    assert (moved.label, moved.change, moved.group) == ("q02", "A fail / B pass", "comptages")
     assert moved.a is not None and moved.a.session_id == 2 and moved.a.slot == B and moved.a.reasons
     assert found.groups[1].changed == [moved.key] and found.groups[1].a.pass_rate == pytest.approx(2 / 3)
 
@@ -48,7 +48,7 @@ def test_one_session_s_two_decks_are_compared_per_layer() -> None:
     found = versus("sessions", "test", deck_side(item, A), deck_side(item, B))
     assert [s.label for s in found.sides] == ["#2 René A · mistral-medium-test", "#2 René B · gemma-test"]
     assert found.group_by == "layer" and [g.name for g in found.groups] == ["objects"]
-    assert [q.change for q in found.changed] == ["pass → fail"]  # a drop, side B worse
+    assert [q.change for q in found.changed] == ["A pass / B fail"]  # a drop, side B worse
 
 
 def test_two_versions_of_a_source_meet_by_source_id_and_drops_come_first() -> None:
@@ -60,7 +60,7 @@ def test_two_versions_of_a_source_meet_by_source_id_and_drops_come_first() -> No
     new = new.__class__(**{**new.__dict__, "angles": {"q01": "g-2", "q02": "g-1", "q03": "g-3"}})
     found = versus("sessions", "test", deck_side(old, A), deck_side(new, A))
     assert [q.key for q in found.groups[0].questions] == ["golden:knowledge:g-1", "golden:knowledge:g-2"]
-    assert [q.change for q in found.changed] == ["pass → fail", "fail → pass"]
+    assert [q.change for q in found.changed] == ["A pass / B fail", "A fail / B pass"]
     assert [(q.a.question_id, q.b.question_id) for q in found.changed if q.a and q.b] == [
         ("q01", "q02"),
         ("q02", "q01"),
@@ -140,3 +140,28 @@ def test_by_default_the_golden_pass_s_models(tmp_path: Path, bench: Bench) -> No
     body = bench.client.get("/console/bench/results/compare").json()
     assert body["mode"] == "pass" and "model against model" in body["line"]
     assert body["sides"][0]["sessions"] == [sid] and body["sides"][1]["label"] == "no second model"
+
+
+def test_sessions_given_the_models_of_those_sessions_with_the_line_results_reads(bench: Bench) -> None:
+    sid = bench.session()
+    asked = bench.client.post(f"/console/bench/sessions/{sid}/ask-all", json={"chats": {"a": LOCAL}})
+    assert asked.status_code == 202
+    bench.settle(sid)
+    params = {"sessions": f"{sid},{sid}"}
+    got = bench.client.get("/console/bench/results/compare", params=params)
+    assert got.status_code == 200, got.text
+    body = got.json()
+    line = bench.client.get("/console/bench/results", params=params).json()["selection"]["line"]
+    assert body["mode"] == "pass" and body["line"] == f"{line} · model against model"
+    assert body["sides"][0]["sessions"] == [sid] and body["sides"][0]["slot"] is None
+    assert body["sides"][0]["models"] == ["local:local-configured"]
+    assert body["sides"][1]["label"] == "no second model"
+
+
+def test_sessions_with_a_side_is_refused_and_an_unknown_one_is_404(bench: Bench) -> None:
+    url = "/console/bench/results/compare"
+    refused = bench.client.get(url, params={"sessions": "1", "a": "1"})
+    assert refused.status_code == 422 and "give one or the other" in refused.json()["detail"]
+    assert bench.client.get(url, params={"sessions": "1", "a": "1", "b": "2"}).status_code == 422
+    assert bench.client.get(url, params={"sessions": "1,two"}).status_code == 422
+    assert bench.client.get(url, params={"sessions": "999"}).status_code == 404

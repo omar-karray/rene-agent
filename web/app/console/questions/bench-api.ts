@@ -4,7 +4,7 @@ import type { SessionActivity } from "@/lib/bench-activity";
 import type { NotAnswered, Results } from "@/lib/bench-results";
 import type { Relaunched, SelectionView } from "@/lib/bench-selection";
 import type { RefusalCheck, Trace } from "@/lib/bench-trace";
-import type { Versus } from "@/lib/bench-versus";
+import type { Versus, VersusArgs } from "@/lib/bench-versus";
 import type { SetQuestion, ThreadSetMade, ThreadSource } from "./api";
 import { SLOT_NAMES, type ChatSlotName, type ModelChoice, type TurnPlace } from "./bench-chats";
 import type { AskMode } from "./bench-layout";
@@ -284,9 +284,15 @@ export const benchApi = {
     request<SelectionView>(`${one(id)}/selection${only === null ? "" : `?${new URLSearchParams({ only })}`}`),
   /** A selection asked again (TC.34 part 2): in this session or a new one, as a launch asks, or replayed. */
   relaunch: (id: number, body: RelaunchBody) => request<Relaunched>(`${one(id)}/relaunch`, jsonBody("POST", body)),
-  /** Two sides compared (TC.34 part 8): the golden pass's two models by default, or two sessions' decks (`138:a`). */
-  versus: (a: string | null, b: string | null) =>
-    request<Versus>(`/console/bench/results/compare${a && b ? `?${new URLSearchParams({ a, b })}` : ""}`),
+  /** Two sides compared (TC.34 part 8): model against model over the sessions given (null: the golden pass), as
+   * `results` reads them, or two runs, each a session or one deck of it (`138:a`). */
+  versus: (args: VersusArgs) => {
+    const query =
+      "a" in args
+        ? new URLSearchParams({ a: args.a, b: args.b })
+        : new URLSearchParams(args.sessions?.length ? { sessions: args.sessions.join(",") } : {});
+    return request<Versus>(`/console/bench/results/compare${query.size ? `?${query}` : ""}`);
+  },
   compare: (before: number, after: number) =>
     request<Comparison>(`/console/bench/compare?${new URLSearchParams({ before: String(before), after: String(after) })}`),
 };

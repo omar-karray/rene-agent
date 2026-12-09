@@ -77,12 +77,12 @@ export function BenchResults({ onOpen }: { onOpen: (at: OpenAt) => void }) {
       <SelectionBar results={r} given={given} onGiven={setGiven} />
       {results.error && <QueryError error={results.error} />}
       {!r && results.isPending && <Skeleton className="h-64" />}
-      {r && <Body r={r} onOpen={onOpen} />}
+      {r && <Body r={r} given={given} onOpen={onOpen} />}
     </div>
   );
 }
 
-function Body({ r, onOpen }: { r: Results; onOpen: (at: OpenAt) => void }) {
+function Body({ r, given, onOpen }: { r: Results; given: number[] | null; onOpen: (at: OpenAt) => void }) {
   const setOf = new Map(r.selection.sessions.map((s) => [s.session_id, s.set_id]));
   const open = (session: number, question: string | null = null) => {
     const setId = setOf.get(session);
@@ -103,7 +103,7 @@ function Body({ r, onOpen }: { r: Results; onOpen: (at: OpenAt) => void }) {
       <Banners r={r} />
       <Tiles r={r} />
       <ModelLegend models={r.models} colors={colors} />
-      <VersusSection onOpen={onOpen} />
+      <VersusSection given={given} onOpen={onOpen} />
       <WhyMissed r={r} colors={colors} onOpen={open} />
       <CodeGatesSection r={r} onOpen={open} />
       <Section

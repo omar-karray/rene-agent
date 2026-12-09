@@ -117,15 +117,22 @@ export function chartRows(v: Versus): ChartRow[] {
   return v.groups.map((g) => ({ name: g.name, a: percent(g.a), b: percent(g.b), group: g }));
 }
 
-/** The questions of a group whose verdict changed, as the popover lists them: « q05 pass → fail ». */
-export function changedIn(g: Group): string[] {
-  return g.questions.filter((q) => q.change).map((q) => `${q.label} ${q.change}`);
+/** The questions of a group whose two sides' verdicts differ, as the API lists them. */
+export function changedIn(g: Group): VersusQuestion[] {
+  return g.questions.filter((q) => q.change);
 }
 
-/** A verdict moved down from side A to side B (the list shows drops first, in the signal red). */
-export function dropped(q: VersusQuestion): boolean {
-  const rank = (c: Cell | null) => (c?.verdict === "pass" ? 2 : c?.verdict === "partial" ? 1 : c?.verdict === "fail" ? 0 : -1);
-  return q.a !== null && q.b !== null && rank(q.b) < rank(q.a);
+/** A question's two verdicts, side A then side B, each with its letter: two models are not a before and an after,
+ * so the view writes « A pass / B partial », never an arrow. A side with no verdict reads « — ». */
+export function sideVerdicts(q: VersusQuestion): { side: SideKey; verdict: VersusVerdict | null }[] {
+  return SIDE_KEYS.map((side) => ({ side, verdict: q[side]?.verdict ?? null }));
+}
+
+/** The same in words, for a title or a screen reader: « A pass / B partial ». */
+export function verdictsLine(q: VersusQuestion): string {
+  return sideVerdicts(q)
+    .map(({ side, verdict }) => `${side.toUpperCase()} ${verdict ?? "—"}`)
+    .join(" / ");
 }
 
 // ── The tools, per side ─────────────────────────────────────────────────────────────────────────────────────────
@@ -171,6 +178,18 @@ export function routesLine(routes: Record<string, number>): string {
 }
 
 // ── The picker ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Model against model reads the selection at the top of Results; two runs compares side A with side B. */
+export type VersusMode = "models" | "runs";
+/** What the comparison asks the API: the top selection's sessions (null: the golden pass), or two sides. */
+export type VersusArgs = { sessions: number[] | null } | { a: string; b: string };
+
+/** The query for a mode: model against model follows `given` (the top selection); two runs asks its two sides once
+ * compared, and nothing (null) before, so it never shows the other mode's answer in its place. */
+export function versusArgs(mode: VersusMode, given: number[] | null, sides: { a: string; b: string } | null): VersusArgs | null {
+  if (mode === "models") return { sessions: given?.length ? given : null };
+  return sides ? { a: sides.a, b: sides.b } : null;
+}
 
 /** « 138 », « 138:a »: a side as the API reads it; null when the words are not one. */
 export function parseSide(text: string): string | null {
