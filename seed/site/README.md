@@ -3,7 +3,9 @@
 The internal wiki of **Cadenza, the fictional company** René (the PO copilot) works for: vision, OKRs, product pages, PRDs,
 release notes and support, so the jury and the owner can browse the world the copilot reads. French, Astro Starlight
 (same versions as `docs/site`), built to static files in `dist/` and published to the **Cloudflare Worker `cadenza-wiki`**
-(static assets, like `docs/site`) from the owner's Mac. No Git integration. Every page carries the notice
+(static assets, like `docs/site`) by **Workers Builds** on every merge into `main` (path `seed/site`, build
+`pnpm install --frozen-lockfile && pnpm run build`, deploy `npx wrangler deploy`, `NODE_VERSION=24`), or by hand
+with `make cadenza-deploy`. Every page carries the notice
 "Entreprise fictive : contenu de démonstration du projet René", and the site asks not to be indexed
 (`robots.txt`, `noindex`). This README is not published.
 

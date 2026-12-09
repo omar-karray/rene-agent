@@ -201,7 +201,7 @@ cadenza: ## Cadenza wiki dev server (http://localhost:4322)
 cadenza-build: ## Build the wiki into seed/site/dist, then run the docs lint on seed/docs, sources and dist (fails closed)
 	cd seed/site && pnpm install --frozen-lockfile && pnpm run build
 
-# Upload to the Worker `cadenza-wiki` (no Git integration): what is on this Mac is what gets published.
+# Upload to the Worker `cadenza-wiki` by hand (Workers Builds also deploys it from main): this Mac's tree is published.
 # First time: Cloudflare Access goes on the Worker's workers.dev address BEFORE the real site (seed/site/README.md).
 cadenza-deploy: cadenza-build ## Publish the wiki now from this Mac (build, lint, wrangler deploy to the cadenza-wiki Worker)
 	@test -n "$(call env_value,CLOUDFLARE_ACCOUNT_ID)" \
