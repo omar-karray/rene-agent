@@ -25,8 +25,8 @@ const WORDS = {
 	en: {
 		title: 'René, the Product Owners’ copilot at Cadenza',
 		tagline: 'the Product Owners’ copilot at Cadenza',
-		pitch:
-			'It reads customer feedback from every channel, prioritizes the requests, writes the user stories, and pushes them to Plane once the Product Owner has approved them.',
+		// The sentence in two lines on a wide screen (owner): what René reads and weighs, then what it writes and sends.
+		pitchLines: ['It reads customer feedback from every channel, prioritizes the requests,', 'writes the user stories, and pushes them to Plane once the Product Owner has approved them.'],
 		credit: 'Designed and built by Omar Karray for Thiga’s “AI Product Builder” technical test.',
 		fiction: 'Cadenza is a fictional SaaS company.',
 		docs: 'Read the documentation',
@@ -40,8 +40,7 @@ const WORDS = {
 	fr: {
 		title: 'René, le copilote des Product Owners de Cadenza',
 		tagline: 'le copilote des Product Owners de Cadenza',
-		pitch:
-			'Il lit les retours clients de tous les canaux, arbitre les demandes, rédige les user stories et les pousse dans Plane une fois validées par le Product Owner.',
+		pitchLines: ['Il lit les retours clients de tous les canaux, arbitre les demandes,', 'rédige les user stories et les pousse dans Plane une fois validées par le Product Owner.'],
 		credit: 'Conçu et réalisé par Omar Karray dans le cadre du test technique « AI Product Builder » de Thiga.',
 		fiction: 'Cadenza est un éditeur SaaS fictif.',
 		docs: 'Lire la documentation',
@@ -66,7 +65,7 @@ const CADENZA = 'https://cadenza-wiki.ok-demo.workers.dev/'; // the fictional co
 		<meta name="color-scheme" content="dark" />
 		<meta name="theme-color" content="#0b0b0c" />
 		<title>{WORDS.title}</title>
-		<meta name="description" content={`${WORDS.title}. ${WORDS.pitch}`} />
+		<meta name="description" content={`${WORDS.title}. ${WORDS.pitchLines.join(' ')}`} />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		{site && <link rel="canonical" href={site} />}
 		<link rel="alternate" hreflang="en" href={Astro.site ? new URL('/', Astro.site).href : '/'} />
@@ -91,7 +90,7 @@ const CADENZA = 'https://cadenza-wiki.ok-demo.workers.dev/'; // the fictional co
 						</a>
 					</div>
 				</div>
-				<p class="pitch">{WORDS.pitch}</p>
+				<p class="pitch"><span class="line">{WORDS.pitchLines[0]}</span> <span class="line">{WORDS.pitchLines[1]}</span></p>
 			</header>
 			<section class="film">
 				<SystemFilm lang={lang} film="product" transcript={false} />
@@ -215,10 +214,16 @@ const CADENZA = 'https://cadenza-wiki.ok-demo.workers.dev/'; // the fictional co
 		color: var(--ai);
 	}
 	.landing .pitch {
-		max-width: 56rem;
+		max-width: 60rem;
 		margin: 0.75rem 0 0;
 		font-size: 1rem;
 		color: var(--ink-muted);
+	}
+	/* From a tablet up, each half of the sentence on its own line; on a phone it flows. */
+	@media (min-width: 768px) {
+		.landing .pitch .line {
+			display: block;
+		}
 	}
 	.landing .actions.top-links {
 		align-items: center;
