@@ -10,7 +10,7 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
+.PHONY: help setup release prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
         up down restart ps logs build \
         migrate db-check embeddings-pull embeddings-reembed embeddings-parity \
         knowledge-index knowledge-check knowledge-eval \
@@ -176,6 +176,12 @@ docs-build: ## Build the static site into docs/site/dist, then run the docs lint
 # The site's `pnpm run build` is `astro build && python3 ../../scripts/docs_lint.py src public dist`: the same build
 # as the deploy, so the lint always runs on a fresh dist and a failure stops `make lint` like it stops a deploy.
 docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, private IPs/hosts, real e-mails, the brief
+
+# A release from this machine (infra/prod/release.sh, docs/DEPLOY.md): the same steps as CD, for when CI is down or
+# too slow. HOST is your SSH alias for `deployer` on the server; RENE_REGISTRY e.g. ghcr.io/<github-owner>.
+release: ## Build René's images here (linux/arm64), push them, deploy HEAD: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all]
+	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all]"; exit 2; }
+	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
 
 # Quick fix without a PR: the same build and lint as Workers Builds, then an upload to the same Worker from this machine.
 # The next push to main redeploys from Git, so commit the fix as well or it disappears.

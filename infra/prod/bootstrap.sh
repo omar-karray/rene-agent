@@ -119,7 +119,7 @@ fi
 
 # ── 5. swap, time, upgrades ───────────────────────────────────────────────────────────────────────────────
 log "swap ($SWAP_SIZE)"
-if ! swapon --show=NAME --noheadings | grep -qx /swapfile; then
+if ! grep -qx /swapfile < <(swapon --show=NAME --noheadings); then  # not a pipe: grep -q may close it early
   [[ -f /swapfile ]] || { fallocate -l "$SWAP_SIZE" /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null; }
   swapon /swapfile
   changed swap
@@ -160,7 +160,7 @@ ufw allow in on "$TAILNET_IFACE" to any port 22 proto tcp comment 'SSH on the ta
 ufw allow 41641/udp comment 'Tailscale direct connections' >/dev/null
 ufw --force enable >/dev/null
 # any rule opening 22 to the world (an image default) is removed
-while ufw status numbered | grep -qE '\] (22|22/tcp|OpenSSH) +ALLOW IN +Anywhere( \(v6\))?$'; do
+while grep -qE '\] (22|22/tcp|OpenSSH) +ALLOW IN +Anywhere( \(v6\))?$' < <(ufw status numbered); do
   n=$(ufw status numbered | grep -E '\] (22|22/tcp|OpenSSH) +ALLOW IN +Anywhere( \(v6\))?$' | head -1 | sed -E 's/^\[ *([0-9]+)\].*/\1/')
   ufw --force delete "$n" >/dev/null
 done

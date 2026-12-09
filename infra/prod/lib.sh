@@ -12,6 +12,7 @@
 #     releases/<sha>/             the repo at that commit (git archive), its .env a link to shared/.env
 #     current -> releases/<sha>   what runs; previous -> the release before it (rollback)
 # shellcheck shell=bash
+# shellcheck disable=SC2034 # the variables below are read by the scripts that source this file
 
 RENE_ROOT=${RENE_ROOT:-/srv/rene}
 RENE_SHARED=${RENE_SHARED:-$RENE_ROOT/shared}

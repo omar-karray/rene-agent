@@ -87,6 +87,13 @@ provider »).
     (the docker group, the stack's folder).
   - Then the base set-up of the machine (below), before any deploy.
 
+- **2026-12-09 · Beta on the Hetzner server (owner).** V2 is closed; after the docs, a **beta release** goes to the
+  server so the demo and the docs can be sent; the owner refines it little by little until the final release. The
+  server is a **CAX21** (ARM64, 4 vCPU, 8 GB, Nuremberg): images are `linux/arm64`. Images: CD on GitHub first (its
+  ARM runner); if that is slow or unavailable, build on the Mac (native ARM64) and push to the registry
+  (`make release`, `infra/prod/release.sh`). Going in over SSH is fine when needed. The domain name is decided
+  later (is-a.dev set-up A stays ready).
+
 ## The server (read-only check by the lead, 2026-12-07)
 
 Reached over Tailscale SSH as root (the SSH alias is in the owner's SSH config; never written in the repo). Tailscale

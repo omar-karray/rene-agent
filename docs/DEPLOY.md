@@ -40,7 +40,8 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
   loopback entry point, `ops` (`127.0.0.1:8081` on the server), used by the scripts and through an SSH tunnel.
 - **One login:** Authelia, forward-auth on **every** public router (applied at the entry point, so no router can
   forget it), session cookie on the parent name.
-- **Images:** built and pushed by CI to GHCR, tagged with the commit sha; the server only pulls.
+- **Images:** built for `linux/arm64` (the server is a Hetzner CAX, ARM64) and pushed to GHCR, tagged with the
+  commit sha, by CD on GitHub's ARM runner or from a machine (`make release`, §12); the server only pulls.
 - **Storage:** silo, as locally, for our files and Plane's uploads (owner, 2026-12-07); private, no published
   port. Backups go off the server, encrypted, to an R2 bucket used only as a backup target (§10).
 - **Databases stay on the server** (§3). The model server is the only service outside the stack.
@@ -141,8 +142,10 @@ health check + restart + memory limit on every service, no IP or hash in `infra/
 
 Order matters: the server first, then names, then the stack. Each step says how to check it.
 
-1. **The server** exists (8 GB, Ubuntu, on the tailnet: the owner, 2026-12-07; written `<SERVER>` here, its name
-   and address never in the repo). It has only `root`, and Tailscale SSH refuses a local user that does not exist:
+1. **The server** exists: a Hetzner **CAX21** (Ampere Altra, **ARM64**, 4 vCPU, 8 GB), in Nuremberg, Ubuntu, on the
+   tailnet (the owner, 2026-12-07; facts confirmed 2026-12-09; written `<SERVER>` here, its name and address never in
+   the repo). ARM64 decides the images' platform: `linux/arm64`, built natively on GitHub's ARM runner or on a Mac
+   with Apple silicon, never under emulation. It has only `root`, and Tailscale SSH refuses a local user that does not exist:
    the first way in is **root over Tailscale SSH** (`ssh root@<SERVER>`), with Tailscale's browser check.
    `deployer` exists only after step 2.
 2. **Base set-up.** **« needs the owner's go »** As root over Tailscale SSH (step 1): copy
@@ -329,6 +332,12 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 
 - **Deploy:** merge to main (CI green), then Actions → CD → Run workflow, `deploy`. Until the owner's go to
   automate it, CD stays manual. Watch: `deploy.sh status` at the end of the run.
+- **Releasing from a machine** (CI down, or its build too slow): from a clean checkout of main on a Mac with
+  Apple silicon (native `linux/arm64`), log in to GHCR once (`docker login ghcr.io -u <owner> --password-stdin`,
+  a token allowed to write packages), then `make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias>`:
+  `infra/prod/release.sh` builds and pushes both images tagged with HEAD's sha, sends the repo at HEAD
+  (`git archive`) and runs `deploy.sh activate` as CD does. `STEP=images` only builds and pushes; `STEP=ship` only
+  deploys images already pushed. `<ssh-alias>` is the person's SSH alias for `deployer` over the tailnet.
 - **Rollback:** Actions → CD → `rollback`, or on the server `bash /srv/rene/current/infra/prod/deploy.sh rollback`.
   It switches to the previous release (its images are still on the server). A failed health check after a deploy
   rolls back by itself. **Migrations are not reverted:** if the previous release cannot read the new schema (it
