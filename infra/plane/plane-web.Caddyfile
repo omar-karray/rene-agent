@@ -1,0 +1,42 @@
+# Plane's web server (makeplane/plane-frontend v1.5.1), its own Caddyfile with one change: the per-visitor rate
+# limit. The image allows 300 requests a minute per client IP, but Plane's frontend loads about 340 script files
+# on a cold start: a visitor's first open of Plane got 429 on the page itself (seen on the beta, 2026-12-09).
+# 3000 a minute keeps a limit against a runaway client and lets a person load Plane. Everything else is the
+# image's file as shipped; compare with `docker compose exec plane-web cat /etc/caddy/Caddyfile` on an upgrade.
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+
+	order rate_limit before file_server
+}
+
+:3000 {
+	root * /usr/share/caddy/html
+
+	# Per-client-IP rate limiting for static asset requests
+	rate_limit {
+		zone static {
+			key {client_ip}
+			events 3000
+			window 1m
+		}
+	}
+
+	# Security headers (HSTS is set at the TLS terminator)
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+	}
+
+	# SPA fallback
+	try_files {path} /index.html
+	file_server
+
+	# Access logs to stdout (default in Caddy)
+	log {
+		output stdout
+		format console
+	}
+}

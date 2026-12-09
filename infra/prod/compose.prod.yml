@@ -297,4 +297,5 @@ services:
       - traefik.http.routers.plane-assets-pub.rule=Host(`plane.${PUBLIC_DOMAIN}`) && PathPrefix(`/assets/`)
       - traefik.http.routers.plane-assets-pub.entrypoints=websecure
       - traefik.http.routers.plane-assets-pub.service=plane
+      - traefik.http.routers.plane-assets-pub.middlewares=plane-assets-cache   # a day in the browser (docker-compose.yml)
     mem_limit: 128m
