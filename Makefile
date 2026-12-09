@@ -10,7 +10,7 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup release prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
+.PHONY: help setup release auth-activity auth-activity-help prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
         up down restart ps logs build \
         migrate db-check embeddings-pull embeddings-reembed embeddings-parity \
         knowledge-index knowledge-check knowledge-eval \
@@ -182,6 +182,37 @@ docs-lint: docs-build ## Fresh build + scan of sources and dist: secrets, privat
 release: ## Build René's images here (linux/arm64), push them, deploy HEAD: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]
 	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]"; exit 2; }
 	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
+
+# Who signed in to the beta (infra/prod/auth-activity.sh): Authelia's record of every attempt, read on the server over
+# SSH, nothing deployed for it. René's Activity page has what people changed; the sign-ins stay with the gate.
+auth-activity: ## Who signed in to the beta, when, failures: make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]
+	@if [ -z "$(HOST)" ]; then $(MAKE) --no-print-directory auth-activity-help; \
+	else ssh $(HOST) 'bash -s -- $(or $(DAYS),7) "$(WHO)" $(or $(LIMIT),50)' < infra/prod/auth-activity.sh; fi
+
+auth-activity-help: ## What make auth-activity shows, its options and examples
+	@printf '%s\n' \
+	  "make auth-activity: who signed in to the beta, and when (Authelia's own record, read over SSH, read-only)" \
+	  "" \
+	  "  make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]" \
+	  "" \
+	  "  HOST   your SSH alias for deployer on the server (required)" \
+	  "  DAYS   how far back, in days (default 7)" \
+	  "  WHO    one username only (default: everyone)" \
+	  "  LIMIT  how many of the latest attempts to list (default 50)" \
+	  "" \
+	  "Prints, in UTC:" \
+	  "  1. one line per person: successful and failed sign-ins, first and last successful one" \
+	  "  2. the latest attempts, newest first: when, who, ok or FAILED, factor, IP" \
+	  "" \
+	  "Reading the IP: 172.18.0.1 is the server itself (our own checks); an outside address is a real visit." \
+	  "Several accounts one second apart are a script checking them, not people." \
+	  "" \
+	  "Examples:" \
+	  "  make auth-activity HOST=<ssh-alias>" \
+	  "  make auth-activity HOST=<ssh-alias> DAYS=2 WHO=<username>" \
+	  "  make auth-activity HOST=<ssh-alias> DAYS=30 LIMIT=200" \
+	  "" \
+	  "What people changed in René (runs, accepted changes, stories) is in the console's Activity page, with their name."
 
 # Quick fix without a PR: the same build and lint as Workers Builds, then an upload to the same Worker from this machine.
 # The next push to main redeploys from Git, so commit the fix as well or it disappears.
