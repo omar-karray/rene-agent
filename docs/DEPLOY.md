@@ -166,8 +166,11 @@ Order matters: the server first, then names, then the stack. Each step says how 
 6. **The server's `.env`** (as `deployer`, in `/srv/rene/shared/.env`, mode 600): in a scratch folder with this
    repo, `./scripts/gen-env.sh` (generates every `<generated>` secret), then add the keys of
    `infra/prod/env.prod.example`, changing in place the keys both files have. Fill: `PUBLIC_DOMAIN=rene.is-a.dev`,
-   `ACME_EMAIL`, `RENE_REGISTRY`, the `BACKUP_*` keys (§10), `LOCAL_LLM_URL` (the model server's tailnet
-   name; a `.env` written before ADR-078 holds `LMSTUDIO_URL`, still read: keep one of the two), `MISTRAL_API_KEY`
+   `ACME_EMAIL`, `RENE_REGISTRY`, the `BACKUP_*` keys (§10), `LOCAL_LLM_URL` (the model server's
+   Tailscale IPv4, `tailscale ip -4 <its name>`, not its name: the containers do not resolve tailnet names, short
+   or full, since Docker gives them its own resolver; the model server listens on its localhost and is published to
+   the tailnet only, by `tailscale serve --bg --tcp 1234 tcp://127.0.0.1:1234` on that machine; a `.env` written
+   before ADR-078 holds `LMSTUDIO_URL`, still read: keep one of the two), `MISTRAL_API_KEY`
    if used, `DEMO_NOW` as the demo needs. Keep `ACME_CA_SERVER` on staging for now.
    **« needs the owner's go »** (secrets)
 7. **Authelia's files:** three secrets, `openssl rand -hex 64` each, in
