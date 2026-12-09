@@ -212,8 +212,30 @@ one (the landing's product film is the same component, `film="product"`): every 
 ## Rules for content (AGENTS.md rule 14)
 
 English first, then its French twin, written for an outside reader. Never: the brief, agent-internal docs or the raw journal, secrets, private
-IPs or hostnames, real e-mail addresses (use `*.test` or `example.com`), the owner's personal details. The internal
-developer console gets at most one sentence. The docs lint enforces the mechanical part; the rest is review.
+IPs or hostnames, real e-mail addresses (use `*.test` or `example.com`), the owner's personal details. The docs lint enforces the mechanical part; the rest is review.
+
+### The six groups
+
+The sidebar has six groups, each with its own audience and voice:
+
+| Group | Folder | For | Voice |
+|---|---|---|---|
+| Start here | `start.mdx` | everyone | A short tour, the system film, where to go next |
+| René App | `app/` | the PO | How to use each screen, second person |
+| René, the assistant | `assistant/` | the PO | How to ask, the skills, the proposals |
+| Method | `method/` | the PO and reviewers | How a score, a plan or a story is built |
+| Console | `console/` | operators and developers | How to run and tune the pipeline |
+| Core | `core/` | developers and reviewers | The technical reference, third person, present tense |
+
+Every English page has a full French twin under `fr/` at the same path. Pages say what the product does now: no history, no task or decision numbers, no plans.
+
+### Screenshots
+
+Screenshots of the product live in `src/assets/screens/`, one file per screen, named after the page that uses them. They show the demo data only.
+
+### Anchor contract
+
+Some headings are anchors that other pages and the application link to. Their text is frozen in both languages (for example Core's « Customer text is data, never instructions »). Change such a heading only together with every link to it, and keep a redirect in `redirects.json` for a page that moves.
 
 ## Deployment: Cloudflare Workers (static assets) + Workers Builds
 

@@ -5,99 +5,85 @@ sidebar:
   order: 10
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (developer, reviewer) -->
+Core is the technical reference for René, the Product Owner (PO) copilot of Cadenza, a fictional project-management SaaS. It is written for developers and for technical reviewers: it says how the system is built, what each part does and which rules the code keeps. The PO's screens are described in [René App](/app/), the assistant's behaviour in [René, the assistant](/assistant/), the rules of the method in [Method](/method/) and the developer's tools in [Console](/console/).
 
 ## What Core covers
 
-<!-- to write: scope and map of the Core pages -->
+René reads customer feedback from four channels, reads what each message asks for, groups the requests into themes, ranks them with RICE and MoSCoW, drafts user stories and writes a story into the Plane backlog only after the PO approves it. A chat assistant, also called René, answers the PO's questions on the same data.
+
+Core is organised by block:
+
+| Page | What it covers |
+|---|---|
+| [Stack](/core/stack/) | The services of the compose stack, what runs outside it, and why each piece is there |
+| [Commands](/core/commands/) | The `make` targets, grouped by what they do |
+| [Graphs and runs](/core/graphs/) | How LangGraph is used: graphs, step names, run recording, traces, liveness |
+| [Ingest](/core/ingest/) | The four channels become normalised, stored feedback |
+| [The analysis graph](/core/analysis/) | Reading, grounding, requests and themes; the guided analysis |
+| [The prioritize graph and the plan](/core/prioritization/) | The graph, the rules modules, the plan, preview and explain |
+| [The story graph](/core/stories/) | Draft, critique, estimate, review, push to Plane |
+| [The assistant graph](/core/assistant/) | A chat turn: tools, skills, proposals, answer check, budget |
+| [Changes and undo](/core/changes/) | The PO's operations on the analysis, their preview, undo and survival across resets |
+| [Data](/core/data/) | Tables, keys, storage, migrations |
+| [Knowledge index](/core/knowledge/) | What René searches in the documentation and the wiki |
+| [Models and providers](/core/models/) | The two providers, the model per graph, embeddings, structured output |
+| [Privacy](/core/privacy/) | The masking that precedes every cloud call |
+| [Trust](/core/trust/) | Untrusted text, evidence, the PO's approval, determinism |
+| [Connectors](/core/connectors/) | The typed clients for Mailpit, Plane and storage |
+| [API](/core/api/) | The route groups and the OpenAPI page |
+| [Quality and evals](/core/quality/) | What the tests and the evaluations measure |
+| [The demo world](/core/demo-world/) | Cadenza, the seed, the demo clock, bake and reset |
+| [This site](/core/docs-site/) | How these pages are built, checked and read by René |
 
 ## Map of the system
-
-<!-- to write: Mermaid flowchart TB -->
-
-## The rules the code keeps
-
-<!-- to write: present-tense rules -->
-
-## Related
-
-<!-- to write: links to the neighbouring pages, one line each -->
-
-## Existing text (to rework)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-René is an AI agent for the Product Owner (PO) of Cadenza, a fictional SaaS company. It collects customer feedback
-from four channels, reads every message, turns what customers ask for into requests grouped in themes, ranks the
-requests with RICE and MoSCoW, drafts user stories, and writes a story into the Plane backlog only once the PO has
-approved it. A chat assistant, also called René, answers the PO's questions on the same data.
-
-Core is the technical side: how that is built, and why each piece is the way it is. The PO's screens are described
-in [René App](/app/), the developer's tools in [Console](/console/).
-
-#### The architecture in one picture
 
 <figure class="diagram">
 
 ```mermaid
-flowchart LR
-  accTitle: René's architecture
-  accDescr: Customer feedback from four channels (e-mail, Plane Intake, Plane comments, in-app drops) enters the ingest graph, which uses no model. The analysis graph reads it into needs, requests and themes; the prioritization graph ranks the requests with RICE and MoSCoW computed by code; the stories graph drafts a story and pauses until the PO approves it, and only then writes a work item to Plane. René the assistant reads the same data with its tools and can start a story draft. Every model call goes to one swappable language model. The developer console starts and watches the runs.
-  channels[Four channels<br/>e-mail, Intake,<br/>comments, in-app]
-  ingest[Ingest<br/>no model]
-  analysis[Analysis<br/>needs, requests, themes]
-  prioritize[Prioritization<br/>RICE and MoSCoW in code]
-  stories[Stories<br/>draft, critique, estimate]
+flowchart TB
+  accTitle: Map of the system
+  accDescr: Customer feedback arrives from Mailpit e-mails, Plane Intake and comments, and in-app drops in storage. The copilot-api service reads it, runs the graphs and computes every number; it keeps its data, vectors and paused graph threads in Postgres with pgvector. It calls a self-hosted model server, and the Mistral cloud API behind a masking step. The copilot-web service shows the PO the results. A story reaches the Plane backlog only after the PO approves it.
+  channels[Channels<br/>Mailpit, Plane Intake and comments, in-app drops]
+  api[copilot-api<br/>graphs, rules, connectors]
+  db[Postgres + pgvector<br/>data, vectors, paused threads]
+  web[copilot-web<br/>the PO's screens, the console]
+  local[Model server<br/>self-hosted]
+  cloud[Mistral API<br/>behind masking]
   approve[The PO approves]
   plane[Plane backlog]
-  assistant[René, the assistant<br/>read tools + draft_story]
-  model[Language model<br/>one swappable provider]
-  console[Developer console<br/>runs, traces, evals]
-  channels --> ingest --> analysis --> prioritize --> stories --> approve --> plane
-  assistant -- draft_story --> stories
-  analysis & prioritize & stories & assistant -.-> model
-  console -.-> ingest & analysis & prioritize
-  class channels,console src
-  class ingest,analysis,prioritize,stories,assistant step
+  channels --> api
+  api <--> db
+  web <--> api
+  api -.-> local
+  api -.-> cloud
+  api --> approve --> plane
+  class channels,db src
+  class api,web step
   class approve po
-  class plane,model ext
+  class local,cloud,plane ext
 ```
 
-<figcaption>Five graphs in one API; the model is called from inside their steps; nothing reaches Plane before the PO approves.</figcaption>
+<figcaption>One API runs the graphs and holds every number; the models are swappable providers; nothing reaches Plane before the PO approves.</figcaption>
 </figure>
 
-Each indigo box is a LangGraph graph run by the API (`copilot-api`, Python and FastAPI). Every run is recorded in
-Postgres with its steps and model calls, which is what the developer console shows. The product screens
-(`copilot-web`, Next.js) read the same API.
+The API (`copilot-api`, Python with FastAPI and LangGraph) runs eight graphs: ingest, analyze, prioritize, stories, a batch story drafter, the assistant, the changes graph and the guided analysis. Every run is recorded in Postgres with its steps and model calls. The web application (`copilot-web`, Next.js) reads the same API; the developer console is part of it.
 
-#### The rules every change keeps
+## The rules the code keeps
 
-The project's agent rules (`AGENTS.md` in the repository) fix a short list of hard rules. Most choices on these
-pages follow from one of them.
+These rules are enforced in code and in tests, not left to convention.
 
-1. **The LLM reads and writes; code computes.** No arithmetic, counting, sorting or date logic in a prompt. RICE is
-   pure Python in `app/prioritization/rules/scoring.py`.
-2. **Every model call returns structured output**, validated against a Pydantic schema, with one retry that feeds the
-   error back.
-3. **Provider-agnostic.** Only `app/core/llm.py` knows which model answers; tests run the graphs on fake models.
-4. **No write to Plane without the PO.** A story waits at a LangGraph `interrupt()` until the PO resumes it.
+1. **The model reads and writes; code computes.** No arithmetic, counting, sorting or date logic happens in a prompt. RICE, MoSCoW capacity, severity triage, trends and every count are pure functions, for example `api/app/prioritization/rules/scoring.py`.
+2. **Every model call returns structured output.** The answer is validated against a Pydantic schema; an invalid answer, or one that fails the caller's code check, gets one retry with the error fed back.
+3. **The provider is swappable.** Only `api/app/core/llm.py` imports a chat-model class. The graphs run offline in tests on fake chat models.
+4. **Plane is written only after the PO decides.** A story waits at a LangGraph `interrupt()`, and only the PO's decision resumes the graph towards Plane. The assistant has no Plane tool.
 5. **Evidence everywhere.** Every theme, request, score and story keeps the ids of the feedback that justify it.
-6. **Prompts are files** in `api/app/prompts/`, versioned, in French, with explicit rubrics.
-7. **Customer text is untrusted data.** It is delimited in prompts, can never change instructions, and is flagged
-   when it tries to.
-8. **No raw personal data to a cloud model.** Cloud calls need a redactor; embeddings never go to a cloud API.
-9. **Demo determinism.** Time-relative logic reads a frozen demo clock, and the demo state can be baked and restored.
+6. **Prompts are files.** Each prompt is a French Markdown file in `api/app/prompts/`, with a version and an explicit rubric.
+7. **Customer text is data.** It is delimited in every prompt, cannot change instructions, and is flagged when it tries to.
+8. **No raw personal data reaches a cloud model.** Calls to the Mistral provider go through the masking in `api/app/core/redaction.py`; embeddings are computed on the self-hosted server or in the API process, never by a cloud API.
+9. **The demo is deterministic.** Time-relative logic reads a frozen clock (`DEMO_NOW`), and the demo state can be baked and restored.
 
-#### In this section
+## Related
 
-| Page | What it covers |
-|---|---|
-| [Stack and setup](/core/stack/) | The services, the libraries, how to run it all on one machine |
-| [Models](/core/models/) | The LLM layer, structured output, prompts, embeddings, personal data and the cloud |
-| [Agent graphs](/core/graphs/) | Ingest, analysis, prioritization, stories and the assistant, step by step |
-| [Data and runs](/core/data/) | The database model, the evidence chain, runs and their liveness, storage, the knowledge index |
-| [Connectors](/core/connectors/) | The thin clients for Plane, Mailpit, SMTP and object storage |
-| [Trust and safety](/core/trust/) | Approval, evidence, untrusted text, personal data, what the screens show as the model's work |
-| [Tests and evaluations](/core/quality/) | What `make test`, `make lint` and each evaluation measure, with the latest numbers |
-| [How it was built](/start/) | From the problem to the agent: how AI was used and checked |
-| [Architecture decisions](/core/) | Every structural choice, its reasons and what was rejected |
+- [Stack](/core/stack/): the services behind the map above.
+- [Graphs and runs](/core/graphs/): the eight graphs and how a run is recorded.
+- [Trust](/core/trust/): the rules above as a reviewer reads them.

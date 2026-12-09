@@ -14,11 +14,18 @@ hero:
 
 import SystemFilm from '../../components/SystemFilm.astro';
 
-{/* to write: opening paragraph: René is the PO copilot of Cadenza (a fictional project-management SaaS); reads multichannel feedback, groups it, ranks it, drafts stories, pushes to Plane only after the PO approves */}
+René is the copilot of the Product Owners at Cadenza, a fictional project-management SaaS. He reads the customer feedback that arrives by e-mail, in Plane and inside the application, groups it into themes, ranks the requests with a score the PO can take apart, and drafts user stories. Nothing reaches the Plane backlog without the PO's approval.
 
 ## What René does
 
-{/* to write: the loop in four verbs (read, group, rank, write), one line per screen */}
+René does four things, in this order. Code computes every number; the model reads and writes, and every claim keeps the feedback that justifies it.
+
+- **Read.** Each message becomes the needs it holds, with the customer's own words as evidence. A message that tries to give orders to the AI is flagged, never obeyed. See « Analyse » and « Flux » in [René App](/app/).
+- **Group.** Needs that say the same thing become requests, and requests become themes, with the trends and the rising ones. See « Analyse » and « Demandes ».
+- **Rank.** Requests are scored with RICE and sorted into MoSCoW classes by code, then laid out as a plan over the next sprints. See « Priorisation ».
+- **Write.** The model drafts a user story with acceptance criteria and an estimate. The PO reviews it, and only an approval creates the work item in Plane. See « Stories ».
+
+A chat assistant, also called René, answers questions about the same data on every screen.
 
 ## The system film
 
@@ -26,125 +33,15 @@ import SystemFilm from '../../components/SystemFilm.astro';
 
 ## Where to go next
 
-{/* to write: table: I want to... -> page, one row per audience (PO, console user, developer, reviewer) */}
+| I want to... | Go to |
+|---|---|
+| Use René as a Product Owner: read, rank, approve | [René App](/app/) |
+| Ask René a question or run a guided analysis | [René, the assistant](/assistant/) |
+| Understand how a score, a plan or a story is built | [Method](/method/) |
+| Run, inspect and tune the pipeline | [Console](/console/) |
+| Read the technical reference: stack, graphs, data, privacy | [Core](/core/) |
+| Judge the quality and the guarantees | [Trust](/core/trust/) and [Quality and evals](/core/quality/) |
 
 ## About this project
 
-{/* to write: who built it, for the Thiga AI Product Builder test; Cadenza and its customers are invented, e-mails are .test; no other history */}
-
-## Existing text (to rework)
-
-{/* Existing text kept for the writers to rework under the headings above; delete this section when the page is written. */}
-
-**René** is an AI assistant for Product Owners: here, the Product Owners' copilot at Cadenza, a fictional SaaS
-company. It was designed and built by **Omar Karray** for Thiga's **"AI Product Builder" technical test**. Source code:
-[GitHub](https://github.com/omar-karray/thiga-po-copilot). This site is its documentation: it explains **what is built, why, and how the work is run**. Every block
-has its own page; blocks not built yet say so.
-
-#### The problem
-
-A Product Owner at a SaaS company receives customer feedback through several channels at once: e-mails to support,
-tickets in the project management tool, comments on backlog items or inside the application. Every week, they have
-to read all of it, group what is about the same thing, decide what comes first, and write it up properly for the
-team.
-
-Our starting assumptions, to be validated with a real PO:
-
-1. **The pain is volume and scatter**, not the lack of a prioritization framework. The value is in the aggregation,
-   with the evidence.
-2. **A PO does not trust a score they cannot take apart.** Every number must break down into its parts, every claim
-   must cite the feedback that supports it.
-3. **The PO stays the decision-maker.** The agent proposes and justifies; the PO approves; only then is anything
-   written to the backlog.
-4. **Customer feedback is sensitive data.** A local option (the model runs on our own machine) matters to a real
-   customer.
-
-#### The solution
-
-Three verbs, three blocks, a human at the end of the chain.
-
-
-<figure class="diagram">
-
-```mermaid
-flowchart TD
-  accTitle: The path of a customer feedback item
-  accDescr: Three channels feed the three blocks: e-mails from Mailpit, tickets from Plane Intake, comments from Plane and the app. Understand finds themes, trends and cited evidence; Prioritize ranks with RICE and MoSCoW, computed by the code; Formalize writes user stories with Gherkin criteria. The PO edits, approves or rejects; only then is a backlog item created in Plane, linked to its evidence.
-  subgraph channels [Channels]
-    mail[E-mails<br/>Mailpit]
-    tickets[Tickets<br/>Plane Intake]
-    comments[Comments<br/>Plane and in-app]
-  end
-  subgraph blocks [The three blocks]
-    direction LR
-    understand[Understand<br/>themes, trends, cited evidence]
-    prioritize[Prioritize<br/>RICE, MoSCoW, computed by the code]
-    formalize[Formalize<br/>user stories, Gherkin criteria]
-    understand --> prioritize --> formalize
-  end
-  subgraph human [Nothing in Plane without the PO]
-    direction LR
-    po[The PO reviews<br/>edits, approves or rejects]
-    plane[Plane backlog<br/>backlog item created, linked to its evidence]
-    po --> plane
-  end
-  channels --> blocks --> human
-  class mail,tickets,comments src
-  class understand,prioritize,formalize step
-  class po po
-  class plane ext
-```
-
-<figcaption>The path of a customer feedback item, from the channels to the backlog. The LLM reads and writes (structured output, citations), the code computes (scores, dates), nothing reaches Plane without the PO.</figcaption>
-</figure>
-
-
-- **Understand**: group the feedback into themes, spot trends and spikes, separate bugs from requests.
-- **Prioritize**: rank the requests with RICE or MoSCoW, showing where every factor comes from.
-- **Formalize**: write user stories with acceptance criteria, estimate them, then send them to
-  [Plane](https://plane.so) (the project management tool that plays the backlog) **once the PO has approved them**.
-
-To make the demo concrete, the customer company is fictional but complete: **Cadenza**, which sells a project
-management SaaS, with 43 customer accounts and 486 feedback items written in French
-([the dataset](/core/demo-world/)).
-
-#### The principles behind every choice
-
-| Principle | What it means in practice |
-|---|---|
-| **The LLM reads and writes, the code computes** | The model classifies, summarizes, writes and judges against an explicit rubric. Counts, dates, RICE scores and the MoSCoW capacity rule are tested Python code: reproducible and explainable. |
-| **Structured output, always** | Every model call returns an object validated against a schema. One retry only, with the error fed back to the model. Never any regex parsing of free text. |
-| **Evidence everywhere** | Every theme, score and story keeps the ids of the feedback items that justify it. |
-| **The PO decides** | No write to the backlog without explicit approval: the graph stops and waits for the PO. |
-| **Customer text is not an instruction** | Feedback is delimited in the prompts; a feedback item that tries to give orders to the AI is flagged, never obeyed. |
-| **No raw personal data to the cloud** | The local model is the default; the cloud provider can only be called through pseudonymization. |
-| **A deterministic demo** | Frozen clock, a restorable reference state, an offline "replay" mode. |
-| **Proportionate** | No swarm of agents and no dedicated vector database: simple workflow graphs, a single Postgres database. Every choice must be defensible in thirty seconds. |
-
-#### How the work is run
-
-The project is built by AI coding agents directed by a human owner, from a reviewed plan, with a journal entry and a
-proving command for every task. [How AI was used and checked](/start/) says who does what and what each
-control caught.
-
-#### What the journal tells
-
-Every change of course was triggered by a measurement or a checked fact. [From problem to agent](/start/)
-tells the path in phases, the measured iterations, the dead ends and what is still unproven.
-
-#### Where the project stands
-
-| Part | Status |
-|---|---|
-| [Stack and infrastructure](/core/stack/) | Built |
-| [LLM layer](/core/models/) | Built |
-| [Storage](/core/data/) | Built |
-| [The Cadenza dataset](/core/demo-world/) | Generated; human review of every text in progress |
-| [Spikes and measurements](/core/quality/) | Done; the free-agent baseline is measured on [Evaluations](/core/quality/#a-free-agent-measured-the-baseline) |
-| [Understand](/app/analysis/) | Partly: collection, extraction, themes (stable as new feedback arrives), rising themes, feature requests, backlog matching and bug triage by severity built and measured; tracking how long a bug stays open coming |
-| [Prioritize](/app/prioritization/) | Partly: RICE / MoSCoW computation, model steps, saved ranking and PO corrections built and measured; on screen in Priorisation (*Prioritization*), every request listed in Demandes (*Requests*), with a page per request; a deeper interface pass coming |
-| [Formalize](/app/stories/) | Partly: draft, INVEST critique, relative estimate, PO approval and push to Plane built and checked on the running stack; reviewed on the Stories page, linked to its request and to Plane; a deeper interface pass coming |
-| [The Flux page](/app/flux/) | Built: every feedback item beside the Plane backlog, the links between them shown; the Plane link format to confirm by one click |
-| [Assistant](/assistant/) | Built: the chat window on every screen, docked or floating, thirteen tools (counts, backlog reads, wiki and docs search, product modules, customer accounts and the method included), answers checked by code, live-proven on the local model |
-| [Trust and security](/core/trust/) | Partly: cloud locked, customer text treated as data, single-account pressure detected; pseudonymization coming |
-| [Evaluations](/core/quality/) | Partly: extraction, the stories' critique and estimate, backlog matching and a free-agent baseline measured on the local model; cloud model coming |
+René was designed and built by Omar Karray for the Thiga AI Product Builder test. The source code is on [GitHub](https://github.com/omar-karray/thiga-po-copilot). Cadenza and all its customers, people and data are invented, and every e-mail address uses the reserved `.test` domain.

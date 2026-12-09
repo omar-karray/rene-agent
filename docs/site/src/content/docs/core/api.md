@@ -5,16 +5,41 @@ sidebar:
   order: 170
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (developer) -->
+This page says where to find the API's complete route list and how the routes are grouped in the code. It is written for developers. The API is a FastAPI application that serves the web app, the developer console and the assistant. The list of routes is generated from the code, so it is the reference for parameters and response shapes; this page only maps the groups.
 
 ## The OpenAPI page
 
-<!-- to write: where -->
+FastAPI publishes the API's description at `/openapi.json` and an interactive page at `/docs`. In the stack the API sits behind the `/api` prefix of the web host, which the reverse proxy strips before the request reaches the application, so the page is at `/api/docs` and the description at `/api/openapi.json`. The page lists every route with its parameters, its response model and a try-it form; the models are Pydantic classes, so the same definitions validate requests, shape responses and generate this description.
+
+Every request names its person: the `Remote-User` header set by the production gate, or `local` when there is none. The activity feed records who did what from it.
 
 ## Routes by package
 
-<!-- to write: table: prefix, package, reads or writes -->
+Each route group lives in its domain package under `api/app/`. The router is declared next to the code that serves it, and `main.py` only includes them.
+
+| Prefix | Package | Reads or writes |
+|---|---|---|
+| `/health`, `/health/llm`, `/health/storage`, `/system/overview`, `/system/links` | `platform` | Reads; `PUT /storage/active` switches the storage backend |
+| `/feedback`, `/feed`, `/insights/summary`, `/home/since`, `/triage`, `/themes`, `/requests`, `/requests/{id}/evidence` | `screens` | Reads, built by code for the web app's screens; `POST /digest/send` sends the weekly digest |
+| `/strategy`, `/prioritize`, `/prioritize/preview`, `/prioritize/run`, `/prioritize/explain/{id}` | `prioritization` | The plan and the what-if are code; the run and the explanation start a graph |
+| `/backlog`, `/webhooks/plane`, `/debug/webhooks` | `backlog` | Reads the Plane backlog view; receives Plane's signed webhooks and shows the last ones |
+| `/ingest/run` | `ingest` | `POST` starts the ingest graph, `GET` reads its state |
+| `/analysis/run`, `/analysis/guided/*`, `/runs/{id}/trace` | `analysis` | Starts and reads the analysis and the guided analysis, takes the PO's decisions on it, and reads the trace of a run |
+| `/stories/*` | `stories` | Drafts, lists, resumes (the PO's decision) and pushes stories; the batch of drafts |
+| `/changes/*`, `/proposals/*`, `/themes/{id}/rename`, `/requests/{id}/rename` | `changes` | The PO's edits, with preview and undo, and the decisions on René's proposals |
+| `/assistant/*` | `assistant`, `screens` | Threads, messages, the event stream of a turn, skills and references, and the `@` picker |
+| `/knowledge/chunks/{id}` | `retrieval` | Reads one indexed section for a citation chip |
+| `/simulate`, `/simulate/inject` | `simulator` | Adds simulated feedback to the sources, for demos |
+| `/activity/stream` | `activity` | The live stream of who did what |
+| `/console/*` | `console` and the developer packages | The developer console: graphs, runs, models, prompts, evals, bench, seed and reset |
+
+The console routes are the largest group. They are for operators and developers, not for the product's screens, and they are documented in the console pages of this site.
+
+Two conventions hold across the groups. A route that starts a graph answers with the run's id and the graph's state, and the run can be followed in the trace. A route that changes the PO's data goes through the changes service, so it can be previewed and undone (see [Changes](/core/changes/)).
 
 ## Related
 
-<!-- to write: links to the neighbouring pages, one line each -->
+- [Graphs](/core/graphs/): the runs these routes start and how a run is recorded.
+- [Changes](/core/changes/): the write path of the PO's edits.
+- [The assistant](/core/assistant/): the threads and event stream behind `/assistant/*`.
+- [Stack](/core/stack/): the proxy and the services around the API.
