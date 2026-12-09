@@ -8,7 +8,8 @@ FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+# public/ holds no tracked file today and git keeps no empty folder: make it, so the runtime COPY never fails
+RUN mkdir -p public && pnpm build
 
 # Runtime: only the traced standalone server, static assets and public files.
 FROM node:24.22.3-slim AS run
