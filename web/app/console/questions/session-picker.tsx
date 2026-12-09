@@ -117,15 +117,15 @@ export function SessionsPicker({
           <ListChecks aria-hidden /> Pick sessions
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[26rem] space-y-2">
+      <PopoverContent className="w-[30rem] max-w-[calc(100vw-2rem)] space-y-2">
         <p className="text-muted-foreground">Choose a set and tick its sessions; choose another set to add more.</p>
         <SetSelect value={setId} onChange={setSetId} />
         <SessionsState setId={setId} sessions={sessions} />
         {sessions.data && sessions.data.length > 0 && (
-          <fieldset className="max-h-60 space-y-0.5 overflow-y-auto">
+          <fieldset className="max-h-60 min-w-0 space-y-0.5 overflow-y-auto pr-1">
             <legend className="sr-only">Sessions of the set, newest first</legend>
             {sessions.data.map((s) => (
-              <label key={s.id} className="flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 hover:bg-muted">
+              <label key={s.id} className="flex min-w-0 cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 hover:bg-muted">
                 <input
                   type="checkbox"
                   className="mt-0.5 accent-foreground"
@@ -168,7 +168,7 @@ export function SessionsPicker({
               setOpen(false);
             }}
           >
-            Read {picked.length === 1 ? "this session" : `these ${picked.length} sessions`}
+            {picked.length === 0 ? "Tick a session to read" : picked.length === 1 ? "Read this session" : `Read these ${picked.length} sessions`}
           </Button>
         </div>
       </PopoverContent>
@@ -186,7 +186,7 @@ function SessionLines({ s }: { s: Session }) {
           {when(s.created_at)} · {answersLine(s.answers)}
         </span>
       </span>
-      <span className="font-mono text-muted-foreground">#{s.id}</span>
+      <span className="shrink-0 font-mono text-muted-foreground">#{s.id}</span>
     </>
   );
 }
@@ -213,7 +213,7 @@ export function SidePicker({ side, onPick }: { side: "A" | "B"; onPick: (value: 
           <ListChecks aria-hidden /> Pick
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[26rem] space-y-2">
+      <PopoverContent className="w-[30rem] max-w-[calc(100vw-2rem)] space-y-2">
         <p className="text-muted-foreground">Side {side}: a session of any set, all of it or one chat&apos;s answers.</p>
         <SetSelect
           value={setId}
