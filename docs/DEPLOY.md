@@ -17,8 +17,8 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
 | `infra/prod/deploy.sh`, `lib.sh` | activate a release, roll back, status (as `deployer`) |
 | `infra/prod/backup.sh`, `restore.sh` | backups, restore, restore test, the golden demo state |
 | `infra/prod/is-a-dev/` | the register files (set-up A) and the NS justification (set-up B) |
-| `.github/workflows/ci.yml` | CI on every push and pull request (offline) |
-| `.github/workflows/cd.yml` | CD: images to GHCR, deploy over SSH: **manual only** |
+| `.github/workflows/ci.yml` | CI on every push and pull request (offline): **switched off on GitHub** for the beta |
+| `.github/workflows/cd.yml` | CD: images to GHCR, deploy over SSH after CI: **off** while CI is off |
 | `api/tests/test_prod_gate.py` | the gate's trust boundary, tested on these files (`make test`) |
 
 ---
@@ -333,8 +333,10 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 
 ## 12. Routine
 
-- **Deploy:** merge to main (CI green), then Actions → CD → Run workflow, `deploy`. Until the owner's go to
-  automate it, CD stays manual. Watch: `deploy.sh status` at the end of the run.
+- **Deploy (beta):** GitHub Actions are switched off (2026-12-09): run the gates locally (`make lint test`, the web
+  and docs builds), merge to main, then from a clean checkout of main
+  `make release STEP=offline RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias>` (below). With Actions back on, CD
+  deploys main after CI passes. Watch: `deploy.sh status` at the end of the run.
 - **Releasing from a machine** (CI down, or its build too slow): from a clean checkout of main on a Mac with
   Apple silicon (native `linux/arm64`), log in to GHCR once (`docker login ghcr.io -u <owner> --password-stdin`,
   a token allowed to write packages), then `make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias>`:

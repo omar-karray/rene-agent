@@ -1,6 +1,5 @@
 # René, the Product Owners' copilot
 
-[![CI](https://github.com/omar-karray/rene-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omar-karray/rene-agent/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-rene--docs-0b7285)](https://rene-docs.ok-demo.workers.dev)
 ![Status](https://img.shields.io/badge/status-public%20beta-7048e8)
 
@@ -82,7 +81,8 @@ http://plane.localhost, Mailpit at http://mail.localhost. `make help` lists ever
 - `make test`: about 5,000 offline tests (domain rules, graphs on fake models, API, connectors on recorded fixtures).
 - `make eval PROVIDER=local|mistral`: each model step measured on a gold set; René's chat benched question by question in the console.
 - `make lint`: ruff, mypy, eslint, tsc, and a docs lint that blocks secrets, private addresses and real e-mails from the public sites.
-- CI runs lint, tests and both doc sites on every push; CD deploys `main` to the server after CI passes, with a database dump and an automatic rollback.
+- Releases ship from a machine (`make release`): images built for ARM, a database dump, migrations, a health check and an
+  automatic rollback. The CI and CD workflows are written (`.github/workflows/`) but switched off on GitHub for the beta.
 
 ## Repository
 
