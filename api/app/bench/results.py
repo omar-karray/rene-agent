@@ -37,7 +37,7 @@ never reads as the model failing questions.
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
@@ -90,6 +90,8 @@ class SessionInput:
     questions: Sequence[str]  # the set's question ids, in order
     answers: Sequence[AnswerView]  # every attempt; the score names the ones it read
     score: SessionScore
+    # Each question's source id (`angle`): how two versions of a lead source meet in a comparison (`versus`)
+    angles: Mapping[str, str] = field(default_factory=dict)
 
 
 def area_of(title: str | None, set_id: str) -> str:
@@ -105,7 +107,7 @@ def model_key(answer: AnswerView) -> str:
     return f"{answer.provider}:{answer.model}"
 
 
-def _pairs(item: SessionInput) -> list[tuple[str, Pair]]:
+def pairs_of(item: SessionInput) -> list[tuple[str, Pair]]:
     """The session's scored answers with their rows, each under the model that answered it."""
     rows = {a.id: a for a in item.answers}
     return [
@@ -510,7 +512,7 @@ def results(items: Sequence[SessionInput], selection: Selection) -> Results:
     per_session: list[dict[str, list[Pair]]] = []
     for item in items:
         mine: dict[str, list[Pair]] = {}
-        for key, pair in _pairs(item):
+        for key, pair in pairs_of(item):
             by_model.setdefault(key, []).append(pair)
             located.setdefault(key, []).append((item, pair))
             mine.setdefault(key, []).append(pair)
@@ -588,7 +590,7 @@ def trend(items: Sequence[SessionInput], areas: Mapping[str, str]) -> list[Trend
     owned: dict[int, dict[str, list[Pair]]] = {}
     for item in items:
         mine: dict[str, list[Pair]] = {}
-        for key, pair in _pairs(item):
+        for key, pair in pairs_of(item):
             mine.setdefault(key, []).append(pair)
         owned[item.session.id] = mine
     keys = sorted({k for mine in owned.values() for k in mine})

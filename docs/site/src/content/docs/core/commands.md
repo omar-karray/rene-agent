@@ -76,6 +76,7 @@ This page lists the `make` targets a developer uses, grouped by purpose. `make h
 | `make eval-prioritization PROVIDER=… KIND=assess\|moscow\|explain` | Scores the prioritization model steps |
 | `make eval-stories PROVIDER=… KIND=draft\|critic\|estimate` | Scores the story model steps |
 | `make eval-assistant SET=… MODELS=local,mistral` | Asks René a question set and scores the answers by layer |
+| `make eval-assistant SESSION=<id> ONLY=not_pass CHAT=b` | Asks again, in an existing session, the turns selected (presets or `q01:a q05 q07-q09`), each chat on the model of its latest answers |
 | `make bench-resolve` | Resolves the lead-written question sets on today's data, with no model call |
 | `make eval-baseline` | Gives a free agent the same job as the workflow, to compare |
 | `make knowledge-eval` | Measures recall of the knowledge search on gold queries, with no model call |

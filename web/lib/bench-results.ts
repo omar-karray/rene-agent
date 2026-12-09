@@ -231,62 +231,6 @@ export function anyRunning(r: Results): boolean {
   return r.completeness.some((row) => Object.values(row.models).some((c) => c.running > 0));
 }
 
-// ── By area ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-export type AreaBar = {
-  id: string;
-  area: string;
-  first: boolean; // the area's first bar: its name is drawn beside it
-  sessionId: number;
-  setId: string;
-  model: string;
-  name: string;
-  pass: number;
-  partial: number;
-  fail: number;
-  notAnswered: number;
-  running: number;
-  unchecked: number;
-  asked: number;
-  judged: number;
-  passRate: number | null;
-  label: string; // the bar's direct label: « 5/6 pass · 2 not answered »
-};
-
-export function areaBars(r: Results): AreaBar[] {
-  const bars: AreaBar[] = [];
-  for (const row of r.areas) {
-    let first = true;
-    for (const m of r.models) {
-      const rates = row.models[m.key];
-      if (!rates) continue;
-      const t = rates.tally;
-      const notAnswered = notAnsweredTotal(t.not_answered);
-      bars.push({
-        id: `${row.session_id}:${m.key}`,
-        area: row.area,
-        first,
-        sessionId: row.session_id,
-        setId: row.set_id,
-        model: m.key,
-        name: m.name,
-        pass: t.passed,
-        partial: t.partial,
-        fail: t.failed,
-        notAnswered,
-        running: t.unscored,
-        unchecked: t.unchecked ?? 0,
-        asked: rates.asked,
-        judged: rates.judged,
-        passRate: rates.pass_rate,
-        label: `${t.passed}/${rates.judged} pass${notAnswered ? ` · ${notAnswered} not answered` : ""}`,
-      });
-      first = false;
-    }
-  }
-  return bars;
-}
-
 // ── Why it missed ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /** What each check means, in a line (api/app/bench/score.py). */
