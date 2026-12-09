@@ -1,4 +1,4 @@
-"""The `read_feedback` step's model call (prompt `read_feedback` v5): one feedback → one `FeedbackReading`.
+"""The `read_feedback` step's model call (prompt `read_feedback` v7): one feedback → one `FeedbackReading`.
 
 - One feedback per call: v3 measured one item per call as the best setting on the local model (journal T4.1),
   so v4 drops the indexed batch and its schema wrapper. The graph still loops by chunks (`CHUNK_SIZE` items

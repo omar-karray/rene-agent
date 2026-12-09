@@ -114,7 +114,7 @@ def companies_messages(
     guard: CanonGuard, canon: Canon, specs: Sequence[CompanySpec], instruction: str | None = None
 ) -> list[BaseMessage]:
     clients = guard.join(guard.join([a.name, a.industry, a.domain], " · ") for a in canon.world.accounts)
-    demande = guard.join(
+    entreprises = guard.join(
         guard.join(
             [s.ref, canon.world.company.segments[s.segment].label, str(s.seats), canon.plan_name(s.plan)],
             " · ",
@@ -122,7 +122,7 @@ def companies_messages(
         for s in specs
     )
     return [
-        SystemMessage(guard.render(COMPANIES_PROMPT, "system", clients=clients, demande=demande)),
+        SystemMessage(guard.render(COMPANIES_PROMPT, "system", clients=clients, entreprises=entreprises)),
         HumanMessage(guard.render(COMPANIES_PROMPT, "user", consigne=instruction_text(guard, instruction))),
     ]
 

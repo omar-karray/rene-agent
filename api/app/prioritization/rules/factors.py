@@ -2,7 +2,9 @@
 
 - **Confidence** counts **accounts** instead of messages (one account writing six times is one voice, as
   triage counts), and adds the grounding: a need the documentation confirms (`known_limit`: a documented gap;
-  `defect`: a confirmed fault) is stronger evidence than a `new` one. Four criteria, each shown as a boolean:
+  `defect`: a documented capability that fails), its verdict citing at least one wiki section, is stronger
+  evidence than a `new` one. A `defect` decided by code below the grounding floor cites nothing: the wiki
+  never spoke of it, so it confirms nothing (owner, T9.8). Four criteria, each shown as a boolean:
   - volume: distinct accounts ≥ `min_accounts`;
   - diversity: distinct channels ≥ `min_channels`;
   - agreement: the share of messages on the majority side ≥ `min_agreement` (one sentiment per feedback, even
@@ -50,9 +52,8 @@ from app.prioritization.rules.scoring import (
 EffortSource = Literal["po", "stories", "rene"]
 
 CONFIDENCE_CRITERIA = 4  # volume (accounts), channels, agreement, grounding
-CONFIRMING: frozenset[Resolution] = frozenset(
-    {"known_limit", "defect"}
-)  # the documentation confirms the need
+# The verdicts that confirm a need, when they cite a section (`confirms`).
+CONFIRMING: frozenset[Resolution] = frozenset({"known_limit", "defect"})
 
 
 class _Frozen(BaseModel):
@@ -94,6 +95,12 @@ class NeedEvidence(Evidence):
 
     need_id: int
     resolution: Resolution | None = None  # None: not grounded yet
+    documented: bool = False  # its grounding verdict cites at least one wiki section
+
+
+def confirms(e: NeedEvidence) -> bool:
+    """The documentation confirms the need: a confirming verdict that cites a section."""
+    return e.resolution in CONFIRMING and e.documented
 
 
 class RequestConfidence(ConfidenceFactor):
@@ -139,7 +146,7 @@ def confidence(
     accounts = {e.account_id for e in evidence}
     channels = tuple(sorted({e.channel for e in evidence}))
     agreement = scoring.sentiment_agreement([e.sentiment for e in messages], r.neutral_band)
-    grounded = tuple(sorted({e.need_id for e in evidence if e.resolution in CONFIRMING}))
+    grounded = tuple(sorted({e.need_id for e in evidence if confirms(e)}))
     volume_ok = len(accounts) >= r.min_accounts
     channels_ok = len(channels) >= r.min_channels
     agreement_ok = agreement >= r.min_agreement - EPS

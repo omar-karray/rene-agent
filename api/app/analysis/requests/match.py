@@ -10,11 +10,11 @@ Two stages, as ADR-014 planned and the measurement confirmed (journal T4.4, ADR-
   to show: the request is new, no call.
 - **Judge, model; decision, code.** Similarity alone cannot tell "export the whole Gantt as a PDF" from
   "export the visible Gantt as a PNG" (0.83, the closest pair of the dataset, and a different need) while
-  Slack duplicates and the item fixing them sit at 0.69. The model reads the need (`brief.render_need`)
-  and every candidate (title, state, description, the parent hint) and says how each relates to the need
-  (`prompts/match_to_backlog.md` v2: same need, covers it, part of it, a neighbour, different). Code checks it
-  judged every ticket it was shown, once, on the router's single retry, then decides (`decide`): the only
-  same need, else the only ticket covering it; a tie or nothing is a new need.
+  Slack duplicates and the item fixing them sit at 0.69. The model reads the request (`backlog.brief_of`:
+  kind, title, description) and every candidate (title, state, description, the parent hint) and says how
+  each relates to it (`prompts/match_to_backlog.md` v4: same need, covers it, part of it, a neighbour,
+  different). Code checks it judged every ticket it was shown, once, on the router's single retry, then
+  decides (`decide`): the only same need, else the only ticket covering it; a tie or nothing is a new need.
 
 The parent hint (TR.2): G1's misses were thread replies (« Pareil chez nous », « +1 ») that name no subject
 of their own: their subject is the ticket they sit under. The judge is told so as a count computed by code
@@ -169,7 +169,7 @@ class BacklogMatch(BaseModel):
     reason: str  # why: the matched ticket's justification, or why none was matched
     need: str | None = None  # the need as the judge restated it
     relations: list[Judged] = []  # one per shown item, in shortlist order
-    prompt: str | None = None  # `match_to_backlog v2`: which judge decided
+    prompt: str | None = None  # `match_to_backlog v4`: which judge decided
 
     @property
     def matched(self) -> Shortlisted | None:

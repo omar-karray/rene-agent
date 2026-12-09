@@ -33,6 +33,8 @@ _PLAN_WORD = re.compile(
 # « et si … », or « si / s'il » followed in its clause by a verb in the imperfect or the conditional
 # (« tombait », « passait », « était »): a supposition, not « dis-moi si REQ-<n> est … ».
 _SUPPOSING = re.compile(r"\bet\s+si\b|\bs(?:i\s|'ils?\b)[^?.!;]*?\b\w+(?:ait|aient)\b")
+# « s'il te plaît » / « s'il vous plaît »: politeness, not a supposition (« plait » reads as an imperfect).
+_PLEASE = re.compile(r"\bs'il\s+(?:te|vous)\s+plait\b")
 _SIMULATE = re.compile(r"\bque\s+changerai(?:t|ent)\b|\bsimul\w*")
 
 # A computation the PO asks René to do (folded): never « comment est calculé le RICE ? » (the method), nor
@@ -72,7 +74,7 @@ def _folded(question: str) -> str:
 
 def asks_what_if(question: str) -> bool:
     """Whether the PO supposes a change to the plan (« si l'effort tombait à 2 points… »)."""
-    text = _folded(question)
+    text = _PLEASE.sub(" ", _folded(question))
     return _SIMULATE.search(text) is not None or (
         _SUPPOSING.search(text) is not None and _PLAN_WORD.search(text) is not None
     )
@@ -111,6 +113,12 @@ CodeIntent = Literal["what_if", "docs", "question"]
 _MOSCOW = re.compile(r"\b(must|should|could|won'?t)\b")
 _POINTS = re.compile(r"\b(\d{1,3}(?:[.,]\d)?)\s*(?:points?|pts?)\b")
 _SPRINTS = re.compile(r"\b(\d{1,2})\s*sprints?\b")
+# A value relative to today's (« baissait de 2 points », « 3 points de moins », « 2 sprints de plus »): code
+# reads only an absolute value, never computes one from the current (rule 1); the model's read leaves it out.
+_RELATIVE = re.compile(
+    r"\b(?:baiss|augment|diminu|redui|reduit|grimp|mont|descend|gagn|perd)\w*\s+(?:de\s+)?\d"
+    r"|\b\d{1,3}(?:[.,]\d)?\s*(?:points?|pts?|sprints?)\s+(?:de\s+|en\s+)?(?:moins|plus)\b"
+)
 
 
 def code_intent(question: str) -> CodeIntent | None:
@@ -130,8 +138,10 @@ def supposed_change(question: str, requests: Sequence[int]) -> dict[str, Any] | 
     """A what-if's arguments in `simulate_ranking`'s shape, when her words say exactly one lever, once: a
     MoSCoW category or an Effort in points for the one request she designated (`requests`, settled by code),
     or a horizon in sprints alone. None when anything is left to read (two requests, two values, an Impact
-    level or a lens in words): the model fills it."""
+    level or a lens in words, a value relative to today's): the model fills it."""
     text = _folded(question)
+    if _RELATIVE.search(text):
+        return None
     moscow, points, sprints = (p.findall(text) for p in (_MOSCOW, _POINTS, _SPRINTS))
     if len(moscow) + len(points) + len(sprints) != 1:
         return None

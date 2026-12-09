@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from app.assistant.graph.state import AssistantContext, AssistantState
 from app.assistant.tools.result import ToolResult, labels_of
-from app.assistant.tools.tool import render_result
+from app.assistant.tools.tool import render_result, without_seed_keys
 
 PREFETCH_PREFIX = (
     "pre-"  # the call ids of what code fetched before the model (the eval: « resolved by code »)
@@ -51,13 +51,16 @@ def tool_chip(call_id: str, name: str, result: ToolResult, ms: int, error: str |
     return chip
 
 
-def result_message(call_id: str, name: str, result: ToolResult) -> ToolMessage:
-    """A tool result as the model reads it, its data, refs and count kept in the artifact for code."""
+def result_message(call_id: str, name: str, result: ToolResult, *, seed_keys: bool) -> ToolMessage:
+    """A tool result as the model reads it, its data, refs and count kept in the artifact for code (which
+    re-renders older results from it). `seed_keys`: the PO wrote a « BL-<n> » this turn, so the backlog
+    items' seed keys stay; otherwise the model never sees them."""
+    data = result.data if seed_keys else without_seed_keys(result.data)
     return ToolMessage(
-        render_result(name, result.data),
+        render_result(name, data),
         tool_call_id=call_id,
         name=name,
-        artifact={"data": result.data, "refs": result.refs, "count": result.count},
+        artifact={"data": data, "refs": result.refs, "count": result.count},
     )
 
 

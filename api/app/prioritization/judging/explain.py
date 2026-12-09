@@ -8,7 +8,7 @@
   faudrait 8 comptes » as a count). The place's cause is code's: RUN-2112's rationale put a Should with the
   best RICE « after quicker items because of its effort » when Musts simply come first. No model call; the
   read side calls it too.
-- **The model writes 2 or 3 sentences** (`explain_ranks` v3): the customer need in plain words and the
+- **The model writes 2 or 3 sentences** (`explain_ranks` v5): the customer need in plain words and the
   trade-off, citing the needs shown; no figure of its own (`text_checks.invented_numbers`), sentence count
   checked (`text_checks.sentences`). Written for the requests in the horizon (Must, Should, Could) during a
   run, and for any other on demand (« Expliquer », one call).
@@ -56,9 +56,9 @@ class WhyLines(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     placement: tuple[str, ...]  # « Ce qui fixe sa place »: the plan's rules, the cause of the place
-    carries: tuple[str, ...]  # « Ce qui le porte »
-    holds_back: tuple[str, ...]  # « Ce qui le freine »
-    would_move: tuple[str, ...]  # « Ce qui le ferait monter » (hypotheses)
+    carries: tuple[str, ...]  # « Ce qui la porte »
+    holds_back: tuple[str, ...]  # « Ce qui la freine »
+    would_move: tuple[str, ...]  # « Ce qui la ferait monter » (hypotheses)
 
 
 # ── The facts (code) ────────────────────────────────────────────────────────────────────────────────
@@ -99,7 +99,7 @@ def _carries(item: PlannedFeature, source: RequestSource, world: World) -> list[
     elif any(n.evidence.resolution == "known_limit" for n in needs):
         lines.append("Limite connue de la documentation")
     if any(n.evidence.resolution == "defect" for n in needs):
-        lines.append("Défaut confirmé par la documentation")
+        lines.append("Défaut signalé")
     return lines
 
 

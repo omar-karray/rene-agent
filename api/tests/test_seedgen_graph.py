@@ -82,7 +82,7 @@ async def test_a_batch_is_written_with_labels_derived_by_code(canon: Canon, tmp_
 
     assert [b.batch for b in list_batches(tmp_path)] == [batch.batch]
     assert len(batch.items) == 8 and batch.dropped == []
-    assert batch.prompts == {"seedgen_companies": "2", "seedgen_draft": "4"}
+    assert batch.prompts == {"seedgen_companies": "3", "seedgen_draft": "5"}
     assert batch.usage.calls == 9 and batch.usage.input_tokens == 9000  # 1 companies + 8 drafts, as reported
     assert (batch.provider, batch.model) == ("mistral", "mistral-medium-2604")
     for item in batch.items:

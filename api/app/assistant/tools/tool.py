@@ -73,6 +73,19 @@ def row_refs(data: Mapping[str, Any]) -> list[ObjectRef]:
     return found
 
 
+SEED_ALIAS = "aussi_nomme"  # a backlog item's seed key (BL-07) beside Plane's CAD key
+
+
+def without_seed_keys(data: Any) -> Any:
+    """`data` with every `aussi_nomme` left out, at any depth. A model shown « BL-07 » beside « CAD-7 »
+    links the seed key (Gemma, golden bench 2026-12-09): it reads it only on a turn where the PO wrote one."""
+    if isinstance(data, Mapping):
+        return {k: without_seed_keys(v) for k, v in data.items() if k != SEED_ALIAS}
+    if isinstance(data, list):
+        return [without_seed_keys(v) for v in data]
+    return data
+
+
 def render_result(name: str, data: Mapping[str, Any]) -> str:
     """The tool's answer as the model reads it: JSON inside `<donnees_outil>` (rule 11). The name may be one
     the model made up (an unknown tool): only word characters stay; no `<` survives in the data."""

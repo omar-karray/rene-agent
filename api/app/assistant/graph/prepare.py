@@ -13,7 +13,8 @@
   screen's object when it is about what she named (`on_screen_about`, never the subject);
 - reads her short « oui » as the story René offered on the turn before (`offered_draft`, owner rule C);
 - notes what her words ask that a small model misroutes: a what-if, a computation, René's own docs
-  (`hints`, ADR-099); asks back, by code, when « l'autre » names no single object;
+  (`hints`, ADR-099); asks back, by code, when « l'autre » names no single object, or when a pointing
+  word (« celle-ci ») names nothing: no key, no selection, no subject (T9.8);
 - decides what a write may name this turn (`writable`), and what the answer may cite (`seen`);
 - tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064).
 
@@ -47,6 +48,7 @@ from app.assistant.guided.moves import Step
 from app.assistant.memory.activity import Awareness, catch_up
 from app.assistant.memory.focus import (
     FollowUp,
+    Unresolved,
     focus_of,
     follow_up,
     ref_json,
@@ -63,9 +65,12 @@ from app.assistant.refs import (
     ObjectRef,
     Refs,
     ask_other,
+    ask_pointed,
     ask_which,
     pick,
     resolve,
+    seed_keys_written,
+    writes_external,
 )
 from app.assistant.skills.commands import command_in
 from app.assistant.tools.ports import AssistantData, StoryCard, StoryDrafts
@@ -156,6 +161,28 @@ def _asked(ambiguous: Sequence[Sequence[ObjectRef]]) -> dict[str, Any]:
 def _asked_other(candidates: Sequence[ObjectRef]) -> dict[str, Any]:
     """The question code asks when « l'autre » names no single object (ADR-099), its candidates as refs."""
     return {"text": ask_other(candidates), "refs": [wire(r).model_dump() for r in candidates]}
+
+
+def _asked_pointed(word: Unresolved) -> dict[str, Any]:
+    """The question code asks when a pointing word names nothing the conversation holds (T9.8), its
+    candidates as refs."""
+    text = ask_pointed(word.types, owner=word.owner, candidates=word.candidates)
+    return {"text": text, "refs": [wire(r).model_dump() for r in word.candidates]}
+
+
+def _asked_back(
+    ambiguous: Sequence[Sequence[ObjectRef]], follow: FollowUp, page: PageContext | None
+) -> dict[str, Any] | None:
+    """The question code asks instead of the model, if any: a bare number naming several objects, then
+    « l'autre » naming no single one, then a pointing word naming nothing, unless she selected something
+    the data no longer holds (the screen's note says so, and René answers from it)."""
+    if ambiguous:
+        return _asked(ambiguous)
+    if follow.which_other is not None:
+        return _asked_other(follow.which_other)
+    if follow.which_pointed is not None and (page is None or page.selection is None):
+        return _asked_pointed(follow.which_pointed)
+    return None
 
 
 def _aware(awareness: Awareness) -> AssistantState:
@@ -255,6 +282,11 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # Keys read from the data, not guessed (« BL-11 » → its sequence id, from the backlog snapshot).
     known = await ctx.tools.data.known(question)
     named = resolve(question, known, types=FETCHABLE)
+    # A seed key she wrote is said by code, not left to the model (BL rules in the prompts misled Gemma).
+    notes += [
+        f"« {seed} », écrit par la PO, est l'ancien nom de l'élément {ref} : cite-le par {ref}"
+        for seed, ref in seed_keys_written(question, known)
+    ]
     # A bare number is settled by code (ADR-060): against what the conversation is about first (the focus, and
     # the screen), then against everything the thread showed.
     before = focus_of(state)
@@ -292,13 +324,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # « l'autre »), resolved by code (a key in the message, the object on screen, the subject), is read like
     # what they named; only what they named becomes the subject.
     follow = follow_up(question, before, selected, objects)
-    asked = (
-        _asked(ambiguous)
-        if ambiguous
-        else None
-        if follow.which_other is None
-        else _asked_other(follow.which_other)
-    )
+    asked = _asked_back(ambiguous, follow, page)
     if asked is not None:  # code asks which: nothing is read, no model is called, the focus and the mark stay
         block, cut = render_focus(before, FollowUp(), limit=ctx.budget.focus)
         return {
@@ -322,7 +348,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         )
     read = list(dict.fromkeys([*pointed, *([beside] if beside else [])]))[:MAX_PREFETCH]
     focus = start_turn(before, named=objects)
-    fetched, chips, found, cards = await prefetch(ctx, read, turn)
+    fetched, chips, found, cards = await prefetch(ctx, read, turn, seed_keys=writes_external(question))
     focus = with_cards(focus, cards)
     focus_block, focus_cut = render_focus(focus, follow, limit=ctx.budget.focus)
     writable = _writable(question, state.get("seen", {}), seen, follow)

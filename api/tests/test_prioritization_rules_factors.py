@@ -60,12 +60,23 @@ def test_single_account_pressure_still_caps_confidence_at_low() -> None:
 
 @pytest.mark.parametrize("resolution", ["known_limit", "defect"])
 def test_a_need_the_documentation_confirms_adds_the_grounding_criterion(resolution: Resolution) -> None:
-    two_accounts = [need(1, "ACC-01"), need(2, "ACC-02", resolution=resolution)]
+    two_accounts = [need(1, "ACC-01"), need(2, "ACC-02", resolution=resolution, cited=True)]
 
     c = confidence(two_accounts, RULES, pressure=False)
 
     assert (c.grounding_ok, c.grounded_need_ids) == (True, (2,))
     assert c.level == "medium"  # agreement + grounding; the same two without it are low
+
+
+@pytest.mark.parametrize("resolution", ["known_limit", "defect"])
+def test_a_verdict_that_cites_no_section_confirms_nothing(resolution: Resolution) -> None:
+    # A need below the grounding floor read as a bug is a `defect` decided by code, nothing cited: the wiki
+    # never spoke of it, so it is no stronger evidence than a new one (owner, T9.8).
+    two_accounts = [need(1, "ACC-01"), need(2, "ACC-02", resolution=resolution, cited=False)]
+
+    c = confidence(two_accounts, RULES, pressure=False)
+
+    assert (c.grounding_ok, c.grounded_need_ids, c.level) == (False, (), "low")
 
 
 @pytest.mark.parametrize("resolution", ["new", "exists", "shipped", None])
@@ -78,7 +89,7 @@ def test_a_new_or_ungrounded_need_confirms_nothing(resolution: Resolution | None
 
 
 def test_grounding_lifts_a_medium_request_to_high() -> None:
-    narrow = [need(1, "ACC-01"), need(2, "ACC-02", channel="intake", resolution="known_limit")]
+    narrow = [need(1, "ACC-01"), need(2, "ACC-02", channel="intake", resolution="known_limit", cited=True)]
 
     assert confidence(narrow, RULES, pressure=False).level == "high"  # channels, agreement, grounding
 
@@ -282,7 +293,8 @@ def test_v2_and_v1_agree_where_v2_changed_nothing() -> None:
         Candidate(
             id="1",
             evidence=tuple(
-                Evidence.model_validate(n.model_dump(exclude={"need_id", "resolution"})) for n in needs
+                Evidence.model_validate(n.model_dump(exclude={"need_id", "resolution", "documented"}))
+                for n in needs
             ),
             impact=ImpactAssessment(level="high"),
             effort=EffortEstimate(tshirt="M"),

@@ -46,7 +46,7 @@ L'ancrage vérifie un besoin dans la documentation de Cadenza (son wiki, en fran
 | défaut | La documentation le décrit comme disponible, et le client dit que ça ne marche pas | Oui, comme bug |
 | nouveau | La documentation n'en dit rien | Oui |
 
-Le code vérifie la réponse : chaque besoin est jugé une fois, chaque citation figure parmi les sections montrées, un verdict autre que « nouveau » repose sur au moins une section, et « livré » repose sur une note de version. Une réponse erronée repart une fois vers le modèle. Un retour dont tous les besoins sont répondus par la documentation devient une question, pas une demande. Un besoin confirmé (limite connue ou défaut) est aussi l'un des quatre critères de la [Confiance](/fr/method/rice/#confiance).
+Le code vérifie la réponse : chaque besoin est jugé une fois, chaque citation figure parmi les sections montrées, un verdict autre que « nouveau » repose sur au moins une section, et « livré » repose sur une note de version. Une réponse erronée repart une fois vers le modèle. Un retour dont tous les besoins sont répondus par la documentation devient une question, pas une demande. Un besoin confirmé (une limite connue ou un défaut dont le verdict cite une section) est aussi l'un des quatre critères de la [Confiance](/fr/method/rice/#confiance) ; un défaut tranché par le code, sans section, ne l'est pas.
 
 ### Demandes
 

@@ -49,7 +49,7 @@ La Confiance mesure la solidité des preuves. Quatre critères sont chacun vrai 
 | Volume | Au moins 3 comptes distincts (un compte qui écrit six fois est une seule voix) |
 | Diversité | Au moins 2 canaux distincts |
 | Accord | Au moins 70 % des messages du même côté ; un message neutre (sentiment entre -0,2 et +0,2) va avec les deux côtés ; un message compte une fois même quand il porte deux besoins de la demande |
-| Ancrage | Au moins un besoin retenu est confirmé par la documentation : une limite connue ou un défaut, jamais un besoin nouveau |
+| Ancrage | Au moins un besoin retenu est confirmé par la documentation : une limite connue ou un défaut dont le verdict cite une section du wiki ; jamais un besoin nouveau, ni un défaut tranché par le code sans section |
 
 Trois critères ou plus donnent une confiance forte (1), deux une confiance moyenne (0,8), moins une confiance faible (0,5) et le signalement « Signal faible ». La pression d'un compte unique plafonne la confiance à faible : toute la demande vient d'un seul compte, ou seulement de collaborateurs de Cadenza. Reach garde le vrai nombre de comptes.
 

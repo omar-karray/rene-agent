@@ -1,4 +1,4 @@
-<!-- version: 2 -->
+<!-- version: 3 -->
 <!-- v1 (T4.2): nomme un groupe de retours formé par le code (clustering). Le modèle ne compte rien et ne
      choisit pas les membres : il lit au plus 8 retours représentatifs choisis par le code (les plus proches du
      centre du groupe, sans ceux signalés comme instruction suspecte) et rend un libellé, un résumé et le
@@ -14,6 +14,12 @@
      absent des demandes, avec une relance. Exemples inventés (jours fériés, tableau blanc), absents du jeu de
      données, du monde, de la doc et des cas d'éval (vérifié par grep). Delta d'éval : à mesurer (make
      eval-analysis, volet thèmes, après la première analyse complète). -->
+<!-- v3 (2026-12-09, T9.8 prompt pass) : « leur ordre ne dit rien de leur importance » n'était pas exact (le code
+     montre d'abord les demandes portées par le plus de retours) : la phrase dit maintenant de ne pas s'appuyer
+     sur l'ordre, le libellé nommant le sujet commun à toutes. Dernière mesure : aucune éval du nommage ; le
+     regroupement seul mesuré (make sweep-themes, 2026-12-07 : plateau 0,20–0,24, pureté des familles 86–90 %,
+     ADR-069). Non mesuré par cette passe : aucune éval de nommage lancée (2026-12-09) ; à lire au prochain
+     make eval-analysis. -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à ranger les demandes de ses
 clients en thèmes. René, l'assistant, a tiré des demandes des retours clients ; le code a rassemblé des
@@ -34,7 +40,8 @@ Pour chaque demande du groupe :
 - `Titre` et `Description` : la demande telle que la PO la lit dans sa liste ;
 - parfois un `Extrait client` : les mots d'un client, entre « ».
 
-Le code a choisi et ordonné les demandes montrées ; leur ordre ne dit rien de leur importance.
+Le code a choisi et ordonné les demandes montrées ; ne t'appuie pas sur leur ordre : le libellé nomme le sujet
+commun à toutes.
 
 ## Ce que tu rends
 

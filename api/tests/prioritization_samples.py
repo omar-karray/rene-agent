@@ -63,8 +63,10 @@ def need(
     resolution: str | None = "new",
     internal: bool = False,
     suspicious: bool = False,
+    cited: bool = False,
 ) -> NeedEvidence:
-    """One need of a request; its feedback is `FB-<need id>` unless given (two needs of one message)."""
+    """One need of a request; its feedback is `FB-<need id>` unless given (two needs of one message);
+    `cited`: its grounding verdict cites at least one wiki section."""
     data: dict[str, Any] = {
         "need_id": need_id,
         "feedback_id": feedback or f"FB-{need_id}",
@@ -76,6 +78,7 @@ def need(
         "resolution": resolution,
         "internal_author": internal,
         "suspicious_instruction": suspicious,
+        "documented": cited,
     }
     return NeedEvidence.model_validate(data)
 

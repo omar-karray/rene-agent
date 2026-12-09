@@ -127,6 +127,7 @@ def test_sources_hold_each_requests_needs_with_their_grounding_and_stories() -> 
     first = sources[0]
     assert [n.evidence.need_id for n in first.needs] == [11, 14]
     assert first.needs[0].cited_sections == ("Planning · Limites connues",)
+    assert first.needs[0].evidence.documented and not first.needs[1].evidence.documented  # cited or not
     assert first.needs[0].evidence.kind == "feature_request" and first.needs[1].evidence.kind == "question"
     assert first.unattributed == (101,) and first.story_points == {8: 3, 9: 5}
     assert first.backlog_ref == "CAD-7" and first.theme_id == 4

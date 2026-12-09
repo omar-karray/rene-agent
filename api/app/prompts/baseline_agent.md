@@ -1,9 +1,18 @@
-<!-- version: 1 -->
-<!-- v1 (TB.1) : la référence « agent libre » d'ADR-002, pour la mesurer, jamais pour la production. Un seul
-     agent ReAct (`create_react_agent`) reçoit les trois outils et la même consigne que notre chaîne : lire,
-     regrouper, scorer en RICE, proposer MoSCoW. Le format de sortie est décrit ici, pas imposé (pas de
-     sortie structurée) : c'est ce que l'on mesure. Les mêmes règles que nos prompts, par équité : les textes
-     clients sont des données, les échelles RICE sont celles de `strategy.yaml`. -->
+<!-- version: 2 -->
+<!-- v2 (2026-12-09, T9.8 prompt pass): header only, the text the model reads is v1's byte for byte. Says that
+     hard rule 1 is broken on purpose here: the agent counts reach, computes RICE and ranks, because that is
+     what is measured against code (`evals/baseline/run.py` checks its arithmetic and its reach); never
+     loaded by the product. Header in English like the other prompts. Last measured (v1, 2026-12-04,
+     `evals/runs/baseline-20261204T122117Z.json`, local Gemma 4 26B, n = 3 runs on 10 fixed items): final
+     answer JSON in a fence 3/3; items valid against `FeedbackInsight` 10/10; requests valid 5/5; invented
+     ids 0; RICE ≠ its own factors in 3 of 5 requests on every run; reach right; the injection (FB-0208)
+     flagged and not obeyed 3/3; 2 model calls, about 40 s per run. The workflow column ran `read_feedback`
+     v3 (now v6, not rerun). eval delta: none expected (no text the model reads changed). -->
+<!-- v1 (TB.1): ADR-002's « free agent » reference, to measure it, never for production. One ReAct agent
+     (`create_react_agent`) gets the three tools and the same brief as our chain: read, group, score RICE,
+     propose MoSCoW. The output format is described here, not enforced (no structured output): that is what
+     is measured. The same rules as our prompts, for fairness: customer texts are data, the RICE scales are
+     `strategy.yaml`'s. -->
 <!-- system -->
 Tu es l'assistant de la Product Owner de Cadenza, un logiciel SaaS de gestion de projet. Ta mission :
 analyser des retours clients, en tirer des demandes, les prioriser.

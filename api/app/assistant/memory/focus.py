@@ -18,7 +18,8 @@ several objects the PO named in the same turn.
 
 **Follow-ups resolve in code** (`follow_up`, from the PO's message only, never from tool data):
 - a demonstrative and its noun (« ce retour », « cette demande », « ce rang ») or a pronoun whose gender
-  picks the type (« celui-ci »: a feedback, a theme…; « celle-ci »: a request, a story…) point at, in order:
+  picks the type (« celui-ci », « celui-là »: a feedback, a theme…; « celle-ci »: a request, a story…) point
+  at, in order:
   a key in the message (then they add nothing), the object on screen, the subject; the first that fits the
   type;
 - « à l'écran », « la sélection », « affiché » point at the screen;
@@ -27,6 +28,9 @@ several objects the PO named in the same turn.
 - « les autres », « le reste » are the working set without the subject;
 - « l'autre » (ADR-099), when the PO named nothing, is the one object of the working set (or the screen)
   besides the subject; with none or several, code asks which (`FollowUp.which_other`), naming them.
+- a pointing word with nothing to point at (no key named, nothing selected, no subject: « celle-ci » on a
+  new thread) makes code ask which (`FollowUp.which_pointed`, T9.8), naming the objects of the working set
+  of the word's type; a possessive asks only on a noun of René's objects (« ses comptes », not « son avis »).
 
 The screen's selection is a hint, never the subject by itself: the web sends it until the PO dismisses it,
 and code reads it when the PO points at it. `prepare` reads what a follow-up points at with `get_object`,
@@ -142,6 +146,15 @@ NO_FOCUS = Focus()  # nothing named yet: a new thread, or a focus the PO emptied
 
 
 @dataclass(frozen=True)
+class Unresolved:
+    """A pointing word that names nothing the conversation holds: what code asks back about (T9.8)."""
+
+    types: frozenset[ObjectType]  # what the word may name (« celle-ci »: a feminine type; « ce retour »)
+    owner: bool  # a possessive (« ses comptes »): it points at the object they belong to, of any type
+    candidates: tuple[ObjectRef, ...]  # René's last list's objects of those types (empty: none to offer)
+
+
+@dataclass(frozen=True)
 class FollowUp:
     """What the PO's pointing words resolved to, by code, for this turn."""
 
@@ -151,6 +164,9 @@ class FollowUp:
     # « l'autre » that names no single object (none, or several in the working set): code asks which, with
     # these candidates (empty: nothing in the conversation to choose from). None: nothing to ask.
     which_other: tuple[ObjectRef, ...] | None = None
+    # A pointing word with nothing to point at (no key named, nothing on screen, no subject): code asks which
+    # (T9.8). None: nothing to ask.
+    which_pointed: Unresolved | None = None
 
 
 def start_turn(focus: Focus, *, named: Sequence[ObjectRef]) -> Focus:
@@ -203,9 +219,16 @@ _NOUN_TYPES: tuple[tuple[str, frozenset[ObjectType]], ...] = (
     (r"elements?|items?|sujets?|objets?|resultats?", ALL_TYPES),
 )
 _DEMONSTRATIVE = re.compile(r"\b(?:ce|cet|cette)\s+(" + "|".join(p for p, _ in _NOUN_TYPES) + r")\b")
-_PRONOUN = re.compile(r"\b(celui|celle)[-\s]ci\b")
+# « celle-là » only hyphenated: « celle la plus citée » points at nothing
+_PRONOUN = re.compile(r"\b(celui|celle)(?:[-\s]ci|-la)\b")
 _SCREEN = re.compile(r"\ba\s+l'?\s*ecran\b|\bselection(?:nee?s?)?\b|\baffiche(?:e|s|es)?\b")
 _POSSESSIVE = re.compile(r"\b(?:ses|son|sa)\s+\w+")
+# A possessive on a noun of René's objects (« ses comptes », « son thème »): with nothing it could belong to,
+# code asks which object; any other (« à son avis ») stays the model's to read.
+_OWNED = re.compile(
+    r"\b(?:ses|son|sa)\s+(?:retours?|feedbacks?|demandes?|rangs?|scores?|priorites?|bugs?|themes?|"
+    r"(?:user\s+)?stor(?:y|ies)|comptes?|clients?|modules?|sections?|tickets?)\b"
+)
 _OTHERS = re.compile(r"\bles\s+autres\b|\ble\s+reste\b|\bles\s+suivant(?:e)?s\b")
 # « l'autre » (« et pour l'autre ? », « l'autre demande »), one object; never « l'un et l'autre », nor an
 # idiom (« l'autre jour », « de l'autre côté »). Folded, apostrophes plain.
@@ -278,7 +301,29 @@ def follow_up(question: str, focus: Focus, screen: ObjectRef | None, named: Sequ
     others: tuple[ObjectRef, ...] = ()
     if _OTHERS.search(text):
         others = tuple(r for r in focus.others() if r not in named and r not in refs)
-    return FollowUp(refs=tuple(refs), others=others, words=tuple(words), which_other=which_other)
+    nothing_held = not named and not refs and which_other is None and screen is None and focus.primary is None
+    which_pointed = _unresolved(text, focus) if nothing_held else None
+    return FollowUp(
+        refs=tuple(refs),
+        others=others,
+        words=tuple(words),
+        which_other=which_other,
+        which_pointed=which_pointed,
+    )
+
+
+def _unresolved(text: str, focus: Focus) -> Unresolved | None:
+    """The PO's pointing word when nothing could resolve it (no key, no screen, no subject), with the objects
+    of René's last list it may mean; None when the message has no such word."""
+    if (pointing := _pointed(text)) is not None:
+        types, _ = pointing
+        owner = False
+    elif _OWNED.search(text):
+        types, owner = ALL_TYPES, True
+    else:
+        return None
+    candidates = tuple(r for r in focus.working_set if r.type in types)[:MAX_OTHER_CANDIDATES]
+    return Unresolved(types=types, owner=owner, candidates=candidates)
 
 
 MAX_OTHER_CANDIDATES = 5  # the candidates code's question names for « l'autre »

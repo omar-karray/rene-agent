@@ -229,20 +229,17 @@ def test_an_object_fetched_after_customer_words_never_enters_the_focus() -> None
 
 
 def test_removing_the_subject_changes_the_next_turn_s_context() -> None:
-    chat = FocusChat(
-        STOP,
-        answer_json("[Export Gantt PDF](REQ-11) est 1re."),
-        STOP,
-        STOP,
-        answer_json("De quelle demande parlez-vous ?"),
-    )
+    chat = FocusChat(STOP, answer_json("[Export Gantt PDF](REQ-11) est 1re."))
     chat.ask("Où en est la demande 11 ?")
     assert chat.set_focus(None) == Focus()
 
     chat.ask("Celle-ci est-elle dans Plane ?")
 
     assert chat.prefetched(chat.turn_events(2)) == []
-    assert chat.block_seen(2, "focus") == "(aucun)"
+    # nothing left to point at: code asks which, with no model call (T9.8); before, the model asked
+    asked = chat.answers()[-1]
+    assert asked["clarify"] is True and asked["text"].startswith("Laquelle ?")
+    assert len(chat.model.seen) == 2
 
 
 def test_an_object_the_po_adds_is_checked_carded_and_citable() -> None:
