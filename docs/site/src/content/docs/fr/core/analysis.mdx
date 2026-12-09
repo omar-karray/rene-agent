@@ -5,7 +5,11 @@ sidebar:
   order: 60
 ---
 
+import SystemFilm from '../../../../components/SystemFilm.astro';
+
 Cette page décrit comment René transforme les retours stockés en besoins, en demandes et en thèmes : le graphe `analyze` et ses quatre étapes, puis le graphe d'analyse guidée, qui fait la même chose un retour à la fois, la PO décidant. Elle s'adresse aux développeurs et aux relecteurs techniques. Le modèle lit et écrit ; le code vérifie chaque citation, regroupe par vecteurs et compte.
+
+<SystemFilm chapter="analyze" />
 
 L'unité d'analyse est le **besoin** : une chose que le produit doit faire ou cesser de faire, lue dans un retour, avec ses propres citations textuelles et son propre vecteur. Un retour peut contenir plusieurs besoins : un message qui demande deux choses alimente deux demandes. Une **demande** est une fonctionnalité ou un bug que un ou plusieurs besoins réclament ; un **thème** est un groupe de demandes voisines. Un retour n'atteint une demande ou un thème que par ses besoins.
 

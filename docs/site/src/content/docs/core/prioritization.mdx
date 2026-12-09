@@ -5,7 +5,11 @@ sidebar:
   order: 70
 ---
 
+import SystemFilm from '../../../components/SystemFilm.astro';
+
 This page describes how René ranks requests: the `prioritize` graph, the pure rules modules that compute every number, the endpoints that rebuild and preview the plan, and how a stale judgment is detected. It is written for developers and technical reviewers. The model judges and writes; code computes: the model picks an Impact level and a MoSCoW ceiling and writes a short rationale, and everything else, including the RICE score, is a pure function in `api/app/prioritization/rules/`.
+
+<SystemFilm chapter="prioritize" />
 
 The **plan** is the ordered list of features for a **horizon** of 3 sprints of 40 points, with 20 % of that capacity kept as a bug reserve. Features are ranked by RICE and placed in MoSCoW categories by a capacity rule; bugs are not scored but triaged by severity.
 

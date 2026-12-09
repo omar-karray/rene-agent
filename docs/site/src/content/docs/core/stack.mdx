@@ -5,7 +5,11 @@ sidebar:
   order: 20
 ---
 
+import SystemFilm from '../../../components/SystemFilm.astro';
+
 This page lists every service of the docker compose stack, the code René adds to it, and the two things that run outside it: the model server and the Mistral API. It is written for developers who run or extend the stack. Everything runs on one machine, in a single compose stack with no profiles: `make up` starts René, Plane and every support service together, and every image tag is pinned.
+
+<SystemFilm chapter="stack" />
 
 ## Services
 
@@ -22,7 +26,7 @@ This page lists every service of the docker compose stack, the code René adds t
 
 Plane runs as several services: `plane-web`, `plane-space`, `plane-admin`, `plane-live`, `plane-api`, `plane-worker`, `plane-beat`, `plane-migrator` (a one-shot) and `plane-proxy`, which Traefik routes `plane.localhost` to.
 
-Traefik listens on port 80 of the loopback interface only. The S3 API of silo stays on the internal network; only its console is routed. Every long-running service has a health check, and `copilot-api` waits for Postgres, Mailpit and the bucket before it starts.
+Traefik listens on port 80 of the loopback interface only. The S3 API of silo stays on the internal network; only its console is routed. Every long-running service has a health check, and `copilot-api` waits for Postgres, Mailpit and the bucket before it starts. Online, the production overlay adds Authelia in front of every public route: one sign-in, which sets the `Remote-User` header the [API](/core/api/) reads.
 
 <figure class="diagram">
 

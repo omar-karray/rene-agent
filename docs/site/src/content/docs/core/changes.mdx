@@ -5,7 +5,11 @@ sidebar:
   order: 100
 ---
 
+import SystemFilm from '../../../components/SystemFilm.astro';
+
 This page describes how the PO changes the analysis René derived: the operations, their preview, how a change is applied, logged and undone, and which changes survive a reset of the analysis. It is written for developers. Every change goes through one service, `api/app/changes/service.py`, with one set of rules and one log, whether the PO makes it on a page, accepts it on a card René wrote in the chat, or decides it in the guided analysis. No model applies a change.
+
+<SystemFilm chapter="changes" />
 
 A **change** is one operation applied to the analysis: it has an actor (`po`, `rene` or `pipeline`), a way in (`screen`, `chat` or `run`), the rows it touched before and after, and the inverse that undoes it. A **proposal** is a change René suggests in the chat; it waits for the PO.
 
