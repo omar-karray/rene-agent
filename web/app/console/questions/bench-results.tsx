@@ -44,6 +44,7 @@ import { QueryError } from "../_components/status";
 import { benchApi } from "./bench-api";
 import { CodeGatesSection } from "./bench-code-gates";
 import { VersusSection } from "./bench-versus";
+import { SessionsPicker } from "./session-picker";
 
 /*
  * « Results » (ADR-096): one bench pass across sets, model against model. By default the latest golden pass (the
@@ -142,6 +143,13 @@ function SelectionBar({
         <Button size="sm" variant="outline" aria-pressed={given === null} className={cn(given === null && "bg-muted")} onClick={() => onGiven(null)}>
           Latest golden pass
         </Button>
+        <SessionsPicker
+          shown={results?.selection.sessions ?? []}
+          onRead={(ids) => {
+            setDraft(ids.join(", "));
+            onGiven(ids);
+          }}
+        />
         <form
           className="flex items-center gap-1.5"
           onSubmit={(e) => {
@@ -150,7 +158,7 @@ function SelectionBar({
           }}
         >
           <label htmlFor="results-sessions" className="text-xs text-muted-foreground">
-            or sessions
+            or type ids
           </label>
           <Input
             id="results-sessions"

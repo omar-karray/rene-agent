@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { QueryError } from "../_components/status";
 import { benchApi, type AnswerScore, type BenchAnswer, type SessionDetail, type SessionScore } from "./bench-api";
 import { AnswerTrace } from "./bench-trace";
+import { SidePicker } from "./session-picker";
 
 /*
  * « Results », the comparison (TC.34 part 8; owner: « pro, a pleasure to compare the two and see everything… do not
@@ -115,11 +116,15 @@ function Picker({ sides, onSides }: { sides: Sides; onSides: (next: Sides) => vo
   const pa = parseSide(a);
   const pb = parseSide(b);
   const refused = (a.trim() !== "" && pa === null) || (b.trim() !== "" && pb === null);
-  const field = (id: string, value: string, set: (s: string) => void, label: string) => (
-    <label className="flex items-center gap-1.5" htmlFor={id}>
-      <span className="text-muted-foreground">{label}</span>
-      <Input id={id} className="h-7 w-28 font-mono text-xs" placeholder="138:a" value={value} onChange={(e) => set(e.target.value)} />
-    </label>
+  // Each side: typed, or picked (set, session, chat), the picker writing the same string into the field.
+  const field = (id: string, value: string, set: (s: string) => void, side: "A" | "B") => (
+    <span className="flex items-center gap-1.5">
+      <label className="flex items-center gap-1.5" htmlFor={id}>
+        <span className="text-muted-foreground">side {side}</span>
+        <Input id={id} className="h-7 w-28 font-mono text-xs" placeholder="138:a" value={value} onChange={(e) => set(e.target.value)} />
+      </label>
+      <SidePicker side={side} onPick={set} />
+    </span>
   );
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -134,8 +139,8 @@ function Picker({ sides, onSides }: { sides: Sides; onSides: (next: Sides) => vo
         }}
       >
         <span className="text-muted-foreground">or</span>
-        {field("versus-a", a, setA, "side A")}
-        {field("versus-b", b, setB, "side B")}
+        {field("versus-a", a, setA, "A")}
+        {field("versus-b", b, setB, "B")}
         <Button size="sm" variant="outline" type="submit" disabled={!pa || !pb}>
           Compare
         </Button>
