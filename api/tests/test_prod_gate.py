@@ -17,7 +17,15 @@ import yaml
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from app.activity.scope import LOCAL, acting_user, current_user
+from app.activity.scope import (
+    LOCAL,
+    REMOTE_EMAIL,
+    REMOTE_GROUPS,
+    REMOTE_NAME,
+    REMOTE_USER,
+    acting_user,
+    current_user,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 PROD = ROOT / "infra" / "prod"
@@ -166,6 +174,8 @@ def test_every_public_request_loses_its_remote_headers_before_the_gate_sets_them
     gate = middlewares["authelia"]["forwardAuth"]
     assert gate["address"].startswith("http://authelia:9091/")
     assert set(gate["authResponseHeaders"]) == REMOTE_HEADERS
+    # every header the API reads as the gate's (`current_user`, `GET /me`) is one the strip deletes first
+    assert {REMOTE_USER, REMOTE_NAME, REMOTE_EMAIL, REMOTE_GROUPS} == REMOTE_HEADERS
 
 
 Services = dict[str, dict[str, Any]]
@@ -222,6 +232,9 @@ def test_the_links_rene_gives_open_on_the_public_names(services: Services) -> No
     api = as_map(services["copilot-api"]["environment"])
     assert api["PLANE_PUBLIC_URL"] == "https://plane.${PUBLIC_DOMAIN}"
     assert api["MAILPIT_PUBLIC_URL"] == "https://mail.${PUBLIC_DOMAIN}"
+    # the account menu's sign-out: Authelia's portal, back to René (inside the session cookie's domain)
+    assert api["AUTH_PUBLIC_URL"] == "https://auth.${PUBLIC_DOMAIN}"
+    assert api["WEB_PUBLIC_URL"] == "https://app.${PUBLIC_DOMAIN}"
 
 
 def test_authelia_denies_by_default_and_opens_only_the_listed_routes() -> None:
@@ -238,6 +251,17 @@ def test_authelia_denies_by_default_and_opens_only_the_listed_routes() -> None:
     assert all(r.get("subject") for r in rules if r["policy"] != "bypass")
 
 
+def test_the_sign_in_page_wears_renes_logo_and_favicon(services: Services) -> None:
+    # Authelia's asset overrides (4.39: `server.asset_path`, `logo.png` and `favicon.ico`), mounted read-only
+    config = load(PROD / "authelia" / "configuration.yml")
+    target = config["server"]["asset_path"].rstrip("/")
+    assert f"./infra/prod/authelia/assets:{target}:ro" in services["authelia"]["volumes"]
+    assets = PROD / "authelia" / "assets"
+    assert (assets / "logo.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert (assets / "favicon.ico").read_bytes().startswith(b"\x00\x00\x01\x00")  # an icon resource
+    assert config["theme"] == "auto"  # light or dark as the system says, like René's own « Système »
+
+
 def test_the_example_users_file_holds_no_usable_hash() -> None:
     users = load(PROD / "authelia" / "users.example.yml")["users"]
     for user in users.values():
@@ -245,10 +269,13 @@ def test_the_example_users_file_holds_no_usable_hash() -> None:
         assert user["email"].endswith(".invalid")
 
 
+IMAGES = {".png", ".ico"}  # the sign-in page's logo and favicon (infra/prod/authelia/assets/)
+
+
 def test_no_address_or_secret_is_written_in_the_production_files() -> None:
     ipv4 = re.compile(r"\b(?!127\.0\.0\.1\b)(?:\d{1,3}\.){3}\d{1,3}\b")
     for path in sorted(PROD.rglob("*")):
-        if path.is_file():
+        if path.is_file() and path.suffix not in IMAGES:
             text = path.read_text()
             assert not ipv4.search(text), path
             assert "BEGIN OPENSSH PRIVATE KEY" not in text and "$argon2id$v=" not in text, path

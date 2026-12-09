@@ -1,6 +1,8 @@
 "use client";
 
-import { LogIn, LogOut, Settings, UserRound } from "lucide-react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { LogOut, Settings, UserRound } from "lucide-react";
 import { HEADER_CONTROL } from "@/components/header-control";
 import { useLocale } from "@/components/locale";
 import {
@@ -11,44 +13,88 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { initials, roleOf, type Account } from "@/lib/account";
+import { api } from "@/lib/api";
+import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 
+type Words = Dictionary["shell"]["account"];
+
 /**
- * The account's place in both top bars (the product and the console): an avatar opening a menu with the account's
- * settings, sign in and sign out. Not wired yet: there are no accounts until production puts the app behind its
- * sign-in, so every item is shown disabled, marked « Bientôt disponible ». Worded in the product's locale, or in
- * `locale` when given (the console is English only, ADR-025).
+ * The account's place in both top bars (the product and the console): an avatar opening a menu with the signed-in
+ * person, a link to the settings screen and the sign-out. In production the gate (Authelia) names the person
+ * (`GET /api/me`): the avatar shows their initials, the menu their name, e-mail and role, and « Se déconnecter » is
+ * Authelia's sign-out, which brings the browser back to René's sign-in. Locally there is no gate: « Session locale »,
+ * no sign-out. Worded in the product's locale, or in `locale` when given (the console is English only, ADR-025).
  */
-export function AccountMenu({ className, locale }: { className?: string; locale?: Locale }) {
+export function AccountMenu({
+  settingsHref,
+  className,
+  locale,
+}: {
+  settingsHref: string;
+  className?: string;
+  locale?: Locale;
+}) {
   const productLocale = useLocale();
   const a = DICTIONARIES[locale ?? productLocale].shell.account;
+  // who is signed in does not change while the page is open: one fetch per visit
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: Infinity });
+  const account = me.data;
+  const person = account?.gated ? account : null;
+  const label = person ? a.openAs(person.name ?? person.username) : a.open;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label={a.open} title={a.open} className={cn(HEADER_CONTROL, "w-8 px-0", className)}>
-        <span className="flex size-6 items-center justify-center rounded-full border bg-muted text-muted-foreground">
-          <UserRound className="size-3.5" aria-hidden />
+      <DropdownMenuTrigger aria-label={label} title={label} className={cn(HEADER_CONTROL, "w-8 px-0", className)}>
+        <span className="flex size-6 items-center justify-center rounded-full border bg-muted text-[10px] font-medium text-muted-foreground">
+          {person ? initials(person) : <UserRound className="size-3.5" aria-hidden />}
         </span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
+      <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
-          <span>{a.signedOut}</span>
-          <span className="text-xs font-normal text-muted-foreground">{a.soon}</span>
+          <Identity account={account} failed={me.isError} a={a} />
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled>
-          <Settings aria-hidden />
-          {a.settings}
+        <DropdownMenuItem asChild>
+          <Link href={settingsHref}>
+            <Settings aria-hidden />
+            {a.settings}
+          </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem disabled>
-          <LogIn aria-hidden />
-          {a.signIn}
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled>
-          <LogOut aria-hidden />
-          {a.signOut}
-        </DropdownMenuItem>
+        {account?.logoutUrl && (
+          <DropdownMenuItem asChild>
+            {/* a full page load: Authelia's portal ends the session, then sends the browser back */}
+            <a href={account.logoutUrl}>
+              <LogOut aria-hidden />
+              {a.signOut}
+            </a>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The menu's heading: the person (name, e-mail, role), the local session, or why there is neither. */
+function Identity({ account, failed, a }: { account: Account | undefined; failed: boolean; a: Words }) {
+  const muted = "text-xs font-normal text-muted-foreground";
+  if (!account) {
+    return failed ? <span>{a.unavailable}</span> : <span aria-hidden className="h-4 w-28 animate-pulse rounded bg-muted" />;
+  }
+  if (!account.gated) {
+    return (
+      <>
+        <span>{a.local}</span>
+        <span className={muted}>{a.localHint}</span>
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="truncate">{account.name ?? account.username}</span>
+      {account.email && <span className={cn(muted, "truncate")}>{account.email}</span>}
+      <span className={muted}>{a.roles[roleOf(account.groups)]}</span>
+    </>
   );
 }

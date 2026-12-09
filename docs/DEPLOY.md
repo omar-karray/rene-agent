@@ -129,7 +129,11 @@ Check after the bootstrap: `free -h` shows ≈ 7.5 GiB total and the 4 GiB swap.
 2. **Authelia sets them** (forward-auth `authResponseHeaders`) for a signed-in person. On a bypassed route
    (§7) it sets none: the request reaches the app as `local`, never as someone else.
 3. **The API refuses ambiguity:** two `Remote-User` headers, or one with a comma, means something let a client's
-   header through: 400, never a guess. A look-alike (`Remote_User`, `X-Remote-User`) is ignored.
+   header through: 400, never a guess. A look-alike (`Remote_User`, `X-Remote-User`) is ignored. The account menu's
+   `GET /me` (`api/app/activity/me.py`) also reads `Remote-Name`, `Remote-Email` and `Remote-Groups`, the same way
+   (raw headers, not in the OpenAPI schema): any of them sent twice is a 400, so is a comma in `Remote-Email`
+   (a display name may hold one; the groups are comma-separated). Without `Remote-User` the others are ignored.
+   The four names are one list: stripped, forwarded by the gate, read by the API (checked by the test below).
 4. **Inside the stack's networks** the header is not checked: Plane's webhooks and the health checks come from
    there. Nothing publishes a port but Traefik (Docker's published ports bypass ufw: the overlay's port list is the
    containers' firewall).
@@ -252,6 +256,42 @@ cannot sign a person into Plane. The options:
 Whatever the option, René's writes to Plane go through one API key, and the trace of who approved a push is ours
 (`activity_event`), not Plane's.
 
+### The account menu (René's top bars)
+
+The avatar at the right of both top bars (product and console) shows the signed-in person's initials; its menu,
+their display name, e-mail and role (`admins` → « Administrateur », `reviewers` → « Relecteur », any other group →
+« Membre »), a link to the settings screen and **Se déconnecter**. The web reads it all from `GET /api/me`, which
+reads the gate's headers (§5). Locally (no gate) the menu says « Session locale » and offers no sign-out.
+
+Two settings of `copilot-api`, both written in `compose.prod.yml` from `PUBLIC_DOMAIN` (no key in the server's
+`.env`; empty or `*.localhost` locally):
+
+| Setting | Production value | Used for |
+|---|---|---|
+| `AUTH_PUBLIC_URL` | `https://auth.${PUBLIC_DOMAIN}` | the sign-out link; empty = no sign-out shown |
+| `WEB_PUBLIC_URL` | `https://app.${PUBLIC_DOMAIN}` | where the sign-out sends the browser back (and the weekly digest's links) |
+
+The sign-out link is Authelia's portal page `/logout?rd=<WEB_PUBLIC_URL>/` (4.39: the portal route `/logout`,
+query parameter `rd`). Authelia ends the session, then follows `rd` only if it is a « safe » target (https, inside
+the session cookie's domain, which `app.<domain>` is); back on René, the gate asks for the sign-in again.
+
+### The sign-in page
+
+Authelia's portal wears René's mark through its own options only (no custom CSS, no configurable portal name):
+
+- `theme: auto` (`infra/prod/authelia/configuration.yml`): light or dark as the system says, as René's own
+  « Système » theme.
+- `server.asset_path: /config/assets/`: Authelia serves `logo.png` and `favicon.ico` from there instead of its own.
+  The files are in the repo, `infra/prod/authelia/assets/`, mounted read-only by `compose.prod.yml`.
+
+**Changing the logo:** replace `infra/prod/authelia/assets/logo.png` (a transparent PNG, square; Authelia scales it,
+256 px is plenty) and/or `favicon.ico` (16, 32 and 48 px), same file names, then deploy. The files are mounted
+through `current/`; a deploy that leaves Authelia's compose definition unchanged may not recreate the container, so
+after it: `docker compose up -d --force-recreate authelia` (sessions live in Authelia's memory: everyone signs in
+again). The deploy that first adds the mount recreates it by itself. Today's files are René's mark
+(`docs/site/public/favicon.svg`, the indigo « R ») rendered in IBM Plex Sans. `make test` checks the mount, the key
+and that both files are a PNG and an icon (`api/tests/test_prod_gate.py`).
+
 ## 9. Storage: silo (owner, 2026-12-07)
 
 Production uses silo, as the local stack does (ADR-023), for both apps:
@@ -359,7 +399,9 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 
 - `deploy.sh status`: every service `healthy`, the expected tag current.
 - In a private window: `https://app.rene.is-a.dev` sends to `auth.`; after sign-in, back to the app; the header
-  shows the model; `/console` opens; `plane.` and `mail.` open without a second gate sign-in.
+  shows the model; `/console` opens; `plane.` and `mail.` open without a second gate sign-in. The sign-in page
+  shows René's « R » (logo and tab icon); after sign-in the avatar shows the person's initials, its menu their name,
+  e-mail and role; « Se déconnecter » ends the session and lands back on the sign-in page.
 - `https://app.rene.is-a.dev/api/health` (signed in): database ok, storage ok (silo), model server reachable over the
   tailnet, Plane ok.
 - The trace: an action (rename, chat question) appears in the console's Activity page under the person's name.

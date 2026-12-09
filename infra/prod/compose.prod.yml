@@ -113,6 +113,7 @@ services:
       TZ: Europe/Paris
     volumes:
       - ./infra/prod/authelia/configuration.yml:/config/configuration.yml:ro
+      - ./infra/prod/authelia/assets:/config/assets:ro   # the sign-in page's logo and favicon (René's mark)
       - ${RENE_SHARED:-/srv/rene/shared}/authelia/users.yml:/config/users.yml:ro
       - ${RENE_SHARED:-/srv/rene/shared}/authelia/secrets:/secrets:ro
       - authelia-data:/data
@@ -170,6 +171,9 @@ services:
       # the links René gives a browser (a work item, the inbox) open on the public names, never `*.localhost`
       PLANE_PUBLIC_URL: https://plane.${PUBLIC_DOMAIN}
       MAILPIT_PUBLIC_URL: https://mail.${PUBLIC_DOMAIN}
+      # René itself (the digest's links, the sign-out's way back) and the gate's portal (the account menu's sign-out)
+      WEB_PUBLIC_URL: https://app.${PUBLIC_DOMAIN}
+      AUTH_PUBLIC_URL: https://auth.${PUBLIC_DOMAIN}
     volumes:
       # written from the console (review verdicts, generated batches, question sets): kept across releases
       - ${RENE_SHARED:-/srv/rene/shared}/seed/review:/repo/seed/review
