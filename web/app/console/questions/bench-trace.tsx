@@ -8,6 +8,7 @@ import {
   argsText,
   attemptsLine,
   codeStepped,
+  intentText,
   outcomeText,
   traceSummary,
   type CallOutcome,
@@ -86,6 +87,14 @@ function Calls({ trace }: { trace: Trace }) {
       <p className={HEAD}>
         Tool calls{trace.rounds !== null && <span className="normal-case"> · {trace.rounds} rounds</span>}
       </p>
+      {trace.intent && (
+        <p>
+          Intent read first: <code className="font-mono">{intentText(trace.intent)}</code>
+          {trace.intent.seconds !== null && (
+            <span className="font-mono text-muted-foreground tabular-nums"> · {trace.intent.seconds.toFixed(1)} s</span>
+          )}
+        </p>
+      )}
       {trace.steered && (
         <p>
           Round 1 offered <code className="font-mono">{trace.steered}</code> alone: code read the message as a what-if.

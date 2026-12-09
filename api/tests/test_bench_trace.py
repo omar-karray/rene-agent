@@ -22,7 +22,7 @@ from app.bench.model import AnswerView, RunFacts
 from app.bench.results import SessionInput, results
 from app.bench.score import score_answer
 from app.bench.store import RUN_STATS, run_facts
-from app.bench.trace import REFUSAL_CHECKS, RefusalCheck, refusal_checks, shown_reason
+from app.bench.trace import REFUSAL_CHECKS, RefusalCheck, refusal_checks, shown_reason, trace_of
 from app.db.models import BenchErrorKind, BenchSlot, BenchStatus
 from tests.test_bench_results import GEMMA, GEMMA_KEY, MEDIUM, MEDIUM_KEY, QS, SELECTION, row, session_input
 from tests.test_bench_score import answer, q
@@ -63,6 +63,7 @@ TODAY = {
     "rounds": 2,
     "tool_turns": 3,
     "fallback": False,
+    "intent": {"kind": "question", "source": "model", "confidence": "high", "route": "agent"},  # TC.36
 }
 
 
@@ -80,6 +81,36 @@ def test_an_older_run_reads_as_none_and_says_it_did_not_record_the_attempts() ->
     assert facts.refused is None  # not recorded then: never read as « no attempt refused »
     assert (facts.steered, facts.rounds, facts.tool_turns, facts.fallback) == (None, None, None, None)
     assert (facts.refused_calls, facts.dropped_links, facts.reworded) == ([], [], [])
+
+
+def test_the_intent_read_first_reaches_the_trace_and_an_older_run_has_none() -> None:
+    """TC.36 (ADR-106): `stats.intent` as the turn records it, read leniently into the trace."""
+    intent = {
+        "kind": "what_if",
+        "source": "model",
+        "confidence": "medium",
+        "route": "agent",
+        "fallback": "simulate_ranking refused: un bug",
+        "simulation": {"changes": [{"request": "REQ-3", "moscow": "must"}]},
+        "seconds": 1.42,
+        "attempts": 1,
+    }
+    shown = trace_of([], RunFacts.model_validate({**TODAY, "intent": intent}), PLAIN, "ok").intent
+    assert shown is not None
+    assert (shown.kind, shown.source, shown.confidence, shown.route) == (
+        "what_if",
+        "model",
+        "medium",
+        "agent",
+    )
+    assert (shown.fallback, shown.seconds) == ("simulate_ranking refused: un bug", 1.42)
+    before = {k: v for k, v in TODAY.items() if k != "intent"}  # a run before TC.36
+    assert trace_of([], RunFacts.model_validate(before), PLAIN, "ok").intent is None
+    odd = trace_of(
+        [], RunFacts.model_validate({**TODAY, "intent": {"kind": 3, "seconds": True}}), PLAIN, "ok"
+    )
+    assert odd.intent is not None and (odd.intent.kind, odd.intent.seconds) == (None, None)
+    assert "intent" in RUN_STATS
 
 
 def test_a_value_of_another_shape_reads_as_none() -> None:

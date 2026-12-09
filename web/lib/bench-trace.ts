@@ -26,6 +26,21 @@ export type TraceCall = {
   by_code: boolean;
 };
 export type RefusedAttempt = { attempt: number; checks: RefusalCheck[]; reason: string };
+/** The PO's intent as the graph's `read_intent` step read it (TC.36, ADR-106); each field null when unrecorded. */
+export type TraceIntent = {
+  /** what_if, docs, change, question. */
+  kind: string | null;
+  /** code (its rules read it, no model call) or model. */
+  source: string | null;
+  /** The model's: high, medium, low. */
+  confidence: string | null;
+  /** simulation or docs (code made the call), agent (the agent loop). */
+  route: string | null;
+  /** Why a code path went to the agent loop instead. */
+  fallback: string | null;
+  /** The model's read, in seconds. */
+  seconds: number | null;
+};
 export type Trace = {
   /** Those that ran, in order, then those code refused (the run does not record where they fell). */
   calls: TraceCall[];
@@ -43,6 +58,8 @@ export type Trace = {
   reworded: string[];
   retried: boolean;
   checks: RefusalCheck[];
+  /** The intent read first; absent or null: an older run, the router off, or a skill's turn. */
+  intent?: TraceIntent | null;
 };
 
 export type AnswerAt = { session_id: number; question_id: string; answer_id: number; area: string };
@@ -121,6 +138,13 @@ export function attemptsLine(trace: Trace): string {
   return `${plural(trace.attempts.length, "attempt")} refused (${checksText(trace.checks)})`;
 }
 
+/** « what_if by code → simulation », « change by model (medium) → agent: low confidence »: the intent read, in a line. */
+export function intentText(intent: TraceIntent): string {
+  const by = intent.source === "model" && intent.confidence ? `model (${intent.confidence})` : (intent.source ?? "?");
+  const route = intent.fallback ? `${intent.route ?? "agent"}: ${intent.fallback}` : (intent.route ?? "?");
+  return `${intent.kind ?? "?"} by ${by} → ${route}`;
+}
+
 /** The folded trace, one line: « 3 calls · 1 refused by code · steered · attempt 1 refused (invented figure), the
  * retry passed ». */
 export function traceSummary(trace: Trace): string {
@@ -128,6 +152,7 @@ export function traceSummary(trace: Trace): string {
   const refused = trace.calls.length - ran.length + trace.unlisted_refused;
   const failed = ran.filter((c) => c.outcome === "failed").length;
   const parts = [ran.length ? plural(ran.length, "call") : "no tool"];
+  if (trace.intent?.kind) parts.unshift(`read as ${trace.intent.kind}`);
   if (failed) parts.push(`${failed} failed`);
   if (refused) parts.push(`${refused} refused by code`);
   if (trace.steered) parts.push("steered");

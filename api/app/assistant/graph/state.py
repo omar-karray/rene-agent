@@ -102,10 +102,13 @@ class AssistantState(TypedDict, total=False):
     customer_read: bool  # a tool of this turn returned customer words: later ids do not join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`views.NUDGE`)
     steered: str | None  # the tool offered alone in a first round (a what-if: `simulate_ranking`), or None
+    # This turn's intent as `read_intent` read it (TC.36, ADR-106, `intent.intent_record`): kind, who read it,
+    # confidence, the path taken and why a code path fell back; None when not read (router off, a skill, v1)
+    intent: dict[str, Any] | None
     refused_calls: list[dict[str, Any]]  # this turn's tool calls code refused: name, args, why (ADR-100)
     prefetched: bool  # code read what the PO named (not context only, `CONTEXT_TYPES`): no no-tool reminder
     spent: list[Tokens | None]  # each model call of this turn, in order: its tokens (None: not reported)
-    pending: dict[str, Any] | None  # the validated tool call `tools` runs
+    pending: dict[str, Any] | None  # the validated tool call `tools` runs; `by_code`: code chose it (TC.36)
     clarify: dict[str, Any] | None  # a bare number names several objects: the question code asks (ADR-060)
     guided: dict[str, Any] | None  # this turn's step of the guided analysis (`guided.moves.Step`), code's
     # The proposal the thread's last guided step showed (TC.37), kept across turns: a typed « oui » answers it
@@ -163,6 +166,10 @@ class AssistantContext:
     runs: RunLog
     demo_now: datetime  # what « nous sommes le … » says (rule 13)
     writes: bool = False  # `ASSISTANT_WRITES` (D7): the write tool is bound, René may propose changes
+    # `ASSISTANT_INTENT` (TC.36, ADR-106): René reads the PO's intent first (`read_intent`). The product
+    # passes the setting (on by default); this default is the graph's own, off, so a test of something else
+    # scripts no read and every turn goes to the agent loop as before.
+    intent: bool = False
     # The guided analysis the Flux panel shows (TC.37): « Analyser les retours » drives it by code. None: no
     # session here (a test of something else): the command says so.
     guided: GuidedSession | None = None

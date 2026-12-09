@@ -1,0 +1,146 @@
+"""The `read_intent` node (TC.36, ADR-106): René reads what the PO wants first, then code takes the path.
+
+    prepare ─ read_intent ─┬─ tools ─ answer     a what-if: code runs `simulate_ranking` with the arguments
+                           │                     read; René's docs: code runs his docs search with her message
+                           └─ agent ⇄ tools …    a change to propose, a question, or a read that does not hold
+
+A router step, not a second agent: one read (`app/assistant/intent.py`: code's rules first, else one
+structured call on the turn's own provider and model), then code decides. On a code path the model chooses no
+tool: its call is code's (`pending` marked `by_code`), the `tools` node runs it like any call (chip, refs,
+focus) and sends the turn to `answer`, whose check holds as on every turn; a call that fails there goes back
+to the agent loop. A change keeps the agent loop with a trusted note in `<contexte_ecran>`, the proposal tools
+bound as before (writes on); a question is the loop as it was.
+
+Not read, the turn goes straight to the agent loop, as before TC.36: the router off
+(`AssistantContext.intent`, `ASSISTANT_INTENT`), a set it does not serve (v1: no `simulate_ranking`), or
+inside a skill the PO started (the skill is her intent, ADR-091). The read lands in the state (`intent`), the
+live events and the run's stats.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+from langchain_core.messages import AIMessage
+
+from app.assistant.graph.binding import active_skill, bound_tools
+from app.assistant.graph.events import code_call_id, status
+from app.assistant.graph.hints import WHAT_IF_NOTE
+from app.assistant.graph.state import PAGE_LABEL, AssistantContext, AssistantState, Context, PageContext
+from app.assistant.intent import (
+    Asked,
+    Reading,
+    Route,
+    code_call_args,
+    intent_record,
+    read_by_code,
+    read_by_model,
+    route_of,
+)
+from app.assistant.memory.focus import focus_of, ref_of
+from app.assistant.refs import TYPE_LABEL, ObjectRef
+
+INTENT_SETS = frozenset({"v2"})  # the tool sets the router serves: its paths call v2's tools
+
+CHANGE_NOTE = (
+    "message de la PO : une demande de changement ; propose-le avec l'outil de proposition qui convient "
+    "(propose_priority, propose_rename) : rien ne change sans sa décision"
+)
+CHANGE_OFF_NOTE = (
+    "message de la PO : une demande de changement ; René ne propose aucun changement ici (les propositions "
+    "sont désactivées) : dis-le, et que la PO le fait elle-même sur l'écran Priorisation ou Insights"
+)
+
+
+def reads_intent(ctx: AssistantContext, state: AssistantState) -> bool:
+    """Whether this turn's intent is read: the router on, a set it serves, and no skill started."""
+    return ctx.intent and ctx.toolset.name in INTENT_SETS and active_skill(state, ctx.toolset) is None
+
+
+def screen_of(page: PageContext | None) -> tuple[list[str], ObjectRef | None]:
+    """Her page and her selection as code writes them for the router, and the selected object (a key, no
+    title). The eval runner writes its cases' screens through it."""
+    if page is None:
+        return [], None
+    lines = [f"page affichée : {PAGE_LABEL[page.page]}"]
+    if page.selection is None:
+        return lines, None
+    selected = ObjectRef(page.selection.type, page.selection.id)
+    return [*lines, f"sélection à l'écran : {TYPE_LABEL[selected.type]} {selected}"], selected
+
+
+def _before(state: AssistantState) -> str | None:
+    """Her message before this one in the thread (her own words: a follow-up « et en Should ? » reads with
+    it), None on a thread's first turn."""
+    turn = state.get("turn", 0)
+    earlier = [e for e in state.get("entries", []) if e.get("kind") == "user" and e.get("turn", 0) < turn]
+    return str(earlier[-1]["text"]) if earlier else None
+
+
+def asked_of(state: AssistantState) -> tuple[Asked, list[int]]:
+    """What the router reads, from the state `prepare` left, and the requests a simulation may change: those
+    she designated (named, pointed at, the conversation's subject) and the one on her screen."""
+    raw = state.get("context")
+    screen, selected = screen_of(PageContext.model_validate(raw) if raw else None)
+    named = [ref_of(r) for r in state.get("named", [])]
+    subject = focus_of(state).primary
+    designated = list(dict.fromkeys([*named, *([subject] if subject is not None else [])]))
+    asked = Asked(state["question"], _before(state), screen, designated)
+    allowed = [*asked.requests(), *([int(selected.id)] if selected and selected.type == "request" else [])]
+    return asked, allowed
+
+
+async def _held(ctx: AssistantContext, reading: Reading) -> tuple[Route, str | None]:
+    """A simulation's requests checked against the data (the resolver's own check, `exists`): one that does
+    not exist sends the turn to the agent loop, which reads and says so."""
+    assert reading.simulation is not None
+    for change in reading.simulation.changes:
+        if not await ctx.tools.data.exists("request", change.request):
+            return "agent", f"{ObjectRef('request', change.request)} does not exist"
+    return "simulation", None
+
+
+def _notes(reading: Reading, route: Route, notes: Sequence[str], writes: bool) -> list[str]:
+    """The trusted notes the read adds for the model calls that follow: a what-if said as one when code's
+    rule had not said it, a change said with what René may do about it."""
+    added: list[str] = []
+    if reading.kind == "what_if" and WHAT_IF_NOTE not in notes:
+        added.append(WHAT_IF_NOTE)
+    if reading.kind == "change" and route == "agent":
+        added.append(CHANGE_NOTE if writes else CHANGE_OFF_NOTE)
+    return [*notes, *added]
+
+
+async def read_intent(state: AssistantState, runtime: Context) -> AssistantState:
+    """The `read_intent` node: the PO's intent read (by code, else by the model), then the path: code's call
+    (`tools`, then `answer`) or the agent loop."""
+    ctx = runtime.context
+    if not reads_intent(ctx, state):
+        return {"next": "agent"}
+    asked, allowed = asked_of(state)
+    reading = read_by_code(asked)
+    if reading is None:
+        await status(ctx, "thinking")  # the read takes a model call: the PO sees René at work
+        reading = await read_by_model(ctx.router, asked)
+    route, fallback = route_of(reading, allowed, bound_tools(ctx.toolset, ctx.writes, None))
+    if route == "simulation":
+        route, fallback = await _held(ctx, reading)
+    if route == "docs" and not asked.message.strip():
+        route, fallback = "agent", "nothing to search"
+    intent = intent_record(reading, route, fallback)
+    await ctx.emit({"type": "intent", **intent})
+    out: AssistantState = {
+        "intent": intent,
+        "notes": _notes(reading, route, state.get("notes", []), ctx.writes),
+        # the read's tokens count in the turn's usage (a code read made no call)
+        **({"spent": [*state.get("spent", []), reading.tokens]} if reading.source == "model" else {}),
+    }
+    if route == "agent":
+        return {**out, "next": "agent"}
+    name, args = code_call_args(route, reading, state["question"])
+    call: dict[str, Any] = {"name": name, "args": args, "id": code_call_id()}
+    return {
+        **out,
+        "messages": [AIMessage("", tool_calls=[call])],
+        "pending": {**call, "by_code": True},  # code's call: `tools` runs it, then the answer is written
+        "next": "tools",
+    }

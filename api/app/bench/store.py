@@ -114,7 +114,8 @@ RUN_PROMPTS = Run.stats["prompts"]  # the prompt files its calls sent, with thei
 # The run's stats an answer reads besides (`RunFacts`), in this order, each a JSON value or null: the prompts,
 # code asked back, calls refused (counted), the focus (TC.32); the calls refused, named (ADR-100); and the
 # rest of the answer's trace (TC.34a): each attempt's refusal and the steered tool (ADR-099), the links
-# dropped (ADR-091) and reworded (ADR-079), the tool rounds and model calls, the fallback.
+# dropped (ADR-091) and reworded (ADR-079), the tool rounds and model calls, the fallback; the intent read
+# first (TC.36, ADR-106).
 RUN_STATS = (
     "prompts",
     "clarified",
@@ -128,6 +129,7 @@ RUN_STATS = (
     "rounds",
     "tool_turns",
     "fallback",
+    "intent",
 )
 RUN_FACTS = (RUN_TOOLSET, RUN_REVISION, *(Run.stats[key] for key in RUN_STATS))
 

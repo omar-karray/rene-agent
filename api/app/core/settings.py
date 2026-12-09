@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     # named tools; the write tools are the same in both. The older names `six` and `classic` are read as
     # `v2` and `v1` (ADR-084)
     assistant_tools: ToolSetChoice = "v2"
+    # René reads the PO's intent first (TC.36, ADR-106, `assistant/graph/read_intent.py`): a what-if and a
+    # question on René's own docs take code's own call, a change and a question the agent loop; off, every
+    # turn goes to the agent loop as before. Served on the v2 tool set only
+    assistant_intent: bool = True
     # the live-demo simulator (TS.4, app/simulator/simulate.py): `POST /simulate/inject` answers 403 when off
     simulate_enabled: bool = True
     # the weekly digest (T8.3, app/screens/digest.py): a fictional .test address, never the support inbox

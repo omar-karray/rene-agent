@@ -11,11 +11,16 @@ rule 11), each said as one line of `<contexte_ecran>`, the block both model call
 - **René's own documentation** (« d'après ta doc », « comment tu as documenté… »): the docs search, not
   Cadenza's wiki; not said when the message also names the wiki (then both are meant).
 
+The same rules are the router's fast path (TC.36, ADR-106, `graph/read_intent.py`): when exactly one of them
+reads the message, code knows the intent and no model reads it (`code_intent`); for a what-if, code also reads
+the one change it supposes when her words leave no doubt (`supposed_change`), else the model fills it.
+
 Pure: no I/O, no model.
 """
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
+from typing import Any, Literal
 
 from app.assistant.memory.focus import TYPOGRAPHIC_APOSTROPHE
 from app.assistant.refs import fold
@@ -96,3 +101,47 @@ def turn_hints(question: str, bound: Collection[str], docs_search: str) -> list[
     if asks_own_docs(question):
         notes.append(OWN_DOCS_NOTE.format(docs=docs_search))
     return notes
+
+
+# ── The router's fast path (TC.36, ADR-106) ─────────────────────────────────────────────────────────
+
+CodeIntent = Literal["what_if", "docs", "question"]
+
+# One lever of the plan in her words (folded): a MoSCoW category, an Effort in points, a horizon in sprints.
+_MOSCOW = re.compile(r"\b(must|should|could|won'?t)\b")
+_POINTS = re.compile(r"\b(\d{1,3}(?:[.,]\d)?)\s*(?:points?|pts?)\b")
+_SPRINTS = re.compile(r"\b(\d{1,2})\s*sprints?\b")
+
+
+def code_intent(question: str) -> CodeIntent | None:
+    """The intent code reads in her words alone, when exactly one of its rules does: a what-if, René's own
+    docs, or a computation (a `question`: René gives the figures read, ADR-099). None: no rule, or two of
+    them (the model reads it)."""
+    rules: tuple[tuple[CodeIntent, bool], ...] = (
+        ("what_if", asks_what_if(question)),
+        ("docs", asks_own_docs(question)),
+        ("question", asks_to_compute(question)),
+    )
+    read = [kind for kind, said in rules if said]
+    return read[0] if len(read) == 1 else None
+
+
+def supposed_change(question: str, requests: Sequence[int]) -> dict[str, Any] | None:
+    """A what-if's arguments in `simulate_ranking`'s shape, when her words say exactly one lever, once: a
+    MoSCoW category or an Effort in points for the one request she designated (`requests`, settled by code),
+    or a horizon in sprints alone. None when anything is left to read (two requests, two values, an Impact
+    level or a lens in words): the model fills it."""
+    text = _folded(question)
+    moscow, points, sprints = (p.findall(text) for p in (_MOSCOW, _POINTS, _SPRINTS))
+    if len(moscow) + len(points) + len(sprints) != 1:
+        return None
+    if sprints:
+        return {"changes": [], "horizon_sprints": int(sprints[0])}
+    if len(requests) != 1:
+        return None
+    change: dict[str, Any] = {"request": f"REQ-{requests[0]}"}
+    if moscow:
+        change["moscow"] = moscow[0].replace("'", "")
+    else:
+        change["effort_points"] = float(points[0].replace(",", "."))
+    return {"changes": [change]}

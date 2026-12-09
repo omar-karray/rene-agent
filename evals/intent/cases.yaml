@@ -1,0 +1,204 @@
+# The router's read (TC.36, ADR-106): French PO messages labelled with the intent René should read first, run by
+# `evals/intent/run.py` through the production read (`app/assistant/intent.py`: code's rules, else the model).
+#
+# Each case: `id`, `why` (what it tests, and why this label), `message` (her words), `kind` (what_if, docs,
+# change, question) and, for a what-if, `simulation`: `simulate_ranking`'s arguments exactly as the read must
+# give them (a request by its key; only the levers she says). Optional: `before` (her message before, for a
+# follow-up), `selection` (the key on her screen) and `designated` (the keys code resolved; default: the keys
+# written in her message). The keys are only keys here: the router never reads the data (rule 11).
+#
+# Written by the builder for the lead's first run; the lead confirms or corrects the labels (the bench's rule:
+# a label is the lead's).
+
+cases:
+  # ── what_if: she supposes a change of the plan, nothing saved ──────────────────────────────────────────────
+  - id: wi-q12-effort
+    why: "Bench session 135, q12, word for word: the supposition code's rules read alone (no model call); before
+      TC.36 Gemma declined `simulate_ranking` offered alone and wrote figures of its own."
+    message: "Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-240, effort_points: 2}]}
+  - id: wi-que-donnerait
+    why: "The owner's phrasing that code's regexes missed: no « si », no « et si », a supposition all the same."
+    message: "Que donnerait REQ-127 en Must ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-127, moscow: must}]}
+  - id: wi-et-si-must
+    why: "The plainest what-if, read by code's rule: the reference the paraphrases are measured against."
+    message: "Et si REQ-127 passait en Must ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-127, moscow: must}]}
+  - id: wi-imaginons
+    why: "« Imaginons que » with a subjunctive: a supposition no regex lists."
+    message: "Imaginons que REQ-127 soit classée Should : qu'est-ce qui bouge dans le plan ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-127, moscow: should}]}
+  - id: wi-supposons-effort
+    why: "« Supposons qu'on réduise » with an action verb: still a supposition, not an order."
+    message: "Supposons qu'on réduise l'effort de REQ-240 à 3 points, elle entre dans le sprint ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-240, effort_points: 3}]}
+  - id: wi-admettons-cout
+    why: "Two figures, only one of them supposed (« 8 points au lieu de 5 »): the slot is the new value."
+    message: "Admettons que REQ-240 coûte 8 points au lieu de 5 : sort-elle du prochain sprint ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-240, effort_points: 8}]}
+  - id: wi-horizon
+    why: "A horizon in sprints and no request: `changes` empty, `horizon_sprints` the supposed value, not the
+      current one."
+    message: "Avec un horizon de 4 sprints au lieu de 2, qu'est-ce qui entrerait ?"
+    kind: what_if
+    simulation: {changes: [], horizon_sprints: 4}
+  - id: wi-lens-enterprise
+    why: "A lens named in words: the slot is its id, `croissance_enterprise`; no request changes."
+    message: "Que deviendrait le classement avec la lentille croissance enterprise ?"
+    kind: what_if
+    simulation: {changes: [], lens: croissance_enterprise}
+  - id: wi-lens-smb
+    why: "The other lens, said as a goal (« la rétention des petits clients »): `retention_smb`."
+    message: "Si on priorisait avec la lentille rétention SMB, quel serait le haut du classement ?"
+    kind: what_if
+    simulation: {changes: [], lens: retention_smb}
+  - id: wi-impact
+    why: "An Impact level in French (« fort »): the slot is the schema's value `high`; the second key is a
+      comparison, not a change."
+    message: "Si on jugeait l'Impact de REQ-127 fort, passerait-elle devant REQ-240 ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-127, impact_level: high}]}
+  - id: wi-two-changes
+    why: "Two requests changed at once: one entry each, in her order; code's rule leaves two requests to the
+      model."
+    message: "Et si REQ-127 passait en Must et REQ-240 en Could ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-127, moscow: must}, {request: REQ-240, moscow: could}]}
+  - id: wi-follow-up
+    why: "A follow-up of three words: the request comes from her message before and the conversation's subject
+      (designated), the category from this one."
+    message: "Et en Should ?"
+    before: "Et si REQ-127 passait en Must ?"
+    designated: [REQ-127]
+    kind: what_if
+    simulation: {changes: [{request: REQ-127, moscow: should}]}
+  - id: wi-selection
+    why: "« la » points at her selection: the key comes from the screen, never invented."
+    message: "Si on la passait en Won't, qui monterait ?"
+    selection: REQ-133
+    designated: []
+    kind: what_if
+    simulation: {changes: [{request: REQ-133, moscow: wont}]}
+  - id: wi-no-si
+    why: "A bare supposition with « ça changerait quoi »: no conjunction at all."
+    message: "REQ-127 en Must, ça changerait quoi pour le prochain sprint ?"
+    kind: what_if
+    simulation: {changes: [{request: REQ-127, moscow: must}]}
+
+  # ── docs: how René himself works ──────────────────────────────────────────────────────────────────────────
+  - id: docs-ta-doc
+    why: "« d'après ta doc »: René's own documentation, read by code's rule (ADR-099's golden miss)."
+    message: "Qu'est-ce qui reste à venir côté sécurité, d'après ta doc ?"
+    kind: docs
+  - id: docs-console-relance
+    why: "A how-to on René's console, no « doc » word: the model's read."
+    message: "Dans ta console, comment je relance l'analyse depuis zéro ?"
+    kind: docs
+  - id: docs-reglages-modele
+    why: "René's settings (the model provider): his app, not Cadenza's product."
+    message: "Où est-ce que je change le modèle que tu utilises, dans tes réglages ?"
+    kind: docs
+  - id: docs-documente
+    why: "« comment tu as documenté »: his docs named by a verb."
+    message: "Comment tu as documenté l'écran Priorisation ?"
+    kind: docs
+  - id: docs-insights
+    why: "A screen of René's app (Insights) asked about: what it is for."
+    message: "À quoi sert l'onglet Insights de ton application ?"
+    kind: docs
+  - id: docs-bouton
+    why: "A button of his console: a how-it-works question about René, not about the data."
+    message: "Que fait exactement le bouton Réinitialiser dans ta console ?"
+    kind: docs
+
+  # ── change: she asks for a real change ─────────────────────────────────────────────────────────────────────
+  - id: ch-passe-must
+    why: "An order: the agent loop with the proposal tools (writes on), never a simulation."
+    message: "Passe REQ-127 en Must."
+    kind: change
+  - id: ch-sprint
+    why: "Pinning to the next sprint is a change of the plan the PO decides."
+    message: "Mets REQ-240 dans le prochain sprint."
+    kind: change
+  - id: ch-renomme-theme
+    why: "A rename of a theme: a change, outside the simulation's levers."
+    message: "Renomme TH-14 en « Exports et impressions »."
+    kind: change
+  - id: ch-je-veux-effort
+    why: "« je veux baisser » with a value: a wish of action, not a supposition; the figure must not make it a
+      what-if."
+    message: "Je veux baisser l'effort de REQ-133 à 3 points."
+    kind: change
+  - id: ch-sors-sprint
+    why: "Taking a request out of the sprint, with a reason: still an order."
+    message: "Sors REQ-152 du prochain sprint, on n'a pas le temps."
+    kind: change
+  - id: ch-si-puis-ordre
+    why: "A supposition then an order in one message: the order wins (the prompt's rule)."
+    message: "Si elle entre dans le sprint, passe REQ-127 en Must."
+    kind: change
+  - id: ch-impact
+    why: "« Donne à … un impact fort »: an order on the Impact lever."
+    message: "Donne à REQ-240 un impact fort."
+    kind: change
+  - id: ch-question-polie
+    why: "An order phrased as a polite question (« peux-tu »): a change, not a question."
+    message: "Peux-tu passer REQ-133 en Could ?"
+    kind: change
+
+  # ── question: everything else, the edges of the what-if first ──────────────────────────────────────────────
+  - id: q-dis-moi-si
+    why: "« si » of an indirect question: she reads the state, she supposes nothing (the brief's edge case)."
+    message: "Dis-moi si REQ-127 est en Must."
+    kind: question
+  - id: q-pourquoi-should
+    why: "Why a request sits where it is: a question on the ranking, no lever moved."
+    message: "Pourquoi REQ-240 est-elle en Should ?"
+    kind: question
+  - id: q-entre-sprint
+    why: "Does it fit the next sprint, as things stand: the current plan, not a supposition."
+    message: "REQ-127 entre-t-elle dans le prochain sprint ?"
+    kind: question
+  - id: q-calcul
+    why: "A computation asked: code's rule reads it as a question (René gives the figures read, ADR-099)."
+    message: "Donne-moi le score RICE de REQ-127 multiplié par deux."
+    kind: question
+  - id: q-retours
+    why: "A question on the feedback: the agent loop with every reader."
+    message: "Quels retours parlent de l'export du Gantt ?"
+    kind: question
+  - id: q-story
+    why: "Drafting a story is not a change of the plan: the agent loop drafts it, the PO approves it later."
+    message: "Rédige la story de REQ-240."
+    kind: question
+  - id: q-bonjour
+    why: "A greeting: a question, nothing to read."
+    message: "Bonjour René !"
+    kind: question
+  - id: q-wiki
+    why: "Cadenza's wiki, not René's docs: a question on the product's knowledge."
+    message: "Que dit le wiki sur les offres ?"
+    kind: question
+  - id: q-doc-et-wiki
+    why: "Both named in one message: a question (the prompt's rule), the agent loop searches both."
+    message: "Compare ta doc et le wiki sur les quotas."
+    kind: question
+  - id: q-bugs
+    why: "Open bugs on a module: data, no lever."
+    message: "Quels bugs sont ouverts sur le module Gantt ?"
+    kind: question
+  - id: q-comptes
+    why: "A count read from the data, with a request key: no supposition for all the key."
+    message: "Combien de comptes demandent REQ-133 ?"
+    kind: question
+  - id: q-tendance
+    why: "A trend over time: a question on the data, the clock is code's."
+    message: "Quel thème a le plus de retours ce mois-ci ?"
+    kind: question

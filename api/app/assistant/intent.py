@@ -1,0 +1,219 @@
+"""Reads what the PO wants before René answers (TC.36, ADR-106): the router's read and the path it opens.
+
+Four intents, a closed list (`IntentKind`), each with its path:
+
+- `what_if`: she supposes a change to the plan; code runs `simulate_ranking` with the arguments read here, and
+  the answer is written from its result (rule 1: every figure is the simulation's);
+- `docs`: she asks how René himself works (his app, his console, his docs); code runs his docs search with her
+  message;
+- `change`: she asks to change something for real; the agent loop, with its proposal tools when writes are on;
+- `question`: anything else; the agent loop, as before.
+
+**Code reads first** (`read_by_code`): when one of `hints.py`'s rules reads the message alone, no model is
+called (for a what-if, only when code also reads its one change). **Else the model** (`read_by_model`): one
+structured call on the turn's own router, so its provider and model, the cloud one masked (rule 12); the
+prompt `read_intent.md`; the answer `IntentAnswer`, validated with one retry fed its error (rule 2). A
+what-if's slots are `simulate_ranking`'s own arguments (`SimulateRankingArgs`): nothing beyond what that tool
+accepts can be read.
+
+**What it reads** (`Asked`): only what the PO typed or code wrote (rule 11): her message, her message before
+it, her page and selection, the keys code resolved from her words and the conversation's subject. Never a
+tool's data, never a title.
+
+**The path** (`route_of`), by code: a what-if or a docs question goes to code's own call only when its read
+holds (confidence not low, a supposition read, each of its requests one she designated, its tool bound);
+anything else goes to the agent loop, with the reason (`fallback`), never to an error.
+
+Pure but for the model call: the eval runner (`evals/intent/run.py`) reads through the same functions.
+"""
+
+import time
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal, get_args
+
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.assistant.graph.hints import code_intent, supposed_change
+from app.assistant.refs import ObjectRef
+from app.assistant.tools.readers.simulate import SimulateRankingArgs
+from app.core.llm import LLMOutputError, LLMRouter, Tokens
+from app.core.prompts import load_prompt
+
+PROMPT = load_prompt("read_intent")
+
+IntentKind = Literal["what_if", "docs", "change", "question"]
+INTENT_KINDS: tuple[IntentKind, ...] = get_args(IntentKind)
+Confidence = Literal["high", "medium", "low"]
+Source = Literal["code", "model"]  # who read the intent
+Route = Literal["simulation", "docs", "agent"]  # the path: code's call, or the agent loop
+
+WHAT_IF_TOOL = "simulate_ranking"
+DOCS_TOOL = "search"  # v2's search, `scope=docs` (the router serves the v2 set only)
+DOCS_QUERY_CHARS = 200  # `search`'s `query` cap
+
+NONE = "(aucun)"
+
+
+class IntentAnswer(BaseModel):
+    """`read_intent` v1: what the PO wants, how sure the read is, and a what-if's arguments."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: IntentKind
+    confidence: Confidence
+    simulation: SimulateRankingArgs | None = Field(
+        default=None, description="seulement pour what_if : les arguments de la simulation, sinon null"
+    )
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What the router reads, all of it typed by the PO or written by code (rule 11)."""
+
+    message: str
+    before: str | None = None  # her message before this one in the thread
+    screen: Sequence[str] = ()  # her page and her selection, as code writes them
+    designated: Sequence[ObjectRef] = ()  # the objects code resolved from her words, the subject after them
+
+    def requests(self) -> list[int]:
+        """The requests she designated, in order: what a what-if may suppose a change of."""
+        return [int(r.id) for r in self.designated if r.type == "request"]
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One read of the PO's intent: by code (no confidence, no call), or by the model with its cost."""
+
+    kind: IntentKind
+    source: Source
+    confidence: Confidence | None = None  # the model's; None when code read it
+    simulation: SimulateRankingArgs | None = None  # a what-if's arguments
+    seconds: float | None = None  # the model's call, its retry included
+    attempts: int | None = None
+    tokens: Tokens | None = None  # the answering attempt's, as the provider reported them
+    refused: str | None = None  # both attempts refused (rule 2): why; the turn goes to the agent loop
+
+
+def read_by_code(asked: Asked) -> Reading | None:
+    """The intent code's own rules read (`hints.code_intent`), with a what-if's one change
+    (`hints.supposed_change`); None when the model must read: no rule or two, or a what-if whose change
+    code cannot read alone."""
+    kind = code_intent(asked.message)
+    if kind is None:
+        return None
+    if kind != "what_if":
+        return Reading(kind, "code")
+    args = supposed_change(asked.message, asked.requests())
+    if args is None:
+        return None
+    try:
+        simulation = SimulateRankingArgs.model_validate(args)
+    except ValidationError:  # a value the tool refuses (« 20 sprints », « 0 point »): the model reads it
+        return None
+    return Reading("what_if", "code", simulation=simulation)
+
+
+def _lines(items: Sequence[str]) -> str:
+    return "\n".join(f"- {i}" for i in items) if items else NONE
+
+
+def intent_messages(asked: Asked) -> list[BaseMessage]:
+    """The router's call: its instructions, then the PO's words and code's lines, each in its block."""
+    user = PROMPT.render_user(
+        question=asked.message,
+        precedent=asked.before or NONE,
+        contexte=_lines(asked.screen),
+        designes=_lines([str(r) for r in asked.designated]),
+    )
+    return [SystemMessage(PROMPT.render_system()), HumanMessage(user)]
+
+
+async def read_by_model(router: LLMRouter, asked: Asked) -> Reading:
+    """The model's read on the router's provider and model (masked on the cloud), validated with one retry;
+    an answer refused twice is a read that holds nothing (the agent loop answers), never a failed turn. A
+    provider out of service raises, as any call of the turn would."""
+    started = time.monotonic()
+    try:
+        result = await router.structured(IntentAnswer, intent_messages(asked))
+    except LLMOutputError as e:
+        seconds = round(time.monotonic() - started, 2)
+        return Reading("question", "model", seconds=seconds, attempts=2, refused=str(e)[:300])
+    value = result.value
+    return Reading(
+        value.kind,
+        "model",
+        confidence=value.confidence,
+        simulation=value.simulation if value.kind == "what_if" else None,
+        seconds=round(result.seconds, 2),
+        attempts=result.attempts,
+        tokens=result.tokens,
+    )
+
+
+async def read(router: LLMRouter, asked: Asked) -> Reading:
+    """Code's read when it holds, else the model's."""
+    return read_by_code(asked) or await read_by_model(router, asked)
+
+
+def supposes(simulation: SimulateRankingArgs | None) -> bool:
+    """Whether a simulation's arguments suppose anything: a change, a lens or a horizon."""
+    return simulation is not None and bool(
+        simulation.changes or simulation.lens or simulation.horizon_sprints
+    )
+
+
+def route_of(reading: Reading, allowed: Collection[int], bound: Collection[str]) -> tuple[Route, str | None]:
+    """The path a read opens, and why a what-if or a docs question still goes to the agent loop (None when it
+    takes its own path, or when its path is the loop). `allowed`: the requests the PO designated or has on
+    screen, the only ones a simulation may change; `bound`: the turn's tools."""
+    if reading.refused is not None:
+        return "agent", "the read was refused twice"
+    if reading.kind in ("change", "question"):
+        return "agent", None
+    if reading.confidence == "low":
+        return "agent", "low confidence"
+    if reading.kind == "docs":
+        return ("docs", None) if DOCS_TOOL in bound else ("agent", f"{DOCS_TOOL} not bound")
+    if WHAT_IF_TOOL not in bound:
+        return "agent", f"{WHAT_IF_TOOL} not bound"
+    if not supposes(reading.simulation):
+        return "agent", "no supposition read"
+    assert reading.simulation is not None  # `supposes` said so
+    stray = [c.request for c in reading.simulation.changes if c.request not in allowed]
+    if stray:
+        return "agent", f"{ObjectRef('request', stray[0])} not designated by the PO"
+    return "simulation", None
+
+
+def simulation_args(simulation: SimulateRankingArgs) -> dict[str, Any]:
+    """The arguments as `simulate_ranking` is called with them: each request by its key (« REQ-12 »), absent
+    values left out."""
+    args = simulation.model_dump(mode="json", exclude_none=True)
+    for change, parsed in zip(args.get("changes", []), simulation.changes, strict=True):
+        change["request"] = str(ObjectRef("request", parsed.request))
+    return args
+
+
+def code_call_args(route: Route, reading: Reading, message: str) -> tuple[str, dict[str, Any]]:
+    """The tool code calls for a path, and its arguments: the simulation read, or the docs search with her
+    message."""
+    if route == "simulation":
+        assert reading.simulation is not None  # `route_of` opens it only with a supposition
+        return WHAT_IF_TOOL, simulation_args(reading.simulation)
+    return DOCS_TOOL, {"query": message.strip()[:DOCS_QUERY_CHARS], "scope": "docs"}
+
+
+def intent_record(reading: Reading, route: Route, fallback: str | None) -> dict[str, Any]:
+    """The read as the turn keeps it (state, run stats, live event, the bench's trace)."""
+    return {
+        "kind": reading.kind,
+        "source": reading.source,
+        "confidence": reading.confidence,
+        "route": route,
+        "fallback": fallback,
+        "simulation": None if reading.simulation is None else simulation_args(reading.simulation),
+        "seconds": reading.seconds,
+        "attempts": reading.attempts,
+    }

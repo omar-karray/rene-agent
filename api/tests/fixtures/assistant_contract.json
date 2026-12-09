@@ -301,6 +301,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -316,6 +317,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -1104,6 +1106,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 3,
       "prompts": {
@@ -1118,6 +1121,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -1500,6 +1504,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -1514,6 +1519,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -1661,6 +1667,7 @@
       "error": "RuntimeError: database is gone",
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools"
       ],
@@ -1873,6 +1880,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -1888,6 +1896,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -2032,6 +2041,7 @@
       "error": "LLMUnavailable: local: ConnectError: refused",
       "steps": [
        "prepare",
+       "read_intent",
        "agent"
       ],
       "thread_id": "chat-contract",
@@ -2233,6 +2243,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -2248,6 +2259,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -2685,6 +2697,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -2699,6 +2712,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -3019,6 +3033,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -3033,6 +3048,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -3613,6 +3629,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -3629,6 +3646,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -4135,6 +4153,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 2,
       "prefetched": 0,
       "prompts": {
@@ -4165,6 +4184,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -4844,6 +4864,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -4860,6 +4881,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -5509,6 +5531,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 2,
       "prompts": {
@@ -5523,6 +5546,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -5931,6 +5955,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -5946,6 +5971,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -6344,6 +6370,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -6358,6 +6385,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -6945,6 +6973,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 2,
       "prompts": {
@@ -6959,6 +6988,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -7106,6 +7136,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {},
@@ -7651,6 +7682,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -7669,6 +7701,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -7954,6 +7987,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -7969,6 +8003,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -8778,6 +8813,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 3,
       "prompts": {
@@ -8792,6 +8828,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -9159,6 +9196,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -9173,6 +9211,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -9309,6 +9348,7 @@
       "error": "RuntimeError: database is gone",
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools"
       ],
@@ -9515,6 +9555,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -9530,6 +9571,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -9662,6 +9704,7 @@
       "error": "LLMUnavailable: local: ConnectError: refused",
       "steps": [
        "prepare",
+       "read_intent",
        "agent"
       ],
       "thread_id": "chat-contract",
@@ -9857,6 +9900,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -9872,6 +9916,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -10305,6 +10350,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -10319,6 +10365,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -10631,6 +10678,7 @@
        "skill": null,
        "working_set": []
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -10645,6 +10693,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -11225,6 +11274,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -11241,6 +11291,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -11729,6 +11780,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 2,
       "prefetched": 0,
       "prompts": {
@@ -11761,6 +11813,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -12434,6 +12487,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -12450,6 +12504,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -13097,6 +13152,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 2,
       "prompts": {
@@ -13111,6 +13167,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -13507,6 +13564,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -13522,6 +13580,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -13912,6 +13971,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -13926,6 +13986,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],
@@ -14522,6 +14583,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 2,
       "prompts": {
@@ -14536,6 +14598,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -14671,6 +14734,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {},
@@ -15227,6 +15291,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 1,
       "prompts": {
@@ -15245,6 +15310,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -15931,6 +15997,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 2,
       "prompts": {
@@ -15945,6 +16012,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "tools",
        "answer"
@@ -16230,6 +16298,7 @@
         }
        ]
       },
+      "intent": null,
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {
@@ -16245,6 +16314,7 @@
       "steered": null,
       "steps": [
        "prepare",
+       "read_intent",
        "agent",
        "answer"
       ],

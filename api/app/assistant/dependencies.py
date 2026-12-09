@@ -110,6 +110,7 @@ async def get_assistant_context(
         calls=SqlCallSink(get_sessionmaker()),
         writes=writes,
         toolset=TOOLSETS[settings.assistant_tools],  # ADR-068
+        intent=settings.assistant_intent,  # René reads the PO's intent first (TC.36, ADR-106)
         budget=ContextBudget(window=settings.context_window),
         guided=live_guided(llm),  # « Analyser les retours » (TC.37): the Flux panel's session
     )
