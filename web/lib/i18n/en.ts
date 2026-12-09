@@ -1078,7 +1078,7 @@ export const en = {
     intro:
       "Ask about customer feedback, the ranking, bugs or a story. Every figure comes from the data, every source opens in one click. Answers are in French, like the data.",
     log: `Conversation with ${BRAND.name}`,
-    placeholder: "Ask René a question…",
+    placeholder: `Ask ${BRAND.name} a question…`,
     send: "Send",
     stop: "Stop the answer",
     hint: "@ an object · / a skill · Enter to send · Shift+Enter for a new line · Esc to stop or minimize",

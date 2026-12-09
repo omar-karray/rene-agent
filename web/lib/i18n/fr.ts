@@ -1245,7 +1245,7 @@ export const fr = {
     intro:
       "Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic.",
     log: `Conversation avec ${BRAND.name}`,
-    placeholder: "Posez une question à René…",
+    placeholder: `Posez une question à ${BRAND.name}…`,
     send: "Envoyer",
     stop: "Arrêter la réponse",
     hint: "@ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
