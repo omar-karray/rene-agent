@@ -43,7 +43,7 @@ Ways in, with the same rules:
 
 - **On a page.** `POST /changes` applies at once after the PO's confirmation (actor `po`, via `screen`); `POST /requests/{id}/rename` and `POST /themes/{id}/rename` are the rename shortcuts.
 - **In the chat.** René's tool writes a proposal; the `changes` graph (`load_proposal`, `await_decision`, `apply_decision`) pauses at `interrupt()`. `POST /proposals/{id}/decision` with `apply`, `edit` or `reject`, or a typed « oui » or « non » that code reads, resumes it (actor `rene`, via `chat`). A decided proposal answers its outcome again and writes nothing, so a double click applies once. A target that changed since the proposal makes it `stale`, not applied. One thread per proposal, `proposal-<id>`, checkpointed in Postgres.
-- **In the guided analysis.** Each placement is a proposal decided on the Flux panel (actor `rene`, via `screen`).
+- **In the guided analysis.** Each placement is a proposal decided in René's chat (actor `rene`, via `screen`).
 
 ## Undo
 

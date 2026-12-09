@@ -65,6 +65,7 @@ L'en-tête est le même sur chaque écran, de gauche à droite :
 
 - **Le logotype**, « René » avec la ligne « Le copilote des PO » dessous ; un clic ouvre « Tableau de bord ».
 - **La navigation**, une région nommée « Écrans » : les six écrans, l'écran courant en encre pleine avec un filet dessous. Sous 1024 px de large, les six écrans passent dans un bouton de menu nommé « Ouvrir le menu des écrans », avec l'écran courant coché.
+- **Le lien vers la documentation**, « Documentation » (« Docs » quand le produit est en anglais) avec une flèche sortante, ouvre cette documentation dans un nouvel onglet : les pages françaises pour le produit en français, les pages anglaises pour le produit en anglais.
 - **L'engrenage**, nommé « Réglages », ouvre l'écran des réglages.
 - **Le menu de langue**, « Langue », avec « Français » et « English ».
 - **Le menu de thème**, « Thème », avec « Clair », « Sombre » et « Système » (suivre l'ordinateur).

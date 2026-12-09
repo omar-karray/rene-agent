@@ -15,7 +15,7 @@ Un **graphe** est un graphe d'états LangGraph dont les nœuds sont des étapes 
 |---|---|---|---|
 | `ingest` | Les quatre canaux deviennent des lignes `feedback` ; aucun appel au modèle | `POST /ingest/run`, `make ingest` | non |
 | `analyze` | Les retours deviennent des besoins, des besoins ancrés, des demandes et des thèmes | `POST /analysis/run`, `make analysis` | non |
-| `guided_analysis` | Les nouveaux retours sont placés un à un, chaque placement étant une proposition | le panneau Flux, la skill `/analyser` | oui : à chaque proposition, et à l'arrêt |
+| `guided_analysis` | Les nouveaux retours sont placés un à un, chaque placement étant une proposition | la discussion de René, la skill `/analyser` | oui : à chaque proposition, et à l'arrêt |
 | `prioritize` | Les demandes sont jugées, notées, classées et expliquées | `POST /prioritize/run`, enchaîné après une analyse | non |
 | `stories` | Une demande devient une story, relue, puis envoyée à Plane | `POST /stories/draft`, l'outil `draft_story` de l'assistant | oui : à `review` |
 | `draft_stories` | Le haut du plan est rédigé, un fil `stories` chacune | `POST /stories/batch` | non en soi ; chaque fil qu'il démarre attend |

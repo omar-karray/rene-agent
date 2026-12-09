@@ -26,7 +26,7 @@ The menu says « Aucune compétence ne correspond. » (No skill matches.) when t
 
 While a skill is active, a bar above the message box shows the skill's title and command, for example « Organiser les demandes · /organiser », with a « Quitter » (Leave) button. Hovering the bar says: René follows this skill's method, with its tools only, until the PO leaves it. The screen-reader label of the bar is « Compétence en cours » (Skill in progress).
 
-« Quitter » ends the skill and René returns to his usual tools. The button waits while René is answering; if the skill cannot be left, the window says « La compétence n'a pas pu être quittée : réessayez une fois la réponse terminée. » (The skill could not be left: try again once the answer is finished.) Leaving `/analyser` does not discard the guided analysis session: it stays where it is and the Flux panel can resume it.
+« Quitter » ends the skill and René returns to his usual tools. The button waits while René is answering; if the skill cannot be left, the window says « La compétence n'a pas pu être quittée : réessayez une fois la réponse terminée. » (The skill could not be left: try again once the answer is finished.) Leaving `/analyser` does not discard the guided analysis session: it stays where it is and `/analyser` (or « Reprendre l'analyse » on Flux) resumes it.
 
 ## The three skills
 

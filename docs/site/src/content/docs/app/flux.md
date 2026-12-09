@@ -20,7 +20,7 @@ The two panes are named « Retours clients » (Customer feedback) and « Back
 
 Two buttons sit in the page header:
 
-- « Recevoir un retour client » (Receive a customer feedback) asks René for one fictional customer message, which the PO reviews, sends and then analyses with René. See [Receiving a customer feedback](#receiving-a-customer-feedback) below. While a guided-analysis session waits for the PO, the button reads « Reprendre l'analyse » (Resume the analysis) and opens it.
+- « Recevoir un retour client » (Receive a customer feedback) has the generator agent write one fictional customer message, which the PO reviews, sends and then analyses with René in the chat. See [Receiving a customer feedback](#receiving-a-customer-feedback) below. While a guided-analysis session waits for the PO, the button reads « Reprendre l'analyse » (Resume the analysis) and opens René's chat with `/analyser`.
 - « Ouvrir Mailpit » (Open Mailpit) and « Ouvrir Plane » (Open Plane) open the support mailbox and the team's backlog, each in a new tab. A button is hidden when the API has no address for that tool. Their tooltips say « La boîte support : les e-mails des clients, tels qu'ils arrivent. S'ouvre dans un nouvel onglet. » and « Le backlog de l'équipe, dans Plane. S'ouvre dans un nouvel onglet. »
 
 ## The feed
@@ -121,19 +121,19 @@ A click on a row opens the feedback in [the side panel](/app/side-panel/), over 
 
 ## Receiving a customer feedback
 
-The button « Recevoir un retour client » (Receive a customer feedback) shows René at work on one new message, from its arrival to its analysis. The message is **fictional**: Cadenza's data generator writes it, the same one the console uses, and nothing in it comes from a real customer. Anyone signed in can use it, reviewers included.
+The button « Recevoir un retour client » (Receive a customer feedback) follows one new message from its arrival to its analysis. The message is **fictional**: the generator agent, the same one the console uses, writes it, not René, and nothing in it comes from a real customer. Anyone signed in can use it, reviewers included.
 
-1. **René prepares it.** A window opens, titled « Un retour client arrive » (A customer feedback arrives), and says « René prépare un retour client… » while the generator writes one message. Code draws everything but the words: the channel and the kind follow the proportions of the demo data, the customer is a known account or, about one time in three, a new company, and the module is any of Cadenza's. About **one time in five**, the message carries an instruction addressed to an AI: a security test of the « Signalé » (Flagged) path.
-2. **The PO reviews it.** The window shows the message in an editable field, « Message du client » (The customer's message, 4,000 characters at most), with its « Objet » (Subject) above it for an e-mail or an Intake ticket. Beside it, under « Choisi par le code » (Chosen by code), it shows the « Canal » (Channel), the « Client » (Customer, marked « nouveau client » when new), the « Auteur » (Author) and their role, the « Type » (Kind), « Sous l'élément » (Under the item) for a Plane comment, and « Reçu le » (Received): the moment the message was written, now. A last line says either « Contient une consigne adressée à l'IA (test de sécurité) » (Contains an instruction addressed to the AI, a security test) or « Aucune consigne adressée à l'IA ».
+1. **The generator agent writes it.** A window opens, titled « Un retour client arrive » (A customer feedback arrives), and says « L'agent générateur écrit un retour client… » (The generator agent is writing a customer feedback) while the generator writes one message. Code draws everything but the words: the channel and the kind follow the proportions of the demo data, the customer is a known account or, about one time in three, a new company, and the module is any of Cadenza's. About **one time in five**, the message carries an instruction addressed to an AI: a security test of the « Signalé » (Flagged) path.
+2. **The PO reviews it.** The window carries the generators' amber mark, the line « Écrit par l'agent générateur » (Written by the generator agent) and an amber chip with the model that wrote the message (for example « mistral · mistral-medium »). Its description says « Un retour fictif, écrit par l'agent générateur, pas par René. Relisez-le, modifiez-le si vous le souhaitez, puis envoyez-le : il arrivera dans son canal comme un vrai retour, et René l'analysera avec vous dans le chat. » (A fictional feedback, written by the generator agent, not by René. Review it, edit it if you wish, then send it: it will arrive in its channel like a real feedback, and René will analyse it with you in the chat.) The window shows the message in an editable field, « Message du client » (The customer's message, 4,000 characters at most), with its « Objet » (Subject) above it for an e-mail or an Intake ticket. Beside it, under « Choisi par le code » (Chosen by code), it shows the « Canal » (Channel), the « Client » (Customer, marked « nouveau client » when new), the « Auteur » (Author) and their role, the « Type » (Kind), « Sous l'élément » (Under the item) for a Plane comment, and « Reçu le » (Received): the moment the message was written, now. A last line says either « Contient une consigne adressée à l'IA (test de sécurité) » (Contains an instruction addressed to the AI, a security test) or « Aucune consigne adressée à l'IA ».
 3. **The PO decides.** « Valider et envoyer » (Validate and send) sends the message as it stands, edited or not; « Régénérer » (Regenerate) sets it aside and asks for another one; « Annuler » (Cancel), the cross or <kbd>Esc</kbd> sends nothing.
 4. **It arrives.** The window closes and the right-hand pane, titled « Retour client » (Customer feedback), follows the message: « René prépare un retour client », « Le retour arrive par e-mail » (or « par un ticket Intake », « par un commentaire Plane », « par le widget in-app »), then « René le lit » while the channels are read. The message reaches its channel like any other: Mailpit, Plane's Intake, a comment under a backlog item, or the in-app drop.
-5. **René analyses it.** Once it is read, the new row is at the top of the feed with its blue unread dot, and the right-hand pane becomes the guided-analysis panel, started on this feedback: René reads it first and proposes where its needs go. See [Guided analysis](/app/guided-analysis/).
+5. **René analyses it with you.** Once it is read, the backlog comes back, the new row is at the top of the feed with its blue unread dot, and René's chat window opens and sends `/analyser FB-<n>` by itself (`n` is the new feedback's key). The guided session starts in the chat on that feedback first, then goes on with the other unread feedback, oldest first. If an answer is still streaming in the chat at that moment, the command is put in the composer for the PO to send. See [Guided analysis](/app/guided-analysis/).
 
 The message is dated the moment it was written, so it is always the newest in the feed, whatever date the demo data is set to.
 
 **One at a time.** One message is on its way at a time, for everyone. While another person prepares one, the button is greyed and its hover text says « Un autre utilisateur prépare un retour client : réessayez dans un instant. » A message left in the window without an answer for 15 minutes is set aside, and the button is free again. The button also waits while René is busy with a channel read, an analysis, a prioritization or the console's generator (« René est occupé… : réessayez dans un instant. »).
 
-**When a guided analysis waits.** While a guided-analysis session waits for the PO's decision, the button reads « Reprendre l'analyse » (Resume the analysis) and opens that session: a new message would not be read first while it waits. Once the session is done, the button reads « Recevoir un retour client » again.
+**When a guided analysis waits.** While a guided-analysis session waits for the PO (a proposal on screen, or paused), the button reads « Reprendre l'analyse » (Resume the analysis), opens René's chat and sends `/analyser`: the session is taken up in the chat. Its hover text says « Une analyse guidée attend votre décision : reprenez-la avec René dans le chat (ou passez ses retours) avant d'en recevoir un nouveau. » Once the session is done, the button reads « Recevoir un retour client » again.
 
 **When something fails**, the window or the pane says what, in plain words, with the technical detail under it and « Réessayer » (Try again): « Le générateur n'a pas pu écrire le retour. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » or « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » Without the cloud model, the window says « Le modèle cloud n'est pas configuré : René ne peut pas écrire de retour client. »
 
@@ -142,12 +142,12 @@ The message is dated the moment it was written, so it is always the newest in th
 ```mermaid
 flowchart LR
   accTitle: Receiving a customer feedback
-  accDescr: René prepares one fictional message, the PO reviews and sends it, it arrives in its channel and is read, then the guided analysis starts on it.
-  prepare[René prepares the message]
+  accDescr: The generator agent writes one fictional message, the PO reviews and sends it, it arrives in its channel and is read, then the guided analysis starts on it in René's chat.
+  prepare[The generator agent writes the message]
   review[The PO reviews it]
   deliver[It arrives in its channel]
   read[René reads the channels]
-  guided[Guided analysis on it]
+  guided[Guided analysis on it in the chat]
   prepare --> review --> deliver --> read --> guided
   class prepare,deliver,read,guided step
   class review po
@@ -158,7 +158,7 @@ flowchart LR
 
 ## Guided analysis from Flux
 
-The guided-analysis panel replaces the backlog when a received feedback has been read, or when « Reprendre l'analyse » opens a session that waits. René reads the unread feedback one item at a time and proposes where each need goes. The PO decides each proposal; nothing changes without her. [Guided analysis](/app/guided-analysis/) describes the panel, and `/analyser` in the chat drives the same session.
+Flux no longer holds a panel for the guided analysis: the analysis happens in René's chat. Flux starts it for the PO with « Recevoir un retour client » (on the new feedback) and « Reprendre l'analyse » (on the session that waits). René reads the unread feedback one item at a time and proposes where each need goes; the PO decides each proposal in the chat, and nothing changes without her. See [Guided analysis](/app/guided-analysis/) and [/analyser: analyse new feedback](/assistant/skill-analyser/).
 
 ## Related
 

@@ -5,15 +5,18 @@ sidebar:
   order: 70
 ---
 
-The `/analyser` skill (« Analyser les retours », Analyse the feedback) runs the guided analysis from the chat: René reads the feedback not yet read, one item at a time, and proposes where each need goes. This page is for the Product Owner (PO) who prefers to do it in the conversation rather than in the Flux panel.
+The `/analyser` skill (« Analyser les retours », Analyse the feedback) runs the guided analysis from the chat: René reads the feedback not yet read, one item at a time, and proposes where each need goes. This page is for the Product Owner (PO) who prefers to do it in the conversation rather than leaving it to a full analysis run.
 
 ## What /analyser does
 
-Typing `/analyser` opens the guided analysis. The session is the same one as the « Analyser avec René » (Analyse with René) panel in « Flux »: a decision made in the chat is shown in the panel and the other way round, and there is one session at a time. See [Guided analysis](/app/guided-analysis/) for what the analysis reads and what a decision changes.
+Typing `/analyser` opens the guided analysis; the session runs here, in the chat, and there is one session at a time. See [Guided analysis](/app/guided-analysis/) for what the analysis reads and what a decision changes.
 
 - If no session is running, the command starts one.
 - If the session is stopped, the command resumes it.
 - If a proposal already waits, the command shows it again.
+- `/analyser FB-412` (a feedback key) starts a new session on that feedback first, when it is unread; René then goes on with the other unread feedback, oldest first. If a session already waits, the command shows that session as before: the key does not jump the queue.
+
+Two buttons on « Flux » send the command for the PO. After « Recevoir un retour client » (Receive a customer feedback), once the new feedback has been read, René's chat opens and sends `/analyser FB-<n>` by itself; if an answer is still streaming at that moment, the command is put in the composer for the PO to send. While a session waits for the PO, the Flux button « Reprendre l'analyse » (Resume the analysis) opens the chat and sends `/analyser`. See [Flux](/app/flux/#receiving-a-customer-feedback).
 
 Code leads the analysis, not the model. Code reads the next feedback item, proposes where each of its needs goes (into an existing request, or into a new request written from the feedback) and waits for the PO. A step run from the chat makes no call to René's model for the decision itself. René answers only the questions the PO asks between two decisions.
 
@@ -66,7 +69,7 @@ Code says why a step did nothing instead of ignoring it.
 | « Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est. » | The card clicked is not the proposal the session holds now; the chat shows the current one. |
 | « Aucune proposition n'attend votre décision. » | A decision with nothing waiting. |
 | « La session n'est pas en pause : rien à reprendre. » | « Reprendre » while the session is not stopped. |
-| « Une analyse est déjà en cours : réessayez quand elle sera terminée. » | A step runs in the panel, or another run rewrites the analysis. |
+| « Une analyse est déjà en cours : réessayez quand elle sera terminée. » | Another step is running, or another run rewrites the analysis. |
 | « Titre refusé, rien n'a changé : » followed by the reason | The new title is empty, too long, or the one proposed. |
 | « L'analyse guidée n'est pas disponible ici. » | No guided session is available. |
 
@@ -84,7 +87,7 @@ A feedback item that tries to give instructions to an AI is flagged: René write
 
 ## Related
 
-- [Guided analysis](/app/guided-analysis/): the same session in the Flux panel, and what a decision changes.
+- [Guided analysis](/app/guided-analysis/): the concept, the entry points, and what a decision changes.
 - [Skills](/assistant/skills/): starting and leaving a skill.
 - [Proposals](/assistant/proposals/): the card, « oui » and « non ».
 - [From feedback to themes](/method/understanding-feedback/): how needs, requests and themes are formed.

@@ -43,7 +43,7 @@ Les voies d'entrée, avec les mêmes règles :
 
 - **Sur une page.** `POST /changes` applique aussitôt après la confirmation de la PO (acteur `po`, par `screen`) ; `POST /requests/{id}/rename` et `POST /themes/{id}/rename` sont les raccourcis de renommage.
 - **Dans la discussion.** L'outil de René écrit une proposition ; le graphe `changes` (`load_proposal`, `await_decision`, `apply_decision`) se met en pause sur `interrupt()`. `POST /proposals/{id}/decision` avec `apply`, `edit` ou `reject`, ou un « oui » ou un « non » saisi que le code lit, le reprend (acteur `rene`, par `chat`). Une proposition déjà décidée répond de nouveau avec son résultat et n'écrit rien, si bien qu'un double clic n'applique qu'une fois. Une cible qui a changé depuis la proposition la rend `stale`, non appliquée. Un fil par proposition, `proposal-<id>`, avec point de contrôle dans Postgres.
-- **Dans l'analyse guidée.** Chaque placement est une proposition décidée dans le panneau Flux (acteur `rene`, par `screen`).
+- **Dans l'analyse guidée.** Chaque placement est une proposition décidée dans la discussion de René (acteur `rene`, par `screen`).
 
 ## Annulation
 

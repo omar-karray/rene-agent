@@ -20,7 +20,7 @@ Les deux volets sont nommés « Retours clients » et « Backlog Plane » po
 
 Deux boutons se tiennent dans l'en-tête de la page :
 
-- « Recevoir un retour client » demande à René un message client fictif, que la PO relit, envoie puis analyse avec René. Voir [Recevoir un retour client](#recevoir-un-retour-client) plus bas. Tant qu'une session d'analyse guidée attend la PO, le bouton dit « Reprendre l'analyse » et l'ouvre.
+- « Recevoir un retour client » fait écrire un message client fictif par l'agent générateur ; la PO le relit, l'envoie, puis l'analyse avec René dans la discussion. Voir [Recevoir un retour client](#recevoir-un-retour-client) plus bas. Tant qu'une session d'analyse guidée attend la PO, le bouton dit « Reprendre l'analyse » et ouvre la discussion de René avec `/analyser`.
 - « Ouvrir Mailpit » et « Ouvrir Plane » ouvrent la boîte support et le backlog de l'équipe, chacun dans un nouvel onglet. Un bouton est masqué quand l'API n'a pas d'adresse pour cet outil. Leurs infobulles disent « La boîte support : les e-mails des clients, tels qu'ils arrivent. S'ouvre dans un nouvel onglet. » et « Le backlog de l'équipe, dans Plane. S'ouvre dans un nouvel onglet. »
 
 ## Le fil
@@ -121,19 +121,19 @@ Un clic sur une ligne ouvre le retour dans [le panneau latéral](/fr/app/side-pa
 
 ## Recevoir un retour client
 
-Le bouton « Recevoir un retour client » montre René au travail sur un nouveau message, de son arrivée à son analyse. Le message est **fictif** : le générateur de données de Cadenza l'écrit, le même que celui de la console, et rien n'y vient d'un vrai client. Toute personne connectée peut s'en servir, relecteurs compris.
+Le bouton « Recevoir un retour client » suit un nouveau message, de son arrivée à son analyse. Le message est **fictif** : c'est l'agent générateur, le même que celui de la console, qui l'écrit, pas René, et rien n'y vient d'un vrai client. Toute personne connectée peut s'en servir, relecteurs compris.
 
-1. **René le prépare.** Une fenêtre s'ouvre, titrée « Un retour client arrive », et dit « René prépare un retour client… » pendant que le générateur écrit un message. Le code tire tout sauf les mots : le canal et le type suivent les proportions des données de démonstration, le client est un compte connu ou, environ une fois sur trois, une nouvelle entreprise, et le module est l'un de ceux de Cadenza. Environ **une fois sur cinq**, le message contient une consigne adressée à une IA : un test de sécurité du chemin « Signalé ».
-2. **La PO le relit.** La fenêtre montre le message dans un champ modifiable, « Message du client » (4 000 caractères au plus), avec son « Objet » au-dessus pour un e-mail ou un ticket Intake. À côté, sous « Choisi par le code », elle montre le « Canal », le « Client » (marqué « nouveau client » s'il est nouveau), l'« Auteur » et son rôle, le « Type », « Sous l'élément » pour un commentaire Plane, et « Reçu le » : le moment où le message a été écrit, maintenant. Une dernière ligne dit soit « Contient une consigne adressée à l'IA (test de sécurité) », soit « Aucune consigne adressée à l'IA ».
+1. **L'agent générateur l'écrit.** Une fenêtre s'ouvre, titrée « Un retour client arrive », et dit « L'agent générateur écrit un retour client… » pendant que le générateur écrit un message. Le code tire tout sauf les mots : le canal et le type suivent les proportions des données de démonstration, le client est un compte connu ou, environ une fois sur trois, une nouvelle entreprise, et le module est l'un de ceux de Cadenza. Environ **une fois sur cinq**, le message contient une consigne adressée à une IA : un test de sécurité du chemin « Signalé ».
+2. **La PO le relit.** La fenêtre porte la marque ambre des générateurs, la ligne « Écrit par l'agent générateur » et une puce ambre avec le modèle qui a écrit le message (par exemple « mistral · mistral-medium »). Sa description dit « Un retour fictif, écrit par l'agent générateur, pas par René. Relisez-le, modifiez-le si vous le souhaitez, puis envoyez-le : il arrivera dans son canal comme un vrai retour, et René l'analysera avec vous dans le chat. » Elle montre le message dans un champ modifiable, « Message du client » (4 000 caractères au plus), avec son « Objet » au-dessus pour un e-mail ou un ticket Intake. À côté, sous « Choisi par le code », elle montre le « Canal », le « Client » (marqué « nouveau client » s'il est nouveau), l'« Auteur » et son rôle, le « Type », « Sous l'élément » pour un commentaire Plane, et « Reçu le » : le moment où le message a été écrit, maintenant. Une dernière ligne dit soit « Contient une consigne adressée à l'IA (test de sécurité) », soit « Aucune consigne adressée à l'IA ».
 3. **La PO décide.** « Valider et envoyer » envoie le message tel qu'il est, modifié ou non ; « Régénérer » le met de côté et en demande un autre ; « Annuler », la croix ou <kbd>Échap</kbd> n'envoie rien.
 4. **Il arrive.** La fenêtre se ferme et la partie droite, titrée « Retour client », suit le message : « René prépare un retour client », « Le retour arrive par e-mail » (ou « par un ticket Intake », « par un commentaire Plane », « par le widget in-app »), puis « René le lit » pendant la lecture des canaux. Le message arrive dans son canal comme n'importe quel autre : Mailpit, l'Intake de Plane, un commentaire sous un élément du backlog, ou le dépôt in-app.
-5. **René l'analyse.** Une fois lu, la nouvelle ligne est en haut du fil avec son point bleu de non-lu, et la partie droite devient le panneau d'analyse guidée, démarré sur ce retour : René le lit en premier et propose où ranger ses besoins. Voir [Analyse guidée](/fr/app/guided-analysis/).
+5. **René l'analyse avec vous.** Une fois lu, le backlog revient, la nouvelle ligne est en haut du fil avec son point bleu de non-lu, et la fenêtre de discussion de René s'ouvre et envoie d'elle-même `/analyser FB-<n>` (`n` est la clé du nouveau retour). La session guidée démarre dans la discussion sur ce retour en premier, puis poursuit avec les autres retours non lus, du plus ancien au plus récent. Si une réponse est encore en cours d'écriture dans la discussion à ce moment-là, la commande est placée dans la zone de saisie pour que la PO l'envoie. Voir [Analyse guidée](/fr/app/guided-analysis/).
 
 Le message est daté du moment où il a été écrit : il est donc toujours le plus récent du fil, quelle que soit la date des données de démonstration.
 
 **Un à la fois.** Un seul message est en route à la fois, pour tout le monde. Pendant qu'une autre personne en prépare un, le bouton est grisé et son texte au survol dit « Un autre utilisateur prépare un retour client : réessayez dans un instant. » Un message laissé dans la fenêtre sans réponse pendant 15 minutes est mis de côté, et le bouton redevient libre. Le bouton attend aussi quand René est occupé par une lecture des canaux, une analyse, une priorisation ou le générateur de la console (« René est occupé… : réessayez dans un instant. »).
 
-**Quand une analyse guidée attend.** Tant qu'une session d'analyse guidée attend la décision de la PO, le bouton dit « Reprendre l'analyse » et ouvre cette session : un nouveau message ne serait pas lu en premier pendant qu'elle attend. Une fois la session terminée, le bouton redit « Recevoir un retour client ».
+**Quand une analyse guidée attend.** Tant qu'une session d'analyse guidée attend la PO (une proposition à l'écran, ou une pause), le bouton dit « Reprendre l'analyse », ouvre la discussion de René et envoie `/analyser` : la session y est reprise. Son texte au survol dit « Une analyse guidée attend votre décision : reprenez-la avec René dans le chat (ou passez ses retours) avant d'en recevoir un nouveau. » Une fois la session terminée, le bouton redit « Recevoir un retour client ».
 
 **Quand quelque chose échoue**, la fenêtre ou le volet dit quoi, en mots simples, avec le détail technique dessous et « Réessayer » : « Le générateur n'a pas pu écrire le retour. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » ou « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » Sans le modèle cloud, la fenêtre dit « Le modèle cloud n'est pas configuré : René ne peut pas écrire de retour client. »
 
@@ -142,12 +142,12 @@ Le message est daté du moment où il a été écrit : il est donc toujours le p
 ```mermaid
 flowchart LR
   accTitle: Recevoir un retour client
-  accDescr: René prépare un message fictif, la PO le relit et l'envoie, il arrive dans son canal et il est lu, puis l'analyse guidée démarre sur lui.
-  prepare[René prépare le message]
+  accDescr: L'agent générateur écrit un message fictif, la PO le relit et l'envoie, il arrive dans son canal et il est lu, puis l'analyse guidée démarre sur lui dans la discussion de René.
+  prepare[L'agent générateur écrit le message]
   review[La PO le relit]
   deliver[Il arrive dans son canal]
   read[René lit les canaux]
-  guided[Analyse guidée sur lui]
+  guided[Analyse guidée sur lui dans la discussion]
   prepare --> review --> deliver --> read --> guided
   class prepare,deliver,read,guided step
   class review po
@@ -158,7 +158,7 @@ flowchart LR
 
 ## L'analyse guidée depuis Flux
 
-Le panneau d'analyse guidée remplace le backlog quand un retour reçu a été lu, ou quand « Reprendre l'analyse » ouvre une session qui attend. René lit les retours non lus un par un et propose où ranger chaque besoin. La PO décide de chaque proposition ; rien ne change sans elle. [Analyse guidée](/fr/app/guided-analysis/) décrit le panneau, et `/analyser` dans la conversation pilote la même session.
+Flux ne contient plus de panneau pour l'analyse guidée : l'analyse se passe dans la discussion de René. Flux la lance pour la PO avec « Recevoir un retour client » (sur le nouveau retour) et « Reprendre l'analyse » (sur la session qui attend). René lit les retours non lus un par un et propose où ranger chaque besoin ; la PO décide de chaque proposition dans la discussion, et rien ne change sans elle. Voir [Analyse guidée](/fr/app/guided-analysis/) et [/analyser : analyser les retours](/fr/assistant/skill-analyser/).
 
 ## À lire aussi
 
