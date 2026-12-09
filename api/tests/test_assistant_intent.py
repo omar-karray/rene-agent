@@ -34,6 +34,7 @@ from app.assistant.intent import (
     PROMPT,
     Asked,
     Reading,
+    pruned,
     read_by_code,
     read_by_model,
     route_of,
@@ -526,3 +527,18 @@ def test_the_path_code_takes_from_a_read(
     reading: Reading, allowed: list[int], bound: list[str], route: tuple[str, str | None]
 ) -> None:
     assert route_of(reading, allowed, bound) == route
+
+
+def test_a_change_the_model_read_with_no_value_supposes_nothing() -> None:
+    """Gemma, intent eval 2026-12-09: « Et si REQ-240 demandait moitié moins d'effort ? » read as a change
+    on REQ-240 with no figure; code drops it, so the agent loop takes the turn, not an empty simulation."""
+    empty = SimulateRankingArgs.model_validate({"changes": [{"request": "REQ-240"}]})
+    assert pruned(empty) is None
+    mixed = SimulateRankingArgs.model_validate(
+        {"changes": [{"request": "REQ-240"}, {"request": "REQ-12", "effort_points": 3}]}
+    )
+    kept = pruned(mixed)
+    assert kept is not None and [c.request for c in kept.changes] == [12]
+    horizon = SimulateRankingArgs.model_validate({"changes": [{"request": "REQ-240"}], "horizon_sprints": 4})
+    left = pruned(horizon)
+    assert left is not None and left.changes == [] and left.horizon_sprints == 4

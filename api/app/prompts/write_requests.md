@@ -25,8 +25,9 @@
 <!-- v5 (2026-12-09, T9.8, décision de la PO) : le groupe reçu est entre `<groupe>` et `</groupe>` (balise et
      emplacement `{groupe}`), plus `<besoin>` : ailleurs `<besoin>` désigne un seul besoin d'un retour
      (judge_needs, assess_impact) ou une demande (match_to_backlog), et le même mot pour un groupe de paquets
-     brouillait le vocabulaire. Mêmes règles. Dernière mesure : aucune éval. Delta d'éval : à mesurer (make
-     eval, T9.8). -->
+     brouillait le vocabulaire. Mêmes règles. Dernière mesure : aucune éval. Mesuré v5 (2026-12-09, make eval
+     CASES=1) : 20 besoins sur 20 trouvés par les deux modèles, aucun échec dû aux demandes écrites (les
+     écarts sont de lecture). -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à tenir la liste des demandes
 de ses clients. René, l'assistant, a lu chaque retour client et en a tiré des besoins ; le code a rassemblé

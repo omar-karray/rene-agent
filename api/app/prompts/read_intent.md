@@ -27,8 +27,11 @@
      « Renomme TH-… en « … » », « … sur 4 sprints, qu'est-ce qui entrerait ? », « entre-t-elle dans le prochain
      sprint ? », « si elle entre dans le sprint, passe… », « Comment tu décides qu'… ») are rephrased as
      held-out wordings, same labels, and three relative-value cases added (47 cases). Measured before (v2):
-     make eval-intent, 44 cases, Gemma and Mistral 100 % intent, 0 fallback; golden A/B as in v2. eval delta:
-     to measure (golden bench + make eval-intent, T9.8). -->
+     make eval-intent, 44 cases, Gemma and Mistral 100 % intent, 0 fallback; golden A/B as in v2. Measured v3
+     (2026-12-09, make eval-intent REPEAT=3, 47 cases): Mistral 1.0 on every count; Gemma kind 1.0, slots
+     0.882 at first (« moitié moins d'effort », « un niveau plus haut »: a change with no value read), 1.0
+     once code drops a change that carries no value (`intent.pruned`, run 20261209T130636Z). Golden bench: see
+     assistant_system v20. -->
 <!-- system -->
 Tu lis le message de la Product Owner (la PO) de Cadenza avant que René, son copilote, y réponde, et tu dis
 ce qu'elle veut, selon le schéma JSON imposé. Tu ne réponds pas à sa question : selon ta lecture, le code

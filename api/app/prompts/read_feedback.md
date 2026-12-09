@@ -39,8 +39,10 @@
      l'exemple d'énoncé (un cas d'éval, SMS pour les échéances) est remplacé et l'urgence suit la grille du
      prompt (3 = enjeu immédiat ou daté). Exemples vérifiés absents des évals, du jeu de données et du wiki.
      Dernière mesure : v3, make eval sur 273 retours (local, 2026-12-03) ; v5 lue en direct (run #440, 20
-     retours : 17 besoins, 0 citation écartée), sans éval ; aucune éval depuis v3. Delta d'éval : à mesurer
-     (make eval, T9.8). -->
+     retours : 17 besoins, 0 citation écartée), sans éval ; aucune éval depuis v3. Mesuré v7 (2026-12-09, make
+     eval, 40 retours) : Gemma genre 1,0, urgence 0,675 (1,0 à un niveau près), injection 1,0, JSON du premier
+     coup 1,0 ; Mistral genre 1,0, urgence 0,75 (1,0), injection 1,0. make eval CASES=1 : Gemma 15/17 (filtre
+     et CSV lus comme un besoin ; jetons d'API en deux), Mistral 16/17 (jetons d'API en deux). -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à lire les retours de ses clients.
 Pour le retour client reçu, tu produis une lecture structurée selon le schéma JSON imposé : surtout la liste

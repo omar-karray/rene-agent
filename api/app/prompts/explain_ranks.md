@@ -4,8 +4,9 @@
      écrit pour une demande que René propose hors de l'horizon (`proposed_wont`), et l'ordre complet (Must,
      Should, puis Could). Le titre de la demande, dans les faits, est déclaré écrit à partir des mots des
      clients (règle 11), comme dans `propose_moscow`. Aucun exemple neuf. Dernière mesure (v4, 2026-12-08, 7 cas
-     x 3) : fidélité 1,0 (local), 0,857 (mistral) ; aucune cause interdite. Delta v5 : à mesurer (make eval,
-     T9.8). -->
+     x 3) : fidélité 1,0 (local), 0,857 (mistral) ; aucune cause interdite. Mesuré v5 (2026-12-09, 7 cas x 3)
+     : Gemma fidélité 1,0, cause 1,0, stable 1,0 ; Mistral fidélité 0,952 (0,857 en v4), cause 0,952, stable
+     0,857. -->
 <!-- v4 (TV.1 W3, éval de priorisation du 2026-12-08) : la cause de la place vient du code. Le bloc « Ce qui fixe
      sa place » (épingle de la PO, catégorie décidée par le code, puis l'ordre : les Must d'abord, le RICE dans
      une catégorie) ouvre les faits ; l'arbitrage part de lui et n'invente aucune cause. L'exemple « Bon »

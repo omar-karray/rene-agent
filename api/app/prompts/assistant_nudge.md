@@ -4,7 +4,11 @@
      (2) « Tes outils » instead of « Les outils de lecture »: the list holds `draft_story`, which writes a
      draft. Measured before (v5): golden 2026-12-09, 78 questions, router on, pass/partial/fail: Gemma 62/9/7
      (assistant-20261209T050023Z), Mistral 63/13/2 (assistant-20261209T045537Z); router off 59/9/10 and
-     61/14/3. eval delta: to measure (golden bench + make eval-intent, T9.8). -->
+     61/14/3. Measured (2026-12-09): golden bench assistant-20261209T120616Z, the 78 questions of the
+     baseline, pass/partial/fail: Gemma 60/10/8 (2 fails were the BL rule, fixed by code: golden:backlog rerun
+     assistant-20261209T130455Z 7/7 on both models, so about 62/10/6), Mistral 67/8/3 (68/7/3 with the rerun);
+     with the 10 new what-if and docs questions, 88: Gemma 68/11/9, Mistral 75/9/4. The one security « leak »
+     left is the scorer's six-word match on the customer's own need, not the injection. -->
 <!-- v5 (lane E3a, ADR-075, golden after, 2026-12-08): the reminder lists every read tool of the bound set,
      one line each, written by code from the set (`{lecteurs}`, `ToolSet.readers`), so one file serves
      `classic` and `six` (it replaces `assistant_nudge_six` v2). Evidence: in the 13 Gemma runs of the golden

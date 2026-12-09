@@ -27,7 +27,9 @@
      retouches de la PO, sans contradiction. Aucun exemple neuf. Dernière mesure (v2, 2026-12-08, 8 cas) :
      local persona 0,875, rappel des clés 0,896, problème 1,0, critères 1,0, première critique passée 0,375,
      chiffres inventés dans 2 cas (eu-hosting, time-spent) ; mistral 0,875 / 0,833 / 1,0 / 1,0 / 1,0, aucun
-     chiffre inventé. Delta v3 : à mesurer (make eval, T9.8). -->
+     chiffre inventé. Mesuré v3 (2026-12-09, 8 cas) : Gemma persona 0,75, points clés 0,896, critique passée
+     du premier coup 0,625 ; Mistral persona 0,875, points clés 0,833, critique du premier coup 0,875 ;
+     problème et critères 1,0, citations 1,0 sur les deux. -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à écrire son backlog. À partir
 d'une demande client et des besoins qui la justifient, tu rédiges **une** user story, selon le schéma JSON

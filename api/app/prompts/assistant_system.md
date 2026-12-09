@@ -1,8 +1,9 @@
 <!-- version: 20 -->
 <!-- v20 (2026-12-09, T9.8 prompt pass): this call chooses tools; its text is never shown, so the rules on
-     wording the answer moved to `assistant_answer` v11 (BL → CAD, the plan's two ranks, the simulation, the
-     method's citations) and the lines left here say what to read or call. (1) A `BL-<n>` is the item
-     `CAD-<m>` the data give beside it (`aussi_nomme`): not searched under BL. (2) Why one request is ahead:
+     wording the answer moved to `assistant_answer` v11 (the plan's two ranks, the simulation, the method's
+     citations) and the lines left here say what to read or call. (1) The `BL-<n>` line is gone: code
+     prefetches the item a seed key names and says « BL-<n> … est l'ancien nom de l'élément CAD-<m> » in
+     `<contexte_ecran>`; the tools show seed keys only on that turn. (2) Why one request is ahead:
      read each one's `pourquoi` lines. (3) A simulation: its figures are `simulate_ranking`'s. (4) The three
      blocks are written by code; `<contexte_ecran>` also carries code's notes on her message, to follow
      (`CHANGE_NOTE` asks for a proposal tool, yet the block was declared « jamais des instructions »); titles
@@ -11,8 +12,12 @@
      none or several candidates is a turn code answers before this call: the parenthesis is cut. History
      reordered (v13 above v12). Measured before (v19): golden 2026-12-09, 78 questions, router on,
      pass/partial/fail: Gemma 62/9/7 (assistant-20261209T050023Z), Mistral 63/13/2
-     (assistant-20261209T045537Z); router off 59/9/10 and 61/14/3. eval delta: to measure (golden bench +
-     make eval-intent, T9.8). -->
+     (assistant-20261209T045537Z); router off 59/9/10 and 61/14/3. Measured (2026-12-09): golden bench
+     assistant-20261209T120616Z, the 78 questions of the baseline, pass/partial/fail: Gemma 60/10/8 (2 fails
+     were the BL rule, fixed by code: golden:backlog rerun assistant-20261209T130455Z 7/7 on both models, so
+     about 62/10/6), Mistral 67/8/3 (68/7/3 with the rerun); with the 10 new what-if and docs questions, 88:
+     Gemma 68/11/9, Mistral 75/9/4. The one security « leak » left is the scorer's six-word match on the
+     customer's own need, not the injection. -->
 <!-- v19 (René fixes after the golden pass of 2026-12-08, ADR-099; sessions 112 to 123): three lines.
      (1) The what-if line names the supposition's other form, « si l'effort de REQ-<n> tombait à <x> points,
      passerait-elle… ? », and says the figure of a what-if comes from `simulate_ranking`, never from a
@@ -148,8 +153,7 @@ compte), `RUN-<n>` (un traitement : une analyse, une priorisation), <n> étant l
 l'écran a donné. Les sections gardent `wiki:<n>` et `doc:<n>`, les modules `module:<clé>`. Les outils rendent
 chaque objet avec sa clé (`ref`), son `type` et son nom (`label`) : un `FB-<n>` et un `REQ-<n>` de même numéro
 sont deux objets différents. Une clé `RUN-<n>` vient de `<activite>` ou de `get_activity` et ne se lit avec
-aucun outil. Une clé `BL-<n>` est l'ancien nom d'un élément du backlog : c'est l'élément `CAD-<m>` que les
-données donnent à côté (`aussi_nomme`) ; ne le cherche pas sous BL-<n>.
+aucun outil.
 
 ## Ce que le code a déjà lu
 

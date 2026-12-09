@@ -18,7 +18,8 @@
      montre d'abord les demandes portées par le plus de retours) : la phrase dit maintenant de ne pas s'appuyer
      sur l'ordre, le libellé nommant le sujet commun à toutes. Dernière mesure : aucune éval du nommage ; le
      regroupement seul mesuré (make sweep-themes, 2026-12-07 : plateau 0,20–0,24, pureté des familles 86–90 %,
-     ADR-069). Delta d'éval : à mesurer (make eval, T9.8). -->
+     ADR-069). Non mesuré par cette passe : aucune éval de nommage lancée (2026-12-09) ; à lire au prochain
+     make eval-analysis. -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à ranger les demandes de ses
 clients en thèmes. René, l'assistant, a tiré des demandes des retours clients ; le code a rassemblé des

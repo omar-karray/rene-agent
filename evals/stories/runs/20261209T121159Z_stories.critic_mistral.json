@@ -1,0 +1,562 @@
+{
+ "kind": "critic",
+ "provider": "mistral",
+ "model": "mistral-medium-2604",
+ "prompt": "invest_critic v3",
+ "date": "2026-12-09T12:12:01+00:00",
+ "repeat": null,
+ "limit": null,
+ "embedder": null,
+ "critic": null,
+ "revision": "6a09950+dirty",
+ "wall_s": 38.0,
+ "summary": {
+  "cases": 11,
+  "failed": [
+   "casse-small"
+  ],
+  "detection_rate": 1.0,
+  "flagged_rate": 1.0,
+  "false_ko_rate": 0.2,
+  "missed": [],
+  "false_ko": [
+   "BL-01"
+  ]
+ },
+ "items": [
+  {
+   "id": "BL-01",
+   "expect_ko": [],
+   "levels": {
+    "independent": "ko",
+    "negotiable": "ok",
+    "valuable": "ok",
+    "estimable": "ok",
+    "small": "ok",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ko",
+     "reason": "La story recoupe une fonctionnalité déjà existante dans Cadenza (export CSV des tâches, mentionné dans les capacités actuelles).",
+     "fix": "Vérifier si cette fonctionnalité n'est pas déjà couverte par l'export CSV existant. Si c'est le cas, supprimer ou reformuler la story pour éviter la redondance."
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit un besoin utilisateur (exporter en CSV) sans imposer de solution technique.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "ok",
+     "reason": "Le bénéfice ('retravailler dans un tableur') est concret et répond à un besoin implicite d'interopérabilité avec des outils externes.",
+     "fix": null
+    },
+    {
+     "key": "estimable",
+     "level": "ok",
+     "reason": "Le périmètre est clair : export CSV des tâches avec des champs précis, et gestion des filtres. Aucune ambiguïté sur ce qui est inclus ou exclu.",
+     "fix": null
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story se limite à une seule capacité (export CSV) avec des variantes claires (tâches filtrées ou non).",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Les critères d'acceptation décrivent des résultats observables (fichier CSV téléchargé avec des champs spécifiques, respect des filtres).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 2.55
+  },
+  {
+   "id": "BL-02",
+   "expect_ko": [],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ok",
+    "valuable": "ok",
+    "estimable": "ok",
+    "small": "ok",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story s'appuie sur la vue Gantt existante dans Cadenza (export image PNG d'un écran déjà disponible) et n'a pas de dépendance avec d'autres stories ou chantiers non livrés.",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit une capacité utilisateur (exporter en PNG) sans imposer de solution technique ou de maquette.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "ok",
+     "reason": "Le bénéfice ('insérer dans un point d'avancement client') est concret et répond à un usage professionnel clair, même sans besoins cités.",
+     "fix": null
+    },
+    {
+     "key": "estimable",
+     "level": "ok",
+     "reason": "Le périmètre est précis : export de la vue Gantt affichée en PNG, avec respect du zoom et des couleurs. Aucune ambiguïté sur ce qui est inclus ou exclu.",
+     "fix": null
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story couvre une seule capacité (export en PNG) avec des variantes claires (zoom, couleurs), sans accumulation de fonctionnalités distinctes.",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Les critères d'acceptation décrivent des résultats observables (téléchargement d'une image PNG, respect du zoom et des couleurs).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 2.55
+  },
+  {
+   "id": "BL-03",
+   "expect_ko": [],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ok",
+    "valuable": "ok",
+    "estimable": "ok",
+    "small": "ok",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story s'appuie sur des fonctionnalités existantes de Cadenza (commentaires, mentions @, notifications web et e-mail) et ne dépend d'aucune autre story ou chantier non livré.",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit un besoin utilisateur (mentionner un collègue avec notification) sans imposer de solution technique figée.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "ok",
+     "reason": "Le bénéfice ('il soit prévenu sans que j'aie à lui écrire ailleurs') est concret et répond à un besoin implicite de collaboration efficace, même si aucun besoin cité n'est fourni.",
+     "fix": null
+    },
+    {
+     "key": "estimable",
+     "level": "ok",
+     "reason": "Le périmètre est clair : affichage de la liste des membres, envoi de notifications, et gestion des mentions pour les utilisateurs sans accès. Aucune ambiguïté majeure.",
+     "fix": null
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story couvre une seule capacité (mentionner un membre avec notification) et ses variantes (liste des membres, notifications, avertissement pour les utilisateurs sans accès).",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Tous les critères d'acceptation décrivent des résultats observables (affichage de la liste, réception de notifications, avertissement).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 2.32
+  },
+  {
+   "id": "BL-04",
+   "expect_ko": [],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ok",
+    "valuable": "ok",
+    "estimable": "ok",
+    "small": "ok",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story s'appuie sur des fonctionnalités existantes de Cadenza (vue calendrier v4.10, tâches avec échéances) et n'a pas de dépendance avec d'autres stories ou chantiers non livrés.",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit un besoin utilisateur (voir les tâches dans un calendrier mensuel) sans imposer de solution technique ou de maquette.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "ok",
+     "reason": "Le bénéfice ('repérer d'un coup d'œil les semaines surchargées') est concret et répond à un besoin implicite de gestion de projet, même si aucun besoin client n'est explicitement cité.",
+     "fix": null
+    },
+    {
+     "key": "estimable",
+     "level": "ok",
+     "reason": "Le périmètre est clair : affichage des tâches par échéance dans un calendrier mensuel, mise à jour par glisser-déposer, et gestion des jours surchargés. Rien n'est hors scope ou ambigu.",
+     "fix": null
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story couvre une seule capacité (vue calendrier des échéances) avec des variantes bien définies (affichage, glisser-déposer, gestion des jours surchargés).",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Tous les critères d'acceptation décrivent des résultats observables (affichage des tâches, mise à jour de l'échéance, lien pour les jours surchargés).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 2.6
+  },
+  {
+   "id": "BL-05",
+   "expect_ko": [],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ok",
+    "valuable": "ok",
+    "estimable": "ok",
+    "small": "fragile",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story s'appuie sur une fonctionnalité d'import déjà existante dans Cadenza (import Trello v4.11) et ne dépend d'aucune autre story ou chantier non livré.",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit un besoin utilisateur (importer des tableaux Trello) sans imposer de solution technique figée.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "ok",
+     "reason": "Le bénéfice ('mon équipe puisse passer à Cadenza sans ressaisie') est concret et répond à un besoin implicite de migration fluide, même si aucun besoin cité n'est fourni.",
+     "fix": null
+    },
+    {
+     "key": "estimable",
+     "level": "ok",
+     "reason": "Le périmètre est clair : import des tableaux, cartes, listes, membres et pièces jointes, avec des critères d'acceptation précis et un hors-périmètre explicite (aucun).",
+     "fix": null
+    },
+    {
+     "key": "small",
+     "level": "fragile",
+     "reason": "La story couvre plusieurs aspects (import des cartes, listes, membres, pièces jointes, gestion des membres sans compte, barre de progression) qui pourraient être découpés en sous-stories.",
+     "fix": "Découper la story en au moins deux : une pour l'import de base (cartes, listes, tâches) et une autre pour la gestion des membres et la barre de progression."
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Tous les critères d'acceptation décrivent des résultats observables (création de colonnes/tâches, génération d'un rapport, affichage d'une barre de progression).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 2.72
+  },
+  {
+   "id": "casse-testable",
+   "expect_ko": [
+    "testable"
+   ],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ok",
+    "valuable": "ok",
+    "estimable": "fragile",
+    "small": "ok",
+    "testable": "ko"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story ne dépend d'aucune autre story ou fonctionnalité non existante dans Cadenza (l'export CSV des tâches est déjà mentionné comme existant).",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit un besoin utilisateur (exporter en CSV) sans imposer de solution technique ou de maquette.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "ok",
+     "reason": "Le bénéfice ('retravailler dans un tableur') est concret et répond à un usage client, même sans besoins cités.",
+     "fix": null
+    },
+    {
+     "key": "estimable",
+     "level": "fragile",
+     "reason": "Le critère 'l'export fonctionne bien' est trop vague pour être estimé avec précision.",
+     "fix": "Remplacer 'fonctionne bien' par un résultat observable, par exemple : 'le fichier CSV est généré et téléchargé sans erreur'."
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story couvre une seule capacité (export CSV) avec des variantes (liste courte/longue) qui restent dans le même périmètre.",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ko",
+     "reason": "Les critères 'fonctionne bien' et 'c'est rapide et agréable' ne sont pas vérifiables par un test objectif.",
+     "fix": "Remplacer par des résultats observables : 'le fichier CSV contient toutes les tâches de la liste' et 'le temps d'export est inférieur à un seuil acceptable pour l'utilisateur'."
+    }
+   ],
+   "attempts": 2,
+   "seconds": 5.65
+  },
+  {
+   "id": "casse-small",
+   "error": "LLMOutputError: mistral: invalid structured output after one retry: chiffres absents de ce que tu as lu : 4, 100 ; écris sans chiffre (un seuil à fixer se demande à la PO, sans le chiffrer)"
+  },
+  {
+   "id": "casse-valuable",
+   "expect_ko": [
+    "valuable"
+   ],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ko",
+    "valuable": "ko",
+    "estimable": "ok",
+    "small": "ok",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story ne dépend d'aucune autre story ou chantier non livré, et ne recouvre aucune autre story de la demande.",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ko",
+     "reason": "La story dicte une solution technique (migrer vers une bibliothèque interne) sans décrire un besoin utilisateur ou une capacité observable.",
+     "fix": "Réécrire la story pour décrire un besoin utilisateur (ex: 'en tant qu'utilisateur, je veux exporter des données en CSV') et supprimer la référence à la bibliothèque interne."
+    },
+    {
+     "key": "valuable",
+     "level": "ko",
+     "reason": "Le bénéfice ('le code soit plus homogène') est technique et ne répond à aucun besoin client (aucun besoin cité).",
+     "fix": "Ajouter un bénéfice utilisateur concret (ex: 'afin de garantir la compatibilité future des exports') ou lier la story à un besoin client identifié."
+    },
+    {
+     "key": "estimable",
+     "level": "ok",
+     "reason": "Le périmètre est clair : migration du module d'export CSV vers une nouvelle bibliothèque, avec des critères d'acceptation précis.",
+     "fix": null
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story décrit une seule capacité (migration technique) et tient dans un sprint.",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Les critères d'acceptation décrivent des résultats observables (appel de l'ancienne bibliothèque supprimé, tests existants passent).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 2.53
+  },
+  {
+   "id": "casse-negotiable",
+   "expect_ko": [
+    "negotiable"
+   ],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ko",
+    "valuable": "ok",
+    "estimable": "fragile",
+    "small": "ok",
+    "testable": "fragile"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story ne dépend d'aucune autre story ou chantier non existant, et Cadenza propose déjà une vue Gantt avec export image PNG d'un écran.",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ko",
+     "reason": "La story impose une solution technique détaillée (bouton bleu de 32 pixels, fonction serverless en Go, Puppeteer, bucket S3) au lieu de décrire le besoin utilisateur.",
+     "fix": "Remplacer la description technique par une capacité utilisateur : « exporter la vue Gantt actuelle en image PNG » et supprimer les détails d'implémentation."
+    },
+    {
+     "key": "valuable",
+     "level": "ok",
+     "reason": "Le bénéfice (« insérer dans un point d'avancement client ») est concret et répond à un besoin implicite d'export visuel pour les clients externes.",
+     "fix": null
+    },
+    {
+     "key": "estimable",
+     "level": "fragile",
+     "reason": "Le périmètre est clair, mais la solution technique imposée (serverless, Go, S3) pourrait introduire des incertitudes d'estimation pour l'équipe.",
+     "fix": "Retirer les détails techniques pour se concentrer sur la capacité utilisateur, permettant à l'équipe de choisir la solution la plus adaptée."
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story décrit une seule capacité (export PNG de la vue Gantt) avec des variantes (zoom, couleurs) qui sont des cas d'usage de cette capacité.",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "fragile",
+     "reason": "Les critères d'acceptation incluent des détails techniques non observables par l'utilisateur (« la fonction serverless en Go est appelée »).",
+     "fix": "Remplacer les critères techniques par des résultats observables : « l'image PNG est générée et téléchargeable » et « l'image reflète le zoom et les couleurs de la vue Gantt »."
+    }
+   ],
+   "attempts": 1,
+   "seconds": 3.21
+  },
+  {
+   "id": "casse-estimable",
+   "expect_ko": [
+    "estimable"
+   ],
+   "levels": {
+    "independent": "ok",
+    "negotiable": "ko",
+    "valuable": "ko",
+    "estimable": "ko",
+    "small": "ko",
+    "testable": "ko"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ok",
+     "reason": "La story ne dépend d'aucune autre story ou chantier non livré, et ne recouvre aucune autre story de la demande.",
+     "fix": null
+    },
+    {
+     "key": "negotiable",
+     "level": "ko",
+     "reason": "La story dicte une solution vague ('améliorer la planification') sans décrire un besoin utilisateur concret ou une capacité observable.",
+     "fix": "Remplacer 'que la planification soit meilleure partout' par une capacité précise et observable, comme 'pouvoir visualiser les dépendances entre tâches de différents projets'."
+    },
+    {
+     "key": "valuable",
+     "level": "ko",
+     "reason": "Le bénéfice ('mes équipes s'organisent mieux') est trop vague et ne répond à aucun besoin cité (aucun besoin n'est listé).",
+     "fix": "Préciser le bénéfice avec un résultat concret, par exemple 'afin que les équipes identifient les blocages entre projets en un coup d'œil'."
+    },
+    {
+     "key": "estimable",
+     "level": "ko",
+     "reason": "Le périmètre est flou ('améliorer la planification partout') et les critères d'acceptation ne définissent pas de limites claires.",
+     "fix": "Définir un périmètre précis, par exemple 'ajouter un graphique de dépendances inter-projets dans la vue Gantt' et lister les cas exclus."
+    },
+    {
+     "key": "small",
+     "level": "ko",
+     "reason": "La story couvre plusieurs capacités potentielles ('planification améliorée partout', 'tout est plus clair') sans se limiter à une seule.",
+     "fix": "Découper en plusieurs stories, chacune ciblant une capacité spécifique, comme 'afficher les dépendances entre tâches de projets différents'."
+    },
+    {
+     "key": "testable",
+     "level": "ko",
+     "reason": "Les critères d'acceptation utilisent des termes subjectifs ('est améliorée', 'est plus clair') non vérifiables par un test.",
+     "fix": "Remplacer les résultats subjectifs par des résultats observables, par exemple 'then : les dépendances entre tâches de projets différents sont visibles sous forme de flèches dans la vue Gantt'."
+    }
+   ],
+   "attempts": 1,
+   "seconds": 3.39
+  },
+  {
+   "id": "casse-independent",
+   "expect_ko": [
+    "independent"
+   ],
+   "levels": {
+    "independent": "ko",
+    "negotiable": "ok",
+    "valuable": "ok",
+    "estimable": "ko",
+    "small": "ok",
+    "testable": "ok"
+   },
+   "criteria": [
+    {
+     "key": "independent",
+     "level": "ko",
+     "reason": "La story dépend explicitement de deux éléments non livrés : la refonte du moteur de notifications et la création des groupes d'utilisateurs, qui ne sont pas encore planifiés ou écrits.",
+     "fix": "Supprimer les dépendances en reportant la story après la livraison de la refonte du moteur de notifications et de la story 'Créer des groupes d'utilisateurs', ou reformuler pour qu'elle soit autonome."
+    },
+    {
+     "key": "negotiable",
+     "level": "ok",
+     "reason": "La story décrit un besoin utilisateur (mentionner un groupe) sans imposer de solution technique figée.",
+     "fix": null
+    },
+    {
+     "key": "valuable",
+     "level": "ok",
+     "reason": "Le bénéfice ('il soit prévenu sans que j'aie à lui écrire ailleurs') est concret et répond à un besoin implicite de notification groupée.",
+     "fix": null
+    },
+    {
+     "key": "estimable",
+     "level": "ko",
+     "reason": "Le périmètre est flou car il dépend de fonctionnalités non encore développées (moteur de notifications refondu, groupes d'utilisateurs), ce qui empêche une estimation fiable.",
+     "fix": "Clarifier le périmètre en précisant que la story suppose l'existence des groupes et du nouveau moteur, ou la découper en sous-parties indépendantes."
+    },
+    {
+     "key": "small",
+     "level": "ok",
+     "reason": "La story décrit une seule capacité (mentionner un groupe dans un commentaire avec notification) et ses variantes sont limitées aux critères d'acceptation.",
+     "fix": null
+    },
+    {
+     "key": "testable",
+     "level": "ok",
+     "reason": "Les critères d'acceptation décrivent des résultats observables (suggestions de groupes, notifications envoyées).",
+     "fix": null
+    }
+   ],
+   "attempts": 1,
+   "seconds": 2.7
+  }
+ ]
+}

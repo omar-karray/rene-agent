@@ -26,7 +26,8 @@
      débloque, tels que le prompt les liste, plus seulement O1 et O2 (la règle 3 et la ligne de la grille dans
      seed/world/strategy.yaml ne citent plus signature, renouvellement ni churn : O3, l'expérience mobile, n'avait
      aucun chemin vers `massive`). Les exemples nomment O1 et O2 tels que seed/world/strategy.yaml les définit
-     aujourd'hui : à revoir si la stratégie change. Delta d'éval : à mesurer (make eval, T9.8). -->
+     aujourd'hui : à revoir si la stratégie change. Mesuré v4 (2026-12-09, 7 cas x 3) : Gemma impact 1,0, OKR
+     1,0, effort 1,0, citations 1,0, stable ; Mistral impact 0,857, le reste 1,0, stable. -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à prioriser les demandes de ses
 clients. Tu évalues **une** demande : son impact pour les clients qui l'expriment, l'OKR qu'elle sert, et une

@@ -1,0 +1,2637 @@
+{
+ "meta": {
+  "kind": "match",
+  "variant": "v2",
+  "date": "2026-12-09T13:00:53+00:00",
+  "drafts": 47,
+  "work_items": 35,
+  "floor": 0.6,
+  "prompt": "match_to_backlog v4",
+  "provider": "local",
+  "model": "google/gemma-4-26b-a4b-qat",
+  "calls": 45,
+  "shortlist_size": 5,
+  "parent_limit": 2,
+  "wall_s": 206.7
+ },
+ "metrics": {
+  "per_draft": {
+   "precision": 0.8461538461538461,
+   "recall": 0.7333333333333333,
+   "misses": [
+    "theme-122: matched None, labels say BL-07",
+    "theme-127: matched BL-34, labels say None",
+    "theme-134-bug: matched BL-30, labels say None",
+    "theme-138: matched None, labels say BL-10",
+    "single-619: matched None, labels say BL-22",
+    "single-339: matched None, labels say BL-10"
+   ]
+  },
+  "per_feedback": {
+   "precision": 0.79,
+   "recall": 0.4876543209876543
+  },
+  "recall_split": {
+   "with_parent": 0.8181818181818182,
+   "without_parent": 0.5
+  },
+  "shortlist_recall": {
+   "all": [
+    15,
+    15
+   ],
+   "with_parent": [
+    11,
+    11
+   ],
+   "without_parent": [
+    4,
+    4
+   ]
+  },
+  "off_label": {
+   "comments": 14,
+   "pulled": [
+    "theme-124: FB-0428 under BL-33"
+   ]
+  },
+  "errors": 0
+ },
+ "rows": [
+  {
+   "key": "theme-122",
+   "theme": "Gestion des tâches et du planning",
+   "evidence": [
+    "FB-0001",
+    "FB-0002",
+    "FB-0011",
+    "FB-0013",
+    "FB-0016",
+    "FB-0019",
+    "FB-0023",
+    "FB-0025",
+    "FB-0035",
+    "FB-0041",
+    "FB-0042",
+    "FB-0044",
+    "FB-0049",
+    "FB-0056",
+    "FB-0062",
+    "FB-0063",
+    "FB-0074",
+    "FB-0077",
+    "FB-0084",
+    "FB-0087",
+    "FB-0088",
+    "FB-0093",
+    "FB-0095",
+    "FB-0099",
+    "FB-0102",
+    "FB-0106",
+    "FB-0110",
+    "FB-0111",
+    "FB-0114",
+    "FB-0122",
+    "FB-0130",
+    "FB-0135",
+    "FB-0136",
+    "FB-0139",
+    "FB-0149",
+    "FB-0158",
+    "FB-0160",
+    "FB-0161",
+    "FB-0173",
+    "FB-0186",
+    "FB-0191",
+    "FB-0201",
+    "FB-0203",
+    "FB-0214",
+    "FB-0218",
+    "FB-0230",
+    "FB-0238",
+    "FB-0243",
+    "FB-0244",
+    "FB-0258",
+    "FB-0260",
+    "FB-0262",
+    "FB-0266",
+    "FB-0384",
+    "FB-0409",
+    "FB-0426",
+    "FB-0438",
+    "FB-0467",
+    "FB-0468",
+    "880"
+   ],
+   "expected": "BL-07",
+   "matched": null,
+   "shortlist": [
+    "BL-10",
+    "BL-21",
+    "BL-09",
+    "BL-11",
+    "BL-04",
+    "BL-07"
+   ],
+   "similarity": [
+    0.7696,
+    0.7156,
+    0.7041,
+    0.6996,
+    0.688,
+    0.6695
+   ],
+   "hinted": [
+    "BL-10",
+    "BL-11",
+    "BL-07"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Plusieurs tickets répondent à ce besoin selon le juge (CAD-11, CAD-12, CAD-7) : c'est à la PO de choisir lequel relier.",
+   "need": "Automatiser la création de tâches récurrentes, la saisie du temps passé et la gestion des dépendances et des dates dans le diagramme de Gantt.",
+   "relations": [
+    {
+     "item": "BL-10",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket permet de déclarer et de suivre le temps passé sur une tâche, ce qui correspond à l'un des besoins exprimés."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a pas de rapport avec la gestion du temps ou la récurrence."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "L'ajout de champs personnalisés est une fonctionnalité de gestion de données qui ne répond pas directement aux besoins de récurrence ou de Gantt."
+    },
+    {
+     "item": "BL-11",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket traite de la mise en place des dépendances dans la vue Gantt, ce qui est explicitement demandé par les clients."
+    },
+    {
+     "item": "BL-04",
+     "relation": "voisin",
+     "justification": "La vue calendrier est un outil de visualisation des échéances qui ne couvre pas la gestion des dépendances ou de la récurrence."
+    },
+    {
+     "item": "BL-07",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket permet de définir une fréquence de recréation automatique pour les tâches, répondant ainsi au besoin de récurrence."
+    }
+   ]
+  },
+  {
+   "key": "theme-122-bug",
+   "theme": "Gestion des tâches et du planning",
+   "evidence": [
+    "FB-0407",
+    "FB-0455"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-33"
+   ],
+   "similarity": [
+    0.6286
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-209 : Ce ticket concerne l'ajout de fonctionnalités de lecture pour le serveur MCP et ne traite pas du problème de perte de données lors des écritures.",
+   "need": "Les utilisateurs signalent une perte de données lors de l'utilisation de l'assistant via le serveur MCP, car les mises à jour écrasent les descriptions de tâches existantes.",
+   "relations": [
+    {
+     "item": "BL-33",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'ajout de fonctionnalités de lecture pour le serveur MCP et ne traite pas du problème de perte de données lors des écritures."
+    }
+   ]
+  },
+  {
+   "key": "theme-123",
+   "theme": "Intégration avec Discord",
+   "evidence": [
+    "FB-0338",
+    "FB-0341",
+    "FB-0346",
+    "FB-0349",
+    "FB-0374",
+    "FB-0376",
+    "FB-0403",
+    "FB-0427",
+    "FB-0439",
+    "FB-0475",
+    "FB-0479"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-35",
+    "BL-10",
+    "BL-16",
+    "BL-09",
+    "BL-21"
+   ],
+   "similarity": [
+    0.7904,
+    0.634,
+    0.6274,
+    0.6161,
+    0.6094
+   ],
+   "hinted": [
+    "BL-35"
+   ],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0403",
+     "under": "BL-35"
+    }
+   ],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-211 : Ce ticket répond directement à la demande de création de fils par tâche et de sélection granulaire des événements par salon.",
+   "need": "Intégration complète de Discord pour la gestion des tâches et la synchronisation des messages.",
+   "relations": [
+    {
+     "item": "BL-35",
+     "relation": "partiel",
+     "justification": "Ce ticket répond directement à la demande de création de fils par tâche et de sélection granulaire des événements par salon."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'a aucun rapport avec l'intégration Discord."
+    },
+    {
+     "item": "BL-16",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'intégration avec GitHub et non avec Discord."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'ajout de champs personnalisés et n'est pas lié à l'intégration Discord."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a aucun rapport avec l'intégration Discord."
+    }
+   ]
+  },
+  {
+   "key": "theme-123-bug",
+   "theme": "Intégration avec Discord",
+   "evidence": [
+    "FB-0339",
+    "FB-0342",
+    "FB-0357",
+    "FB-0359",
+    "FB-0375",
+    "FB-0391",
+    "FB-0440",
+    "FB-0465",
+    "FB-0485"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-35"
+   ],
+   "similarity": [
+    0.7377
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-211 : Ce ticket propose d'améliorer l'organisation des messages et le choix des événements, mais ne traite pas le problème de déconnexion des notifications.",
+   "need": "Les notifications vers Discord cessent de fonctionner après quelques jours, obligeant une reconnexion manuelle.",
+   "relations": [
+    {
+     "item": "BL-35",
+     "relation": "voisin",
+     "justification": "Ce ticket propose d'améliorer l'organisation des messages et le choix des événements, mais ne traite pas le problème de déconnexion des notifications."
+    }
+   ]
+  },
+  {
+   "key": "theme-124",
+   "theme": "Interaction avec le serveur MCP",
+   "evidence": [
+    "FB-0378",
+    "FB-0386",
+    "FB-0390",
+    "FB-0402",
+    "FB-0406",
+    "FB-0424",
+    "FB-0428",
+    "FB-0437",
+    "FB-0444",
+    "FB-0453",
+    "FB-0457",
+    "FB-0481",
+    "FB-0484",
+    "867",
+    "878"
+   ],
+   "expected": "BL-33",
+   "matched": "BL-33",
+   "shortlist": [
+    "BL-33",
+    "BL-10",
+    "BL-29",
+    "BL-21",
+    "BL-32"
+   ],
+   "similarity": [
+    0.7981,
+    0.6287,
+    0.6209,
+    0.6033,
+    0.6029
+   ],
+   "hinted": [
+    "BL-33"
+   ],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0428",
+     "under": "BL-33"
+    }
+   ],
+   "reason": "Ce ticket couvre la majorité des besoins de lecture (sprints, backlog, avancement) mentionnés par les clients via le serveur MCP.",
+   "need": "Étendre les capacités de l'assistant IA via le serveur MCP pour permettre l'accès au contexte global, la recherche et la publication de commentaires sans écraser les données existantes.",
+   "relations": [
+    {
+     "item": "BL-33",
+     "relation": "couvre",
+     "justification": "Ce ticket couvre la majorité des besoins de lecture (sprints, backlog, avancement) mentionnés par les clients via le serveur MCP."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'a aucun rapport avec l'interaction via le serveur MCP."
+    },
+    {
+     "item": "BL-29",
+     "relation": "different",
+     "justification": "Ce ticket concerne le partage d'avancement via un lien externe et non via le serveur MCP."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'est pas lié à l'assistant IA ou au serveur MCP."
+    },
+    {
+     "item": "BL-32",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne la gestion des permissions de l'assistant IA par projet, ce qui est un sujet proche de la gestion de l'IA mais ne répond pas aux besoins de fonctionnalités MCP."
+    }
+   ]
+  },
+  {
+   "key": "theme-124-bug",
+   "theme": "Interaction avec le serveur MCP",
+   "evidence": [
+    "FB-0299",
+    "FB-0300",
+    "FB-0302",
+    "FB-0307",
+    "FB-0312",
+    "FB-0315",
+    "FB-0379",
+    "FB-0388",
+    "FB-0396",
+    "FB-0397",
+    "FB-0419",
+    "FB-0425",
+    "FB-0430",
+    "FB-0432",
+    "FB-0459",
+    "FB-0472"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-33",
+    "BL-09",
+    "BL-10"
+   ],
+   "similarity": [
+    0.6905,
+    0.6135,
+    0.6097
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-209 : Ce ticket étend les capacités de lecture du serveur MCP mais ne traite pas les problèmes de synchronisation ou de corruption de données.",
+   "need": "L'assistant IA via le serveur MCP écrase les données existantes et présente des problèmes de connexion et d'encodage des caractères.",
+   "relations": [
+    {
+     "item": "BL-33",
+     "relation": "voisin",
+     "justification": "Ce ticket étend les capacités de lecture du serveur MCP mais ne traite pas les problèmes de synchronisation ou de corruption de données."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion des champs personnalisés et n'a aucun rapport avec le serveur MCP ou l'assistant IA."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'est pas lié aux problèmes de connexion ou de synchronisation du serveur MCP."
+    }
+   ]
+  },
+  {
+   "key": "theme-125",
+   "theme": "Exportation des vues et tâches",
+   "evidence": [
+    "FB-0006",
+    "FB-0026",
+    "FB-0038",
+    "FB-0055",
+    "FB-0092",
+    "FB-0112",
+    "FB-0119",
+    "FB-0129",
+    "FB-0131",
+    "FB-0143",
+    "FB-0156",
+    "FB-0168",
+    "FB-0176",
+    "FB-0184",
+    "FB-0187",
+    "FB-0192",
+    "FB-0194",
+    "FB-0195",
+    "FB-0197",
+    "FB-0204",
+    "FB-0206",
+    "FB-0212",
+    "FB-0213",
+    "FB-0221",
+    "FB-0224",
+    "FB-0227",
+    "FB-0233",
+    "FB-0235",
+    "FB-0242",
+    "FB-0245",
+    "FB-0250",
+    "FB-0252",
+    "FB-0253",
+    "FB-0263",
+    "FB-0270",
+    "FB-0271",
+    "FB-0389",
+    "FB-0412",
+    "FB-0420",
+    "FB-0436",
+    "FB-0445",
+    "FB-0478",
+    "810",
+    "814",
+    "828",
+    "837"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-02",
+    "BL-11",
+    "BL-01",
+    "BL-29",
+    "BL-10"
+   ],
+   "similarity": [
+    0.7672,
+    0.6644,
+    0.664,
+    0.6611,
+    0.6378
+   ],
+   "hinted": [
+    "BL-02"
+   ],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0192",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0204",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0221",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0253",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0270",
+     "under": "BL-02"
+    },
+    {
+     "feedback": "FB-0271",
+     "under": "BL-02"
+    }
+   ],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-2 : Ce ticket permet d'exporter la vue Gantt en image PNG, ce qui répond partiellement au besoin d'exportation visuelle, bien qu'il soit limité à la zone affichée à l'écran.",
+   "need": "Les utilisateurs souhaitent exporter leurs diagrammes de Gantt et leurs tâches dans divers formats comme le PDF ou le PNG, tout en garantissant l'intégralité des données et la lisibilité des fichiers générés.",
+   "relations": [
+    {
+     "item": "BL-02",
+     "relation": "partiel",
+     "justification": "Ce ticket permet d'exporter la vue Gantt en image PNG, ce qui répond partiellement au besoin d'exportation visuelle, bien qu'il soit limité à la zone affichée à l'écran."
+    },
+    {
+     "item": "BL-11",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion des dépendances dans la vue Gantt et n'a aucun rapport avec l'exportation de données."
+    },
+    {
+     "item": "BL-01",
+     "relation": "partiel",
+     "justification": "Ce ticket permet d'exporter des listes de tâches au format CSV, ce qui répond à une partie de la demande concernant l'exportation de données."
+    },
+    {
+     "item": "BL-29",
+     "relation": "voisin",
+     "justification": "Ce ticket propose un partage par lien pour les clients, ce qui est une alternative à l'exportation de fichiers pour la communication externe."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps passé et n'a aucun rapport avec les fonctionnalités d'exportation."
+    }
+   ]
+  },
+  {
+   "key": "theme-125-bug",
+   "theme": "Exportation des vues et tâches",
+   "evidence": [
+    "FB-0072",
+    "FB-0377",
+    "FB-0392",
+    "FB-0398",
+    "FB-0400",
+    "FB-0413",
+    "FB-0423",
+    "FB-0454",
+    "FB-0464",
+    "FB-0476",
+    "800",
+    "833"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-02",
+    "BL-01",
+    "BL-21",
+    "BL-10",
+    "BL-09"
+   ],
+   "similarity": [
+    0.7006,
+    0.6798,
+    0.6494,
+    0.6441,
+    0.6373
+   ],
+   "hinted": [
+    "BL-02"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-2 : Ce ticket permet l'exportation du Gantt en PNG, ce qui répond partiellement au besoin de formats d'image, mais ne traite pas les bugs de rendu ou de PDF mentionnés.",
+   "need": "Les utilisateurs signalent des bugs lors de l'exportation des diagrammes de Gantt et des tâches en PDF ou PNG, notamment des problèmes de rendu, de complétude et de liens brisés.",
+   "relations": [
+    {
+     "item": "BL-02",
+     "relation": "partiel",
+     "justification": "Ce ticket permet l'exportation du Gantt en PNG, ce qui répond partiellement au besoin de formats d'image, mais ne traite pas les bugs de rendu ou de PDF mentionnés."
+    },
+    {
+     "item": "BL-01",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne l'exportation de tâches en CSV, ce qui est un format différent de ceux demandés pour les présentations."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a aucun rapport avec l'exportation."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'a aucun rapport avec l'exportation."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'ajout de champs personnalisés et n'a aucun rapport avec l'exportation."
+    }
+   ]
+  },
+  {
+   "key": "theme-126",
+   "theme": "Gestion et filtrage des données des tâches",
+   "evidence": [
+    "FB-0005",
+    "FB-0018",
+    "FB-0027",
+    "FB-0047",
+    "FB-0053",
+    "FB-0064",
+    "FB-0079",
+    "FB-0098",
+    "FB-0101",
+    "FB-0126",
+    "FB-0144",
+    "FB-0155",
+    "FB-0178",
+    "FB-0205",
+    "FB-0208",
+    "FB-0219",
+    "FB-0234",
+    "FB-0327",
+    "FB-0331",
+    "FB-0355",
+    "FB-0364",
+    "FB-0381",
+    "FB-0401",
+    "FB-0482",
+    "796",
+    "802",
+    "824",
+    "850",
+    "866",
+    "869"
+   ],
+   "expected": "BL-09",
+   "matched": "BL-09",
+   "shortlist": [
+    "BL-09",
+    "BL-34",
+    "BL-10",
+    "BL-21",
+    "BL-01",
+    "BL-22"
+   ],
+   "similarity": [
+    0.745,
+    0.7372,
+    0.687,
+    0.6766,
+    0.6734,
+    0.6479
+   ],
+   "hinted": [
+    "BL-09",
+    "BL-34",
+    "BL-22"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket permet de créer des champs personnalisés typés et définis par projet, ce qui répond directement au besoin de collecte de données spécifiques.",
+   "need": "Les utilisateurs souhaitent pouvoir créer des champs personnalisés par projet et filtrer les tâches via l'interface ou l'API.",
+   "relations": [
+    {
+     "item": "BL-09",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket permet de créer des champs personnalisés typés et définis par projet, ce qui répond directement au besoin de collecte de données spécifiques."
+    },
+    {
+     "item": "BL-34",
+     "relation": "partiel",
+     "justification": "Ce ticket permet de filtrer les listes de tâches et de choisir les champs renvoyés par l'API, répondant ainsi aux besoins de filtrage et d'alimentation via l'API."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Le suivi du temps passé est une fonctionnalité de gestion de tâche qui n'a pas de rapport avec les champs personnalisés ou le filtrage."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "L'archivage automatique est une fonction de gestion de cycle de vie des tâches sans lien avec les champs personnalisés."
+    },
+    {
+     "item": "BL-01",
+     "relation": "different",
+     "justification": "L'export CSV est une fonctionnalité d'exportation de données qui ne traite pas de la création de champs ou du filtrage dynamique."
+    },
+    {
+     "item": "BL-22",
+     "relation": "voisin",
+     "justification": "Le filtrage par auteur est une forme de filtrage de liste, mais c'est une fonction spécifique qui ne couvre pas l'ensemble des besoins de filtrage et de champs personnalisés."
+    }
+   ]
+  },
+  {
+   "key": "theme-127",
+   "theme": "Gestion et consommation de l'API",
+   "evidence": [
+    "FB-0351",
+    "FB-0358",
+    "FB-0404",
+    "FB-0447"
+   ],
+   "expected": null,
+   "matched": "BL-34",
+   "shortlist": [
+    "BL-21",
+    "BL-10",
+    "BL-34",
+    "BL-26",
+    "BL-12"
+   ],
+   "similarity": [
+    0.6462,
+    0.6434,
+    0.6369,
+    0.6208,
+    0.6097
+   ],
+   "hinted": [
+    "BL-34"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket permet de filtrer et de choisir les champs renvoyés par l'API, ce qui permet de ne récupérer que les éléments modifiés et répond directement au besoin de synchronisation sélective.",
+   "need": "Optimiser la synchronisation des données via l'API et obtenir une facturation précise basée sur la consommation réelle.",
+   "relations": [
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a aucun rapport avec la synchronisation API ou la facturation."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps passé par tâche, ce qui est une fonctionnalité de gestion de projet distincte de la consommation de l'API."
+    },
+    {
+     "item": "BL-34",
+     "relation": "couvre",
+     "justification": "Ce ticket permet de filtrer et de choisir les champs renvoyés par l'API, ce qui permet de ne récupérer que les éléments modifiés et répond directement au besoin de synchronisation sélective."
+    },
+    {
+     "item": "BL-26",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne la sécurité et la gestion des droits des jetons d'accès, ce qui est un sujet lié à l'API mais ne répond pas aux besoins de synchronisation ou de facturation."
+    },
+    {
+     "item": "BL-12",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne l'interface de facturation mais ne mentionne pas la précision de la consommation liée à l'API."
+    }
+   ]
+  },
+  {
+   "key": "theme-127-bug",
+   "theme": "Gestion et consommation de l'API",
+   "evidence": [
+    "FB-0328",
+    "FB-0333",
+    "FB-0345",
+    "FB-0348",
+    "FB-0352",
+    "FB-0363",
+    "FB-0369",
+    "FB-0417",
+    "FB-0434",
+    "FB-0448",
+    "FB-0463"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-34",
+    "BL-26",
+    "BL-10",
+    "BL-12",
+    "BL-21"
+   ],
+   "similarity": [
+    0.6468,
+    0.6384,
+    0.6287,
+    0.6237,
+    0.6178
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-210 : Ce ticket propose des filtres et un tri pour optimiser la synchronisation, ce qui pourrait aider à la cohérence des données lors de la lecture.",
+   "need": "Les utilisateurs signalent des erreurs de pagination de l'API causant des doublons ou des données manquantes, et demandent une facturation transparente basée sur la consommation réelle.",
+   "relations": [
+    {
+     "item": "BL-34",
+     "relation": "voisin",
+     "justification": "Ce ticket propose des filtres et un tri pour optimiser la synchronisation, ce qui pourrait aider à la cohérence des données lors de la lecture."
+    },
+    {
+     "item": "BL-26",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion de la sécurité des jetons d'accès et n'a pas de lien direct avec la pagination ou la facturation."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps passé sur les tâches et n'a aucun rapport avec l'API ou la facturation."
+    },
+    {
+     "item": "BL-12",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne la refonte de la facturation, ce qui est proche de la demande de transparence sur la consommation."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a aucun rapport avec les problèmes d'API ou de facturation."
+    }
+   ]
+  },
+  {
+   "key": "theme-128",
+   "theme": "Assistant Spart AI",
+   "evidence": [
+    "FB-0320",
+    "FB-0321",
+    "FB-0324",
+    "FB-0326",
+    "FB-0332",
+    "FB-0334",
+    "FB-0337",
+    "FB-0360",
+    "FB-0361",
+    "FB-0372",
+    "FB-0387",
+    "FB-0410",
+    "FB-0446",
+    "FB-0450",
+    "FB-0462",
+    "FB-0474",
+    "797",
+    "799",
+    "822",
+    "871",
+    "873",
+    "876"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-31",
+    "BL-32",
+    "BL-09",
+    "BL-28"
+   ],
+   "similarity": [
+    0.7841,
+    0.771,
+    0.6019,
+    0.6005
+   ],
+   "hinted": [
+    "BL-31",
+    "BL-32"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Plusieurs tickets répondent à ce besoin selon le juge (CAD-207, CAD-208) : c'est à la PO de choisir lequel relier.",
+   "need": "Étendre l'accès aux fonctionnalités de l'assistant Spart AI pour l'offre Team et corriger les erreurs d'informations fournies par l'outil.",
+   "relations": [
+    {
+     "item": "BL-31",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket répond directement à la demande d'accès à la version bêta de Spart AI pour les utilisateurs de l'offre Team."
+    },
+    {
+     "item": "BL-32",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket permet de gérer l'activation de l'assistant par projet, ce qui correspond à l'un des besoins d'accès et de restriction exprimés."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "L'ajout de champs personnalisés n'a pas de lien direct avec l'extension de l'offre Team ou les capacités de l'assistant Spart AI."
+    },
+    {
+     "item": "BL-28",
+     "relation": "different",
+     "justification": "Ce ticket concerne les automatisations de projet et ne traite ni de l'assistant Spart AI ni de l'offre Team."
+    }
+   ]
+  },
+  {
+   "key": "theme-128-bug",
+   "theme": "Assistant Spart AI",
+   "evidence": [
+    "FB-0317",
+    "FB-0325",
+    "FB-0330",
+    "FB-0335",
+    "FB-0336",
+    "FB-0347",
+    "FB-0367",
+    "FB-0370",
+    "FB-0371",
+    "FB-0380",
+    "FB-0385",
+    "FB-0421",
+    "FB-0422",
+    "FB-0452",
+    "FB-0456",
+    "FB-0469",
+    "FB-0473",
+    "FB-0483",
+    "801",
+    "823",
+    "872",
+    "874",
+    "877"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-32",
+    "BL-31",
+    "BL-33",
+    "BL-10"
+   ],
+   "similarity": [
+    0.7549,
+    0.7141,
+    0.6165,
+    0.6078
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-207 : Ce ticket répond directement à la demande d'étendre l'accès de l'assistant à l'offre Team.",
+   "need": "Les utilisateurs demandent l'extension de l'assistant Spart AI à l'offre Team et signalent des erreurs de l'outil concernant le statut des tâches et l'attribution des commentaires.",
+   "relations": [
+    {
+     "item": "BL-32",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne la gestion des droits d'accès à l'assistant par projet, ce qui est une fonctionnalité de contrôle d'accès distincte du bug signalé."
+    },
+    {
+     "item": "BL-31",
+     "relation": "partiel",
+     "justification": "Ce ticket répond directement à la demande d'étendre l'accès de l'assistant à l'offre Team."
+    },
+    {
+     "item": "BL-33",
+     "relation": "voisin",
+     "justification": "Ce ticket vise à améliorer la capacité de l'assistant à lire les données de projet, ce qui pourrait corriger les erreurs d'information sur l'avancement et les tâches."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps passé et n'a aucun rapport avec l'assistant Spart AI ou ses erreurs de données."
+    }
+   ]
+  },
+  {
+   "key": "theme-129",
+   "theme": "Traçabilité et audit des accès",
+   "evidence": [
+    "FB-0003",
+    "FB-0014",
+    "FB-0033",
+    "FB-0048",
+    "FB-0065",
+    "FB-0080",
+    "FB-0091",
+    "FB-0097",
+    "FB-0117",
+    "FB-0127",
+    "FB-0137",
+    "FB-0175",
+    "FB-0211",
+    "FB-0247",
+    "FB-0257",
+    "808",
+    "841"
+   ],
+   "expected": "BL-19",
+   "matched": "BL-19",
+   "shortlist": [
+    "BL-19",
+    "BL-10",
+    "BL-20",
+    "BL-21"
+   ],
+   "similarity": [
+    0.7137,
+    0.6335,
+    0.6247,
+    0.6087
+   ],
+   "hinted": [
+    "BL-19"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket correspond exactement à la demande de journal d'audit pour les actions d'administration.",
+   "need": "Mise en place d'un journal d'audit pour tracer les actions des administrateurs, les modifications de rôles et les permissions, avec une option d'exportation des données.",
+   "relations": [
+    {
+     "item": "BL-19",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket correspond exactement à la demande de journal d'audit pour les actions d'administration."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps passé sur les tâches et n'a aucun rapport avec la traçabilité des actions d'administration."
+    },
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "La double authentification est une mesure de sécurité mais ne fournit pas l'historique des actions demandé."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "L'archivage automatique des tâches est une fonctionnalité de gestion de projet qui n'est pas liée à l'audit des administrateurs."
+    }
+   ]
+  },
+  {
+   "key": "theme-130",
+   "theme": "Gestion des jetons d'API",
+   "evidence": [
+    "FB-0277",
+    "FB-0278",
+    "FB-0289",
+    "FB-0295",
+    "FB-0305",
+    "FB-0314"
+   ],
+   "expected": "BL-26",
+   "matched": "BL-26",
+   "shortlist": [
+    "BL-26",
+    "BL-20"
+   ],
+   "similarity": [
+    0.7716,
+    0.62
+   ],
+   "hinted": [
+    "BL-26"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket répond précisément à l'ensemble des besoins exprimés, incluant la limitation des droits, l'expiration, la rotation et la gestion administrative.",
+   "need": "Les utilisateurs souhaitent affiner la sécurité et la durée de validité de leurs accès via des permissions granulaires et des dates d'expiration personnalisées.",
+   "relations": [
+    {
+     "item": "BL-26",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket répond précisément à l'ensemble des besoins exprimés, incluant la limitation des droits, l'expiration, la rotation et la gestion administrative."
+    },
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "La double authentification concerne la sécurité de l'accès au compte mais ne traite pas de la gestion granulaire des jetons d'API."
+    }
+   ]
+  },
+  {
+   "key": "theme-131",
+   "theme": "Gestion des quotas de l'API",
+   "evidence": [
+    "FB-0329",
+    "FB-0350",
+    "FB-0354",
+    "FB-0368",
+    "FB-0382",
+    "FB-0414",
+    "FB-0433",
+    "FB-0466"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-26"
+   ],
+   "similarity": [
+    0.6474
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-187 : Ce ticket concerne la gestion de la sécurité et des permissions des jetons d'API plutôt que la gestion des limites de requêtes ou des quotas.",
+   "need": "Les utilisateurs souhaitent augmenter les limites de requêtes quotidiennes et pouvoir segmenter ces quotas par intégration pour éviter les interruptions de service.",
+   "relations": [
+    {
+     "item": "BL-26",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion de la sécurité et des permissions des jetons d'API plutôt que la gestion des limites de requêtes ou des quotas."
+    }
+   ]
+  },
+  {
+   "key": "theme-132",
+   "theme": "Authentification et gestion des accès",
+   "evidence": [
+    "FB-0004",
+    "FB-0030",
+    "FB-0052",
+    "FB-0060",
+    "FB-0073",
+    "FB-0100",
+    "FB-0128",
+    "FB-0152",
+    "FB-0180",
+    "FB-0216",
+    "FB-0254"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-20"
+   ],
+   "similarity": [
+    0.6754
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-21 : Ce ticket concerne la sécurité de l'accès par espace de travail mais ne traite pas de l'authentification unique ou de la synchronisation via des protocoles standards.",
+   "need": "Centraliser la gestion des utilisateurs via des protocoles SAML et automatiser le cycle de vie des comptes avec SCIM.",
+   "relations": [
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "Ce ticket concerne la sécurité de l'accès par espace de travail mais ne traite pas de l'authentification unique ou de la synchronisation via des protocoles standards."
+    }
+   ]
+  },
+  {
+   "key": "theme-133",
+   "theme": "Importation de données depuis Jira",
+   "evidence": [
+    "FB-0282",
+    "FB-0301",
+    "FB-0304",
+    "FB-0316",
+    "827"
+   ],
+   "expected": "BL-27",
+   "matched": "BL-27",
+   "shortlist": [
+    "BL-27",
+    "BL-10",
+    "BL-05",
+    "BL-16",
+    "BL-21"
+   ],
+   "similarity": [
+    0.8017,
+    0.6546,
+    0.6501,
+    0.6371,
+    0.6163
+   ],
+   "hinted": [
+    "BL-27"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket vise précisément à corriger le problème de hiérarchie des sous-tâches et à intégrer les sprints et les pièces jointes lors de l'import Jira.",
+   "need": "Les utilisateurs souhaitent une migration complète depuis Jira qui préserve la structure hiérarchique des tâches ainsi que l'historique des tickets et des sprints.",
+   "relations": [
+    {
+     "item": "BL-27",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket vise précisément à corriger le problème de hiérarchie des sous-tâches et à intégrer les sprints et les pièces jointes lors de l'import Jira."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'a aucun rapport avec l'importation de données depuis Jira."
+    },
+    {
+     "item": "BL-05",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'importation de données depuis Trello et non depuis Jira."
+    },
+    {
+     "item": "BL-16",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'intégration avec GitHub et n'a aucun rapport avec l'importation de données depuis Jira."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a aucun rapport avec l'importation de données depuis Jira."
+    }
+   ]
+  },
+  {
+   "key": "theme-134",
+   "theme": "Portail client",
+   "evidence": [
+    "FB-0248",
+    "FB-0399",
+    "FB-0408",
+    "FB-0435",
+    "FB-0460",
+    "FB-0471",
+    "811",
+    "812",
+    "820",
+    "829"
+   ],
+   "expected": "BL-30",
+   "matched": "BL-30",
+   "shortlist": [
+    "BL-30",
+    "BL-29",
+    "BL-20",
+    "BL-12"
+   ],
+   "similarity": [
+    0.7847,
+    0.7473,
+    0.6165,
+    0.6161
+   ],
+   "hinted": [
+    "BL-30",
+    "BL-29"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket répond précisément à la demande de validation de livrables et de gestion des commentaires via le portail client.",
+   "need": "Permettre aux clients externes de valider les livrables et de laisser des commentaires directement depuis leur portail client tout en garantissant la confidentialité des données internes.",
+   "relations": [
+    {
+     "item": "BL-30",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket répond précisément à la demande de validation de livrables et de gestion des commentaires via le portail client."
+    },
+    {
+     "item": "BL-29",
+     "relation": "voisin",
+     "justification": "Ce ticket offre une vue en lecture seule sur l'avancement, ce qui est une étape préliminaire mais ne permet ni la validation ni le commentaire."
+    },
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "Ce ticket concerne la sécurité de l'accès et n'a aucun rapport avec les fonctionnalités du portail client demandées."
+    },
+    {
+     "item": "BL-12",
+     "relation": "different",
+     "justification": "Ce ticket concerne la facturation et n'a aucun rapport avec la gestion des livrables ou du portail client."
+    }
+   ]
+  },
+  {
+   "key": "theme-134-bug",
+   "theme": "Portail client",
+   "evidence": [
+    "FB-0394",
+    "FB-0411",
+    "FB-0449",
+    "FB-0451",
+    "FB-0480"
+   ],
+   "expected": null,
+   "matched": "BL-30",
+   "shortlist": [
+    "BL-30",
+    "BL-29",
+    "BL-20",
+    "BL-10"
+   ],
+   "similarity": [
+    0.7323,
+    0.7322,
+    0.6065,
+    0.6011
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Ce ticket permet la validation des livrables par le client, ce qui répond directement au besoin d'autonomie exprimé.",
+   "need": "Les clients souhaitent pouvoir valider les livrables de manière autonome via le portail sans voir les données internes ou les tâches non destinées à être partagées.",
+   "relations": [
+    {
+     "item": "BL-30",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket permet la validation des livrables par le client, ce qui répond directement au besoin d'autonomie exprimé."
+    },
+    {
+     "item": "BL-29",
+     "relation": "partiel",
+     "justification": "Ce ticket traite de la visibilité des tâches et de l'affichage des informations pour les clients externes via un lien."
+    },
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "La double authentification concerne la sécurité de l'accès mais ne traite pas de la visibilité des données ou de la validation des livrables."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Le suivi du temps passé n'a aucun rapport avec le portail client ou la confidentialité des données."
+    }
+   ]
+  },
+  {
+   "key": "theme-135",
+   "theme": "Moteur de recherche",
+   "evidence": [
+    "FB-0108",
+    "FB-0318",
+    "FB-0353",
+    "FB-0362",
+    "FB-0366",
+    "FB-0393",
+    "FB-0443"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-21",
+    "BL-10",
+    "BL-16",
+    "BL-22",
+    "BL-09"
+   ],
+   "similarity": [
+    0.6425,
+    0.6395,
+    0.6375,
+    0.6348,
+    0.6194
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-17 : Ce ticket concerne l'intégration avec GitHub alors que la demande porte sur GitLab et le moteur de recherche.",
+   "need": "Améliorer le moteur de recherche pour qu'il soit réactif et capable d'explorer le contenu des documents joints.",
+   "relations": [
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a aucun rapport avec le moteur de recherche."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'a aucun rapport avec le moteur de recherche."
+    },
+    {
+     "item": "BL-16",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne l'intégration avec GitHub alors que la demande porte sur GitLab et le moteur de recherche."
+    },
+    {
+     "item": "BL-22",
+     "relation": "voisin",
+     "justification": "Ce ticket propose un nouveau filtre pour le moteur de recherche, ce qui est une fonctionnalité proche mais ne répond pas à la demande d'indexation des documents."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion des champs personnalisés et n'a aucun rapport avec le moteur de recherche."
+    }
+   ]
+  },
+  {
+   "key": "theme-135-bug",
+   "theme": "Moteur de recherche",
+   "evidence": [
+    "FB-0322",
+    "FB-0340",
+    "FB-0344",
+    "FB-0365",
+    "FB-0373",
+    "FB-0383",
+    "FB-0431",
+    "FB-0486"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-10",
+    "BL-09",
+    "BL-22",
+    "BL-21",
+    "BL-16"
+   ],
+   "similarity": [
+    0.6967,
+    0.6854,
+    0.6695,
+    0.663,
+    0.6268
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-23 : Ce ticket propose une nouvelle fonctionnalité de filtrage pour la recherche, mais ne corrige pas le problème de mise à jour des résultats.",
+   "need": "Les utilisateurs signalent un manque de réactivité et de fiabilité du moteur de recherche, notamment concernant la mise à jour des titres et la suppression des éléments.",
+   "relations": [
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion du temps et n'a aucun rapport avec le moteur de recherche."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "L'ajout de champs personnalisés ne traite pas le problème de l'indexation ou de la réactivité de la recherche."
+    },
+    {
+     "item": "BL-22",
+     "relation": "voisin",
+     "justification": "Ce ticket propose une nouvelle fonctionnalité de filtrage pour la recherche, mais ne corrige pas le problème de mise à jour des résultats."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "L'archivage automatique concerne la gestion du cycle de vie des tâches et non la performance du moteur de recherche."
+    },
+    {
+     "item": "BL-16",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'intégration avec GitHub et n'a aucun lien avec le moteur de recherche."
+    }
+   ]
+  },
+  {
+   "key": "theme-136",
+   "theme": "Notifications et alertes",
+   "evidence": [
+    "803",
+    "806",
+    "807",
+    "843",
+    "844",
+    "846"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-18",
+    "BL-06",
+    "BL-03",
+    "BL-10",
+    "BL-04"
+   ],
+   "similarity": [
+    0.7425,
+    0.6338,
+    0.623,
+    0.618,
+    0.6099
+   ],
+   "hinted": [
+    "BL-18"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-19 : Ce ticket propose un résumé quotidien par e-mail, ce qui est une partie de la demande de récapitulatifs périodiques.",
+   "need": "Les utilisateurs souhaitent recevoir des alertes sur mobile et des récapitulatifs hebdomadaires par e-mail.",
+   "relations": [
+    {
+     "item": "BL-18",
+     "relation": "partiel",
+     "justification": "Ce ticket propose un résumé quotidien par e-mail, ce qui est une partie de la demande de récapitulatifs périodiques."
+    },
+    {
+     "item": "BL-06",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne le regroupement de notifications sur Slack, ce qui est un outil de communication différent des SMS ou e-mails demandés."
+    },
+    {
+     "item": "BL-03",
+     "relation": "different",
+     "justification": "Ce ticket traite de la notification par mention, ce qui est une fonctionnalité de notification existante mais ne répond pas à la demande de récapitulatifs ou de SMS."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion du temps et n'a aucun rapport avec les notifications ou les alertes."
+    },
+    {
+     "item": "BL-04",
+     "relation": "different",
+     "justification": "Ce ticket concerne la visualisation des échéances via un calendrier et non l'envoi d'alertes ou de résumés."
+    }
+   ]
+  },
+  {
+   "key": "theme-136-bug",
+   "theme": "Notifications et alertes",
+   "evidence": [
+    "FB-0138",
+    "FB-0146",
+    "FB-0147",
+    "FB-0150",
+    "FB-0151",
+    "FB-0154",
+    "FB-0157",
+    "FB-0159",
+    "FB-0162",
+    "FB-0166",
+    "FB-0170",
+    "FB-0171",
+    "FB-0172",
+    "FB-0185",
+    "FB-0189",
+    "FB-0196",
+    "FB-0198",
+    "FB-0207",
+    "FB-0215",
+    "FB-0220",
+    "FB-0225",
+    "FB-0231",
+    "FB-0236",
+    "FB-0239",
+    "FB-0240",
+    "FB-0249",
+    "FB-0256",
+    "FB-0264",
+    "FB-0267",
+    "FB-0268",
+    "804",
+    "805",
+    "819",
+    "826",
+    "838",
+    "842",
+    "845",
+    "849"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-18",
+    "BL-03"
+   ],
+   "similarity": [
+    0.6384,
+    0.6054
+   ],
+   "hinted": [
+    "BL-18",
+    "BL-03"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-19 : Ce ticket propose un résumé quotidien par e-mail, ce qui est une fréquence différente de la demande de récapitulatifs hebdomadaires.",
+   "need": "Les utilisateurs signalent une absence de notifications push sur Android et iOS depuis la version 4.12 et souhaitent des récapitulatifs hebdomadaires par e-mail.",
+   "relations": [
+    {
+     "item": "BL-18",
+     "relation": "voisin",
+     "justification": "Ce ticket propose un résumé quotidien par e-mail, ce qui est une fréquence différente de la demande de récapitulatifs hebdomadaires."
+    },
+    {
+     "item": "BL-03",
+     "relation": "different",
+     "justification": "Ce ticket concerne les notifications par mention dans les commentaires, ce qui est une fonctionnalité différente de la gestion des alertes mobiles et des récapitulatifs."
+    }
+   ]
+  },
+  {
+   "key": "theme-137",
+   "theme": "Tableau Kanban",
+   "evidence": [
+    "798",
+    "816",
+    "818",
+    "831",
+    "836",
+    "840"
+   ],
+   "expected": null,
+   "matched": "BL-24",
+   "shortlist": [
+    "BL-24",
+    "BL-14",
+    "BL-05",
+    "BL-09",
+    "BL-10"
+   ],
+   "similarity": [
+    0.87,
+    0.714,
+    0.6262,
+    0.604,
+    0.6028
+   ],
+   "hinted": [
+    "BL-24"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket traite directement de la navigation au clavier dans le tableau Kanban, ce qui correspond exactement à la demande d'accessibilité.",
+   "need": "Permettre la navigation et la manipulation des cartes du tableau Kanban via le clavier pour améliorer l'accessibilité.",
+   "relations": [
+    {
+     "item": "BL-24",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket traite directement de la navigation au clavier dans le tableau Kanban, ce qui correspond exactement à la demande d'accessibilité."
+    },
+    {
+     "item": "BL-14",
+     "relation": "different",
+     "justification": "Ce ticket concerne la performance du tableau Kanban avec un grand nombre de cartes et n'a aucun rapport avec l'accessibilité clavier."
+    },
+    {
+     "item": "BL-05",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'importation de données depuis Trello et n'a aucun lien avec la navigation au clavier."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'ajout de champs personnalisés sur les tâches et n'a aucun rapport avec la manipulation au clavier."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps passé par tâche et n'a aucun lien avec la navigation au clavier."
+    }
+   ]
+  },
+  {
+   "key": "theme-137-bug",
+   "theme": "Tableau Kanban",
+   "evidence": [
+    "813",
+    "817",
+    "835"
+   ],
+   "expected": null,
+   "matched": "BL-24",
+   "shortlist": [
+    "BL-24",
+    "BL-14",
+    "BL-05"
+   ],
+   "similarity": [
+    0.7065,
+    0.6955,
+    0.6054
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Ce ticket traite de la navigation au clavier dans le tableau Kanban, ce qui répond directement au besoin d'accessibilité exprimé.",
+   "need": "Les utilisateurs signalent un dysfonctionnement du glisser-déposer et souhaitent pouvoir déplacer les cartes du tableau Kanban au clavier pour améliorer l'accessibilité.",
+   "relations": [
+    {
+     "item": "BL-24",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket traite de la navigation au clavier dans le tableau Kanban, ce qui répond directement au besoin d'accessibilité exprimé."
+    },
+    {
+     "item": "BL-14",
+     "relation": "different",
+     "justification": "Ce ticket concerne la performance du tableau Kanban avec un grand nombre de cartes et n'a aucun rapport avec l'accessibilité ou le bug de glisser-déposer."
+    },
+    {
+     "item": "BL-05",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'importation de données depuis Trello et n'a aucun lien avec le fonctionnement du tableau Kanban."
+    }
+   ]
+  },
+  {
+   "key": "theme-138",
+   "theme": "Exportation du temps passé",
+   "evidence": [
+    "FB-0039",
+    "FB-0070",
+    "FB-0113",
+    "FB-0167"
+   ],
+   "expected": "BL-10",
+   "matched": null,
+   "shortlist": [
+    "BL-10",
+    "BL-12",
+    "BL-01",
+    "BL-29",
+    "BL-02"
+   ],
+   "similarity": [
+    0.7006,
+    0.668,
+    0.6513,
+    0.6314,
+    0.6295
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-11 : Ce ticket concerne le suivi du temps passé par tâche, ce qui est une donnée source mais ne répond pas directement à la demande d'exportation par projet.",
+   "need": "Les utilisateurs souhaitent pouvoir extraire les données de temps et d'heures travaillées, organisées par projet, pour faciliter leur reporting.",
+   "relations": [
+    {
+     "item": "BL-10",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne le suivi du temps passé par tâche, ce qui est une donnée source mais ne répond pas directement à la demande d'exportation par projet."
+    },
+    {
+     "item": "BL-12",
+     "relation": "different",
+     "justification": "Ce ticket concerne la refonte de la page de facturation, ce qui est un module différent de l'exportation de données de temps."
+    },
+    {
+     "item": "BL-01",
+     "relation": "different",
+     "justification": "Ce ticket permet d'exporter des tâches en CSV, ce qui est un format d'exportation mais ne cible pas spécifiquement les heures passées par projet."
+    },
+    {
+     "item": "BL-29",
+     "relation": "different",
+     "justification": "Ce ticket concerne le partage de l'avancement d'un projet via un lien, ce qui ne répond pas au besoin d'extraction de données pour le reporting."
+    },
+    {
+     "item": "BL-02",
+     "relation": "different",
+     "justification": "Ce ticket permet d'exporter une vue visuelle en image, ce qui est un format d'exportation différent de celui requis pour le traitement de données de reporting."
+    }
+   ]
+  },
+  {
+   "key": "theme-139",
+   "theme": "Intégration des outils de versioning",
+   "evidence": [
+    "FB-0012",
+    "FB-0021",
+    "FB-0036",
+    "FB-0057",
+    "FB-0078",
+    "FB-0082",
+    "FB-0123",
+    "FB-0133",
+    "FB-0153",
+    "FB-0190",
+    "FB-0202",
+    "FB-0223",
+    "FB-0228",
+    "FB-0265",
+    "FB-0276",
+    "FB-0279",
+    "FB-0287",
+    "FB-0298",
+    "FB-0308"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-16",
+    "BL-29",
+    "BL-27",
+    "BL-10",
+    "BL-28"
+   ],
+   "similarity": [
+    0.7764,
+    0.6481,
+    0.6421,
+    0.6418,
+    0.6401
+   ],
+   "hinted": [
+    "BL-16"
+   ],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0123",
+     "under": "BL-16"
+    },
+    {
+     "feedback": "FB-0202",
+     "under": "BL-16"
+    },
+    {
+     "feedback": "FB-0223",
+     "under": "BL-16"
+    },
+    {
+     "feedback": "FB-0279",
+     "under": "BL-16"
+    }
+   ],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-17 : Ce ticket concerne l'intégration de GitHub, ce qui est un outil de versioning similaire à GitLab et Gitea.",
+   "need": "Intégration de GitLab et Gitea pour lier les activités de développement (branches, commits, merge requests) aux tâches.",
+   "relations": [
+    {
+     "item": "BL-16",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne l'intégration de GitHub, ce qui est un outil de versioning similaire à GitLab et Gitea."
+    },
+    {
+     "item": "BL-29",
+     "relation": "different",
+     "justification": "Ce ticket concerne le partage d'avancement via un lien externe et n'a aucun rapport avec l'intégration d'outils de versioning."
+    },
+    {
+     "item": "BL-27",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'importation de données depuis Jira et Asana, ce qui est une fonctionnalité d'importation et non d'intégration de versioning."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'a aucun rapport avec l'intégration d'outils de versioning."
+    },
+    {
+     "item": "BL-28",
+     "relation": "different",
+     "justification": "Ce ticket concerne les règles d'automatisation interne et n'a aucun rapport avec l'intégration d'outils de versioning."
+    }
+   ]
+  },
+  {
+   "key": "theme-140",
+   "theme": "Notifications Slack",
+   "evidence": [
+    "FB-0010",
+    "FB-0029",
+    "FB-0031",
+    "FB-0046",
+    "FB-0058",
+    "FB-0066",
+    "FB-0081",
+    "FB-0094",
+    "FB-0104",
+    "FB-0124",
+    "FB-0132",
+    "FB-0142",
+    "FB-0169",
+    "FB-0188",
+    "FB-0199",
+    "FB-0229",
+    "FB-0255",
+    "FB-0261"
+   ],
+   "expected": "BL-06",
+   "matched": "BL-06",
+   "shortlist": [
+    "BL-06",
+    "BL-10",
+    "BL-20",
+    "BL-35",
+    "BL-16"
+   ],
+   "similarity": [
+    0.7471,
+    0.6203,
+    0.6118,
+    0.6108,
+    0.6061
+   ],
+   "hinted": [
+    "BL-06"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket traite précisément du regroupement des événements et de la suppression des doublons de notifications Slack.",
+   "need": "Réduire la redondance et les doublons de notifications Slack lors des changements d'état des tâches.",
+   "relations": [
+    {
+     "item": "BL-06",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket traite précisément du regroupement des événements et de la suppression des doublons de notifications Slack."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'a aucun rapport avec les notifications Slack."
+    },
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "Ce ticket concerne la sécurité et l'authentification, ce qui est sans rapport avec les notifications Slack."
+    },
+    {
+     "item": "BL-35",
+     "relation": "voisin",
+     "justification": "Ce ticket propose une fonctionnalité similaire de regroupement mais pour Discord et non pour Slack."
+    },
+    {
+     "item": "BL-16",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'intégration avec GitHub et n'a aucun rapport avec les notifications Slack."
+    }
+   ]
+  },
+  {
+   "key": "theme-141",
+   "theme": "Localisation de l'hébergement des données",
+   "evidence": [
+    "FB-0008",
+    "FB-0034",
+    "FB-0061",
+    "FB-0075",
+    "FB-0109",
+    "FB-0145",
+    "FB-0179",
+    "FB-0217"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket du backlog n'est assez proche de ce besoin : c'est une demande nouvelle.",
+   "need": null,
+   "relations": []
+  },
+  {
+   "key": "theme-142",
+   "theme": "Provisioning des comptes utilisateurs",
+   "evidence": [
+    "FB-0028",
+    "FB-0089",
+    "FB-0177",
+    "FB-0232"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-20"
+   ],
+   "similarity": [
+    0.6305
+   ],
+   "hinted": [
+    "BL-20"
+   ],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0089",
+     "under": "BL-20"
+    }
+   ],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-21 : Ce ticket concerne la sécurité de l'accès via la double authentification et n'a aucun rapport avec l'automatisation du provisioning SCIM.",
+   "need": "Automatiser la gestion du cycle de vie des utilisateurs via le protocole SCIM pour permettre la désactivation automatique des comptes.",
+   "relations": [
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "Ce ticket concerne la sécurité de l'accès via la double authentification et n'a aucun rapport avec l'automatisation du provisioning SCIM."
+    }
+   ]
+  },
+  {
+   "key": "theme-143-bug",
+   "theme": "Fiabilité de l'envoi des webhooks",
+   "evidence": [
+    "FB-0280",
+    "FB-0285",
+    "FB-0288",
+    "FB-0290",
+    "FB-0294",
+    "FB-0309",
+    "FB-0313",
+    "868",
+    "870",
+    "879"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-28",
+    "BL-10",
+    "BL-21"
+   ],
+   "similarity": [
+    0.6211,
+    0.6097,
+    0.6013
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-204 : Ce ticket concerne l'ajout de nouvelles règles d'automatisation et ne traite pas de la fiabilité de l'envoi des webhooks existants.",
+   "need": "Les utilisateurs signalent des dysfonctionnements et des retards dans la réception des notifications via les webhooks lors des changements de statut par l'API.",
+   "relations": [
+    {
+     "item": "BL-28",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'ajout de nouvelles règles d'automatisation et ne traite pas de la fiabilité de l'envoi des webhooks existants."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion du temps passé et n'a aucun rapport avec les notifications webhooks."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a aucun rapport avec les notifications webhooks."
+    }
+   ]
+  },
+  {
+   "key": "theme-144-bug",
+   "theme": "Envoi de photos sur iPad",
+   "evidence": [
+    "FB-0274",
+    "FB-0281",
+    "FB-0286",
+    "FB-0293",
+    "FB-0296",
+    "FB-0306",
+    "FB-0311"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [],
+   "similarity": [],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket du backlog n'est assez proche de ce besoin : c'est une demande nouvelle.",
+   "need": null,
+   "relations": []
+  },
+  {
+   "key": "theme-145-bug",
+   "theme": "Envoi des e-mails d'invitation",
+   "evidence": [
+    "FB-0275",
+    "FB-0283",
+    "FB-0291",
+    "FB-0297",
+    "FB-0303",
+    "FB-0310",
+    "821"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-10",
+    "BL-18"
+   ],
+   "similarity": [
+    0.6081,
+    0.6002
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-19 : Ce ticket concerne le contenu des notifications quotidiennes par e-mail et non le processus de délivrabilité des invitations.",
+   "need": "Les nouveaux utilisateurs ne reçoivent pas leurs e-mails d'invitation ou les reçoivent dans leurs spams.",
+   "relations": [
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps passé par tâche et n'a aucun rapport avec l'envoi des e-mails d'invitation."
+    },
+    {
+     "item": "BL-18",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne le contenu des notifications quotidiennes par e-mail et non le processus de délivrabilité des invitations."
+    }
+   ]
+  },
+  {
+   "key": "theme-146-bug",
+   "theme": "Envoi d'e-mails par automatisation",
+   "evidence": [
+    "FB-0395",
+    "FB-0442",
+    "FB-0461",
+    "830",
+    "881"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-28",
+    "BL-20",
+    "BL-21",
+    "BL-18"
+   ],
+   "similarity": [
+    0.6785,
+    0.6295,
+    0.6124,
+    0.6119
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-204 : Ce ticket implémente le système d'automatisation incluant l'envoi d'e-mails, ce qui est le module concerné par le bug.",
+   "need": "Les utilisateurs reçoivent des e-mails en double lors de l'exécution d'automatisations.",
+   "relations": [
+    {
+     "item": "BL-28",
+     "relation": "voisin",
+     "justification": "Ce ticket implémente le système d'automatisation incluant l'envoi d'e-mails, ce qui est le module concerné par le bug."
+    },
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "Ce ticket concerne la sécurité de l'accès aux espaces de travail et n'a aucun rapport avec l'envoi d'e-mails."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'archivage automatique des tâches et n'a aucun rapport avec l'envoi d'e-mails."
+    },
+    {
+     "item": "BL-18",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne la gestion des notifications par e-mail mais ne traite pas du problème de doublons dans les automatisations."
+    }
+   ]
+  },
+  {
+   "key": "single-619",
+   "theme": null,
+   "evidence": [
+    "FB-0319",
+    "FB-0405",
+    "FB-0470",
+    "815",
+    "848"
+   ],
+   "expected": "BL-22",
+   "matched": null,
+   "shortlist": [
+    "BL-22",
+    "BL-10",
+    "BL-09",
+    "BL-21",
+    "BL-03"
+   ],
+   "similarity": [
+    0.7433,
+    0.6697,
+    0.6624,
+    0.6503,
+    0.6376
+   ],
+   "hinted": [
+    "BL-22"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-23 : Ce ticket permet de filtrer les résultats de recherche par auteur, ce qui correspond directement à une partie des besoins exprimés.",
+   "need": "Améliorer la recherche par filtrage (auteur, projet, statut) et permettre la mention de groupes de projet dans les commentaires.",
+   "relations": [
+    {
+     "item": "BL-22",
+     "relation": "partiel",
+     "justification": "Ce ticket permet de filtrer les résultats de recherche par auteur, ce qui correspond directement à une partie des besoins exprimés."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps et n'a aucun rapport avec les fonctionnalités de recherche ou de mention demandées."
+    },
+    {
+     "item": "BL-09",
+     "relation": "different",
+     "justification": "L'ajout de champs personnalisés est une fonctionnalité de gestion de données qui ne répond pas aux besoins de filtrage ou de mention."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "L'archivage automatique est une fonction de maintenance du backlog sans lien avec les demandes de recherche ou de commentaires."
+    },
+    {
+     "item": "BL-03",
+     "relation": "voisin",
+     "justification": "Ce ticket permet de mentionner des individus mais ne couvre pas la demande spécifique de mentionner des groupes de projet."
+    }
+   ]
+  },
+  {
+   "key": "single-335",
+   "theme": null,
+   "evidence": [
+    "FB-0050",
+    "FB-0164"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-15",
+    "BL-20",
+    "BL-25"
+   ],
+   "similarity": [
+    0.6248,
+    0.6071,
+    0.6028
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-16 : Ce ticket concerne la création de modèles de projets et n'a aucun rapport avec la gestion de la propriété des espaces.",
+   "need": "Permettre le transfert de la propriété d'un espace de travail ou d'un espace à un autre utilisateur.",
+   "relations": [
+    {
+     "item": "BL-15",
+     "relation": "different",
+     "justification": "Ce ticket concerne la création de modèles de projets et n'a aucun rapport avec la gestion de la propriété des espaces."
+    },
+    {
+     "item": "BL-20",
+     "relation": "different",
+     "justification": "Ce ticket traite de la sécurité et de l'authentification, ce qui est un sujet différent de la gestion des droits de propriété."
+    },
+    {
+     "item": "BL-25",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'onboarding des nouveaux espaces et ne traite pas du transfert de propriété."
+    }
+   ]
+  },
+  {
+   "key": "single-339",
+   "theme": null,
+   "evidence": [
+    "FB-0054",
+    "FB-0200"
+   ],
+   "expected": "BL-10",
+   "matched": null,
+   "shortlist": [
+    "BL-10",
+    "BL-09",
+    "BL-21",
+    "BL-04",
+    "BL-12"
+   ],
+   "similarity": [
+    0.7454,
+    0.6157,
+    0.6117,
+    0.6085,
+    0.6029
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-11 : Ce ticket permet de suivre le temps passé sur les tâches, ce qui répond directement au besoin de suivi des heures pour la facturation.",
+   "need": "Mise en place d'un suivi du temps passé par tâche via un chronomètre pour faciliter la facturation par épisode.",
+   "relations": [
+    {
+     "item": "BL-10",
+     "relation": "partiel",
+     "justification": "Ce ticket permet de suivre le temps passé sur les tâches, ce qui répond directement au besoin de suivi des heures pour la facturation."
+    },
+    {
+     "item": "BL-09",
+     "relation": "voisin",
+     "justification": "L'ajout de champs personnalisés pourrait permettre de saisir des heures, mais cela ne propose pas le chronomètre demandé."
+    },
+    {
+     "item": "BL-21",
+     "relation": "different",
+     "justification": "L'archivage automatique des tâches n'a aucun rapport avec le suivi du temps ou la facturation."
+    },
+    {
+     "item": "BL-04",
+     "relation": "different",
+     "justification": "La vue calendrier sert à la planification et non au suivi du temps passé ou à la facturation."
+    },
+    {
+     "item": "BL-12",
+     "relation": "voisin",
+     "justification": "Une refonte de la page de facturation est un sujet lié à la facturation mais ne traite pas de la saisie du temps."
+    }
+   ]
+  },
+  {
+   "key": "single-584",
+   "theme": null,
+   "evidence": [
+    "FB-0284",
+    "FB-0292"
+   ],
+   "expected": "BL-27",
+   "matched": "BL-27",
+   "shortlist": [
+    "BL-27",
+    "BL-05"
+   ],
+   "similarity": [
+    0.7315,
+    0.6108
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Ce ticket prévoit de reprendre les pièces jointes et de relier les statuts du workflow aux colonnes, ce qui répond précisément aux problèmes signalés.",
+   "need": "Améliorer l'importation Asana en incluant les pièces jointes et en respectant les statuts d'origine.",
+   "relations": [
+    {
+     "item": "BL-27",
+     "relation": "couvre",
+     "justification": "Ce ticket prévoit de reprendre les pièces jointes et de relier les statuts du workflow aux colonnes, ce qui répond précisément aux problèmes signalés."
+    },
+    {
+     "item": "BL-05",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'importation de données depuis Trello et n'a aucun rapport avec l'importation Asana."
+    }
+   ]
+  },
+  {
+   "key": "single-825",
+   "theme": null,
+   "evidence": [
+    "825",
+    "847"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-33",
+    "BL-17",
+    "BL-09",
+    "BL-10",
+    "BL-28"
+   ],
+   "similarity": [
+    0.6842,
+    0.6734,
+    0.6313,
+    0.6223,
+    0.606
+   ],
+   "hinted": [
+    "BL-09"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Plusieurs tickets répondent à ce besoin selon le juge (CAD-18, CAD-10) : c'est à la PO de choisir lequel relier.",
+   "need": "Visualisation de la courbe de reste à faire pour l'anticipation des retards et stockage de métadonnées techniques sur les tâches.",
+   "relations": [
+    {
+     "item": "BL-33",
+     "relation": "different",
+     "justification": "Ce ticket concerne l'accès aux données via un serveur MCP et non la visualisation graphique ou le stockage de métadonnées."
+    },
+    {
+     "item": "BL-17",
+     "relation": "meme_besoin",
+     "justification": "Le graphique burndown permet de visualiser l'avancement et le reste à faire, ce qui correspond à la demande de visualisation de la courbe."
+    },
+    {
+     "item": "BL-09",
+     "relation": "meme_besoin",
+     "justification": "L'ajout de champs personnalisés permet de stocker des informations supplémentaires comme des métadonnées techniques sur les tâches."
+    },
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Le suivi du temps passé est une fonctionnalité de gestion de temps qui ne répond pas à la demande de visualisation de courbe ou de métadonnées."
+    },
+    {
+     "item": "BL-28",
+     "relation": "different",
+     "justification": "Ce ticket concerne les règles d'automatisation et n'a pas de rapport avec la visualisation de courbes ou le stockage de métadonnées."
+    }
+   ]
+  },
+  {
+   "key": "single-400",
+   "theme": null,
+   "evidence": [
+    "FB-0115"
+   ],
+   "expected": "BL-09",
+   "matched": "BL-09",
+   "shortlist": [
+    "BL-09"
+   ],
+   "similarity": [
+    0.5256
+   ],
+   "hinted": [
+    "BL-09"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "L'ajout de champs personnalisés typés permettrait de remplacer l'usage détourné des étiquettes pour définir des catégories comme les paliers clients.",
+   "need": "Permettre l'utilisation des étiquettes comme champs personnalisés pour définir les paliers clients.",
+   "relations": [
+    {
+     "item": "BL-09",
+     "relation": "couvre",
+     "justification": "L'ajout de champs personnalisés typés permettrait de remplacer l'usage détourné des étiquettes pour définir des catégories comme les paliers clients."
+    }
+   ]
+  },
+  {
+   "key": "single-403",
+   "theme": null,
+   "evidence": [
+    "FB-0118"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-20"
+   ],
+   "similarity": [
+    0.6271
+   ],
+   "hinted": [
+    "BL-20"
+   ],
+   "parented": true,
+   "off_label": [
+    {
+     "feedback": "FB-0118",
+     "under": "BL-20"
+    }
+   ],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-21 : Ce ticket concerne la double authentification par espace de travail, ce qui est une mesure de sécurité différente de l'authentification SSO demandée.",
+   "need": "Mise en place d'une authentification via Azure AD (SSO).",
+   "relations": [
+    {
+     "item": "BL-20",
+     "relation": "voisin",
+     "justification": "Ce ticket concerne la double authentification par espace de travail, ce qui est une mesure de sécurité différente de l'authentification SSO demandée."
+    }
+   ]
+  },
+  {
+   "key": "single-557",
+   "theme": null,
+   "evidence": [
+    "FB-0272"
+   ],
+   "expected": "BL-09",
+   "matched": "BL-09",
+   "shortlist": [
+    "BL-09"
+   ],
+   "similarity": [
+    0.5422
+   ],
+   "hinted": [
+    "BL-09"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "L'ajout de champs personnalisés permettrait de créer des champs dédiés aux saisons au lieu d'utiliser des étiquettes.",
+   "need": "Utilisation de champs personnalisés pour gérer des données saisonnières.",
+   "relations": [
+    {
+     "item": "BL-09",
+     "relation": "meme_besoin",
+     "justification": "L'ajout de champs personnalisés permettrait de créer des champs dédiés aux saisons au lieu d'utiliser des étiquettes."
+    }
+   ]
+  },
+  {
+   "key": "single-718",
+   "theme": null,
+   "evidence": [
+    "FB-0418"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-10"
+   ],
+   "similarity": [
+    0.6407
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-11 : Ce ticket concerne le suivi du temps passé et n'a aucun rapport avec la fonctionnalité de recherche.",
+   "need": "La recherche de tâches doit être insensible aux accents.",
+   "relations": [
+    {
+     "item": "BL-10",
+     "relation": "different",
+     "justification": "Ce ticket concerne le suivi du temps passé et n'a aucun rapport avec la fonctionnalité de recherche."
+    }
+   ]
+  },
+  {
+   "key": "single-729",
+   "theme": null,
+   "evidence": [
+    "FB-0429"
+   ],
+   "expected": "BL-35",
+   "matched": "BL-35",
+   "shortlist": [
+    "BL-35"
+   ],
+   "similarity": [
+    0.7229
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Ce ticket permet de choisir les événements envoyés par salon, ce qui correspond exactement à la demande de granularité.",
+   "need": "Permettre une sélection précise des contenus à envoyer vers les salons Discord.",
+   "relations": [
+    {
+     "item": "BL-35",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket permet de choisir les événements envoyés par salon, ce qui correspond exactement à la demande de granularité."
+    }
+   ]
+  },
+  {
+   "key": "single-758",
+   "theme": null,
+   "evidence": [
+    "FB-0458"
+   ],
+   "expected": null,
+   "matched": null,
+   "shortlist": [
+    "BL-26",
+    "BL-34"
+   ],
+   "similarity": [
+    0.6478,
+    0.6223
+   ],
+   "hinted": [],
+   "parented": false,
+   "off_label": [],
+   "reason": "Aucun ticket ne répond à ce besoin. CAD-187 : Ce ticket concerne la gestion de la sécurité et de la durée de vie des jetons d'accès API.",
+   "need": "Ne pas facturer les requêtes API qui échouent ou qui sont refusées.",
+   "relations": [
+    {
+     "item": "BL-26",
+     "relation": "different",
+     "justification": "Ce ticket concerne la gestion de la sécurité et de la durée de vie des jetons d'accès API."
+    },
+    {
+     "item": "BL-34",
+     "relation": "different",
+     "justification": "Ce ticket porte sur l'optimisation des requêtes de synchronisation via des filtres et des tris."
+    }
+   ]
+  },
+  {
+   "key": "single-839",
+   "theme": null,
+   "evidence": [
+    "839"
+   ],
+   "expected": null,
+   "matched": "BL-08",
+   "shortlist": [
+    "BL-08"
+   ],
+   "similarity": [
+    0.7145
+   ],
+   "hinted": [
+    "BL-08"
+   ],
+   "parented": true,
+   "off_label": [],
+   "reason": "Ce ticket propose l'implémentation directe du mode sombre demandé par les clients.",
+   "need": "Ajout d'un mode sombre pour le logiciel.",
+   "relations": [
+    {
+     "item": "BL-08",
+     "relation": "meme_besoin",
+     "justification": "Ce ticket propose l'implémentation directe du mode sombre demandé par les clients."
+    }
+   ]
+  }
+ ]
+}

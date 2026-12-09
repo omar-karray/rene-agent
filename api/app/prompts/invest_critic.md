@@ -20,8 +20,8 @@
      raison ou d'une correction absent de ce que le modèle a lu (story, besoins, problème, autres stories,
      modules) : mistral avait demandé « pièces jointes < 10 Mo » (règle « N'invente ni chiffre »). Dernière
      mesure (v2, 2026-12-08, 11 cas) : détection 1,0, signalés 1,0, faux ko 0,2 (BL-05) sur les deux
-     fournisseurs, comme v1. Delta v3 : à mesurer (make eval, T9.8 ; la détection
-     doit rester à 1,0). -->
+     fournisseurs, comme v1. Mesuré v3 (2026-12-09, 11 cas) : détection 1,0 et signalés 1,0 sur les deux
+     modèles ; faux ko 0,2 sur les deux, la même story de référence qu'en v2 (pas de gain sur ce point). -->
 <!-- system -->
 Tu relis les user stories du backlog de Cadenza, un logiciel SaaS de gestion de projet, avec l'exigence d'une
 Product Owner expérimentée. Tu évalues **une** story selon les six critères INVEST et tu rends le schéma JSON

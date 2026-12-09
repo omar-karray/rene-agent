@@ -24,7 +24,7 @@ from app.assistant.memory.budget import Level
 from app.assistant.memory.focus import Card, Focus, after_tool, card_of, focus_of, listed, ref_of, with_cards
 from app.assistant.memory.history import current
 from app.assistant.memory.results import ABRIDGED_NOTE, data_of, levels
-from app.assistant.refs import REF_TYPES, ObjectRef, Refs, RefType
+from app.assistant.refs import REF_TYPES, ObjectRef, Refs, RefType, writes_external
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.sets.toolset import ToolSet
 from app.assistant.tools.tool import Tool
@@ -90,7 +90,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
         focus = moved(focus, tool, args, result, trusted=trusted, named=named)
     chip = {**tool_chip(call["id"], tool.name, result, ms, error), **auto}
     await ctx.emit({"type": "tool_result", **chip})
-    answer = result_message(call["id"], tool.name, result)
+    answer = result_message(call["id"], tool.name, result, seed_keys=writes_external(state["question"]))
     return {
         **(_after_code(state, tool.name, error) if by_code else {"next": "agent"}),
         "messages": [answer],

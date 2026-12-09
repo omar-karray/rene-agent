@@ -11,7 +11,7 @@
      Documentation dit ce que chaque verdict veut dire. L'exemple 1 ne donne plus une raison absente de ses
      faits. Exemple neuf inventé, absent de evals/, seed/ et du site. Dernière mesure (v2, 2026-12-08, 7 cas
      x 3, local et mistral) : plafond 0,857, plafond du code 1,0 sur les deux ; le « fond animé » reste à
-     Could. Delta v3 : à mesurer (make eval, T9.8). -->
+     Could. Mesuré v3 (2026-12-09, 7 cas x 3) : plafond et cap 1,0 sur les deux modèles, stable. -->
 <!-- v2 (TV.1 V2, priorisation v2) : le plafond se propose pour un horizon de plusieurs sprints, plus pour le
      prochain sprint. La clause de `wont` qui demandait au modèle de juger un nombre de comptes sort de la grille
      (règle 1) : le code plafonne lui-même à Could une demande portée par un seul compte ou un signal faible

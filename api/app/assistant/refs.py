@@ -280,6 +280,18 @@ def _found(text: str, known: Known) -> Iterator[Found]:
     yield from _named(text, "module", known.modules)
 
 
+def seed_keys_written(question: str, known: Known) -> list[tuple[str, ObjectRef]]:
+    """The seed keys the question writes (« BL-11 ») that the backlog knows, each with the item it is the old
+    name of, in order, each once: code tells the model « BL-11 est l'ancien nom de CAD-17 »."""
+    found: list[tuple[str, ObjectRef]] = []
+    for m in _EXTERNAL.finditer(fold(question)):
+        if (sequence := known.external.get(int(m.group(1)))) is not None:
+            pair = (f"BL-{m.group(1)}", ObjectRef("backlog", sequence))
+            if pair not in found:
+                found.append(pair)
+    return found
+
+
 def writes_external(question: str) -> bool:
     """The question writes a seed key (« BL-11 »): only then does code need `Known.external`."""
     return _EXTERNAL.search(fold(question)) is not None

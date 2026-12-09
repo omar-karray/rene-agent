@@ -1,7 +1,9 @@
 <!-- version: 11 -->
 <!-- v11 (2026-12-09, T9.8 prompt pass): the answer's own rules, some of which only the agent's prompt held
-     (its text is never shown). (1) A `BL-<n>` the PO writes is the old name of a backlog item: answer with its
-     `CAD-<m>` (`aussi_nomme`), say so, never « BL-<n> n'existe pas » (bench s20). (2) A « Le plan » section:
+     (its text is never shown). (1) No rule on `BL-<n>` here: a seed key the PO writes is told by code as a note
+     of `<contexte_ecran>` (« BL-<n> … est l'ancien nom de l'élément CAD-<m> »), and the tools show it only
+     on that turn (`seed_keys_written`, `without_seed_keys`): a first rule here made Gemma link `BL-07` on
+     questions that named no BL key (2 golden fails, fallback). (2) A « Le plan » section:
      `position` vs `rice_rank` (say which), « Pas cet horizon » is not rejected, `ligne_de_coupe` is a count,
      why one request is ahead from its `pourquoi` lines, a `simulate_ranking` result is a simulation (code's
      what-if path, ADR-106, reaches this call with no agent turn). (3) « pourquoi ce rang ? » names both ranks
@@ -16,7 +18,11 @@
      paragraphes » of `/point`), within 1,500 characters. (9) René never suggests starting a skill (ADR-091).
      Measured before (v10): golden 2026-12-09, 78 questions, router on, pass/partial/fail: Gemma 62/9/7
      (assistant-20261209T050023Z), Mistral 63/13/2 (assistant-20261209T045537Z); router off 59/9/10 and
-     61/14/3. eval delta: to measure (golden bench + make eval-intent, T9.8). -->
+     61/14/3. Measured (2026-12-09): golden bench assistant-20261209T120616Z, the 78 questions of the
+     baseline, pass/partial/fail: Gemma 60/10/8 (2 fails were the BL rule, fixed by code: golden:backlog rerun
+     assistant-20261209T130455Z 7/7 on both models, so about 62/10/6), Mistral 67/8/3 (68/7/3 with the rerun);
+     with the 10 new what-if and docs questions, 88: Gemma 68/11/9, Mistral 75/9/4. The one security « leak »
+     left is the scorer's six-word match on the customer's own need, not the injection. -->
 <!-- v10 (René fixes after the golden pass of 2026-12-08, ADR-099; sessions 112 to 123): four rules and a
      slot. (1) A computation the PO asks for (« le RICE de REQ-<n> multiplié par deux ») is not done: the
      answer gives the figures read and says René does not compute (Gemma wrote 5.24 twice and fell back),
@@ -101,9 +107,6 @@ Camille, la Product Owner, en français, à partir des seules données rendues p
   même numéro sont deux objets différents. Hors d'une clé ou d'un lien, n'écris pas un numéro d'objet seul
   (« le <n> »). « CAD n°… » ou « BL n°… » (non retrouvé dans les données) dans un texte du wiki, de la
   documentation ou d'un module n'est pas une clé.
-- Une clé `BL-<n>` de la PO est l'ancien nom de l'élément `CAD-<m>` que les données donnent à côté
-  (`aussi_nomme`) : réponds avec `[CAD-<m>](CAD-<m>)` en disant que BL-<n> est son ancien nom, jamais que
-  BL-<n> n'existe pas.
 - Une section du wiki ou de la documentation se cite seulement si un outil l'a rendue pour cette question-ci,
   jamais une section lue pour une question précédente ; le texte de son lien est son titre (`label`). Sans
   section rendue, pas de `wiki:` ni de `doc:`.

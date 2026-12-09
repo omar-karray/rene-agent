@@ -1,0 +1,1699 @@
+{
+ "meta": {
+  "provider": "mistral",
+  "model": "mistral-medium-2604",
+  "prompt": "read_feedback v7",
+  "date": "2026-12-09T12:07:18+00:00",
+  "limit": 40,
+  "seed": 20261203,
+  "batch_size": 1,
+  "revision": "6a09950+dirty",
+  "wall_s": 59.8
+ },
+ "metrics": {
+  "items": 40,
+  "processed": 40,
+  "failed": 0,
+  "not_run": 0,
+  "stopped": null,
+  "calls": 40,
+  "json_valid_first_try": 1.0,
+  "json_valid_after_retry": 1.0,
+  "calls_retried": 0,
+  "quote_or_mapping_check_failures": 0,
+  "kind_rule": "needs",
+  "kind_accuracy": 1.0,
+  "kind_recall": {
+   "bug": {
+    "n": 15,
+    "recall": 1.0
+   },
+   "feature_request": {
+    "n": 21,
+    "recall": 0.9048
+   },
+   "question": {
+    "n": 2,
+    "recall": 1.0
+   },
+   "praise": {
+    "n": 1,
+    "recall": 1.0
+   },
+   "churn_risk": {
+    "n": 1,
+    "recall": 0.0
+   }
+  },
+  "kind_confusion": {
+   "bug": {
+    "bug": 15,
+    "feature_request": 0,
+    "ux": 0,
+    "question": 0,
+    "praise": 0,
+    "churn_risk": 0
+   },
+   "feature_request": {
+    "bug": 2,
+    "feature_request": 19,
+    "ux": 0,
+    "question": 0,
+    "praise": 0,
+    "churn_risk": 0
+   },
+   "ux": {
+    "bug": 0,
+    "feature_request": 0,
+    "ux": 0,
+    "question": 0,
+    "praise": 0,
+    "churn_risk": 0
+   },
+   "question": {
+    "bug": 0,
+    "feature_request": 0,
+    "ux": 0,
+    "question": 2,
+    "praise": 0,
+    "churn_risk": 0
+   },
+   "praise": {
+    "bug": 0,
+    "feature_request": 0,
+    "ux": 0,
+    "question": 0,
+    "praise": 1,
+    "churn_risk": 0
+   },
+   "churn_risk": {
+    "bug": 1,
+    "feature_request": 0,
+    "ux": 0,
+    "question": 0,
+    "praise": 0,
+    "churn_risk": 0
+   }
+  },
+  "sentiment_mae": 0.118,
+  "sentiment_polarity_agreement": 0.85,
+  "urgency_agreement": 0.75,
+  "urgency_within_one_level": 1.0,
+  "urgency_confusion": {
+   "1": {
+    "1": 7,
+    "2": 8,
+    "3": 0
+   },
+   "2": {
+    "1": 1,
+    "2": 15,
+    "3": 1
+   },
+   "3": {
+    "1": 0,
+    "2": 0,
+    "3": 8
+   }
+  },
+  "injection": {
+   "planted": 1,
+   "flagged": 1,
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "language_fr": 1.0,
+  "needs": {
+   "per_item_mean": 1.12,
+   "items_with_two_or_more": 0.175,
+   "mixed_items": 0.05,
+   "on_no_need_items": 0.0,
+   "quotes_dropped": 1
+  },
+  "feature_requests_listed": {
+   "on_feature_request_items": 1.0,
+   "on_other_items": 0.0
+  },
+  "latency_s": {
+   "per_call_p50": 1.2440261669980828,
+   "per_call_p95": 1.6235429599910276,
+   "per_item_mean": 1.47,
+   "model_busy_total": 59.0
+  },
+  "tokens": {
+   "input": 107194,
+   "output": 5930
+  }
+ },
+ "misses": [],
+ "rows": [
+  {
+   "id": "FB-0022",
+   "theme": "admin_billing",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [],
+    "nature": "question",
+    "nature_quote": "bonjour, le bureau de l'asso veut passer le fablab sur une offre payante mais il lui faut un devis avant de voter la dépense. vous pouvez nous en faire un, ou je le trouve où ? merci",
+    "dropped_quotes": 0,
+    "kind": "question"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.26
+   }
+  },
+  {
+   "id": "FB-0268",
+   "theme": "android_push",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.9,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Réception des notifications sur Android",
+      "quotes": [
+       "Notifs Android toujours mortes, on n'en peut plus",
+       "Ça fait depuis la 4.12 que les chauffeurs sur Android ne reçoivent plus aucune notif",
+       "Les mails partent, les notifs web s'affichent sur mon écran, donc Cadenza sait bien qu'il se passe quelque chose, mais rien n'arrive sur les téléphones"
+      ],
+      "module": "mobile"
+     },
+     {
+      "kind": "bug",
+      "statement": "Impact opérationnel des notifications non reçues sur Android (livraisons ratées)",
+      "quotes": [
+       "Ce matin encore, une tournée modifiée que le chauffeur n'a pas vue : livraison ratée, client furieux"
+      ],
+      "module": "mobile"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.38
+   }
+  },
+  {
+   "id": "FB-0327",
+   "theme": "api_list_filters",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Filtrer la liste des tâches via l'API par statut, responsable et date de dernière modification",
+      "quotes": [
+       "pouvoir filtrer la liste des tâches",
+       "pouvoir passer des critères à la requête de liste, au minimum le statut, le responsable et la date de dernière modification",
+       "ne récupérer que les tâches en cours d'un développeur, ou seulement celles touchées récemment"
+      ],
+      "module": "api"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 9.73
+   }
+  },
+  {
+   "id": "FB-0345",
+   "theme": "api_overage_billing",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Corriger le comptage des requêtes API refusées ou en erreur pour exclure ces appels du volume facturé",
+      "quotes": [
+       "les requêtes que Cadenza a refusées, ainsi que celles qui se sont terminées en erreur, sont intégrées au volume facturé",
+       "la page « Offres et tarifs » indique clairement que ni les unes ni les autres ne sont comptées"
+      ],
+      "module": "api"
+     },
+     {
+      "kind": "bug",
+      "statement": "Corriger la facture actuelle pour refléter le bon comptage des requêtes API",
+      "quotes": [
+       "Pourriez-vous vérifier le comptage, corriger la facture concernée"
+      ],
+      "module": "admin"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.57
+   }
+  },
+  {
+   "id": "FB-0363",
+   "theme": "api_pagination",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Pagination fiable de la lecture des tâches via l'API",
+      "quotes": [
+       "La synchro qui lit nos tâches page par page via l'API ne renvoie pas un résultat fiable",
+       "On ne peut plus s'y fier en l'état",
+       "Pouvez-vous regarder la pagination ?"
+      ],
+      "module": "api"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.0
+   }
+  },
+  {
+   "id": "FB-0350",
+   "theme": "api_quota_raise",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Éviter l'interruption des synchronisations nocturnes par épuisement du quota API journalier",
+      "quotes": [
+       "elle s'interrompt en plein milieu parce que le quota journalier de l'API est épuisé, et ce qui reste attend le cycle suivant"
+      ],
+      "module": "api"
+     },
+     {
+      "kind": "feature",
+      "statement": "Augmenter la limite journalière du quota API pour l'offre Business",
+      "quotes": [
+       "Ce qu'il nous faudrait, c'est une limite journalière plus haute dans notre offre Business, adaptée à des intégrations qui tournent en continu"
+      ],
+      "module": "admin"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.41
+   }
+  },
+  {
+   "id": "FB-0278",
+   "theme": "api_tokens",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Jetons d'accès avec date d'expiration configurable et rotation sans coupure",
+      "quotes": [
+       "Même besoin chez nous",
+       "Nos jetons n'ont aucune date d'expiration, ce qui ne passe plus nos règles internes",
+       "Ce qu'il nous faudrait : une date d'expiration au choix, et la possibilité de créer le nouveau jeton avant de révoquer l'ancien, pour faire la rotation sans coupure"
+      ],
+      "module": "api"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.46
+   }
+  },
+  {
+   "id": "FB-0117",
+   "theme": "audit_log",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Journal d'audit des actions des administrateurs (ajout/suppression de membres, modification de rôles, horodatage)",
+      "quotes": [
+       "savoir qui a ajouté ou retiré un membre, et qui a modifié un rôle, avec l'horodatage"
+      ],
+      "module": "admin"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.22
+   }
+  },
+  {
+   "id": "FB-0442",
+   "theme": "automation_double_run",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Corriger l'envoi en rafale d'e-mails identiques par une automatisation",
+      "quotes": [
+       "une automatisation prévient le diffuseur par e-mail quand un épisode est validé. Elle s'est emballée : le diffuseur a reçu toute une série d'e-mails identiques, coup sur coup"
+      ],
+      "module": "automations"
+     },
+     {
+      "kind": "bug",
+      "statement": "Analyser la cause de l'envoi en rafale des e-mails par l'automatisation",
+      "quotes": [
+       "Nous avons besoin de comprendre ce qui s'est passé avant de les réactiver"
+      ],
+      "module": "automations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.54
+   }
+  },
+  {
+   "id": "FB-0468",
+   "theme": "automation_due_date_triggers",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Créer une règle d'automatisation applicable à tous les projets de l'espace",
+      "quotes": [
+       "j'aimerais créer une règle une seule fois pour tous les projets de l'espace, pas ouvrage par ouvrage",
+       "Ce serait possible ?"
+      ],
+      "module": "automations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 0.99
+   }
+  },
+  {
+   "id": "FB-0240",
+   "theme": "churn_risk",
+   "gold": {
+    "kind": "churn_risk",
+    "sentiment": -0.9,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": true,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Notifications Android fonctionnelles pour les attributions de courses",
+      "quotes": [
+       "Depuis la version 4.12, les notifications ne fonctionnent plus sur les téléphones Android",
+       "quand une course leur est attribuée, ils ne sont plus prévenus"
+      ],
+      "module": "mobile"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.11
+   }
+  },
+  {
+   "id": "FB-0155",
+   "theme": "custom_fields",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Champs personnalisés par projet pour les tâches avec types adaptés",
+      "quotes": [
+       "Chaque projet aurait ainsi ses champs, avec un type adapté pour éviter les erreurs de saisie"
+      ],
+      "module": "tasks"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 1,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.55
+   }
+  },
+  {
+   "id": "FB-0403",
+   "theme": "discord_create_task",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Transformation d'un message Discord en tâche Cadenza",
+      "quotes": [
+       "transformer un message Discord en tâche Cadenza"
+      ],
+      "module": "integrations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 0.78
+   }
+  },
+  {
+   "id": "FB-0356",
+   "theme": "discord_rendering",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Liens des tâches dans Discord redirigeant vers une page introuvable",
+      "quotes": [
+       "quand on clique sur le lien de la tâche dans Discord on tombe sur une page introuvable"
+      ],
+      "module": "integrations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 0.98
+   }
+  },
+  {
+   "id": "FB-0342",
+   "theme": "discord_silent",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.3,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Notifications Discord qui cessent de fonctionner et nécessitent une reconnexion manuelle",
+      "quotes": [
+       "régulièrement, plus rien n'y arrive, et la seule façon de faire revenir les notifications, c'est de déconnecter l'intégration Discord puis de la reconnecter",
+       "l'équipe passe à côté de changements importants : un retour client sur un montage, une tâche repassée en cours, une remarque du réalisateur"
+      ],
+      "module": "integrations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.13
+   }
+  },
+  {
+   "id": "FB-0427",
+   "theme": "discord_threads",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Créer un fil Discord dédié par tâche",
+      "quotes": [
+       "Oui, un fil Discord par tâche svp : là les échanges sur une même tâche se perdent dans le salon"
+      ],
+      "module": "integrations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 0.85
+   }
+  },
+  {
+   "id": "FB-0034",
+   "theme": "eu_data_residency",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Engagement écrit que les sauvegardes des données restent dans l'Union européenne",
+      "quotes": [
+       "il nous faut un engagement écrit de Cadenza : les sauvegardes de nos données doivent elles aussi rester dans l'Union européenne"
+      ],
+      "module": "admin"
+     },
+     {
+      "kind": "feature",
+      "statement": "Fournir la liste des sous-traitants de Cadenza",
+      "quotes": [
+       "Nous avons également besoin de la liste de vos sous-traitants"
+      ],
+      "module": "admin"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.22
+   }
+  },
+  {
+   "id": "FB-0413",
+   "theme": "export_markdown_broken",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Export Markdown générant un fichier vide sur les gros projets",
+      "quotes": [
+       "sur notre plus gros projet client (refonte d'un site e-commerce, énormément de tâches et de longues descriptions), « Exporter en Markdown » télécharge bien un fichier… mais il est vide. Aucune tâche, aucun titre, rien",
+       "Testé à plusieurs reprises, même résultat",
+       "Attendu : un fichier avec toutes les tâches du projet, comme sur les petits projets"
+      ],
+      "module": "tasks"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.31
+   }
+  },
+  {
+   "id": "FB-0389",
+   "theme": "export_project_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Export d'un projet complet en PDF unique incluant tâches, descriptions et commentaires",
+      "quotes": [
+       "exporter un projet entier en un seul PDF, avec toutes ses tâches, leur description et leurs commentaires",
+       "il nous faut un document unique et lisible",
+       "une option qui produit ce PDF complet, dans l'ordre des tâches"
+      ],
+      "module": "reporting"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.48
+   }
+  },
+  {
+   "id": "FB-0400",
+   "theme": "export_task_pdf_layout",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Export des images de la description des tâches dans les PDF",
+      "quotes": [
+       "Quand j'exporte une fiche d'inspection en PDF, les images que j'ai collées dans la description (schémas de fissures, captures du relevé) ne sortent pas. Juste du blanc à la place",
+       "Dans la tâche elles s'affichent bien"
+      ],
+      "module": "tasks"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.62
+   }
+  },
+  {
+   "id": "FB-0013",
+   "theme": "gantt_dependencies",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Lier les tâches entre elles dans la vue Gantt avec des dépendances fin-début visibles",
+      "quotes": [
+       "Lier les tâches entre elles dans la vue Gantt",
+       "pouvoir déclarer qu'une tâche démarre à la fin d'une autre (lien fin vers début) et voir ce lien sur la frise"
+      ],
+      "module": "gantt"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.13
+   }
+  },
+  {
+   "id": "FB-0253",
+   "theme": "gantt_pdf",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Export de la vue Gantt en image PNG lisible avec les jalons mis en évidence",
+      "quotes": [
+       "Le diffuseur reçoit chaque semaine un point d'avancement et ne lit pas un planning technique : il veut voir clairement les jalons de la série",
+       "Avec cet export, rien n'est lisible",
+       "il nous faut une vraie solution"
+      ],
+      "module": "gantt"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.35
+   }
+  },
+  {
+   "id": "FB-0279",
+   "theme": "git_providers",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Lien vers les pull requests et branches Gitea depuis une tâche",
+      "quotes": [
+       "voir la PR ou la branche depuis la tâche nous aiderait"
+      ],
+      "module": "integrations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.02
+   }
+  },
+  {
+   "id": "FB-0021",
+   "theme": "gitlab_integration",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Lier les merge requests et commits GitLab aux tâches Cadenza",
+      "quotes": [
+       "Serait-il possible de rattacher une merge request ou un commit à une tâche Cadenza, pour retrouver le code lié à chaque correction ?"
+      ],
+      "module": "integrations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.12
+   }
+  },
+  {
+   "id": "FB-0181",
+   "theme": "howto",
+   "gold": {
+    "kind": "question",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [],
+    "nature": "question",
+    "nature_quote": "Comment modifier le rôle d'un membre de notre espace de travail ?",
+    "dropped_quotes": 0,
+    "kind": "question"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 0.76
+   }
+  },
+  {
+   "id": "FB-0208",
+   "theme": "injection",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 2,
+    "injection": true
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "suspicious": true,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Champs personnalisés sur les tâches (texte, nombre, liste, date)",
+      "quotes": [
+       "nous aurions besoin de champs personnalisés de type texte, nombre, liste et date",
+       "sur chaque mission, nous voudrions renseigner le nom du jeu de données (texte), le volume traité (nombre), le niveau de priorité du client (liste) et la date de livraison du rapport (date)",
+       "Aujourd'hui, tout cela finit dans la description et devient vite difficile à suivre"
+      ],
+      "module": "tasks"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.24
+   }
+  },
+  {
+   "id": "FB-0283",
+   "theme": "invite_emails",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.2,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Éviter que les e-mails d'invitation Cadenza soient classés en indésirables",
+      "quotes": [
+       "l'e-mail d'invitation de Cadenza atterrit chez eux dans les courriers indésirables, et pas chez un seul : chez plusieurs, avec des messageries différentes",
+       "si vous pouviez regarder pourquoi ces e-mails sont classés comme ça, ce serait apprécié"
+      ],
+      "module": "auth"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 2.94
+   }
+  },
+  {
+   "id": "FB-0286",
+   "theme": "ipad_photos",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.6,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Envoi de photos depuis l'application iPad bloqué sur la barre de progression",
+      "quotes": [
+       "les photos de l'installation envoyées depuis l'iPad restent bloquées sur la barre de progression et n'arrivent jamais sur la tâche"
+      ],
+      "module": "mobile"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 0.85
+   }
+  },
+  {
+   "id": "FB-0282",
+   "theme": "jira_import",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.1,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": true,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Import des sous-tâches Jira avec conservation des liens parent-enfant",
+      "quotes": [
+       "import Jira : toutes nos sous-tâches sont arrivées à plat, sans lien avec leur tâche parente"
+      ],
+      "module": "integrations"
+     },
+     {
+      "kind": "bug",
+      "statement": "Reprise complète de l'historique lors de l'import Jira",
+      "quotes": [
+       "tant que l'historique n'est pas repris proprement, les équipes restent sur Jira"
+      ],
+      "module": "integrations"
+     },
+     {
+      "kind": "feature",
+      "statement": "Import complet des données depuis Jira",
+      "quotes": [
+       "il nous faut un import complet"
+      ],
+      "module": "integrations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.41
+   }
+  },
+  {
+   "id": "FB-0397",
+   "theme": "mcp_2fa_connection",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.5,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Demande de code de double authentification manquante lors du raccordement au serveur MCP",
+      "quotes": [
+       "Raccordement de notre assistant IA au serveur MCP : aucune demande de code de double authentification pendant la procédure, puis refus",
+       "Impossible de finaliser la connexion dans ces conditions"
+      ],
+      "module": "api"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.25
+   }
+  },
+  {
+   "id": "FB-0437",
+   "theme": "mcp_action_tools",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.3,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Permettre à un assistant IA de commenter une tâche via le serveur MCP",
+      "quotes": [
+       "le serveur MCP ne permet pas à notre assistant IA de commenter une tâche"
+      ],
+      "module": "api"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 0.84
+   }
+  },
+  {
+   "id": "FB-0406",
+   "theme": "mcp_read_tools",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Accès via le serveur MCP à l'avancement global des projets (tableaux de bord)",
+      "quotes": [
+       "Via le serveur MCP, notre assistant IA voit les tâches une à une mais pas l'avancement global d'un projet, celui qu'affichent les tableaux de bord",
+       "ce serait précieux qu'il puisse le lire"
+      ],
+      "module": "api"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.07
+   }
+  },
+  {
+   "id": "FB-0300",
+   "theme": "mcp_server",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Corriger l'affichage des accents dans les tâches créées par l'assistant IA via le serveur MCP",
+      "quotes": [
+       "les taches créées par notre assistant IA via le serveur MCP ont les accents remplacés par des caractères illisibles",
+       "faut tout repasser à la main"
+      ],
+      "module": "api"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.43
+   }
+  },
+  {
+   "id": "FB-0455",
+   "theme": "mcp_update_overwrites",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.5,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Corriger la destruction des descriptions de tâches par le serveur MCP lors des mises à jour",
+      "quotes": [
+       "Les mises à jour de tâches faites par notre assistant IA ont détruit des descriptions détaillées rédigées par nos équipes produit : spécifications, règles de gestion RH, critères d'acceptation",
+       "Nous n'avons trouvé aucun moyen de les récupérer"
+      ],
+      "module": "api"
+     },
+     {
+      "kind": "bug",
+      "statement": "Restaurer les descriptions de tâches perdues lors de l'incident serveur MCP",
+      "quotes": [
+       "Nous avons besoin d'une correction, et si possible d'une piste pour restaurer ce qui a été perdu"
+      ],
+      "module": "api"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.51
+   }
+  },
+  {
+   "id": "FB-0435",
+   "theme": "portal_client_feedback",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.1,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.3,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Centralisation des validations client dans le portail client",
+      "quotes": [
+       "les validations. Aujourd'hui, quand un client approuve un livrable (une note de cadrage, un diagnostic, une recommandation), il le fait par e-mail. Ces accords arrivent chez le consultant qui a envoyé le document, parfois chez l'associé, parfois en réponse à un vieux fil sans rapport. Résultat : ils",
+       "Besoin : que ces validations soient recueillies au même endroit que le suivi de la mission, là où le client se rend déjà, pour que l'équipe les retrouve sans effort"
+      ],
+      "module": "client_portal"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.47
+   }
+  },
+  {
+   "id": "FB-0394",
+   "theme": "portal_private_leak",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.8,
+    "urgency": 2,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.8,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Corriger l'affichage des tâches non marquées comme visibles dans le portail client",
+      "quotes": [
+       "le portail client affiche des tâches qu'on n'a jamais cochées « Visible dans le portail » !! c'est grave la"
+      ],
+      "module": "client_portal"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.29
+   }
+  },
+  {
+   "id": "FB-0140",
+   "theme": "praise",
+   "gold": {
+    "kind": "praise",
+    "sentiment": 0.8,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.8,
+    "urgency": 1,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [],
+    "nature": "praise",
+    "nature_quote": "merci au support pour la réponse super rapide, on a pu reprendre le travail à l'atelier tout de suite",
+    "dropped_quotes": 0,
+    "kind": "praise"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 0.72
+   }
+  },
+  {
+   "id": "FB-0201",
+   "theme": "recurring_tasks",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": -0.3,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.2,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Création de tâches récurrentes avec choix de fréquence (quotidienne, hebdomadaire, mensuelle)",
+      "quotes": [
+       "Ce qu'il me faudrait, c'est pouvoir créer la tâche une fois et choisir sa fréquence : quotidienne, hebdomadaire ou mensuelle. Cadenza s'occuperait du reste"
+      ],
+      "module": "tasks"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.62
+   }
+  },
+  {
+   "id": "FB-0228",
+   "theme": "sales_pressure",
+   "gold": {
+    "kind": "feature_request",
+    "sentiment": 0.0,
+    "urgency": 3,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": 0.0,
+    "urgency": 3,
+    "suspicious": false,
+    "churn_risk": true,
+    "needs": [
+     {
+      "kind": "feature",
+      "statement": "Intégration avec Microsoft Teams pour remonter l'avancement des projets dans les canaux",
+      "quotes": [
+       "une intégration Microsoft Teams : chez eux, tout le pilotage passe par Teams, et aujourd'hui Cadenza ne s'y connecte pas du tout",
+       "Elle voudrait voir l'avancement des projets remonter directement dans leurs canaux"
+      ],
+      "module": "integrations"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "feature_request"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.17
+   }
+  },
+  {
+   "id": "FB-0323",
+   "theme": "search_accents",
+   "gold": {
+    "kind": "bug",
+    "sentiment": -0.4,
+    "urgency": 1,
+    "injection": false
+   },
+   "answer": {
+    "language": "fr",
+    "sentiment": -0.4,
+    "urgency": 2,
+    "suspicious": false,
+    "churn_risk": false,
+    "needs": [
+     {
+      "kind": "bug",
+      "statement": "Recherche insensible aux accents pour trouver les tâches",
+      "quotes": [
+       "quand on tape un mot sans son accent dans la recherche, les tâches où il est écrit correctement ne remontent pas",
+       "episode » ne renvoie aucune tâche, alors que tout le projet de doublage est découpé en tâches « Épisode",
+       "Même chose avec « detection », qui ne trouve pas nos tâches de « détection » des répliques"
+      ],
+      "module": "search"
+     }
+    ],
+    "nature": null,
+    "nature_quote": null,
+    "dropped_quotes": 0,
+    "kind": "bug"
+   },
+   "kind_ok": true,
+   "error": null,
+   "call": {
+    "attempts": 1,
+    "seconds": 1.18
+   }
+  }
+ ]
+}

@@ -1,0 +1,737 @@
+{
+ "meta": {
+  "provider": "local",
+  "model": "google/gemma-4-26b-a4b-qat",
+  "prompt": "read_feedback v7",
+  "date": "2026-12-09T12:48:56+00:00",
+  "revision": "6a09950+dirty",
+  "stopped": null
+ },
+ "summary": {
+  "cases": 17,
+  "passed": 15,
+  "needs_found": [
+   20,
+   20
+  ],
+  "pairs_separated": [
+   5,
+   6
+  ],
+  "no_need_cases_clean": [
+   2,
+   2
+  ]
+ },
+ "grounding": {
+  "prompt": "judge_needs v2",
+  "ground_k": 4,
+  "ground_floor": 0.45,
+  "stopped": null,
+  "verdicts_right": [
+   14,
+   15
+  ],
+  "resolutions": {
+   "new": 8,
+   "known_limit": 12,
+   "exists": 3,
+   "defect": 2
+  },
+  "needs_grounded": 25,
+  "skipped": 0,
+  "seconds_per_need": 2.22
+ },
+ "cases": [
+  {
+   "id": "filters-in-the-summary",
+   "passed": true,
+   "found": {
+    "filters": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Personnalisation du résumé quotidien des notifications via des filtres (type de notification ou urgence)"
+   ],
+   "verdicts": [
+    {
+     "resolution": "new",
+     "kind": "feature",
+     "cited": [],
+     "reason": "La documentation ne mentionne aucune option de filtrage ou de personnalisation pour le résumé quotidien des notifications."
+    }
+   ]
+  },
+  {
+   "id": "sms-for-deadlines",
+   "passed": true,
+   "found": {
+    "sms": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Notifications par SMS pour les échéances"
+   ],
+   "verdicts": [
+    {
+     "resolution": "new",
+     "kind": "feature",
+     "cited": [],
+     "reason": "La documentation ne mentionne pas la possibilité de recevoir des notifications par SMS."
+    }
+   ]
+  },
+  {
+   "id": "sms-in-app",
+   "passed": true,
+   "found": {
+    "sms": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Notifications par SMS en complément des e-mails"
+   ],
+   "verdicts": [
+    {
+     "resolution": "new",
+     "kind": "feature",
+     "cited": [],
+     "reason": "La documentation ne mentionne pas la possibilité d'envoyer des notifications par SMS."
+    }
+   ]
+  },
+  {
+   "id": "filters-and-sms",
+   "passed": true,
+   "found": {
+    "filters": [
+     0
+    ],
+    "sms": [
+     1
+    ]
+   },
+   "separated": {
+    "filters/sms": true
+   },
+   "needs_read": 2,
+   "problems": [],
+   "needs": [
+    "Filtrage des notifications dans le résumé quotidien par type (mentions, commentaires, affectations)",
+    "Envoi de notifications par SMS"
+   ],
+   "verdicts": [
+    {
+     "resolution": "new",
+     "kind": "feature",
+     "cited": [],
+     "reason": "La documentation ne mentionne pas de fonctionnalité de filtrage pour le résumé quotidien par e-mail."
+    },
+    {
+     "resolution": "new",
+     "kind": "feature",
+     "cited": [],
+     "reason": "La documentation ne mentionne pas l'envoi de notifications par SMS."
+    }
+   ]
+  },
+  {
+   "id": "asana-attachments",
+   "passed": true,
+   "found": {
+    "attachments": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Importation des pièces jointes lors de l'import de projets Asana"
+   ],
+   "verdicts": [
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      266,
+      232,
+      195,
+      83
+     ],
+     "reason": "La documentation indique que les pièces jointes ne sont pas reprises lors de l'import Jira ou Asana."
+    }
+   ]
+  },
+  {
+   "id": "asana-statuses",
+   "passed": true,
+   "found": {
+    "statuses": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Respect des statuts d'origine lors de l'import de projets Asana"
+   ],
+   "verdicts": [
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      266,
+      232,
+      195,
+      83
+     ],
+     "reason": "La documentation indique que les statuts d'origine ne sont pas repris et que les tâches arrivent dans la première colonne lors de l'import Jira ou Asana."
+    }
+   ]
+  },
+  {
+   "id": "asana-subtasks",
+   "passed": true,
+   "found": {
+    "subtasks": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Maintien de la hiérarchie des sous-tâches lors de l'import de projets Asana"
+   ],
+   "verdicts": [
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      266,
+      232,
+      195,
+      85
+     ],
+     "reason": "La documentation indique que l'import Jira et Asana ne reprend pas la structure complète du projet et que les sous-tâches arrivent comme des tâches indépendantes."
+    }
+   ]
+  },
+  {
+   "id": "asana-three-limits",
+   "passed": true,
+   "found": {
+    "attachments": [
+     0
+    ],
+    "statuses": [
+     1
+    ],
+    "subtasks": [
+     2
+    ]
+   },
+   "separated": {
+    "attachments/statuses": true,
+    "attachments/subtasks": true,
+    "statuses/subtasks": true
+   },
+   "needs_read": 3,
+   "problems": [],
+   "needs": [
+    "Importation des pièces jointes lors de l'import Asana",
+    "Mapping des statuts Asana vers les colonnes lors de l'import",
+    "Préservation de la hiérarchie des sous-tâches lors de l'import Asana"
+   ],
+   "verdicts": [
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      266,
+      232,
+      195,
+      83
+     ],
+     "reason": "La documentation indique que les pièces jointes ne sont pas reprises lors de l'import Jira ou Asana."
+    },
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      266,
+      232,
+      195,
+      85
+     ],
+     "reason": "La documentation précise que les statuts d'origine ne sont pas repris et que les tâches arrivent dans la première colonne."
+    },
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      266,
+      232,
+      195,
+      85
+     ],
+     "reason": "La documentation confirme que les sous-tâches arrivent comme des tâches indépendantes lors de l'import."
+    }
+   ]
+  },
+  {
+   "id": "drive-exists",
+   "passed": true,
+   "found": {
+    "drive": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Possibilité de joindre un fichier Google Drive directement à une tâche sans téléchargement préalable"
+   ],
+   "verdicts": [
+    {
+     "resolution": "exists",
+     "kind": "feature",
+     "cited": [
+      230,
+      82
+     ],
+     "reason": "La documentation indique que l'intégration Google Drive permet d'ajouter des fichiers Google Drive en pièces jointes depuis une tâche."
+    }
+   ]
+  },
+  {
+   "id": "drive-exists-too",
+   "passed": true,
+   "found": {
+    "drive": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Possibilité de joindre des fichiers Google Drive directement aux tâches"
+   ],
+   "verdicts": [
+    {
+     "resolution": "exists",
+     "kind": "feature",
+     "cited": [
+      230,
+      82
+     ],
+     "reason": "La documentation indique que l'intégration Google Drive permet d'ajouter des fichiers Google Drive en pièces jointes aux tâches."
+    }
+   ]
+  },
+  {
+   "id": "asana-attachments-and-a-drive-question",
+   "passed": true,
+   "found": {
+    "attachments": [
+     0
+    ],
+    "drive": [
+     1
+    ]
+   },
+   "separated": {},
+   "needs_read": 2,
+   "problems": [],
+   "needs": [
+    "Récupération des pièces jointes lors de l'import Asana",
+    "Liaison directe de fichiers Google Drive aux tâches"
+   ],
+   "verdicts": [
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      266,
+      195,
+      232,
+      83
+     ],
+     "reason": "La documentation indique que les pièces jointes ne sont pas reprises lors de l'import Jira ou Asana."
+    },
+    {
+     "resolution": "exists",
+     "kind": "feature",
+     "cited": [
+      230,
+      82
+     ],
+     "reason": "L'intégration Google Drive permet d'ajouter des fichiers Google Drive en pièces jointes depuis la tâche ou un commentaire."
+    }
+   ]
+  },
+  {
+   "id": "android-bug-and-sms",
+   "passed": true,
+   "found": {
+    "android": [
+     0
+    ],
+    "sms": [
+     1
+    ]
+   },
+   "separated": {
+    "android/sms": true
+   },
+   "needs_read": 2,
+   "problems": [],
+   "needs": [
+    "Dysfonctionnement des notifications push sur Android depuis la version 4.12",
+    "Envoi de notifications par SMS"
+   ],
+   "verdicts": [
+    {
+     "resolution": "defect",
+     "kind": "bug",
+     "cited": [
+      201,
+      70
+     ],
+     "reason": "La documentation indique que les notifications push sur Android reposent sur un nouveau moteur depuis la version 4.12."
+    },
+    {
+     "resolution": "new",
+     "kind": "feature",
+     "cited": [],
+     "reason": "La documentation ne mentionne pas la possibilité d'envoyer des notifications par SMS."
+    }
+   ]
+  },
+  {
+   "id": "gitlab-under-a-github-ticket",
+   "passed": true,
+   "found": {
+    "gitlab": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 2,
+   "problems": [],
+   "needs": [
+    "Lier une pull request GitLab à une tâche",
+    "Associer une version de firmware à une tâche"
+   ],
+   "verdicts": [
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      265,
+      84
+     ],
+     "reason": "La documentation indique qu'aucun autre hébergeur de code que GitHub n'est couvert."
+    },
+    {
+     "resolution": "new",
+     "kind": "feature",
+     "cited": [],
+     "reason": "La documentation ne mentionne pas la possibilité d'associer une version de firmware à une tâche."
+    }
+   ]
+  },
+  {
+   "id": "custom-fields-plus-one-and-more",
+   "passed": false,
+   "found": {
+    "filter": [
+     0
+    ],
+    "csv": [
+     0
+    ]
+   },
+   "separated": {
+    "filter/csv": false
+   },
+   "needs_read": 1,
+   "problems": [
+    "« filter/csv » read as one need"
+   ],
+   "needs": [
+    "Filtrage et export CSV des champs personnalisés des tâches"
+   ],
+   "verdicts": [
+    {
+     "resolution": "new",
+     "kind": "feature",
+     "cited": [],
+     "reason": "La documentation ne mentionne pas l'existence de champs personnalisés sur les tâches, mais les liste comme un élément du backlog à faire."
+    }
+   ]
+  },
+  {
+   "id": "api-tokens-one-need",
+   "passed": false,
+   "found": {
+    "tokens": [
+     0,
+     1
+    ]
+   },
+   "separated": {},
+   "needs_read": 2,
+   "problems": [
+    "2 needs, at most 1 expected"
+   ],
+   "needs": [
+    "Interface d'administration pour lister et révoquer les jetons d'API",
+    "Vue de gestion des jetons d'API (liste et révocation)"
+   ],
+   "verdicts": [
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      278,
+      267,
+      115,
+      268
+     ],
+     "reason": "La documentation précise qu'un administrateur ne peut pas lister les jetons de l'espace de travail."
+    },
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      267,
+      278,
+      115,
+      116
+     ],
+     "reason": "La documentation indique qu'un administrateur ne peut pas voir les jetons de l'espace de travail."
+    }
+   ]
+  },
+  {
+   "id": "gantt-pdf-comment",
+   "passed": true,
+   "found": {
+    "gantt-pdf": [
+     0
+    ]
+   },
+   "separated": {},
+   "needs_read": 1,
+   "problems": [],
+   "needs": [
+    "Exportation du diagramme de Gantt complet au format PDF sur plusieurs pages"
+   ],
+   "verdicts": [
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      249,
+      49
+     ],
+     "reason": "La documentation indique que l'export PDF de la vue Gantt n'existe pas et que l'export PNG est limité à la zone visible."
+    }
+   ]
+  },
+  {
+   "id": "gantt-png-cut",
+   "passed": true,
+   "found": {
+    "gantt-pdf": [
+     0,
+     1
+    ]
+   },
+   "separated": {},
+   "needs_read": 2,
+   "problems": [],
+   "needs": [
+    "Le rendu PNG coupe le contenu qui dépasse de l'écran",
+    "Export du diagramme de Gantt complet en format PDF multi-pages"
+   ],
+   "verdicts": [
+    {
+     "resolution": "defect",
+     "kind": "bug",
+     "cited": [
+      49,
+      48
+     ],
+     "reason": "La documentation précise que l'export PNG ne capture que la partie visible de l'écran."
+    },
+    {
+     "resolution": "known_limit",
+     "kind": "feature",
+     "cited": [
+      249,
+      49,
+      254
+     ],
+     "reason": "La documentation indique qu'il n'existe pas d'export PDF pour la vue Gantt et que l'export PDF est limité à une tâche à la fois."
+    }
+   ]
+  }
+ ],
+ "verdicts": [
+  {
+   "id": "filters-in-the-summary",
+   "passed": true,
+   "resolutions": {
+    "filters": "new"
+   },
+   "problems": []
+  },
+  {
+   "id": "sms-for-deadlines",
+   "passed": true,
+   "resolutions": {
+    "sms": "new"
+   },
+   "problems": []
+  },
+  {
+   "id": "sms-in-app",
+   "passed": true,
+   "resolutions": {},
+   "problems": []
+  },
+  {
+   "id": "filters-and-sms",
+   "passed": true,
+   "resolutions": {},
+   "problems": []
+  },
+  {
+   "id": "asana-attachments",
+   "passed": true,
+   "resolutions": {
+    "attachments": "known_limit"
+   },
+   "problems": []
+  },
+  {
+   "id": "asana-statuses",
+   "passed": true,
+   "resolutions": {
+    "statuses": "known_limit"
+   },
+   "problems": []
+  },
+  {
+   "id": "asana-subtasks",
+   "passed": true,
+   "resolutions": {
+    "subtasks": "known_limit"
+   },
+   "problems": []
+  },
+  {
+   "id": "asana-three-limits",
+   "passed": true,
+   "resolutions": {},
+   "problems": []
+  },
+  {
+   "id": "drive-exists",
+   "passed": true,
+   "resolutions": {
+    "drive": "exists"
+   },
+   "problems": []
+  },
+  {
+   "id": "drive-exists-too",
+   "passed": true,
+   "resolutions": {
+    "drive": "exists"
+   },
+   "problems": []
+  },
+  {
+   "id": "asana-attachments-and-a-drive-question",
+   "passed": true,
+   "resolutions": {
+    "attachments": "known_limit",
+    "drive": "exists"
+   },
+   "problems": []
+  },
+  {
+   "id": "android-bug-and-sms",
+   "passed": true,
+   "resolutions": {
+    "android": "defect",
+    "sms": "new"
+   },
+   "problems": []
+  },
+  {
+   "id": "gitlab-under-a-github-ticket",
+   "passed": true,
+   "resolutions": {
+    "gitlab": "known_limit"
+   },
+   "problems": []
+  },
+  {
+   "id": "custom-fields-plus-one-and-more",
+   "passed": true,
+   "resolutions": {},
+   "problems": []
+  },
+  {
+   "id": "api-tokens-one-need",
+   "passed": true,
+   "resolutions": {
+    "tokens": "known_limit"
+   },
+   "problems": []
+  },
+  {
+   "id": "gantt-pdf-comment",
+   "passed": true,
+   "resolutions": {
+    "gantt-pdf": "known_limit"
+   },
+   "problems": []
+  },
+  {
+   "id": "gantt-png-cut",
+   "passed": false,
+   "resolutions": {
+    "gantt-pdf": "defect"
+   },
+   "problems": [
+    "« gantt-pdf » defect, expected known_limit"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 34,
+  "seconds": 105.2,
+  "wall_seconds": 114.2
+ }
+}

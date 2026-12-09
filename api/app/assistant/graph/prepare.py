@@ -69,6 +69,8 @@ from app.assistant.refs import (
     ask_which,
     pick,
     resolve,
+    seed_keys_written,
+    writes_external,
 )
 from app.assistant.skills.commands import command_in
 from app.assistant.tools.ports import AssistantData, StoryCard, StoryDrafts
@@ -280,6 +282,11 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # Keys read from the data, not guessed (« BL-11 » → its sequence id, from the backlog snapshot).
     known = await ctx.tools.data.known(question)
     named = resolve(question, known, types=FETCHABLE)
+    # A seed key she wrote is said by code, not left to the model (BL rules in the prompts misled Gemma).
+    notes += [
+        f"« {seed} », écrit par la PO, est l'ancien nom de l'élément {ref} : cite-le par {ref}"
+        for seed, ref in seed_keys_written(question, known)
+    ]
     # A bare number is settled by code (ADR-060): against what the conversation is about first (the focus, and
     # the screen), then against everything the thread showed.
     before = focus_of(state)
@@ -341,7 +348,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         )
     read = list(dict.fromkeys([*pointed, *([beside] if beside else [])]))[:MAX_PREFETCH]
     focus = start_turn(before, named=objects)
-    fetched, chips, found, cards = await prefetch(ctx, read, turn)
+    fetched, chips, found, cards = await prefetch(ctx, read, turn, seed_keys=writes_external(question))
     focus = with_cards(focus, cards)
     focus_block, focus_cut = render_focus(focus, follow, limit=ctx.budget.focus)
     writable = _writable(question, state.get("seen", {}), seen, follow)

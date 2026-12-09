@@ -21,7 +21,8 @@
      `draft_story` v3, et la révision passe le même contrôle des chiffres (`check.source_figures`). Aucun
      exemple neuf. Pas de mesure propre : l'éval `draft` mesure la première critique (2026-12-08 : 0,375 en
      local, 1,0 sur mistral), et le nombre de révisions par story n'est relevé que par run (`run.stats`,
-     `revisions`), pas par une éval. Delta v3 : à mesurer (make eval, T9.8). -->
+     `revisions`), pas par une éval. Pas d'éval propre (2026-12-09) : la révision tourne dans l'éval de
+     rédaction (make eval-stories KIND=draft), sans échec sur les deux modèles. -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à écrire son backlog. Une user
 story a été rédigée à partir d'une demande client et des besoins qui la justifient, puis relue selon les

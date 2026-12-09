@@ -13,8 +13,9 @@
      `lu_comme` est défini ; un besoin d'un retour signalé, montré sans citations, se juge sur son énoncé ;
      « absente » sort des symptômes de `defect` (il se lisait comme une limite ou un manque). Dernière mesure :
      la recherche seule, make eval-grounding (2026-12-07 : recall@1 76,5 %, recall@3 100 %, MRR 0,853) et le run
-     en direct #441 (17 besoins ancrés, 0 échec) ; les verdicts du modèle jamais mesurés par une éval. Delta
-     d'éval : à mesurer (make eval, T9.8). -->
+     en direct #441 (17 besoins ancrés, 0 échec) ; les verdicts du modèle jamais mesurés par une éval. Mesuré
+     v2 (2026-12-09, make eval CASES=1, ancrage) : un seul écart sur les deux modèles, gantt-png-cut, attendu
+     limite connue (Gemma « défaut », Mistral « existe »). -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet. Une première lecture a relevé, dans
 un retour client, des **besoins** : chacun est une chose que le client demande de construire ou de corriger. Ton

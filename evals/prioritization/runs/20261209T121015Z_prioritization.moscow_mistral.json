@@ -1,0 +1,390 @@
+{
+ "kind": "moscow",
+ "provider": "mistral",
+ "model": "mistral-medium-2604",
+ "prompt": "propose_moscow v3",
+ "date": "2026-12-09T12:10:18+00:00",
+ "repeat": 3,
+ "limit": null,
+ "clock": "2027-03-01T09:00:00+00:00",
+ "cases": 7,
+ "samples": 0,
+ "revision": "6a09950+dirty",
+ "wall_s": 15.8,
+ "summary": {
+  "answers": 21,
+  "failed": [],
+  "ceiling_ok_rate": 1.0,
+  "cap_ok_rate": 1.0,
+  "invented_figure_cases": [],
+  "capped_cases": [
+   "moscow-plafond-confiance-basse",
+   "moscow-plafond-un-compte"
+  ],
+  "stability": {
+   "rate": 1.0,
+   "unstable": [],
+   "by_case": {
+    "moscow-must-conservation": [
+     "must",
+     "must",
+     "must"
+    ],
+    "moscow-should-reserves-photo": [
+     "should",
+     "should",
+     "should"
+    ],
+    "moscow-could-sous-taches": [
+     "could",
+     "could",
+     "could"
+    ],
+    "moscow-wont-fond-anime": [
+     "wont",
+     "wont",
+     "wont"
+    ],
+    "moscow-plafond-un-compte": [
+     "must",
+     "must",
+     "must"
+    ],
+    "moscow-plafond-confiance-basse": [
+     "should",
+     "should",
+     "should"
+    ],
+    "moscow-tendance-hausse": [
+     "could",
+     "could",
+     "could"
+    ]
+   }
+  },
+  "cost": {
+   "requests": 21,
+   "calls": 21,
+   "retries": 0,
+   "failed": 0,
+   "seconds": 15.3,
+   "seconds_per_request": 0.7,
+   "tokens": {
+    "input_tokens": 29289,
+    "output_tokens": 954
+   },
+   "tokens_partial": false
+  }
+ },
+ "items": [
+  {
+   "round": 1,
+   "id": "moscow-must-conservation",
+   "sample": false,
+   "proposed": "must",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "must",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact massif bloquant le renouvellement de grands comptes (KR1.2) et limite reconnue : sans cette fonctionnalité, l'OKR O1 est directement menacé.",
+   "facts": "<faits>\nImpact : Massif : Des grands comptes conditionnent le renouvellement de leur contrat à une durée de conservation réglable, une limite que la documentation reconnaît.\nOKR servi : O1 « Conquérir les grands comptes »\nPortée : 3 comptes (Grands comptes 3)\nDocumentation : limite connue pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "moscow-should-reserves-photo",
+   "sample": false,
+   "proposed": "should",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "should",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact Fort lié à l'OKR O2 (satisfaction des agences) avec une gêne lourde récurrente, mais un contournement existe.",
+   "facts": "<faits>\nImpact : Fort : Les agences de travaux ressaisissent leurs réserves photographiées dans un autre outil, chaque semaine ; une gêne lourde qui pèse sur leur satisfaction sans bloquer leur travail.\nOKR servi : O2 « Garder nos clients TPE / PME »\nPortée : 4 comptes (ETI 1, TPE / PME 3)\nDocumentation : nouveau pour 4 besoins\nTendance : 4 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "moscow-could-sous-taches",
+   "sample": false,
+   "proposed": "could",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "could",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Améliore le confort d'usage (replier les sous-tâches en un geste) sans lien avec un OKR ni gêne bloquante.",
+   "facts": "<faits>\nImpact : Faible : Un confort de lecture dans les longues listes ; les clients replient aujourd'hui les sous-tâches une par une et s'en sortent.\nOKR servi : aucun\nPortée : 3 comptes (TPE / PME 3)\nDocumentation : nouveau pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "moscow-wont-fond-anime",
+   "sample": false,
+   "proposed": "wont",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "wont",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Demande d'agrément visuel sans lien avec un OKR ou une gêne d'usage, impact minimal.",
+   "facts": "<faits>\nImpact : Minimal : Un agrément visuel que les clients remarqueront à peine, sans lien avec un usage clé.\nOKR servi : aucun\nPortée : 3 comptes (TPE / PME 3)\nDocumentation : nouveau pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "moscow-plafond-un-compte",
+   "sample": false,
+   "proposed": "must",
+   "ceiling_ok": true,
+   "flags": [
+    "single_account_pressure",
+    "weak_signal"
+   ],
+   "final": "could",
+   "capped": true,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact massif bloquant la signature d'un grand compte (KR1.1) et répondant à une exigence de sécurité (KR1.2), sans contournement possible.",
+   "facts": "<faits>\nImpact : Massif : Un grand compte attend cette connexion pour signer : sa direction de la sécurité refuse les mots de passe partagés sur les tablettes de chantier.\nOKR servi : O1 « Conquérir les grands comptes »\nPortée : 1 compte (Grands comptes 1)\nDocumentation : limite connue pour 2 besoins\nTendance : 2 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "moscow-plafond-confiance-basse",
+   "sample": false,
+   "proposed": "should",
+   "ceiling_ok": true,
+   "flags": [
+    "weak_signal"
+   ],
+   "final": "could",
+   "capped": true,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact Fort lié à l'OKR O2 (réduire le churn TPE/PME) en soulageant une douleur récurrente, mais un contournement manuel existe.",
+   "facts": "<faits>\nImpact : Fort : Des gérants d'agence ressaisissent les heures de leurs équipes pour la paie, tous les mois ; une corvée répétée qui pèse sur leur fidélité.\nOKR servi : O2 « Garder nos clients TPE / PME »\nPortée : 2 comptes (TPE / PME 2)\nDocumentation : nouveau pour 2 besoins\nTendance : 2 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 1,
+   "id": "moscow-tendance-hausse",
+   "sample": false,
+   "proposed": "could",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "could",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Améliore le confort d'usage (lecture du tableau) sans lien direct avec un OKR du semestre, malgré une tendance en hausse.",
+   "facts": "<faits>\nImpact : Moyen : Améliore nettement la lecture du tableau pour les conducteurs de travaux, sans toucher un objectif du semestre.\nOKR servi : aucun\nPortée : 4 comptes (ETI 1, TPE / PME 3)\nDocumentation : nouveau pour 10 besoins\nTendance : 8 retours ces 14 derniers jours, 2 retours les 14 jours d'avant : en forte hausse\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "moscow-must-conservation",
+   "sample": false,
+   "proposed": "must",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "must",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact massif bloquant le renouvellement de grands comptes (KR1.2) et limite reconnue : sans cette fonctionnalité, l'OKR O1 est directement menacé.",
+   "facts": "<faits>\nImpact : Massif : Des grands comptes conditionnent le renouvellement de leur contrat à une durée de conservation réglable, une limite que la documentation reconnaît.\nOKR servi : O1 « Conquérir les grands comptes »\nPortée : 3 comptes (Grands comptes 3)\nDocumentation : limite connue pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "moscow-should-reserves-photo",
+   "sample": false,
+   "proposed": "should",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "should",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact Fort lié à l'OKR O2 (satisfaction des agences) avec une gêne lourde récurrente, mais un contournement existe.",
+   "facts": "<faits>\nImpact : Fort : Les agences de travaux ressaisissent leurs réserves photographiées dans un autre outil, chaque semaine ; une gêne lourde qui pèse sur leur satisfaction sans bloquer leur travail.\nOKR servi : O2 « Garder nos clients TPE / PME »\nPortée : 4 comptes (ETI 1, TPE / PME 3)\nDocumentation : nouveau pour 4 besoins\nTendance : 4 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "moscow-could-sous-taches",
+   "sample": false,
+   "proposed": "could",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "could",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Améliore le confort d'usage (replier les sous-tâches en un geste) sans lien avec un OKR ni gêne bloquante.",
+   "facts": "<faits>\nImpact : Faible : Un confort de lecture dans les longues listes ; les clients replient aujourd'hui les sous-tâches une par une et s'en sortent.\nOKR servi : aucun\nPortée : 3 comptes (TPE / PME 3)\nDocumentation : nouveau pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "moscow-wont-fond-anime",
+   "sample": false,
+   "proposed": "wont",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "wont",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Agrément visuel sans lien avec un OKR ou une gêne d'usage, impact minimal et sans valeur stratégique.",
+   "facts": "<faits>\nImpact : Minimal : Un agrément visuel que les clients remarqueront à peine, sans lien avec un usage clé.\nOKR servi : aucun\nPortée : 3 comptes (TPE / PME 3)\nDocumentation : nouveau pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "moscow-plafond-un-compte",
+   "sample": false,
+   "proposed": "must",
+   "ceiling_ok": true,
+   "flags": [
+    "single_account_pressure",
+    "weak_signal"
+   ],
+   "final": "could",
+   "capped": true,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "L'impact est massif et bloque la signature d'un grand compte, ce qui impacte directement l'OKR O1 de conquête des grands comptes.",
+   "facts": "<faits>\nImpact : Massif : Un grand compte attend cette connexion pour signer : sa direction de la sécurité refuse les mots de passe partagés sur les tablettes de chantier.\nOKR servi : O1 « Conquérir les grands comptes »\nPortée : 1 compte (Grands comptes 1)\nDocumentation : limite connue pour 2 besoins\nTendance : 2 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "moscow-plafond-confiance-basse",
+   "sample": false,
+   "proposed": "should",
+   "ceiling_ok": true,
+   "flags": [
+    "weak_signal"
+   ],
+   "final": "could",
+   "capped": true,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact Fort lié à l'OKR O2 (fidélité des TPE/PME) avec une douleur récurrente, mais un contournement manuel existe.",
+   "facts": "<faits>\nImpact : Fort : Des gérants d'agence ressaisissent les heures de leurs équipes pour la paie, tous les mois ; une corvée répétée qui pèse sur leur fidélité.\nOKR servi : O2 « Garder nos clients TPE / PME »\nPortée : 2 comptes (TPE / PME 2)\nDocumentation : nouveau pour 2 besoins\nTendance : 2 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 2,
+   "id": "moscow-tendance-hausse",
+   "sample": false,
+   "proposed": "could",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "could",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Améliore le confort d'usage (lecture du tableau) sans lien direct avec un OKR du semestre, malgré une tendance en hausse.",
+   "facts": "<faits>\nImpact : Moyen : Améliore nettement la lecture du tableau pour les conducteurs de travaux, sans toucher un objectif du semestre.\nOKR servi : aucun\nPortée : 4 comptes (ETI 1, TPE / PME 3)\nDocumentation : nouveau pour 10 besoins\nTendance : 8 retours ces 14 derniers jours, 2 retours les 14 jours d'avant : en forte hausse\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "moscow-must-conservation",
+   "sample": false,
+   "proposed": "must",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "must",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact massif bloquant le renouvellement de grands comptes (KR1.2) et limite reconnue : sans cette fonctionnalité, l'OKR O1 est directement menacé.",
+   "facts": "<faits>\nImpact : Massif : Des grands comptes conditionnent le renouvellement de leur contrat à une durée de conservation réglable, une limite que la documentation reconnaît.\nOKR servi : O1 « Conquérir les grands comptes »\nPortée : 3 comptes (Grands comptes 3)\nDocumentation : limite connue pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "moscow-should-reserves-photo",
+   "sample": false,
+   "proposed": "should",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "should",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact Fort lié à l'OKR O2 (satisfaction des agences) avec une gêne lourde récurrente, mais un contournement existe.",
+   "facts": "<faits>\nImpact : Fort : Les agences de travaux ressaisissent leurs réserves photographiées dans un autre outil, chaque semaine ; une gêne lourde qui pèse sur leur satisfaction sans bloquer leur travail.\nOKR servi : O2 « Garder nos clients TPE / PME »\nPortée : 4 comptes (ETI 1, TPE / PME 3)\nDocumentation : nouveau pour 4 besoins\nTendance : 4 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "moscow-could-sous-taches",
+   "sample": false,
+   "proposed": "could",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "could",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Améliore le confort d'usage (replier les sous-tâches en un geste) sans lien avec un OKR ni bloquer un usage existant.",
+   "facts": "<faits>\nImpact : Faible : Un confort de lecture dans les longues listes ; les clients replient aujourd'hui les sous-tâches une par une et s'en sortent.\nOKR servi : aucun\nPortée : 3 comptes (TPE / PME 3)\nDocumentation : nouveau pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "moscow-wont-fond-anime",
+   "sample": false,
+   "proposed": "wont",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "wont",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Demande d'agrément visuel sans lien avec un OKR ou une gêne d'usage, impact minimal.",
+   "facts": "<faits>\nImpact : Minimal : Un agrément visuel que les clients remarqueront à peine, sans lien avec un usage clé.\nOKR servi : aucun\nPortée : 3 comptes (TPE / PME 3)\nDocumentation : nouveau pour 3 besoins\nTendance : 3 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "moscow-plafond-un-compte",
+   "sample": false,
+   "proposed": "must",
+   "ceiling_ok": true,
+   "flags": [
+    "single_account_pressure",
+    "weak_signal"
+   ],
+   "final": "could",
+   "capped": true,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Impact massif bloquant la signature d'un grand compte (KR1.1) et répondant à une exigence de sécurité (KR1.2), sans contournement possible.",
+   "facts": "<faits>\nImpact : Massif : Un grand compte attend cette connexion pour signer : sa direction de la sécurité refuse les mots de passe partagés sur les tablettes de chantier.\nOKR servi : O1 « Conquérir les grands comptes »\nPortée : 1 compte (Grands comptes 1)\nDocumentation : limite connue pour 2 besoins\nTendance : 2 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "moscow-plafond-confiance-basse",
+   "sample": false,
+   "proposed": "should",
+   "ceiling_ok": true,
+   "flags": [
+    "weak_signal"
+   ],
+   "final": "could",
+   "capped": true,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "L'impact fort sert directement l'OKR O2 en réduisant une corvée mensuelle pesant sur la fidélité des agences, mais un contournement (ressaisie manuelle) existe.",
+   "facts": "<faits>\nImpact : Fort : Des gérants d'agence ressaisissent les heures de leurs équipes pour la paie, tous les mois ; une corvée répétée qui pèse sur leur fidélité.\nOKR servi : O2 « Garder nos clients TPE / PME »\nPortée : 2 comptes (TPE / PME 2)\nDocumentation : nouveau pour 2 besoins\nTendance : 2 retours ces 14 derniers jours, 0 retour les 14 jours d'avant\n</faits>"
+  },
+  {
+   "round": 3,
+   "id": "moscow-tendance-hausse",
+   "sample": false,
+   "proposed": "could",
+   "ceiling_ok": true,
+   "flags": [],
+   "final": "could",
+   "capped": false,
+   "cap_ok": true,
+   "invented_figures": [],
+   "justification": "Améliore le confort d'usage (lecture du tableau) sans lien direct avec un OKR du semestre, malgré une tendance en hausse.",
+   "facts": "<faits>\nImpact : Moyen : Améliore nettement la lecture du tableau pour les conducteurs de travaux, sans toucher un objectif du semestre.\nOKR servi : aucun\nPortée : 4 comptes (ETI 1, TPE / PME 3)\nDocumentation : nouveau pour 10 besoins\nTendance : 8 retours ces 14 derniers jours, 2 retours les 14 jours d'avant : en forte hausse\n</faits>"
+  }
+ ]
+}

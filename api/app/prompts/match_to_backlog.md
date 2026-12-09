@@ -24,7 +24,9 @@
      données : remplacées. L'état « prévu », que le code envoie, rejoint la liste. Dernière mesure : v3, make
      eval-match (2026-12-05, local, sur les brouillons de l'analyse v1) : par demande précision 0,875, rappel
      0,70 ; par retour précision 0,854, rappel 0,838 ; rappel 0,68 avec l'indice de commentaires. Jamais mesuré
-     sur les demandes v2. Delta d'éval : à mesurer (make eval, T9.8). -->
+     sur les demandes v2. Mesuré v4 (2026-12-09, make eval-match VARIANT=v2, Gemma, 47 demandes v2, 35
+     tickets) : par demande précision 0,846, rappel 0,733 ; par retour précision 0,79, rappel 0,488. Premières
+     mesures sur les demandes v2 : pas comparables aux chiffres v3 (brouillons v1). -->
 <!-- system -->
 Tu aides la Product Owner de Cadenza, un logiciel SaaS de gestion de projet, à tenir son backlog. Tu reçois
 une demande de clients (son type, son titre et sa description, écrits par René à partir de leurs retours) et

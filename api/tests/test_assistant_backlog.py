@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import ToolMessage
 
-from app.assistant.refs import Known, ObjectRef, resolve, writes_external
+from app.assistant.refs import Known, ObjectRef, resolve, seed_keys_written, writes_external
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import SqlAssistantData
 from app.assistant.tools.readers import items as items_reader
@@ -38,7 +38,7 @@ from app.assistant.tools.readers.objects import FETCHABLE, GetObjectArgs
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.v1 import V1_TOOLS
 from app.assistant.tools.sets.v2 import V2_TOOLS
-from app.assistant.tools.tool import render_result
+from app.assistant.tools.tool import render_result, without_seed_keys
 from app.backlog.links import BacklogIndex, LinkedRequest, LinkRows, PlaneSourced
 from app.backlog.snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache, read_snapshot
 from app.connectors.plane import NewWorkItem, State
@@ -664,3 +664,42 @@ def test_v2_lists_and_searches_the_items_rene_pushed() -> None:
         "by_rene" in V2_TOOLS["list_items"].spec.description
         and "by_rene" in V2_TOOLS["search"].spec.description
     )
+
+
+def test_a_seed_key_is_shown_to_the_model_only_on_a_turn_where_the_po_wrote_one() -> None:
+    """Golden bench 2026-12-09: Gemma, shown « aussi_nomme: BL-07 » beside CAD-7 on a question that named no
+    BL key, linked `BL-07` twice and fell back. The readers keep the seed key (the chips and code read it);
+    the model reads it only when her message writes one."""
+    seq = WORLD.seq("Tâches récurrentes")
+    chat = Chat(STOP, answer_json(f"[CAD-{seq}](CAD-{seq}) est à faire."), data=BacklogData())
+    chat.ask(f"Où en est CAD-{seq} ?")
+    seen = everything_seen(chat.model)
+    assert f"CAD-{seq}" in seen and "aussi_nomme" not in seen and "BL-07" not in seen
+    (answer,) = chat.answers()
+    assert answer["fallback"] is False
+
+
+def test_a_seed_key_the_po_wrote_is_told_by_code_as_the_old_name_of_its_item() -> None:
+    seq = WORLD.seq("Suivi du temps")
+    said = f"[CAD-{seq}](CAD-{seq}), anciennement BL-11, est en cours."
+    chat = Chat(STOP, answer_json(said), data=BacklogData())
+    chat.ask("Est-ce que BL-11 est en cours ?")
+    seen = everything_seen(chat.model)
+    assert f"« BL-11 », écrit par la PO, est l'ancien nom de l'élément CAD-{seq}" in seen
+    assert "aussi_nomme" in seen  # her turn wrote a seed key: the data show it beside CAD-N
+
+
+def test_without_seed_keys_drops_the_alias_at_every_depth_and_nothing_else() -> None:
+    nested = [{"ref": "REQ-2", "aussi_nomme": "x"}]
+    data = {"items": [{"ref": "CAD-7", "aussi_nomme": "BL-07", "requests": nested}]}
+    assert without_seed_keys(data) == {"items": [{"ref": "CAD-7", "requests": [{"ref": "REQ-2"}]}]}
+    assert data["items"][0]["aussi_nomme"] == "BL-07"  # the reader's data is left as it was
+
+
+def test_seed_keys_written_reads_each_known_bl_key_once_in_order() -> None:
+    known = Known(external={11: 17, 7: 3})
+    assert seed_keys_written("BL-11, bl11 puis BL-7 et BL-99 ?", known) == [
+        ("BL-11", ObjectRef("backlog", 17)),
+        ("BL-7", ObjectRef("backlog", 3)),
+    ]  # BL-99 is no item: nothing to say
+    assert seed_keys_written("Où en est CAD-11 ?", known) == []

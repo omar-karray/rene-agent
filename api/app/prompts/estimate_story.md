@@ -20,7 +20,8 @@
      René, T9.8). `reference_id` est désormais « l'identifiant tel qu'il est listé ci-dessus », dans le prompt et
      dans la description du schéma. Aucun autre changement. Dernière mesure (v5, 2026-12-04 et 2026-12-08, 5
      références x 3) : local exact 0,6, à un cran 0,8, stabilité 1,0 ; mistral 0,5 / 0,929 / 0,5 (1 appel
-     échoué sur 15). Delta v6 : à mesurer (make eval, T9.8). -->
+     échoué sur 15). Mesuré v6 (2026-12-09, 5 stories x 3) : Gemma exacte 0,8, à un pas près 0,8, stable 1,0 ;
+     Mistral exacte 0,333, à un pas près 1,0, stable 0,8 ; aucun échec. -->
 <!-- system -->
 Tu aides l'équipe de Cadenza, un logiciel SaaS de gestion de projet, à estimer son backlog en points de
 complexité. Tu estimes **une** user story **par comparaison** avec des stories que l'équipe a déjà livrées et
