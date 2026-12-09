@@ -345,10 +345,14 @@ bench-resolve: ## Resolve René's lead sets on today's state: make bench-resolve
 # bench's code (app/bench/score.py) with the owner's gates. SET: a lead source (its latest resolved version;
 # make bench-resolve first) or a set id. MODELS: one or two chats, René A then René B. Kept as
 # evals/runs/assistant-<time>.json (score and JSON export per session); STRICT=1 fails when a gate is not met.
-eval-assistant: ## René's chat on the bench: make eval-assistant [SET=questions|golden|golden:<area>|focus|writes|qs-…] [MODELS=local,mistral] [LIMIT=5] [REPEAT=3] [MODE=auto] [TOOLS=v2] [WRITES=1] [STRICT=1]
+# TC.34: SESSION=<id> asks again in that session (no new one): ONLY a preset (not_answered, fail, partial,
+# not_pass, not_asked, all; `:a`/`:b` for one chat) or cells ("q01:a q05 q07-q09"), CHAT=a|b; each chat on the
+# model of its latest answers there unless MODELS names them.
+eval-assistant: ## René's chat on the bench: make eval-assistant [SET=questions|golden|golden:<area>|focus|writes|qs-…] [MODELS=local,mistral] [LIMIT=5] [REPEAT=3] [MODE=auto] [TOOLS=v2] [WRITES=1] [STRICT=1] · again in a session: SESSION=<id> [ONLY=not_pass|"q01:a q05"] [CHAT=a|b]
 	@out=evals/runs/assistant-$$(date -u +%Y%m%dT%H%M%SZ).json; \
-	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.bench.cli run --set $(or $(SET),questions) \
-	    --models $(or $(MODELS),local) $(if $(LIMIT),--limit $(LIMIT)) $(if $(REPEAT),--repeat $(REPEAT)) \
+	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.bench.cli run \
+	    $(if $(SESSION),--session $(SESSION) --only "$(or $(ONLY),all)" $(if $(CHAT),--chat $(CHAT)),--set $(or $(SET),questions)) \
+	    $(if $(MODELS),--models $(MODELS)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(REPEAT),--repeat $(REPEAT)) \
 	    $(if $(MODE),--mode $(MODE)) $(if $(TOOLS),--tools $(TOOLS)) $(if $(WRITES),--writes) \
 	    $(if $(STRICT),--strict) > $$out.part; status=$$?; \
 	  if [ -s $$out.part ]; then mv $$out.part $$out && echo "→ $$out"; else rm -f $$out.part; fi; \

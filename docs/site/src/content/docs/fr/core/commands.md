@@ -76,6 +76,7 @@ Cette page liste les cibles `make` qu'un développeur utilise, regroupées par u
 | `make eval-prioritization PROVIDER=… KIND=assess\|moscow\|explain` | Note les étapes modèle de la priorisation |
 | `make eval-stories PROVIDER=… KIND=draft\|critic\|estimate` | Note les étapes modèle des stories |
 | `make eval-assistant SET=… MODELS=local,mistral` | Pose un jeu de questions à René et note les réponses par couche |
+| `make eval-assistant SESSION=<id> ONLY=not_pass CHAT=b` | Repose, dans une session existante, les tours choisis (préréglages ou `q01:a q05 q07-q09`), chaque chat sur le modèle de ses dernières réponses |
 | `make bench-resolve` | Résout les jeux de questions rédigés par la responsable sur les données du jour, sans appel au modèle |
 | `make eval-baseline` | Donne à un agent libre le même travail qu'au workflow, pour comparer |
 | `make knowledge-eval` | Mesure le rappel de la recherche dans la connaissance sur des requêtes de référence, sans appel au modèle |

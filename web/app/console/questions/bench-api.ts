@@ -2,7 +2,9 @@
 import { jsonBody, request } from "@/lib/api";
 import type { SessionActivity } from "@/lib/bench-activity";
 import type { NotAnswered, Results } from "@/lib/bench-results";
+import type { Relaunched, SelectionView } from "@/lib/bench-selection";
 import type { RefusalCheck, Trace } from "@/lib/bench-trace";
+import type { Versus } from "@/lib/bench-versus";
 import type { SetQuestion, ThreadSetMade, ThreadSource } from "./api";
 import { SLOT_NAMES, type ChatSlotName, type ModelChoice, type TurnPlace } from "./bench-chats";
 import type { AskMode } from "./bench-layout";
@@ -219,6 +221,16 @@ export type LaunchBody = {
   label: string | null;
 };
 export type Launched = { sessions: Session[]; queued: number; skipped: string[] };
+/** A relaunch of a selection (TC.34): `only` in the API's syntax; `chats` the models of the chats switched on. */
+export type RelaunchBody = {
+  only: string;
+  chats: Partial<Record<Slot, ModelChoice>>;
+  mode: AskMode;
+  replay: boolean;
+  new_session: boolean;
+  label: string | null;
+  writes: boolean;
+};
 export type Change = "gain" | "drop" | "same" | "new" | "gone" | "unanswered" | "none";
 export type SlotChange = { before: AnswerScore | null; after: AnswerScore | null; change: Change; what: string[] };
 export type Comparison = {
@@ -267,6 +279,14 @@ export const benchApi = {
   /** One pass across sets, model against model (ADR-096): the latest golden pass, or the sessions given. */
   results: (sessions: number[] | null) =>
     request<Results>(`/console/bench/results${sessions?.length ? `?${new URLSearchParams({ sessions: sessions.join(",") })}` : ""}`),
+  /** The « Select » menu's presets with their cells now, and `only` resolved by the API (TC.34 part 1). */
+  selection: (id: number, only: string | null = null) =>
+    request<SelectionView>(`${one(id)}/selection${only === null ? "" : `?${new URLSearchParams({ only })}`}`),
+  /** A selection asked again (TC.34 part 2): in this session or a new one, as a launch asks, or replayed. */
+  relaunch: (id: number, body: RelaunchBody) => request<Relaunched>(`${one(id)}/relaunch`, jsonBody("POST", body)),
+  /** Two sides compared (TC.34 part 8): the golden pass's two models by default, or two sessions' decks (`138:a`). */
+  versus: (a: string | null, b: string | null) =>
+    request<Versus>(`/console/bench/results/compare${a && b ? `?${new URLSearchParams({ a, b })}` : ""}`),
   compare: (before: number, after: number) =>
     request<Comparison>(`/console/bench/compare?${new URLSearchParams({ before: String(before), after: String(after) })}`),
 };

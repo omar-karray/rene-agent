@@ -33,6 +33,8 @@ import { FeedbackSheetProvider } from "@/app/(produit)/_components/feedback-shee
 import { useLlmHealth } from "@/app/(produit)/_components/chat/composer-controls";
 import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { activeSessions, listIsStale, ofSession, onlySlot, sessionToFollow } from "@/lib/bench-activity";
+import { openingMode, outside, outsideCaption } from "@/lib/bench-deck";
+import { orderedCells, syntaxOf, toggled } from "@/lib/bench-selection";
 import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
@@ -68,6 +70,7 @@ import {
 } from "./bench-chats";
 import { SPLIT, STACK, type AskMode } from "./bench-layout";
 import { BenchQuestionCard } from "./bench-question";
+import { NO_SELECTION, SelectionBar, type BenchSelection } from "./bench-selection";
 import { PANE_LABELS, useAskMode, useBenchLayout } from "./bench-workspace";
 import { CopyButton } from "./copy-button";
 
@@ -106,6 +109,16 @@ import { CopyButton } from "./copy-button";
  * (green while a turn runs, orange while turns only wait). The session list is read again when a session of the set
  * runs that it does not hold (a launch from the terminal) or one stops; a session that starts is followed while the PO
  * has not picked one by hand, and the session in view polls again as soon as it is given work from elsewhere.
+ *
+ * Relaunch (TC.34 parts 1 and 2, `bench-selection.tsx`): one bar above the questions. A checkbox per question and
+ * chat, the « Select » menu (presets with their counts: not answered, fail, partial, not pass, not asked, all, per
+ * chat), the short syntax (`q01:a q05:b q07-q09`), the selection's line, the options (the next turn, or in a new
+ * conversation with the turns it follows; this session or a new one; writes opted in), « Relaunch ». The API resolves
+ * the selection (`GET .../selection`, `POST .../relaunch`), the same code as `make eval-assistant SESSION=<id>`.
+ *
+ * The decks in conversation (`lib/bench-deck.ts`): a question whose latest answer lives outside the conversation in
+ * view (asked alone, or in an earlier conversation) shows that answer anyway, captioned (« q03 · asked alone »); a
+ * session whose answers were all asked alone opens in « alone » unless the PO switched the mode for it.
  */
 
 const POLL_MS = 1000;
@@ -222,6 +235,21 @@ function chatView(
   const none = `No model: René ${slot.toUpperCase()} sits this session out. Choose one in its header to ask it questions.`;
   if (mode === "conversation") {
     const threadId = conversation?.thread_id ?? null;
+    // The picked question (before a pick, the first, while the conversation is empty) asked outside this conversation:
+    // its answer shows anyway, as the alone view shows it (`outside`).
+    const shownId = pick?.id ?? (conversation?.turns ? null : current);
+    const question = shownId === null ? undefined : questions.find((q) => q.id === shownId);
+    const answer = question?.chats[slot].latest ?? null;
+    if (question && answer && outside(answer, threadId)) {
+      return {
+        threadId: answer.thread_id,
+        kept: answer,
+        caption: outsideCaption(question.id, answer),
+        version: `${answer.id}:${answer.status}`,
+        empty: none,
+        jump: null,
+      };
+    }
     const kept = threadId === null ? null : latestIn(questions, slot, threadId);
     return {
       threadId,
@@ -346,7 +374,20 @@ export function Workbench({
   // A set from a real conversation (TC.31): its recording is René A, never asked; René B replays it in one conversation.
   const recording = detail.data?.recording ?? null;
   const recorded = recording?.slot ?? null;
-  const mode: AskMode = recorded !== null ? "conversation" : storedMode;
+  // A session asked alone (a terminal's golden run) opens in « alone » until the PO switches it (`openingMode`).
+  const [switchedIn, setSwitchedIn] = useState<number | null>(null);
+  const sessionAnswers = (detail.data?.questions ?? []).flatMap((q) =>
+    SLOTS.flatMap((s) => [
+      ...(q.chats[s].latest ? [q.chats[s].latest] : []),
+      ...q.chats[s].turns.map((t) => ({ thread_id: t.thread_id, mode: "conversation" as const })),
+    ]),
+  );
+  const switched = switchedIn !== null && switchedIn === sessionId;
+  const mode: AskMode = recorded !== null ? "conversation" : switched ? storedMode : openingMode(storedMode, sessionAnswers);
+  const switchMode = (next: AskMode) => {
+    setMode(next);
+    setSwitchedIn(sessionId);
+  };
   const asking = askable(chats, recorded);
   const active = activeSlots(asking);
   const canAct = useCanAct();
@@ -405,7 +446,16 @@ export function Workbench({
   const live = ofSession(benchNow, sessionId);
   const conversing = mode === "conversation";
   const current = selected ?? questions[0]?.id ?? null;
-  const unfolded = useUnfolded(sessionId, questions.map((q) => q.id));
+  const questionIds = questions.map((q) => q.id);
+  const unfolded = useUnfolded(sessionId, questionIds);
+  // Relaunch any selection (TC.34 part 2): the cells ticked and the field's words, per session.
+  const [held, setHeld] = useState<{ session: number | null; value: BenchSelection }>({ session: null, value: NO_SELECTION });
+  const selection = held.session === sessionId ? held.value : NO_SELECTION;
+  const setSelection = (value: BenchSelection) => setHeld({ session: sessionId, value });
+  const tick = (question: string, slot: Slot) => {
+    const cells = toggled(selection.cells, { question, slot });
+    setSelection({ cells, text: syntaxOf(orderedCells(cells, questionIds)) });
+  };
   const error = ask.error ?? askAll.error ?? stop.error ?? create.error ?? remove.error ?? newConversation.error;
   const answered = (slot: Slot) => questions.filter((q) => q.chats[slot].latest?.status === "done").length;
   const answers = (slot: Slot) => questions.reduce((n, q) => n + q.chats[slot].attempts, 0);
@@ -724,15 +774,31 @@ export function Workbench({
                   </>
                 }
                 toolbar={
+                  <>
                   <ConversationBar
                     mode={mode}
-                    onMode={setMode}
+                    onMode={switchMode}
                     recorded={recorded}
                     conversations={conversations}
                     active={active}
                     canStart={sessionId !== null && !busy && !newConversation.isPending}
                     onNew={() => newConversation.mutate()}
                   />
+                  {sessionId !== null && (
+                    <SelectionBar
+                      sessionId={sessionId}
+                      questionIds={questionIds}
+                      version={answersVersion(questions)}
+                      selection={selection}
+                      onSelection={setSelection}
+                      chats={chosen(asking)}
+                      mode={mode}
+                      writes={writes}
+                      label={sessionLabel(asking, providers)}
+                      onSession={setPicked}
+                    />
+                  )}
+                </>
                 }
                 collapsible={wide}
                 collapsed={questionsFolded}
@@ -754,6 +820,8 @@ export function Workbench({
                           mode={mode}
                           conversations={conversations}
                           scores={scores?.get(q.id) ?? null}
+                          ticked={{ a: selection.cells.has(`${q.id}:a`), b: selection.cells.has(`${q.id}:b`) }}
+                          onTick={(slot) => tick(q.id, slot)}
                           unfolded={unfolded.isOpen(q.id)}
                           onFold={() => unfolded.toggle(q.id)}
                           onAsk={(slots) => {

@@ -38,14 +38,25 @@ const OUTCOME_TONE: Record<CallOutcome, string> = {
 };
 const HEAD = "text-[10px] tracking-wide text-muted-foreground uppercase";
 
-export function AnswerTrace({ answer, score }: { answer: BenchAnswer; score: AnswerScore | undefined }) {
-  const [open, setOpen] = useState(false);
+export function AnswerTrace({
+  answer,
+  score,
+  defaultOpen = false,
+  className = "pl-16",
+}: {
+  answer: BenchAnswer;
+  score: AnswerScore | undefined;
+  /** Unfolded from the start (Results' side panel, TC.34 part 8, where the trace is what the PO came for). */
+  defaultOpen?: boolean;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   const trace = answer.trace;
   if (!trace) return null;
   const id = `bench-trace-${answer.id}`;
   const summary = traceSummary(trace);
   return (
-    <div className="min-w-0 pl-16 text-[11px]">
+    <div className={cn("min-w-0 text-[11px]", className)}>
       <button
         type="button"
         aria-expanded={open}
