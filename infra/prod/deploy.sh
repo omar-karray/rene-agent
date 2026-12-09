@@ -85,7 +85,18 @@ switch_to() { # <release dir>: current points to it, RENE_TAG follows, the stack
   dc up -d --remove-orphans || return 1
   # shellcheck disable=SC2046 # one word per service
   dc up -d --wait --wait-timeout "$WAIT_S" $(long_running) || return 1
+  shared_dirs_writable || return 1
   health
+}
+
+# The folders the console writes into (shared/, mounted read-write) are created by deployer (uid 1000), but the API
+# runs as `copilot` (api/Dockerfile): handed to it at every switch, or the generator, the review and the question
+# sets fail with « Permission denied ». Done inside the API container as root (deployer cannot chown), by name: the
+# image's user and group resolve there.
+shared_dirs_writable() {
+  dc exec -T -u root copilot-api chown -R copilot:copilot \
+    /repo/seed/generated /repo/seed/review /repo/evals/assistant/sets || return 1
+  log "shared folders handed to the API's user (copilot)"
 }
 
 activate() {
