@@ -13,8 +13,9 @@
 // - system-film/text.ts: the words, English and French;
 // - system-film/player.ts: Web Animations, play/pause, chapters, reduced motion.
 // <SystemFilm film="product" />: the landing's film instead (system-film/product-scenes.ts, product-text.ts): one
-// continuous scene of about 35 s on a wider stage, René on its stack in the centre, the channels on the left, the
-// console, the web app and Plane on the right, following the scenario. Same player and cues, but no subtitle band, no
+// continuous scene of about 35 s on a wider stage that loops seamlessly: René's chip on its stack in the centre
+// (the LLM server, LangGraph, Postgres and silo, Mailpit and Plane, each signal leaving a brick), the console, the
+// web app and Plane on the right, following the scenario. Same player and cues, but no subtitle band, no
 // chapter bar and no visible caption: only a discreet play/pause (the caption stays for assistive tech). On a phone
 // (the player's COMPACT width) it shows its still, the whole system, and « Watch the animation » opens it in a
 // full-viewport dialog.
@@ -259,16 +260,12 @@ const homeFilm = `${t.home}#system-film`;
 		--dg-ext-stroke: var(--ai, #a898f5);
 		--dg-ext-text: #e4defd;
 	}
-	/* René, the hero: its name and sub-line; its stack's names beside the slabs. */
+	/* René, the hero: its name over its chip; each brick's name and sub-lines beside it. */
 	.sfilm.sf-product .hero-t {
 		font-size: 24px;
 		font-weight: 600;
 		letter-spacing: -0.01em;
 		fill: var(--sl-color-white);
-	}
-	.sfilm.sf-product .hero-sub {
-		font-size: 12px;
-		fill: var(--dg-ext-stroke);
 	}
 	.sfilm.sf-product .stack-t {
 		font-size: 11px;
@@ -280,17 +277,24 @@ const homeFilm = `${t.home}#system-film`;
 		font-weight: 400;
 		fill: var(--sl-color-gray-3);
 	}
-	/* The channels, the wires, the words around the frames, the caption and the legend. */
-	.sfilm.sf-product .icon {
-		fill: var(--f);
-		stroke: var(--s);
-		stroke-width: 1.1;
-	}
-	.sfilm.sf-product .icon-l {
+	/* Each brick's own detail (product-scenes.ts, `detail`): drawn in its outline colour, a little quieter. */
+	.sfilm.sf-product .deco {
 		fill: none;
 		stroke: var(--s);
-		stroke-width: 1.1;
+		stroke-width: 1;
+		stroke-opacity: 0.75;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
+	.sfilm.sf-product .deco-dot {
+		fill: var(--s);
+	}
+	.sfilm.sf-product .deco-node {
+		fill: var(--f);
+		stroke: var(--s);
+		stroke-width: 1;
+	}
+	/* The wires, the words around the frames, the caption and the legend. */
 	.sfilm.sf-product .wire {
 		fill: none;
 		stroke: var(--dg-src-stroke);
@@ -298,15 +302,11 @@ const homeFilm = `${t.home}#system-film`;
 		stroke-width: 1;
 		stroke-dasharray: 2 4;
 	}
-	.sfilm.sf-product :is(.side-t, .surface-t, .caption-t, .legend-t, .frame-t, .nav-t, .con-t, .con-step, .app-n, .app-ai, .stack-t, .hero-t, .hero-sub, .idc-t, .btn-t, .btn-on-t, .po-pill-t, .cursor-t) {
+	.sfilm.sf-product :is(.surface-t, .caption-t, .legend-t, .frame-t, .nav-t, .con-t, .con-step, .app-n, .app-ai, .stack-t, .stack-sub, .hero-t, .idc-t, .btn-t, .btn-on-t, .po-pill-t, .cursor-t) {
 		font-family: var(--__sl-font);
 	}
 	.sfilm.sf-product .sf-stage .mono {
 		font-family: var(--__sl-font-mono);
-	}
-	.sfilm.sf-product .side-t {
-		font-size: 11px;
-		fill: var(--sl-color-gray-2);
 	}
 	.sfilm.sf-product .surface-t {
 		font-size: 10.5px;
@@ -336,15 +336,18 @@ const homeFilm = `${t.home}#system-film`;
 		fill: var(--sl-color-white);
 	}
 	.sfilm.sf-product .nav-t {
-		font-size: 10.5px;
+		font-size: 10px;
 		fill: var(--sl-color-gray-3);
 	}
-	.sfilm.sf-product .nav-t.on {
-		fill: var(--sl-color-white);
+	/* The web app's current screen: the menu's line again, only that screen shown, white and underlined. */
+	.sfilm.sf-product .nav-cur .off {
+		fill-opacity: 0;
 	}
-	.sfilm.sf-product .nav-on {
-		stroke: var(--sl-color-white);
-		stroke-width: 1.5;
+	.sfilm.sf-product .nav-cur .on {
+		fill: var(--sl-color-white);
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 5px;
 	}
 	/* The console: one run a row, a pip a step (filled once done), the step at work named beside them. */
 	.sfilm.sf-product .con-t {
@@ -387,6 +390,10 @@ const homeFilm = `${t.home}#system-film`;
 		font-size: 10.5px;
 		fill: var(--sl-color-gray-2);
 	}
+	.sfilm.sf-product .app-n.small {
+		font-size: 10px;
+		fill: var(--sl-color-gray-3);
+	}
 	.sfilm.sf-product .app-ai {
 		font-size: 11px;
 		fill: var(--dg-ext-stroke);
@@ -417,10 +424,6 @@ const homeFilm = `${t.home}#system-film`;
 	.sfilm.sf-product .txt-ai {
 		stroke: var(--dg-ext-stroke);
 		stroke-opacity: 0.7;
-	}
-	.sfilm.sf-product .score {
-		fill: var(--dg-src-stroke);
-		transform-origin: right center;
 	}
 	.sfilm.sf-product .rise {
 		fill: none;
@@ -684,7 +687,8 @@ const homeFilm = `${t.home}#system-film`;
 		transform-box: fill-box;
 		transform-origin: center;
 	}
-	.sfilm:not(.is-anim) :is(.sf-moving, [data-out], [data-fx='pulse']),
+	/* (The landing's story layer, .sf-held, fades out before its loop point, but its markup is the still: shown.) */
+	.sfilm:not(.is-anim) :is(.sf-moving, [data-out]:not(.sf-held), [data-fx='pulse']),
 	.sfilm.is-anim .sf-still-only {
 		display: none;
 	}

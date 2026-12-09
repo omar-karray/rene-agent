@@ -34,33 +34,46 @@ paragraph), wider than the text column (up to 86rem), set directly on the black,
 around it (its inner frames keep their thin outlines), and the author line. It sets the few Starlight variables
 the film reads, with René's neutrals. The language switch is a single EN/FR link in the top corner.
 
-**The product film** (`<SystemFilm film="product" />`, owner's requests of 2026-12-05: « more product-focused and
-less technical, but still somehow technical », then « the main animation in the centre, well worked; the stack as
-little cubes stacked under René; use the left and the right; no graphs: show the console, the web app and Plane; no
-steps at the bottom; the system as a whole, how René is built, then all the interactions, following the scenario »).
-One continuous scene of 35 s that loops (it fades out and plays again), on a stage wider than the docs film's
-(960 × 480) and wider than the text column (up to 86rem). **Centre: René**, the model chip, larger, named « René »
-over « self-hosted LLM », its top lighting whenever the model works, with the « LLM server » slab under it (no orbit
-or halo around it: owner, 2026-12-05); René sits midway between the channels and the frames; **under
-it, the stack it is built with**, as slabs in the chip's style stacked in one column (its graphs on LangGraph, the
-LLM server, Postgres + pgvector, S3 storage), dropping in at the start, a slab lighting when the story uses it.
-**Left: the channels** (e-mails, Intake, comments, in-app), wired to René. **Right: three minimal product frames** on
-one bus from René: the **developer console** (one run a row, `ingest`, `analyze`, `prioritize`, `stories`,
-`assistant`, a pip a step lighting in turn with the real node name beside it, `interrupt()` while the story waits,
-a tick when done; English, as the console is), the **PO's web app** (its real screens and words from
-`web/lib/i18n/`: Flux, Analyse, Priorisation, Stories, « Valider et envoyer dans Plane », the « Demander à René »
-chat) and **Plane** (the backlog, where the approved story lands). The frames' smallest text is 10 units: at 1440 px
-the film is 1344 px wide, a unit is 1.4 px, so that text is 14 px. The scenario: René and its stack (0–1.5 s);
-messages flow in, the first at 1.5 s, a repeat is dropped, each kept with its id, Flux lists them; René reads and
-names the themes, code groups them (6.3); René judges, code ranks (11.5); René drafts the story and waits, the PO
-clicks approve, the click goes back to René and only then does the story travel to Plane (16.7); the PO asks in the
-chat, a tool reads Postgres, René answers citing ids that code checks (24.7); the whole system held, its last caption
-on (30–35). A caption of a few words
-under the stack (8 at most, or the build fails) and a quiet legend of the colours: violet René and what it writes,
-grey code and its numbers, white the PO. Feedback ids travel with the work, from the channels to the chat's answer.
-No subtitle band, no chapter bar, no visible caption under the film: a discreet play/pause only (the figure keeps
-its accessible name, description and a caption for assistive tech). Reduced motion: the final frame, which shows the
-whole system (René on its stack, the channels, every run done, the story in Plane, the chat's answer).
+**The product film** (`<SystemFilm film="product" />`). Owner's requests of 2026-12-05, kept: « the main animation
+in the centre, well worked; use the left and the right; show the console, the web app and Plane; no steps at the
+bottom; the system as a whole, how René is built, then all the interactions, following the scenario », and no orbit or
+halo around René's chip. The v2 pass of 2026-12-09: « the two-cubes chip at the top; the stack with the LLM server at
+the top, LangGraph below, Postgres and silo on the other side; Mailpit and Plane, cute like them, each one; the signals
+come from those bricks; the right part complies with v2, its graphs; more minimal and good-looking ».
+One continuous scene of 36 s that loops seamlessly (below), on a stage wider than the docs film's (960 × 480) and
+wider than the text column (up to 86rem). **Centre: the stack as bricks**, all in the chip's isometric style, each
+with one detail of its own and a name and short sub-lines beside it: **René's chip** (the `model()` chip, a slab and
+its die: the « two cubes »), in René's violet, named « René », sitting on the **LLM server** (« self-hosted · Gemma 4,
+or the Mistral API »: its slots and lights), which stands above **LangGraph** (« René's graphs »: a tiny graph on
+its top); **Postgres** (+ pgvector: its disks) and **silo** (S3 storage: its objects) on the right; **Mailpit** (« or
+any SMTP / e-mail provider »: an envelope) and **Plane** (« or Jira, Asana…: any backlog tool with an intake »: its
+backlog rows) on the left. Quiet wires join every brick to LangGraph. **Every signal leaves a brick**: an e-mail
+leaves Mailpit, an Intake ticket and a comment leave Plane, an in-app message leaves silo (the in-app widget drops
+it there: `fetch_storage_drops`), each carrying its key (`FB-128`…); the model's work lights the chip and the server
+(the call goes up from LangGraph in grey, the answer comes down in violet); saves light Postgres, the archive and the
+export light silo, the backlog match lights Plane; the approved story goes into the Plane brick, and from it into
+Plane's backlog. **Right: three minimal product frames**: the **developer console** (one run a row, `ingest`,
+`analyze`, `prioritize`, `stories`, `assistant`, a pip per node of the v2 graph lighting in turn with its real
+`add_node` name beside it, `analyze` as its four stages, `interrupt()` while the story waits, a tick when done;
+English, as the console is) and the **PO's web app** (its real menu, Dashboard to Stories, and words from
+`web/lib/i18n/`: « En hausse », « Impact Fort · taille M », « À valider », « Valider et envoyer dans Plane »,
+« Envoyée dans Plane : CAD-58 », the « Demander à René » chat), both on one bus from LangGraph, and **Plane's backlog**,
+wired from the Plane brick. The Priorisation screen's RICE values are computed in `product-scenes.ts` with the
+formula of `rules/scoring.py` and the demo strategy's values (`seed/world/strategy.yaml`), its MoSCoW categories as
+the capacity rule would place them. The frames' smallest text is 10 units: at 1440 px the film is 1344 px wide, a
+unit is 1.4 px, so that text is 14 px. The web app's menu is one `<text>` the browser lays out, its current screen an
+overlay of the same line with only that screen shown. The scenario: the stack builds up (0–2.4 s); collect (2.5:
+four messages leave their bricks, are saved in Postgres, archived in silo; Flux lists them); understand (7.1: the
+four stages, Analyse shows the rising theme with its ids); prioritize (13.2: René judges, code computes RICE and the
+plan); write (18.0: René drafts, critiques, estimates; the graph stops at `review`; the PO clicks approve, the click
+goes back to LangGraph and only then does the story travel into Plane, with its ids, and its copy to silo); ask René
+(26.1: a tool reads Postgres, René answers citing ids that code checks); the whole system held (31.6–33.6). A caption
+of a few words under the stack (8 at most, or the build fails) and a quiet legend of the colours, top left: violet
+René and what it writes, grey code, its numbers and the outside systems, white the PO. The four feedback keys travel
+with the work, from their bricks to the chat's answer. No subtitle band, no chapter bar, no visible caption under the
+film: a discreet play/pause only (the figure keeps its accessible name, description and a caption for assistive
+tech). Reduced motion: the final frame, which shows the whole system (the stack, every run done, the story in Plane,
+the chat's answer). The landing is always black, so the film has no light variant.
 **Phones**: under 720 px wide (the player's `COMPACT`) the film would be under about 660 px, its frames' text under
 7 px, unreadable while it moves; 720 sits under the narrowest tablet in portrait (744 px) and above every phone held
 upright (≤ 430 px). There the page shows the same still, the whole system, and a « Watch the animation » / « Voir
@@ -70,13 +83,16 @@ button shut it, focus goes to the close button and comes back to the button, the
 (`html.sf-locked`), reduced motion still shows the still. Held upright, it says to turn the phone; on its side the
 film takes the whole height and, being 2:1, nearly the whole width, the close and play buttons in a slim rail on the
 right. Its words are in `product-text.ts`.
-**The loop's restart**: when the 35 s end, every animation of the scene has finished and holds the final frame; the
-scene fades out over 0.6 s, then all of it is cancelled and rebuilt from the first frame while invisible, and fades in.
-The finished animations are set aside during the fade (`held` in `player.ts`) and never played again: `play()` on a
-finished Web Animation rewinds it to its start, which used to snap the film to its first, empty frame as the fade
-began and replay its opening under it (and, on the docs pages, refill the progress bar during the fade). It shares
+**The loop, seamless**: the scene is drawn in three layers. The build-up (bricks, labels, wires, empty frames) is
+settled by the loop point, 2.4 s, and never changes after; Plane's two backlog rows slide down when the story lands
+and back up at the end; everything else sits in one group (`sf-held`) that fades out from 33.6 s. So the last frame
+is exactly the frame at 2.4 s, and when the scene ends the player (`data-loop`, `loop()` in `player.ts`) sets every
+animation back to that point together and plays on: no fade to black, no rebuild, nothing to see. The build fails if
+the build-up runs past the loop point or the story past its clearing. (The earlier restart faded the whole film out
+and rebuilt it from its empty first frame, the stack dropping in again each time: read as a glitch.) Without motion
+`sf-held` stays shown (`SystemFilm.astro`), since its markup is the still. It shares
 the system film's engine: the primitives (`scenes.ts` exports them, and `drawScene()` around one scene; `model()`
-takes an optional name, width, cue and `bare`), the cues and the player (a `drop` effect for the stack; a film
+takes an optional name, width, cue and `bare`), the cues and the player (a `drop` effect for the stack; `outDur`, a slower leave; a film
 without a progress bar keeps time with an empty animation), but it is authored directly on the real clock (no
 subtitles to hold, so no `timing.ts` pace); its scene is `src/components/system-film/product-scenes.ts`, its words
 `product-text.ts` (English and French, reusing the system film's shared words). Its palette is set on
