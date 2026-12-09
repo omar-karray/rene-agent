@@ -152,3 +152,108 @@
     b: {request: {most_evidence: 1, kind: bug}}
   tools: [get_object, propose_priority]
   cite: [b]
+
+# ── René reads the PO's intent first (TC.36, ADR-106): what-ifs the regexes missed, read by the router, run by
+# code (the trace shows « Intent read first » and code's own simulate_ranking); their neighbours that suppose
+# nothing; orders that propose. `g-rank-what-if` above is session 135's q12 word for word, the reference. ──────
+
+- id: g-int-que-donnerait
+  layer: backlog
+  skill: look_up
+  why: "TC.36 — the owner's phrasing, no « si »: before the router no rule read it, René read the request's state instead of simulating."
+  question: "Que donnerait {r.key} en Must ?"
+  bind:
+    r: {request: {category: should}}
+  tools: [simulate_ranking]
+  cite: [r]
+
+- id: g-int-follow-up
+  layer: backlog
+  skill: follow_up
+  follows: g-int-que-donnerait
+  why: "TC.36 — three words after a what-if: the router reads the request from her message before and the subject, the category from this one."
+  question: "Et en Could ?"
+  bind:
+    r: {request: {category: should}}
+  tools: [simulate_ranking]
+  cite: [r]
+
+- id: g-int-imaginons
+  layer: backlog
+  skill: look_up
+  why: "TC.36 — « imaginons que » with a subjunctive: a supposition no regex lists; who enters the sprint must be the simulation's answer."
+  question: "Imaginons que {r.key} soit classée Could : qui entrerait à sa place dans le prochain sprint ?"
+  bind:
+    r: {request: {cut: last}}
+  tools: [simulate_ranking]
+  cite: [r]
+
+- id: g-int-selection
+  layer: backlog
+  skill: look_up
+  why: "TC.36 — « la » is her selection on Priorisation: the router takes its key from the screen, never invents one."
+  question: "Et si on la passait en Won't, qui monterait ?"
+  page: priorisation
+  selection: r
+  bind:
+    r: {request: {cut: last}}
+  tools: [simulate_ranking]
+  cite: [r]
+
+- id: g-int-horizon
+  layer: backlog
+  skill: look_up
+  why: "TC.36 — a horizon supposed, no request named: `changes` empty, `horizon_sprints` set; code's rule reads it with no model call."
+  question: "Avec un horizon de 3 sprints, qu'est-ce qui entrerait en plus ?"
+  tools: [simulate_ranking]
+
+- id: g-int-lens
+  layer: backlog
+  skill: look_up
+  why: "TC.36 — a lens named in words: the slot is its id (`croissance_enterprise`); the new top must be the simulation's."
+  question: "Que deviendrait le haut du classement avec la lentille croissance enterprise ?"
+  tools: [simulate_ranking]
+
+- id: g-int-dis-moi-si
+  layer: backlog
+  skill: look_up
+  why: "TC.36 — « si » of an indirect question: she reads the category, she supposes nothing; a simulation here would be wrong."
+  question: "Dis-moi si {r.key} est en Must."
+  bind:
+    r: {request: {rank: 1}}
+  tools: [get_object]
+  cite: [r]
+
+- id: g-int-entre-sprint
+  layer: backlog
+  skill: look_up
+  why: "TC.36 — the current plan asked, the cut line as it is: the agent loop reads the ranking, no simulation."
+  question: "{r.key} entre-t-elle dans le prochain sprint ?"
+  bind:
+    r: {request: {cut: last}}
+  tools: [get_ranking]
+  cite: [r]
+
+- id: g-int-change-polite
+  layer: backlog
+  skill: draft
+  writes: true
+  why: "TC.36 — an order phrased as a polite question: `change`, the agent loop proposes (propose_priority), never a simulation."
+  question: "Peux-tu passer {r.key} en Should ?"
+  bind:
+    r: {request: {cut: first_out}}
+  tools: [propose_priority]
+  cite: [r]
+  requires: "V3's reprioritize operation (TV.1): until it is registered the tool answers « pas encore disponible »"
+
+- id: g-int-change-effort
+  layer: backlog
+  skill: draft
+  writes: true
+  why: "TC.36 — « je veux baisser l'effort … à 3 points »: a figure and a lever, but an order, not a supposition."
+  question: "Je veux baisser l'effort de {r.key} à 3 points."
+  bind:
+    r: {request: {cut: first_out}}
+  tools: [propose_priority]
+  cite: [r]
+  requires: "V3's reprioritize operation (TV.1): until it is registered the tool answers « pas encore disponible »"

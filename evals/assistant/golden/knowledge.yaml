@@ -101,3 +101,25 @@
   tools: [get_product_modules]
   figures: [m.count]
   cite: [m]
+
+# ── René's own docs read by the router (TC.36, ADR-106): no « doc » word, code searches the docs with her message ─
+
+- id: g-int-docs-window
+  layer: wiki
+  skill: cite
+  why: "TC.36 — a how-it-works question on René with no « doc » word: the model reads it as `docs`, code searches René's docs."
+  question: "À quoi sert la fenêtre de René, et comment on l'agrandit ?"
+  bind:
+    s: {section: {source: docs, any: ["assistant/window#_top", "assistant/window#ouvrir-rené", "assistant/window#tailles-de-la-fenêtre"]}}
+  tools: [search_docs]
+  cite: [s]
+
+- id: g-int-docs-reset
+  layer: wiki
+  skill: cite
+  why: "TC.36 — René's console named, not his docs: still `docs`; the right section is the reset's."
+  question: "Dans ta console, que fait la réinitialisation de l'analyse ?"
+  bind:
+    s: {section: {source: docs, any: ["console/reset-analysis#ce-quune-réinitialisation-efface", "console/reset-analysis#ce-quune-réinitialisation-garde"]}}
+  tools: [search_docs]
+  cite: [s]
