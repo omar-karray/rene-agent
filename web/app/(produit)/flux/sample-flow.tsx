@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { GUIDED_KEY } from "@/lib/guided";
-import { SAMPLE_KEY, handOff, inModal, inPane, pollInterval, type SampleView } from "@/lib/sample";
+import { SAMPLE_KEY, delivering, handOff, inModal, pollInterval, type SampleView } from "@/lib/sample";
 
 /*
  * « Recevoir un retour client » (ADR-109, `api/app/seedgen/sample.py`), as the Flux page drives it. The server holds
@@ -18,15 +18,13 @@ import { SAMPLE_KEY, handOff, inModal, inPane, pollInterval, type SampleView } f
  */
 
 type Callbacks = {
-  /** The feedback is on its way: the right pane shows its progress. */
-  onDelivering: () => void;
   /** Ingest saved it: the guided analysis starts on it (its key), in René's chat. */
   onFound: (feedbackKey: string) => void;
 };
 
 export type SampleFlow = ReturnType<typeof useSampleFlow>;
 
-export function useSampleFlow({ onDelivering, onFound }: Callbacks) {
+export function useSampleFlow({ onFound }: Callbacks) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: SAMPLE_KEY,
@@ -45,22 +43,21 @@ export function useSampleFlow({ onDelivering, onFound }: Callbacks) {
     mutationFn: api.sendSample,
     onSuccess: (next) => {
       settle(next);
-      setAsked(false); // the modal closes into the right pane
+      setAsked(false); // the modal stays on the flow (`inModal`): its delivery and its read
     },
   });
   const cancel = useMutation({ mutationFn: api.cancelSample, onSuccess: settle });
 
-  const callbacks = useRef({ onDelivering, onFound });
+  const callbacks = useRef({ onFound });
   useEffect(() => {
-    callbacks.current = { onDelivering, onFound };
+    callbacks.current = { onFound };
   });
 
-  const delivering = view !== undefined && inPane(view);
+  // This tab saw its feedback on its way (the modal shows it): the end of the flow is handed to René's chat here.
+  const onItsWay = view !== undefined && view.yours && delivering(view);
   useEffect(() => {
-    if (!delivering) return;
-    followed.current = true;
-    callbacks.current.onDelivering();
-  }, [delivering]);
+    if (onItsWay) followed.current = true;
+  }, [onItsWay]);
 
   const done = view?.step === "done" ? view.feedback_id : null;
   useEffect(() => {

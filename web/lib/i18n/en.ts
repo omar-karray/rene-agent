@@ -1735,8 +1735,6 @@ export const en = {
       regenerate: "Regenerate",
       cancel: "Cancel",
       retry: "Try again",
-      close: "Close",
-      paneTitle: "Customer feedback",
       by: {
         email: "by e-mail",
         intake: "as an Intake ticket",
@@ -1744,12 +1742,11 @@ export const en = {
         inapp: "through the in-app widget",
       },
       steps: {
-        prepare: `${BRAND.name} prepares a customer feedback`,
+        prepare: "The generator agent writes a customer feedback",
         deliver: (by: string) => `The feedback arrives ${by}`,
         read: `${BRAND.name} reads it`,
       },
       stepStates: { done: "done", current: "in progress", waiting: "to come", failed: "failed" },
-      handOff: `The feedback has arrived: ${BRAND.name} starts the analysis.`,
       errors: {
         generation: "The generator could not write the feedback. Try again in a moment.",
         dropped: "The feedback written failed the generator's checks twice: regenerate another one.",

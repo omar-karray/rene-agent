@@ -7,7 +7,7 @@ import { useT } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { TwoPanes, useTwoPaneWorkspace } from "@/components/workspace/two-panes";
 import { flux, NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
-import { analyseCommand, inPane, isRunning, othersBusy } from "@/lib/sample";
+import { analyseCommand, isRunning, othersBusy } from "@/lib/sample";
 import { useChat } from "../_components/chat/chat-context";
 import { useFeedbackSheet, usePanelPage, type PanelPage } from "../_components/feedback-sheet";
 import { PageHeader } from "../_components/text";
@@ -15,7 +15,6 @@ import { BacklogColumn } from "./backlog-column";
 import { FeedColumn } from "./feed-column";
 import { SampleDialog } from "./sample-dialog";
 import { useSampleFlow } from "./sample-flow";
-import { SamplePane } from "./sample-pane";
 import { FLUX_WORKSPACE, type PaneId } from "./workspace";
 
 /*
@@ -30,9 +29,9 @@ import { FLUX_WORKSPACE, type PaneId } from "./workspace";
  * Esc closes the panel, then clears the chosen feedback, then the work-item filter.
  *
  * « Recevoir un retour client » (ADR-109), always in the header: the generator agent writes one fictional customer
- * feedback, the PO reviews it in a modal (sample-dialog.tsx), it travels to its channel and is read while the right
- * pane follows it (sample-pane.tsx); then the backlog comes back, the new row on top, and René's chat is sent
- * `/analyser FB-…` (`ChatApi.ask`): a session starts on it, or, while one runs, it joins that session's queue.
+ * feedback, the PO reviews it in a modal (sample-dialog.tsx), which then follows it to its channel and its read: the
+ * page behind never changes. Once it is found, the modal closes, the new row is on top of the feed, and René's chat is
+ * sent `/analyser FB-…` (`ChatApi.ask`): a session starts on it, or, while one runs, it joins that session's queue.
  *
  * The header is every page's (`PageHeader`, TU.10), with the two tools behind the page as quiet links on its right. No
  * count tiles: each pane's header already counts its side, and the workspace keeps the viewport's height.
@@ -81,7 +80,6 @@ export function FluxScreen() {
   const current = selected?.id === selectedId ? selected : null;
   const [tab, setTab] = useState<PaneId>("feed");
   const [scroll, setScroll] = useState<ScrollRequest | null>(null);
-  const [right, setRight] = useState<"backlog" | "sample">("backlog");
   const chat = useChat();
   const workspace = useTwoPaneWorkspace(FLUX_WORKSPACE);
   const revealPane = workspace.reveal;
@@ -110,27 +108,12 @@ export function FluxScreen() {
     [revealPane],
   );
 
-  const showSample = useCallback(
-    () => {
-      setRight("sample");
-      setTab("backlog"); // narrow screens: the right column is where it shows
-      revealPane("backlog");
-    },
-    [revealPane],
-  );
   const sample = useSampleFlow({
-    onDelivering: showSample,
-    onFound: (feedbackKey) => {
-      setRight("backlog"); // the new row is on top of the feed; René reads it in the chat
-      chat?.ask(analyseCommand(feedbackKey));
-    },
+    onFound: (feedbackKey) => chat?.ask(analyseCommand(feedbackKey)), // the new row is on top; René reads it in the chat
   });
-  // The pane follows the flow while it is on its way (or failed there); otherwise the backlog is back.
-  const following = right === "sample" && sample.view !== undefined && (inPane(sample.view) || sample.view.step === "done");
 
   const showInBacklog = useCallback(
     (id: string) => {
-      setRight("backlog"); // the backlog comes back to show the item
       setTab("backlog");
       revealPane("backlog");
       scrollTo(id);
@@ -219,8 +202,8 @@ export function FluxScreen() {
             id: BACKLOG_ID,
             tab: (
               <>
-                {following ? t.flux.sample.paneTitle : t.flux.tabs.backlog}
-                {!following && highlighted.size > 0 && (
+                {t.flux.tabs.backlog}
+                {highlighted.size > 0 && (
                   <span className="rounded-full bg-foreground px-1.5 font-mono text-[11px] leading-4 text-background tabular-nums">
                     {highlighted.size}
                     <span className="sr-only"> {t.flux.workspace.linked(highlighted.size)}</span>
@@ -229,27 +212,16 @@ export function FluxScreen() {
               </>
             ),
             minPx: MIN_BACKLOG_PX,
-            render: (fold) =>
-              following ? (
-                <SamplePane
-                  id={BACKLOG_ID}
-                  flow={sample}
-                  onClose={() => {
-                    sample.dismiss();
-                    setRight("backlog");
-                  }}
-                  {...fold}
-                />
-              ) : (
-                <BacklogColumn
-                  id={BACKLOG_ID}
-                  activeId={filters.backlogItem?.id ?? null}
-                  highlighted={highlighted}
-                  scroll={scroll}
-                  onSelect={selectBacklogItem}
-                  {...fold}
-                />
-              ),
+            render: (fold) => (
+              <BacklogColumn
+                id={BACKLOG_ID}
+                activeId={filters.backlogItem?.id ?? null}
+                highlighted={highlighted}
+                scroll={scroll}
+                onSelect={selectBacklogItem}
+                {...fold}
+              />
+            ),
           },
         ]}
       />

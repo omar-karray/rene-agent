@@ -1981,8 +1981,6 @@ export const fr = {
       regenerate: "Régénérer",
       cancel: "Annuler",
       retry: "Réessayer",
-      close: "Fermer",
-      paneTitle: "Retour client",
       by: {
         email: "par e-mail",
         intake: "par un ticket Intake",
@@ -1990,12 +1988,11 @@ export const fr = {
         inapp: "par le widget in-app",
       } satisfies Record<Channel, string>,
       steps: {
-        prepare: `${BRAND.name} prépare un retour client`,
+        prepare: "L'agent générateur écrit un retour client",
         deliver: (by: string) => `Le retour arrive ${by}`,
         read: `${BRAND.name} le lit`,
       },
       stepStates: { done: "fait", current: "en cours", waiting: "à venir", failed: "échec" },
-      handOff: `Le retour est arrivé : ${BRAND.name} commence l'analyse.`,
       errors: {
         generation: "Le générateur n'a pas pu écrire le retour. Réessayez dans un instant.",
         dropped: "Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre.",

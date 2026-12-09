@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Loader2, RefreshCw, Send, ShieldAlert } from "lucide-react";
+import { Check, Circle, CircleAlert, Loader2, RefreshCw, Send, ShieldAlert } from "lucide-react";
 import { useLocale, useT } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +15,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { GEN_ACTION, GeneratorMark, GenModelChip } from "@/components/generated";
 import { formatDateMinute } from "@/lib/i18n/locale";
-import { MAX_TEXT, canSend, inModal, othersBusy, type SampleItem } from "@/lib/sample";
+import { MAX_TEXT, canSend, delivering, inModal, othersBusy, stages, type SampleItem, type SampleView, type StageState } from "@/lib/sample";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "../_components/error-note";
 import { Num } from "../_components/text";
@@ -60,8 +60,11 @@ export function SampleDialog({ flow }: { flow: SampleFlow }) {
           </Retry>
         ) : item ? (
           <Review key={item.id} item={item} flow={flow} />
+        ) : view?.yours && delivering(view) ? (
+          <Progress view={view} />
         ) : failed ? (
           <Retry flow={flow}>
+            {view && <Progress view={view} />}
             <div role="alert" className="rounded-md border border-bad-line bg-bad-subtle px-3 py-2 text-sm text-bad">
               <p>{s.errors[failed]}</p>
               {view?.detail && (
@@ -86,6 +89,44 @@ export function SampleDialog({ flow }: { flow: SampleFlow }) {
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+const ICONS: Record<StageState, typeof Check> = { done: Check, current: Loader2, waiting: Circle, failed: CircleAlert };
+
+/**
+ * The sent feedback on its way, in the modal (the page behind never changes): written, travelling to its channel,
+ * read. Once ingest has saved it, the modal closes and René's chat takes it.
+ */
+function Progress({ view }: { view: SampleView }) {
+  const s = useT().flux.sample;
+  const channel = view.item?.channel;
+  const label = (stage: "prepare" | "deliver" | "read") =>
+    stage === "deliver" ? s.steps.deliver(channel ? s.by[channel] : "") : s.steps[stage];
+  return (
+    <ol className="flex flex-col gap-2.5 py-2" aria-live="polite">
+      {stages(view).map(({ id: stage, state }) => {
+        const Icon = ICONS[state];
+        return (
+          <li
+            key={stage}
+            className={cn(
+              "flex items-center gap-2 text-sm",
+              state === "current" && "font-medium text-foreground",
+              state === "waiting" && "text-muted-foreground",
+              state === "failed" && "text-bad",
+            )}
+          >
+            <Icon className={cn("size-4 shrink-0", state === "current" && "animate-spin")} aria-hidden />
+            <span>
+              {label(stage)}
+              {state === "current" && "…"}
+            </span>
+            <span className="sr-only">({s.stepStates[state]})</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

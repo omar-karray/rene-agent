@@ -65,18 +65,17 @@ export function pollInterval(view: SampleView | undefined): number | false {
   return isRunning(view?.step) ? POLL_MS : false;
 }
 
-/** The modal's part of the flow: the generator writing, the review, or a failure of the generator. */
+/**
+ * The modal's part: the whole flow of this person's feedback, from its writing to its read (or a failure): the page
+ * behind never changes, and once ingest has saved it the modal closes into René's chat.
+ */
 export function inModal(view: SampleView): boolean {
-  if (!view.yours) return false;
-  if (view.step === "generating" || view.step === "review") return true;
-  return view.step === "error" && (view.error === "generation" || view.error === "dropped");
+  return view.yours && view.step !== "idle" && view.step !== "done";
 }
 
-/** The right pane's part: the delivery and the read, or their failure. */
-export function inPane(view: SampleView): boolean {
-  if (!view.yours) return false;
-  if (view.step === "delivering" || view.step === "ingesting") return true;
-  return view.step === "error" && (view.error === "delivery" || view.error === "ingest");
+/** The feedback is on its way: sent, travelling to its channel, being read. */
+export function delivering(view: SampleView): boolean {
+  return view.step === "delivering" || view.step === "ingesting";
 }
 
 /** Someone else's flow is going on: the button waits (one at a time for the whole API). */

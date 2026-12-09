@@ -6,8 +6,8 @@ import {
   canSend,
   analyseCommand,
   handOff,
+  delivering,
   inModal,
-  inPane,
   MAX_TEXT,
   othersBusy,
   pollInterval,
@@ -35,17 +35,15 @@ test("the page polls while the server works, and only then", () => {
   for (const step of ["idle", "review", "done", "error"] as const) assert.equal(pollInterval(view({ step })), false);
 });
 
-test("the modal holds the writing and the review, the pane the delivery and the read", () => {
-  assert.equal(inModal(view({ step: "generating" })), true);
-  assert.equal(inModal(view({ step: "review" })), true);
-  assert.equal(inModal(view({ step: "error", error: "dropped" })), true);
-  assert.equal(inModal(view({ step: "error", error: "delivery" })), false);
-  assert.equal(inPane(view({ step: "error", error: "delivery" })), true);
-  assert.equal(inPane(view({ step: "ingesting" })), true);
-  assert.equal(inPane(view({ step: "done" })), false);
-  // someone else's flow: neither, and the button waits for it
+test("the modal holds the whole flow, from the writing to the read; the page behind never changes", () => {
+  for (const step of ["generating", "review", "delivering", "ingesting", "error"] as const)
+    assert.equal(inModal(view({ step })), true);
+  assert.equal(inModal(view({ step: "done" })), false); // found: the modal closes into René's chat
+  assert.equal(inModal(view({ step: "idle" })), false);
+  assert.equal(delivering(view({ step: "ingesting" })), true);
+  assert.equal(delivering(view({ step: "review" })), false);
+  // someone else's flow: not shown, and the button waits for it
   assert.equal(inModal(view({ step: "review", yours: false })), false);
-  assert.equal(inPane(view({ step: "delivering", yours: false })), false);
   assert.equal(othersBusy(view({ step: "review", yours: false })), true);
   assert.equal(othersBusy(view({ step: "done", yours: false })), false);
   assert.equal(othersBusy(view({ step: "generating" })), false);
