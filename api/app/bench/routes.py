@@ -2,6 +2,10 @@
 
 - `POST /console/bench/sessions {set_id, label?}` → 201: a new session over a question set.
 - `GET /console/bench/sessions?set_id=`: the set's sessions, the latest worked on first.
+- `GET /console/bench/activity`: every session with turns queued or running in this process, by session id,
+  each with its set and per chat how many turns are queued and running (`runner.activity`, in memory: the
+  console polls it for its dots, and reads the session list again when a session it does not hold appears,
+  a launch from `make eval-assistant` included). Empty when the bench is idle.
 - `GET /console/bench/sessions/{id}`: the set's questions merged with the session: the PO's notes and, per
   chat, the latest answer, the number of attempts and whether one is queued or running now; and per chat its
   current conversation (TC.17). Rows a stopped API left `running` are written `failed` first.
@@ -83,6 +87,7 @@ from app.bench.model import (
     Notes,
     NoteView,
     Pending,
+    SessionActivity,
     SessionView,
     SlotView,
     by_slot,
@@ -338,6 +343,13 @@ async def get_session(session_id: int, store: Store, runner: Runner, directory: 
     )
 
 
+@router.get("/activity")
+def activity(runner: Runner) -> list[SessionActivity]:
+    """What the bench runs now, every session (TC.34 part 4): read from the runner in memory, no database, so
+    the console polls it."""
+    return runner.activity()
+
+
 @router.get("/sessions")
 async def list_sessions(store: Store, set_id: Annotated[str, Query(max_length=40)]) -> list[SessionView]:
     return await store.sessions(set_id)
@@ -530,13 +542,14 @@ def _order(
 async def _jobs(
     store: BenchStore,
     runner: BenchRunner,
-    session_id: int,
+    session: SessionView,
     questions: list[SetQuestion],
     chats: dict[BenchSlot, ModelChoice],
     mode: BenchMode,
 ) -> list[Job]:
     """The jobs in the order they run (`_order`); in conversation, each in its chat's current conversation.
     A launch on two chats with a question that writes runs in one lane (`WRITES_LANE`)."""
+    session_id = session.id
     shared = len(chats) > 1 and any(q.writes for q in questions)
     notes = {n.question_id: n for n in await store.notes(session_id)}
     conversations = (
@@ -557,7 +570,10 @@ async def _jobs(
             opened[slot][q.id] = conversation
         text = text_to_send(q.text, notes.get(q.id))
         lane = WRITES_LANE if shared else None
-        jobs.append(Job(session_id, q.id, slot, text, _context_of(q), choice, conversation, lane))
+        job = Job(
+            session_id, q.id, slot, text, _context_of(q), choice, conversation, lane, set_id=session.set_id
+        )
+        jobs.append(job)
     return jobs
 
 
@@ -583,7 +599,7 @@ async def ask_one(
         raise HTTPException(
             status_code=409, detail=f"{question.id} is already {state} in René {body.slot.upper()}"
         )
-    jobs = await _jobs(store, runner, session_id, [question], {body.slot: body.model}, body.mode)
+    jobs = await _jobs(store, runner, session, [question], {body.slot: body.model}, body.mode)
     return Queued(queued=runner.enqueue(jobs, ports))
 
 
@@ -603,7 +619,7 @@ async def ask_all(
     _check_recording(qs, body.chats, body.mode)
     asked, skipped = _asked(qs.questions, body, settings.assistant_writes)
     _check_models(llm, list(body.chats.values()))
-    jobs = await _jobs(store, runner, session_id, asked, body.chats, body.mode)
+    jobs = await _jobs(store, runner, session, asked, body.chats, body.mode)
     return Queued(queued=runner.enqueue(jobs, ports), skipped=skipped)
 
 
@@ -644,7 +660,7 @@ async def launch(
         label = base if body.repeat == 1 else f"{base} · pass {n}/{body.repeat}"
         session = await store.create_session(qs.set, label)
         await store.keep_answers(kept_answers(qs, session.id))  # a thread set's René A (TC.31)
-        jobs = await _jobs(store, runner, session.id, asked, body.chats, body.mode)
+        jobs = await _jobs(store, runner, session, asked, body.chats, body.mode)
         queued += runner.enqueue(jobs, ports)
         sessions.append(await _session(store, session.id))
     return Launched(sessions=sessions, queued=queued, skipped=skipped)

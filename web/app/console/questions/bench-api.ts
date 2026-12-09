@@ -1,5 +1,6 @@
 /** Typed client for the question workbench (api/app/bench/routes.py): `/console/bench/*`. */
 import { jsonBody, request } from "@/lib/api";
+import type { SessionActivity } from "@/lib/bench-activity";
 import type { NotAnswered, Results } from "@/lib/bench-results";
 import type { RefusalCheck, Trace } from "@/lib/bench-trace";
 import type { SetQuestion, ThreadSetMade, ThreadSource } from "./api";
@@ -233,6 +234,8 @@ const one = (id: number) => `${base}/${id}`;
 
 export const benchApi = {
   sessions: (setId: string) => request<Session[]>(`${base}?${new URLSearchParams({ set_id: setId })}`),
+  /** What the bench runs now, every session (TC.34 part 4): read from the API's runner in memory, polled. */
+  activity: () => request<SessionActivity[]>("/console/bench/activity"),
   create: (setId: string, label: string | null) => request<Session>(base, jsonBody("POST", { set_id: setId, label })),
   session: (id: number) => request<SessionDetail>(one(id)),
   remove: async (id: number): Promise<void> => {

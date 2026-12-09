@@ -24,6 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Pane } from "@/components/workspace/pane";
@@ -31,6 +32,7 @@ import { SplitDivider } from "@/components/workspace/split-divider";
 import { FeedbackSheetProvider } from "@/app/(produit)/_components/feedback-sheet";
 import { useLlmHealth } from "@/app/(produit)/_components/chat/composer-controls";
 import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
+import { activeSessions, listIsStale, ofSession, onlySlot, sessionToFollow } from "@/lib/bench-activity";
 import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
@@ -46,6 +48,7 @@ import {
   type Session,
   type Slot,
 } from "./bench-api";
+import { ActivityDot, useBenchActivity } from "./bench-activity";
 import { BenchHistory, DEFAULT_LAUNCH, LaunchOptionsButton, type LaunchOptions } from "./bench-history";
 import { CompareSessions, GatesLine, tallyText } from "./bench-score";
 import { BenchChat, type ChatView, type Jump } from "./bench-chat";
@@ -98,10 +101,13 @@ import { CopyButton } from "./copy-button";
  * passes (a new session each) and, opted in with ASSISTANT_WRITES on, the questions that write. « History » lists the
  * sessions of the set and of every version of its lead source with their prompt versions and code's totals; « Compare »
  * then meets two of them, across versions too. `make eval-assistant` launches the same way from a terminal.
+ *
+ * What runs now (TC.34 part 4, `bench-activity.tsx`): a dot on each session of the picker and on each chat's header
+ * (green while a turn runs, orange while turns only wait). The session list is read again when a session of the set
+ * runs that it does not hold (a launch from the terminal) or one stops; a session that starts is followed while the PO
+ * has not picked one by hand, and the session in view polls again as soon as it is given work from elsewhere.
  */
 
-const SELECT =
-  "h-8 min-w-0 rounded-md border bg-background px-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 const POLL_MS = 1000;
 /** A longer set opens with its questions folded to one line each. */
 const LONG_SET = 6;
@@ -301,7 +307,10 @@ export function Workbench({
   const selected = pick?.id ?? null;
 
   const sessions = useQuery({ queryKey: ["bench", "sessions", setId], queryFn: () => benchApi.sessions(setId) });
-  const sessionId = picked !== null && sessions.data?.some((s) => s.id === picked) ? picked : (sessions.data?.[0]?.id ?? null);
+  // Followed by itself (a session that started, the PO not having picked one): never « by hand ».
+  const [followed, setFollowed] = useState<number | null>(null);
+  const listed = (id: number | null) => id !== null && sessions.data?.some((s) => s.id === id) === true;
+  const sessionId = listed(picked) ? picked : listed(followed) ? followed : (sessions.data?.[0]?.id ?? null);
   const detail = useQuery({
     queryKey: ["bench", "session", sessionId],
     queryFn: () => benchApi.session(sessionId as number),
@@ -315,6 +324,24 @@ export function Workbench({
     void queryClient.invalidateQueries({ queryKey: ["bench", "session", sessionId] });
     void queryClient.invalidateQueries({ queryKey: ["bench", "sessions", setId] });
   };
+
+  // What runs now, every session (TC.34 part 4): the list follows it, and so does the view while the PO has not picked.
+  const activity = useBenchActivity();
+  const benchNow = activity.data ?? [];
+  const activeHere = activeSessions(benchNow, setId);
+  const activeKey = activeHere.join(",");
+  const seen = useRef<number[] | null>(null);
+  useEffect(() => {
+    if (activity.data === undefined || sessions.data === undefined) return;
+    const now = activeKey ? activeKey.split(",").map(Number) : [];
+    const before = seen.current;
+    seen.current = now;
+    if (listIsStale(before, now, sessions.data.map((s) => s.id))) {
+      void queryClient.invalidateQueries({ queryKey: ["bench", "sessions", setId] });
+    }
+    const started = picked === null ? sessionToFollow(before, now, sessionId) : null;
+    if (started !== null) setFollowed(started);
+  }, [activity.data, activeKey, sessions.data, picked, sessionId, setId, queryClient]);
 
   // A set from a real conversation (TC.31): its recording is René A, never asked; René B replays it in one conversation.
   const recording = detail.data?.recording ?? null;
@@ -370,6 +397,12 @@ export function Workbench({
   const conversations = detail.data?.conversations;
   const progress = detail.data?.progress ?? { queued: 0, running: 0 };
   const busy = progress.queued + progress.running > 0;
+  // Given work from elsewhere (a terminal, another tab) while it read idle: read it again, and it polls from there.
+  const workedElsewhere = sessionId !== null && activeHere.includes(sessionId) && detail.data !== undefined && !busy;
+  useEffect(() => {
+    if (workedElsewhere) void queryClient.invalidateQueries({ queryKey: ["bench", "session", sessionId] });
+  }, [workedElsewhere, sessionId, queryClient]);
+  const live = ofSession(benchNow, sessionId);
   const conversing = mode === "conversation";
   const current = selected ?? questions[0]?.id ?? null;
   const unfolded = useUnfolded(sessionId, questions.map((q) => q.id));
@@ -435,6 +468,7 @@ export function Workbench({
       recorded={slot === recorded && recording ? { threadId: recording.source.thread_id, model: recordedModel(detail.data?.session, slot) } : null}
       view={chatView(slot, asking[slot] !== null, mode, conversations?.[slot], questions, pick, current, follow && busy)}
       answers={answers(slot)}
+      live={onlySlot(live, slot)}
       busy={busy}
       folding={{ collapsible: wide, collapsed: chatFolded === slot, onToggle: () => fold(slot) }}
     />
@@ -444,21 +478,30 @@ export function Workbench({
     <FeedbackSheetProvider>
       <section className="space-y-3" aria-label="Question workbench">
         <header className="flex flex-wrap items-center gap-2 rounded-xl border bg-background px-3 py-2">
-          <select
-            aria-label="Session"
-            title={sessions.data?.find((s) => s.id === sessionId)?.name}
-            className={cn(SELECT, "max-w-72 font-sans")}
-            value={sessionId ?? ""}
-            onChange={(e) => setPicked(Number(e.target.value))}
+          <Select
+            value={sessionId === null ? "" : String(sessionId)}
+            onValueChange={(v) => setPicked(Number(v))}
             disabled={!sessions.data?.length}
           >
-            {!sessions.data?.length && <option value="">no session yet</option>}
-            {sessions.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                #{s.id} · {s.name} · {s.answers} answers
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              size="sm"
+              aria-label="Session"
+              title={sessions.data?.find((s) => s.id === sessionId)?.name}
+              className="max-w-72 min-w-0 text-xs"
+            >
+              <SelectValue placeholder="no session yet" />
+            </SelectTrigger>
+            <SelectContent>
+              {sessions.data?.map((s) => (
+                <SelectItem key={s.id} value={String(s.id)} className="text-xs">
+                  <ActivityDot chats={ofSession(benchNow, s.id)} />
+                  <span className="min-w-0 truncate">
+                    #{s.id} · {s.name} · {s.answers} answers
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {sessionId !== null && <CopyButton text={String(sessionId)} label="Copy session id" />}
           <Button
             size="sm"

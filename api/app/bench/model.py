@@ -105,6 +105,22 @@ class SessionView(BaseModel):
         return session_name(self.label, self.models)
 
 
+class SlotActivity(BaseModel):
+    """One chat of a session in the runner now: its turns waiting in a lane, and the one running (0 or 1)."""
+
+    queued: int = 0
+    running: int = 0
+
+
+class SessionActivity(BaseModel):
+    """A session with turns queued or running in this process (TC.34 part 4): the bench's dots read it, and
+    the session list is read again when a session it does not hold shows here (a launch from the terminal)."""
+
+    session_id: int
+    set_id: str
+    slots: dict[BenchSlot, SlotActivity]  # both chats, always
+
+
 def model_and_tools(model: str, toolset: str | None, revision: str | None = None) -> str:
     """« google/gemma-4-26b-a4b-qat · v2.2 »: a model and the tool set it answered with, by its revision when
     the run records one (ADR-084), else by the set's name (« · v1 », an old name read as today's); the model

@@ -59,6 +59,12 @@ La barre de session contient ces contrôles.
 
 Un compteur à droite de la barre indique "`<n>` running · `<n>` queued" pendant que des questions tournent, et sinon "René A `<faites>`/`<total>`" pour chaque chat qui a un modèle. Une question ignorée affiche "Skipped, they write: `<ids>`. Opt in from « Launch options » (needs ASSISTANT_WRITES on)." Les questions qui écrivent modifient les données de René (une proposition, un brouillon de story) : elles ne tournent qu'avec l'option cochée et `ASSISTANT_WRITES` activé ; sinon l'API répond 409 "ASSISTANT_WRITES is off: René cannot write, so a question that writes cannot be asked". Le même lancement se fait depuis un terminal : `make eval-assistant SET=golden|questions|focus|writes|<set>` (options `MODELS`, `LIMIT`, `REPEAT`, `MODE`, `TOOLS`, `WRITES`, `STRICT`) après `make bench-resolve`.
 
+### Ce qui tourne en ce moment
+
+Un point montre les sessions qui tournent, d'où qu'elles aient été lancées : la console ou `make eval-assistant` dans un terminal. Vert et pulsant doucement : une question tourne. Orange et fixe : des questions sont en file et aucune ne tourne encore. Pas de point : rien ne tourne. Un point se place sur chaque jeu du sélecteur "Question set", sur chaque session du sélecteur "Session" (et sur le sélecteur lui-même quand le jeu ou la session affichés tournent), et sur l'en-tête de René A et de René B pour la session affichée. Au survol, le point donne les nombres par chat, par exemple "Running: 2 in A, 1 in B · Queued: 5 in B" ; les lecteurs d'écran lisent les mêmes mots. L'animation s'arrête quand le système demande moins de mouvement.
+
+La liste des sessions reste à jour. Une session démarrée depuis un terminal après l'ouverture de la page rejoint le sélecteur "Session" sans recharger, et l'atelier passe dessus, sauf si une session a été choisie à la main. Une session affichée qui reçoit des questions d'ailleurs montre ses tours au fil de l'eau. La page lit `GET /console/bench/activity` toutes les deux secondes, chaque seconde quand quelque chose tourne ; la route ne fait que lire, les relecteurs voient donc aussi les points.
+
 ### Les trois panneaux
 
 L'espace de travail a trois panneaux : les questions à gauche, René A en haut à droite, René B en bas à droite. Deux séparateurs les redimensionnent (glisser, double-clic pour restaurer, flèches du clavier) ; chaque panneau se replie en rail avec son bouton de pli. La disposition est conservée par navigateur. En dessous de 1024 pixels de large, les panneaux s'empilent.

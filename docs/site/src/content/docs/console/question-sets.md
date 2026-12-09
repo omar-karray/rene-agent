@@ -89,7 +89,7 @@ The card is the first block of the page, labelled "Question sets". Its header ho
 | Control | What it does |
 |---|---|
 | fold arrow | "Fold the generator" or "Unfold the generator: write a new set, see how this one was made". Opens the generator form and the details of the set in use. The card opens by itself while no set exists. |
-| "Question set" select | Picks the set in use. Each option reads `<title or id> · <n> questions`, plus the origin tags above. Newest first. |
+| "Question set" select | Picks the set in use. Each option reads `<title or id> · <n> questions`, plus the origin tags above. Newest first. A set whose sessions run has a dot: green while a question runs, orange while questions are queued (see [the workbench](/console/assistant-workbench/#what-runs-now)). |
 | "older versions (n)" checkbox | Shown when superseded versions exist. Lists them in the select. |
 | title field ("Question set title") | The title of the set; the placeholder is "No title: its id names it". Enter or leaving the field saves it (80 characters at most). A spark marks a title the generator wrote. Writes: the title in the set file (`PUT /console/question-sets/sets/{set}/title`). |
 | copy buttons | "Copy question set title" and "Copy question set id". A tooltip says "Copied" once done. |

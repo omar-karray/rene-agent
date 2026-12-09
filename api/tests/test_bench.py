@@ -409,7 +409,7 @@ def recorder(into: list[str]) -> Withdraw:
 
 
 def job(qid: str, slot: BenchSlot, choice: ModelChoice, session_id: int = 1) -> Job:
-    return Job(session_id, qid, slot, f"question {qid}", None, choice)
+    return Job(session_id, qid, slot, f"question {qid}", None, choice, set_id=SET_ID)
 
 
 async def _run_all(jobs: list[Job], turns: FakeTurns, store: MemoryBench | None = None) -> MemoryBench:
@@ -1119,7 +1119,7 @@ A, B, CONVERSATION = BenchSlot.A, BenchSlot.B, BenchMode.CONVERSATION
 
 
 def in_conversation(qid: str, slot: BenchSlot, choice: ModelChoice, conversation: Conversation) -> Job:
-    return Job(1, qid, slot, f"question {qid}", None, choice, conversation)
+    return Job(1, qid, slot, f"question {qid}", None, choice, conversation, set_id=SET_ID)
 
 
 def rows_of(store: MemoryBench, slot: BenchSlot | None = None) -> list[AnswerView]:
@@ -1538,7 +1538,8 @@ def test_a_writes_launch_on_two_chats_runs_each_scenario_whole_in_one_lane() -> 
     async def scenario() -> list[Job]:
         runner, store = BenchRunner(), MemoryBench()
         chats = {A: LOCAL, B: MISTRAL}
-        jobs = await _jobs(store, runner, 1, [w1, w2, w3, w4], chats, CONVERSATION)
+        session = await store.create_session(SET_ID, "writes")
+        jobs = await _jobs(store, runner, session, [w1, w2, w3, w4], chats, CONVERSATION)
         runner.enqueue(jobs, Ports(store, turns, recorder(withdrawn)))
         await runner.idle()
         return jobs
@@ -1553,7 +1554,10 @@ def test_a_writes_launch_on_two_chats_runs_each_scenario_whole_in_one_lane() -> 
 
 def test_a_launch_that_does_not_write_keeps_a_lane_per_provider() -> None:
     q1, q2 = question("q01", "Combien ?"), question("q02", "Et le 73 ?")
-    jobs = asyncio.run(_jobs(MemoryBench(), BenchRunner(), 1, [q1, q2], {A: LOCAL, B: MISTRAL}, CONVERSATION))
+    session = SessionView(id=1, set_id=SET_ID, label="reads", created_at=T0, updated_at=T0)
+    jobs = asyncio.run(
+        _jobs(MemoryBench(), BenchRunner(), session, [q1, q2], {A: LOCAL, B: MISTRAL}, CONVERSATION)
+    )
     assert [(j.question_id, j.slot, j.lane) for j in jobs] == [
         ("q01", A, None), ("q01", B, None), ("q02", A, None), ("q02", B, None)
     ]  # fmt: skip

@@ -5,6 +5,8 @@ import { ChevronDown, ChevronRight, FileUp, Lock, MessagesSquare, Pencil, Plus, 
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ofSet } from "@/lib/bench-activity";
 import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
@@ -19,6 +21,7 @@ import {
   type SetSummary,
   type ThreadSetMade,
 } from "./api";
+import { ActivityDot, useBenchActivity } from "./bench-activity";
 import { CopyButton } from "./copy-button";
 import { ImportDialog } from "./import-dialog";
 import { DuplicateButton, ResolveButton } from "./lead-sets";
@@ -36,10 +39,11 @@ import { ThreadDialog } from "./thread-dialog";
  * The lead's sets (TC.32, `lead-sets.tsx`): « Resolve on today's state » writes each lead source's next version; the
  * picker shows the latest of each (« older versions » shows the rest). « Duplicate » copies the set in use, and a set
  * that is not the lead's takes « Edit questions » (`set-edit-dialog.tsx`).
+ *
+ * A set with sessions running has a dot in the picker, and the picker shows it while that set is in use (TC.34 part 4,
+ * `bench-activity.tsx`): green while a turn runs, orange while turns only wait, the counts per chat on hover.
  */
 
-const SELECT =
-  "h-8 max-w-72 min-w-0 rounded-md border bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 const TITLE_CHARS = 80; // api/app/questiongen/store.py
 
 /** The set's title: the generator's words (amber spark) until the owner rewrites them; saved on Enter or blur. The
@@ -253,6 +257,7 @@ export function GeneratorCard({
   // The latest version of each lead source; the older ones on demand (the one in use always).
   const superseded = sets.filter((s) => s.superseded).length;
   const listed = sets.filter((s) => older || !s.superseded || s.set === setId);
+  const activity = useBenchActivity().data ?? [];
   return (
     <section aria-label="Question sets" className="rounded-xl border bg-background">
       <header className="flex flex-wrap items-center gap-2 px-3 py-2">
@@ -272,17 +277,25 @@ export function GeneratorCard({
         <GeneratorMark />
         {sets.length > 0 && setId !== null ? (
           <>
-            <select aria-label="Question set" className={SELECT} value={setId} onChange={(e) => onPick(e.target.value)}>
-              {listed.map((s) => (
-                <option key={s.set} value={s.set}>
-                  {setName(s)} · {s.questions} questions{s.imported ? " · imported" : ""}
-                  {s.thread ? " · conversation" : ""}
-                  {s.source ? ` · ${s.source} v${s.version}` : ""}
-                  {s.superseded ? " · superseded" : ""}
-                  {s.copy_of ? " · copy" : ""}
-                </option>
-              ))}
-            </select>
+            <Select value={setId} onValueChange={onPick}>
+              <SelectTrigger size="sm" aria-label="Question set" className="max-w-72 min-w-0 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {listed.map((s) => (
+                  <SelectItem key={s.set} value={s.set} className="text-xs">
+                    <ActivityDot chats={ofSet(activity, s.set)} />
+                    <span className="min-w-0 truncate">
+                      {setName(s)} · {s.questions} questions{s.imported ? " · imported" : ""}
+                      {s.thread ? " · conversation" : ""}
+                      {s.source ? ` · ${s.source} v${s.version}` : ""}
+                      {s.superseded ? " · superseded" : ""}
+                      {s.copy_of ? " · copy" : ""}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {superseded > 0 && (
               <label className="flex items-center gap-1 text-[11px] text-muted-foreground" title="Earlier versions of the lead's sets, kept with their sessions">
                 <input type="checkbox" className="accent-foreground" checked={older} onChange={(e) => setOlder(e.target.checked)} />

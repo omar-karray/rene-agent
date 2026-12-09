@@ -59,6 +59,12 @@ The session bar holds these controls.
 
 A counter at the right of the bar reads "`<n>` running · `<n>` queued" while questions run, and otherwise "René A `<done>`/`<total>`" for each chat that has a model. A skipped question shows "Skipped, they write: `<ids>`. Opt in from « Launch options » (needs ASSISTANT_WRITES on)." The questions that write change René's data (a proposal, a story draft), so they run only with the opt-in and with `ASSISTANT_WRITES` on; the API answers 409 "ASSISTANT_WRITES is off: René cannot write, so a question that writes cannot be asked" otherwise. The same launch runs from a terminal: `make eval-assistant SET=golden|questions|focus|writes|<set>` (options `MODELS`, `LIMIT`, `REPEAT`, `MODE`, `TOOLS`, `WRITES`, `STRICT`) after `make bench-resolve`.
 
+### What runs now
+
+A dot shows which sessions are running, wherever they were launched from, the console or `make eval-assistant` in a terminal. Green and gently pulsing: a question is running. Orange and steady: questions are queued and none is running yet. No dot: idle. A dot sits on each set of the "Question set" select, on each session of the "Session" select (and on either select itself while the set or session in view runs), and on the header of René A and René B for the session in view. Hovering a dot reads the counts per chat, for example "Running: 2 in A, 1 in B · Queued: 5 in B"; screen readers read the same words. Animation stops when the system asks for reduced motion.
+
+The session list stays live. A session started from a terminal after the page opened joins the "Session" select without a reload, and the workbench switches to it unless a session was picked by hand. A session in view that is given questions from elsewhere starts showing its turns as they run. The page reads `GET /console/bench/activity` every two seconds, every second while something runs; the route only reads, so reviewers see the dots too.
+
 ### The three panes
 
 The workspace has three panes: the questions on the left, René A at the top right, René B at the bottom right. Two dividers resize them (drag, double-click to restore, arrow keys from the keyboard); each pane folds to a rail with its fold button. The layout is kept per browser. Below 1024 pixels wide, the panes stack.
