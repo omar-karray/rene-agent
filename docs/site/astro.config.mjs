@@ -43,7 +43,7 @@ const diagramCss = [
 export default defineConfig({
 	redirects,
 	// Production URL (the Worker's workers.dev address): enables the sitemap and canonical links.
-	site: 'https://rene-docs.pages.dev',
+	site: 'https://rene-docs.ok-demo.workers.dev',
 	integrations: [
 		// Before starlight: otherwise Expressive Code turns ```mermaid fences into code blocks.
 		mermaid({

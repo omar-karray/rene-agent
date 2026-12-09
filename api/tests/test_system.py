@@ -52,7 +52,7 @@ def stack(request: httpx.Request, *, down: set[str] = frozenset()) -> httpx.Resp
         return httpx.Response(200, headers={"Server": "Silo"})
     if host == "copilot-web":
         return httpx.Response(200, text="<html></html>")
-    if host == "rene-docs.pages.dev":  # public, on Cloudflare Pages
+    if host == "rene-docs.ok-demo.workers.dev":  # public
         return httpx.Response(200, text="<html></html>")
     if host == "gated-docs.example.workers.dev":  # behind Cloudflare Access
         login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/gated-docs.example.workers.dev"
@@ -163,7 +163,7 @@ def test_linked_model_files_are_counted_once(tmp_path: Path) -> None:
 async def test_published_sites_carry_their_link_and_who_can_read_them(tmp_path: Path) -> None:
     cards = await run(tmp_path)
 
-    assert cards["docs-site"]["url"] == "https://rene-docs.pages.dev"
+    assert cards["docs-site"]["url"] == "https://rene-docs.ok-demo.workers.dev"
     assert cards["docs-site"]["details"]["access"] == "public"
     assert cards["cadenza-wiki"]["details"]["access"] == "public"
     assert cards["cadenza-wiki"]["details"]["deploy"] == "make cadenza-deploy"

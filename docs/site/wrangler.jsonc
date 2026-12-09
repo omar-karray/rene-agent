@@ -4,7 +4,7 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	// Must match the Worker created in the dashboard and connected to the repo.
-	"name": "thiga-po-copilot",
+	"name": "rene-docs",
 	"compatibility_date": "2026-12-03",
 	"assets": {
 		"directory": "./dist",
