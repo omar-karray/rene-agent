@@ -1,116 +1,83 @@
 ---
 title: "Réglages et état du système"
-description: "L'écran « Réglages » et la page d'état du système : choisir le modèle de discussion, la langue et le thème, et lire les contrôles de santé."
+description: "L'écran « Réglages » et la page d'état du système : choisir le modèle de discussion, la langue et le thème, et lire les contrôles de santé."
 sidebar:
   order: 130
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+« Réglages » est l'écran où la PO choisit quel modèle lui répond dans la fenêtre de discussion de René et vérifie que les services dont René dépend fonctionnent. On y accède par l'engrenage de l'en-tête. L'état du système, « État du système », en est la dernière section. Cette page décrit les deux sections et les trois menus de l'en-tête (langue, thème, compte).
 
 ## Réglages
 
-<!-- to write: the chat model per browser, language, theme -->
+L'engrenage de l'en-tête ouvre « Réglages ». Le sous-titre de l'écran dit à quoi il sert : « Le modèle qui vous répond dans la conversation avec René, et l'état des services dont il dépend. »
+
+La première section est **« Modèle de la conversation »** : « Le modèle qui vous répond dans la conversation avec René, sur ce navigateur. » Elle règle quel modèle répond dans la fenêtre de discussion, pour ce navigateur seulement. Le choix est le même que la pastille de modèle dans la zone de message de la conversation ; le changer à un endroit le change à l'autre. Il ne change jamais l'analyse, la priorisation ni la rédaction des stories, qui utilisent les modèles choisis dans la console développeur.
+
+La section est un groupe de boutons radio, chacun avec un nom, une promesse d'une ligne, et son état en direct à droite.
+
+| Option | Promesse | Remarques |
+|---|---|---|
+| « Par défaut · &lt;modèle&gt; » | « Le modèle choisi dans la console pour la conversation. » | Suit le choix de la console pour la conversation ; nomme le modèle auquel ce choix correspond |
+| « &lt;hôte&gt; · auto-hébergé » | « Sur notre serveur : aucune donnée ne sort. » | Le serveur de modèle auto-hébergé ; le nom de l'hôte est celui que la configuration lui donne |
+| « Mistral (cloud) » | « API Mistral : les données personnelles sont masquées avant l'envoi, puis rétablies. » | Une option par modèle autorisé, nommée alors « Mistral (cloud) · medium » ou « Mistral (cloud) · small » |
+
+Chaque option montre une pastille d'état, rafraîchie toutes les 30 secondes :
+
+| Pastille | Sens |
+|---|---|
+| « Répond », verte | Le fournisseur répond |
+| « Injoignable », rouge | Le fournisseur ne répond pas |
+| « Mal configuré », rouge | Le fournisseur est mal réglé |
+| « Modèle absent », rouge | Le fournisseur répond mais le modèle n'est pas chargé |
+| « Verrouillé », ambre | Un fournisseur que la configuration retient ; aucun fournisseur n'est verrouillé dans la démo |
+
+Une option que la PO ne peut pas choisir est grisée, avec la raison dessous. Sans clé d'API sur le serveur, Mistral dit « Indisponible : aucune clé d'API n'est configurée sur le serveur. » Pendant le chargement de la section, un gabarit gris tient sa place ; si l'état des modèles ne peut pas être lu, une note rouge apparaît avec le détail technique.
+
+Les identifiants de modèle et les temps de réponse ne sont pas montrés ici ; ils appartiennent à la console développeur ([Modèles](/fr/console/models/)).
 
 ## État du système
 
-<!-- to write: overall, each check, what to do when red -->
+« État du système » est la dernière section de « Réglages » et a son propre lien : l'ancienne adresse `/etat` l'ouvre. Son sous-titre dit : « Les services dont René dépend, vérifiés toutes les 15 secondes. Si un écran ne répond plus, voyez ici quel service est en cause. »
+
+La première carte donne l'état général en une ligne, avec une description, puis l'heure de la dernière vérification et un bouton « Vérifier maintenant », qui relit l'état tout de suite.
+
+| État général | Description |
+|---|---|
+| « Tout fonctionne » | « Tous les services répondent normalement. » |
+| « Fonctionnement dégradé » | « Un service répond mal ou un service optionnel est arrêté ; l'essentiel reste utilisable. » |
+| « Service indisponible » | « Un service indispensable ne répond pas : René ne peut pas fonctionner normalement. » |
+| « État inconnu » | « L'API répond, mais sans le détail des vérifications. » |
+
+Dessous, une ligne par service, chacune avec une pastille colorée :
+
+| Service | Ce que c'est |
+|---|---|
+| « Base de données » | La base qui contient les retours, l'analyse et le plan |
+| « Stockage » | Le stockage de fichiers |
+| « Messagerie (Mailpit) » | La boîte support |
+| « Backlog (Plane) » | Plane, le backlog de l'équipe |
+| « Modèle auto-hébergé » | Le serveur de modèle auto-hébergé |
+| « Modèle cloud (Mistral) » | L'API Mistral |
+
+La pastille dit « Opérationnel » (vert), « Dégradé » (ambre), « En panne » (rouge), « Désactivé » (gris : le service est coupé par la configuration) ou « Inconnu » (gris). Le détail d'un service n'apparaît sous son nom que quand il ne répond pas normalement.
+
+Quand l'état lui-même ne peut pas être récupéré, une carte rouge dit « Impossible de joindre l'API de René » avec « Les vérifications s'afficheront dès qu'elle répondra. » et le détail technique. Quand une nouvelle vérification échoue alors qu'un résultat antérieur existe, une note dit « La dernière vérification a échoué ; les résultats ci-dessous sont ceux de la vérification précédente. » Quand l'API répond sans le détail par service, la carte dit « Détails indisponibles : l'API ne fournit pas encore le détail des vérifications service par service. »
+
+**Que faire quand une ligne est rouge.** La base de données ou le stockage en panne arrête tous les écrans : prévenez la personne qui fait tourner la pile. Un modèle en panne n'arrête que ce que fait le modèle (la conversation, l'analyse, les brouillons) : changez le modèle de la conversation dans « Réglages » pour l'autre fournisseur, s'il répond. Plane ou la messagerie en panne laisse les écrans utilisables ; « Flux » le dit et montre les retours qu'il peut ([Flux](/fr/app/flux/)). Dans les données de démo, les six vérifications sont opérationnelles.
 
 ## Les menus de l'en-tête
 
-<!-- to write: language, theme, account -->
+Trois contrôles se tiennent dans l'en-tête, à côté de l'engrenage.
+
+- **La langue**, un menu nommé « Langue » qui affiche « Langue : Français » (ou « English »). Ses deux éléments sont « Français » et « English », chacun nommé dans sa propre langue. Le choix change tous les libellés du produit. Ce que René écrit (thèmes, titres, stories, explications, réponses) reste en français ; le texte des clients aussi. Le choix est mémorisé dans le navigateur.
+- **Le thème**, un menu nommé « Thème » qui affiche « Thème : Clair » (ou le choix en cours). Ses éléments sont « Clair », « Sombre » et « Système » (suivre l'ordinateur). Le choix est mémorisé dans le navigateur.
+- **Le compte**, un avatar qui ouvre « Non connecté », marqué « Bientôt disponible ». Ses trois éléments, « Paramètres du compte », « Se connecter » et « Se déconnecter », sont grisés : la connexion n'est pas disponible dans le produit.
+
+[René App](/fr/app/) décrit le reste de l'en-tête.
 
 ## À lire aussi
 
-<!-- to write: links to the neighbouring pages, one line each -->
-
-## Texte existant (à retravailler)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-Deux pages sont hors de la chaîne des écrans, dans la barre du haut : la pastille du modèle ouvre « État du
-système », et la roue dentée ouvre « Réglages ». À côté, deux menus : « Langue », Français ou English, et « Thème »,
-« Clair », « Sombre » ou « Système ».
-
-#### La pastille du modèle
-
-La pastille de la barre du haut dit quel modèle répond en ce moment, avec un point de santé : « Local · gemma-4… »
-sur un écran large, le point seul sur un écran étroit. Un problème fait passer ses mots en rouge (« injoignable »,
-« modèle absent »), et quand l'API de René elle-même ne répond pas, elle affiche « API injoignable ». La démo dépend du
-modèle : le PO voit d'un coup d'œil s'il est là. Un clic ouvre l'état du système.
-
-#### État du système
-
-« Les services dont René dépend, vérifiés toutes les 15 secondes. Si un écran ne répond plus, voyez ici quel service
-est en cause. »
-
-En haut, un état d'ensemble :
-
-| État | Ce qu'il veut dire, comme la page le dit |
-|---|---|
-| « Tout fonctionne » | Tous les services répondent normalement. |
-| « Fonctionnement dégradé » | Un service répond mal ou un service optionnel est arrêté ; l'essentiel reste utilisable. |
-| « Service indisponible » | Un service indispensable ne répond pas : René ne peut pas fonctionner normalement. |
-
-Puis une ligne par service, avec son état (« Opérationnel », « Dégradé », « En panne », « Désactivé »), son temps de
-réponse et un détail, et s'il est « Indispensable » ou « Optionnel » :
-
-| Service | Ce qui en dépend |
-|---|---|
-| « Base de données » | Tout ce que René sait : retours, demandes, scores, stories, conversations |
-| « Stockage » | L'archive des retours bruts et les exports |
-| « Messagerie (Mailpit) » | Le canal e-mail et le digest |
-| « Backlog (Plane) » | La colonne backlog de « Flux », le rapprochement, et l'envoi des stories validées |
-| « Modèle local (LM Studio) » | Chaque lecture, jugement, story et réponse, tant que c'est le modèle actif |
-| « Modèle cloud (Mistral) » | Rien aujourd'hui : verrouillé |
-| « Rejeu des réponses » | Rien aujourd'hui : aucune réponse enregistrée |
-
-Dans la pile de démo aujourd'hui, la base de données, le stockage et le modèle actif sont indispensables ; Plane et
-le serveur d'e-mail sont optionnels, c'est pourquoi « Flux » montre toujours les retours quand Plane est arrêté.
-« Vérifier maintenant » lance les vérifications tout de suite, et la page affiche le modèle actif, la version de l'API
-et l'heure de la dernière vérification. Si une vérification échoue, les résultats précédents restent affichés avec une
-note ; si l'API de René est injoignable, la page affiche « Impossible de joindre l'API de René » et se remplit dès
-qu'elle répond.
-
-#### Réglages
-
-« Le modèle qui répond et le stockage utilisé. Un changement s'applique tout de suite, sans redémarrage, jusqu'au
-prochain redémarrage de l'API. » Chaque option montre son état en direct, à droite.
-
-##### Modèle
-
-« Le modèle qui lit les retours, juge l'impact et rédige les stories. » Un seul choix pour tout René : analyse,
-priorisation, stories et conversation.
-
-| Option | Ce que c'est | État aujourd'hui |
-|---|---|---|
-| « Local · LM Studio » | « Sur notre machine : aucune donnée ne sort. » Un modèle à poids ouverts sur un serveur de modèles auto-hébergé | Actif, « Répond », avec son temps de réponse |
-| « Mistral (cloud) » | « API Mistral : utilisable une fois le masquage des données personnelles en place. » | « Verrouillé » |
-| « Rejeu » | « Réponses enregistrées : aucun modèle n'est appelé (repli de démo). » | Affiche le nombre de réponses enregistrées |
-
-Choisir le modèle cloud est refusé, et la page dit pourquoi : « Mistral est verrouillé : il le restera tant que le
-masquage des données personnelles n'est pas en place. Le modèle actif n'a pas changé. » Les retours clients
-contiennent des noms et des coordonnées ; rien n'en part vers un modèle cloud avant d'être pseudonymisé. Le rejeu sert
-des réponses enregistrées à l'avance : il ne peut pas tenir une conversation, et la conversation le dit.
-
-Le même choix se trouve dans la fenêtre de René, dans le menu sous la saisie : il change le modèle de tout René, pas
-seulement celui de la conversation.
-
-##### Stockage
-
-« Où René archive les retours bruts et les exports. »
-
-| Option | Ce que c'est |
-|---|---|
-| « S3 (silo) » | « Le stockage objet partagé avec Plane. » |
-| « Local » | « Un dossier du serveur de l'API : le repli si S3 ne répond plus. » |
-
-##### Santé
-
-En bas, la santé d'ensemble tirée de l'état du système, avec « Voir le détail de chaque service ».
-
-#### Langue
-
-Le produit parle français par défaut ; « Langue », dans la barre du haut, passe tous les écrans en anglais, et le
-choix est mémorisé. Ce que René écrit, lectures, explications, stories et réponses, reste en français dans les deux
-langues, comme les retours clients dont il vient. La console de développement est en anglais seulement
-([Console](/fr/console/)).
+- [René App](/fr/app/) : les six écrans et l'en-tête.
+- [Modèles](/fr/console/models/) : le modèle choisi pour chaque graphe, et le choix par défaut de la console pour la conversation.
+- [Modèles et fournisseurs](/fr/core/models/) : les deux fournisseurs et la façon dont un appel au modèle est fait.
+- [Ce que René peut et ne peut pas faire](/fr/assistant/limits/) : quel modèle répond, et ce qui est masqué pour le fournisseur cloud.

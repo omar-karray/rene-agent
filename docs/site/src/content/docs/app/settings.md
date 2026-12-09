@@ -5,113 +5,79 @@ sidebar:
   order: 130
 ---
 
-<!-- to write: opening paragraph: what this page answers and who it is for (PO) -->
+« Réglages » (Settings) is the screen where the PO chooses which model answers her in René's chat window and checks that the services René depends on are running. It is reached by the gear in the header. The system status, « État du système », is its last section. This page describes both sections and the three menus of the header (language, theme, account). The screen is French by default; labels are quoted as they appear.
 
 ## Réglages
 
-<!-- to write: the chat model per browser, language, theme -->
+The gear in the header opens « Réglages ». The screen's subtitle says what it is for: « Le modèle qui vous répond dans la conversation avec René, et l'état des services dont il dépend. » (The model that answers you in the conversation with René, and the state of the services it depends on.)
+
+The first section is **« Modèle de la conversation »** (Chat model): « Le modèle qui vous répond dans la conversation avec René, sur ce navigateur. » It sets which model answers in the chat window, for this browser only. The choice is the same as the model chip in the chat's message box; changing it in one place changes it in the other. It never changes the analysis, the prioritization or the story drafting, which use the models chosen in the developer console.
+
+The section is a group of radio buttons, each with a name, a one-line promise, and its live state on the right.
+
+| Option | Promise | Notes |
+|---|---|---|
+| « Par défaut · &lt;modèle&gt; » (Default) | « Le modèle choisi dans la console pour la conversation. » | Follows the console's choice for the chat; names the model that choice resolves to |
+| « &lt;hôte&gt; · auto-hébergé » (self-hosted) | « Sur notre serveur : aucune donnée ne sort. » (On our server: no data leaves.) | The self-hosted model server; the host's name is the one the configuration gives it |
+| « Mistral (cloud) » | « API Mistral : les données personnelles sont masquées avant l'envoi, puis rétablies. » (Mistral API: personal data is masked before sending, then restored.) | Shows one option per allowed model, then named « Mistral (cloud) · medium » or « Mistral (cloud) · small » |
+
+Each option shows a state pill, refreshed every 30 seconds:
+
+| Pill | Meaning |
+|---|---|
+| « Répond » (Responding), green | The provider answers |
+| « Injoignable » (Unreachable), red | The provider does not answer |
+| « Mal configuré » (Misconfigured), red | The provider is set up wrongly |
+| « Modèle absent » (Model missing), red | The provider answers but the model is not loaded |
+| « Verrouillé » (Locked), amber | A provider the configuration holds back; no provider is locked in the demo |
+
+An option the PO cannot pick is greyed out, with the reason under it. Without an API key on the server, Mistral says « Indisponible : aucune clé d'API n'est configurée sur le serveur. » (Unavailable: no API key is configured on the server.) While the section loads, a grey placeholder holds its place; if the model status cannot be read, a red note appears with the technical detail.
+
+Model ids and response times are not shown here; they belong to the developer console ([Models](/console/models/)).
 
 ## System status
 
-<!-- to write: overall, each check, what to do when red -->
+« État du système » (System status) is the last section of « Réglages », and has its own link: the old address `/etat` opens it. Its subtitle says: « Les services dont René dépend, vérifiés toutes les 15 secondes. Si un écran ne répond plus, voyez ici quel service est en cause. » (The services René depends on, checked every 15 seconds. If a screen stops answering, see here which service is at fault.)
+
+The first card gives the overall state in one line, with a description, then the time of the last check and a button « Vérifier maintenant » (Check now), which fetches the state again at once.
+
+| Overall state | Description |
+|---|---|
+| « Tout fonctionne » (Everything works) | « Tous les services répondent normalement. » |
+| « Fonctionnement dégradé » (Degraded) | « Un service répond mal ou un service optionnel est arrêté ; l'essentiel reste utilisable. » |
+| « Service indisponible » (Service unavailable) | « Un service indispensable ne répond pas : René ne peut pas fonctionner normalement. » |
+| « État inconnu » (Unknown) | « L'API répond, mais sans le détail des vérifications. » |
+
+Under it, one row per service, each with a coloured pill:
+
+| Service | What it is |
+|---|---|
+| « Base de données » (Database) | The database that holds the feedback, the analysis and the plan |
+| « Stockage » (Storage) | The file storage |
+| « Messagerie (Mailpit) » | The support mailbox |
+| « Backlog (Plane) » | Plane, the team's backlog |
+| « Modèle auto-hébergé » (Self-hosted model) | The self-hosted model server |
+| « Modèle cloud (Mistral) » | The Mistral API |
+
+The pill says one of « Opérationnel » (Operational, green), « Dégradé » (Degraded, amber), « En panne » (Down, red), « Désactivé » (Disabled, grey: the service is switched off by the configuration) or « Inconnu » (Unknown, grey). A service's detail appears under its name only when it is not answering normally.
+
+When the status itself cannot be fetched, a red card says « Impossible de joindre l'API de René » with « Les vérifications s'afficheront dès qu'elle répondra. » and the technical detail. When a re-check fails but an earlier result exists, a note says « La dernière vérification a échoué ; les résultats ci-dessous sont ceux de la vérification précédente. » When the API answers without the per-service detail, the card says « Détails indisponibles : l'API ne fournit pas encore le détail des vérifications service par service. »
+
+**What to do when a row is red.** The database or the storage down stops every screen: tell whoever runs the stack. A model down only stops what the model does (the chat, the analysis, the drafts): switch the chat model in « Réglages » to the other provider, if it answers. Plane or the mailbox down leaves the screens usable; « Flux » says so and shows the feedback it can ([Flux](/app/flux/)). In the demo data, all six checks are operational.
 
 ## The header menus
 
-<!-- to write: language, theme, account -->
+Three controls sit in the header, beside the gear.
+
+- **Language**, a menu named « Langue » that shows « Langue : Français » (or « English »). Its two items are « Français » and « English », each named in its own language. The choice switches every label of the product. What René writes (themes, titles, stories, explanations, answers) stays in French; so does the customers' text. The choice is kept in the browser.
+- **Theme**, a menu named « Thème » that shows « Thème : Clair » (or the current choice). Its items are « Clair » (light), « Sombre » (dark) and « Système » (follow the computer). The choice is kept in the browser.
+- **Account**, an avatar that opens « Non connecté » (Not signed in), marked « Bientôt disponible » (Not available yet). Its three items, « Paramètres du compte » (Account settings), « Se connecter » (Sign in) and « Se déconnecter » (Sign out), are shown greyed out: the product has no sign-in yet.
+
+[René App](/app/) describes the rest of the header.
 
 ## Related
 
-<!-- to write: links to the neighbouring pages, one line each -->
-
-## Existing text (to rework)
-
-<!-- Existing text kept for the writers to rework under the headings above; delete this section when the page is written. -->
-
-Two pages sit outside the chain of screens, in the top bar: the model chip opens « État du système » (*System
-status*), and the gear opens « Réglages » (*Settings*). Beside them, two menus: « Langue » (*Language*), Français or
-English, and « Thème » (*Theme*), « Clair », « Sombre » or « Système » (*Light, Dark, System*).
-
-#### The model chip
-
-The chip in the top bar says which model answers right now, with a health dot: « Local · gemma-4… » on a wide screen,
-the dot alone on a narrow one. A problem turns its words red (« injoignable », *unreachable*; « modèle absent »,
-*model missing*), and when René's own API does not answer it reads « API injoignable ». The demo depends on the model,
-so the PO can see at a glance whether it is there. A click opens the system status.
-
-#### État du système
-
-« Les services dont René dépend, vérifiés toutes les 15 secondes. Si un écran ne répond plus, voyez ici quel service
-est en cause. » (*The services René depends on, checked every 15 seconds. When a screen stops answering, see here
-which service is at fault.*)
-
-At the top, one overall state:
-
-| State | Meaning, as the page says it |
-|---|---|
-| « Tout fonctionne » (*All systems working*) | Every service is responding normally. |
-| « Fonctionnement dégradé » (*Degraded*) | A service is responding poorly or an optional service is stopped; the essentials still work. |
-| « Service indisponible » (*Unavailable*) | A required service is not responding: René cannot work normally. |
-
-Then one row per service, with its state (« Opérationnel », « Dégradé », « En panne », « Désactivé »), its response
-time and a detail, and whether it is « Indispensable » (*Required*) or « Optionnel » (*Optional*):
-
-| Service | What depends on it |
-|---|---|
-| « Base de données » (*Database*) | Everything René knows: feedback, requests, scores, stories, conversations |
-| « Stockage » (*Storage*) | The raw feedback archive and the exports |
-| « Messagerie (Mailpit) » | The e-mail channel and the digest |
-| « Backlog (Plane) » | The backlog column of « Flux », matching, and sending approved stories |
-| « Modèle local (LM Studio) » | Every reading, judgment, story and answer, while it is the active model |
-| « Modèle cloud (Mistral) » | Nothing today: locked |
-| « Rejeu des réponses » (*Answer replay*) | Nothing today: no answer recorded |
-
-In the demo stack today, the database, the storage and the active model are required; Plane and the mail server are
-optional, which is why « Flux » still shows the feedback when Plane is down. « Vérifier maintenant » (*Check now*)
-runs the checks at once, and the page shows the active model, the API's version and the time of the last check. If a
-check fails, the previous results stay on screen with a note; if René's API cannot be reached at all, the page says
-« Impossible de joindre l'API de René » and fills in as soon as it answers.
-
-#### Réglages
-
-« Le modèle qui répond et le stockage utilisé. Un changement s'applique tout de suite, sans redémarrage, jusqu'au
-prochain redémarrage de l'API. » (*The model that answers and the storage in use. A change applies at once, without a
-restart, until the API restarts.*) Each option shows its live state on the right.
-
-##### Modèle
-
-« Le modèle qui lit les retours, juge l'impact et rédige les stories. » (*The model that reads the feedback, judges
-impact and drafts the stories.*) One choice for all of René: analysis, prioritization, stories and the chat.
-
-| Option | What it is | State today |
-|---|---|---|
-| « Local · LM Studio » | « Sur notre machine : aucune donnée ne sort. » (*On our own machine: no data leaves it.*) An open-weight model on a self-hosted model server | Active, « Répond » (*Answers*), with its response time |
-| « Mistral (cloud) » | « API Mistral : utilisable une fois le masquage des données personnelles en place. » (*Mistral's API: usable once personal-data masking is in place.*) | « Verrouillé » (*Locked*) |
-| « Rejeu » (*Replay*) | « Réponses enregistrées : aucun modèle n'est appelé (repli de démo). » (*Recorded answers: no model is called; demo fallback.*) | Shows how many answers are recorded |
-
-Choosing the cloud model is refused, and the page says why: « Mistral est verrouillé : il le restera tant que le
-masquage des données personnelles n'est pas en place. Le modèle actif n'a pas changé. » Customer feedback holds
-names and contacts; none of it goes to a cloud model before it is pseudonymized. Replay serves answers recorded
-beforehand: it cannot hold a conversation, and the chat says so.
-
-The same switch is in René's window, in the menu under the input: it changes the model for all of René, not only for
-the chat.
-
-##### Stockage
-
-« Où René archive les retours bruts et les exports. » (*Where René archives the raw feedback and the exports.*)
-
-| Option | What it is |
-|---|---|
-| « S3 (silo) » | « Le stockage objet partagé avec Plane. » (*The object storage shared with Plane.*) |
-| « Local » | « Un dossier du serveur de l'API : le repli si S3 ne répond plus. » (*A folder on the API server: the fallback when S3 stops answering.*) |
-
-##### Santé
-
-At the bottom, the overall health from the system status, with « Voir le détail de chaque service » (*See every
-service in detail*).
-
-#### Language
-
-The product speaks French by default; « Langue » in the top bar switches every screen to English, and the choice is
-remembered. What René writes, the readings, explanations, stories and answers, stays in French in both languages,
-like the customers' feedback it comes from. The developer console is in English only ([Console](/console/)).
+- [René App](/app/): the six screens and the header.
+- [Models](/console/models/): the model chosen for each graph, and the console's default for the chat.
+- [Models and providers](/core/models/): the two providers and how a model call is made.
+- [What René can and cannot do](/assistant/limits/): which model answers, and what is masked for the cloud provider.
