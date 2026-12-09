@@ -11,8 +11,8 @@
 // intake); the right part is good, it has to comply with our v2: the v2 graphs; more minimal and good-looking ».
 //
 // The layout, on a stage wider than the docs film's (PRODUCT_VIEW):
-// - Centre, René's chip: the model chip (`model()`: a slab and its die, the « two cubes »), in René's violet, named
-//   « René », sitting on the LLM server, which stands above LangGraph; Postgres (+ pgvector) and silo (S3) on the
+// - Centre, René's chip: the model chip (`model()`: a slab and its die, the « two cubes »), in René's violet,
+//   sitting on the LLM server, which stands above LangGraph; Postgres (+ pgvector) and silo (S3) on the
 //   right of them, Mailpit and Plane on the left. Every brick is drawn in the chip's isometric style with one detail
 //   of its own (the server's slots, a tiny graph on LangGraph, Postgres's disks, silo's objects, Mailpit's envelope,
 //   Plane's backlog rows), each labelled, with a sub-line saying what else could stand there.
@@ -23,7 +23,9 @@
 // - Right, where the work shows up, on one bus from LangGraph: the developer console (one row per run, a pip per
 //   node of the v2 graph, the node at work named beside them: the real `add_node` names), the PO's web app (its
 //   real menu and words, web/lib/i18n/) and, wired from the Plane brick, Plane's backlog.
-// - A caption of a few words, one per moment; a quiet legend of the colours, top left.
+// - A caption of a few words, one per moment, at the top over the chip (the owner, round 2: in place of the « René »
+//   heading, which the landing's own title now says); a quiet legend of the colours, top left. Plane's frame has no
+//   name over it: its title bar says « Plane · Backlog ».
 //
 // Keep it TRUE to the code: the console's names are the add_node names of api/app/ingest/graph.py,
 // analysis/graphs/pipeline.py (its four stages), prioritization/graphs/prioritize.py, stories/graphs/story.py and
@@ -60,7 +62,7 @@ const LOOP = 2.4;
 const OUTRO = 33.6;
 const OUT_DUR = 0.7;
 const SETTLED = 34.8;
-/** A caption is a few words near the action: at most this many, or the build fails. */
+/** A caption is a few words, over the chip: at most this many, or the build fails. */
 const CAPTION_WORDS_MAX = 8;
 /** The feedback that runs through the whole film, as the product names it (web/lib/keys.ts): kept, grouped, cited,
  * pushed, quoted. An e-mail, an Intake ticket, a comment, an in-app message. */
@@ -104,7 +106,7 @@ const FW = 338;
 const CON = { x: FX, y: 34, h: 116 }; // the developer console
 const APP = { x: FX, y: 176, h: 190 }; // the PO's web app
 const PLN = { x: FX, y: 384, h: 88 }; // Plane's backlog
-const CAPTION: Pt = [404, 468];
+const CAPTION: Pt = [B.server.x, CHIP_Y - CHIP_W / 2 - 34];
 
 // ─── Geometry of a brick ─────────────────────────────────────────────────────────────────────────────
 
@@ -278,13 +280,12 @@ function stack(t: Words, p: ProductWords): string {
 		brickLabel(id, p, b.drop + 0.25);
 		if (id === 'server') s += model(B.server.x, CHIP_Y, t, 0, { w: CHIP_W, c: { fx: 'drop', at: CHIP_DROP, dur: 0.45 }, bare: true });
 	}
-	onTop(text(B.server.x, CHIP_Y - CHIP_W / 2 - 30, 'René', { cls: 'hero-t' }), { fx: 'rise', at: 0.15, dur: 0.6 });
 	return s;
 }
 
-/** A product frame: its outline, its title bar and the words in it (`title`, svg), and its name over it. */
-function frame(f: { x: number; y: number; h: number }, title: string, surface: string, at: number): string {
-	onTop(text(f.x, f.y - 8, surface, { cls: 'surface-t', anchor: 'start' }), fade(at));
+/** A product frame: its outline, its title bar and the words in it (`title`, svg), and its name over it if any. */
+function frame(f: { x: number; y: number; h: number }, title: string, surface: string | undefined, at: number): string {
+	if (surface) onTop(text(f.x, f.y - 8, surface, { cls: 'surface-t', anchor: 'start' }), fade(at));
 	return g(
 		`<rect class="frame" x="${f.x}" y="${f.y}" width="${FW}" height="${f.h}" rx="9"/>` +
 			`<line class="frame-rule" x1="${f.x}" y1="${f.y + 24}" x2="${f.x + FW}" y2="${f.y + 24}"/>` +
@@ -322,7 +323,7 @@ function intro(t: Words, p: ProductWords): string {
 		stack(t, p) +
 		frame(CON, text(CON.x + 14, CON.y + 16, 'Console', { cls: 'frame-t', anchor: 'start' }) + text(CON.x + 78, CON.y + 16, 'Runs', { cls: 'nav-t', anchor: 'start' }), p.surfaces[1], 1.05) +
 		frame(APP, navLine(p), p.surfaces[0], 1.15) +
-		frame(PLN, text(PLN.x + 14, PLN.y + 16, 'Plane', { cls: 'frame-t', anchor: 'start' }) + text(PLN.x + 62, PLN.y + 16, 'Backlog', { cls: 'nav-t', anchor: 'start' }), p.surfaces[2], 1.25) +
+		frame(PLN, text(PLN.x + 14, PLN.y + 16, 'Plane', { cls: 'frame-t', anchor: 'start' }) + text(PLN.x + 62, PLN.y + 16, 'Backlog', { cls: 'nav-t', anchor: 'start' }), undefined, 1.25) +
 		legend(p)
 	);
 }

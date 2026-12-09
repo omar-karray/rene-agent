@@ -260,13 +260,7 @@ const homeFilm = `${t.home}#system-film`;
 		--dg-ext-stroke: var(--ai, #a898f5);
 		--dg-ext-text: #e4defd;
 	}
-	/* René, the hero: its name over its chip; each brick's name and sub-lines beside it. */
-	.sfilm.sf-product .hero-t {
-		font-size: 24px;
-		font-weight: 600;
-		letter-spacing: -0.01em;
-		fill: var(--sl-color-white);
-	}
+	/* Each brick's name and sub-lines beside it. */
 	.sfilm.sf-product .stack-t {
 		font-size: 11px;
 		font-weight: 500;
@@ -302,7 +296,7 @@ const homeFilm = `${t.home}#system-film`;
 		stroke-width: 1;
 		stroke-dasharray: 2 4;
 	}
-	.sfilm.sf-product :is(.surface-t, .caption-t, .legend-t, .frame-t, .nav-t, .con-t, .con-step, .app-n, .app-ai, .stack-t, .stack-sub, .hero-t, .idc-t, .btn-t, .btn-on-t, .po-pill-t, .cursor-t) {
+	.sfilm.sf-product :is(.surface-t, .caption-t, .legend-t, .frame-t, .nav-t, .con-t, .con-step, .app-n, .app-ai, .stack-t, .stack-sub, .idc-t, .btn-t, .btn-on-t, .po-pill-t, .cursor-t) {
 		font-family: var(--__sl-font);
 	}
 	.sfilm.sf-product .sf-stage .mono {
@@ -313,9 +307,11 @@ const homeFilm = `${t.home}#system-film`;
 		letter-spacing: 0.02em;
 		fill: var(--sl-color-gray-3);
 	}
+	/* The caption, one per moment, at the top over René's chip: the scene's headline. */
 	.sfilm.sf-product .caption-t {
-		font-size: 14px;
-		fill: var(--sl-color-gray-2);
+		font-size: 15px;
+		font-weight: 500;
+		fill: var(--sl-color-white);
 	}
 	.sfilm.sf-product .legend-t {
 		font-size: 10px;

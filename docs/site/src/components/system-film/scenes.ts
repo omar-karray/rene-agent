@@ -323,12 +323,12 @@ function header(x: number, y: number, graph: string, t: Words, anchor: 'start' |
 
 /** The model chip's options: its name (default « LLM »), its width (default 40), its cue (default: rises at `at`)
  * and `bare` (no words: the caller writes its own). The landing's product film draws René's chip with them
- * (./product-scenes.ts): larger, bare, its name set above it in the film's own hero type. */
+ * (./product-scenes.ts): bare, sitting on the LLM server, the scene's caption over it. */
 interface ModelOpts {
 	label?: string;
 	w?: number;
 	c?: Cue;
-	bare?: boolean; // no name or sub-line: the caller sets its own words (the landing's hero chip)
+	bare?: boolean; // no name or sub-line: the caller sets its own words (the landing's chip)
 }
 
 /** The model in the graph scenes, whichever provider is active (the Stack chapter shows which): a chip lying flat
