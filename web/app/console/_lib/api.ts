@@ -298,6 +298,8 @@ export type GraphModel = {
   metrics: string[];
   /** The latest run per metric, provider and model; a model absent from it is not measured. */
   scores: EvalScore[];
+  /** Runs on this provider alone, with these models (the feedback generator: Mistral, lab models included). */
+  only?: ProviderChoice | null;
 };
 export type ProviderChoice = {
   provider: ModelProvider;

@@ -23,6 +23,10 @@ const STEPS: Record<string, { name: string; does: string }> = {
   prioritize: { name: "Prioritization", does: "Assesses the impact of each request; code scores and ranks it." },
   stories: { name: "Stories", does: "Drafts a user story with its acceptance criteria, then estimates it." },
   assistant: { name: "Chat", does: "René's answers in the app: the default, which the PO's own choice overrides." },
+  seedgen: {
+    name: "Feedback generator",
+    does: "Writes the fictional feedback: the console's batches and Flux's « Recevoir un retour client ». Mistral only.",
+  },
 };
 const RECENT_RUNS = 50; // the last run of a graph is shown when it is among these (no endpoint of its own)
 
@@ -120,7 +124,7 @@ function GraphRow({ graph, view, last }: { graph: GraphModel; view: ModelsView; 
         <ModelPicker graph={graph} view={view} />
         {graph.source === "default" && (
           <p className="text-[11px] text-muted-foreground">
-            default (env: {providerLabel(view, view.default)} ·{" "}
+            default (env: {providerLabel(view, graph.only?.provider ?? view.default)} ·{" "}
             <span className="font-mono">{graphModel(graph, view)}</span>)
           </p>
         )}
